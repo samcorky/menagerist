@@ -91,9 +91,19 @@ describe('shownTotals', () => {
 	it('prefers the person’s choice, even an empty one', () => {
 		const auto = [{ fn: 'sum' as const, type: 'film', key: 'price' }];
 
-		expect(shownTotals(null, auto)).toBe(auto);
-		expect(shownTotals(undefined, auto)).toBe(auto);
+		expect(shownTotals(null, auto)).toEqual(auto);
+		expect(shownTotals(undefined, auto)).toEqual(auto);
 		expect(shownTotals([], auto)).toEqual([]);
+	});
+
+	it('shows a total saved twice once, in the order first given', () => {
+		const price = { fn: 'sum' as const, type: 'film', key: 'price' };
+		const score = { fn: 'avg' as const, type: 'film', key: 'score' };
+
+		expect(shownTotals([price, score, { key: 'price', type: 'film', fn: 'sum' }], [])).toEqual([
+			price,
+			score
+		]);
 	});
 });
 

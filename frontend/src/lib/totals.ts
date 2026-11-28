@@ -129,9 +129,20 @@ export function automaticTotals(catalogue: Catalogue, typeSlugs: readonly string
 	return picked;
 }
 
+/** Each total once, in order: a repeat would share its row and its value with the first. */
+export function uniqueTotals(totals: readonly Total[]): Total[] {
+	const seen = new Set<string>();
+	return totals.filter((total) => {
+		const key = totalKey(total);
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+}
+
 /** The totals to show: the person's own when they have chosen, otherwise the automatic ones. */
 export function shownTotals(chosen: Total[] | null | undefined, automatic: Total[]): Total[] {
-	return chosen ?? automatic;
+	return uniqueTotals(chosen ?? automatic);
 }
 
 export type TotalChoice = {
