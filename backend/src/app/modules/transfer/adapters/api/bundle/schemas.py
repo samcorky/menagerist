@@ -260,6 +260,14 @@ class BundleCollectionEntry(BaseModel):
     definition: dict[str, Any] | None = Field(
         default=None, description="The rule of a smart collection."
     )
+    summary: list[dict[str, Any]] | None = Field(
+        default=None,
+        max_length=10,
+        description=(
+            "The totals shown on it, as measures for `POST /nodes/aggregate`; "
+            + "absent for the automatic ones."
+        ),
+    )
 
 
 class BundleFile(RequestModel):

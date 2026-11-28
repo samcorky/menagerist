@@ -8,6 +8,7 @@ from app.modules.collections.domain.errors import (
     CollectionKindError,
     InvalidCollectionError,
 )
+from app.shared_kernel.measure_shape import measure_shape_problem
 from app.shared_kernel.mixins import Identifiable, SoftDeletable
 from app.shared_kernel.slug import Slug
 
@@ -149,34 +150,20 @@ class Membership:
 
 
 MAX_SUMMARY_ENTRIES: Final = 10
-_SUMMARY_KEYS: Final = frozenset({"fn", "type", "key", "origin"})
-_MAX_SUMMARY_TEXT: Final = 200
 
 
 def _check_summary(summary: list[dict[str, Any]]) -> None:
-    """Refuse a summary that is not up to ten flat objects of short text.
+    """Refuse a summary that is not up to ten well-formed measures.
 
-    Whether each entry names a real field and a function it can read is for the
-    aggregate that runs it to say, since fields can change after it is saved.
+    Whether each names a field that still exists, and a function that can read its
+    kind, is for the aggregate that runs it to say, since fields can change after
+    it is saved.
     """
     if len(summary) > MAX_SUMMARY_ENTRIES:
         raise InvalidCollectionError(
             f"A summary has up to {MAX_SUMMARY_ENTRIES} totals."
         )
     for entry in summary:
-        if not isinstance(entry, dict) or "fn" not in entry:
-            raise InvalidCollectionError("Each total is an object with an `fn`.")
-        if set(entry) - _SUMMARY_KEYS:
-            raise InvalidCollectionError(
-                "A total has only `fn`, `type`, `key` and `origin`."
-            )
-        for value in entry.values():
-            if (
-                not isinstance(value, str)
-                or not value
-                or len(value) > _MAX_SUMMARY_TEXT
-                or "\x00" in value
-            ):
-                raise InvalidCollectionError(
-                    "Each part of a total is short, non-empty text."
-                )
+        problem = measure_shape_problem(entry)
+        if problem is not None:
+            raise InvalidCollectionError(f"A summary total is not valid: {problem}")

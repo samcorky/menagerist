@@ -20,6 +20,7 @@ from app.modules.transfer.domain.bundle import (
     unportable_condition,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
+from app.shared_kernel.measure_shape import measure_shape_problem
 
 _ENVELOPE = {"format", "version", "presets"}
 _TYPE_SECTIONS = {"relationship_types", "item_types"}
@@ -35,7 +36,14 @@ _ITEM_KEYS = _ITEM_REQUIRED | {
 _CONNECTION_REQUIRED = {"source_ref", "target_ref", "type_ref"}
 _CONNECTION_KEYS = _CONNECTION_REQUIRED | {"attributes"}
 _COLLECTION_REQUIRED = {"ref", "name"}
-_COLLECTION_KEYS = _COLLECTION_REQUIRED | {"description", "item_refs", "definition"}
+# A collection's totals, as many as the collections module keeps.
+MAX_SUMMARY_ENTRIES = 10
+_COLLECTION_KEYS = _COLLECTION_REQUIRED | {
+    "description",
+    "item_refs",
+    "definition",
+    "summary",
+}
 _PRESET_REQUIRED = {"ref", "kind", "label", "definition"}
 _PRESET_KEYS = _PRESET_REQUIRED | {"description"}
 _TYPE_REQUIRED = {"ref", "slug", "label"}
@@ -233,7 +241,26 @@ def _collection(raw: object, n: int) -> BundleCollection:
         description=_optional_text(entry, "description", where),
         item_refs=tuple(_text(r, f"{where} item_refs") for r in item_refs),
         definition=definition,
+        summary=_summary(entry, where),
     )
+
+
+def _summary(
+    entry: Mapping[str, Any], where: str
+) -> tuple[Mapping[str, Any], ...] | None:
+    """The totals a collection shows: up to ten well-formed measures, or none given."""
+    raw = entry.get("summary")
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(raw) > MAX_SUMMARY_ENTRIES:
+        raise InvalidBundleError(
+            f"{where} summary must be a list of up to {MAX_SUMMARY_ENTRIES} totals"
+        )
+    for total in raw:
+        problem = measure_shape_problem(total)
+        if problem is not None:
+            raise InvalidBundleError(f"{where} summary: {problem}")
+    return tuple(dict(total) for total in raw)
 
 
 def _check_links(bundle: Bundle) -> None:
@@ -397,6 +424,7 @@ class MenageristBundleCodec:
                     "description": c.description,
                     "item_refs": list(c.item_refs),
                     "definition": c.definition,
+                    "summary": None if c.summary is None else list(c.summary),
                 }
                 for c in bundle.collections
             ],

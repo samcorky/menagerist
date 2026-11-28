@@ -80,8 +80,9 @@ class UpdateCollection(
         Raises:
             CollectionNotFoundError: If the collection does not exist or is deleted.
             InvalidCollectionError: If the new name is not 1 to 120 characters, the
-                slug is unusable or looks like an id, or both `slug` and
-                `regenerate_slug` are given.
+                slug is unusable or looks like an id, both `slug` and
+                `regenerate_slug` are given, both `summary` and `reset_summary`
+                are, or a `summary` total is malformed.
             ConflictError: If the slug belongs to another live collection of the
                 actor.
             CollectionKindError: If a definition is given for a manual collection.

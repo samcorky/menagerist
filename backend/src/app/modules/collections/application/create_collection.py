@@ -37,6 +37,7 @@ class CreateCollectionCommand:
     description: str | None = None
     slug: str | None = None
     definition: dict[str, Any] | None = None
+    summary: list[dict[str, Any]] | None = None
 
 
 class CreateCollection(
@@ -61,8 +62,8 @@ class CreateCollection(
         """Create a collection from `command` and commit it.
 
         Raises:
-            InvalidCollectionError: If the name or an explicit slug is unusable, or the
-                slug looks like an id.
+            InvalidCollectionError: If the name or an explicit slug is unusable, the
+                slug looks like an id, or a `summary` total is malformed.
             InvalidDefinitionError: If the definition is malformed, with its path, or
                 is too large, too deeply nested or not storable text.
             ConflictError: If an explicit slug belongs to a live collection of the
@@ -89,6 +90,8 @@ class CreateCollection(
                 description=(command.description or "").strip() or None,
                 definition=command.definition,
             )
+            if command.summary is not None:
+                collection.replace_summary(command.summary)
             await repos.collections.add(collection)
             await self._uow.commit()
         logger.info("collection created", collection_id=collection.id, slug=slug.value)

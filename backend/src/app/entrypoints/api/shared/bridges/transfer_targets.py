@@ -479,6 +479,7 @@ def _collection_content(
     description: str | None,
     members: Sequence[uuid.UUID],
     definition: Mapping[str, Any] | None = None,
+    summary: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     content: dict[str, Any] = {
         "name": name,
@@ -487,6 +488,8 @@ def _collection_content(
     }
     if definition is not None:
         content["definition"] = dict(definition)
+    if summary is not None:
+        content["summary"] = [dict(total) for total in summary]
     return content
 
 
@@ -1098,6 +1101,11 @@ class CollectionPackTarget:
                     definition=(
                         None if spec.definition is None else dict(spec.definition)
                     ),
+                    summary=(
+                        None
+                        if spec.summary is None
+                        else [dict(total) for total in spec.summary]
+                    ),
                 ),
                 self._actor,
             )
@@ -1157,6 +1165,11 @@ class CollectionPackTarget:
                         if collection.definition is not None
                         else None
                     ),
+                    summary=(
+                        None
+                        if collection.summary is None
+                        else tuple(copy.deepcopy(collection.summary))
+                    ),
                 )
             )
         return found
@@ -1179,6 +1192,7 @@ class CollectionPackTarget:
                 collection.description,
                 list(live),
                 collection.definition,
+                collection.summary,
             )
         )
 

@@ -65,6 +65,7 @@ def test_a_type_or_tag_grouping_needs_nothing_else() -> None:
         {"by": "tag", "limit": 101},
         {"by": "tag", "limit": True},
         {"by": "related"},
+        {"by": "related", "relationship": ""},
         {"by": "related", "relationship": "made-by", "direction": "up"},
         {"by": "related", "relationship": "made-by", "key": "x", "type": "film"},
         {"by": "tag", "relationship": "made-by"},

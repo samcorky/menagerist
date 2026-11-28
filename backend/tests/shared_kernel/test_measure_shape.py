@@ -1,0 +1,46 @@
+import pytest
+
+from app.shared_kernel.measure_shape import field_problem, measure_shape_problem
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"fn": "count"},
+        {"fn": "sum", "type": "film", "key": "price"},
+        {"fn": "avg", "origin": "p1"},
+        {"fn": "distinct", "type": "film", "key": "format", "origin": None},
+        {"fn": "count", "type": None, "key": None, "origin": None},
+    ],
+)
+def test_a_well_formed_measure_has_no_problem(raw: dict[str, object]) -> None:
+    """Counts need no field; other functions name a type's field or a saved one."""
+    assert measure_shape_problem(raw) is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "problem"),
+    [
+        ("sum", "is an object"),
+        ({"fn": "sum", "colour": "red"}, "Unknown measure property: colour"),
+        ({}, "`fn` is one of"),
+        ({"fn": "total"}, "`fn` is one of"),
+        ({"fn": "sum"}, "`sum` needs a field"),
+        ({"fn": "sum", "type": "film"}, "needs both `type` and `key`"),
+        ({"fn": "sum", "key": "price"}, "needs both `type` and `key`"),
+        ({"fn": "sum", "origin": "p1", "key": "k", "type": "t"}, "not both"),
+        ({"fn": "sum", "origin": "p1", "key": "k"}, "not both"),
+        ({"fn": "sum", "type": "film", "key": ""}, "`key` must be a non-empty"),
+        ({"fn": "sum", "type": 3, "key": "k"}, "`type` must be a non-empty"),
+        ({"fn": "sum", "origin": "x" * 201}, "`origin` must be a non-empty"),
+        ({"fn": "sum", "type": "t", "key": "a\x00"}, "`key` must be a non-empty"),
+    ],
+)
+def test_a_malformed_measure_says_what_is_wrong(raw: object, problem: str) -> None:
+    """Each rule gives its own message."""
+    assert problem in (measure_shape_problem(raw) or "")
+
+
+def test_a_field_with_nothing_named_is_fine_on_its_own() -> None:
+    """A count names none, so the field rules alone have nothing to object to."""
+    assert field_problem({}) is None

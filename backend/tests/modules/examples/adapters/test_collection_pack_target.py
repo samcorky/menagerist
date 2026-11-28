@@ -1,5 +1,6 @@
 """The real collection target and the graph target's collection rules, in memory."""
 
+import dataclasses
 import uuid
 from typing import TYPE_CHECKING
 
@@ -259,3 +260,24 @@ async def test_the_install_checker_is_the_one_the_collection_routes_use() -> Non
     stores = in_memory_collection_stores(build_in_memory_collections_repos(), repos)
     async with stores.checker() as checker:
         assert type(checker) is GraphDefinitionChecker
+
+
+async def test_chosen_totals_are_stored_read_back_and_inspected(
+    make_world: MakeWorld, sample_pack: SamplePack
+) -> None:
+    """A collection's totals are created with it, exported, and part of its content."""
+    rig = await _rig(make_world, sample_pack)
+    totals = (
+        {"fn": "sum", "type": "demo-record", "key": "price"},
+        {"fn": "count"},
+    )
+    spec = dataclasses.replace(_SPEC, summary=totals)
+
+    created = await rig.target.create_collection(spec, item_ids=[rig.blue])
+    read = await rig.target.read_collections([created.entity_id])
+
+    assert created.content["summary"] == list(totals)
+    assert read[0].summary == totals
+    plain = await rig.target.create_collection(_SPEC, item_ids=[rig.blue])
+    assert "summary" not in plain.content
+    assert (await rig.target.read_collections([plain.entity_id]))[0].summary is None
