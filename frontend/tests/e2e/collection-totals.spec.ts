@@ -16,7 +16,8 @@ const SCHEMA = {
 	type: 'object',
 	properties: {
 		price: { title: 'Price', type: 'object', 'x-menagerist': { kind: 'money' } },
-		score: { title: 'Score', type: 'number' }
+		score: { title: 'Score', type: 'number' },
+		note: { title: 'Note', type: 'string' }
 	}
 };
 
@@ -42,7 +43,7 @@ async function pricedCollection(request: APIRequestContext) {
 		ids.push(item.id);
 	}
 	await addToCollection(request, collection.id, ids);
-	return collection;
+	return { ...collection, typeSlug: type.slug };
 }
 
 test('shows automatic totals, one value per currency', async ({ page, request }) => {
@@ -103,4 +104,41 @@ test('keeps an empty choice: removing every total shows none', async ({ page, re
 	await expect(
 		page.getByRole('region', { name: 'Totals' }).getByText('Total price', { exact: true })
 	).toHaveCount(0);
+});
+
+test('a total that no longer works is marked on its own and can be removed', async ({
+	page,
+	request
+}) => {
+	const collection = await pricedCollection(request);
+	const saved = await request.patch(`/api/v1/collections/${collection.id}`, {
+		data: {
+			summary: [{ fn: 'sum', type: collection.typeSlug, key: 'note' }, { fn: 'count' }]
+		}
+	});
+	expect(saved.ok(), await saved.text()).toBeTruthy();
+
+	await page.goto(`/collections/${collection.id}`);
+
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await expect(totals.getByText("Can't be worked out")).toBeVisible();
+	await expect(totals.getByText('Items', { exact: true })).toBeVisible();
+	await expect(totals.getByText('3', { exact: true })).toBeVisible();
+	await totals.getByRole('button', { name: 'Edit totals' }).click();
+	await totals.getByRole('button', { name: /^Remove Total note/ }).click();
+	await expect(totals.getByText("Can't be worked out")).toHaveCount(0);
+});
+
+test('removing a total leaves the others showing their own values', async ({ page, request }) => {
+	const collection = await pricedCollection(request);
+	await page.goto(`/collections/${collection.id}`);
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await expect(totals).toContainText('£15.50');
+	await totals.getByRole('button', { name: 'Edit totals' }).click();
+
+	await totals.getByRole('button', { name: /^Remove Total price/ }).click();
+
+	await expect(totals.getByText('Average score', { exact: true })).toBeVisible();
+	await expect(totals).not.toContainText('£15.50');
+	await expect(totals).toContainText('3');
 });
