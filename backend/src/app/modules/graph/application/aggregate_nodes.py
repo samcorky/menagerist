@@ -48,14 +48,6 @@ logger = structlog.get_logger()
 # What a request without a query asks about: every item.
 EVERYTHING: Mapping[str, Any] = {"v": 1}
 
-# What a grouping that matches nothing any more says it lost.
-_GONE = {
-    "field": "That field no longer exists.",
-    "related": "That relationship no longer exists.",
-    "type": "That field no longer exists.",
-    "tag": "That field no longer exists.",
-}
-
 # The label of the group of items that have no value to group by.
 UNSET_LABEL = "Unset"
 
@@ -168,7 +160,10 @@ class AggregateNodes(
             )
             group = _resolve_group(grouping, schemas, families, directional)
             if group is None:
-                warnings.append(QueryWarning("group_by", _GONE[grouping.by]))
+                lost = "relationship" if grouping.by == "related" else "field"
+                warnings.append(
+                    QueryWarning("group_by", f"That {lost} no longer exists.")
+                )
         counted = await self._repos.nodes.search_count(scope=scope, resolved=resolved)
         answers = iter(
             await self._repos.nodes.aggregate(
@@ -185,7 +180,8 @@ class AggregateNodes(
         listed = await self._repos.nodes.aggregate_groups(
             scope=scope, resolved=resolved, group=group, measures=runnable
         )
-        every = [_aligned(g, ready) for g in listed]
+        labels = {str(t.slug): t.label for t in node_types}
+        every = [_labelled(_aligned(g, ready), grouping, labels) for g in listed]
         shown, hidden = arrange_groups(every, grouping)
         other = None
         if hidden:
@@ -201,10 +197,9 @@ class AggregateNodes(
                 count=rest.count,
                 values=list(_aligned(rest, ready).values),
             )
-        labels = {str(t.slug): t.label for t in node_types}
         return replace(
             result,
-            groups=[_group(g, grouping, labels) for g in shown],
+            groups=[_group(g) for g in shown],
             other=other,
         )
 
@@ -339,15 +334,20 @@ def _aligned(group: GroupValue, ready: Sequence[ResolvedMeasure | None]) -> Grou
     )
 
 
-def _group(
+def _labelled(
     group: GroupValue, grouping: GroupBy, type_labels: Mapping[str, str]
-) -> AggregateGroup:
-    if group.key is None:
-        label = UNSET_LABEL
-    elif grouping.by == "type":
-        label = type_labels.get(group.key, group.key)
-    else:
-        label = group.label or group.key
+) -> GroupValue:
+    """The group with the label to show, set before sorting so order follows it."""
+    if group.key is None or group.label is not None:
+        return group
+    label = (
+        type_labels.get(group.key, group.key) if grouping.by == "type" else group.key
+    )
+    return replace(group, label=label)
+
+
+def _group(group: GroupValue) -> AggregateGroup:
+    label = UNSET_LABEL if group.key is None else (group.label or group.key)
     return AggregateGroup(
         key=group.key, label=label, count=group.count, values=list(group.values)
     )
