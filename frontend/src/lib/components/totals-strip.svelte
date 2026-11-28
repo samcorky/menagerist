@@ -236,6 +236,18 @@
 						</Button>
 					{/if}
 					<Button variant="ghost" size="sm" onclick={() => (editing = false)}>Done</Button>
+				{:else if totals.length === 0}
+					<p class="text-sm text-muted-foreground">No totals shown.</p>
+					{#if choices.length > 0}
+						<Button variant="outline" size="sm" onclick={openAdd}>
+							<Plus /> Add a total
+						</Button>
+					{/if}
+					{#if chosen !== null}
+						<Button variant="ghost" size="sm" disabled={saving} onclick={useAutomatic}>
+							<RotateCcw /> Use automatic totals
+						</Button>
+					{/if}
 				{:else}
 					<IconButton
 						label="Edit totals"
