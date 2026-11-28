@@ -114,6 +114,7 @@ def test_a_structured_value_is_kept_and_empty_means_none() -> None:
             "origin",
         ),
         ({"measures": [{"fn": "count"}] * 11}, "at most 10"),
+        ({"measures": [{"fn": "count"}, {"fn": "count"}]}, "more than once"),
         ({"automatic": "maybe"}, "boolean"),
         ({"other": 1}, "Extra inputs"),
         ("sum", "dictionary|object|valid"),

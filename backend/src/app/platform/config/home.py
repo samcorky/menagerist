@@ -5,7 +5,10 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Scope, Tunable
-from app.shared_kernel.measure_shape import measure_shape_problem
+from app.shared_kernel.measure_shape import (
+    duplicate_measure_problem,
+    measure_shape_problem,
+)
 
 # The frontend disables "Show on Home", with the reason, at the same limit.
 MAX_HOME_COLLECTIONS: Final = 50
@@ -53,6 +56,16 @@ class HomeTotals(BaseModel):
     measures: Annotated[list[HomeTotal], Field(max_length=MAX_HOME_TOTALS)] = Field(
         default_factory=list
     )
+
+    @model_validator(mode="after")
+    def _lists_each_total_once(self) -> Self:
+        """A total is listed once, as in a collection's summary."""
+        problem = duplicate_measure_problem(
+            [m.model_dump(exclude_none=True) for m in self.measures]
+        )
+        if problem is not None:
+            raise ValueError(problem)
+        return self
 
 
 class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
