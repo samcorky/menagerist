@@ -117,6 +117,8 @@ ITEMS = ResolvedMeasure(measure=Measure(fn="count"), kind=None, sources=())
 
 # The keys of an item that belongs to no group: one NULL.
 _UNSET = literal_column("'[null]'::jsonb", JSONB)
+# The string elements of a JSON array; strict, so a nested array is not unwrapped.
+_TEXT_ELEMENTS: _Expr = literal_column("""'strict $[*] ? (@.type() == "string")'""")
 
 
 def _group_keys(group: ResolvedGroup) -> _Expr:
@@ -132,9 +134,11 @@ def _group_keys(group: ResolvedGroup) -> _Expr:
         j = NodeModel.attributes[source.key]
         json_type = func.jsonb_typeof(j)
         if group.kind == "multichoice":
-            held = and_(json_type == "array", func.jsonb_array_length(j) > 0)
+            # Only the text choices name a group, as in memory.
+            texts = func.jsonb_path_query_array(j, _TEXT_ELEMENTS, type_=JSONB)
+            held = and_(json_type == "array", func.jsonb_array_length(texts) > 0)
             reads.append(
-                (NodeModel.type.in_(source.types), case((held, j), else_=_UNSET))
+                (NodeModel.type.in_(source.types), case((held, texts), else_=_UNSET))
             )
             continue
         named = "boolean" if group.kind == "boolean" else "string"

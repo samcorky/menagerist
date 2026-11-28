@@ -107,7 +107,11 @@ def _by_key(groups: list[GroupValue]) -> dict[str | None, GroupValue]:
     return {g.key: g for g in groups}
 
 
-CASES: list[tuple[str, ResolvedGroup, dict[str | None, tuple[int, MeasureValue]]]] = [
+type Row = tuple[str | None, list[str], dict[str, Any]]
+type Expected = dict[str | None, tuple[int, MeasureValue]]
+
+# label, grouping, what each group holds, and rows to add to `_DATA` for this case.
+CASES: list[tuple[str, ResolvedGroup, Expected, list[Row]]] = [
     (
         "by type, untyped is unset",
         _group("type"),
@@ -117,6 +121,7 @@ CASES: list[tuple[str, ResolvedGroup, dict[str | None, tuple[int, MeasureValue]]
             "book": (1, MeasureValue()),
             None: (1, MeasureValue()),
         },
+        [],
     ),
     (
         "by tag, an item is in each of its tags and none is unset",
@@ -126,6 +131,7 @@ CASES: list[tuple[str, ResolvedGroup, dict[str | None, tuple[int, MeasureValue]]
             "b": (2, _money(("GBP", 12))),
             None: (2, _money(("USD", 3))),
         },
+        [],
     ),
     (
         "by choice, a wrong shape and a type without the field are unset",
@@ -135,6 +141,7 @@ CASES: list[tuple[str, ResolvedGroup, dict[str | None, tuple[int, MeasureValue]]
             "Dvd": (1, _money(("USD", 3))),
             None: (4, _money(("GBP", 3))),
         },
+        [],
     ),
     (
         "by multiple choice, an item is in each choice once",
@@ -144,6 +151,7 @@ CASES: list[tuple[str, ResolvedGroup, dict[str | None, tuple[int, MeasureValue]]
             "scifi": (2, _money(("GBP", 12))),
             None: (4, _money(("GBP", 1), ("USD", 3))),
         },
+        [],
     ),
     (
         "by yes/no",
@@ -153,6 +161,22 @@ CASES: list[tuple[str, ResolvedGroup, dict[str | None, tuple[int, MeasureValue]]
             "false": (1, _money(("GBP", 5))),
             None: (5, _money(("GBP", 3), ("USD", 3))),
         },
+        [],
+    ),
+    (
+        "by multiple choice, only text names a group (not numbers, booleans, nesting)",
+        _group("field", "multichoice", "genres"),
+        {
+            "drama": (3, _money(("GBP", 15))),
+            "scifi": (2, _money(("GBP", 12))),
+            None: (7, _money(("GBP", 1), ("USD", 3))),
+        },
+        [
+            ("film", [], {"genres": [1, 2]}),
+            ("film", [], {"genres": [True]}),
+            ("film", [], {"genres": [["drama"]]}),
+            ("film", [], {"genres": ["drama", 1, "drama"]}),
+        ],
     ),
 ]
 
@@ -177,8 +201,8 @@ def repository(request: pytest.FixtureRequest) -> NodeRepository:
     return SqlAlchemyNodeRepository(request.getfixturevalue("db_session"))
 
 
-async def _seed(repo: NodeRepository) -> NodeRepository:
-    for n, (type_slug, tags, attributes) in enumerate(_DATA):
+async def _seed(repo: NodeRepository, extra: list[Row] | None = None) -> NodeRepository:
+    for n, (type_slug, tags, attributes) in enumerate([*_DATA, *(extra or [])]):
         await repo.add(
             Node.create(
                 owner_id=ALICE,
@@ -201,15 +225,16 @@ async def _seed(repo: NodeRepository) -> NodeRepository:
 
 
 @pytest.mark.parametrize(
-    ("group", "expected"), [c[1:] for c in CASES], ids=[c[0] for c in CASES]
+    ("group", "expected", "extra"), [c[1:] for c in CASES], ids=[c[0] for c in CASES]
 )
 async def test_groups(
     repository: NodeRepository,
     group: ResolvedGroup,
-    expected: dict[str | None, tuple[int, MeasureValue]],
+    expected: Expected,
+    extra: list[Row],
 ) -> None:
     """Each group's size and total agree in both adapters, Bob's items left out."""
-    await _seed(repository)
+    await _seed(repository, extra)
 
     groups = await repository.aggregate_groups(
         scope=ContentFilter.of(ALICE),
