@@ -1,58 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import {
-	AUTOMATIC,
-	chosenFromSetting,
-	settingFromChosen,
-	tokenToTotal,
-	totalToToken
-} from '$lib/home-totals';
+import { chosenFromSetting, settingFromChosen } from '$lib/home-totals';
 
-describe('totalToToken and tokenToTotal', () => {
-	it('round-trips a type field, a saved field and a count', () => {
-		for (const total of [
-			{ fn: 'sum' as const, type: 'film', key: 'price' },
-			{ fn: 'avg' as const, origin: 'p1' },
-			{ fn: 'count' as const }
-		]) {
-			expect(tokenToTotal(totalToToken(total))).toEqual(total);
-		}
+describe('chosenFromSetting', () => {
+	it('reads automatic, and anything that is not the setting’s shape, as automatic', () => {
+		expect(chosenFromSetting({ automatic: true, measures: [] })).toBeNull();
+		expect(chosenFromSetting(undefined)).toBeNull();
+		expect(chosenFromSetting(['sum:film/price'])).toBeNull();
+		expect(chosenFromSetting({ automatic: false, measures: 'sum' })).toBeNull();
 	});
 
-	it('writes the strings the server keeps', () => {
-		expect(totalToToken({ fn: 'sum', type: 'film', key: 'price' })).toBe('sum:film/price');
-		expect(totalToToken({ fn: 'avg', origin: 'p1' })).toBe('avg:origin=p1');
+	it('reads the person’s own list, an empty one as none', () => {
+		expect(chosenFromSetting({ automatic: false, measures: [] })).toEqual([]);
 	});
 
-	it('keeps a key that has a slash in it', () => {
-		expect(tokenToTotal('sum:film/a/b')).toEqual({ fn: 'sum', type: 'film', key: 'a/b' });
-	});
-
-	it('refuses what is not a total', () => {
-		for (const token of ['total:film/price', 'sum', 'sum:film', 'sum:/price', 'sum:origin=', 'x']) {
-			expect(tokenToTotal(token)).toBeNull();
-		}
+	it('drops the null keys the server returns and anything that is not a total', () => {
+		expect(
+			chosenFromSetting({
+				automatic: false,
+				measures: [
+					{ fn: 'sum', type: 'film', key: 'price', origin: null },
+					{ fn: 'avg', type: null, key: null, origin: 'p1' },
+					{ fn: 'count', type: null, key: null, origin: null },
+					{ fn: 'total' },
+					'sum',
+					null
+				]
+			})
+		).toEqual([
+			{ fn: 'sum', type: 'film', key: 'price' },
+			{ fn: 'avg', origin: 'p1' },
+			{ fn: 'count' }
+		]);
 	});
 });
 
-describe('chosenFromSetting and settingFromChosen', () => {
-	it('reads the automatic marker, or anything that is not a list, as automatic', () => {
-		expect(chosenFromSetting([AUTOMATIC])).toBeNull();
-		expect(chosenFromSetting(undefined)).toBeNull();
-		expect(chosenFromSetting('sum:film/price')).toBeNull();
-	});
-
-	it('reads a list as the person’s own totals, an empty one as none', () => {
-		expect(chosenFromSetting(['sum:film/price', 'bad', 3])).toEqual([
-			{ fn: 'sum', type: 'film', key: 'price' }
-		]);
-		expect(chosenFromSetting([])).toEqual([]);
-	});
-
-	it('saves automatic as its marker and a list as strings', () => {
-		expect(settingFromChosen(null)).toEqual([AUTOMATIC]);
-		expect(settingFromChosen([])).toEqual([]);
-		expect(settingFromChosen([{ fn: 'sum', type: 'film', key: 'price' }])).toEqual([
-			'sum:film/price'
-		]);
+describe('settingFromChosen', () => {
+	it('saves automatic, and the person’s own list as it is', () => {
+		expect(settingFromChosen(null)).toEqual({ automatic: true, measures: [] });
+		expect(settingFromChosen([])).toEqual({ automatic: false, measures: [] });
+		expect(settingFromChosen([{ fn: 'sum', type: 'film', key: 'price' }])).toEqual({
+			automatic: false,
+			measures: [{ fn: 'sum', type: 'film', key: 'price' }]
+		});
 	});
 });

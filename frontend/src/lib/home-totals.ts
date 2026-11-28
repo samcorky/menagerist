@@ -3,52 +3,49 @@ import { preferences, type PreferenceOutcome } from '$lib/preferences.svelte';
 import type { Query } from '$lib/query/types';
 import type { Total } from '$lib/totals';
 
-// The totals Home shows: a hidden per-person setting, kept as a list of strings because a
-// setting is a flat value. `automatic` alone (the default) lets the client pick; an empty list
-// shows none. Each string is `function:type/key`, `function:origin=<saved field id>` or `count`.
+// The totals Home shows: a hidden per-person setting holding an object, `{ automatic, measures }`.
+// While `automatic` is true (the default) the client picks; otherwise `measures` is the person's
+// own list, empty for none. The server returns every measure key, null when unused.
 const KEY = 'home.totals';
-export const AUTOMATIC = 'automatic';
 
 /** The items Home's totals are taken over: every item. */
 export const homeTotalsQuery = (): Query => everythingQuery();
 
 const FUNCTIONS = new Set(['count', 'sum', 'avg', 'min', 'max', 'distinct']);
 
-/** One total as the setting keeps it. */
-export function totalToToken(total: Total): string {
-	if (total.origin) return `${total.fn}:origin=${total.origin}`;
-	if (total.type && total.key) return `${total.fn}:${total.type}/${total.key}`;
-	return total.fn;
+function text(value: unknown): string | undefined {
+	return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-/** A total from its setting string; null for one the server would not have kept. */
-export function tokenToTotal(token: string): Total | null {
-	if (token === 'count') return { fn: 'count' };
-	const colon = token.indexOf(':');
-	if (colon < 0) return null;
-	const fn = token.slice(0, colon);
-	const field = token.slice(colon + 1);
-	if (!FUNCTIONS.has(fn) || fn === 'count') return null;
-	const measure = fn as Total['fn'];
-	if (field.startsWith('origin=')) {
-		const origin = field.slice('origin='.length);
-		return origin ? { fn: measure, origin } : null;
+/** A measure from the setting, without its null keys; null for one that is not a total. */
+function measureOf(value: unknown): Total | null {
+	if (typeof value !== 'object' || value === null) return null;
+	const raw = value as Record<string, unknown>;
+	if (typeof raw.fn !== 'string' || !FUNCTIONS.has(raw.fn)) return null;
+	const total: Total = { fn: raw.fn as Total['fn'] };
+	for (const name of ['type', 'key', 'origin'] as const) {
+		const part = text(raw[name]);
+		if (part !== undefined) total[name] = part;
 	}
-	const slash = field.indexOf('/');
-	if (slash <= 0 || slash === field.length - 1) return null;
-	return { fn: measure, type: field.slice(0, slash), key: field.slice(slash + 1) };
+	return total;
 }
 
 /** The setting's value as totals: null for the automatic ones, else the person's own list. */
 export function chosenFromSetting(value: unknown): Total[] | null {
-	if (!Array.isArray(value)) return null;
-	if (value.length === 1 && value[0] === AUTOMATIC) return null;
-	return value.flatMap((token) => (typeof token === 'string' ? (tokenToTotal(token) ?? []) : []));
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+	const { automatic, measures } = value as { automatic?: unknown; measures?: unknown };
+	if (automatic !== false || !Array.isArray(measures)) return null;
+	return measures.flatMap((measure) => measureOf(measure) ?? []);
 }
 
-/** What to save: null (automatic) as the marker, a list as its strings. */
-export function settingFromChosen(chosen: Total[] | null): string[] {
-	return chosen === null ? [AUTOMATIC] : chosen.map(totalToToken);
+/** What to save: automatic, or the person's own list (empty for none). */
+export function settingFromChosen(chosen: Total[] | null): {
+	automatic: boolean;
+	measures: Total[];
+} {
+	return chosen === null
+		? { automatic: true, measures: [] }
+		: { automatic: false, measures: chosen };
 }
 
 /** The totals the person chose for Home, or null when they are automatic. */

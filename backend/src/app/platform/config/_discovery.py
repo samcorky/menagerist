@@ -117,11 +117,14 @@ def _spec(
     ):
         msg = f"{label}: only a per-person setting can be hidden or have no env default"
         raise SettingDeclarationError(msg)
-    if tunable is not None and not _is_flat(schema):
+    # A hidden setting is never drawn as a form field, so it may hold any JSON
+    # (an object, a list of objects); one that is shown must be flat.
+    if tunable is not None and not tunable.hidden and not _is_flat(schema):
         msg = (
             label
             + ": a tunable must be a flat primitive "
-            + f"(one JSON scalar or a list of strings), not {base!r}"
+            + f"(one JSON scalar or a list of strings), not {base!r}; "
+            + "only a hidden one may hold structured JSON"
         )
         raise SettingDeclarationError(msg)
     schema["title"] = field.title

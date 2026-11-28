@@ -221,6 +221,20 @@ def test_non_primitive_tunables_are_rejected(
         discover([Bad], kinds=KINDS)
 
 
+def test_a_hidden_tunable_may_hold_structured_json() -> None:
+    """Nothing draws a hidden setting as a field, so it may be an object or a list."""
+
+    class Good(MenageristBaseSettings):
+        blocks: Annotated[
+            list[dict[str, int]],
+            Tunable(scope=Scope.USER, hidden=True, env_default=False),
+        ] = Field(default_factory=list, title="Blocks", description="Structured.")
+
+    specs = discover([Good], kinds=KINDS)
+
+    assert [spec.field_name for spec in specs] == ["blocks"]
+
+
 def test_public_secret_is_rejected() -> None:
     """Public secret is rejected."""
 

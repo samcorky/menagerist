@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Scope, Tunable
@@ -19,23 +19,44 @@ def _no_repeats(ids: list[str]) -> list[str]:
     return ids
 
 
-# The totals Home shows, one string each (a setting is a flat list of strings):
-# `sum:film/price` for a type's field, `avg:origin=<saved field id>`, or `count`.
-# `automatic` alone, the default, lets the client pick; an empty list shows none.
+# The totals Home shows: measures as for `POST /nodes/aggregate`, over every item.
 MAX_HOME_TOTALS: Final = 10
-AUTOMATIC_TOTALS: Final = "automatic"
-_FIELD = r"(?:origin=[^\s/]{1,200}|[^\s/]{1,200}/\S{1,200})"
-_TOTAL_OR_AUTOMATIC = (
-    rf"^(?:count|(?:sum|avg|min|max|distinct):{_FIELD}|{AUTOMATIC_TOTALS})$"
-)
+_TEXT = Annotated[str, Field(min_length=1, max_length=200)]
 
 
-def _automatic_alone(totals: list[str]) -> list[str]:
-    """`automatic` stands for the whole list, so it cannot be mixed with totals."""
-    if AUTOMATIC_TOTALS in totals and len(totals) > 1:
-        msg = "automatic cannot be combined with other totals"
-        raise ValueError(msg)
-    return totals
+class HomeTotal(BaseModel):
+    """One total: a function over a type's field (`type`, `key`) or a saved field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fn: Literal["count", "sum", "avg", "min", "max", "distinct"]
+    type: _TEXT | None = None
+    key: _TEXT | None = None
+    origin: _TEXT | None = None
+
+    @model_validator(mode="after")
+    def _names_one_field(self) -> Self:
+        """A total names a type's field, a saved field or (a count) neither."""
+        has_pair = self.type is not None and self.key is not None
+        half = (self.type is None) != (self.key is None)
+        if half or (self.origin is not None and (has_pair or self.key or self.type)):
+            msg = "name a type's field (type and key) or a saved field (origin)"
+            raise ValueError(msg)
+        if self.fn != "count" and not has_pair and self.origin is None:
+            msg = f"{self.fn} needs a field to read"
+            raise ValueError(msg)
+        return self
+
+
+class HomeTotals(BaseModel):
+    """The totals on Home: the client's automatic pick, or the person's own list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    automatic: bool = True
+    measures: Annotated[list[HomeTotal], Field(max_length=MAX_HOME_TOTALS)] = Field(
+        default_factory=list
+    )
 
 
 class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
@@ -57,19 +78,17 @@ class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
         Tunable(scope=Scope.USER, hidden=True, env_default=False),
     ]
     totals: Annotated[
-        list[Annotated[str, Field(pattern=_TOTAL_OR_AUTOMATIC)]],
+        HomeTotals,
         Field(
-            default_factory=lambda: [AUTOMATIC_TOTALS],
-            max_length=MAX_HOME_TOTALS,
+            default_factory=HomeTotals,
             title="Totals on Home",
             description=(
-                "The totals shown on Home, taken over every item, as "
-                + "`function:type/key` or `function:origin=id` (and `count`). Empty "
-                + "shows none; `automatic`, the default, picks money fields to add up "
-                + "and number fields to average. Changed from the Totals block."
+                "The totals shown on Home, taken over every item. While `automatic` "
+                + "is true the app picks money fields to add up and number fields to "
+                + "average; otherwise `measures` is the person's own list, empty for "
+                + "none. Changed from the Totals block."
             ),
         ),
-        AfterValidator(_automatic_alone),
         Tunable(scope=Scope.USER, hidden=True, env_default=False),
     ]
 

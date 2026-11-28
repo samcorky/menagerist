@@ -32,6 +32,7 @@ from app.modules.settings.application.update_my_settings import UpdateMySettings
 from app.platform.config import DateTimeSettings, MenageristBaseSettings
 from app.platform.config._discovery import discover
 from app.platform.config._markers import Scope, Tunable
+from app.platform.config.home import HomeTotals
 from app.shared_kernel.actor import Actor
 
 if TYPE_CHECKING:
@@ -47,6 +48,9 @@ class Home(MenageristBaseSettings, group="home"):
 
     collections: Annotated[list[str], Tunable(scope=Scope.USER, hidden=True)] = Field(
         default_factory=list, title="Home collections", description="Shown."
+    )
+    totals: Annotated[HomeTotals, Tunable(scope=Scope.USER, hidden=True)] = Field(
+        default_factory=HomeTotals, title="Home totals", description="Structured."
     )
 
 
@@ -110,6 +114,7 @@ def test_list_returns_own_settings_including_hidden(
         "datetime.clock",
         "datetime.first_day",
         "home.collections",
+        "home.totals",
     }
     assert by_key["datetime.first_day"]["value"] == "automatic"
     assert by_key["datetime.first_day"]["source"] == "default"
@@ -225,3 +230,25 @@ def test_an_env_default_is_reported(
         False,
     )
     assert changed.status_code == 200
+
+
+def test_a_hidden_setting_can_hold_an_object(
+    as_user: AsUser, repo: InMemorySettingValueRepository
+) -> None:
+    """`home.totals` is an object: saved, returned as one, and reset to automatic."""
+    client = client_for(as_user, repo)
+    own = {
+        "automatic": False,
+        "measures": [{"fn": "sum", "type": "film", "key": "price", "origin": None}],
+    }
+
+    saved = client.patch(BASE, json={"values": {"home.totals": own}})
+    bad = client.patch(BASE, json={"values": {"home.totals": {"measures": "sum"}}})
+    reset = client.delete(f"{BASE}/home.totals")
+
+    assert saved.status_code == 200
+    assert {i["key"]: i["value"] for i in saved.json()}["home.totals"] == own
+    assert bad.status_code == 400
+    assert reset.status_code in {200, 204}
+    after = {i["key"]: i["value"] for i in client.get(BASE).json()}
+    assert after["home.totals"] == {"automatic": True, "measures": []}

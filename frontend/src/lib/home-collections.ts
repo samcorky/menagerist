@@ -17,7 +17,7 @@ export const HOME_COLLECTION_ITEMS = 6;
 
 export function homeCollectionIds(): string[] {
 	const value = preferences.value(KEY);
-	return Array.isArray(value) ? value : [];
+	return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 }
 
 /** Why the collection can't be put on or taken off Home now, or null when it can. */

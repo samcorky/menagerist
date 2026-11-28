@@ -71,6 +71,7 @@ def test_a_bad_list_is_refused(value: object, reason: str) -> None:
 
 
 TOTALS = "home.totals"
+AUTOMATIC = {"automatic": True, "measures": []}
 
 
 def test_totals_are_hidden_per_person_and_automatic_by_default() -> None:
@@ -80,31 +81,45 @@ def test_totals_are_hidden_per_person_and_automatic_by_default() -> None:
     assert descriptor.scope is SettingScope.USER
     assert descriptor.hidden
     assert descriptor.env_name is None
-    assert descriptor.default == ["automatic"]
+    assert descriptor.default == AUTOMATIC
 
 
-def test_a_list_of_totals_is_kept_and_an_empty_one_means_none() -> None:
-    """A person's own list, even an empty one, is kept as given."""
-    totals = ["sum:film/price", "avg:origin=p1", "count"]
+def test_a_structured_value_is_kept_and_empty_means_none() -> None:
+    """A person's own list is kept as given; an empty one is the choice of none."""
+    own = {
+        "automatic": False,
+        "measures": [
+            {"fn": "sum", "type": "film", "key": "price", "origin": None},
+            {"fn": "avg", "type": None, "key": None, "origin": "p1"},
+            {"fn": "count", "type": None, "key": None, "origin": None},
+        ],
+    }
 
-    assert _catalogue().normalise(TOTALS, totals) == totals
-    assert _catalogue().normalise(TOTALS, []) == []
-    assert _catalogue().normalise(TOTALS, ["automatic"]) == ["automatic"]
+    assert _catalogue().normalise(TOTALS, own) == own
+    none = {"automatic": False, "measures": []}
+    assert _catalogue().normalise(TOTALS, none) == none
+    assert _catalogue().normalise(TOTALS, {}) == AUTOMATIC
 
 
 @pytest.mark.parametrize(
     ("value", "reason"),
     [
-        (["total:film/price"], "pattern"),
-        (["sum:film"], "pattern"),
-        (["sum"], "pattern"),
-        (["sum:fi lm/price"], "pattern"),
-        (["automatic", "count"], "automatic cannot"),
-        (["count"] * 11, "at most 10"),
-        ("sum", "list"),
+        ({"measures": [{"fn": "total"}]}, "Input should be"),
+        ({"measures": [{"fn": "sum", "colour": "red"}]}, "Extra inputs"),
+        ({"measures": [{"fn": "sum", "type": "film", "key": ""}]}, "at least 1"),
+        ({"measures": [{"fn": "sum"}]}, "needs a field"),
+        ({"measures": [{"fn": "sum", "type": "film"}]}, "type and key"),
+        (
+            {"measures": [{"fn": "sum", "origin": "p1", "key": "k", "type": "t"}]},
+            "origin",
+        ),
+        ({"measures": [{"fn": "count"}] * 11}, "at most 10"),
+        ({"automatic": "maybe"}, "boolean"),
+        ({"other": 1}, "Extra inputs"),
+        ("sum", "dictionary|object|valid"),
     ],
 )
 def test_bad_totals_are_refused(value: object, reason: str) -> None:
-    """An unknown function, a malformed field or too many are refused."""
+    """An unknown function or property, a half-named field or too many are refused."""
     with pytest.raises(InvalidSettingValueError, match=reason):
         _catalogue().normalise(TOTALS, value)

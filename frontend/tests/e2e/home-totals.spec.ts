@@ -41,7 +41,14 @@ async function pricedItems(request: APIRequestContext) {
 test('shows the totals the person chose, one value per currency', async ({ page, request }) => {
 	const type = await pricedItems(request);
 	const saved = await request.patch('/api/v1/me/settings', {
-		data: { values: { 'home.totals': [`sum:${type.slug}/price`] } }
+		data: {
+			values: {
+				'home.totals': {
+					automatic: false,
+					measures: [{ fn: 'sum', type: type.slug, key: 'price' }]
+				}
+			}
+		}
 	});
 	expect(saved.ok(), await saved.text()).toBeTruthy();
 
@@ -57,7 +64,7 @@ test('shows the totals the person chose, one value per currency', async ({ page,
 test('adds a total from Home and keeps it after a reload', async ({ page, request }) => {
 	const type = await pricedItems(request);
 	await request.patch('/api/v1/me/settings', {
-		data: { values: { 'home.totals': [] } }
+		data: { values: { 'home.totals': { automatic: false, measures: [] } } }
 	});
 
 	await page.goto('/');
