@@ -9,8 +9,11 @@ from uuid import UUID, uuid7
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# Tunables are flat: one JSON scalar or a list of strings.
-type SettingValue = bool | int | float | str | list[str]
+# A shown tunable is flat (one JSON scalar or a list of strings); a hidden one may
+# hold any JSON, such as an object or a list of objects.
+type SettingValue = (
+    bool | int | float | str | list[SettingValue] | dict[str, SettingValue]
+)
 
 
 class SettingScope(StrEnum):

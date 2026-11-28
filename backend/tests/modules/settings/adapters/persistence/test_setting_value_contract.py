@@ -49,6 +49,22 @@ async def test_every_flat_value_round_trips(
     assert type(got.value) is type(value)
 
 
+@pytest.mark.parametrize(
+    "value",
+    [{}, {"automatic": False, "measures": [{"fn": "sum", "key": "price"}]}, [{"a": 1}]],
+    ids=repr,
+)
+async def test_structured_values_round_trip(
+    values: SettingValueRepository, make_stored: Stored, value: SettingValue
+) -> None:
+    """A hidden setting's object or list of objects comes back as saved."""
+    key = f"contract.{uuid7().hex}"
+    await values.save(make_stored(key, value))
+    got = await values.get(SettingScope.INSTANCE, None, key)
+    assert got is not None
+    assert got.value == value
+
+
 async def test_saving_again_replaces_the_value_and_audit_fields(
     values: SettingValueRepository, make_stored: Stored
 ) -> None:

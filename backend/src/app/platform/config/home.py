@@ -1,10 +1,14 @@
 from functools import lru_cache
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Scope, Tunable
+from app.shared_kernel.measure_shape import (
+    duplicate_measure_problem,
+    measure_shape_problem,
+)
 
 # The frontend disables "Show on Home", with the reason, at the same limit.
 MAX_HOME_COLLECTIONS: Final = 50
@@ -17,6 +21,51 @@ def _no_repeats(ids: list[str]) -> list[str]:
         msg = "a collection is listed more than once"
         raise ValueError(msg)
     return ids
+
+
+# The totals Home shows: measures as for `POST /nodes/aggregate`, over every item.
+MAX_HOME_TOTALS: Final = 10
+_TEXT = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class HomeTotal(BaseModel):
+    """One total: a function over a type's field (`type`, `key`) or a saved field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fn: Literal["count", "sum", "avg", "min", "max", "distinct"]
+    type: _TEXT | None = None
+    key: _TEXT | None = None
+    origin: _TEXT | None = None
+
+    @model_validator(mode="after")
+    def _is_a_well_formed_measure(self) -> Self:
+        """Apply the one rule for what a measure looks like, as everywhere else."""
+        problem = measure_shape_problem(self.model_dump(exclude_none=True))
+        if problem is not None:
+            raise ValueError(problem)
+        return self
+
+
+class HomeTotals(BaseModel):
+    """The totals on Home: the client's automatic pick, or the person's own list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    automatic: bool = True
+    measures: Annotated[list[HomeTotal], Field(max_length=MAX_HOME_TOTALS)] = Field(
+        default_factory=list
+    )
+
+    @model_validator(mode="after")
+    def _lists_each_total_once(self) -> Self:
+        """A total is listed once, as in a collection's summary."""
+        problem = duplicate_measure_problem(
+            [m.model_dump(exclude_none=True) for m in self.measures]
+        )
+        if problem is not None:
+            raise ValueError(problem)
+        return self
 
 
 class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
@@ -35,6 +84,20 @@ class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
         ),
         AfterValidator(_no_repeats),
         # Changed from a collection's page, and not a deployment's to choose.
+        Tunable(scope=Scope.USER, hidden=True, env_default=False),
+    ]
+    totals: Annotated[
+        HomeTotals,
+        Field(
+            default_factory=HomeTotals,
+            title="Totals on Home",
+            description=(
+                "The totals shown on Home, taken over every item. While `automatic` "
+                + "is true the app picks money fields to add up and number fields to "
+                + "average; otherwise `measures` is the person's own list, empty for "
+                + "none. Changed from the Totals block."
+            ),
+        ),
         Tunable(scope=Scope.USER, hidden=True, env_default=False),
     ]
 

@@ -44419,9 +44419,20 @@
               "type": "string"
             },
             "type": "array"
+          },
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
           }
         ],
-        "description": "A setting's value: a flag, number, text or list of text."
+        "description": "A setting's value: a flag, number, text or list of text; a hidden setting may also be an object or a list of objects."
       },
       "SettingResponse": {
         "properties": {

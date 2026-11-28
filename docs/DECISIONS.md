@@ -898,7 +898,7 @@ Further known limits, left as they are for now:
 
 **Not chosen:** resolving per-item keys through the type (no type is involved) and a server-side stale-field warning (it would need a scan of every overlay on each search).
 
-**Update (2026-11-15):** `field_kind` without `type` now means that key and kind on *any* item: a type field or the item's own field. It may name a table column (`sub_key`), which reaches type fields only. The rule that a type field never matches a per-item condition is reversed on purpose. See "Field conditions across item types".
+**Update (2026-11-15):** `field_kind` without `type` now means that key and kind on _any_ item: a type field or the item's own field. It may name a table column (`sub_key`), which reaches type fields only. The rule that a type field never matches a per-item condition is reversed on purpose. See "Field conditions across item types".
 
 ## Smart collections: a stored search, resolved through bridges (2026-10-17)
 
@@ -1922,14 +1922,14 @@ The import page uploads the file once, as it is chosen, and follows the import's
 
 **Decision:** Parent types are one level deep, a subtype takes its parent's fields live, items may sit on the parent, and searching the parent includes its subtypes (#320, #773). This records what was compared. It was read from each project's public documentation on 2026-11-26; where a page said nothing, it says "not confirmed" instead of guessing, and it is a comparison of what was found, not a verdict on the tools.
 
-| Tool | What its documentation says | Hierarchy of types or categories | Child takes its parent's fields |
-| ---- | --------------------------- | -------------------------------- | ------------------------------- |
-| Tana | A supertag can extend another; the child gets the parent's template fields and content, can add its own, and cannot remove the inherited ones; fields added to the child do not appear on the parent | Yes | Yes |
-| InvenTree | Part categories are hierarchical, and a category's part list includes its sub-categories' parts; a template part has variants that reuse its information | Yes, for categories and for template and variant parts | Partly: a variant reuses its template's information, and the docs read did not list which fields |
-| Koillection | A collection holds items and can hold nested collections; templates add fields to items | Yes, for collections | Not confirmed |
-| Snipe-IT | An asset has a category and a model; a model carries a custom fieldset, and assets inherit from it | No parent categories mentioned | Not between types: a model passes fields to its assets |
-| Binner | The README lists nested category placement and custom fields | Appears so, with no detail given | Not confirmed |
-| Homebox | The README lists categories, locations, tags and custom fields on items | Not confirmed (the documentation site could not be read) | Not confirmed |
+| Tool        | What its documentation says                                                                                                                                                                          | Hierarchy of types or categories                         | Child takes its parent's fields                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Tana        | A supertag can extend another; the child gets the parent's template fields and content, can add its own, and cannot remove the inherited ones; fields added to the child do not appear on the parent | Yes                                                      | Yes                                                                                              |
+| InvenTree   | Part categories are hierarchical, and a category's part list includes its sub-categories' parts; a template part has variants that reuse its information                                             | Yes, for categories and for template and variant parts   | Partly: a variant reuses its template's information, and the docs read did not list which fields |
+| Koillection | A collection holds items and can hold nested collections; templates add fields to items                                                                                                              | Yes, for collections                                     | Not confirmed                                                                                    |
+| Snipe-IT    | An asset has a category and a model; a model carries a custom fieldset, and assets inherit from it                                                                                                   | No parent categories mentioned                           | Not between types: a model passes fields to its assets                                           |
+| Binner      | The README lists nested category placement and custom fields                                                                                                                                         | Appears so, with no detail given                         | Not confirmed                                                                                    |
+| Homebox     | The README lists categories, locations, tags and custom fields on items                                                                                                                              | Not confirmed (the documentation site could not be read) | Not confirmed                                                                                    |
 
 - **What matched our need.** Tana's extended supertags and InvenTree's template and variant parts are the closest to a base that several kinds share. Both keep the base's fields in one place, which is what a collector wants for Memorabilia with Poster, Photo print and Programme.
 - **One level.** No collector case here needs a deeper tree, and each extra level makes inherited fields, the merge or keep choices, the family search and the grouped picker recursive (see "Parent types: an item type may be a subtype of another").
@@ -2169,3 +2169,11 @@ The totals above a collection's items (#136) are the person's own choice, so the
 ## One rule for what a measure looks like (2026-11-28)
 
 A measure (`{fn, type, key}`, `{fn, origin}`, or a bare `count`) is accepted in four places: the aggregate endpoint, a collection's `summary`, Home's totals and a bundle's collections. `shared_kernel/measure_shape.py` holds the shape rules once (the functions, the keys, a type's field needing both `type` and `key`, `origin` excluding them, short non-empty text without NUL), and each place calls it, so a total cannot be saved that the aggregate would refuse for its shape. It does not check that a field still exists or that a function can read its kind: fields change after a total is saved, so that stays with the aggregate, and the strip copes with a total that no longer runs (it reads each on its own when the batch is refused and marks only that one).
+
+## Home's totals are a hidden per-person setting over every item (2026-11-28)
+
+Home's Totals block (#136) uses the same strip as a collection page, with its totals kept in the hidden per-person setting `home.totals`, as `home.collections` keeps the collections.
+
+- **A hidden setting may hold any JSON.** A shown tunable must stay flat (one scalar or a list of strings), because the Preferences form draws it. A hidden one is never drawn, so `_is_flat` is only checked for shown ones, `SettingValue` and the API's `SettingJson` widen to objects and lists of objects, and storage (JSONB) needed no change. A shown structured setting would still need a widget, so it stays refused.
+- **An object, not a nullable list.** `home.totals` is `{automatic, measures}`: `automatic` (the default) lets the client pick, otherwise `measures` is the person's own list of `{fn, type, key, origin}` (ten at most, the same shape as a collection's `summary`), and an empty list is the choice of none. Null is avoided so "no value" and "chose nothing" cannot be confused in the settings layers. The server returns every measure key, null when unused, and the client drops them.
+- **Over every item, for now.** The plan on #122 gave the block a query as well; nothing on Home chooses one yet, so the block totals every item, and the query can join the setting when something does.

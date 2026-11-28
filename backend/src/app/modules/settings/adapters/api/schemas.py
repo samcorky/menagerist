@@ -1,6 +1,6 @@
 """Request and response bodies for the settings API."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -10,8 +10,13 @@ from app.modules.settings.domain.setting import ResolvedSetting  # noqa: TC001
 from app.platform.request_model import RequestModel
 
 type SettingJson = Annotated[
-    bool | int | float | str | list[str],
-    Field(description="A setting's value: a flag, number, text or list of text."),
+    bool | int | float | str | list[str] | dict[str, Any] | list[dict[str, Any]],
+    Field(
+        description=(
+            "A setting's value: a flag, number, text or list of text; a hidden "
+            + "setting may also be an object or a list of objects."
+        )
+    ),
 ]
 
 

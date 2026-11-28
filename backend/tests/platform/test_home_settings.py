@@ -68,3 +68,86 @@ def test_a_bad_list_is_refused(value: object, reason: str) -> None:
     """Non-ids, too many and repeats are refused before anything is saved."""
     with pytest.raises(InvalidSettingValueError, match=reason):
         _catalogue().normalise(KEY, value)
+
+
+TOTALS = "home.totals"
+AUTOMATIC = {"automatic": True, "measures": []}
+
+
+def test_totals_are_hidden_per_person_and_automatic_by_default() -> None:
+    """Unset means the automatic totals, and nothing in the environment sets it."""
+    descriptor = _catalogue().descriptor(TOTALS)
+
+    assert descriptor.scope is SettingScope.USER
+    assert descriptor.hidden
+    assert descriptor.env_name is None
+    assert descriptor.default == AUTOMATIC
+
+
+def test_a_structured_value_is_kept_and_empty_means_none() -> None:
+    """A person's own list is kept as given; an empty one is the choice of none."""
+    own = {
+        "automatic": False,
+        "measures": [
+            {"fn": "sum", "type": "film", "key": "price", "origin": None},
+            {"fn": "avg", "type": None, "key": None, "origin": "p1"},
+            {"fn": "count", "type": None, "key": None, "origin": None},
+        ],
+    }
+
+    assert _catalogue().normalise(TOTALS, own) == own
+    none = {"automatic": False, "measures": []}
+    assert _catalogue().normalise(TOTALS, none) == none
+    assert _catalogue().normalise(TOTALS, {}) == AUTOMATIC
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ({"measures": [{"fn": "total"}]}, "Input should be"),
+        ({"measures": [{"fn": "sum", "colour": "red"}]}, "Extra inputs"),
+        ({"measures": [{"fn": "sum", "type": "film", "key": ""}]}, "at least 1"),
+        ({"measures": [{"fn": "sum"}]}, "needs a field"),
+        ({"measures": [{"fn": "sum", "type": "film"}]}, "needs both"),
+        (
+            {"measures": [{"fn": "sum", "origin": "p1", "key": "k", "type": "t"}]},
+            "origin",
+        ),
+        ({"measures": [{"fn": "count"}] * 11}, "at most 10"),
+        ({"measures": [{"fn": "count"}, {"fn": "count"}]}, "more than once"),
+        ({"automatic": "maybe"}, "boolean"),
+        ({"other": 1}, "Extra inputs"),
+        ("sum", "dictionary|object|valid"),
+    ],
+)
+def test_bad_totals_are_refused(value: object, reason: str) -> None:
+    """An unknown function or property, a half-named field or too many are refused."""
+    with pytest.raises(InvalidSettingValueError, match=reason):
+        _catalogue().normalise(TOTALS, value)
+
+
+@pytest.mark.parametrize(
+    "measure",
+    [
+        {"fn": "count"},
+        {"fn": "distinct"},
+        {"fn": "distinct", "type": "film", "key": "format"},
+        {"fn": "sum", "origin": "p1"},
+        {"fn": "sum", "type": "film"},
+        {"fn": "avg", "origin": "p1", "type": "film", "key": "k"},
+    ],
+    ids=repr,
+)
+def test_home_totals_agree_with_the_shared_measure_rule(
+    measure: dict[str, str],
+) -> None:
+    """A total Home keeps is one the aggregate would accept for its shape."""
+    from app.shared_kernel.measure_shape import measure_shape_problem
+
+    body = {"automatic": False, "measures": [measure]}
+
+    if measure_shape_problem(measure) is None:
+        assert _catalogue().normalise(TOTALS, body)
+    else:
+        with pytest.raises(InvalidSettingValueError):
+            _catalogue().normalise(TOTALS, body)
