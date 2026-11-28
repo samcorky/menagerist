@@ -548,3 +548,27 @@ async def test_refuses_to_group_by_a_saved_field_of_mixed_kinds() -> None:
             ),
             ALICE,
         )
+
+
+async def test_type_groups_sort_by_the_label_shown() -> None:
+    """Ordering by key follows the type's label, not its slug."""
+    use_case = await _world()
+    repos = use_case._repos
+    for slug, label in (("aaa", "Zine"), ("zzz", "Album")):
+        await repos.node_types.add(
+            NodeType.create(owner_id=ALICE.id, slug=slug, label=label)
+        )
+        await repos.nodes.add(
+            Node.create(owner_id=ALICE.id, name=slug, type=slug, attributes={})
+        )
+
+    result = await use_case.handle(
+        AggregateNodesQuery(measures=[{"fn": "count"}], group_by={"by": "type"}),
+        ALICE,
+    )
+
+    assert result.groups is not None
+    assert [g.label for g in result.groups][:2] == ["Album", "Book"]
+    assert [g.label for g in result.groups].index("Album") < [
+        g.label for g in result.groups
+    ].index("Zine")

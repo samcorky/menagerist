@@ -13,7 +13,10 @@ import structlog
 from app.modules.graph.application.field_scope_expansion import fields_reached
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
-from app.modules.graph.application.type_catalogue import load_node_types
+from app.modules.graph.application.type_catalogue import (
+    load_edge_types,
+    load_node_types,
+)
 from app.modules.graph.application.type_families import type_views
 from app.modules.graph.domain.aggregate import (
     GROUPABLE_KINDS,
@@ -147,10 +150,19 @@ class AggregateNodes(
         group = None
         if grouping is not None:
             _check_order(grouping, ready)
-            group = _resolve_group(grouping, schemas, families)
+            directional = (
+                {
+                    str(t.slug): t.directional
+                    for t in await load_edge_types(self._repos, scope)
+                }
+                if grouping.by == "related"
+                else {}
+            )
+            group = _resolve_group(grouping, schemas, families, directional)
             if group is None:
+                lost = "relationship" if grouping.by == "related" else "field"
                 warnings.append(
-                    QueryWarning("group_by", "That field no longer exists.")
+                    QueryWarning("group_by", f"That {lost} no longer exists.")
                 )
         counted = await self._repos.nodes.search_count(scope=scope, resolved=resolved)
         answers = iter(
@@ -168,7 +180,8 @@ class AggregateNodes(
         listed = await self._repos.nodes.aggregate_groups(
             scope=scope, resolved=resolved, group=group, measures=runnable
         )
-        every = [_aligned(g, ready) for g in listed]
+        labels = {str(t.slug): t.label for t in node_types}
+        every = [_labelled(_aligned(g, ready), grouping, labels) for g in listed]
         shown, hidden = arrange_groups(every, grouping)
         other = None
         if hidden:
@@ -184,10 +197,9 @@ class AggregateNodes(
                 count=rest.count,
                 values=list(_aligned(rest, ready).values),
             )
-        labels = {str(t.slug): t.label for t in node_types}
         return replace(
             result,
-            groups=[_group(g, grouping, labels) for g in shown],
+            groups=[_group(g) for g in shown],
             other=other,
         )
 
@@ -272,13 +284,24 @@ def _resolve_group(
     grouping: GroupBy,
     schemas: Mapping[str, Mapping[str, Any]],
     families: Mapping[str, tuple[str, ...]],
+    directional: Mapping[str, bool],
 ) -> ResolvedGroup | None:
     """Check the grouping against the item types; None when its field is gone.
+
+    A related grouping is checked against the live relationships instead, with
+    whether each has a direction.
 
     Raises:
         InvalidQueryError: If the field is of a kind that cannot name a group, or
             the fields a saved field reaches are of different kinds.
     """
+    if grouping.by == "related":
+        slug = grouping.relationship or ""
+        if slug not in directional:
+            return None
+        return ResolvedGroup(
+            group=grouping, kind=None, sources=(), directional=directional[slug]
+        )
     if grouping.by != "field":
         return ResolvedGroup(group=grouping, kind=None, sources=())
     named = Measure(
@@ -305,20 +328,26 @@ def _aligned(group: GroupValue, ready: Sequence[ResolvedMeasure | None]) -> Grou
     answers = iter(group.values)
     return GroupValue(
         key=group.key,
+        label=group.label,
         count=group.count,
         values=tuple(MeasureValue() if m is None else next(answers) for m in ready),
     )
 
 
-def _group(
+def _labelled(
     group: GroupValue, grouping: GroupBy, type_labels: Mapping[str, str]
-) -> AggregateGroup:
-    if group.key is None:
-        label = UNSET_LABEL
-    elif grouping.by == "type":
-        label = type_labels.get(group.key, group.key)
-    else:
-        label = group.key
+) -> GroupValue:
+    """The group with the label to show, set before sorting so order follows it."""
+    if group.key is None or group.label is not None:
+        return group
+    label = (
+        type_labels.get(group.key, group.key) if grouping.by == "type" else group.key
+    )
+    return replace(group, label=label)
+
+
+def _group(group: GroupValue) -> AggregateGroup:
+    label = UNSET_LABEL if group.key is None else (group.label or group.key)
     return AggregateGroup(
         key=group.key, label=label, count=group.count, values=list(group.values)
     )
