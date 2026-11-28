@@ -473,6 +473,10 @@ def test_an_item_and_a_connection_may_leave_out_what_is_optional() -> None:
             "up to 10 totals",
         ),
         (
+            _v3(collections=[_collection(summary=[{"fn": "count"}, {"fn": "count"}])]),
+            "listed more than once",
+        ),
+        (
             _v3(collections=[_collection(summary=[{"fn": "sum"}])]),
             "summary: `sum` needs a field",
         ),

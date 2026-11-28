@@ -8,7 +8,10 @@ from app.modules.collections.domain.errors import (
     CollectionKindError,
     InvalidCollectionError,
 )
-from app.shared_kernel.measure_shape import measure_shape_problem
+from app.shared_kernel.measure_shape import (
+    duplicate_measure_problem,
+    measure_shape_problem,
+)
 from app.shared_kernel.mixins import Identifiable, SoftDeletable
 from app.shared_kernel.slug import Slug
 
@@ -167,3 +170,6 @@ def _check_summary(summary: list[dict[str, Any]]) -> None:
         problem = measure_shape_problem(entry)
         if problem is not None:
             raise InvalidCollectionError(f"A summary total is not valid: {problem}")
+    repeated = duplicate_measure_problem(summary)
+    if repeated is not None:
+        raise InvalidCollectionError(f"A summary total is not valid: {repeated}")

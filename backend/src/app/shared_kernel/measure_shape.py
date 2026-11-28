@@ -7,7 +7,7 @@ one looks like live here, once. Whether its field still exists, and a function
 that can read the field's kind, are checked where the measure runs.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 FUNCTIONS: Final[frozenset[str]] = frozenset(
@@ -52,6 +52,21 @@ def field_problem(raw: Mapping[str, Any]) -> str | None:
     return None
 
 
+def duplicate_measure_problem(measures: Sequence[Mapping[str, Any]]) -> str | None:
+    """Why a list of measures repeats one, or None when each is there once.
+
+    Two measures are the same when they have the same function and field, however
+    their keys are written or whether an unused one is null.
+    """
+    seen: set[tuple[object, ...]] = set()
+    for measure in measures:
+        key = tuple(measure.get(name) for name in ("fn", "type", "key", "origin"))
+        if key in seen:
+            return "A measure is listed more than once."
+        seen.add(key)
+    return None
+
+
 def measure_shape_problem(raw: object) -> str | None:
     """What is wrong with the shape of a measure, or None when it is well formed."""
     if not isinstance(raw, Mapping):
@@ -60,7 +75,8 @@ def measure_shape_problem(raw: object) -> str | None:
     if unknown:
         return f"Unknown measure property: {sorted(unknown)[0]}."
     fn = raw.get("fn")
-    if fn not in FUNCTIONS:
+    # A list or object is unhashable: say so before looking it up in a set.
+    if not isinstance(fn, str) or fn not in FUNCTIONS:
         return f"`fn` is one of {', '.join(sorted(FUNCTIONS))}."
     problem = field_problem(raw)
     if problem is not None:

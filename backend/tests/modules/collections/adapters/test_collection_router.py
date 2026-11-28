@@ -911,9 +911,19 @@ def test_patch_sets_resets_and_validates_the_summary(api: Api) -> None:
         f"{BASE}/{created['id']}", json={"summary": [], "reset_summary": True}
     )
     bad = api.client.patch(f"{BASE}/{created['id']}", json={"summary": [{"x": 1}]})
+    unhashable = api.client.patch(
+        f"{BASE}/{created['id']}", json={"summary": [{"fn": []}]}
+    )
+    repeated = api.client.patch(
+        f"{BASE}/{created['id']}", json={"summary": [{"fn": "count"}] * 2}
+    )
 
     assert chosen.json()["summary"] == totals
     assert renamed.json()["summary"] == totals
     assert reset.json()["summary"] is None
     assert both.status_code == 400
-    assert bad.status_code == 400
+    assert (bad.status_code, unhashable.status_code, repeated.status_code) == (
+        400,
+        400,
+        400,
+    )

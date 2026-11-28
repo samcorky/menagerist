@@ -20,7 +20,10 @@ from app.modules.transfer.domain.bundle import (
     unportable_condition,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
-from app.shared_kernel.measure_shape import measure_shape_problem
+from app.shared_kernel.measure_shape import (
+    duplicate_measure_problem,
+    measure_shape_problem,
+)
 
 _ENVELOPE = {"format", "version", "presets"}
 _TYPE_SECTIONS = {"relationship_types", "item_types"}
@@ -260,6 +263,9 @@ def _summary(
         problem = measure_shape_problem(total)
         if problem is not None:
             raise InvalidBundleError(f"{where} summary: {problem}")
+    repeated = duplicate_measure_problem(raw)
+    if repeated is not None:
+        raise InvalidBundleError(f"{where} summary: {repeated}")
     return tuple(dict(total) for total in raw)
 
 
