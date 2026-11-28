@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
 from app.modules.graph.domain.query import InvalidQueryError
+from app.shared_kernel.measure_shape import field_problem, measure_shape_problem
 
 MAX_MEASURES: Final = 10
 # Totals and averages are given to this many decimal places, in SQL and in memory.
@@ -23,10 +24,6 @@ type GroupAxis = Literal["field", "type", "tag", "related"]
 type Direction = Literal["out", "in", "any"]
 type GroupOrder = Literal["key", "count", "measure"]
 type AggregateFn = Literal["count", "sum", "avg", "min", "max", "distinct"]
-
-FUNCTIONS: Final[frozenset[str]] = frozenset(
-    {"count", "sum", "avg", "min", "max", "distinct"}
-)
 
 # The kinds of field whose values name a group. A multiple-choice value is in one
 # group for each choice it holds.
@@ -138,20 +135,10 @@ def _field_ref(
     raw: Mapping[str, Any], path: str
 ) -> tuple[str | None, str | None, str | None]:
     """The `type`, `key` and `origin` of a field a measure or a grouping names."""
-    type_slug = _text(raw, "type", path)
-    key = _text(raw, "key", path)
-    origin = _text(raw, "origin", path)
-    if origin is not None and (type_slug is not None or key is not None):
-        raise InvalidQueryError(
-            "Name a saved field with `origin`, or a type's field with `type` and"
-            + " `key`, not both.",
-            path=path,
-        )
-    if origin is None and (type_slug is None) != (key is None):
-        raise InvalidQueryError(
-            "A type's field needs both `type` and `key`.", path=path
-        )
-    return type_slug, key, origin
+    problem = field_problem(raw)
+    if problem is not None:
+        raise InvalidQueryError(problem, path=path)
+    return raw.get("type"), raw.get("key"), raw.get("origin")
 
 
 def parse_measure(raw: object, path: str) -> Measure:
@@ -160,21 +147,14 @@ def parse_measure(raw: object, path: str) -> Measure:
     Raises:
         InvalidQueryError: With `path` for anything that is not a measure.
     """
-    if not isinstance(raw, Mapping):
-        raise InvalidQueryError("A measure is an object.", path=path)
-    unknown = set(raw) - {"fn", "type", "key", "origin"}
-    if unknown:
-        msg = f"Unknown measure property: {sorted(unknown)[0]}."
-        raise InvalidQueryError(msg, path=path)
-    fn = raw.get("fn")
-    if fn not in FUNCTIONS:
-        raise InvalidQueryError(
-            f"`fn` is one of {', '.join(sorted(FUNCTIONS))}.", path=path
-        )
-    type_slug, key, origin = _field_ref(raw, path)
-    if fn != "count" and origin is None and key is None:
-        raise InvalidQueryError(f"`{fn}` needs a field to read.", path=path)
-    return Measure(fn=cast("AggregateFn", fn), type=type_slug, key=key, origin=origin)
+    problem = measure_shape_problem(raw)
+    if problem is not None:
+        raise InvalidQueryError(problem, path=path)
+    shaped = cast("Mapping[str, Any]", raw)
+    type_slug, key, origin = _field_ref(shaped, path)
+    return Measure(
+        fn=cast("AggregateFn", shaped["fn"]), type=type_slug, key=key, origin=origin
+    )
 
 
 def parse_measures(raw: Sequence[object]) -> tuple[Measure, ...]:

@@ -348,6 +348,10 @@ async def count_collection_items(
             CollectionKindError,
             detail="Only a smart collection has a definition.",
         ),
+        **error_response(
+            InvalidCollectionError,
+            detail="Give either a summary or reset_summary.",
+        ),
     },
 )
 async def update_collection(
@@ -360,11 +364,16 @@ async def update_collection(
     cond: ConditionalPatchDep,
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> CollectionResponse | Response:
-    """Update a collection's name, description, slug or smart definition.
+    """Update a collection's name, description, slug, smart definition or totals.
 
     Give `slug` to set the link or `regenerate_slug` to rebuild it from the
     name, not both. A slug in use is a 409. The old slug stops working; the id
     always does. The kind is immutable.
+
+    `summary` sets the totals shown on the collection (up to 10 measures as for
+    `POST /nodes/aggregate`; an empty list shows none) and `reset_summary` goes
+    back to the automatic ones, not both. A malformed total is a 400; whether a
+    total still names a field a function can read is checked when it runs.
     """
     current = await get_usecase.handle(
         GetCollectionQuery(collection_id=collection_id), actor

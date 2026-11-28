@@ -2,11 +2,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final
 
 from app.modules.collections.domain.errors import (
     CollectionKindError,
     InvalidCollectionError,
+)
+from app.shared_kernel.measure_shape import (
+    duplicate_measure_problem,
+    measure_shape_problem,
 )
 from app.shared_kernel.mixins import Identifiable, SoftDeletable
 from app.shared_kernel.slug import Slug
@@ -47,6 +51,9 @@ class Collection(Identifiable, SoftDeletable):
     owner_id: uuid.UUID
     visibility: Visibility = Visibility.PRIVATE
     definition: dict[str, Any] | None = None
+    # The totals shown on the collection: null means "automatic", a list is the
+    # person's own choice (possibly none). Opaque to this module beyond its shape.
+    summary: list[dict[str, Any]] | None = None
 
     @classmethod
     def create(
@@ -113,6 +120,17 @@ class Collection(Identifiable, SoftDeletable):
         self.definition = definition
         self.touch()
 
+    def replace_summary(self, summary: list[dict[str, Any]] | None) -> None:
+        """Set the totals shown on the collection; None goes back to automatic.
+
+        Raises:
+            InvalidCollectionError: If it is not a short list of small objects.
+        """
+        if summary is not None:
+            _check_summary(summary)
+        self.summary = summary
+        self.touch()
+
     def ensure_manual_membership(self) -> None:
         """Guard a change to the collection's items.
 
@@ -132,3 +150,26 @@ class Membership:
     collection_id: uuid.UUID
     item_id: uuid.UUID
     added_at: datetime
+
+
+MAX_SUMMARY_ENTRIES: Final = 10
+
+
+def _check_summary(summary: list[dict[str, Any]]) -> None:
+    """Refuse a summary that is not up to ten well-formed measures.
+
+    Whether each names a field that still exists, and a function that can read its
+    kind, is for the aggregate that runs it to say, since fields can change after
+    it is saved.
+    """
+    if len(summary) > MAX_SUMMARY_ENTRIES:
+        raise InvalidCollectionError(
+            f"A summary has up to {MAX_SUMMARY_ENTRIES} totals."
+        )
+    for entry in summary:
+        problem = measure_shape_problem(entry)
+        if problem is not None:
+            raise InvalidCollectionError(f"A summary total is not valid: {problem}")
+    repeated = duplicate_measure_problem(summary)
+    if repeated is not None:
+        raise InvalidCollectionError(f"A summary total is not valid: {repeated}")

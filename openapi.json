@@ -26703,7 +26703,7 @@
           "Collections"
         ],
         "summary": "Update Collection",
-        "description": "Update a collection's name, description, slug or smart definition.\n\nGive `slug` to set the link or `regenerate_slug` to rebuild it from the\nname, not both. A slug in use is a 409. The old slug stops working; the id\nalways does. The kind is immutable.\n\n**Requires permission:** `collections:collection:write`",
+        "description": "Update a collection's name, description, slug, smart definition or totals.\n\nGive `slug` to set the link or `regenerate_slug` to rebuild it from the\nname, not both. A slug in use is a 409. The old slug stops working; the id\nalways does. The kind is immutable.\n\n`summary` sets the totals shown on the collection (up to 10 measures as for\n`POST /nodes/aggregate`; an empty list shows none) and `reset_summary` goes\nback to the automatic ones, not both. A malformed total is a 400; whether a\ntotal still names a field a function can read is checked when it runs.\n\n**Requires permission:** `collections:collection:write`",
         "operationId": "update_collection",
         "security": [
           {
@@ -26848,7 +26848,7 @@
                   "type": "about:blank",
                   "title": "InvalidCollectionError",
                   "status": 400,
-                  "detail": "A collection name must be 1 to 120 characters.",
+                  "detail": "Give either a summary or reset_summary.",
                   "instance": "https://menagerist.example/api/v1/collections/collection_id"
                 }
               }
@@ -36057,6 +36057,23 @@
             ],
             "title": "Definition",
             "description": "The rule of a smart collection."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "The totals shown on it, as measures for `POST /nodes/aggregate`; absent for the automatic ones."
           }
         },
         "additionalProperties": false,
@@ -37294,6 +37311,22 @@
             ],
             "title": "Definition",
             "description": "A smart collection's search query; null if manual."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "The totals the person chose to show, as measures for `POST /nodes/aggregate`; null means the automatic ones."
           },
           "item_count": {
             "type": "integer",
@@ -44858,6 +44891,29 @@
             ],
             "title": "Definition",
             "description": "Replaces a smart collection's search query."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "Replaces the totals shown on the collection: up to 10 measures, each `{fn, type, key}` or `{fn, origin}` as for `POST /nodes/aggregate`. An empty list shows none. Cannot be combined with `reset_summary`."
+          },
+          "reset_summary": {
+            "type": "boolean",
+            "title": "Reset Summary",
+            "description": "Go back to the automatic totals. Cannot be combined with `summary`.",
+            "default": false
           },
           "slug": {
             "anyOf": [

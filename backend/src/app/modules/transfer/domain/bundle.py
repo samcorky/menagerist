@@ -229,7 +229,8 @@ class BundleCollection:
     """A collection: a manual list of pack items, or a smart one with a `definition`.
 
     Exactly one of `item_refs` and `definition` is given. A definition is a query
-    tree that names only things a pack can name stably.
+    tree that names only things a pack can name stably. `summary` is the totals the
+    person chose to show on it (measures); None leaves them automatic.
     """
 
     ref: str
@@ -237,6 +238,7 @@ class BundleCollection:
     description: str | None = None
     item_refs: tuple[str, ...] = ()
     definition: Mapping[str, Any] | None = None
+    summary: tuple[Mapping[str, Any], ...] | None = None
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)

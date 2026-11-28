@@ -354,6 +354,7 @@ def _collection(**change: object) -> dict[str, Any]:
         "description": None,
         "item_refs": ["blue"],
         "definition": None,
+        "summary": None,
     }
     entry.update(change)
     return entry
@@ -404,6 +405,20 @@ def test_a_version_three_file_carries_items_connections_and_collections() -> Non
     assert written["version"] == 3
 
 
+def test_a_collections_chosen_totals_survive_a_round_trip() -> None:
+    """The totals a person chose are carried; none given stays automatic."""
+    totals = [{"fn": "sum", "type": "record", "key": "price"}, {"fn": "count"}]
+    data = _v3(
+        collections=[_collection(summary=totals), _collection(ref="auto", summary=None)]
+    )
+
+    bundle = CODEC.decode(data)
+
+    assert bundle.collections[0].summary == tuple(totals)
+    assert bundle.collections[1].summary is None
+    assert CODEC.encode(bundle)["collections"] == data["collections"]
+
+
 def test_an_item_and_a_connection_may_leave_out_what_is_optional() -> None:
     """Only the names and refs are needed."""
     bundle = CODEC.decode(
@@ -452,6 +467,19 @@ def test_an_item_and_a_connection_may_leave_out_what_is_optional() -> None:
             "either item_refs or a def",
         ),
         (_v3(collections=[_collection(definition=[])]), "definition must be an obj"),
+        (_v3(collections=[_collection(summary="sum")]), "summary must be a list"),
+        (
+            _v3(collections=[_collection(summary=[{"fn": "count"}] * 11)]),
+            "up to 10 totals",
+        ),
+        (
+            _v3(collections=[_collection(summary=[{"fn": "count"}, {"fn": "count"}])]),
+            "listed more than once",
+        ),
+        (
+            _v3(collections=[_collection(summary=[{"fn": "sum"}])]),
+            "summary: `sum` needs a field",
+        ),
         (
             _v3(
                 collections=[
