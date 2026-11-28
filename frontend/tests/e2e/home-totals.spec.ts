@@ -69,7 +69,8 @@ test('adds a total from Home and keeps it after a reload', async ({ page, reques
 
 	await page.goto('/');
 	const totals = page.getByRole('region', { name: 'Totals' });
-	await totals.getByRole('button', { name: 'Edit totals' }).click();
+	await expect(totals).toContainText('No totals shown.');
+	await page.screenshot({ path: test.info().outputPath('home-totals-empty.png') });
 	await totals.getByRole('button', { name: 'Add a total' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add a total' });
 	await dialog.getByLabel('Field').selectOption(`${type.slug}/price`);
