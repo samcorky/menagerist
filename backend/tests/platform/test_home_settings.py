@@ -108,7 +108,7 @@ def test_a_structured_value_is_kept_and_empty_means_none() -> None:
         ({"measures": [{"fn": "sum", "colour": "red"}]}, "Extra inputs"),
         ({"measures": [{"fn": "sum", "type": "film", "key": ""}]}, "at least 1"),
         ({"measures": [{"fn": "sum"}]}, "needs a field"),
-        ({"measures": [{"fn": "sum", "type": "film"}]}, "type and key"),
+        ({"measures": [{"fn": "sum", "type": "film"}]}, "needs both"),
         (
             {"measures": [{"fn": "sum", "origin": "p1", "key": "k", "type": "t"}]},
             "origin",
@@ -123,3 +123,30 @@ def test_bad_totals_are_refused(value: object, reason: str) -> None:
     """An unknown function or property, a half-named field or too many are refused."""
     with pytest.raises(InvalidSettingValueError, match=reason):
         _catalogue().normalise(TOTALS, value)
+
+
+@pytest.mark.parametrize(
+    "measure",
+    [
+        {"fn": "count"},
+        {"fn": "distinct"},
+        {"fn": "distinct", "type": "film", "key": "format"},
+        {"fn": "sum", "origin": "p1"},
+        {"fn": "sum", "type": "film"},
+        {"fn": "avg", "origin": "p1", "type": "film", "key": "k"},
+    ],
+    ids=repr,
+)
+def test_home_totals_agree_with_the_shared_measure_rule(
+    measure: dict[str, str],
+) -> None:
+    """A total Home keeps is one the aggregate would accept for its shape."""
+    from app.shared_kernel.measure_shape import measure_shape_problem
+
+    body = {"automatic": False, "measures": [measure]}
+
+    if measure_shape_problem(measure) is None:
+        assert _catalogue().normalise(TOTALS, body)
+    else:
+        with pytest.raises(InvalidSettingValueError):
+            _catalogue().normalise(TOTALS, body)

@@ -5,6 +5,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Scope, Tunable
+from app.shared_kernel.measure_shape import measure_shape_problem
 
 # The frontend disables "Show on Home", with the reason, at the same limit.
 MAX_HOME_COLLECTIONS: Final = 50
@@ -35,16 +36,11 @@ class HomeTotal(BaseModel):
     origin: _TEXT | None = None
 
     @model_validator(mode="after")
-    def _names_one_field(self) -> Self:
-        """A total names a type's field, a saved field or (a count) neither."""
-        has_pair = self.type is not None and self.key is not None
-        half = (self.type is None) != (self.key is None)
-        if half or (self.origin is not None and (has_pair or self.key or self.type)):
-            msg = "name a type's field (type and key) or a saved field (origin)"
-            raise ValueError(msg)
-        if self.fn != "count" and not has_pair and self.origin is None:
-            msg = f"{self.fn} needs a field to read"
-            raise ValueError(msg)
+    def _is_a_well_formed_measure(self) -> Self:
+        """Apply the one rule for what a measure looks like, as everywhere else."""
+        problem = measure_shape_problem(self.model_dump(exclude_none=True))
+        if problem is not None:
+            raise ValueError(problem)
         return self
 
 

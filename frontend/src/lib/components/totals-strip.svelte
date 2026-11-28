@@ -58,7 +58,8 @@
 	const hasItems = $derived(itemCount > 0);
 
 	let editing = $state(false);
-	let results = $state<NodeMeasureResponse[] | null>(null);
+	// What each shown total came to, by its key: removing one must not move the rest's values.
+	let results = $state<Record<string, NodeMeasureResponse | 'unavailable'>>({});
 	let failed = $state(false);
 	let saving = $state(false);
 	let readSeq = 0;
@@ -70,7 +71,9 @@
 		void readKey;
 		const measures = $state.snapshot(totals);
 		if (measures.length === 0 || !catalogue.loaded) {
-			results = null;
+			// Whatever is still being read is for totals that are no longer shown.
+			readSeq += 1;
+			results = {};
 			failed = false;
 			return;
 		}
@@ -79,13 +82,32 @@
 
 	async function read(measures: Total[]) {
 		const seq = ++readSeq;
-		const result = await aggregateNodes({
-			body: { query, measures }
-		});
+		const whole = await aggregateNodes({ body: { query, measures } });
 		// A newer read has started: this answer is for totals that are no longer shown.
 		if (seq !== readSeq) return;
-		failed = !result.data;
-		results = result.data?.measures ?? null;
+		if (whole.data) {
+			results = Object.fromEntries(measures.map((m, i) => [totalKey(m), whole.data.measures[i]]));
+			failed = false;
+			return;
+		}
+		if (whole.response?.status !== 400) {
+			results = {};
+			failed = true;
+			return;
+		}
+		// The server refuses the whole request when one total no longer works (its field
+		// changed kind, say), so ask for each alone and mark only the one that cannot.
+		const each =
+			measures.length === 1
+				? [whole]
+				: await Promise.all(
+						measures.map((m) => aggregateNodes({ body: { query, measures: [m] } }))
+					);
+		if (seq !== readSeq) return;
+		results = Object.fromEntries(
+			measures.map((m, i) => [totalKey(m), each[i].data?.measures[0] ?? 'unavailable'])
+		);
+		failed = false;
 	}
 
 	async function save(next: Total[] | null, done: string) {
@@ -147,12 +169,18 @@
 	}
 
 	const rows = $derived(
-		totals.map((total, index) => {
+		totals.map((total) => {
 			const field = totalField(total, catalogue);
+			const result = results[totalKey(total)];
 			return {
 				total,
 				label: describeTotal(total, catalogue),
-				values: results?.[index] ? formatResult(results[index], field) : null
+				values:
+					result === undefined
+						? null
+						: result === 'unavailable'
+							? ('unavailable' as const)
+							: formatResult(result, field)
 			};
 		})
 	);
@@ -168,7 +196,9 @@
 				<div class="flex min-w-24 items-start gap-1">
 					<div>
 						<p class="text-xs text-muted-foreground">{row.label}</p>
-						{#if row.values}
+						{#if row.values === 'unavailable'}
+							<p class="text-sm text-muted-foreground">Can't be worked out</p>
+						{:else if row.values}
 							<p class="flex flex-wrap gap-x-2 text-lg font-semibold tabular-nums">
 								{#each row.values as value, i (value.currency ?? i)}
 									{#if i > 0}<span class="text-muted-foreground" aria-hidden="true">·</span>{/if}
