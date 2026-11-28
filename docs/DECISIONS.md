@@ -2169,3 +2169,11 @@ The totals above a collection's items (#136) are the person's own choice, so the
 ## One rule for what a measure looks like (2026-11-28)
 
 A measure (`{fn, type, key}`, `{fn, origin}`, or a bare `count`) is accepted in four places: the aggregate endpoint, a collection's `summary`, Home's totals and a bundle's collections. `shared_kernel/measure_shape.py` holds the shape rules once (the functions, the keys, a type's field needing both `type` and `key`, `origin` excluding them, short non-empty text without NUL), and each place calls it, so a total cannot be saved that the aggregate would refuse for its shape. It does not check that a field still exists or that a function can read its kind: fields change after a total is saved, so that stays with the aggregate, and the strip copes with a total that no longer runs (it reads each on its own when the batch is refused and marks only that one).
+
+## Home's totals are a hidden per-person setting over every item (2026-11-28)
+
+Home's Totals block (#136) uses the same strip as a collection page, with its totals kept in the hidden per-person setting `home.totals`, as `home.collections` keeps the collections.
+
+- **Strings, because a setting is flat.** A tunable is one JSON scalar or a list of strings, so each total is `function:type/key`, `function:origin=<saved field id>` or `count`, checked by a pattern and parsed on the client (`src/lib/home-totals.ts`). Ten at most, as on a collection.
+- **`automatic` is the default.** An optional list is not a setting shape either, so the default is the single marker `automatic` (the client picks), and an empty list is the person's own choice of none. The marker cannot be combined with totals.
+- **Over every item, for now.** The plan on #122 gave the block a query as well; nothing on Home chooses one yet, so the block totals every item, and the query can join the setting when something does.

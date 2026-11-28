@@ -68,3 +68,43 @@ def test_a_bad_list_is_refused(value: object, reason: str) -> None:
     """Non-ids, too many and repeats are refused before anything is saved."""
     with pytest.raises(InvalidSettingValueError, match=reason):
         _catalogue().normalise(KEY, value)
+
+
+TOTALS = "home.totals"
+
+
+def test_totals_are_hidden_per_person_and_automatic_by_default() -> None:
+    """Unset means the automatic totals, and nothing in the environment sets it."""
+    descriptor = _catalogue().descriptor(TOTALS)
+
+    assert descriptor.scope is SettingScope.USER
+    assert descriptor.hidden
+    assert descriptor.env_name is None
+    assert descriptor.default == ["automatic"]
+
+
+def test_a_list_of_totals_is_kept_and_an_empty_one_means_none() -> None:
+    """A person's own list, even an empty one, is kept as given."""
+    totals = ["sum:film/price", "avg:origin=p1", "count"]
+
+    assert _catalogue().normalise(TOTALS, totals) == totals
+    assert _catalogue().normalise(TOTALS, []) == []
+    assert _catalogue().normalise(TOTALS, ["automatic"]) == ["automatic"]
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        (["total:film/price"], "pattern"),
+        (["sum:film"], "pattern"),
+        (["sum"], "pattern"),
+        (["sum:fi lm/price"], "pattern"),
+        (["automatic", "count"], "automatic cannot"),
+        (["count"] * 11, "at most 10"),
+        ("sum", "list"),
+    ],
+)
+def test_bad_totals_are_refused(value: object, reason: str) -> None:
+    """An unknown function, a malformed field or too many are refused."""
+    with pytest.raises(InvalidSettingValueError, match=reason):
+        _catalogue().normalise(TOTALS, value)

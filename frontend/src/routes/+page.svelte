@@ -3,6 +3,8 @@
 	import { toast } from 'svelte-sonner';
 	import Page from '$lib/components/page.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
+	import HomeTotals from '$lib/components/home-totals.svelte';
+	import { buildCatalogue } from '$lib/query/fields';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
 	import SurpriseButton from '$lib/components/surprise-button.svelte';
@@ -81,6 +83,7 @@
 	let hasExamples = $state<boolean | null>(null);
 	let examplesDismissed = $state(isExamplesBannerDismissed());
 
+	const catalogue = $derived(buildCatalogue(types, types.length > 0));
 	const typeBySlug = $derived(new Map(types.map((t) => [t.slug, t])));
 	const schemaOf = (slug: string | null | undefined): AttributesSchema | null =>
 		effectiveSchema(typeBySlug.get(slug ?? ''));
@@ -380,6 +383,7 @@
 					resolve(itemsHref(noPhotoQuery()) as '/items')
 				)}
 			</div>
+			<HomeTotals {catalogue} typeSlugs={usedTypes.map((row) => row.slug)} itemCount={s.items} />
 		{/if}
 
 		<div class="grid items-start gap-x-6 gap-y-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
