@@ -27,6 +27,7 @@
 
 	let {
 		title,
+		label = 'Totals',
 		query,
 		chosen,
 		catalogue,
@@ -37,6 +38,8 @@
 	}: {
 		/** A heading, where the strip is not under one already. */
 		title?: string;
+		/** The name of the region, to tell strips apart where a page has several. */
+		label?: string;
 		/** The items the totals are taken over. */
 		query: Query;
 		/** The person's own totals, or null for the automatic ones. */
@@ -187,7 +190,7 @@
 </script>
 
 {#if hasItems && (totals.length > 0 || choices.length > 0)}
-	<section aria-label="Totals" class="mt-3 flex flex-col gap-2">
+	<section aria-label={label} class="mt-3 flex flex-col gap-2">
 		{#if title}
 			<h2 class="font-heading text-lg font-semibold">{title}</h2>
 		{/if}
