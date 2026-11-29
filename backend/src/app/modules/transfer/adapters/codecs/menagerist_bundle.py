@@ -260,7 +260,7 @@ def _summary(
             f"{where} summary must be a list of up to {MAX_SUMMARY_ENTRIES} totals"
         )
     for total in raw:
-        problem = measure_shape_problem(total)
+        problem = measure_shape_problem(total, kept=True)
         if problem is not None:
             raise InvalidBundleError(f"{where} summary: {problem}")
     repeated = duplicate_measure_problem(raw)

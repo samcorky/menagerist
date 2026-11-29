@@ -198,6 +198,20 @@ def test_a_new_collection_has_the_automatic_summary() -> None:
     assert _make().summary is None
 
 
+def test_a_summary_total_may_be_split_by_type_or_tag() -> None:
+    """A kept total carries `by`, and only type or tag are accepted."""
+    shelf = _make()
+
+    shelf.replace_summary([{"fn": "count", "by": "tag"}, {"fn": "count", "by": "type"}])
+    assert shelf.summary == [
+        {"fn": "count", "by": "tag"},
+        {"fn": "count", "by": "type"},
+    ]
+
+    with pytest.raises(InvalidCollectionError, match="`by` is one of"):
+        shelf.replace_summary([{"fn": "count", "by": "field"}])
+
+
 def test_replace_summary_sets_it_and_none_goes_back_to_automatic() -> None:
     """A list is the person's own choice, even an empty one; None resets it."""
     shelf = _make()

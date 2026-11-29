@@ -142,3 +142,63 @@ test('removing a total leaves the others showing their own values', async ({ pag
 	await expect(totals).not.toContainText('£15.50');
 	await expect(totals).toContainText('3');
 });
+
+/** A collection of three items, two tagged "rare" and one "plain". */
+async function taggedCollection(request: APIRequestContext) {
+	const collection = await makeCollection(request, uniqueName('Tagged'));
+	const ids: string[] = [];
+	for (const tag of ['rare', 'rare', 'plain']) {
+		const item = await makeItem(request, uniqueName('Thing'));
+		const res = await request.patch(`/api/v1/nodes/${item.id}`, { data: { tags: [tag] } });
+		expect(res.ok(), await res.text()).toBeTruthy();
+		ids.push(item.id);
+	}
+	await addToCollection(request, collection.id, ids);
+	return collection;
+}
+
+test('shows a total split by tag, most items first', async ({ page, request }) => {
+	const collection = await taggedCollection(request);
+	const saved = await request.patch(`/api/v1/collections/${collection.id}`, {
+		data: { summary: [{ fn: 'count', by: 'tag' }] }
+	});
+	expect(saved.ok(), await saved.text()).toBeTruthy();
+
+	await page.goto(`/collections/${collection.id}`);
+
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await expect(totals.getByText('3', { exact: true }).first()).toBeVisible();
+	const split = totals.getByRole('group', { name: 'Items by tag' });
+	await expect(split.locator('dt')).toHaveText(['rare', 'plain']);
+	await expect(split.locator('dd')).toHaveText(['2', '1']);
+	await page.screenshot({ path: test.info().outputPath('totals-split-by-tag.png') });
+});
+
+test('adds a split total from the dialog and keeps it after a reload', async ({
+	page,
+	request
+}) => {
+	const collection = await pricedCollection(request);
+	await page.goto(`/collections/${collection.id}`);
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await expect(totals).toContainText('£15.50');
+
+	await totals.getByRole('button', { name: 'Edit totals' }).click();
+	await totals.getByRole('button', { name: 'Add a total' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a total' });
+	const field = dialog.getByLabel('Field');
+	const score = await field.locator('option', { hasText: 'Score' }).getAttribute('value');
+	await field.selectOption(score!);
+	await dialog.getByLabel('Show the').selectOption('max');
+	await dialog.getByLabel('Split by').selectOption('tag');
+	await dialog.getByRole('button', { name: 'Add total' }).click();
+	await expect(page.getByText('Total added')).toBeVisible();
+
+	// None of the items has a tag, so the whole figure is one group.
+	const split = page.getByRole('region', { name: 'Totals' }).getByRole('group', {
+		name: /^Highest score by tag$/i
+	});
+	await expect(split.locator('dt')).toHaveText(['Unset']);
+	await page.reload();
+	await expect(split.locator('dd')).toHaveText(['4']);
+});

@@ -1,7 +1,7 @@
 import { everythingQuery } from '$lib/dashboard';
 import { preferences, type PreferenceOutcome } from '$lib/preferences.svelte';
 import type { Query } from '$lib/query/types';
-import type { Total } from '$lib/totals';
+import { isSplit, type Total } from '$lib/totals';
 
 // The totals Home shows: a hidden per-person setting holding an object, `{ automatic, measures }`.
 // While `automatic` is true (the default) the client picks; otherwise `measures` is the person's
@@ -27,6 +27,7 @@ function measureOf(value: unknown): Total | null {
 		const part = text(raw[name]);
 		if (part !== undefined) total[name] = part;
 	}
+	if (isSplit(raw.by)) total.by = raw.by;
 	return total;
 }
 

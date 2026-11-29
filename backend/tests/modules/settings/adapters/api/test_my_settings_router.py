@@ -239,7 +239,9 @@ def test_a_hidden_setting_can_hold_an_object(
     client = client_for(as_user, repo)
     own = {
         "automatic": False,
-        "measures": [{"fn": "sum", "type": "film", "key": "price", "origin": None}],
+        "measures": [
+            {"fn": "sum", "type": "film", "key": "price", "origin": None, "by": None}
+        ],
     }
 
     saved = client.patch(BASE, json={"values": {"home.totals": own}})

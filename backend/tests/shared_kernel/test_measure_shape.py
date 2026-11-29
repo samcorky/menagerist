@@ -60,3 +60,31 @@ def test_a_repeated_measure_is_found_however_it_is_written() -> None:
     assert duplicate_measure_problem([{"fn": "count"}, {"fn": "count", "type": None}])
     assert duplicate_measure_problem([price, {"key": "price", **price}])
     assert duplicate_measure_problem([price, {**price, "fn": "avg"}]) is None
+
+
+def test_a_kept_total_may_be_split_but_an_aggregate_measure_may_not() -> None:
+    """`by` is a choice about showing a total, so only a stored one carries it."""
+    split = {"fn": "sum", "type": "film", "key": "price", "by": "tag"}
+
+    assert measure_shape_problem(split, kept=True) is None
+    assert "Unknown measure property: by" in (measure_shape_problem(split) or "")
+
+
+@pytest.mark.parametrize("by", ["field", "", 3, ["type"]])
+def test_a_kept_total_is_split_by_type_or_tag_only(by: object) -> None:
+    """The aggregate can group by more, but a total is split by type or tag."""
+    raw = {"fn": "count", "by": by}
+
+    assert "`by` is one of tag, type" in (measure_shape_problem(raw, kept=True) or "")
+
+
+def test_the_same_total_split_two_ways_is_not_a_repeat() -> None:
+    """A figure split by type and by tag is two totals; the same split twice is one."""
+    price = {"fn": "sum", "type": "film", "key": "price"}
+
+    assert duplicate_measure_problem([price, {**price, "by": "type"}]) is None
+    assert (
+        duplicate_measure_problem([{**price, "by": "tag"}, {**price, "by": "type"}])
+        is None
+    )
+    assert duplicate_measure_problem([{**price, "by": "tag"}, {**price, "by": "tag"}])

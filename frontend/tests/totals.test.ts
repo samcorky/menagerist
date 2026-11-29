@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalogue } from '$lib/query/fields';
 import {
 	automaticTotals,
+	breakdownOf,
 	collectionTotalsQuery,
 	describeTotal,
 	formatMoney,
 	formatResult,
 	functionsFor,
+	measureOf,
 	shownTotals,
+	splitsOf,
 	totalChoices,
 	totalField,
-	totalKey
+	totalKey,
+	type Total
 } from '$lib/totals';
 
 const money = (preset?: string) => ({
@@ -188,5 +192,56 @@ describe('collectionTotalsQuery and totalKey', () => {
 		expect(totalKey({ fn: 'sum', type: 'film', key: 'price' })).not.toBe(
 			totalKey({ fn: 'avg', type: 'film', key: 'price' })
 		);
+	});
+
+	it('keys a total split by type apart from the same total split by tag or not at all', () => {
+		const price = { fn: 'sum', type: 'film', key: 'price' } as const;
+		const totals: Total[] = [price, { ...price, by: 'type' }, { ...price, by: 'tag' }];
+		const keys = totals.map(totalKey);
+
+		expect(new Set(keys).size).toBe(3);
+	});
+
+	it('sends the server the measure without how it is split', () => {
+		expect(measureOf({ fn: 'sum', type: 'film', key: 'price', by: 'tag' })).toEqual({
+			fn: 'sum',
+			type: 'film',
+			key: 'price'
+		});
+	});
+
+	it('gathers the totals for each way of splitting, in the order first chosen', () => {
+		const count = { fn: 'count' } as const;
+		const price = { fn: 'sum', type: 'film', key: 'price' } as const;
+
+		expect(splitsOf([count, { ...price, by: 'tag' }, { ...count, by: 'type' }])).toEqual([
+			{ by: 'tag', totals: [{ ...price, by: 'tag' }] },
+			{ by: 'type', totals: [{ ...count, by: 'type' }] }
+		]);
+		expect(splitsOf([count, price])).toEqual([]);
+	});
+
+	it('reads one measure out of each group, and the groups the limit left out', () => {
+		const value = (n: number) => ({ value: n, currencies: [] });
+		const response = {
+			items: 6,
+			measures: [],
+			warnings: [],
+			groups: [
+				{ key: 'film', label: 'Film', count: 3, measures: [value(1), value(10)] },
+				{ key: null, label: 'Unset', count: 1, measures: [value(2), value(20)] }
+			],
+			other: { groups: 2, count: 2, measures: [value(3), value(30)] }
+		};
+
+		expect(breakdownOf(response, 1)).toEqual({
+			rows: [
+				{ label: 'Film', measure: value(10) },
+				{ label: 'Unset', measure: value(20) }
+			],
+			other: { groups: 2, measure: value(30) }
+		});
+		expect(breakdownOf({ ...response, groups: null }, 0)).toBeNull();
+		expect(breakdownOf({ ...response, other: null }, 0)?.other).toBeNull();
 	});
 });

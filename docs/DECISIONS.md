@@ -2178,3 +2178,11 @@ Home's Totals block (#136) uses the same strip as a collection page, with its to
 - **An object, not a nullable list.** `home.totals` is `{automatic, measures}`: `automatic` (the default) lets the client pick, otherwise `measures` is the person's own list of `{fn, type, key, origin}` (ten at most, the same shape as a collection's `summary`), and an empty list is the choice of none. Null is avoided so "no value" and "chose nothing" cannot be confused in the settings layers. The server returns every measure key, null when unused, and the client drops them.
 - **Over every item, for now.** The plan on #122 gave the block a query as well; nothing on Home chooses one yet, so the block totals every item, and the query can join the setting when something does.
 - **Each collection on Home has its own strip (#874).** A collection chosen for Home shows the totals saved on it (`summary`), under its newest items, so a spend figure is never blended across films, books and coins. It is the collection page's strip, so it edits the same `summary`; the region is named "Totals for {collection}" to tell strips apart. The automatic totals need the item types in that collection, so each strip counts them with one request.
+
+## A total can be split by item type or tag (2026-11-29)
+
+A total kept on a collection (`summary`), on Home (`home.totals`) or in a bundle may say `by: "type"` or `by: "tag"` (#869). It still shows its one figure, with the figure for each group in a small list under it: the five largest groups, and the rest as "Other (n)".
+
+- **`by` belongs to the kept total, not to the measure.** `POST /nodes/aggregate` groups the whole request one way, so `by` is refused there; `measure_shape_problem(..., kept=True)` is the one rule for the three kept places. The strip reads the unsplit figures in one request and each split in another, sending the server the measure without `by`.
+- **The same figure split two ways is two totals.** `by` is part of a total's identity, so spend by type and spend by tag sit side by side; the same split twice is a repeat.
+- **Type and tag only.** The aggregate can group by a field or a related item too, but those need a field or relationship chosen, so the Add dialog offers the two that need nothing more.
