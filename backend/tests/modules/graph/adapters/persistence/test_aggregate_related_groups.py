@@ -175,14 +175,14 @@ async def test_groups_by_the_item_a_relationship_points_to(
     assert _shape(result) == {
         "Acme": ("Acme", 2),
         "Zeta": ("Zeta", 1),
-        None: ("Unset", 5),
+        None: ("Not connected", 5),
     }
     assert result.groups is not None
     by_name = {g.label: g.values for g in result.groups}
     # f2 has two makers, so it is in both totals; the deleted edge adds nothing.
     assert by_name["Acme"][1] == _gbp(15)
     assert by_name["Zeta"][1] == _gbp(5)
-    assert by_name["Unset"][1] == _gbp(3)
+    assert by_name["Not connected"][1] == _gbp(3)
 
 
 async def test_groups_by_the_items_pointing_at_it(
@@ -195,7 +195,11 @@ async def test_groups_by_the_items_pointing_at_it(
     )
 
     # Acme is named by f1 and f2, Zeta by f2 (its other edge is deleted).
-    assert _shape(result) == {"f1": ("f1", 1), "f2": ("f2", 2), None: ("Unset", 5)}
+    assert _shape(result) == {
+        "f1": ("f1", 1),
+        "f2": ("f2", 2),
+        None: ("Not connected", 5),
+    }
 
 
 async def test_a_relationship_with_no_direction_reads_either_end(
@@ -210,7 +214,11 @@ async def test_a_relationship_with_no_direction_reads_either_end(
             {"by": "related", "relationship": "sequel", "direction": direction},
         )
 
-        assert _shape(result) == {"f1": ("f1", 1), "f2": ("f2", 1), None: ("Unset", 5)}
+        assert _shape(result) == {
+            "f1": ("f1", 1),
+            "f2": ("f2", 1),
+            None: ("Not connected", 5),
+        }
 
 
 async def test_the_limit_leaves_the_rest_in_other_once(
@@ -229,7 +237,7 @@ async def test_the_limit_leaves_the_rest_in_other_once(
     )
 
     assert result.groups is not None
-    assert [g.label for g in result.groups] == ["Unset"]
+    assert [g.label for g in result.groups] == ["Not connected"]
     assert result.other is not None
     assert (result.other.groups, result.other.count) == (2, 2)
     assert result.other.values[1] == _gbp(15)

@@ -857,7 +857,8 @@ class NodeAggregateGroupResponse(BaseModel):
         description=(
             "The tag, field value, item type slug or related item's id; null for "
             + "the items with none "
-            + "(`label` is `Unset`)."
+            + "(`label` says what is missing: `No tag`, `No item type`, "
+            + "`Not connected`, or `Unset` for a field)."
         ),
     )
     label: str = Field(
