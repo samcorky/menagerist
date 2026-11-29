@@ -1,11 +1,14 @@
 <script lang="ts">
-	import { Package } from '@lucide/svelte';
+	import { Icon as LucideIcon, Package } from '@lucide/svelte';
 	import { TYPE_ICONS } from '$lib/type-icons';
+	import { isIconName, loadAllIcons, type IconData } from '$lib/all-icons';
 	import { colourClasses, isKnownIcon } from '$lib/type-appearance';
 	import { cn } from '$lib/utils.js';
 
 	// An item type's icon in its colour. A type with no icon, or one this version cannot draw,
 	// shows the generic package icon, so a cover-less item and an untyped one still look right.
+	// A curated icon is drawn at once; any other Lucide icon shows the generic one until the
+	// full set (a separate chunk, fetched once) arrives.
 	let {
 		icon,
 		colour,
@@ -20,6 +23,21 @@
 	} = $props();
 
 	const Icon = $derived(isKnownIcon(icon) ? TYPE_ICONS[icon] : Package);
+	let drawing = $state<IconData | null>(null);
+
+	$effect(() => {
+		const name = icon;
+		drawing = null;
+		if (!name || isKnownIcon(name) || !isIconName(name)) return;
+		let current = true;
+		loadAllIcons().then(
+			(all) => {
+				if (current) drawing = all[name] ?? null;
+			},
+			() => {} // Offline: the generic icon stays.
+		);
+		return () => (current = false);
+	});
 	const classes = $derived(colourClasses(colour));
 </script>
 
@@ -35,5 +53,9 @@
 		className
 	)}
 >
-	<Icon class="size-[1em]" />
+	{#if drawing}
+		<LucideIcon icon={drawing} class="size-[1em]" />
+	{:else}
+		<Icon class="size-[1em]" />
+	{/if}
 </span>
