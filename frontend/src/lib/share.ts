@@ -40,3 +40,19 @@ export async function shareLinkWithFeedback(link: { title: string; url: string }
 	if (result === 'copied') toast.success('Link copied');
 	else if (result === 'failed') toast.error('Could not share or copy the link');
 }
+
+/** The parts of `navigator` the share mark is chosen from, so tests can pass their own. */
+export interface ShareMarkEnvironment {
+	userAgent: string;
+}
+
+/**
+ * Whether this device's own share sheet uses the box with an arrow (iPhone, iPad, Mac), which
+ * is also what an iPad asking for the desktop site calls itself. Elsewhere the three connected
+ * dots are the mark people know.
+ */
+export function usesBoxShareMark(
+	env: ShareMarkEnvironment | undefined = typeof navigator === 'undefined' ? undefined : navigator
+): boolean {
+	return /iPhone|iPad|iPod|Macintosh/.test(env?.userAgent ?? '');
+}

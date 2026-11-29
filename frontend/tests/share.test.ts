@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { absoluteUrl, shareLink } from '../src/lib/share';
+import { absoluteUrl, shareLink, usesBoxShareMark } from '../src/lib/share';
 
 const LINK = { title: 'Alien', url: 'https://menagerist.example.com/items/abc' };
 
@@ -66,5 +66,30 @@ describe('shareLink', () => {
 		stubClipboard(() => Promise.reject(new Error('denied')));
 
 		expect(await shareLink(LINK, {})).toBe('failed');
+	});
+});
+
+describe('usesBoxShareMark', () => {
+	it.each([
+		['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15'],
+		['an iPad', 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15'],
+		[
+			'a Mac, or an iPad asking for the desktop site',
+			'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
+		]
+	])('uses the box and arrow on %s', (_, userAgent) => {
+		expect(usesBoxShareMark({ userAgent })).toBe(true);
+	});
+
+	it.each([
+		['Android', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/130 Mobile'],
+		['Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130'],
+		['Linux', 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0']
+	])('uses the three dots on %s', (_, userAgent) => {
+		expect(usesBoxShareMark({ userAgent })).toBe(false);
+	});
+
+	it('uses the three dots when there is no browser to ask', () => {
+		expect(usesBoxShareMark(undefined)).toBe(false);
 	});
 });
