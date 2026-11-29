@@ -12,6 +12,7 @@ from app.modules.graph.application.prepare_query import prepare_query, utc_today
 from app.modules.graph.application.schema_meta import search_excluded_keys
 from app.modules.graph.application.search_nodes import TOTAL_CAP
 from app.modules.graph.application.type_catalogue import load_node_types
+from app.modules.graph.application.type_families import type_views
 from app.modules.graph.domain.errors import CollectionNotFoundError
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import (
@@ -146,6 +147,18 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         if cap is None:
             return counted, False
         return min(counted, cap), counted > cap
+
+    async def _type_filter(
+        self, query: ListNodesQuery, scope: ContentFilter
+    ) -> tuple[str, ...] | None:
+        """The item types the list's `type` keeps: that type and its subtypes.
+
+        Filtering by Memorabilia finds its posters and figures, as a search does.
+        """
+        if query.type is None:
+            return None
+        _, families = type_views(await load_node_types(self._repos, scope))
+        return (query.type, *families.get(query.type, ()))
 
     async def _resolve_collection(
         self, collection_id: uuid.UUID | None, scope: ContentFilter
@@ -298,7 +311,7 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         )
         return await self._repos.nodes.count(
             scope=scope,
-            type=query.type,
+            type=await self._type_filter(query, scope),
             q=query.q,
             favourite=query.favourite,
             attribute_search_exclusions=exclusions,
@@ -340,7 +353,7 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             return await self._repos.nodes.random(scope=scope, resolved=combined)
         return await self._repos.nodes.random(
             scope=scope,
-            type=query.type,
+            type=await self._type_filter(query, scope),
             favourite=query.favourite,
             ids=None if source is None else source.ids,
         )
@@ -380,7 +393,7 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         page = await self._repos.nodes.page(
             scope=scope,
             page=self._page_request(query),
-            type=query.type,
+            type=await self._type_filter(query, scope),
             q=query.q,
             favourite=query.favourite,
             attribute_search_exclusions=exclusions,
@@ -389,7 +402,7 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         cap = self._cap(query)
         counted = await self._repos.nodes.count(
             scope=scope,
-            type=query.type,
+            type=await self._type_filter(query, scope),
             q=query.q,
             favourite=query.favourite,
             attribute_search_exclusions=exclusions,

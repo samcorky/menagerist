@@ -50,6 +50,7 @@ from app.modules.graph.adapters.persistence.search_sql import (
     search_clause,
     unaccent_ilike,
 )
+from app.modules.graph.adapters.persistence.type_slugs import slugs as _slugs
 from app.modules.graph.application.field_kinds import KIND_OPERATORS
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain import reach as reach_rules
@@ -288,7 +289,7 @@ class SqlAlchemyNodeRepository:
     def _filtered(
         scope: ContentFilter,
         *,
-        type: str | None,
+        type: str | collections.abc.Collection[str] | None,
         q: str | None,
         favourite: bool | None,
         ids: collections.abc.Collection[uuid.UUID] | None,
@@ -299,7 +300,7 @@ class SqlAlchemyNodeRepository:
         if ids is not None:
             stmt = stmt.where(_id_in(ids))
         if type is not None:
-            stmt = stmt.where(NodeModel.type == type)
+            stmt = stmt.where(NodeModel.type.in_(_slugs(type)))
         if q is not None:
             stmt = stmt.where(search_clause(q, attribute_search_exclusions))
         if favourite is not None:
@@ -312,7 +313,7 @@ class SqlAlchemyNodeRepository:
         scope: ContentFilter,
         after: uuid.UUID | None,
         limit: int,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         q: str | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
@@ -342,7 +343,7 @@ class SqlAlchemyNodeRepository:
         *,
         scope: ContentFilter,
         page: PageRequest,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         q: str | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
@@ -430,7 +431,7 @@ class SqlAlchemyNodeRepository:
         self,
         *,
         scope: ContentFilter,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         q: str | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
@@ -448,7 +449,7 @@ class SqlAlchemyNodeRepository:
         if ids is not None:
             matches = matches.where(_id_in(ids))
         if type is not None:
-            matches = matches.where(NodeModel.type == type)
+            matches = matches.where(NodeModel.type.in_(_slugs(type)))
         if q is not None:
             matches = matches.where(search_clause(q, attribute_search_exclusions))
         if favourite is not None:
@@ -465,7 +466,7 @@ class SqlAlchemyNodeRepository:
         *,
         scope: ContentFilter,
         resolved: ResolvedQuery | None = None,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> Node | None:
@@ -481,7 +482,7 @@ class SqlAlchemyNodeRepository:
         if ids is not None:
             stmt = stmt.where(_id_in(ids))
         if type is not None:
-            stmt = stmt.where(NodeModel.type == type)
+            stmt = stmt.where(NodeModel.type.in_(_slugs(type)))
         if favourite is not None:
             stmt = stmt.where(favourite_clause(scope.user_id, favourite))
         if resolved is not None:
