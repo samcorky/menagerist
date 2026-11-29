@@ -3,8 +3,9 @@
 A manual collection is matched by its membership rows. A smart collection is
 inlined as its stored filter, up to `MAX_NESTING` levels, never twice on one
 path and at most `MAX_EXPANSIONS` times per query. Anything else (gone, not the
-caller's, cyclic, too deep) becomes a stale target with a warning and matches
-nothing. A smart collection that reaches the one being saved is refused.
+caller's, cyclic, too deep, past the limit) becomes a stale target and matches
+nothing. Each gets a warning, except those past the limit, which share one.
+A smart collection that reaches the one being saved is refused.
 """
 
 import uuid
@@ -66,6 +67,8 @@ class _Expander:
     self_id: uuid.UUID | None
     out: Expansion
     expansions: int = 0
+    # Where each smart collection past `MAX_EXPANSIONS` was found, reported once.
+    omitted: list[str] = field(default_factory=list)
 
     async def group(self, group: Group, path: str, trail: _Trail) -> Group:
         children: list[Group | Condition] = []
@@ -122,9 +125,8 @@ class _Expander:
         if found.definition is None:
             return ManualTarget(id=collection_id)
         if self.expansions >= MAX_EXPANSIONS:
-            return self.stale(
-                collection_id, path, "This search uses too many collections."
-            )
+            self.omitted.append(path)
+            return StaleTarget(id=collection_id)
         self.expansions += 1
         return await self.smart(collection_id, found.definition, path, trail)
 
@@ -178,4 +180,11 @@ async def expand_collections(
     if where is not None:
         expander = _Expander(definitions, scope, schemas, families, self_id, out)
         out.where = await expander.group(where, "where", ())
+        if expander.omitted:
+            count = len(expander.omitted)
+            noun = "smart collection was" if count == 1 else "smart collections were"
+            message = (
+                f"{count} {noun} left out: a search uses at most {MAX_EXPANSIONS}."
+            )
+            out.warnings.append(QueryWarning(expander.omitted[0], message))
     return out

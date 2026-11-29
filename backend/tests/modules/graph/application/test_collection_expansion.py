@@ -166,7 +166,27 @@ async def test_expansions_are_capped_per_query() -> None:
     _, warnings = await prepare_query(repos, raw, TODAY, scope=SCOPE)
 
     assert [(w.path, w.message) for w in warnings] == [
-        ("where.children[1].in[0]", "This search uses too many collections.")
+        (
+            "where.children[1].in[0]",
+            f"1 smart collection was left out: a search uses at most {MAX_EXPANSIONS}.",
+        )
+    ]
+
+
+async def test_collections_past_the_cap_are_reported_once() -> None:
+    """Many left out is one warning with the count, not one for each."""
+    repos, provider = await _world()
+    provider.add_collection(_id(1), owner_id=ME, definition=_query(_rating(">", 3)))
+    raw = _query(_in(*[_id(1)] * MAX_EXPANSIONS), _in(*[_id(1)] * 3))
+
+    _, warnings = await prepare_query(repos, raw, TODAY, scope=SCOPE)
+
+    limit = MAX_EXPANSIONS
+    assert [(w.path, w.message) for w in warnings] == [
+        (
+            "where.children[1].in[0]",
+            f"3 smart collections were left out: a search uses at most {limit}.",
+        )
     ]
 
 
