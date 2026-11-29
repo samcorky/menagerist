@@ -1,0 +1,140 @@
+{
+  "description": "What an aggregate measure may say. `functions` lists, for each function, the field kinds it can read (`null`: any kind, because `count` counts items that have a value). `groupable_kinds` are the kinds whose values name a group. `measure_keys` are the properties of a measure. `valid` and `invalid` are measures by shape alone; the server gives `error` (a fragment of its message) for each invalid one, and `frontend_drops` marks those the Home setting reader also leaves out.",
+  "functions": {
+    "count": null,
+    "sum": [
+      "duration",
+      "money",
+      "number",
+      "rating"
+    ],
+    "avg": [
+      "duration",
+      "money",
+      "number",
+      "rating"
+    ],
+    "min": [
+      "date",
+      "duration",
+      "money",
+      "number",
+      "partialdate",
+      "rating"
+    ],
+    "max": [
+      "date",
+      "duration",
+      "money",
+      "number",
+      "partialdate",
+      "rating"
+    ],
+    "distinct": [
+      "boolean",
+      "choice",
+      "date",
+      "duration",
+      "email",
+      "money",
+      "number",
+      "partialdate",
+      "phone",
+      "rating",
+      "text",
+      "url"
+    ]
+  },
+  "groupable_kinds": [
+    "boolean",
+    "choice",
+    "multichoice",
+    "text"
+  ],
+  "measure_keys": [
+    "fn",
+    "key",
+    "origin",
+    "type"
+  ],
+  "valid": [
+    {
+      "fn": "count"
+    },
+    {
+      "fn": "sum",
+      "type": "film",
+      "key": "price"
+    },
+    {
+      "fn": "avg",
+      "origin": "p1"
+    },
+    {
+      "fn": "min",
+      "type": "film",
+      "key": "released"
+    },
+    {
+      "fn": "distinct",
+      "type": "film",
+      "key": "format"
+    }
+  ],
+  "invalid": [
+    {
+      "measure": "sum",
+      "error": "is an object"
+    },
+    {
+      "measure": {
+        "fn": "sum",
+        "colour": "red"
+      },
+      "error": "Unknown measure property: colour"
+    },
+    {
+      "measure": {},
+      "error": "`fn` is one of",
+      "frontend_drops": true
+    },
+    {
+      "measure": {
+        "fn": "median",
+        "type": "film",
+        "key": "price"
+      },
+      "error": "`fn` is one of",
+      "frontend_drops": true
+    },
+    {
+      "measure": {
+        "fn": "sum"
+      },
+      "error": "`sum` needs a field to read"
+    },
+    {
+      "measure": {
+        "fn": "sum",
+        "type": "film"
+      },
+      "error": "needs both `type` and `key`"
+    },
+    {
+      "measure": {
+        "fn": "sum",
+        "key": "price"
+      },
+      "error": "needs both `type` and `key`"
+    },
+    {
+      "measure": {
+        "fn": "sum",
+        "origin": "p1",
+        "type": "film",
+        "key": "price"
+      },
+      "error": "not both"
+    }
+  ]
+}
