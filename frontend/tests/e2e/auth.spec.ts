@@ -244,6 +244,20 @@ test('signs out, and a wrong password is refused with a plain message', async ({
 	await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
+test('the sign-in page says what to do about a forgotten password', async ({ page }) => {
+	await startSignedOut(page);
+	const help = page.getByTestId('forgot-password');
+	await expect(help.getByText('Forgot your password?')).toBeVisible();
+	await expect(help.getByText('Ask your administrator')).toBeHidden();
+
+	await help.getByText('Forgot your password?').click();
+	await expect(
+		help.getByText('Ask your administrator to set a new password for you')
+	).toBeVisible();
+	await expect(help.getByText('menagerist identity reset-password')).toBeVisible();
+	await page.screenshot({ path: test.info().outputPath('login-forgot-password.png') });
+});
+
 test('an invalid session sends you to sign in and back to the page you wanted', async ({
 	page,
 	context

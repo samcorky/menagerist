@@ -84,6 +84,26 @@
 				disabled={busy}
 				bind:value={password}
 			/>
+			<details class="group text-sm" data-testid="forgot-password">
+				<summary
+					class="inline-block cursor-pointer text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-2"
+				>
+					Forgot your password?
+				</summary>
+				<div class="mt-2 space-y-2 rounded-md bg-muted p-3 text-muted-foreground">
+					<p>
+						Ask your administrator to set a new password for you. You'll choose your own the next
+						time you sign in.
+					</p>
+					<p>
+						If you are the administrator, run
+						<code class="rounded bg-background px-1 py-0.5 text-foreground">
+							menagerist identity reset-password --username &lt;name&gt;
+						</code>
+						on the server.
+					</p>
+				</div>
+			</details>
 		</div>
 
 		<Button
