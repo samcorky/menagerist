@@ -246,14 +246,15 @@ describe('collectionTotalsQuery and totalKey', () => {
 			other: { groups: 2, count: 2, measures: [value(3), value(30)] }
 		};
 
-		expect(breakdownOf(response, 1)).toEqual({
+		expect(breakdownOf(response, 1, 'tag')).toEqual({
 			rows: [
 				{ label: 'Film', measure: value(10) },
-				{ label: 'Unset', measure: value(20) }
+				{ label: 'No tag', measure: value(20) }
 			],
 			other: { groups: 2, measure: value(30) }
 		});
-		expect(breakdownOf({ ...response, groups: null }, 0)).toBeNull();
-		expect(breakdownOf({ ...response, other: null }, 0)?.other).toBeNull();
+		expect(breakdownOf({ ...response, groups: null }, 0, 'tag')).toBeNull();
+		expect(breakdownOf(response, 0, 'type')?.rows[1].label).toBe('No item type');
+		expect(breakdownOf({ ...response, other: null }, 0, 'tag')?.other).toBeNull();
 	});
 });

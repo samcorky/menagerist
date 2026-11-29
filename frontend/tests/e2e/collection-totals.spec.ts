@@ -198,7 +198,7 @@ test('adds a split total from the dialog and keeps it after a reload', async ({
 	const split = page.getByRole('region', { name: 'Totals' }).getByRole('group', {
 		name: /^Highest score by tag$/i
 	});
-	await expect(split.locator('dt')).toHaveText(['Unset']);
+	await expect(split.locator('dt')).toHaveText(['No tag']);
 	await page.reload();
 	await expect(split.locator('dd')).toHaveText(['4']);
 });
@@ -220,7 +220,7 @@ test('counts the items, split by tag, without choosing a field', async ({ page, 
 
 	// None of the three items has a tag, so they are one group.
 	const split = totals.getByRole('group', { name: 'Items by tag' });
-	await expect(split.locator('dt')).toHaveText(['Unset']);
+	await expect(split.locator('dt')).toHaveText(['No tag']);
 	await expect(split.locator('dd')).toHaveText(['3']);
 	await page.screenshot({ path: test.info().outputPath('totals-count-by-tag.png') });
 });

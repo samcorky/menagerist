@@ -233,13 +233,22 @@ export type Breakdown = {
 	other: { groups: number; measure: NodeMeasureValueResponse } | null;
 };
 
-/** The groups of a split answer, read for the measure at `index` of the request. */
-export function breakdownOf(response: NodeAggregateResponse, index: number): Breakdown | null {
+const NONE_LABELS: Record<Split, string> = { type: 'No item type', tag: 'No tag' };
+
+/**
+ * The groups of a split answer, read for the measure at `index` of the request. The server
+ * calls the items with no tag or type "Unset"; here they are named for what they lack.
+ */
+export function breakdownOf(
+	response: NodeAggregateResponse,
+	index: number,
+	by: Split
+): Breakdown | null {
 	const groups = response.groups;
 	if (!groups) return null;
 	const rows = groups.flatMap((group) => {
 		const measure = group.measures[index];
-		return measure ? [{ label: group.label, measure }] : [];
+		return measure ? [{ label: group.key === null ? NONE_LABELS[by] : group.label, measure }] : [];
 	});
 	const measure = response.other?.measures[index];
 	return {

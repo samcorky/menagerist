@@ -150,10 +150,10 @@
 			whole.map(({ key, data, index }) => [key, data?.measures[index] ?? 'unavailable'])
 		);
 		breakdowns = Object.fromEntries(
-			split.flatMap((list) =>
+			split.flatMap((list, n) =>
 				(list ?? []).map(({ key, data, index }) => [
 					key,
-					(data && breakdownOf(data, index)) || 'unavailable'
+					(data && breakdownOf(data, index, splits[n].by)) || 'unavailable'
 				])
 			)
 		);
