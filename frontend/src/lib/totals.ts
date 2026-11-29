@@ -14,7 +14,7 @@ import type { Query } from '$lib/query/types';
  * has not chosen (money summed, numbers averaged), the words for each, and how a result reads.
  */
 
-export type TotalFunction = 'sum' | 'avg' | 'min' | 'max';
+export type TotalFunction = 'count' | 'sum' | 'avg' | 'min' | 'max';
 
 /** The most totals a collection shows (the server accepts ten). */
 export const MAX_TOTALS = 10;
@@ -32,11 +32,14 @@ const FUNCTIONS_BY_KIND: Readonly<Record<string, readonly TotalFunction[]>> = {
 	partialdate: ['min', 'max']
 };
 
+/** The "field" that counts items: no field at all, so it is there with or without any types. */
+export const ITEMS_KIND = 'items';
+
 const DATE_KINDS = new Set(['date', 'partialdate']);
 
 /** The functions a total of this kind of field can take; none when it cannot be totalled. */
 export function functionsFor(kind: string): readonly TotalFunction[] {
-	return FUNCTIONS_BY_KIND[kind] ?? [];
+	return kind === ITEMS_KIND ? ['count'] : (FUNCTIONS_BY_KIND[kind] ?? []);
 }
 
 /** "Total", "Average", "Lowest", "Highest"; "Earliest" and "Latest" for a date. */
@@ -203,7 +206,10 @@ export function totalChoices(catalogue: Catalogue): TotalChoice[] {
 			field: { type: field.type, key: field.key }
 		});
 	}
-	return choices.sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
+	choices.sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
+	// Last, so the menu still opens on a field; the only choice when there are no fields yet.
+	choices.push({ value: ITEMS_KIND, label: 'Number of items', kind: ITEMS_KIND, field: {} });
+	return choices;
 }
 
 function fieldFor(catalogue: Catalogue, total: Total): FieldInfo | undefined {
@@ -227,13 +233,22 @@ export type Breakdown = {
 	other: { groups: number; measure: NodeMeasureValueResponse } | null;
 };
 
-/** The groups of a split answer, read for the measure at `index` of the request. */
-export function breakdownOf(response: NodeAggregateResponse, index: number): Breakdown | null {
+const NONE_LABELS: Record<Split, string> = { type: 'No item type', tag: 'No tag' };
+
+/**
+ * The groups of a split answer, read for the measure at `index` of the request. The server
+ * calls the items with no tag or type "Unset"; here they are named for what they lack.
+ */
+export function breakdownOf(
+	response: NodeAggregateResponse,
+	index: number,
+	by: Split
+): Breakdown | null {
 	const groups = response.groups;
 	if (!groups) return null;
 	const rows = groups.flatMap((group) => {
 		const measure = group.measures[index];
-		return measure ? [{ label: group.label, measure }] : [];
+		return measure ? [{ label: group.key === null ? NONE_LABELS[by] : group.label, measure }] : [];
 	});
 	const measure = response.other?.measures[index];
 	return {

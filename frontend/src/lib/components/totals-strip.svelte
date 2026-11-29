@@ -18,6 +18,7 @@
 		describeTotal,
 		formatResult,
 		functionLabel,
+		ITEMS_KIND,
 		functionsFor,
 		measureOf,
 		shownTotals,
@@ -66,6 +67,8 @@
 	const totals = $derived(shownTotals(chosen, automatic));
 	const choices = $derived(totalChoices(catalogue));
 	const hasItems = $derived(itemCount > 0);
+	// Counting items is always possible, so it alone does not make the strip worth showing.
+	const hasFields = $derived(choices.some((c) => c.kind !== ITEMS_KIND));
 
 	let editing = $state(false);
 	// What each shown total came to, by its key: removing one must not move the rest's values.
@@ -147,10 +150,10 @@
 			whole.map(({ key, data, index }) => [key, data?.measures[index] ?? 'unavailable'])
 		);
 		breakdowns = Object.fromEntries(
-			split.flatMap((list) =>
+			split.flatMap((list, n) =>
 				(list ?? []).map(({ key, data, index }) => [
 					key,
-					(data && breakdownOf(data, index)) || 'unavailable'
+					(data && breakdownOf(data, index, splits[n].by)) || 'unavailable'
 				])
 			)
 		);
@@ -259,7 +262,7 @@
 	);
 </script>
 
-{#if hasItems && (totals.length > 0 || choices.length > 0)}
+{#if hasItems && (totals.length > 0 || hasFields)}
 	<section aria-label={label} class="mt-3 flex flex-col gap-2">
 		{#if title}
 			<h2 class="font-heading text-lg font-semibold">{title}</h2>
@@ -314,7 +317,7 @@
 			{/each}
 			<div class="flex flex-wrap items-center gap-1 self-center">
 				{#if editing}
-					{#if choices.length > 0 && !full}
+					{#if hasFields && !full}
 						<Button variant="outline" size="sm" disabled={saving} onclick={openAdd}>
 							<Plus /> Add a total
 						</Button>
@@ -327,7 +330,7 @@
 					<Button variant="ghost" size="sm" onclick={() => (editing = false)}>Done</Button>
 				{:else if totals.length === 0}
 					<p class="text-sm text-muted-foreground">No totals shown.</p>
-					{#if choices.length > 0}
+					{#if hasFields}
 						<Button variant="outline" size="sm" onclick={openAdd}>
 							<Plus /> Add a total
 						</Button>
@@ -375,7 +378,7 @@
 					{/each}
 				</NativeSelect.Root>
 			</div>
-			<div class="space-y-1.5">
+			<div class="space-y-1.5" hidden={chosenField?.kind === ITEMS_KIND}>
 				<Label for="{addId}-fn">Show the</Label>
 				<NativeSelect.Root
 					id="{addId}-fn"

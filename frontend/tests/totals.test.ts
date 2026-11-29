@@ -7,6 +7,7 @@ import {
 	describeTotal,
 	formatMoney,
 	formatResult,
+	ITEMS_KIND,
 	functionsFor,
 	measureOf,
 	shownTotals,
@@ -113,12 +114,23 @@ describe('shownTotals', () => {
 
 describe('totalChoices and functionsFor', () => {
 	it('offers each own field that can be totalled, sorted, labelled with its type', () => {
-		const labels = totalChoices(catalogue).map((c) => c.label);
+		const labels = totalChoices(catalogue)
+			.filter((c) => c.kind !== ITEMS_KIND)
+			.map((c) => c.label);
 
 		expect(labels).toContain('Price (Film)');
 		expect(labels).toContain('Pages (Book)');
 		expect(labels).not.toContain('Price (Documentary)');
 		expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'en-GB')));
+	});
+
+	it('ends with counting items, which needs no field', () => {
+		const choices = totalChoices(catalogue);
+		const last = choices[choices.length - 1];
+
+		expect(last).toMatchObject({ value: ITEMS_KIND, label: 'Number of items', field: {} });
+		expect(functionsFor(ITEMS_KIND)).toEqual(['count']);
+		expect(totalChoices(buildCatalogue([], true))).toEqual([last]);
 	});
 
 	it('says which functions a kind takes', () => {
@@ -234,14 +246,15 @@ describe('collectionTotalsQuery and totalKey', () => {
 			other: { groups: 2, count: 2, measures: [value(3), value(30)] }
 		};
 
-		expect(breakdownOf(response, 1)).toEqual({
+		expect(breakdownOf(response, 1, 'tag')).toEqual({
 			rows: [
 				{ label: 'Film', measure: value(10) },
-				{ label: 'Unset', measure: value(20) }
+				{ label: 'No tag', measure: value(20) }
 			],
 			other: { groups: 2, measure: value(30) }
 		});
-		expect(breakdownOf({ ...response, groups: null }, 0)).toBeNull();
-		expect(breakdownOf({ ...response, other: null }, 0)?.other).toBeNull();
+		expect(breakdownOf({ ...response, groups: null }, 0, 'tag')).toBeNull();
+		expect(breakdownOf(response, 0, 'type')?.rows[1].label).toBe('No item type');
+		expect(breakdownOf({ ...response, other: null }, 0, 'tag')?.other).toBeNull();
 	});
 });
