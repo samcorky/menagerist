@@ -54,6 +54,28 @@ test('searching icons narrows the choices and says when nothing matches', async 
 	await expect(page.getByText('No icons match')).toBeVisible();
 });
 
+test('searching finds any Lucide icon, and a type keeps one outside the curated set', async ({
+	page
+}) => {
+	const label = uniqueName('Any icon');
+	const dialog = await openNew(page);
+	await dialog.getByLabel('Name').fill(label);
+	await dialog.getByRole('button', { name: 'Choose icon' }).click();
+	await expect(page.getByTestId('icon-search-hint')).toBeVisible();
+
+	await page.getByPlaceholder('Search icons…').fill('wine off');
+	await page.getByRole('button', { name: 'wine-off', exact: true }).click();
+	await expect(preview(page)).toHaveAttribute('data-icon', 'wine-off');
+	await expect(preview(page).locator('svg.lucide-wine-off')).toBeVisible();
+	await expect(dialog.getByText('cannot draw')).toHaveCount(0);
+
+	await dialog.getByRole('button', { name: 'Add item type' }).click();
+	await expect(page.getByText('Item type created')).toBeVisible();
+	await page.reload();
+	await expect(marker(page, label)).toHaveAttribute('data-icon', 'wine-off');
+	await expect(marker(page, label).locator('svg.lucide-wine-off')).toBeVisible();
+});
+
 test('the dice button picks an icon and a colour, and a second press changes them', async ({
 	page
 }) => {

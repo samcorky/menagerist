@@ -2,7 +2,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 
-vi.mock('@lucide/svelte', async () => ({ Package: (await import('./mocks/noop.svelte')).default }));
+vi.mock('@lucide/svelte', async () => {
+	const Noop = (await import('./mocks/noop.svelte')).default;
+	return { Package: Noop, Icon: Noop };
+});
 vi.mock('$lib/type-icons', async () => {
 	const Noop = (await import('./mocks/noop.svelte')).default;
 	return { TYPE_ICONS: { film: Noop }, TYPE_ICON_WORDS: { film: 'movie' } };

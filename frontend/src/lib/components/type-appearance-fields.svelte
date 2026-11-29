@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { Dices } from '@lucide/svelte';
+	import { Dices, Icon as LucideIcon } from '@lucide/svelte';
+	import { isIconName, loadAllIcons, searchAllIcons, type IconData } from '$lib/all-icons';
 	import { TYPE_ICONS } from '$lib/type-icons';
 	import {
 		TYPE_COLOUR_KEYS,
@@ -37,6 +38,37 @@
 	let searchEl = $state<HTMLInputElement | null>(null);
 	let gridEl = $state<HTMLElement | null>(null);
 	const results = $derived(searchIcons(query));
+
+	// Lucide's other icons, found by name once the full set (fetched on first search) is in.
+	let all = $state<Readonly<Record<string, IconData>> | null>(null);
+	let loadFailed = $state(false);
+	const more = $derived(
+		all === null ? [] : searchAllIcons(all, query, (name) => isKnownIcon(name))
+	);
+	const searching = $derived(query.trim() !== '' && all === null && !loadFailed);
+
+	function loadAll() {
+		loadAllIcons().then(
+			(icons) => {
+				all = icons;
+				loadFailed = false;
+			},
+			() => (loadFailed = true)
+		);
+	}
+
+	$effect(() => {
+		if (open && query.trim() !== '' && all === null) loadAll();
+	});
+
+	// An icon already chosen that is not curated is checked against the full set, so the note
+	// below only appears for a name Lucide does not have.
+	$effect(() => {
+		if (icon && !isKnownIcon(icon) && isIconName(icon) && all === null) loadAll();
+	});
+	const undrawable = $derived(
+		!!icon && !isKnownIcon(icon) && (!isIconName(icon) || (all !== null && !(icon in all)))
+	);
 
 	const gridButtons = () => [...(gridEl?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
 
@@ -177,6 +209,30 @@
 						<Glyph class="size-4" />
 					</button>
 				{/each}
+				{#each more as name, offset (name)}
+					<button
+						type="button"
+						aria-label={name}
+						aria-pressed={icon === name}
+						onpointerenter={() => (hovered = name)}
+						onpointerleave={() => (hovered = null)}
+						onfocus={() => (hovered = name)}
+						onblur={() => (hovered = null)}
+						onkeydown={(event) => onGridKeydown(event, results.length + offset)}
+						class={cn(
+							'flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none sm:size-8',
+							icon === name && 'bg-secondary text-foreground'
+						)}
+						onclick={() => {
+							icon = name;
+							setOpen(false);
+						}}
+					>
+						{#if all?.[name]}
+							<LucideIcon icon={all[name]} class="size-4" />
+						{/if}
+					</button>
+				{/each}
 			</div>
 			<p
 				data-testid="icon-name-readout"
@@ -185,7 +241,18 @@
 			>
 				{hovered ?? icon ?? ''}
 			</p>
-			{#if results.length === 0}
+			{#if query.trim() === ''}
+				<p data-testid="icon-search-hint" class="text-center text-xs text-muted-foreground">
+					Search to find any Lucide icon by name.
+				</p>
+			{:else if searching}
+				<p class="text-center text-xs text-muted-foreground">Looking through every icon…</p>
+			{:else if loadFailed}
+				<p class="text-center text-xs text-muted-foreground">
+					Could not load the other icons. Check your connection and search again.
+				</p>
+			{/if}
+			{#if results.length === 0 && more.length === 0 && !searching}
 				<p class="py-4 text-center text-sm text-muted-foreground">No icons match "{query}".</p>
 			{/if}
 		</div>
@@ -208,7 +275,7 @@
 			></button>
 		{/each}
 	</div>
-	{#if icon && !isKnownIcon(icon)}
+	{#if undrawable}
 		<p class="text-xs text-muted-foreground">
 			This type uses an icon ("{icon}") that this version cannot draw, so it shows the generic one.
 		</p>
