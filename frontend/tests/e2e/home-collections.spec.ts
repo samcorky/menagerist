@@ -5,7 +5,8 @@ import { ownedData, uniqueName } from './helpers';
  * Any collection, manual or smart, can be shown on Home with its count and newest items. The
  * choice is the person's own setting, so it follows them to every device.
  */
-const { makeCollection, makeItem, addToCollection, trackCollection, cleanUp } = ownedData();
+const { makeCollection, makeItem, makeItemType, addToCollection, trackCollection, cleanUp } =
+	ownedData();
 
 test.afterEach(async ({ request }) => {
 	await cleanUp(request);
@@ -142,4 +143,48 @@ test('each collection is put on Home and taken off on its own', async ({ page, r
 
 	await page.goto(`/collections/${second.id}`);
 	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('shows a collection on Home with its own totals, taken over only its items', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Widget'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					price: { title: 'Price', type: 'object', 'x-menagerist': { kind: 'money' } }
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	const collection = await makeCollection(request, uniqueName('Priced'));
+	const inside = await makeItem(request, uniqueName('Inside'), type.slug);
+	const outside = await makeItem(request, uniqueName('Outside'), type.slug);
+	for (const [item, value] of [
+		[inside, 7],
+		[outside, 100]
+	] as const) {
+		const res = await request.patch(`/api/v1/nodes/${item.id}`, {
+			data: { attributes: { price: { value, currency: 'XTS' } } }
+		});
+		expect(res.ok(), await res.text()).toBeTruthy();
+	}
+	await addToCollection(request, collection.id, [inside.id]);
+	const shown = await request.patch('/api/v1/me/settings', {
+		data: { values: { 'home.collections': [collection.id] } }
+	});
+	expect(shown.ok(), await shown.text()).toBeTruthy();
+
+	await page.goto('/');
+
+	const totals = page.getByRole('region', { name: `Totals for ${collection.name}` });
+	await expect(totals).toContainText('XTS 7.00');
+	await expect(totals).not.toContainText('XTS 107.00');
+	await homeSection(page, collection.name).screenshot({
+		path: test.info().outputPath('home-collection-totals.png')
+	});
 });

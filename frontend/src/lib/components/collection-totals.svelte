@@ -10,12 +10,15 @@
 		collection,
 		catalogue,
 		typeSlugs,
+		label,
 		onchange
 	}: {
 		collection: CollectionResponse;
 		catalogue: Catalogue;
 		/** The slugs of the item types on the collection, from the type counts. */
 		typeSlugs: readonly string[];
+		/** The name of the strip's region, where a page shows more than one. */
+		label?: string;
 		/** The collection as saved after the totals changed. */
 		onchange: (collection: CollectionResponse) => void;
 	} = $props();
@@ -46,6 +49,7 @@
 	chosen={(collection.summary ?? null) as Total[] | null}
 	{catalogue}
 	{typeSlugs}
+	{label}
 	itemCount={collection.item_count}
 	refreshKey="{collection.id}|{collection.updated_at}"
 	onsave={save}

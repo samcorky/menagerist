@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import Page from '$lib/components/page.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
+	import HomeCollectionTotals from '$lib/components/home-collection-totals.svelte';
 	import HomeTotals from '$lib/components/home-totals.svelte';
 	import { buildCatalogue } from '$lib/query/fields';
 	import IconButton from '$lib/components/icon-button.svelte';
@@ -173,6 +174,15 @@
 			});
 		}
 	});
+
+	// A collection's totals were saved: take the saved copy, so its strip reads them again.
+	function replaceCollection(updated: CollectionResponse) {
+		if (collections?.status !== 'ok') return;
+		collections = {
+			status: 'ok',
+			data: collections.data.map((c) => (c.id === updated.id ? updated : c))
+		};
+	}
 
 	async function removeFromHome(collection: CollectionResponse) {
 		const outcome = await toggleHomeCollection(collection.id);
@@ -462,6 +472,7 @@
 						</IconButton>
 					</div>
 				{/snippet}
+				<HomeCollectionTotals {collection} {catalogue} onchange={replaceCollection} />
 				{#if block === undefined}
 					<div class="h-32 animate-pulse rounded-xl bg-muted"></div>
 				{:else if block.status === 'error'}
