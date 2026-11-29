@@ -424,7 +424,24 @@ async def test_an_item_with_two_tags_is_in_both_groups() -> None:
         ("z", 1),
         (None, 3),
     ]
+    assert result.groups[-1].label == "No tag"
     assert sum(g.count for g in result.groups) > result.items
+
+
+def test_the_empty_group_is_named_for_what_it_lacks_on_every_axis() -> None:
+    """A missing tag, type or connection reads as such; a field is just unset."""
+    from typing import get_args
+
+    from app.modules.graph.application.aggregate_nodes import UNSET_LABELS
+    from app.modules.graph.domain.aggregate import GroupAxis
+
+    assert set(UNSET_LABELS) == set(get_args(GroupAxis.__value__))
+    assert UNSET_LABELS == {
+        "tag": "No tag",
+        "type": "No item type",
+        "related": "Not connected",
+        "field": "Unset",
+    }
 
 
 async def test_the_limit_leaves_the_rest_in_other() -> None:
@@ -435,7 +452,7 @@ async def test_the_limit_leaves_the_rest_in_other() -> None:
     )
 
     assert result.groups is not None
-    assert [(g.key, g.label, g.count) for g in result.groups] == [(None, "Unset", 3)]
+    assert [(g.key, g.label, g.count) for g in result.groups] == [(None, "No tag", 3)]
     assert result.other == AggregateOther(
         groups=3, count=3, values=[_money(("GBP", 30.5), ("USD", 5))]
     )

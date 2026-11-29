@@ -48,8 +48,14 @@ logger = structlog.get_logger()
 # What a request without a query asks about: every item.
 EVERYTHING: Mapping[str, Any] = {"v": 1}
 
-# The label of the group of items that have no value to group by.
-UNSET_LABEL = "Unset"
+# The label of the group of items that have no value to group by, named for what they
+# lack: a tag, an item type, a connection, or (for a field) just unset.
+UNSET_LABELS: Mapping[str, str] = {
+    "tag": "No tag",
+    "type": "No item type",
+    "related": "Not connected",
+    "field": "Unset",
+}
 
 
 @dataclass(kw_only=True)
@@ -65,7 +71,8 @@ class AggregateNodesQuery:
 class AggregateGroup:
     """One group of the items: its key, a label to show, its size and its values.
 
-    The key is None, and the label "Unset", for the items with no value to group by.
+    The key is None, and the label says what is missing ("No tag", "Unset"), for the
+    items with no value to group by.
     `values` has one entry per measure asked, in order.
     """
 
@@ -199,7 +206,7 @@ class AggregateNodes(
             )
         return replace(
             result,
-            groups=[_group(g) for g in shown],
+            groups=[_group(g, grouping) for g in shown],
             other=other,
         )
 
@@ -346,8 +353,10 @@ def _labelled(
     return replace(group, label=label)
 
 
-def _group(group: GroupValue) -> AggregateGroup:
-    label = UNSET_LABEL if group.key is None else (group.label or group.key)
+def _group(group: GroupValue, grouping: GroupBy) -> AggregateGroup:
+    label = (
+        UNSET_LABELS[grouping.by] if group.key is None else (group.label or group.key)
+    )
     return AggregateGroup(
         key=group.key, label=label, count=group.count, values=list(group.values)
     )

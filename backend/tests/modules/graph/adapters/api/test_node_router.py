@@ -922,7 +922,7 @@ def test_aggregate_nodes_groups_and_cuts_with_other() -> None:
     tags = grouped.json()["groups"]
     assert [(g["key"], g["label"], g["count"]) for g in tags] == [
         ("seen", "seen", 2),
-        (None, "Unset", 2),
+        (None, "No tag", 2),
     ]
     assert tags[0]["measures"][0]["currencies"] == [{"currency": "GBP", "value": 15.5}]
     assert cut.json()["groups"][0]["key"] == "film"
@@ -1002,7 +1002,7 @@ def test_aggregate_nodes_groups_by_a_related_item() -> None:
     assert response.status_code == 200
     assert [(g["key"], g["label"], g["count"]) for g in response.json()["groups"]] == [
         (maker["id"], "Fox", 1),
-        (None, "Unset", 2),
+        (None, "Not connected", 2),
     ]
     assert other["id"] != film["id"]
     assert missing.status_code == 400
