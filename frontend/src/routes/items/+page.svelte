@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
@@ -9,7 +10,6 @@
 	} from '$lib/collections';
 	import { page } from '$app/state';
 	import { beforeNavigate, afterNavigate, goto } from '$app/navigation';
-	import { browser } from '$app/environment';
 	import { untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
@@ -152,7 +152,7 @@
 	let q = $state('');
 	let searchEl = $state<HTMLInputElement | null>(null);
 	let searchFocused = $state(false);
-	let viewMode = $state<'list' | 'grid'>('list');
+	let viewMode = $state<ViewMode>(readViewMode());
 	let exampleItemIds = $state<ReadonlySet<string>>(new Set());
 	let exampleFilter = $state<ExampleFilter>(readExampleFilter());
 	const showExampleFilter = $derived(exampleItemIds.size > 0 || exampleFilter !== 'all');
@@ -316,17 +316,7 @@
 	const typeName = $derived(typeNames(allCategories));
 	let selectedTypeLabel = $derived(selectedType ? typeName.path(selectedType) : selectedType);
 
-	// Initialise view mode from localStorage
-	$effect(() => {
-		if (browser) {
-			const stored = localStorage.getItem('items-view');
-			if (stored === 'grid' || stored === 'list') viewMode = stored;
-		}
-	});
-
-	$effect(() => {
-		if (browser) localStorage.setItem('items-view', viewMode);
-	});
+	$effect(() => writeViewMode(viewMode));
 
 	// Pick up ?q= from the URL (the search popup's "See all results"), then drop it so the same
 	// link works again after the box has been cleared.

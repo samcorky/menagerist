@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { staysOnPage } from '$lib/back-layers';
-	import { browser } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import NodeSkeleton from '$lib/components/node-skeleton.svelte';
@@ -216,7 +216,7 @@
 	let searchInput = $state('');
 	let q = $state('');
 	let selectedType = $state('');
-	let viewMode = $state<'list' | 'grid'>('list');
+	let viewMode = $state<ViewMode>(readViewMode());
 	let exampleCollectionIds = $state<ReadonlySet<string>>(new Set());
 	let exampleItemIds = $state<ReadonlySet<string>>(new Set());
 	let exampleFilter = $state<ExampleFilter>(readExampleFilter());
@@ -479,16 +479,7 @@
 	});
 
 	// Shares the items page's view preference
-	$effect(() => {
-		if (browser) {
-			const stored = localStorage.getItem('items-view');
-			if (stored === 'grid' || stored === 'list') viewMode = stored;
-		}
-	});
-
-	$effect(() => {
-		if (browser) localStorage.setItem('items-view', viewMode);
-	});
+	$effect(() => writeViewMode(viewMode));
 
 	$effect(() => {
 		const value = searchInput;

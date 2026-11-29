@@ -587,3 +587,29 @@ test('the Collections list can be put in the order a person picks, and keeps it 
 	await sortBy.selectOption('oldest');
 	await expect(page).not.toHaveURL(/sort=/);
 });
+
+test('the grid or list choice is kept across reloads, and shared with the Items page', async ({
+	page,
+	request
+}) => {
+	const collection = await makeCollection(request, uniqueName('Layout'));
+	await page.goto(`/collections/${collection.id}`);
+	await page.getByRole('button', { name: 'Grid view' }).click();
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+
+	await page.goto('/items');
+	await expect(page.getByRole('button', { name: 'Grid view' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await page.getByRole('button', { name: 'List view' }).click();
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+});
