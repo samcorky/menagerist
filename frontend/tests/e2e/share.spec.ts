@@ -78,3 +78,39 @@ test.describe('with a share sheet', () => {
 			.toEqual([{ title: collection.name, url: page.url() }]);
 	});
 });
+
+test.describe('the share mark follows the device', () => {
+	const IPHONE =
+		'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+	test('an item shows the three dots here and the box and arrow on an iPhone', async ({
+		browser,
+		page,
+		request
+	}) => {
+		const item = await makeItem(request, uniqueName('Share mark'));
+		await page.goto(`/items/${item.id}`);
+		await expect(
+			page.getByRole('button', { name: 'Share' }).locator('svg.lucide-share-2')
+		).toBeVisible();
+
+		const context = await browser.newContext({
+			userAgent: IPHONE,
+			storageState: await page.context().storageState()
+		});
+		const phone = await context.newPage();
+		await phone.goto(`/items/${item.id}`);
+		await expect(
+			phone.getByRole('button', { name: 'Share' }).locator('svg.lucide-share')
+		).toBeVisible();
+		await context.close();
+	});
+
+	test('a collection shows the same mark', async ({ page, request }) => {
+		const collection = await makeCollection(request, uniqueName('Share mark collection'));
+		await page.goto(`/collections/${collection.id}`);
+		await expect(
+			page.getByRole('button', { name: 'Share' }).locator('svg.lucide-share-2')
+		).toBeVisible();
+	});
+});

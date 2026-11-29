@@ -3,7 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Copy, Download, Pencil, Share, Star, Trash2, X } from '@lucide/svelte';
+	import { Copy, Download, Pencil, Star, Trash2, X } from '@lucide/svelte';
+	import ShareIcon from '$lib/components/share-icon.svelte';
 	import { downloadBundle, exportItemsBundle, presetFilename } from '$lib/preset-packs';
 	import {
 		createEdge,
@@ -810,7 +811,7 @@
 										onclick={handleShare}
 										aria-label="Share"
 									>
-										<Share class="size-4" />
+										<ShareIcon class="size-4" />
 									</Button>
 									<Button
 										type="button"

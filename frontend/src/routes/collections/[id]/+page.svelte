@@ -18,13 +18,13 @@
 		ListChecks,
 		Pencil,
 		Plus,
-		Share,
 		SlidersHorizontal,
 		TriangleAlert,
 		SearchX,
 		Trash2,
 		X
 	} from '@lucide/svelte';
+	import ShareIcon from '$lib/components/share-icon.svelte';
 	import { tick, untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -1206,7 +1206,7 @@
 						<HousePlus />
 					</IconButton>
 					<IconButton label="Share" variant="outline" onclick={handleShare}>
-						<Share />
+						<ShareIcon />
 					</IconButton>
 					<IconButton label="Edit" variant="outline" onclick={openEdit}>
 						<Pencil />
