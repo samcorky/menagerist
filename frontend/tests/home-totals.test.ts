@@ -20,7 +20,8 @@ describe('chosenFromSetting', () => {
 				measures: [
 					{ fn: 'sum', type: 'film', key: 'price', origin: null },
 					{ fn: 'avg', type: null, key: null, origin: 'p1' },
-					{ fn: 'count', type: null, key: null, origin: null },
+					{ fn: 'count', type: null, key: null, origin: null, by: 'tag' },
+					{ fn: 'count', by: 'field' },
 					{ fn: 'total' },
 					'sum',
 					null
@@ -29,6 +30,7 @@ describe('chosenFromSetting', () => {
 		).toEqual([
 			{ fn: 'sum', type: 'film', key: 'price' },
 			{ fn: 'avg', origin: 'p1' },
+			{ fn: 'count', by: 'tag' },
 			{ fn: 'count' }
 		]);
 	});

@@ -5,6 +5,10 @@ needs no field). Several places keep or accept one (the aggregate endpoint, a
 collection's totals, Home's totals, a bundle), so the rules for what a well-formed
 one looks like live here, once. Whether its field still exists, and a function
 that can read the field's kind, are checked where the measure runs.
+
+A total that is kept (a collection's, Home's, a bundle's) may also say `by`: split
+the figure by item type or by tag. That is a choice about how to show it, so the
+aggregate endpoint, which takes its grouping for the whole request, does not accept it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -14,6 +18,9 @@ FUNCTIONS: Final[frozenset[str]] = frozenset(
     {"count", "sum", "avg", "min", "max", "distinct"}
 )
 MEASURE_KEYS: Final[frozenset[str]] = frozenset({"fn", "type", "key", "origin"})
+# What a kept total may be split by; the aggregate endpoint groups by more.
+SPLITS: Final[frozenset[str]] = frozenset({"type", "tag"})
+STORED_MEASURE_KEYS: Final[frozenset[str]] = MEASURE_KEYS | {"by"}
 MAX_FIELD_TEXT: Final = 200
 
 
@@ -55,25 +62,31 @@ def field_problem(raw: Mapping[str, Any]) -> str | None:
 def duplicate_measure_problem(measures: Sequence[Mapping[str, Any]]) -> str | None:
     """Why a list of measures repeats one, or None when each is there once.
 
-    Two measures are the same when they have the same function and field, however
-    their keys are written or whether an unused one is null.
+    Two measures are the same when they have the same function, field and split,
+    however their keys are written or whether an unused one is null.
     """
     seen: set[tuple[object, ...]] = set()
     for measure in measures:
-        key = tuple(measure.get(name) for name in ("fn", "type", "key", "origin"))
+        key = tuple(measure.get(name) for name in ("fn", "type", "key", "origin", "by"))
         if key in seen:
             return "A measure is listed more than once."
         seen.add(key)
     return None
 
 
-def measure_shape_problem(raw: object) -> str | None:
-    """What is wrong with the shape of a measure, or None when it is well formed."""
+def measure_shape_problem(raw: object, *, kept: bool = False) -> str | None:
+    """What is wrong with the shape of a measure, or None when it is well formed.
+
+    `kept` is for a total that is stored, which may also say how to split it (`by`).
+    """
     if not isinstance(raw, Mapping):
         return "A measure is an object."
-    unknown = set(raw) - MEASURE_KEYS
+    unknown = set(raw) - (STORED_MEASURE_KEYS if kept else MEASURE_KEYS)
     if unknown:
         return f"Unknown measure property: {sorted(unknown)[0]}."
+    split = raw.get("by")
+    if split is not None and (not isinstance(split, str) or split not in SPLITS):
+        return f"`by` is one of {', '.join(sorted(SPLITS))}."
     fn = raw.get("fn")
     # A list or object is unhashable: say so before looking it up in a set.
     if not isinstance(fn, str) or fn not in FUNCTIONS:

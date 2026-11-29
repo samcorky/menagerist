@@ -1,4 +1,9 @@
-import type { NodeMeasureRequest, NodeMeasureResponse } from '$lib/api/client';
+import type {
+	NodeAggregateResponse,
+	NodeMeasureRequest,
+	NodeMeasureResponse,
+	NodeMeasureValueResponse
+} from '$lib/api/client';
 import { readPropMeta } from '$lib/prop-meta';
 import { formatFieldValue, type Catalogue, type FieldInfo } from '$lib/query/fields';
 import type { Query } from '$lib/query/types';
@@ -51,12 +56,45 @@ export function functionLabel(fn: string, kind: string | null): string {
 	}
 }
 
-/** A measure the server can run: a function over one type's field or a saved field. */
-export type Total = NodeMeasureRequest;
+/** What a total can be split by: the figure for each item type, or for each tag. */
+export type Split = 'type' | 'tag';
 
-/** The same measure, however its keys were written. */
+/** Most groups a split lists; the rest are folded into "Other" (the server's `other` row). */
+export const SPLIT_LIMIT = 5;
+
+const SPLIT_LABELS: Record<Split, string> = { type: 'Item type', tag: 'Tag' };
+
+export const isSplit = (value: unknown): value is Split => value === 'type' || value === 'tag';
+
+export const splitLabel = (by: Split): string => SPLIT_LABELS[by];
+
+/** A total: a function over one type's field or a saved field, perhaps split by type or tag. */
+export type Total = NodeMeasureRequest & { by?: Split };
+
+/** The same total, however its keys were written. */
 export function totalKey(total: Total): string {
-	return JSON.stringify([total.fn, total.type ?? null, total.key ?? null, total.origin ?? null]);
+	return JSON.stringify([
+		total.fn,
+		total.type ?? null,
+		total.key ?? null,
+		total.origin ?? null,
+		total.by ?? null
+	]);
+}
+
+/** The measure to send the server: how a total is split is asked for apart from what it is. */
+export function measureOf(total: Total): NodeMeasureRequest {
+	const { by: _by, ...measure } = total;
+	return measure;
+}
+
+/** Each split asked for, with the totals split that way; the order they were first chosen. */
+export function splitsOf(totals: readonly Total[]): { by: Split; totals: Total[] }[] {
+	const found = new Map<Split, Total[]>();
+	for (const total of totals) {
+		if (total.by) found.set(total.by, [...(found.get(total.by) ?? []), total]);
+	}
+	return [...found].map(([by, list]) => ({ by, totals: list }));
 }
 
 /** The condition tree of everything on a collection, manual or smart. */
@@ -181,6 +219,27 @@ export function describeTotal(total: Total, catalogue: Catalogue): string {
 	const field = fieldFor(catalogue, total);
 	const name = (field?.label ?? total.key ?? 'field').toLowerCase();
 	return `${functionLabel(total.fn, field?.kind ?? null)} ${name}`;
+}
+
+/** One total's figure for each group, and for the groups the limit left out. */
+export type Breakdown = {
+	rows: { label: string; measure: NodeMeasureValueResponse }[];
+	other: { groups: number; measure: NodeMeasureValueResponse } | null;
+};
+
+/** The groups of a split answer, read for the measure at `index` of the request. */
+export function breakdownOf(response: NodeAggregateResponse, index: number): Breakdown | null {
+	const groups = response.groups;
+	if (!groups) return null;
+	const rows = groups.flatMap((group) => {
+		const measure = group.measures[index];
+		return measure ? [{ label: group.label, measure }] : [];
+	});
+	const measure = response.other?.measures[index];
+	return {
+		rows,
+		other: response.other && measure ? { groups: response.other.groups, measure } : null
+	};
 }
 
 const NUMBER = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });

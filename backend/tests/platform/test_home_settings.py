@@ -1,7 +1,7 @@
 """The collections a person shows on Home: a hidden, per-person list of ids."""
 
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -89,9 +89,9 @@ def test_a_structured_value_is_kept_and_empty_means_none() -> None:
     own = {
         "automatic": False,
         "measures": [
-            {"fn": "sum", "type": "film", "key": "price", "origin": None},
-            {"fn": "avg", "type": None, "key": None, "origin": "p1"},
-            {"fn": "count", "type": None, "key": None, "origin": None},
+            {"fn": "sum", "type": "film", "key": "price", "origin": None, "by": None},
+            {"fn": "avg", "type": None, "key": None, "origin": "p1", "by": "type"},
+            {"fn": "count", "type": None, "key": None, "origin": None, "by": "tag"},
         ],
     }
 
@@ -115,6 +115,11 @@ def test_a_structured_value_is_kept_and_empty_means_none() -> None:
         ),
         ({"measures": [{"fn": "count"}] * 11}, "at most 10"),
         ({"measures": [{"fn": "count"}, {"fn": "count"}]}, "more than once"),
+        ({"measures": [{"fn": "count", "by": "field"}]}, "Input should be"),
+        (
+            {"measures": [{"fn": "count", "by": "tag"}, {"fn": "count", "by": "tag"}]},
+            "more than once",
+        ),
         ({"automatic": "maybe"}, "boolean"),
         ({"other": 1}, "Extra inputs"),
         ("sum", "dictionary|object|valid"),
@@ -151,3 +156,21 @@ def test_home_totals_agree_with_the_shared_measure_rule(
     else:
         with pytest.raises(InvalidSettingValueError):
             _catalogue().normalise(TOTALS, body)
+
+
+def test_a_total_split_two_ways_is_two_totals() -> None:
+    """The same figure by type and by tag are listed side by side, not as a repeat."""
+    body = {
+        "automatic": False,
+        "measures": [
+            {"fn": "count", "by": "type"},
+            {"fn": "count", "by": "tag"},
+            {"fn": "count"},
+        ],
+    }
+
+    kept = cast(
+        "dict[str, list[dict[str, object]]]", _catalogue().normalise(TOTALS, body)
+    )
+
+    assert [m["by"] for m in kept["measures"]] == ["type", "tag", None]

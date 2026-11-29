@@ -29,7 +29,10 @@ _TEXT = Annotated[str, Field(min_length=1, max_length=200)]
 
 
 class HomeTotal(BaseModel):
-    """One total: a function over a type's field (`type`, `key`) or a saved field."""
+    """One total: a function over a type's field (`type`, `key`) or a saved field.
+
+    `by` splits it by item type or by tag.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -37,11 +40,12 @@ class HomeTotal(BaseModel):
     type: _TEXT | None = None
     key: _TEXT | None = None
     origin: _TEXT | None = None
+    by: Literal["type", "tag"] | None = None
 
     @model_validator(mode="after")
     def _is_a_well_formed_measure(self) -> Self:
         """Apply the one rule for what a measure looks like, as everywhere else."""
-        problem = measure_shape_problem(self.model_dump(exclude_none=True))
+        problem = measure_shape_problem(self.model_dump(exclude_none=True), kept=True)
         if problem is not None:
             raise ValueError(problem)
         return self

@@ -12,15 +12,22 @@
 	import type { Catalogue } from '$lib/query/fields';
 	import {
 		MAX_TOTALS,
+		SPLIT_LIMIT,
 		automaticTotals,
+		breakdownOf,
 		describeTotal,
 		formatResult,
 		functionLabel,
 		functionsFor,
+		measureOf,
 		shownTotals,
+		splitLabel,
+		splitsOf,
 		totalChoices,
 		totalField,
 		totalKey,
+		type Breakdown,
+		type Split,
 		type Total,
 		type TotalFunction
 	} from '$lib/totals';
@@ -77,38 +84,75 @@
 			// Whatever is still being read is for totals that are no longer shown.
 			readSeq += 1;
 			results = {};
+			breakdowns = {};
 			failed = false;
 			return;
 		}
 		void read(measures);
 	});
 
+	/** What each split total came to for each group, by the total's key. */
+	let breakdowns = $state<Record<string, Breakdown | 'unavailable'>>({});
+
+	type Answer = Awaited<ReturnType<typeof aggregateNodes>>;
+
+	/** Asks for the measures over the items, or (with `by`) for each group of them. */
+	const ask = (measures: Total[], by?: Split): Promise<Answer> =>
+		aggregateNodes({
+			body: {
+				query,
+				measures: measures.map(measureOf),
+				...(by ? { group_by: { by, order: 'count', limit: SPLIT_LIMIT } } : {})
+			}
+		});
+
+	/**
+	 * One request for the measures, and what each came to by its key. The server refuses the whole
+	 * request when one total no longer works (its field changed kind, say), so ask for each alone
+	 * and mark only the one that cannot. Null when the request failed for another reason.
+	 */
+	async function answers(measures: Total[], by?: Split) {
+		const whole = await ask(measures, by);
+		const each = whole.data
+			? null
+			: whole.response?.status !== 400
+				? undefined
+				: measures.length === 1
+					? [whole]
+					: await Promise.all(measures.map((m) => ask([m], by)));
+		if (each === undefined) return null;
+		return measures.map((m, i) => {
+			const answer = each ? each[i] : whole;
+			const index = each ? 0 : i;
+			return { key: totalKey(m), data: answer.data, index };
+		});
+	}
+
 	async function read(measures: Total[]) {
 		const seq = ++readSeq;
-		const whole = await aggregateNodes({ body: { query, measures } });
+		const splits = splitsOf(measures);
+		const [whole, ...split] = await Promise.all([
+			answers(measures),
+			...splits.map((s) => answers(s.totals, s.by))
+		]);
 		// A newer read has started: this answer is for totals that are no longer shown.
 		if (seq !== readSeq) return;
-		if (whole.data) {
-			results = Object.fromEntries(measures.map((m, i) => [totalKey(m), whole.data.measures[i]]));
-			failed = false;
-			return;
-		}
-		if (whole.response?.status !== 400) {
+		if (whole === null || split.some((s) => s === null)) {
 			results = {};
+			breakdowns = {};
 			failed = true;
 			return;
 		}
-		// The server refuses the whole request when one total no longer works (its field
-		// changed kind, say), so ask for each alone and mark only the one that cannot.
-		const each =
-			measures.length === 1
-				? [whole]
-				: await Promise.all(
-						measures.map((m) => aggregateNodes({ body: { query, measures: [m] } }))
-					);
-		if (seq !== readSeq) return;
 		results = Object.fromEntries(
-			measures.map((m, i) => [totalKey(m), each[i].data?.measures[0] ?? 'unavailable'])
+			whole.map(({ key, data, index }) => [key, data?.measures[index] ?? 'unavailable'])
+		);
+		breakdowns = Object.fromEntries(
+			split.flatMap((list) =>
+				(list ?? []).map(({ key, data, index }) => [
+					key,
+					(data && breakdownOf(data, index)) || 'unavailable'
+				])
+			)
 		);
 		failed = false;
 	}
@@ -142,17 +186,22 @@
 	let addOpen = $state(false);
 	let fieldValue = $state('');
 	let fn = $state<TotalFunction>('sum');
+	let by = $state<Split | ''>('');
 	const addId = $props.id();
 
 	const chosenField = $derived(choices.find((c) => c.value === fieldValue));
 	const functions = $derived(chosenField ? functionsFor(chosenField.kind) : []);
 	const alreadyShown = $derived(
 		chosenField !== undefined &&
-			totals.some((t) => totalKey(t) === totalKey({ fn, ...chosenField.field }))
+			totals.some((t) => totalKey(t) === totalKey({ fn, ...chosenField.field, ...splitPart() }))
 	);
 	const full = $derived(totals.length >= MAX_TOTALS);
 
+	/** The split chosen in the dialog, as the part of a total that says so. */
+	const splitPart = (): { by?: Split } => (by === '' ? {} : { by });
+
 	function openAdd() {
+		by = '';
 		fieldValue = choices[0]?.value ?? '';
 		fn = functionsFor(choices[0]?.kind ?? '')[0] ?? 'sum';
 		addOpen = true;
@@ -167,7 +216,7 @@
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
 		if (!chosenField || alreadyShown || full) return;
-		const added: Total = { fn, ...chosenField.field };
+		const added: Total = { fn, ...chosenField.field, ...splitPart() };
 		if (await save([...totals, added], 'Total added')) addOpen = false;
 	}
 
@@ -175,9 +224,30 @@
 		totals.map((total) => {
 			const field = totalField(total, catalogue);
 			const result = results[totalKey(total)];
+			const split = breakdowns[totalKey(total)];
 			return {
 				total,
 				label: describeTotal(total, catalogue),
+				splitBy: total.by ? splitLabel(total.by).toLowerCase() : null,
+				split:
+					split === undefined || split === 'unavailable'
+						? null
+						: {
+								rows: split.rows.map((r) => ({
+									label: r.label,
+									text: formatResult(r.measure, field)
+										.map((v) => v.text)
+										.join(' · ')
+								})),
+								other: split.other
+									? {
+											groups: split.other.groups,
+											text: formatResult(split.other.measure, field)
+												.map((v) => v.text)
+												.join(' · ')
+										}
+									: null
+							},
 				values:
 					result === undefined
 						? null
@@ -212,6 +282,22 @@
 							<p class="text-lg text-muted-foreground">–</p>
 						{:else}
 							<p class="h-7 w-16 animate-pulse rounded bg-muted" aria-hidden="true"></p>
+						{/if}
+						{#if row.split && row.split.rows.length > 0}
+							<div role="group" aria-label="{row.label} by {row.splitBy}">
+								<dl class="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-3 text-xs">
+									{#each row.split.rows as group (group.label)}
+										<dt class="text-muted-foreground">{group.label}</dt>
+										<dd class="tabular-nums">{group.text}</dd>
+									{/each}
+									{#if row.split.other}
+										<dt class="text-muted-foreground">
+											Other ({row.split.other.groups})
+										</dt>
+										<dd class="tabular-nums">{row.split.other.text}</dd>
+									{/if}
+								</dl>
+							</div>
 						{/if}
 					</div>
 					{#if editing}
@@ -301,6 +387,18 @@
 							{functionLabel(option, chosenField?.kind ?? null)}
 						</NativeSelect.Option>
 					{/each}
+				</NativeSelect.Root>
+			</div>
+			<div class="space-y-1.5">
+				<Label for="{addId}-by">Split by</Label>
+				<NativeSelect.Root
+					id="{addId}-by"
+					value={by}
+					onchange={(e) => (by = e.currentTarget.value as Split | '')}
+				>
+					<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
+					<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
+					<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
 				</NativeSelect.Root>
 			</div>
 			{#if alreadyShown}

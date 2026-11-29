@@ -167,7 +167,7 @@ def _check_summary(summary: list[dict[str, Any]]) -> None:
             f"A summary has up to {MAX_SUMMARY_ENTRIES} totals."
         )
     for entry in summary:
-        problem = measure_shape_problem(entry)
+        problem = measure_shape_problem(entry, kept=True)
         if problem is not None:
             raise InvalidCollectionError(f"A summary total is not valid: {problem}")
     repeated = duplicate_measure_problem(summary)
