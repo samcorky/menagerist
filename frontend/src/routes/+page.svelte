@@ -472,6 +472,7 @@
 						</IconButton>
 					</div>
 				{/snippet}
+				<HomeCollectionTotals {collection} {catalogue} onchange={replaceCollection} />
 				{#if block === undefined}
 					<div class="h-32 animate-pulse rounded-xl bg-muted"></div>
 				{:else if block.status === 'error'}
@@ -483,7 +484,6 @@
 				{:else}
 					{@render itemGrid(block.data)}
 				{/if}
-				<HomeCollectionTotals {collection} {catalogue} onchange={replaceCollection} />
 			</CollapsibleSection>
 		{/each}
 
