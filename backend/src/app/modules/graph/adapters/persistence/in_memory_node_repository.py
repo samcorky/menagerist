@@ -15,6 +15,7 @@ from app.modules.graph.adapters.persistence.query_eval import (
     sort_values,
 )
 from app.modules.graph.adapters.persistence.text_match import fold, text_matches
+from app.modules.graph.adapters.persistence.type_slugs import slugs as _slugs
 from app.modules.graph.application.field_kinds import KIND_OPERATORS
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain import reach as reach_rules
@@ -255,7 +256,7 @@ class InMemoryNodeRepository:
         scope: ContentFilter,
         after: uuid.UUID | None,
         limit: int,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         q: str | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
@@ -269,7 +270,7 @@ class InMemoryNodeRepository:
         if ids is not None:
             ordered = [node for node in ordered if node.id in ids]
         if type is not None:
-            ordered = [node for node in ordered if node.type == type]
+            ordered = [node for node in ordered if node.type in _slugs(type)]
         if after is not None:
             ordered = [node for node in ordered if node.id > after]
         if q is not None:
@@ -290,7 +291,7 @@ class InMemoryNodeRepository:
         *,
         scope: ContentFilter,
         page: PageRequest,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         q: str | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
@@ -301,7 +302,7 @@ class InMemoryNodeRepository:
             node
             for node in self._visible(scope)
             if (ids is None or node.id in ids)
-            and (type is None or node.type == type)
+            and (type is None or node.type in _slugs(type))
             and (q is None or text_matches(node, fold(q), attribute_search_exclusions))
             and (favourite is None or self._is_favourite(node, scope) == favourite)
         ]
@@ -324,7 +325,7 @@ class InMemoryNodeRepository:
         self,
         *,
         scope: ContentFilter,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         q: str | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
@@ -336,7 +337,7 @@ class InMemoryNodeRepository:
         if ids is not None:
             nodes = [n for n in nodes if n.id in ids]
         if type is not None:
-            nodes = [n for n in nodes if n.type == type]
+            nodes = [n for n in nodes if n.type in _slugs(type)]
         if q is not None:
             needle = fold(q)
             nodes = [
@@ -443,7 +444,7 @@ class InMemoryNodeRepository:
         *,
         scope: ContentFilter,
         resolved: ResolvedQuery | None = None,
-        type: str | None = None,
+        type: str | collections.abc.Collection[str] | None = None,
         favourite: bool | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> Node | None:
@@ -455,7 +456,7 @@ class InMemoryNodeRepository:
         if ids is not None:
             nodes = [n for n in nodes if n.id in ids]
         if type is not None:
-            nodes = [n for n in nodes if n.type == type]
+            nodes = [n for n in nodes if n.type in _slugs(type)]
         if favourite is not None:
             nodes = [n for n in nodes if n.favourite == favourite]
         # Not security-sensitive: this only picks an item to show.

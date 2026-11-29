@@ -184,6 +184,39 @@ def test_list_nodes_filters_by_type() -> None:
     assert results[0]["id"] == film["id"]
 
 
+def test_list_nodes_by_a_parent_type_includes_its_subtypes() -> None:
+    """A parent stands for its subtypes in the list, its count and a random pick."""
+    client = TestClient(_app_with_in_memory_graph())
+    for body in (
+        {"slug": "memorabilia", "label": "Memorabilia"},
+        {"slug": "poster", "label": "Poster", "parent": "memorabilia"},
+        {"slug": "figure", "label": "Figure", "parent": "memorabilia"},
+        {"slug": "film", "label": "Film"},
+    ):
+        assert client.post("/api/v1/node-types", json=body).status_code == 201
+    for name, node_type in (
+        ("Plain", "memorabilia"),
+        ("Alien one-sheet", "poster"),
+        ("Xenomorph", "figure"),
+        ("Alien", "film"),
+    ):
+        client.post("/api/v1/nodes", json={"name": name, "type": node_type})
+
+    parent = client.get("/api/v1/nodes?type=memorabilia")
+    child = client.get("/api/v1/nodes?type=poster")
+
+    assert sorted(n["name"] for n in parent.json()) == [
+        "Alien one-sheet",
+        "Plain",
+        "Xenomorph",
+    ]
+    assert parent.headers["Total-Count"] == "3"
+    assert [n["name"] for n in child.json()] == ["Alien one-sheet"]
+    assert client.get("/api/v1/nodes/count?type=memorabilia").json() == {"count": 3}
+    picked = client.get("/api/v1/nodes/random?type=memorabilia").json()
+    assert picked["type"] in {"memorabilia", "poster", "figure"}
+
+
 def test_list_nodes_search_by_name() -> None:
     """GET /api/v1/nodes?q=alien returns only nodes whose name contains the query."""
     client = TestClient(_app_with_in_memory_graph())
