@@ -90,6 +90,7 @@ Engineering details live in [frontend/README.md](frontend/README.md); product ru
 ## General rules
 
 - Use British English for copy, comments and documentation unless an API, library or established convention requires otherwise. Comments should explain otherwise-unclear intent, briefly and factually.
+- A rule implemented in more than one place (backend and frontend, or two adapters) needs one shared conformance contract that every implementation's tests read; see [shared/README.md](shared/README.md).
 - Keep changes focused. Do not add error handling, validation or abstractions beyond the task. Do not create documentation files unless asked.
 - Add/update dependencies only when necessary or clearly justified. Check Renovate grouping, schedules, automerge and review rules first; majors/runtime dependencies follow its manual-review policy. Prefer targeted, maintainable options and consider Docker image size, runtime footprint and overlap with existing libraries.
 - Backend requires Python 3.14+; backend typing/docstring conventions are in its README.
