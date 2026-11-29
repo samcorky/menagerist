@@ -7,6 +7,7 @@ import {
 	describeTotal,
 	formatMoney,
 	formatResult,
+	ITEMS_KIND,
 	functionsFor,
 	measureOf,
 	shownTotals,
@@ -113,12 +114,23 @@ describe('shownTotals', () => {
 
 describe('totalChoices and functionsFor', () => {
 	it('offers each own field that can be totalled, sorted, labelled with its type', () => {
-		const labels = totalChoices(catalogue).map((c) => c.label);
+		const labels = totalChoices(catalogue)
+			.filter((c) => c.kind !== ITEMS_KIND)
+			.map((c) => c.label);
 
 		expect(labels).toContain('Price (Film)');
 		expect(labels).toContain('Pages (Book)');
 		expect(labels).not.toContain('Price (Documentary)');
 		expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'en-GB')));
+	});
+
+	it('ends with counting items, which needs no field', () => {
+		const choices = totalChoices(catalogue);
+		const last = choices[choices.length - 1];
+
+		expect(last).toMatchObject({ value: ITEMS_KIND, label: 'Number of items', field: {} });
+		expect(functionsFor(ITEMS_KIND)).toEqual(['count']);
+		expect(totalChoices(buildCatalogue([], true))).toEqual([last]);
 	});
 
 	it('says which functions a kind takes', () => {
