@@ -184,5 +184,7 @@ test('shows a collection on Home with its own totals, taken over only its items'
 	const totals = page.getByRole('region', { name: `Totals for ${collection.name}` });
 	await expect(totals).toContainText('XTS 7.00');
 	await expect(totals).not.toContainText('XTS 107.00');
-	await page.screenshot({ path: test.info().outputPath('home-collection-totals.png') });
+	await homeSection(page, collection.name).screenshot({
+		path: test.info().outputPath('home-collection-totals.png')
+	});
 });
