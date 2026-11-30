@@ -72,14 +72,14 @@ async def view_of(
     )
 
 
-async def kind_for_item(
+async def source_for_item(
     repos: EnrichmentRepos,
     item_types: ItemTypes,
     item_id: uuid.UUID,
     provider_key: str,
     scope: ContentFilter,
-) -> str:
-    """Return the kind of record to search for `item_id` at `provider_key`.
+) -> TypeSource:
+    """Return the source `item_id`'s type uses at `provider_key`.
 
     Raises:
         ItemNotFoundError: If the item cannot be seen.
@@ -93,6 +93,18 @@ async def kind_for_item(
     )
     for source in sources:
         if source.provider == provider_key:
-            return source.kind
+            return source
     msg = f"This item is not set up to be enriched from '{provider_key}'."
     raise SourceNotUsedError(msg)
+
+
+async def kind_for_item(
+    repos: EnrichmentRepos,
+    item_types: ItemTypes,
+    item_id: uuid.UUID,
+    provider_key: str,
+    scope: ContentFilter,
+) -> str:
+    """Return the kind of record to search for `item_id` at `provider_key`."""
+    source = await source_for_item(repos, item_types, item_id, provider_key, scope)
+    return source.kind

@@ -4,10 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
-from app.modules.enrichment.application.type_sources import (
-    kind_for_item,
-    own_or_inherited,
-)
+from app.modules.enrichment.application.type_sources import source_for_item
 from app.modules.enrichment.domain.errors import ItemNotFoundError
 from app.modules.enrichment.domain.review import ReviewRow, build_rows
 
@@ -24,7 +21,6 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
-    from app.shared_kernel.content_filter import ContentFilter
 
 
 @dataclass(kw_only=True)
@@ -85,7 +81,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         item = await self._item_fields.get(query.item_id, scope=scope)
         if item is None:
             raise ItemNotFoundError(f"Item {query.item_id} not found")
-        kind = await kind_for_item(
+        source = await source_for_item(
             self._repos, self._item_types, query.item_id, query.provider, scope
         )
         provider = await self._registry.require_enabled(self._settings, query.provider)
@@ -95,35 +91,22 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         external_id = query.external_id or (link.external_id if link else None)
         if external_id is None:
             raise ValidationError("Choose a record to look at first.")
-        record = await provider.fetch(kind, external_id)
-        mapping = await self._stored_mapping(query, scope)
+        record = await provider.fetch(source.kind, external_id)
         # What was applied before only speaks for the record it was applied from.
         same_record = link is not None and link.external_id == record.external_id
         rows = build_rows(
             record.fields,
-            mapping,
+            source.mapping,
             item,
             link.fields if link is not None and same_record else {},
         )
         return ReviewResult(
             rows=rows,
             external_id=record.external_id,
-            kind=kind,
+            kind=source.kind,
             linked=same_record,
             attribution=provider.info.attribution,
             can_apply=provider.info.storage_allowed,
             version=item.version,
             fields={key: info.label for key, info in item.fields.items()},
-        )
-
-    async def _stored_mapping(
-        self, query: ReviewItemQuery, scope: ContentFilter
-    ) -> dict[str, str]:
-        """The mapping the item's type has chosen for this source, if any."""
-        item_type = await self._item_types.of_item(query.item_id, scope=scope)
-        if item_type is None or item_type.type is None:
-            return {}
-        sources = await own_or_inherited(self._repos, item_type.type, scope)
-        return next(
-            (dict(s.mapping) for s in sources if s.provider == query.provider), {}
         )
