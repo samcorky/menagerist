@@ -287,12 +287,19 @@
 
 	/** Read the item again after a review filled it in or put it back, without the skeleton. */
 	async function refreshItem() {
-		const result = await getNode({ path: { node_id: nodeId } });
+		const [result, types] = await Promise.all([
+			getNode({ path: { node_id: nodeId } }),
+			fetchAllNodeTypes()
+		]);
 		if (result.error || !result.data) return;
 		node = result.data;
 		name = node.name;
 		description = node.description ?? '';
 		tags = node.tags;
+		// The item's own fields and the types may have changed too, and the rows are read
+		// against them, so they are read again with the item.
+		extraSchema = (node.extra_schema as AttributesSchema | null) ?? null;
+		if (types) nodeTypes = types;
 		attributeRows = attributesToRows(
 			node.attributes,
 			mergeAttributeSchemas(schemaOfType(node.type), extraSchema)
