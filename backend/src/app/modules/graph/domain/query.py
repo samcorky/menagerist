@@ -175,6 +175,16 @@ class ManualTarget:
 
 
 @dataclass(frozen=True, kw_only=True)
+class EveryManualTarget:
+    """Every manual collection of the caller's, as one test with no list of ids.
+
+    It is what "in a collection" means for the manual ones, so the cost does not grow
+    with how many collections a person has. Smart collections are still inlined one by
+    one.
+    """
+
+
+@dataclass(frozen=True, kw_only=True)
 class SmartTarget:
     """A smart collection, inlined as its stored filter (None means everything)."""
 
@@ -189,7 +199,7 @@ class StaleTarget:
     id: uuid.UUID
 
 
-type CollectionTarget = ManualTarget | SmartTarget | StaleTarget
+type CollectionTarget = ManualTarget | EveryManualTarget | SmartTarget | StaleTarget
 
 
 @dataclass(frozen=True, kw_only=True)

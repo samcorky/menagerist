@@ -3,7 +3,10 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
-from app.modules.graph.ports.collection_definitions import CollectionDefinition
+from app.modules.graph.ports.collection_definitions import (
+    CollectionDefinition,
+    SmartCollection,
+)
 
 if TYPE_CHECKING:
     from app.modules.graph.ports.external_conditions import SqlPredicate
@@ -102,7 +105,7 @@ class InMemoryExternalConditions:
         return found == (mode == "has")
 
     def collection_predicate(
-        self, collection_ids: Sequence[uuid.UUID], scope: ContentFilter
+        self, collection_ids: Sequence[uuid.UUID] | None, scope: ContentFilter
     ) -> SqlPredicate:
         """Not supported: the in-memory evaluator uses `collection_matches`."""
         raise NotImplementedError
@@ -110,20 +113,28 @@ class InMemoryExternalConditions:
     def collection_matches(
         self,
         node_id: uuid.UUID,
-        collection_ids: Sequence[uuid.UUID],
+        collection_ids: Sequence[uuid.UUID] | None,
         scope: ContentFilter,
     ) -> bool:
-        """Whether the item is on any of these live manual collections in scope."""
-        for collection_id in collection_ids:
-            found = self._collections.get(collection_id)
-            if (
-                found is not None
-                and not found.deleted
-                and scope.covers(found.owner_id)
-                and node_id in found.members
-            ):
-                return True
-        return False
+        """Whether the item is on any of these live manual collections in scope.
+
+        With no list, any manual collection of the caller's.
+        """
+        chosen = (
+            self._collections.values()
+            if collection_ids is None
+            else [
+                found
+                for collection_id in collection_ids
+                if (found := self._collections.get(collection_id)) is not None
+            ]
+        )
+        return any(
+            not found.deleted
+            and scope.covers(found.owner_id)
+            and node_id in found.members
+            for found in chosen
+        )
 
     async def get(
         self, collection_id: uuid.UUID, scope: ContentFilter
@@ -134,10 +145,12 @@ class InMemoryExternalConditions:
             return None
         return CollectionDefinition(definition=found.definition)
 
-    async def list_ids(self, scope: ContentFilter) -> list[uuid.UUID]:
-        """Return the id of every live collection in `scope`, ordered by id."""
-        return sorted(
-            collection_id
-            for collection_id, found in self._collections.items()
-            if not found.deleted and scope.covers(found.owner_id)
-        )
+    async def list_smart(self, scope: ContentFilter) -> list[SmartCollection]:
+        """Return every live smart collection in `scope`, ordered by id."""
+        return [
+            SmartCollection(id=collection_id, definition=found.definition)
+            for collection_id, found in sorted(self._collections.items())
+            if found.definition is not None
+            and not found.deleted
+            and scope.covers(found.owner_id)
+        ]

@@ -1,10 +1,9 @@
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
-    import uuid
-
     from app.shared_kernel.content_filter import ContentFilter
 
 
@@ -13,6 +12,14 @@ class CollectionDefinition:
     """What a collection is: a smart one's stored search, or manual (None)."""
 
     definition: Mapping[str, Any] | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SmartCollection:
+    """A smart collection: its id and its stored search."""
+
+    id: uuid.UUID
+    definition: Mapping[str, Any]
 
 
 class CollectionDefinitions(Protocol):
@@ -27,6 +34,10 @@ class CollectionDefinitions(Protocol):
         """
         ...
 
-    async def list_ids(self, scope: ContentFilter) -> list[uuid.UUID]:
-        """Return the id of every live collection visible in `scope`, ordered by id."""
+    async def list_smart(self, scope: ContentFilter) -> list[SmartCollection]:
+        """Return every live smart collection visible in `scope`, ordered by id.
+
+        Manual collections are not listed: "every collection" reaches them without
+        looking each one up.
+        """
         ...

@@ -58,6 +58,7 @@ from app.modules.graph.domain.query import (
     Cursor,
     DateCondition,
     DescriptionCondition,
+    EveryManualTarget,
     FavouriteCondition,
     FieldCondition,
     FieldReference,
@@ -432,8 +433,11 @@ def _collection(
         return true() if condition.without_targets() else false()
     parts: list[_Bool] = []
     manual = [t.id for t in live if isinstance(t, ManualTarget)]
-    if manual and env.external is not None:
-        parts.append(env.external.collection_predicate(manual, env.scope))
+    if env.external is not None:
+        if any(isinstance(t, EveryManualTarget) for t in live):
+            parts.append(env.external.collection_predicate(None, env.scope))
+        elif manual:
+            parts.append(env.external.collection_predicate(manual, env.scope))
     parts.extend(
         true() if t.where is None else _group(t.where, ctx, env)
         for t in live

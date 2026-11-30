@@ -39,15 +39,19 @@ class ExternalConditions(Protocol):
         ...
 
     def collection_predicate(
-        self, collection_ids: Sequence[uuid.UUID], scope: ContentFilter
+        self, collection_ids: Sequence[uuid.UUID] | None, scope: ContentFilter
     ) -> SqlPredicate:
-        """SQL: the item is on any of these manual collections."""
+        """SQL: the item is on any of these manual collections.
+
+        With no list (`None`) it is any manual collection of the caller's, without
+        naming them.
+        """
         ...
 
     def collection_matches(
         self,
         node_id: uuid.UUID,
-        collection_ids: Sequence[uuid.UUID],
+        collection_ids: Sequence[uuid.UUID] | None,
         scope: ContentFilter,
     ) -> bool:
         """Python: the same test for one item."""

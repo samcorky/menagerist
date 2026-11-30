@@ -748,13 +748,13 @@ class WorldExternalConditions:
     def collection_matches(
         self,
         node_id: uuid.UUID,
-        collection_ids: Sequence[uuid.UUID],
+        collection_ids: Sequence[uuid.UUID] | None,
         scope: ContentFilter,
     ) -> bool:
         """Whether the item is on a live manual collection inside `scope`."""
         stored = self._collections.collections._collections  # type: ignore[attr-defined]
         members = self._collections.memberships._memberships  # type: ignore[attr-defined]
-        for collection_id in collection_ids:
+        for collection_id in stored if collection_ids is None else collection_ids:
             collection = stored.get(collection_id)
             if (
                 collection is not None
