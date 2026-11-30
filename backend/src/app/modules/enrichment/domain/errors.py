@@ -25,3 +25,11 @@ class ProviderDisabledError(ConflictError):
 
 class UnknownRecordKindError(ValidationError):
     """Raised when a provider does not search the kind of record asked for."""
+
+
+class TypeNotFoundError(NotFoundError):
+    """Raised when an item type does not exist or belongs to someone else."""
+
+
+class ItemNotFoundError(NotFoundError):
+    """Raised when an item does not exist or belongs to someone else."""

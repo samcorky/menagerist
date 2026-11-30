@@ -48,6 +48,10 @@ from app.entrypoints.api.shared.bridges.collection_members import (
     CollectionsMembers,
     get_collection_members,
 )
+from app.entrypoints.api.shared.bridges.enrichment_item_types import (
+    GraphItemTypes,
+    get_enrichment_item_types,
+)
 from app.entrypoints.api.shared.bridges.example_targets import (
     CoverPackTarget,
     get_cover_pack_target,
@@ -77,6 +81,20 @@ from app.modules.collections.adapters.api.dependencies import (
 from app.modules.collections.adapters.persistence.unit_of_work import (
     create_in_memory_collections_uow,
 )
+from app.modules.enrichment.adapters.api.dependencies import (
+    get_enrichment_repos,
+    get_enrichment_uow,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.examples.adapters.api.dependencies import (
     get_example_repos,
     get_example_uow,
@@ -485,6 +503,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "DuplicateNodeRequest": lambda s: {"json": {"name": "Stolen copy"}},
     "PromoteExtraSchemaFieldRequest": lambda s: {"json": {"node_type_id": s.film}},
     "ParentChangeRequest": lambda s: {"json": {"parent": None}},
+    "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "NodeSearchRequest": lambda s: {
         "json": {
             "query": {
@@ -830,7 +849,14 @@ class World:
         ) -> PresetPackTarget:
             return PresetPackTarget(in_memory_preset_stores(presets, graph), actor)
 
+        enrichment = EnrichmentRepos(
+            links=InMemoryEnrichmentLinkRepository(),
+            type_sources=InMemoryTypeSourceRepository(),
+        )
         o = self.app.dependency_overrides
+        o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)
+        o[get_enrichment_repos] = lambda: enrichment
+        o[get_enrichment_item_types] = lambda: GraphItemTypes(graph)
         o[get_graph_uow] = lambda: create_in_memory_graph_uow(graph)
         o[get_graph_repos] = lambda: graph
         o[get_collections_uow] = lambda: create_in_memory_collections_uow(collections)
@@ -1399,6 +1425,13 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
     ("/api/v1/enrichment/providers", "bare"): (
         "no source is turned on by default, so nobody is offered one"
     ),
+    **{
+        (template, "bare"): "no type has a source until someone chooses one"
+        for template in (
+            "/api/v1/enrichment/types/{node_type_id}/sources",
+            "/api/v1/enrichment/items/{node_id}/sources",
+        )
+    },
     ("/api/v1/nodes/{node_id}/contents", "query:after"): (
         "the cursor is the holder itself, which is not in its own contents"
     ),

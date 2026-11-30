@@ -20,6 +20,8 @@ CONTENT = [
     "collections:collection:read",
     "collections:collection:write",
     "enrichment:provider:read",
+    "enrichment:source:read",
+    "enrichment:source:write",
     "examples:pack:install",
     "examples:pack:read",
     "graph:edge_type:delete",

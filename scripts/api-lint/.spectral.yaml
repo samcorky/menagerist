@@ -151,3 +151,8 @@ overrides:
       - "**#/paths/~1api~1v1~1me~1settings"
     rules:
       ibm-resource-response-consistency: "off"
+  # The sources of an item type are a list that PUT replaces as a whole and returns in
+  # the same shape as GET.
+  - files: ["**#/paths/~1api~1v1~1enrichment~1types~1%7Bnode_type_id%7D~1sources"]
+    rules:
+      ibm-resource-response-consistency: "off"

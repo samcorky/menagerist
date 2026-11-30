@@ -109,6 +109,7 @@ def _validate_references(
         "media_attachments": (("asset_id", "media_assets"), ("target_id", "nodes")),
         "node_favourites": (("node_id", "nodes"),),
         "enrichment_links": (("item_id", "nodes"),),
+        "enrichment_type_sources": (("type_id", "node_types"),),
     }
     for key, target in references.get(name, ()):
         if str(row.get(key)) not in imported[target]:

@@ -3,23 +3,50 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.entrypoints.api.shared.http.parameters import NodeId, NodeTypeId
+from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.enrichment.adapters.api.dependencies import (
+    get_get_type_sources_use_case,
     get_list_enrichment_providers_use_case,
+    get_list_item_sources_use_case,
+    get_set_type_sources_use_case,
 )
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
+    ITEM_SOURCE_EXAMPLE,
     PROVIDER_EXAMPLE,
+    TYPE_SOURCE_EXAMPLE,
     EnrichmentProviderResponse,
+    ItemSourceResponse,
+    SetTypeSourcesRequest,
+    TypeSourceResponse,
+)
+from app.modules.enrichment.application.get_type_sources import (
+    GetTypeSources,
+    GetTypeSourcesQuery,
 )
 from app.modules.enrichment.application.list_enrichment_providers import (
     ListEnrichmentProviders,
     ListEnrichmentProvidersQuery,
+)
+from app.modules.enrichment.application.list_item_sources import (
+    ListItemSources,
+    ListItemSourcesQuery,
+)
+from app.modules.enrichment.application.set_type_sources import SetTypeSources
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    TypeNotFoundError,
+    UnknownProviderError,
+    UnknownRecordKindError,
 )
 from app.shared_kernel.actor import Actor
 
 router = APIRouter(
     prefix="/enrichment", tags=["Enrichment"], route_class=PermissionAwareRoute
 )
+
+_TYPE_ID_EXAMPLE = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
 
 
 @router.get(
@@ -41,3 +68,89 @@ async def list_enrichment_providers(
     """
     infos = await use_case.handle(ListEnrichmentProvidersQuery(), actor)
     return [EnrichmentProviderResponse.from_domain(info) for info in infos]
+
+
+@router.get(
+    "/types/{node_type_id}/sources",
+    response_model=list[TypeSourceResponse],
+    operation_id="list_type_sources",
+    responses={
+        200: {"content": {"application/json": {"example": [TYPE_SOURCE_EXAMPLE]}}},
+        **error_response(
+            TypeNotFoundError, detail=f"Item type {_TYPE_ID_EXAMPLE} not found"
+        ),
+    },
+)
+async def list_type_sources(
+    node_type_id: NodeTypeId,
+    use_case: Annotated[GetTypeSources, Depends(get_get_type_sources_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[TypeSourceResponse]:
+    """List the sources an item type is enriched from.
+
+    Only what the type set itself: a subtype that has set none is not given its
+    parent's here. A source an administrator has since turned off is still listed,
+    with `enabled` false.
+    """
+    views = await use_case.handle(GetTypeSourcesQuery(type_id=node_type_id), actor)
+    return [TypeSourceResponse.from_domain(view) for view in views]
+
+
+@router.put(
+    "/types/{node_type_id}/sources",
+    response_model=list[TypeSourceResponse],
+    operation_id="set_type_sources",
+    responses={
+        200: {"content": {"application/json": {"example": [TYPE_SOURCE_EXAMPLE]}}},
+        **error_response(
+            TypeNotFoundError, detail=f"Item type {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            UnknownProviderError, detail="There is no enrichment source called 'nope'."
+        ),
+        **error_response(
+            UnknownRecordKindError,
+            detail="'The Movie Database' does not search 'book'.",
+        ),
+    },
+)
+async def set_type_sources(
+    node_type_id: NodeTypeId,
+    payload: SetTypeSourcesRequest,
+    use_case: Annotated[SetTypeSources, Depends(get_set_type_sources_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[TypeSourceResponse]:
+    """Replace the sources an item type is enriched from.
+
+    The list is the whole set: a source left out is removed and an empty list clears
+    it. A source that is turned off is accepted and kept. A mapping may only name
+    fields the type has, those of its parent included.
+    """
+    views = await use_case.handle(payload.to_command(node_type_id), actor)
+    return [TypeSourceResponse.from_domain(view) for view in views]
+
+
+@router.get(
+    "/items/{node_id}/sources",
+    response_model=list[ItemSourceResponse],
+    operation_id="list_item_sources",
+    responses={
+        200: {"content": {"application/json": {"example": [ITEM_SOURCE_EXAMPLE]}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+    },
+)
+async def list_item_sources(
+    node_id: NodeId,
+    use_case: Annotated[ListItemSources, Depends(get_list_item_sources_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[ItemSourceResponse]:
+    """List the sources the Enrich button offers for an item.
+
+    Empty when the type of the item has no source turned on, and then there is no
+    button. A subtype that has set none uses its parent's. Each source carries the
+    record the item is already matched to, if any.
+    """
+    sources = await use_case.handle(ListItemSourcesQuery(item_id=node_id), actor)
+    return [ItemSourceResponse.from_domain(source) for source in sources]

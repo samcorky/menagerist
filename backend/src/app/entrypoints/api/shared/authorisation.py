@@ -41,6 +41,8 @@ CONTENT_PERMISSIONS: frozenset[Permission] = frozenset(
         CataloguePermission.ENTRY_READ,
         CataloguePermission.ENTRY_INSTALL,
         EnrichmentPermission.PROVIDER_READ,
+        EnrichmentPermission.SOURCE_READ,
+        EnrichmentPermission.SOURCE_WRITE,
         TransferPermission.BUNDLE_READ,
         TransferPermission.BUNDLE_IMPORT,
         BackupPermission.EXPORT_OWN_DATA,
