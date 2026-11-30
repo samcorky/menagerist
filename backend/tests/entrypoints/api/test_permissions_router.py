@@ -19,6 +19,7 @@ CONTENT = [
     "collections:collection:purge",
     "collections:collection:read",
     "collections:collection:write",
+    "enrichment:provider:read",
     "examples:pack:install",
     "examples:pack:read",
     "graph:edge_type:delete",

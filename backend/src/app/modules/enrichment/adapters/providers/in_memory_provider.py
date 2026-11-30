@@ -1,0 +1,62 @@
+from typing import TYPE_CHECKING, Any
+
+from app.modules.enrichment.domain.errors import UnknownRecordKindError
+from app.modules.enrichment.domain.provider import (
+    Candidate,
+    EnrichedRecord,
+    ProviderInfo,
+)
+from app.shared_kernel.errors import NotFoundError
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+
+class InMemoryEnrichmentProvider:
+    """A provider over a few records held in memory, for tests and local runs.
+
+    `records` maps a kind to `{external_id: (title, fields)}`. Search matches the title
+    ignoring case, and reports how often it was asked so a test can see whether a
+    provider that was off was ever called.
+    """
+
+    def __init__(
+        self,
+        info: ProviderInfo,
+        records: Mapping[str, Mapping[str, tuple[str, Mapping[str, Any]]]],
+    ) -> None:
+        """Initialise with what the provider is, and its records by kind."""
+        self._info = info
+        self._records = records
+        self.calls = 0
+
+    @property
+    def info(self) -> ProviderInfo:
+        """Return what the provider is called and what it can search."""
+        return self._info
+
+    def _kind(self, kind: str) -> Mapping[str, tuple[str, Mapping[str, Any]]]:
+        if self._info.kind(kind) is None:
+            msg = f"'{self._info.label}' does not search '{kind}'."
+            raise UnknownRecordKindError(msg)
+        return self._records.get(kind, {})
+
+    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+        """Return up to `limit` records of `kind` whose title contains `text`."""
+        self.calls += 1
+        needle = text.casefold()
+        found = [
+            Candidate(external_id=external_id, title=title)
+            for external_id, (title, _fields) in self._kind(kind).items()
+            if needle in title.casefold()
+        ]
+        return found[:limit]
+
+    async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
+        """Return the record, or raise `NotFoundError` when there is none."""
+        self.calls += 1
+        entry = self._kind(kind).get(external_id)
+        if entry is None:
+            msg = f"There is no {kind} '{external_id}' at '{self._info.label}'."
+            raise NotFoundError(msg)
+        return EnrichedRecord(external_id=external_id, kind=kind, fields=entry[1])

@@ -4,6 +4,7 @@ from app.entrypoints.api.shared.permissions import ALL_PERMISSIONS, Permission, 
 from app.modules.backup.application.permissions import BackupPermission
 from app.modules.catalogue.application.permissions import CataloguePermission
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.examples.application.permissions import ExamplePermission
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.identity.application.permissions import IdentityPermission
@@ -39,6 +40,7 @@ CONTENT_PERMISSIONS: frozenset[Permission] = frozenset(
         ExamplePermission.PACK_INSTALL,
         CataloguePermission.ENTRY_READ,
         CataloguePermission.ENTRY_INSTALL,
+        EnrichmentPermission.PROVIDER_READ,
         TransferPermission.BUNDLE_READ,
         TransferPermission.BUNDLE_IMPORT,
         BackupPermission.EXPORT_OWN_DATA,

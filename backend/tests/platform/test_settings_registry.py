@@ -13,6 +13,7 @@ from app.platform.config import (
 from app.platform.config._discovery import discover
 from app.platform.config._fields import group_name, unwrap
 from app.platform.config._markers import Internal, Public, Tunable
+from app.platform.config.enrichment import EnrichmentProviderSettings
 
 
 def _declared_settings() -> set[type[MenageristBaseSettings]]:
@@ -22,7 +23,9 @@ def _declared_settings() -> set[type[MenageristBaseSettings]]:
     while pending:
         cls = pending.pop()
         pending.extend(cls.__subclasses__())
-        if cls.__module__.startswith("app."):
+        # The base of the enrichment providers' groups is never read itself: each
+        # provider's own subclass is the settings class, and is listed.
+        if cls.__module__.startswith("app.") and cls is not EnrichmentProviderSettings:
             found.add(cls)
     return found
 

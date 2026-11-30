@@ -4,6 +4,7 @@ from app.entrypoints.api.shared.permissions import ALL_PERMISSIONS, expand
 from app.modules.backup.application.permissions import BackupPermission
 from app.modules.catalogue.application.permissions import CataloguePermission
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.examples.application.permissions import ExamplePermission
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.identity.application.permissions import IdentityPermission
@@ -65,6 +66,7 @@ def test_the_real_catalogue_is_the_union_of_every_modules_enum() -> None:
         frozenset(BackupPermission)
         | frozenset(CataloguePermission)
         | frozenset(CollectionPermission)
+        | frozenset(EnrichmentPermission)
         | frozenset(ExamplePermission)
         | frozenset(GraphPermission)
         | frozenset(IdentityPermission)

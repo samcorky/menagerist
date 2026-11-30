@@ -1396,6 +1396,9 @@ def _shape(response: Response) -> tuple[object, ...]:
 
 # Variants whose value cannot match anything of A's even for A, and why.
 EMPTY_FOR_A: dict[tuple[str, str], str] = {
+    ("/api/v1/enrichment/providers", "bare"): (
+        "no source is turned on by default, so nobody is offered one"
+    ),
     ("/api/v1/nodes/{node_id}/contents", "query:after"): (
         "the cursor is the holder itself, which is not in its own contents"
     ),

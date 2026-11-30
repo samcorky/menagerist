@@ -49,6 +49,10 @@ OPENAPI_TAGS: list[dict[str, str]] = [
         "description": "Endpoints for adding ready-made saved fields and types.",
     },
     {
+        "name": "Enrichment",
+        "description": "Endpoints for the outside sources that can fill in an item.",
+    },
+    {
         "name": "Bundles",
         "description": "Endpoints for importing and exporting files of saved fields.",
     },

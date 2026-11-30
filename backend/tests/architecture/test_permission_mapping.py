@@ -50,6 +50,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "catalogue.InstallCatalogueEntry": "catalogue:entry:install",
     "catalogue.ListCatalogueEntries": "catalogue:entry:read",
     "catalogue.PlanCatalogueEntryInstall": "catalogue:entry:install",
+    "enrichment.ListEnrichmentProviders": "enrichment:provider:read",
     "examples.InstallExamplePack": "examples:pack:install",
     "examples.ListExampleEntities": "examples:pack:read",
     "examples.ListExamplePacks": "examples:pack:read",
@@ -178,6 +179,7 @@ EXPECTED_CATALOGUE: frozenset[str] = frozenset(
         "collections:collection:purge",
         "collections:collection:read",
         "collections:collection:write",
+        "enrichment:provider:read",
         "examples:pack:install",
         "examples:pack:read",
         "graph:edge_type:delete",
@@ -251,4 +253,4 @@ def test_every_non_admin_permission_is_a_member_permission(name: str) -> None:
 def test_catalogue_is_pinned() -> None:
     """The permission catalogue (17 admin-only, 25 member) changes deliberately."""
     assert {p.value for p in ALL_PERMISSIONS} == EXPECTED_CATALOGUE
-    assert len(EXPECTED_CATALOGUE) == 42
+    assert len(EXPECTED_CATALOGUE) == 43

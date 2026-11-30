@@ -105,6 +105,7 @@ overrides:
       - "**#/components/schemas/BackupPermission"
       - "**#/components/schemas/CataloguePermission"
       - "**#/components/schemas/CollectionPermission"
+      - "**#/components/schemas/EnrichmentPermission"
       - "**#/components/schemas/ExamplePermission"
       - "**#/components/schemas/GraphPermission"
       - "**#/components/schemas/IdentityPermission"
