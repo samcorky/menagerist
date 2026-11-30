@@ -11,6 +11,7 @@ and counters are driven with `hit`. Mixing the two on one key is a mistake.
 """
 
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final, Protocol
 
@@ -23,6 +24,14 @@ type JsonValue = (
 
 MAX_VALUE_BYTES: Final = 64 * 1024
 MAX_NAME_LENGTH: Final = 200
+
+
+@dataclass(frozen=True, kw_only=True)
+class WindowCount:
+    """Hits on a key in its window so far, and the time the window has left."""
+
+    count: int
+    resets_in: timedelta
 
 
 class ShortLivedStore(Protocol):
@@ -43,8 +52,10 @@ class ShortLivedStore(Protocol):
         """
         ...
 
-    async def hit(self, namespace: str, key: str, *, window: timedelta) -> int:
+    async def hit(self, namespace: str, key: str, *, window: timedelta) -> WindowCount:
         """Count one use of the key in its current window and return the count.
+
+        `resets_in` is the time the window has left.
 
         The first hit starts a window of length `window`; hits until it ends add to
         the count, and the next hit after it starts a new window at 1. The count is
@@ -141,7 +152,7 @@ class InMemoryShortLivedStore:
         self._entries[(namespace, key)] = (stored, self._clock() + ttl)
         await self.sweep()
 
-    async def hit(self, namespace: str, key: str, *, window: timedelta) -> int:
+    async def hit(self, namespace: str, key: str, *, window: timedelta) -> WindowCount:
         """Count one use of the key in its current window."""
         check_name(namespace, key)
         check_duration("window", window)
@@ -150,10 +161,10 @@ class InMemoryShortLivedStore:
         if entry is not None and entry[1] > now and isinstance(entry[0], int):
             count = entry[0] + 1
             self._entries[(namespace, key)] = (count, entry[1])
-            return count
+            return WindowCount(count=count, resets_in=entry[1] - now)
         self._entries[(namespace, key)] = (1, now + window)
         await self.sweep()
-        return 1
+        return WindowCount(count=1, resets_in=window)
 
     async def delete(self, namespace: str, key: str) -> None:
         """Forget the entry for the key now."""

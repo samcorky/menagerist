@@ -100,7 +100,7 @@ async def test_a_value_expires(store: ShortLivedStore) -> None:
 
 async def test_hits_count_up_within_a_window(store: ShortLivedStore) -> None:
     """Each hit returns the next number."""
-    counts = [await store.hit("rate", "k", window=LONG) for _ in range(3)]
+    counts = [(await store.hit("rate", "k", window=LONG)).count for _ in range(3)]
 
     assert counts == [1, 2, 3]
 
@@ -111,8 +111,18 @@ async def test_a_new_window_starts_again_at_one(store: ShortLivedStore) -> None:
     await store.hit("rate", "k", window=SHORT)
     await asyncio.sleep(PAUSE)
 
-    assert await store.hit("rate", "k", window=LONG) == 1
-    assert await store.hit("rate", "k", window=LONG) == 2
+    assert (await store.hit("rate", "k", window=LONG)).count == 1
+    assert (await store.hit("rate", "k", window=LONG)).count == 2
+
+
+async def test_a_hit_says_how_long_the_window_has_left(
+    store: ShortLivedStore,
+) -> None:
+    """The time left is positive and no more than the window."""
+    first = await store.hit("rate", "k", window=LONG)
+    second = await store.hit("rate", "k", window=LONG)
+
+    assert timedelta(0) < second.resets_in <= first.resets_in <= LONG
 
 
 async def test_each_key_counts_on_its_own(store: ShortLivedStore) -> None:
@@ -120,7 +130,7 @@ async def test_each_key_counts_on_its_own(store: ShortLivedStore) -> None:
     await store.hit("rate", "a", window=LONG)
     await store.hit("rate", "a", window=LONG)
 
-    assert await store.hit("rate", "b", window=LONG) == 1
+    assert (await store.hit("rate", "b", window=LONG)).count == 1
 
 
 async def test_delete_forgets_one_entry_at_once(store: ShortLivedStore) -> None:
@@ -135,7 +145,7 @@ async def test_delete_forgets_one_entry_at_once(store: ShortLivedStore) -> None:
 
     assert await store.get("n", "a") is None
     assert await store.get("n", "b") == 2
-    assert await store.hit("rate", "k", window=LONG) == 1
+    assert (await store.hit("rate", "k", window=LONG)).count == 1
 
 
 async def test_clear_forgets_a_whole_namespace(store: ShortLivedStore) -> None:

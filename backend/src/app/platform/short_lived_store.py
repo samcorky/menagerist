@@ -29,6 +29,7 @@ from app.platform.database import Base
 from app.shared_kernel.short_lived_store import (
     MAX_NAME_LENGTH,
     JsonValue,
+    WindowCount,
     check_duration,
     check_name,
     check_value,
@@ -96,7 +97,7 @@ class PostgresShortLivedStore:
             await session.execute(statement)
             await self._sweep(session)
 
-    async def hit(self, namespace: str, key: str, *, window: timedelta) -> int:
+    async def hit(self, namespace: str, key: str, *, window: timedelta) -> WindowCount:
         """Count one use in one statement, so callers never share a count."""
         check_name(namespace, key)
         check_duration("window", window)
@@ -115,12 +116,12 @@ class PostgresShortLivedStore:
                 ),
                 "expires_at": case((ended, _NOW + window), else_=table.expires_at),
             },
-        ).returning(sql_cast(table.value, Integer))
+        ).returning(sql_cast(table.value, Integer), table.expires_at - _NOW)
         async with self._sessions.begin() as session:
-            count = int((await session.execute(statement)).scalar_one())
+            count, resets_in = (await session.execute(statement)).one()
             if count == 1:
                 await self._sweep(session)
-        return count
+        return WindowCount(count=int(count), resets_in=cast("timedelta", resets_in))
 
     async def delete(self, namespace: str, key: str) -> None:
         """Forget the entry for the key now."""
