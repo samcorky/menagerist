@@ -370,6 +370,25 @@
 												prop={widget.prop}
 											/>
 										</div>
+									{:else if widget?.prop.type === 'boolean'}
+										<!-- Looks like the switch it becomes when it can be changed. -->
+										{@const on = item.value === true}
+										<button
+											type="button"
+											role="switch"
+											disabled
+											aria-checked={on}
+											aria-label={item.title}
+											class="inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent opacity-60 {on
+												? 'bg-primary'
+												: 'bg-input'}"
+										>
+											<span
+												class="pointer-events-none block size-5 rounded-full bg-background shadow {on
+													? 'translate-x-5'
+													: 'translate-x-0'}"
+											></span>
+										</button>
 									{:else if widget?.core.ViewWidget}
 										{@const View = widget.core.ViewWidget}
 										<View value={item.value} prop={widget.prop} />

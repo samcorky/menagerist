@@ -1,0 +1,134 @@
+{
+  "description": "Every shape a setting's JSON schema property takes, and what the settings page does with it. `match` says how a shape is told apart (JSON Schema `type`, the `x-menagerist` `kind`, and whether there is an `enum`). `widget` is the field kind the page edits it with, or null when the page only shows it. `accepts` are values that widget hands to Save; `rejects` are values Save must refuse.",
+  "shapes": [
+    {
+      "name": "whole number",
+      "match": {
+        "type": "integer",
+        "kind": null,
+        "enum": false
+      },
+      "widget": "number",
+      "accepts": [
+        "24",
+        24,
+        " 7 "
+      ],
+      "rejects": [
+        "",
+        "abc",
+        "1.5"
+      ]
+    },
+    {
+      "name": "text",
+      "match": {
+        "type": "string",
+        "kind": null,
+        "enum": false
+      },
+      "widget": "text",
+      "accepts": [
+        "Menagerist",
+        ""
+      ],
+      "rejects": [
+        null
+      ]
+    },
+    {
+      "name": "schedule",
+      "match": {
+        "type": "string",
+        "kind": "cron",
+        "enum": false
+      },
+      "widget": "cron",
+      "accepts": [
+        "0 3 * * *",
+        ""
+      ],
+      "rejects": [
+        null
+      ]
+    },
+    {
+      "name": "time zone",
+      "match": {
+        "type": "string",
+        "kind": "timezone",
+        "enum": false
+      },
+      "widget": "timezone",
+      "accepts": [
+        "Europe/London"
+      ],
+      "rejects": [
+        null
+      ]
+    },
+    {
+      "name": "yes or no",
+      "match": {
+        "type": "boolean",
+        "kind": null,
+        "enum": false
+      },
+      "widget": "boolean",
+      "accepts": [
+        "true",
+        "false",
+        true,
+        false
+      ],
+      "rejects": [
+        "",
+        "maybe",
+        null
+      ]
+    },
+    {
+      "name": "one of a few",
+      "match": {
+        "type": "string",
+        "kind": null,
+        "enum": true
+      },
+      "widget": "choice",
+      "enum": [
+        "stable",
+        "preview"
+      ],
+      "accepts": [
+        "stable",
+        "preview"
+      ],
+      "rejects": [
+        "",
+        "nightly"
+      ]
+    },
+    {
+      "name": "list",
+      "match": {
+        "type": "array",
+        "kind": null,
+        "enum": false
+      },
+      "widget": null,
+      "accepts": [],
+      "rejects": []
+    },
+    {
+      "name": "structured value",
+      "match": {
+        "type": "object",
+        "kind": null,
+        "enum": false
+      },
+      "widget": null,
+      "accepts": [],
+      "rejects": []
+    }
+  ]
+}
