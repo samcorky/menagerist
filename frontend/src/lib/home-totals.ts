@@ -31,12 +31,17 @@ function measureOf(value: unknown): Total | null {
 	return total;
 }
 
+/** A list of totals from a setting, without the entries that are not totals. */
+export function measuresFromSetting(value: unknown): Total[] {
+	return Array.isArray(value) ? value.flatMap((measure) => measureOf(measure) ?? []) : [];
+}
+
 /** The setting's value as totals: null for the automatic ones, else the person's own list. */
 export function chosenFromSetting(value: unknown): Total[] | null {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
 	const { automatic, measures } = value as { automatic?: unknown; measures?: unknown };
 	if (automatic !== false || !Array.isArray(measures)) return null;
-	return measures.flatMap((measure) => measureOf(measure) ?? []);
+	return measuresFromSetting(measures);
 }
 
 /** What to save: automatic, or the person's own list (empty for none). */

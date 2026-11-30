@@ -72,6 +72,42 @@ class HomeTotals(BaseModel):
         return self
 
 
+# The cards on Home: a person's own totals, each over everything or one collection.
+MAX_HOME_CARDS: Final = 6
+MAX_CARD_TITLE: Final = 80
+
+
+class HomeCard(BaseModel):
+    """One card: a title, the items it looks at, and its totals (each perhaps split)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(pattern=_UUID)]
+    title: Annotated[str, Field(min_length=1, max_length=MAX_CARD_TITLE)]
+    collection: Annotated[str, Field(pattern=_UUID)] | None = None
+    measures: Annotated[list[HomeTotal], Field(max_length=MAX_HOME_TOTALS)] = Field(
+        default_factory=list
+    )
+
+    @model_validator(mode="after")
+    def _lists_each_total_once(self) -> Self:
+        """A total is listed once on a card, as on Home."""
+        problem = duplicate_measure_problem(
+            [m.model_dump(exclude_none=True) for m in self.measures]
+        )
+        if problem is not None:
+            raise ValueError(problem)
+        return self
+
+
+def _cards_are_distinct(cards: list[HomeCard]) -> list[HomeCard]:
+    """Each card has its own id, so one can be named when it is changed or removed."""
+    if len({card.id.lower() for card in cards}) != len(cards):
+        msg = "a card is listed more than once"
+        raise ValueError(msg)
+    return cards
+
+
 class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
     """What each person's Home shows."""
 
@@ -102,6 +138,21 @@ class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
                 + "none. Changed from the Totals block."
             ),
         ),
+        Tunable(scope=Scope.USER, hidden=True, env_default=False),
+    ]
+    cards: Annotated[
+        list[HomeCard],
+        Field(
+            default_factory=list,
+            max_length=MAX_HOME_CARDS,
+            title="Cards on Home",
+            description=(
+                "The person's own cards on Home, in order. Each has a title, the "
+                + "collection it looks at (all items when none) and its totals, which "
+                + "may be split by item type or tag. Changed from the cards on Home."
+            ),
+        ),
+        AfterValidator(_cards_are_distinct),
         Tunable(scope=Scope.USER, hidden=True, env_default=False),
     ]
 

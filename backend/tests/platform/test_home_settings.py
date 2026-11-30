@@ -174,3 +174,67 @@ def test_a_total_split_two_ways_is_two_totals() -> None:
     )
 
     assert [m["by"] for m in kept["measures"]] == ["type", "tag", None]
+
+
+CARDS = "home.cards"
+
+
+def _card(**changes: object) -> dict[str, object]:
+    return {"id": str(uuid.uuid4()), "title": "Spend", "measures": [], **changes}
+
+
+def test_cards_are_hidden_per_person_and_empty_by_default() -> None:
+    """Changed from Home itself, so they are off Preferences and have no variable."""
+    descriptor = _catalogue().descriptor(CARDS)
+
+    assert descriptor.scope is SettingScope.USER
+    assert descriptor.hidden
+    assert descriptor.env_name is None
+    assert descriptor.default == []
+
+
+def test_a_card_is_kept_with_its_collection_and_split_totals() -> None:
+    """A card names its items (all, or one collection) and holds its own totals."""
+    shelf = str(uuid.uuid4())
+    card = _card(
+        collection=shelf,
+        measures=[{"fn": "count", "by": "tag"}, {"fn": "sum", "origin": "p1"}],
+    )
+
+    kept = cast("list[dict[str, object]]", _catalogue().normalise(CARDS, [card]))
+
+    assert kept[0]["collection"] == shelf
+    assert [m["by"] for m in cast("list[dict[str, object]]", kept[0]["measures"])] == [
+        "tag",
+        None,
+    ]
+    plain = cast("list[dict[str, object]]", _catalogue().normalise(CARDS, [_card()]))
+    assert plain[0]["collection"] is None
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ([_card(title="")], "at least 1"),
+        ([_card(title="x" * 81)], "at most 80"),
+        ([_card(id="nope")], "match pattern"),
+        ([_card(collection="nope")], "match pattern"),
+        ([_card(colour="red")], "Extra inputs"),
+        ([_card(measures=[{"fn": "count"}, {"fn": "count"}])], "more than once"),
+        ([_card(measures=[{"fn": "sum"}])], "needs a field"),
+        ([_card() for _ in range(7)], "at most 6"),
+        ("cards", "valid list|list"),
+    ],
+)
+def test_bad_cards_are_refused(value: object, reason: str) -> None:
+    """A malformed card, a seventh card or a repeated total is refused."""
+    with pytest.raises(InvalidSettingValueError, match=reason):
+        _catalogue().normalise(CARDS, value)
+
+
+def test_two_cards_cannot_share_an_id() -> None:
+    """An id names a card when it is renamed or removed."""
+    one = _card()
+
+    with pytest.raises(InvalidSettingValueError, match="more than once"):
+        _catalogue().normalise(CARDS, [one, {**one, "title": "Other"}])
