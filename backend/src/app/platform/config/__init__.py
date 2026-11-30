@@ -5,6 +5,10 @@ from app.platform.config.backup import BackupSettings, get_backup_settings
 from app.platform.config.branding import BrandingSettings, get_branding_settings
 from app.platform.config.database import DatabaseSettings, get_database_settings
 from app.platform.config.date_time import DateTimeSettings, get_date_time_settings
+from app.platform.config.enrichment_open_library import (
+    OpenLibrarySettings,
+    get_open_library_settings,
+)
 from app.platform.config.home import HomeSettings, get_home_settings
 from app.platform.config.identity import IdentitySettings, get_identity_settings
 from app.platform.config.identity_cli import (
@@ -40,6 +44,7 @@ INSTANCE_SETTINGS = (
     get_identity_settings,
     get_logging_settings,
     get_media_settings,
+    get_open_library_settings,
     get_outbound_http_settings,
     get_rate_limit_settings,
     get_release_settings,
@@ -63,6 +68,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     IdentityCliSettings,
     LoggingSettings,
     MediaSettings,
+    OpenLibrarySettings,
     OutboundHttpSettings,
     RateLimitSettings,
     ReleaseSettings,
@@ -90,6 +96,7 @@ __all__ = [
     "LoggingSettings",
     "MediaSettings",
     "MenageristBaseSettings",
+    "OpenLibrarySettings",
     "OutboundHttpSettings",
     "RateLimitSettings",
     "ReleaseSettings",
@@ -110,6 +117,7 @@ __all__ = [
     "get_identity_settings",
     "get_logging_settings",
     "get_media_settings",
+    "get_open_library_settings",
     "get_outbound_http_settings",
     "get_rate_limit_settings",
     "get_release_settings",

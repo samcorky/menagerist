@@ -132,6 +132,14 @@ Configuration for the media module.
 | `MENAGERIST_MEDIA_ORPHANED_TTL_HOURS` | whole number | `72` | 1 or more | Deployment only | Hours to keep media files that are no longer referenced. |
 | `MENAGERIST_MEDIA_MAX_UPLOAD_SIZE` | whole number | `104857600` | more than 0 | Deployment only | Maximum accepted media upload size in bytes. |
 
+## Open Library
+
+Open Library, a book source: no key is needed, so only the shared switch.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
+
 ## Outbound requests
 
 How Menagerist behaves when it calls out to other web services.
