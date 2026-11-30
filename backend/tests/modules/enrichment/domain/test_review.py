@@ -5,8 +5,10 @@ from datetime import UTC, datetime
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.review import (
     FieldInfo,
+    ItemChanges,
     ItemSnapshot,
     ReviewRow,
+    build_changes,
     build_rows,
 )
 from app.shared_kernel.field_hash import value_hash
@@ -165,3 +167,37 @@ def test_a_field_stored_in_the_items_details_is_read_from_there() -> None:
     )
 
     assert (row.current, row.status) == (400, FieldStatus.CONFLICT)
+
+
+def test_changes_set_the_core_fields_and_merge_the_details() -> None:
+    """A name and a description replace; a custom field joins the item's details."""
+    item = _item(attributes={"pages": 400, "rating": 5})
+
+    changes = build_changes(
+        item, {"name": "Dune (1965)", "description": "Sand.", "pages": 412}
+    )
+
+    assert changes == ItemChanges(
+        name="Dune (1965)",
+        description="Sand.",
+        tags=None,
+        attributes={"pages": 412, "rating": 5},
+    )
+
+
+def test_changes_add_tags_without_repeating_or_dropping_any() -> None:
+    """New tags follow the item's own, in order, with none twice."""
+    item = _item(tags=["dune", "classic"])
+
+    changes = build_changes(item, {"tags": ["classic", "sci-fi", "sci-fi", "epic"]})
+
+    assert changes.tags == ["dune", "classic", "sci-fi", "epic"]
+
+
+def test_changes_leave_out_what_was_not_accepted() -> None:
+    """Only the accepted targets are touched."""
+    changes = build_changes(_item(), {"name": "Dune (1965)"})
+
+    assert changes == ItemChanges(
+        name="Dune (1965)", description=None, tags=None, attributes=None
+    )

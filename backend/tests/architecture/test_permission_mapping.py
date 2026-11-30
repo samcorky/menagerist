@@ -50,6 +50,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "catalogue.InstallCatalogueEntry": "catalogue:entry:install",
     "catalogue.ListCatalogueEntries": "catalogue:entry:read",
     "catalogue.PlanCatalogueEntryInstall": "catalogue:entry:install",
+    "enrichment.ApplyReview": "enrichment:source:write",
     "enrichment.GetTypeSources": "enrichment:source:read",
     "enrichment.LinkItem": "enrichment:source:write",
     "enrichment.ListEnrichmentProviders": "enrichment:provider:read",

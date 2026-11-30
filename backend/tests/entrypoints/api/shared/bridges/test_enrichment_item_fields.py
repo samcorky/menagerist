@@ -1,16 +1,25 @@
 """The enrichment module's view of an item, read through the graph."""
 
 import uuid
+from datetime import timedelta
 from typing import Any
+
+import pytest
 
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import GraphItemFields
 from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.review import ItemChanges
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
+from app.modules.graph.application.update_node import UpdateNode
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.errors import StaleVersionError
+from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
 ME, YOU = uuid.uuid4(), uuid.uuid4()
 
@@ -70,7 +79,8 @@ async def _world() -> tuple[GraphItemFields, uuid.UUID, uuid.UUID]:
     untyped = Node.create(owner_id=ME, name="Loose")
     await repos.nodes.add(typed)
     await repos.nodes.add(untyped)
-    return GraphItemFields(repos), typed.id, untyped.id
+    update = UpdateNode(InMemoryUnitOfWork(repos), InMemoryAccessGuard())
+    return GraphItemFields(repos, update), typed.id, untyped.id
 
 
 async def test_an_items_values_and_version_are_read() -> None:
@@ -117,3 +127,50 @@ async def test_another_persons_item_cannot_be_read() -> None:
 
     assert await items.get(typed, scope=ContentFilter.of(YOU)) is None
     assert await items.get(uuid.uuid4(), scope=ContentFilter.of(ME)) is None
+
+
+ACTOR = Actor(id=ME, roles=frozenset({"member"}))
+
+
+async def test_changes_are_written_and_the_new_version_returned() -> None:
+    """Name, tags and details are saved, and the snapshot is the item as it now is."""
+    items, typed, _ = await _world()
+    before = await items.get(typed, scope=ContentFilter.of(ME))
+    assert before is not None
+
+    after = await items.write(
+        typed,
+        ItemChanges(
+            name="Dune (1965)",
+            description=None,
+            tags=["classic", "sci-fi"],
+            attributes={"pages": 500},
+        ),
+        expected_version=before.version,
+        actor=ACTOR,
+    )
+
+    assert after.name == "Dune (1965)"
+    assert (after.description, after.tags) == ("Sand.", ["classic", "sci-fi"])
+    assert after.attributes == {"pages": 500}
+    assert after.version >= before.version
+    assert "pages" in after.fields
+
+
+async def test_a_write_against_an_old_version_is_refused() -> None:
+    """The item moved on since it was read, so nothing is written."""
+    items, typed, _ = await _world()
+    before = await items.get(typed, scope=ContentFilter.of(ME))
+    assert before is not None
+
+    with pytest.raises(StaleVersionError):
+        await items.write(
+            typed,
+            ItemChanges(name="Stolen", description=None, tags=None, attributes=None),
+            expected_version=before.version - timedelta(seconds=5),
+            actor=ACTOR,
+        )
+
+    unchanged = await items.get(typed, scope=ContentFilter.of(ME))
+    assert unchanged is not None
+    assert unchanged.name == "Dune"

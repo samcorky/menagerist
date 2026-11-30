@@ -10,6 +10,7 @@ from app.modules.enrichment.domain.mapping import propose_target
 from app.shared_kernel.three_way import FieldStatus, compare
 
 _TICKED = frozenset({FieldStatus.NEW, FieldStatus.SOURCE_CHANGED})
+_CORE_FIELDS = frozenset({"name", "description", "tags"})
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -142,3 +143,40 @@ def build_rows(
             )
         )
     return rows
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemChanges:
+    """What to write to an item: a field left `None` is unchanged.
+
+    `tags` is the item's whole list once the new ones are added, and `attributes` its
+    whole set of details once the new values are merged in.
+    """
+
+    name: str | None
+    description: str | None
+    tags: list[str] | None
+    attributes: dict[str, Any] | None
+
+
+def build_changes(item: ItemSnapshot, converted: Mapping[str, object]) -> ItemChanges:
+    """Return the changes that writing `converted` (a value for each target) makes.
+
+    A name and a description replace what the item has. Tags are added after the
+    item's own, never repeating one. Any other target joins the item's details.
+    """
+    name = converted.get("name")
+    description = converted.get("description")
+    added = converted.get("tags")
+    tags = (
+        None
+        if not isinstance(added, list)
+        else [*item.tags, *dict.fromkeys(t for t in added if t not in item.tags)]
+    )
+    custom = {k: v for k, v in converted.items() if k not in _CORE_FIELDS}
+    return ItemChanges(
+        name=name if isinstance(name, str) else None,
+        description=description if isinstance(description, str) else None,
+        tags=tags,
+        attributes={**item.attributes, **custom} if custom else None,
+    )
