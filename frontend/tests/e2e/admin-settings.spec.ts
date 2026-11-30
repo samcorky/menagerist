@@ -114,3 +114,27 @@ test('Save and Discard only appear while a value differs from the saved one', as
 	await field.fill('7');
 	await expect(row.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 });
+
+test('an administrator turns a source on with its switch, keeps it and resets it', async ({
+	page
+}) => {
+	await page.goto('/settings/server?section=enrichment_open_library');
+	const card = page.getByRole('listitem').filter({
+		has: page.getByRole('heading', { name: 'Turned on', exact: true })
+	});
+	const toggle = card.getByRole('switch', { name: 'Turned on', exact: true });
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+	await card.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(card.getByRole('alert')).toHaveCount(0);
+
+	await page.reload();
+	await expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+	await card.getByRole('button', { name: 'Reset to default' }).click();
+	await expect(card.getByText('Default', { exact: true })).toBeVisible();
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+});

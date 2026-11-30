@@ -128,9 +128,11 @@ export function coerce(prop: JsonSchemaProperty, raw: unknown): Coerced {
 			: { ok: false, message: 'Enter some text.' };
 	}
 	if (prop.type === 'boolean') {
-		return typeof raw === 'boolean'
-			? { ok: true, value: raw }
-			: { ok: false, message: 'Choose yes or no.' };
+		// The boolean field's toggle writes 'true' and 'false', as item values are stored.
+		if (typeof raw === 'boolean') return { ok: true, value: raw };
+		if (raw === 'true') return { ok: true, value: true };
+		if (raw === 'false') return { ok: true, value: false };
+		return { ok: false, message: 'Choose yes or no.' };
 	}
 	if (Array.isArray(raw) && raw.every((item) => typeof item === 'string')) {
 		return { ok: true, value: raw as string[] };
