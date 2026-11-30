@@ -2247,3 +2247,13 @@ Enrichment needs a reply cache and a per-provider throttle, the Status page need
 - **Own transaction per call.** A cache write or a count never rolls back with the request that made it.
 - **Expired rows are swept as they are written** (on a `put`, and when a `hit` starts a window), with `sweep` for a scheduled job if one is ever wanted.
 - **The request limiter counts through it (#933).** Its limit now holds across workers instead of being multiplied by them. A refused request is counted too, but the window is fixed at its first request, so waiting out `Retry-After` still works. If the store cannot be reached the count falls back to this process (per worker), so a limit still applies and a failing store never switches the limiter off. The enrichment cache and throttle are #361.
+
+## Enrichment lookups are cached and throttled around the provider (2026-11-30)
+
+Every source needs the same two things: not asking twice, and not asking too fast. `CachedProvider` wraps any `EnrichmentProvider` and adds both through the shared short-lived store (#932), so a provider knows nothing about them and a new source gets them by being registered.
+
+- **Addressed by digest.** An entry's key is a SHA-256 of the question (version, operation, kind, normalised text, limit), so the person's search text is never a key. Only a source's own reply is stored, under `enrichment:<source key>`, never a failure. Bump `CACHE_VERSION` when a source's fields are mapped differently and old entries are simply never read.
+- **Two settings per source,** `cache_hours` (default 24, `0` is off) and `lookups_per_second` (default 1), instance-wide and tunable. They count lookups, not requests: an Open Library fetch is up to three requests, so one lookup a second stays within its three a second for an identified client.
+- **The rate is a fixed one-second window.** A lookup over the rate waits for the next window if that is within 1.5 seconds, once; otherwise it raises `ProviderBusyError`, a 429 with `Retry-After`, so a bulk run (#362) can pause instead of retrying blindly. A lookup answered from the cache costs the source nothing and does not count.
+- **A store that cannot be reached does not stop a lookup.** The cache is skipped and the rate is kept in this process instead, as the request limiter does.
+- **Not here.** Clearing a source's cache from the admin page is #938; remembering which record an item matched is #360.

@@ -1,6 +1,7 @@
 from app.shared_kernel.errors import (
     ConflictError,
     NotFoundError,
+    TooManyRequestsError,
     UnavailableError,
     ValidationError,
 )
@@ -8,6 +9,10 @@ from app.shared_kernel.errors import (
 
 class ProviderUnavailableError(UnavailableError):
     """Raised when a source could not be reached or sent a reply that cannot be read."""
+
+
+class ProviderBusyError(TooManyRequestsError):
+    """Raised when this server is already looking things up as fast as it may."""
 
 
 class UnknownProviderError(NotFoundError):

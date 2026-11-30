@@ -57,7 +57,30 @@ def test_a_providers_key_is_a_deployment_only_secret(
     assert settings.api_key.get_secret_value() == "s3cret"
     assert "s3cret" not in repr(settings)
     keys = {spec.key for spec in discover([DemoSettings]) if spec.tunable}
-    assert keys == {"enrichment_demo.enabled"}
+    assert keys == {
+        "enrichment_demo.enabled",
+        "enrichment_demo.cache_hours",
+        "enrichment_demo.lookups_per_second",
+    }
+
+
+def test_a_provider_keeps_lookups_for_a_day_and_allows_one_a_second() -> None:
+    """The defaults are the cautious ones; an administrator can change both."""
+    catalogue = _catalogue()
+
+    assert catalogue.descriptor("enrichment_demo.cache_hours").default == 24
+    assert catalogue.descriptor("enrichment_demo.lookups_per_second").default == 1
+
+
+def test_the_cache_and_the_rate_read_the_providers_own_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both are flat variables named for the provider."""
+    monkeypatch.setenv("MENAGERIST_ENRICHMENT_DEMO_CACHE_HOURS", "6")
+    monkeypatch.setenv("MENAGERIST_ENRICHMENT_DEMO_LOOKUPS_PER_SECOND", "3")
+    settings = DemoSettings()
+
+    assert (settings.cache_hours, settings.lookups_per_second) == (6, 3)
 
 
 def test_open_library_is_off_until_an_administrator_turns_it_on(

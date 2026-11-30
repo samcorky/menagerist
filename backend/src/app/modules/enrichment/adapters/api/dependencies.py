@@ -8,6 +8,7 @@ from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.enrichment.adapters.platform.reader_provider_settings import (
     ReaderProviderSettings,
 )
+from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
 from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
@@ -17,6 +18,7 @@ from app.modules.enrichment.application.list_enrichment_providers import (
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
 from app.platform.outbound_http import outbound_http
+from app.platform.short_lived_store import get_short_lived_store
 from app.shared_kernel.access_guard import AccessGuard
 
 
@@ -25,9 +27,15 @@ def get_provider_registry() -> ProviderRegistry:
     """The providers this server has, built once per process.
 
     Each takes the shared outbound client and stays off until an administrator turns it
-    on. TMDB and MusicBrainz are added here by their own issues.
+    on. Each is wrapped in the cache and the throttle, so no source is asked faster
+    than its setting or asked the same thing twice. TMDB and MusicBrainz are added
+    here by their own issues.
     """
-    return ProviderRegistry([OpenLibraryProvider(outbound_http())])
+    store = get_short_lived_store()
+    settings = get_provider_settings()
+    return ProviderRegistry(
+        [CachedProvider(OpenLibraryProvider(outbound_http()), store, settings)]
+    )
 
 
 def get_provider_settings() -> ProviderSettings:

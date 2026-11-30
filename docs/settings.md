@@ -139,6 +139,8 @@ Open Library, a book source: no key is needed, so only the shared switch.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
+| `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 20 | Admin setting | How many lookups this server makes to the source each second, across all workers. A lookup can be up to three requests, so leave this at the source's published limit or below. |
 
 ## Outbound requests
 

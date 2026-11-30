@@ -8,3 +8,13 @@ PROVIDER_GROUP_PREFIX = "enrichment_"
 def provider_enabled_key(provider_key: str) -> SettingKey[bool]:
     """Return the key of a provider's `enabled` switch: `enrichment_<key>.enabled`."""
     return SettingKey[bool](f"{PROVIDER_GROUP_PREFIX}{provider_key}.enabled")
+
+
+def provider_cache_hours_key(provider_key: str) -> SettingKey[int]:
+    """Return the key of a provider's cache lifetime: `enrichment_<key>.cache_hours`."""
+    return SettingKey[int](f"{PROVIDER_GROUP_PREFIX}{provider_key}.cache_hours")
+
+
+def provider_rate_key(provider_key: str) -> SettingKey[int]:
+    """Return the key of a provider's rate: `enrichment_<key>.lookups_per_second`."""
+    return SettingKey[int](f"{PROVIDER_GROUP_PREFIX}{provider_key}.lookups_per_second")
