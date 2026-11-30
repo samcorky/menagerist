@@ -1,23 +1,23 @@
 """Reads a repository's releases from the public GitHub API."""
 
-import json
 from datetime import datetime
 from http import HTTPStatus
 from typing import TYPE_CHECKING
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
+from app.modules.system.adapters.platform.release_failures import check_failure
 from app.modules.system.domain.release import (
     CheckFailure,
     Release,
     ReleaseCheckError,
     RepositoryRef,
 )
-from app.shared_kernel.outbound_http import OutboundFailure, OutboundHttpError
+from app.shared_kernel.outbound_reply import OutboundReplyError, checked_get, json_array
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from app.shared_kernel.outbound_http import OutboundHttp, OutboundResponse
+    from app.shared_kernel.outbound_http import OutboundHttp
 
 API_HOST = "api.github.com"
 # One page, newest first: enough to find the highest version while bounding the
@@ -25,10 +25,6 @@ API_HOST = "api.github.com"
 # releases would need paging, which nothing here warrants yet.
 PAGE_SIZE = 30
 MAX_BODY_BYTES = 2 * 1024 * 1024
-_FAILURES = {
-    OutboundFailure.TIMEOUT: CheckFailure.TIMEOUT,
-    OutboundFailure.TOO_LARGE: CheckFailure.BAD_RESPONSE,
-}
 
 
 class GitHubReleaseProvider:
@@ -43,47 +39,32 @@ class GitHubReleaseProvider:
         # API.
         url = f"https://{API_HOST}/repos/{repository.slug}/releases"
         try:
-            response = await self._http.get(
+            response = await checked_get(
+                self._http,
                 url,
+                host=API_HOST,
                 headers={
                     "Accept": "application/vnd.github+json",
                     "X-GitHub-Api-Version": "2022-11-28",
                 },
                 params={"per_page": PAGE_SIZE},
                 max_bytes=MAX_BODY_BYTES,
+                also_return=(HTTPStatus.FORBIDDEN,),
             )
-        except OutboundHttpError as exc:
-            raise ReleaseCheckError(
-                _FAILURES.get(exc.failure, CheckFailure.NETWORK)
-            ) from exc
-        if urlsplit(response.url).hostname != API_HOST:
-            raise ReleaseCheckError(CheckFailure.BAD_RESPONSE)
-        self._check_status(response)
-        return _parse(response.body, repository)
-
-    @staticmethod
-    def _check_status(response: OutboundResponse) -> None:
-        status = response.status
-        if status == HTTPStatus.NOT_FOUND:
-            raise ReleaseCheckError(CheckFailure.NOT_FOUND)
-        exhausted = response.headers.get("x-ratelimit-remaining") == "0"
-        if status == HTTPStatus.TOO_MANY_REQUESTS or (
-            status == HTTPStatus.FORBIDDEN and exhausted
-        ):
-            raise ReleaseCheckError(CheckFailure.RATE_LIMITED)
-        if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
-            raise ReleaseCheckError(CheckFailure.NETWORK)
-        if status != HTTPStatus.OK:
-            raise ReleaseCheckError(CheckFailure.BAD_RESPONSE)
+            # An exhausted rate limit is a 403; any other 403 is a refusal.
+            if response.status == HTTPStatus.FORBIDDEN:
+                exhausted = response.headers.get("x-ratelimit-remaining") == "0"
+                raise ReleaseCheckError(
+                    CheckFailure.RATE_LIMITED
+                    if exhausted
+                    else CheckFailure.BAD_RESPONSE
+                )
+            return _parse(json_array(response), repository)
+        except OutboundReplyError as exc:
+            raise ReleaseCheckError(check_failure(exc)) from exc
 
 
-def _parse(body: bytes, repository: RepositoryRef) -> list[Release]:
-    try:
-        payload = json.loads(body)
-    except ValueError as exc:
-        raise ReleaseCheckError(CheckFailure.BAD_RESPONSE) from exc
-    if not isinstance(payload, list):
-        raise ReleaseCheckError(CheckFailure.BAD_RESPONSE)
+def _parse(payload: list[object], repository: RepositoryRef) -> list[Release]:
     releases = []
     for entry in payload:
         release = _release(entry, repository) if isinstance(entry, dict) else None
