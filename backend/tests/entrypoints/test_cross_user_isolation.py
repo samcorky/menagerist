@@ -84,6 +84,8 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
 from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_repos,
     get_enrichment_uow,
+    get_provider_registry,
+    get_provider_settings,
 )
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
@@ -94,6 +96,14 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.examples.adapters.api.dependencies import (
     get_example_repos,
@@ -465,6 +475,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "pack_id": lambda _: PACK_ID,
     "entry_id": lambda _: "condition-grades",
     "key": lambda _: "rating",
+    "provider": lambda _: "films",
     "size": lambda _: "64",
 }
 QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -504,6 +515,8 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "PromoteExtraSchemaFieldRequest": lambda s: {"json": {"node_type_id": s.film}},
     "ParentChangeRequest": lambda s: {"json": {"parent": None}},
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
+    "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
+    "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
     "NodeSearchRequest": lambda s: {
         "json": {
             "query": {
@@ -688,6 +701,13 @@ ADMIN_PREFIXES = ("/api/v1/users", "/api/v1/sessions", "/api/v1/devices")
 POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
     ("PUT", "/api/v1/examples/{pack_id}/installation"): lambda w: w.uninstall_pack(),
     ("DELETE", "/api/v1/node-types/{node_type_id}"): lambda w: w.remove_subtype(),
+    **{
+        route: lambda w: w.turn_on_films()
+        for route in (
+            ("POST", "/api/v1/enrichment/items/{node_id}/search"),
+            ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
+        )
+    },
 }
 
 
@@ -1088,6 +1108,29 @@ class World:
         """Let A install the pack again."""
         removed = self.act_as(ALICE).delete(f"/api/v1/examples/{PACK_ID}/installation")
         assert removed.status_code == 200, removed.text
+
+    def turn_on_films(self) -> None:
+        """Turn on a film source and set A's `film` type to use it."""
+        films = InMemoryEnrichmentProvider(
+            ProviderInfo(
+                key="films",
+                label="Films",
+                kinds=(RecordKind(key="movie", label="Movies"),),
+            ),
+            {"movie": {"m1": ("Xenomorph", {})}},
+        )
+        o = self.app.dependency_overrides
+        o[get_provider_registry] = lambda: ProviderRegistry([films])
+        o[get_provider_settings] = lambda: InMemoryProviderSettings(["films"])
+        a = self.act_as(ALICE)
+        film = next(
+            t for t in a.get("/api/v1/node-types").json() if t["slug"] == "film"
+        )
+        saved = a.put(
+            f"/api/v1/enrichment/types/{film['id']}/sources",
+            json={"sources": [{"provider": "films", "kind": "movie"}]},
+        )
+        assert saved.status_code == 200, saved.text
 
     def remove_subtype(self) -> None:
         """Let A delete `film`, which cannot go while it has a subtype."""

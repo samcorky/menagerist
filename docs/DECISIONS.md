@@ -2279,3 +2279,13 @@ Which outside sources enrich which item types (#358) is stored as `enrichment_ty
 - **The mapping is stored as an opaque object.** The provider's field name to a field key of the type, which may be empty. Checking that every target is a live field of the type (parent fields included) is all that is done here; proposing and editing the mapping is the review (#359).
 - **Reads from the graph go through a port.** `ItemTypes` gives enrichment a type's id, parent and live field keys, and an item's type, and is bridged to the graph repositories in `entrypoints/api/shared/bridges/`, so the enrichment module imports nothing from graph.
 - **Access.** `enrichment:source:read` and `enrichment:source:write`, both content permissions every member holds and a token may be granted.
+
+## Matching an item to a record stores only the link (2026-11-30)
+
+Searching, linking and unlinking (#358) sit between choosing a source for a type and applying values to an item (#359).
+
+- **Linking fetches first and writes nothing to the item.** `LinkItem` fetches the record, so an id the source does not have is refused and a merged record is stored under the id it now has. The link is stored with no field hashes: those are written when values are applied, which is the review's job.
+- **One link per item and source.** A second link is a conflict (409) until the first is unlinked. Two items may share a record.
+- **Unlinking deletes the row.** There is no "unlinked" state: nothing needs the history yet, and it is easy to add later if the review wants to remember a rejected match. Repeating an unlink is not an error, and unlinking works while the source is turned off, so a person can always let go of a match.
+- **Search is a `POST`.** It asks an outside service, which a `GET` must not do. Blank text is refused before any request, and long text is cut to 200 characters.
+- **The kind comes from the type, not the caller.** The request names only the source; the kind of record is the one the item's type is set to use (its parent's when it has set none), so a search cannot ask for a kind the person never chose.

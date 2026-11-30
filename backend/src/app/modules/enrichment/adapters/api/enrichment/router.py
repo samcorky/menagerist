@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.parameters import NodeId, NodeTypeId
@@ -8,23 +8,34 @@ from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.enrichment.adapters.api.dependencies import (
     get_get_type_sources_use_case,
+    get_link_item_use_case,
     get_list_enrichment_providers_use_case,
     get_list_item_sources_use_case,
+    get_search_candidates_use_case,
     get_set_type_sources_use_case,
+    get_unlink_item_use_case,
 )
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
+    CANDIDATE_EXAMPLE,
     ITEM_SOURCE_EXAMPLE,
+    ITEM_SOURCE_LINK_EXAMPLE,
     PROVIDER_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
+    CandidateResponse,
     EnrichmentProviderResponse,
+    ItemSourceLinkResponse,
     ItemSourceResponse,
+    LinkItemRequest,
+    SearchSourceRequest,
     SetTypeSourcesRequest,
     TypeSourceResponse,
+    link_response,
 )
 from app.modules.enrichment.application.get_type_sources import (
     GetTypeSources,
     GetTypeSourcesQuery,
 )
+from app.modules.enrichment.application.link_item import LinkItem
 from app.modules.enrichment.application.list_enrichment_providers import (
     ListEnrichmentProviders,
     ListEnrichmentProvidersQuery,
@@ -33,20 +44,27 @@ from app.modules.enrichment.application.list_item_sources import (
     ListItemSources,
     ListItemSourcesQuery,
 )
+from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
+from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
+    ProviderDisabledError,
+    ProviderUnavailableError,
+    SourceNotUsedError,
     TypeNotFoundError,
     UnknownProviderError,
     UnknownRecordKindError,
 )
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.errors import ConflictError
 
 router = APIRouter(
     prefix="/enrichment", tags=["Enrichment"], route_class=PermissionAwareRoute
 )
 
 _TYPE_ID_EXAMPLE = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+ProviderKey = Annotated[str, Path(description="The key of the outside source.")]
 
 
 @router.get(
@@ -154,3 +172,106 @@ async def list_item_sources(
     """
     sources = await use_case.handle(ListItemSourcesQuery(item_id=node_id), actor)
     return [ItemSourceResponse.from_domain(source) for source in sources]
+
+
+@router.post(
+    "/items/{node_id}/search",
+    response_model=list[CandidateResponse],
+    operation_id="search_item_candidates",
+    responses={
+        200: {"content": {"application/json": {"example": [CANDIDATE_EXAMPLE]}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item is not set up to be enriched from 'tmdb'.",
+        ),
+        **error_response(
+            ProviderDisabledError,
+            detail="The enrichment source 'tmdb' is not turned on.",
+        ),
+        **error_response(
+            ProviderUnavailableError,
+            detail="The source could not be reached. Try again in a moment.",
+        ),
+    },
+)
+async def search_item_candidates(
+    node_id: NodeId,
+    payload: SearchSourceRequest,
+    use_case: Annotated[SearchCandidates, Depends(get_search_candidates_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[CandidateResponse]:
+    """Search a source for records that could be this item.
+
+    It looks for the kind of record the item's type is set to use, best match first.
+    It is a `POST` because it asks an outside service, which a `GET` must not do, and
+    it changes nothing on the item.
+    """
+    found = await use_case.handle(payload.to_query(node_id), actor)
+    return [CandidateResponse.from_domain(candidate) for candidate in found]
+
+
+@router.put(
+    "/items/{node_id}/links/{provider}",
+    response_model=ItemSourceLinkResponse,
+    operation_id="link_item_to_record",
+    responses={
+        200: {"content": {"application/json": {"example": ITEM_SOURCE_LINK_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item is not set up to be enriched from 'tmdb'.",
+        ),
+        **error_response(
+            ProviderDisabledError,
+            detail="The enrichment source 'tmdb' is not turned on.",
+        ),
+        **error_response(
+            ConflictError,
+            detail="This item is already matched to a record from that source.",
+        ),
+    },
+)
+async def link_item_to_record(
+    node_id: NodeId,
+    provider: ProviderKey,
+    payload: LinkItemRequest,
+    use_case: Annotated[LinkItem, Depends(get_link_item_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ItemSourceLinkResponse:
+    """Remember which record at a source this item is.
+
+    The record is fetched first, so an id the source does not have is refused. Nothing
+    on the item changes. An item already matched to that source is a conflict: unlink
+    it first.
+    """
+    link = await use_case.handle(payload.to_command(node_id, provider), actor)
+    return link_response(link)
+
+
+@router.delete(
+    "/items/{node_id}/links/{provider}",
+    status_code=204,
+    operation_id="unlink_item_from_record",
+    responses={
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+    },
+)
+async def unlink_item_from_record(
+    node_id: NodeId,
+    provider: ProviderKey,
+    use_case: Annotated[UnlinkItem, Depends(get_unlink_item_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> None:
+    """Forget which record at a source this item was matched to.
+
+    The item is not changed. It works while the source is turned off, and an item with
+    no link to it is not an error.
+    """
+    await use_case.handle(UnlinkItemCommand(item_id=node_id, provider=provider), actor)

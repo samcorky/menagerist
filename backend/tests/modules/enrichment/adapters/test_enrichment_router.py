@@ -257,3 +257,97 @@ def test_a_body_with_an_unknown_field_is_rejected(
     )
 
     assert response.status_code == 422
+
+
+def _set_up_films(client: TestClient) -> None:
+    _put(client, [{"provider": "films", "kind": "movie"}])
+
+
+def test_an_item_is_searched_linked_and_unlinked_through_the_routes(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The whole flow the Enrich button drives, ending with the item matched."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    found = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/search",
+        json={"provider": "films", "text": "matrix"},
+    )
+    linked = client.put(
+        f"/api/v1/enrichment/items/{ITEM}/links/films", json={"external_id": "m1"}
+    )
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+    unlinked = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
+    again = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
+
+    assert [c["external_id"] for c in found.json()] == ["m1", "m2"]
+    assert linked.status_code == 200
+    assert (linked.json()["external_id"], linked.json()["kind"]) == ("m1", "movie")
+    assert offered[0]["link"]["external_id"] == "m1"
+    assert (unlinked.status_code, again.status_code) == (204, 204)
+    after = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+    assert after[0]["link"] is None
+
+
+def test_the_errors_of_the_flow_are_problems_with_the_right_status(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Blank text, an unused or off source, a missing record and a repeat link."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    search = f"/api/v1/enrichment/items/{ITEM}/search"
+    link = f"/api/v1/enrichment/items/{ITEM}/links/films"
+
+    blank = client.post(search, json={"provider": "films", "text": " "})
+    unused = client.post(search, json={"provider": "books", "text": "dune"})
+    missing = client.put(link, json={"external_id": "nope"})
+    client.put(link, json={"external_id": "m1"})
+    repeat = client.put(link, json={"external_id": "m1"})
+
+    assert blank.status_code == 400
+    assert unused.status_code == 400
+    assert missing.status_code == 404
+    assert repeat.status_code == 409
+    assert repeat.headers["content-type"].startswith("application/problem+json")
+
+
+def test_a_source_that_is_off_cannot_be_searched_but_can_be_unlinked(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The switch stops lookups, never letting go of a match."""
+    client = _sources_client([], films, books)
+    _set_up_films(client)
+
+    searched = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/search",
+        json={"provider": "films", "text": "matrix"},
+    )
+    unlinked = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
+
+    assert searched.status_code == 409
+    assert unlinked.status_code == 204
+    assert films.calls == 0
+
+
+def test_another_persons_item_is_not_found_for_search_link_and_unlink(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 for all three."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+    base = f"/api/v1/enrichment/items/{ITEM}"
+
+    assert (
+        client.post(
+            f"{base}/search", json={"provider": "films", "text": "x"}
+        ).status_code
+        == 404
+    )
+    assert (
+        client.put(f"{base}/links/films", json={"external_id": "m1"}).status_code == 404
+    )
+    assert client.delete(f"{base}/links/films").status_code == 404
