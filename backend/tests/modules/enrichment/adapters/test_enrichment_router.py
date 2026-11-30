@@ -1,9 +1,13 @@
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
+from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
+    get_enrichment_item_fields,
+)
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     get_enrichment_item_types,
 )
@@ -13,6 +17,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_uow,
     get_provider_registry,
     get_provider_settings,
+    get_undo_store,
 )
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
@@ -23,6 +28,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -30,9 +38,12 @@ from app.modules.enrichment.adapters.platform.in_memory_provider_settings import
     InMemoryProviderSettings,
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -133,8 +144,27 @@ def _sources_client(
     item_types = InMemoryItemTypes()
     item_types.add_type(ALICE.id, FILM)
     item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+    item_fields = InMemoryItemFields()
+    item_fields.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="Dune",
+            description=None,
+            tags=[],
+            attributes={},
+            version=datetime(2026, 11, 30, 12, 0, tzinfo=UTC),
+            fields={
+                "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+                "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
+            },
+        ),
+    )
     client = _client(enabled, films, books)
     app = cast("FastAPI", client.app)
+    app.dependency_overrides[get_enrichment_item_fields] = lambda: item_fields
+    undo_store = InMemoryShortLivedStore()
+    app.dependency_overrides[get_undo_store] = lambda: undo_store
     app.dependency_overrides[get_enrichment_uow] = lambda: (
         create_in_memory_enrichment_uow(repos)
     )
@@ -351,3 +381,253 @@ def test_another_persons_item_is_not_found_for_search_link_and_unlink(
         client.put(f"{base}/links/films", json={"external_id": "m1"}).status_code == 404
     )
     assert client.delete(f"{base}/links/films").status_code == 404
+
+
+def test_a_review_shows_each_field_against_the_item_and_changes_nothing(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The screen's data: what would be written, how it stands, what is ticked."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1"},
+    )
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["external_id"], body["kind"], body["linked"]) == ("m1", "movie", False)
+    assert body["can_apply"] is True
+    assert body["version"].startswith("2026-11-30T12:00:00")
+    assert body["fields"] == {"name": "Name", "year": "Year"}
+    assert body["rows"] == [
+        {
+            "source_field": "year",
+            "value": 1999,
+            "target": "year",
+            "converted": "1999",
+            "current": None,
+            "status": "new",
+            "ticked": True,
+            "options": ["name", "year"],
+        }
+    ]
+    assert offered[0]["link"] is None
+
+
+def test_a_review_of_an_unlinked_item_needs_a_record_to_look_at(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """With no match and no chosen record there is nothing to show."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review", json={"provider": "films"}
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+def test_a_review_of_a_source_that_is_off_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The switch stops the lookup."""
+    client = _sources_client([], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1"},
+    )
+
+    assert response.status_code == 409
+    assert films.calls == 0
+
+
+def test_another_persons_item_cannot_be_reviewed(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 and reveals nothing."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1"},
+    )
+
+    assert response.status_code == 404
+
+
+def _apply(client: TestClient, **overrides: object) -> Any:  # noqa: ANN401
+    body: dict[str, object] = {
+        "provider": "films",
+        "external_id": "m1",
+        "version": "2026-11-30T12:00:00Z",
+        "fields": [{"source_field": "year", "target": "year"}],
+    }
+    body.update(overrides)
+    return client.post(f"/api/v1/enrichment/items/{ITEM}/apply", json=body)
+
+
+def test_applying_writes_the_ticked_fields_and_matches_the_item(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The flow the review ends with: the item changes, and is matched."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = _apply(client, mapping={"year": "year"})
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+    sources = client.get(f"/api/v1/enrichment/types/{FILM.id}/sources").json()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["applied"] == ["year"]
+    assert body["version"].startswith("2026-11-30T12:00:01")
+    assert offered[0]["link"]["external_id"] == "m1"
+    assert sources[0]["mapping"] == {"year": "year"}
+
+
+def test_applying_to_an_item_that_changed_is_refused_with_409(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The review was made from an older version, so nothing is written."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = _apply(client, version="2026-01-01T00:00:00Z")
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert films.calls == 0
+
+
+def test_applying_nothing_or_something_that_does_not_fit_is_a_400(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A selection the review never offered is refused."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    nothing = _apply(client, fields=[])
+    unknown = _apply(client, fields=[{"source_field": "year", "target": "nowhere"}])
+
+    assert (nothing.status_code, unknown.status_code) == (400, 400)
+
+
+def test_applying_from_a_source_that_is_off_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The switch stops the write as well as the lookup."""
+    client = _sources_client([], films, books)
+    _set_up_films(client)
+
+    assert _apply(client).status_code == 409
+    assert films.calls == 0
+
+
+def test_another_persons_item_cannot_be_applied_to(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 and reveals nothing."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+
+    assert _apply(client).status_code == 404
+
+
+def test_a_body_with_an_unknown_field_is_a_422(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Requests reject what they do not know."""
+    client = _sources_client(["films"], films, books)
+
+    assert _apply(client, extra=1).status_code == 422
+
+
+def test_an_apply_can_be_undone_through_the_routes(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Apply, get a token, undo with it, and the item is as it was."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    applied = _apply(client).json()
+
+    undone = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/undo", json={"undo_id": applied["undo_id"]}
+    )
+    again = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/undo", json={"undo_id": applied["undo_id"]}
+    )
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+
+    assert applied["undo_id"]
+    assert undone.status_code == 200
+    assert undone.json()["version"] > applied["version"]
+    assert again.status_code == 404
+    assert offered[0]["link"] is None
+
+
+def test_an_undo_that_is_not_known_is_a_404_and_one_for_a_changed_item_a_409(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The two ways it can be refused."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    undo = f"/api/v1/enrichment/items/{ITEM}/undo"
+    applied = _apply(client).json()
+
+    unknown = client.post(undo, json={"undo_id": "nothing"})
+    again = [{"source_field": "year", "target": "name"}]
+    _apply(client, version=applied["version"], fields=again)
+    stale = client.post(undo, json={"undo_id": applied["undo_id"]})
+
+    assert unknown.status_code == 404
+    assert stale.status_code == 409
+    assert stale.headers["content-type"].startswith("application/problem+json")
+
+
+def test_another_persons_item_cannot_be_undone(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 and reveals nothing."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    applied = _apply(client).json()
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/undo", json={"undo_id": applied["undo_id"]}
+    )
+
+    assert response.status_code == 404
+
+
+def test_a_review_can_be_asked_for_other_targets(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The screen asks again with what the person chose for a field."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1", "mapping": {"year": "name"}},
+    )
+
+    assert response.status_code == 200
+    [row] = response.json()["rows"]
+    assert (row["target"], row["converted"]) == ("name", "1999")

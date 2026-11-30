@@ -4,8 +4,12 @@ import uuid
 from collections.abc import Mapping  # noqa: TC003
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from app.shared_kernel.mixins import Identifiable, Owned, Timestamped
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.domain.undo import LinkState
 
 
 @dataclass(kw_only=True, eq=False)
@@ -65,3 +69,31 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         """Point the link at a different record the person chose."""
         self.kind = kind
         self.record_fetch(external_id, fields)
+
+    def record_apply(
+        self,
+        kind: str,
+        external_id: str,
+        hashes: Mapping[str, str],
+        *,
+        previous_id: str | None = None,
+    ) -> None:
+        """Record that fields were applied from a record, with their digests.
+
+        From the record the link is already for, the digests join those kept from
+        earlier applies. `previous_id` is the id the record was asked for by, when the
+        source has since answered with another (a merged record). From any other
+        record the old digests say nothing, so the history starts over.
+        """
+        if (previous_id or external_id) == self.external_id:
+            self.record_fetch(external_id, {**self.fields, **hashes})
+        else:
+            self.relink(kind, external_id, hashes)
+
+    def restore(self, state: LinkState) -> None:
+        """Put the link back as it stood before an apply."""
+        self.kind = state.kind
+        self.external_id = state.external_id
+        self.fields = dict(state.fields)
+        self.fetched_at = state.fetched_at
+        self.touch()

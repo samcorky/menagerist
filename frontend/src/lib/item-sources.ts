@@ -45,3 +45,13 @@ export function searchStart(name: string): string {
 export function candidateLine(candidate: CandidateResponse): string {
 	return candidate.subtitle ? `${candidate.title} (${candidate.subtitle})` : candidate.title;
 }
+
+/** The buttons a source shows for an item, in order: what it can do now. */
+export function actionsFor(source: ItemSourceResponse): ('link' | 'enrich' | 'unlink')[] {
+	return linkedTo(source) ? ['enrich', 'unlink'] : ['link', 'enrich'];
+}
+
+/** The name of the Enrich action for a source, which is also its accessible name. */
+export function enrichLabel(source: ItemSourceResponse): string {
+	return `Enrich from ${source.provider_label}`;
+}

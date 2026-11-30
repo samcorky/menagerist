@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Link as LinkIcon, Unlink } from '@lucide/svelte';
+	import { Link as LinkIcon, Unlink, WandSparkles } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		listItemSources,
@@ -10,8 +10,9 @@
 	import { networkAwareError } from '$lib/api/errors';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
+	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { linkedTo, withLink, withoutLink, wordsFor } from '$lib/item-sources';
+	import { actionsFor, enrichLabel, withLink, withoutLink, wordsFor } from '$lib/item-sources';
 
 	// The outside sources the item's type is enriched from, and whether the item is matched to a
 	// record at each. It draws nothing until it knows there is a source to offer, so an item whose
@@ -19,18 +20,26 @@
 	let {
 		nodeId,
 		nodeName,
-		typeSlug
+		typeSlug,
+		onchanged = () => {}
 	}: {
 		nodeId: string;
 		nodeName: string;
 		/** Changes when the item's type does, to read the sources again. */
 		typeSlug: string | null;
+		/** The item was filled in by a review, or put back, so it should be read again. */
+		onchanged?: () => void;
 	} = $props();
 
 	let sources = $state<ItemSourceResponse[]>([]);
-	// The dialog keeps its source after it closes, so it is never asked to draw one that is gone.
+	// The dialogs keep their source after they close, so they are never asked to draw one that
+	// is gone.
 	let dialogSource = $state<ItemSourceResponse | null>(null);
+	let dialogMode = $state<'link' | 'choose'>('link');
 	let dialogOpen = $state(false);
+	let reviewSource = $state<ItemSourceResponse | null>(null);
+	let reviewRecord = $state<string | null>(null);
+	let reviewOpen = $state(false);
 	let unlinking = $state<string | null>(null);
 
 	// Only the latest read may land, so changing the type quickly cannot show an old type's sources.
@@ -49,8 +58,31 @@
 		sources = result.data ?? [];
 	}
 
+	function openDialog(source: ItemSourceResponse, mode: 'link' | 'choose') {
+		dialogSource = source;
+		dialogMode = mode;
+		dialogOpen = true;
+	}
+
+	function openReview(source: ItemSourceResponse, recordId: string | null) {
+		reviewSource = source;
+		reviewRecord = recordId;
+		reviewOpen = true;
+	}
+
+	/** A matched item is reviewed straight away; one that is not first finds its record. */
+	function enrich(source: ItemSourceResponse) {
+		if (source.link) openReview(source, null);
+		else openDialog(source, 'choose');
+	}
+
 	function handleLinked(provider: string, link: ItemSourceLinkResponse) {
 		sources = withLink(sources, provider, link);
+	}
+
+	function handleChanged() {
+		void load(nodeId);
+		onchanged();
 	}
 
 	async function unlink(source: ItemSourceResponse) {
@@ -83,27 +115,34 @@
 							<p class="truncate text-sm font-medium">{source.provider_label}</p>
 							<p class="text-xs text-muted-foreground">{words.status}</p>
 						</div>
-						{#if linkedTo(source)}
-							<IconButton
-								labelOnTouch={false}
-								label={words.action}
-								disabled={unlinking === source.provider}
-								onclick={() => void unlink(source)}
-							>
-								<Unlink />
-							</IconButton>
-						{:else}
-							<IconButton
-								labelOnTouch={false}
-								label={words.action}
-								onclick={() => {
-									dialogSource = source;
-									dialogOpen = true;
-								}}
-							>
-								<LinkIcon />
-							</IconButton>
-						{/if}
+						{#each actionsFor(source) as action (action)}
+							{#if action === 'link'}
+								<IconButton
+									labelOnTouch={false}
+									label={words.action}
+									onclick={() => openDialog(source, 'link')}
+								>
+									<LinkIcon />
+								</IconButton>
+							{:else if action === 'enrich'}
+								<IconButton
+									labelOnTouch={false}
+									label={enrichLabel(source)}
+									onclick={() => enrich(source)}
+								>
+									<WandSparkles />
+								</IconButton>
+							{:else}
+								<IconButton
+									labelOnTouch={false}
+									label={words.action}
+									disabled={unlinking === source.provider}
+									onclick={() => void unlink(source)}
+								>
+									<Unlink />
+								</IconButton>
+							{/if}
+						{/each}
 					</li>
 				{/each}
 			</ul>
@@ -117,7 +156,21 @@
 		itemId={nodeId}
 		itemName={nodeName}
 		source={dialogSource}
+		mode={dialogMode}
 		onOpenChange={(open) => (dialogOpen = open)}
 		onLinked={handleLinked}
+		onChosen={(candidate) => dialogSource && openReview(dialogSource, candidate.external_id)}
+	/>
+{/if}
+
+{#if reviewSource}
+	<ReviewDialog
+		open={reviewOpen}
+		itemId={nodeId}
+		provider={reviewSource.provider}
+		providerLabel={reviewSource.provider_label}
+		recordId={reviewRecord}
+		onOpenChange={(open) => (reviewOpen = open)}
+		onChanged={handleChanged}
 	/>
 {/if}

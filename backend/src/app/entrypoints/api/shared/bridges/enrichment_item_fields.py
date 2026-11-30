@@ -1,0 +1,111 @@
+"""The enrichment module's view of an item's values, read through the graph."""
+
+from typing import TYPE_CHECKING, Annotated
+
+from fastapi import Depends
+
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
+from app.modules.graph.adapters.api.dependencies import (
+    get_graph_repos,
+    get_update_node_use_case,
+)
+from app.modules.graph.application.field_definitions import field_kind
+from app.modules.graph.application.parent_type import with_inherited
+from app.modules.graph.application.schema_meta import archived_keys
+from app.modules.graph.application.type_scope import owner_scope
+from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
+from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
+
+if TYPE_CHECKING:
+    import uuid
+    from datetime import datetime
+
+    from app.modules.enrichment.domain.review import ItemChanges
+    from app.modules.graph.domain.node import Node
+    from app.shared_kernel.actor import Actor
+    from app.shared_kernel.content_filter import ContentFilter
+
+_CORE = {
+    "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+    "description": FieldInfo(kind=TargetKind.LONGTEXT, label="Description"),
+    "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
+}
+_KINDS = {kind.value: kind for kind in TargetKind}
+
+
+class GraphItemFields:
+    """Reads an item and the fields of its type through the graph repositories."""
+
+    def __init__(self, repos: GraphRepos, update_node: UpdateNode) -> None:
+        self._repos = repos
+        self._update_node = update_node
+
+    async def get(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> ItemSnapshot | None:
+        """Return the item with the fields a converted value can be written to."""
+        node = await self._repos.nodes.get(item_id, scope=scope)
+        return None if node is None else await self._snapshot(node, scope)
+
+    async def _snapshot(self, node: Node, scope: ContentFilter) -> ItemSnapshot:
+        fields = dict(_CORE)
+        node_type = (
+            None
+            if node.type is None
+            else await self._repos.node_types.get_by_slug(node.type, scope=scope)
+        )
+        if node_type is not None:
+            typed = await with_inherited(self._repos, node_type, scope=scope)
+            schema = typed.effective_schema or typed.attributes_schema or {}
+            properties = schema.get("properties")
+            if isinstance(properties, dict):
+                archived = archived_keys(schema)
+                for key, prop in properties.items():
+                    kind = _KINDS.get(field_kind(prop) or "")
+                    if kind is not None and key not in archived and key not in fields:
+                        fields[key] = FieldInfo(
+                            kind=kind, label=str(prop.get("title") or key)
+                        )
+        return ItemSnapshot(
+            name=node.name,
+            description=node.description,
+            tags=list(node.tags),
+            attributes=dict(node.attributes),
+            version=node.updated_at,
+            fields=fields,
+        )
+
+    async def write(
+        self,
+        item_id: uuid.UUID,
+        changes: ItemChanges,
+        *,
+        expected_version: datetime,
+        actor: Actor,
+    ) -> ItemSnapshot:
+        """Write `changes` through the item update, which checks the version.
+
+        The update validates the values against the item's type and the actor's
+        permission to change the item, so enrichment adds no rule of its own here.
+        """
+        node = await self._update_node.handle(
+            UpdateNodeCommand(
+                node_id=item_id,
+                name=changes.name,
+                description=changes.description,
+                tags=changes.tags,
+                attributes=changes.attributes,
+                expected_version=expected_version,
+            ),
+            actor,
+        )
+        return await self._snapshot(node, owner_scope(node.owner_id))
+
+
+def get_enrichment_item_fields(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    update_node: Annotated[UpdateNode, Depends(get_update_node_use_case)],
+) -> GraphItemFields:
+    """Provide the item reader and writer for a request."""
+    return GraphItemFields(repos, update_node)

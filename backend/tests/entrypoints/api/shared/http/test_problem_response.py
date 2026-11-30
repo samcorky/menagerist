@@ -14,6 +14,7 @@ from app.shared_kernel.errors import (
     InfrastructureError,
     MenageristError,
     NotFoundError,
+    StaleVersionError,
     TooManyRequestsError,
     UnauthenticatedError,
     UnavailableError,
@@ -265,3 +266,11 @@ def test_database_outage_is_a_503_without_a_traceback(error: Exception) -> None:
     (entry,) = [e for e in logs if e["event"] == "database unavailable"]
     assert entry["log_level"] == "warning"
     assert "exc_info" not in entry
+
+
+def test_a_stale_version_maps_to_409() -> None:
+    """A change based on a version that has moved on conflicts with the current one."""
+    response = _client(StaleVersionError("The item changed.")).get("/boom")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "The item changed."

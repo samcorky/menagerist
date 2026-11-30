@@ -61,3 +61,8 @@ class TypeSource(Identifiable, Owned, Timestamped):
             created_at=now,
             updated_at=now,
         )
+
+    def remap(self, mapping: Mapping[str, str]) -> None:
+        """Remember where more of the source's fields go, replacing any already set."""
+        self.mapping = _clean_mapping({**self.mapping, **mapping})
+        self.touch()
