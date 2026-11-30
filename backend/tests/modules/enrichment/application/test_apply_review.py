@@ -406,3 +406,25 @@ async def test_the_guard_runs_first() -> None:
 
     with pytest.raises(ForbiddenError):
         await world.apply(("title", "name"))
+
+
+async def test_remembering_where_fields_went_leaves_the_types_other_sources_alone() -> (
+    None
+):
+    """Only the source that was applied from has its mapping changed."""
+    world = _World()
+    other = TypeSource.create(ALICE.id, FILM.id, "books", "book", {"isbn": "name"})
+    await world.repos.type_sources.replace_for_type(
+        FILM.id,
+        [TypeSource.create(ALICE.id, FILM.id, "films", "movie", {}), other],
+        owner_id=ALICE.id,
+    )
+
+    await world.apply(("title", "name"))
+
+    scope = InMemoryAccessGuard().scope_for(ALICE)
+    stored = {
+        s.provider: s.mapping
+        for s in await world.repos.type_sources.list_for_type(FILM.id, scope=scope)
+    }
+    assert stored == {"films": {"title": "name"}, "books": {"isbn": "name"}}
