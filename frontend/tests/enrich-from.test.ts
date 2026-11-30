@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import type { TypeSourceResponse } from '$lib/api/client';
+import {
+	addSource,
+	availableProviders,
+	kindChoices,
+	removeSource,
+	rowsFromSources,
+	setKind,
+	showSection,
+	sourcesChanged,
+	sourcesRequest,
+	type SourceRow
+} from '$lib/enrich-from';
+
+const films = {
+	key: 'films',
+	label: 'Film database',
+	needs_api_key: true,
+	kinds: [
+		{ key: 'movie', label: 'Movies' },
+		{ key: 'person', label: 'People' }
+	]
+};
+const books = {
+	key: 'books',
+	label: 'Book database',
+	needs_api_key: false,
+	kinds: [{ key: 'book', label: 'Books' }]
+};
+
+const saved: TypeSourceResponse[] = [
+	{
+		provider: 'films',
+		provider_label: 'Film database',
+		kind: 'movie',
+		kind_label: 'Movies',
+		mapping: { released: 'year' },
+		enabled: true
+	},
+	{
+		provider: 'gone',
+		provider_label: 'gone',
+		kind: 'x',
+		kind_label: 'x',
+		mapping: {},
+		enabled: false
+	}
+];
+
+describe('rowsFromSources', () => {
+	it('keeps what was chosen, the mapping included, and whether the source is on', () => {
+		expect(rowsFromSources(saved)).toEqual([
+			{ provider: 'films', kind: 'movie', mapping: { released: 'year' }, enabled: true },
+			{ provider: 'gone', kind: 'x', mapping: {}, enabled: false }
+		]);
+	});
+});
+
+describe('availableProviders', () => {
+	it('offers only the sources that are on and not already chosen', () => {
+		const rows = rowsFromSources([saved[0]]);
+		expect(availableProviders([films, books], rows).map((p) => p.key)).toEqual(['books']);
+	});
+});
+
+describe('addSource', () => {
+	it('starts on the first kind the source searches', () => {
+		expect(addSource([], films)).toEqual([
+			{ provider: 'films', kind: 'movie', mapping: {}, enabled: true }
+		]);
+	});
+
+	it('does not add a source twice', () => {
+		const once = addSource([], films);
+		expect(addSource(once, films)).toEqual(once);
+	});
+});
+
+describe('setKind and removeSource', () => {
+	const rows: SourceRow[] = [
+		{ provider: 'films', kind: 'movie', mapping: { released: 'year' }, enabled: true },
+		{ provider: 'books', kind: 'book', mapping: {}, enabled: true }
+	];
+
+	it('changes the kind of one source and leaves the rest', () => {
+		const next = setKind(rows, 'films', 'person');
+		expect(next[0].kind).toBe('person');
+		expect(next[1]).toEqual(rows[1]);
+	});
+
+	it('removes one source', () => {
+		expect(removeSource(rows, 'films').map((r) => r.provider)).toEqual(['books']);
+	});
+});
+
+describe('kindChoices', () => {
+	it('lists the kinds of a source, and keeps a kind it no longer offers so it is not lost', () => {
+		expect(kindChoices(films, 'movie').map((k) => k.key)).toEqual(['movie', 'person']);
+		expect(kindChoices(films, 'retired').map((k) => k.key)).toEqual(['movie', 'person', 'retired']);
+		expect(kindChoices(undefined, 'x').map((k) => k.key)).toEqual(['x']);
+	});
+});
+
+describe('sourcesChanged', () => {
+	it('is false for the same choices and true for any difference', () => {
+		const rows = rowsFromSources(saved);
+		expect(sourcesChanged(rows, rowsFromSources(saved))).toBe(false);
+		expect(sourcesChanged(rows, removeSource(rows, 'gone'))).toBe(true);
+		expect(sourcesChanged(rows, setKind(rows, 'films', 'person'))).toBe(true);
+	});
+});
+
+describe('sourcesRequest', () => {
+	it('sends every source, keeping the mapping', () => {
+		expect(sourcesRequest(rowsFromSources([saved[0]]))).toEqual({
+			sources: [{ provider: 'films', kind: 'movie', mapping: { released: 'year' } }]
+		});
+	});
+
+	it('sends an empty list to clear', () => {
+		expect(sourcesRequest([])).toEqual({ sources: [] });
+	});
+});
+
+describe('showSection', () => {
+	it('shows nothing for a type with no source when no source is on', () => {
+		expect(showSection([], [])).toBe(false);
+	});
+
+	it('shows the section when a source is on, or one is already chosen', () => {
+		expect(showSection([films], [])).toBe(true);
+		expect(showSection([], rowsFromSources([saved[1]]))).toBe(true);
+	});
+});

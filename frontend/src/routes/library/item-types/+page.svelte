@@ -18,6 +18,10 @@
 		updateNodeType,
 		deleteNodeType,
 		planParentChange,
+		listEnrichmentProviders,
+		listTypeSources,
+		setTypeSources,
+		type EnrichmentProviderResponse,
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
@@ -44,6 +48,13 @@
 	import SubtypeSharedFields from '$lib/components/subtype-shared-fields.svelte';
 	import { readSchemaMeta, withSchemaMeta } from '$lib/schema-meta';
 	import ParentTypeField from '$lib/components/parent-type-field.svelte';
+	import EnrichFromSection from '$lib/components/enrich-from-section.svelte';
+	import {
+		rowsFromSources,
+		sourcesChanged,
+		sourcesRequest,
+		type SourceRow
+	} from '$lib/enrich-from';
 	import ParentChangeDialog from '$lib/components/parent-change-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { parentChangeQuestion, type ParentChangeQuestion } from '$lib/parent-change';
@@ -80,6 +91,13 @@
 	let parent = $state<string | null>(null);
 	let savedParent = $state<string | null>(null);
 	let saving = $state(false);
+	// The outside sources this type is enriched from. They belong to a type that exists, so
+	// they are chosen when editing and not while one is created. `savedSources` is what they
+	// were when the editor opened; `sourceNames` names the ones that are now turned off.
+	let sourceRows = $state<SourceRow[]>([]);
+	let savedSources = $state<SourceRow[]>([]);
+	let sourceNames = $state<Record<string, string>>({});
+	let providers = $state<EnrichmentProviderResponse[]>([]);
 	// Every type, for the "Subtype of" choices: the list above is paged.
 	let allTypes = $state<NodeTypeResponse[]>([]);
 	let allLoaded = $state(false);
@@ -134,6 +152,8 @@
 		colour = null;
 		parent = null;
 		savedParent = null;
+		sourceRows = [];
+		savedSources = [];
 		editorOpen = true;
 	}
 
@@ -190,7 +210,25 @@
 		colour = cat.colour ?? null;
 		parent = cat.parent ?? null;
 		savedParent = cat.parent ?? null;
+		sourceRows = [];
+		savedSources = [];
 		editorOpen = true;
+		void loadSources(cat.id);
+	}
+
+	/** Read the sources that are on and the ones this type uses; a failure just hides the section. */
+	async function loadSources(typeId: string) {
+		const [on, own] = await Promise.all([
+			listEnrichmentProviders(),
+			listTypeSources({ path: { node_type_id: typeId } })
+		]);
+		// The editor may have moved on to another type while these were loading.
+		if (editingId !== typeId) return;
+		providers = on.data ?? [];
+		const loaded = own.data ?? [];
+		sourceNames = Object.fromEntries(loaded.map((s) => [s.provider, s.provider_label]));
+		savedSources = rowsFromSources(loaded);
+		sourceRows = rowsFromSources(loaded);
 	}
 
 	const typeLabelOf = (slug: string | null) =>
@@ -238,8 +276,23 @@
 				toast.error("Couldn't save changes", { description: errorMessage(result.error) });
 			} else {
 				setType(result.data);
-				editorOpen = false;
 				parentAsk = null;
+				if (sourcesChanged(savedSources, sourceRows)) {
+					const chosen = await setTypeSources({
+						path: { node_type_id: id },
+						body: sourcesRequest(sourceRows)
+					});
+					if (chosen.error || !chosen.data) {
+						// The type is saved; the editor stays open so the sources can be tried again.
+						toast.error("Saved the item type, but couldn't save its sources", {
+							description: errorMessage(chosen.error)
+						});
+						saving = false;
+						if (parent !== savedParent) await refreshTypes();
+						return;
+					}
+				}
+				editorOpen = false;
 				toast.success('Item type updated');
 				if (parent !== savedParent) await refreshTypes();
 			}
@@ -636,7 +689,7 @@
 	submitLabel={editingId ? 'Save' : 'Add item type'}
 	busyLabel={editingId ? 'Saving…' : 'Adding…'}
 	busy={saving}
-	value={{ label, description, schema, icon, colour, parent }}
+	value={{ label, description, schema, icon, colour, parent, sourceRows }}
 	onSubmit={handleSubmit}
 	onClose={() => (editorOpen = false)}
 >
@@ -655,6 +708,14 @@
 		<Textarea id="cat-description" bind:value={description} placeholder="Optional description" />
 	</div>
 	<ParentTypeField bind:parent types={allTypes} editing={editingType} />
+	{#if editingType}
+		<EnrichFromSection
+			bind:rows={sourceRows}
+			{providers}
+			names={sourceNames}
+			inheritsFrom={parent ? typeLabelOf(parent) : null}
+		/>
+	{/if}
 	<TypeAppearanceFields
 		bind:icon
 		bind:colour
