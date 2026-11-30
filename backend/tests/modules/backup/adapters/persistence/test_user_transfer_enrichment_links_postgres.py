@@ -19,6 +19,7 @@ from app.modules.backup.adapters.persistence.user_database_snapshot import (
 from app.modules.backup.adapters.storage.in_memory_backup_reader import (
     InMemoryBackupReader,
 )
+from app.modules.backup.domain.errors import CorruptBackupError
 from app.shared_kernel.content_filter import ContentFilter
 
 pytestmark = pytest.mark.integration
@@ -106,5 +107,51 @@ async def test_links_export_for_the_owners_live_items_and_import_to_the_destinat
             (destination, item),
             (other, private),
         }
+    finally:
+        await engine.dispose()
+
+
+async def test_a_link_to_an_item_outside_the_archive_is_refused(
+    snapshot_database: str,
+) -> None:
+    """An archive cannot attach a link to another account's item."""
+    engine = create_async_engine(snapshot_database)
+    factory = async_sessionmaker(engine)
+    destination, foreign_item = uuid7(), uuid7()
+    row = {
+        "id": str(uuid7()),
+        "owner_id": str(uuid7()),
+        "item_id": str(foreign_item),
+        "provider": "open_library",
+        "kind": "book",
+        "external_id": "OL1M",
+        "fields": {},
+        "fetched_at": "2026-01-01T00:00:00+00:00",
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "updated_at": "2026-01-01T00:00:00+00:00",
+    }
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("""INSERT INTO users
+                (id, username, display_name, password_hash, role,
+                password_expired, disabled, created_at, updated_at)
+                VALUES (:id, 'dest', 'dest', 'hash', 'member',
+                false, false, now(), now())"""),
+                {"id": destination},
+            )
+        members = {
+            member.name: b"".join([chunk async for chunk in member.chunks])
+            async for member in SqlAlchemyUserDatabaseSnapshot(factory).export(
+                scope=ContentFilter.of(destination)
+            )
+        }
+        members["data/enrichment_links.ndjson"] = json.dumps(row).encode() + b"\n"
+        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+
+        with pytest.raises(CorruptBackupError):
+            await restorer.import_user(
+                InMemoryBackupReader(members).members(), new_owner_id=destination
+            )
     finally:
         await engine.dispose()
