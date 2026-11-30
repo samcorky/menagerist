@@ -20,7 +20,10 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
 from app.modules.collections.domain.collection import CollectionKind
 from app.modules.graph.adapters.persistence.models import NodeModel
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
-from app.modules.graph.ports.collection_definitions import CollectionDefinition
+from app.modules.graph.ports.collection_definitions import (
+    CollectionDefinition,
+    SmartCollection,
+)
 from app.modules.media.adapters.persistence.models import (
     MediaAssetModel,
     MediaAttachmentModel,
@@ -85,19 +88,23 @@ class SqlExternalConditions:
         raise NotImplementedError
 
     def collection_predicate(
-        self, collection_ids: Sequence[uuid.UUID], scope: ContentFilter
+        self, collection_ids: Sequence[uuid.UUID] | None, scope: ContentFilter
     ) -> ColumnElement[bool]:
-        """The item is on any of these live collections owned inside `scope`."""
+        """The item is on any of these live collections owned inside `scope`.
+
+        With no list, on any manual collection owned inside `scope`: one subquery,
+        however many collections there are.
+        """
+        tests = [
+            CollectionModel.id == CollectionMemberModel.collection_id,
+            CollectionMemberModel.item_id == NodeModel.id,
+            CollectionModel.deleted_at.is_(None),
+            owned_by(CollectionModel, scope.user_id),
+        ]
+        if collection_ids is not None:
+            tests.append(CollectionMemberModel.collection_id.in_(collection_ids))
         return exists(
-            select(1)
-            .select_from(CollectionMemberModel, CollectionModel)
-            .where(
-                CollectionModel.id == CollectionMemberModel.collection_id,
-                CollectionMemberModel.item_id == NodeModel.id,
-                CollectionMemberModel.collection_id.in_(collection_ids),
-                CollectionModel.deleted_at.is_(None),
-                owned_by(CollectionModel, scope.user_id),
-            )
+            select(1).select_from(CollectionMemberModel, CollectionModel).where(*tests)
         )
 
     def collection_matches(self, *_args: object) -> bool:
@@ -126,15 +133,24 @@ class CollectionsDefinitions:
             return CollectionDefinition(definition=collection.definition or {})
         return CollectionDefinition(definition=None)
 
-    async def list_ids(self, scope: ContentFilter) -> list[uuid.UUID]:
-        """Return the id of every live collection in `scope`, ordered by id."""
-        ids: list[uuid.UUID] = []
+    async def list_smart(self, scope: ContentFilter) -> list[SmartCollection]:
+        """Return every live smart collection in `scope`, ordered by id.
+
+        Only the smart ones are read, a page at a time: the manual ones are matched
+        by one subquery and need no lookup.
+        """
+        found: list[SmartCollection] = []
         request = PageRequest(limit=_PAGE)
         while True:
-            page = await self._repos.collections.list(scope=scope, page=request)
-            ids.extend(collection.id for collection in page.items)
+            page = await self._repos.collections.list(
+                scope=scope, page=request, kind=CollectionKind.DYNAMIC
+            )
+            found.extend(
+                SmartCollection(id=c.id, definition=c.definition or {})
+                for c in page.items
+            )
             if page.next is None:
-                return ids
+                return found
             request = PageRequest(after=page.next, limit=_PAGE)
 
 

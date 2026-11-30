@@ -2196,3 +2196,12 @@ A card on Home (#880) is a title, the items it looks at (every item, or one coll
 - **A card has no automatic totals.** It starts empty and the person adds what they want, including "Number of items" for a split count, so the strip's "Use automatic totals" is not offered on a card.
 - **What a card looks at is a collection or everything, for now.** The aggregate endpoint takes any query, but a filter builder on Home is a bigger design. A collection (manual or smart) already stands for a saved filter, so a card over a collection covers the common case. A card whose collection has gone says so and can be edited to look at another, and comes back if the collection is restored.
 - **Removing a card offers Undo**, as it keeps a person's own work (its totals) that a collection on Home does not.
+
+## "Every collection" is one subquery, not a lookup per collection (2026-11-30)
+
+"In a collection" and "in no collection" name no list (#750), and the server used to list the caller's collection ids, look each up and put them all in an `IN` list (#757). Measured on Postgres, that was linear: with 1,000 collections preparing the query took about 0.9 seconds and ran 1,014 statements, and with 3,000 about 3.8 seconds and 3,034, with a 44 kB statement. Home's "Not in any collection" count takes the same path.
+
+- **One target for every manual collection.** `EveryManualTarget` stands for all of the caller's live manual collections. SQL compiles it as one `EXISTS` over memberships, owner-scoped, with no id list (`collection_predicate(None, scope)`); the in-memory evaluator tests the same. Nothing is looked up per manual collection, so preparing the query takes about 14 ms and 6 statements at 3,000 collections.
+- **Smart collections are read once.** `CollectionDefinitions.list_smart` returns only the caller's smart collections, a page at a time, and each is inlined as before, counted against `MAX_EXPANSIONS`. `list_ids`, which listed every collection, is gone.
+- **Same answers, with one difference.** A collection named on its own (`in: [id]`) still goes through `get` and a `ManualTarget`. Nested too deeply, "every collection" now gives one warning rather than one per collection, and the manual collections no longer need to be stale at that depth.
+- **The cost is tested in statements, not seconds.** `test_node_search_every_scale.py` compares 3 collections with 300 and checks the statement count and size stay flat, so it does not depend on the machine.

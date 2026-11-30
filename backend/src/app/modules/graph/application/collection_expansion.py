@@ -1,6 +1,8 @@
 """Resolve "in collection" conditions: what each collection is, and its limits.
 
-A manual collection is matched by its membership rows. A smart collection is
+A manual collection is matched by its membership rows; with no ids, every manual
+collection of the caller's is one target and none is looked up, so the cost does not
+grow with how many there are (#757). A smart collection is
 inlined as its stored filter, up to `MAX_NESTING` levels, never twice on one
 path and at most `MAX_EXPANSIONS` times per query. Anything else (gone, not the
 caller's, cyclic, too deep, past the limit) becomes a stale target and matches
@@ -20,6 +22,7 @@ from app.modules.graph.domain.query import (
     CollectionCondition,
     CollectionTarget,
     ConnectionCondition,
+    EveryManualTarget,
     FieldCondition,
     FieldKey,
     Group,
@@ -77,19 +80,13 @@ class _Expander:
             if isinstance(child, Group):
                 children.append(await self.group(child, child_path, trail))
             elif isinstance(child, CollectionCondition):
-                ids = child.ids
-                if not ids and self.definitions is not None:
-                    # No ids names every collection of the caller's, except the ones
-                    # this search is part of: it cannot be a member of itself.
-                    ids = tuple(
-                        cid
-                        for cid in await self.definitions.list_ids(self.scope)
-                        if cid != self.self_id and cid not in trail
-                    )
-                targets = [
-                    await self.target(cid, f"{child_path}.in[{n}]", trail)
-                    for n, cid in enumerate(ids)
-                ]
+                if child.ids:
+                    targets = [
+                        await self.target(cid, f"{child_path}.in[{n}]", trail)
+                        for n, cid in enumerate(child.ids)
+                    ]
+                else:
+                    targets = await self.every(child_path, trail)
                 children.append(replace(child, targets=tuple(targets)))
             elif isinstance(child, ConnectionCondition) and child.where is not None:
                 inner = await self.group(child.where, f"{child_path}.where", trail)
@@ -97,6 +94,34 @@ class _Expander:
             else:
                 children.append(child)
         return replace(group, children=tuple(children))
+
+    async def every(self, path: str, trail: _Trail) -> list[CollectionTarget]:
+        """What every collection means: the manual ones as one target, smart inlined.
+
+        The collections this search is part of are left out: it cannot be a member
+        of itself. Nothing is looked up per manual collection, so the cost does not
+        grow with how many there are.
+        """
+        if self.definitions is None:
+            return []
+        if len(trail) >= MAX_NESTING:
+            self.out.warnings.append(
+                QueryWarning(path, "Collections are nested too deeply.")
+            )
+            return []
+        targets: list[CollectionTarget] = [EveryManualTarget()]
+        smart = [
+            found
+            for found in await self.definitions.list_smart(self.scope)
+            if found.id != self.self_id and found.id not in trail
+        ]
+        targets.extend(
+            [
+                await self.inline(found.id, found.definition, f"{path}.in[{n}]", trail)
+                for n, found in enumerate(smart)
+            ]
+        )
+        return targets
 
     def stale(self, collection_id: uuid.UUID, path: str, why: str) -> CollectionTarget:
         self.out.warnings.append(QueryWarning(path, why))
@@ -124,11 +149,21 @@ class _Expander:
             return self.stale(collection_id, path, GONE)
         if found.definition is None:
             return ManualTarget(id=collection_id)
+        return await self.inline(collection_id, found.definition, path, trail)
+
+    async def inline(
+        self,
+        collection_id: uuid.UUID,
+        definition: Mapping[str, Any],
+        path: str,
+        trail: _Trail,
+    ) -> CollectionTarget:
+        """A smart collection as its stored filter, up to `MAX_EXPANSIONS` per query."""
         if self.expansions >= MAX_EXPANSIONS:
             self.omitted.append(path)
             return StaleTarget(id=collection_id)
         self.expansions += 1
-        return await self.smart(collection_id, found.definition, path, trail)
+        return await self.smart(collection_id, definition, path, trail)
 
     async def smart(
         self,

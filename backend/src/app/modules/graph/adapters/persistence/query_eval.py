@@ -24,6 +24,7 @@ from app.modules.graph.domain.query import (
     Cursor,
     DateCondition,
     DescriptionCondition,
+    EveryManualTarget,
     FavouriteCondition,
     FieldCondition,
     FieldReference,
@@ -310,10 +311,13 @@ def _collection_matches(
     if not live:
         return condition.without_targets()
     manual = [t.id for t in live if isinstance(t, ManualTarget)]
+    every = any(isinstance(t, EveryManualTarget) for t in live)
     on_manual = (
         env.external is not None
-        and bool(manual)
-        and env.external.collection_matches(node.id, manual, env.scope)
+        and (every or bool(manual))
+        and env.external.collection_matches(
+            node.id, None if every else manual, env.scope
+        )
     )
     on_smart = any(
         t.where is None or matches(node, t.where, ctx, env)

@@ -20,6 +20,7 @@ from app.modules.graph.application.type_catalogue import (
 from app.modules.graph.application.type_families import expand_type_families, type_views
 from app.modules.graph.domain.query import (
     CollectionCondition,
+    EveryManualTarget,
     Group,
     ManualTarget,
     MediaCondition,
@@ -109,7 +110,10 @@ async def prepare_query(
             if isinstance(condition, MediaCondition)
             or (
                 isinstance(condition, CollectionCondition)
-                and any(isinstance(t, ManualTarget) for t in condition.targets)
+                and any(
+                    isinstance(t, ManualTarget | EveryManualTarget)
+                    for t in condition.targets
+                )
             )
         )
     resolved = ResolvedQuery(
