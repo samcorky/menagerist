@@ -7,7 +7,7 @@ type picks `person`. These are plain values: no HTTP, no settings.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 
@@ -49,6 +49,14 @@ class EnrichedRecord:
     external_id: str
     kind: str
     fields: Mapping[str, Any]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProviderPolicy:
+    """How a source is used: how long lookups are kept, and how fast it is asked."""
+
+    cache_ttl: timedelta
+    lookups_per_second: int
 
 
 @dataclass(frozen=True, kw_only=True)

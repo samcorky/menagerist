@@ -1,0 +1,202 @@
+"""A cache and a throttle around any enrichment source.
+
+Wraps an `EnrichmentProvider` so every source gets the same two behaviours without
+knowing about them: a lookup already made is answered from the shared short-lived
+store, and a lookup that has to go out is held to the source's rate. The wrapped
+source never sees either.
+
+Entries are addressed by a digest of the question, so the person's search text is not
+a key anywhere. Only a source's own public reply is stored, never a failure. A store
+that cannot be reached does not stop a lookup: the cache is skipped and the rate is
+kept in this process instead.
+"""
+
+import asyncio
+import hashlib
+import json
+import math
+from datetime import timedelta
+from typing import TYPE_CHECKING, Final
+
+import structlog
+
+from app.modules.enrichment.domain.errors import ProviderBusyError
+from app.modules.enrichment.domain.provider import Candidate, EnrichedRecord
+from app.shared_kernel.short_lived_store import (
+    InMemoryShortLivedStore,
+    JsonValue,
+    ShortLivedStoreError,
+    WindowCount,
+)
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.domain.provider import ProviderInfo, ProviderPolicy
+    from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
+    from app.modules.enrichment.ports.provider_settings import ProviderSettings
+    from app.shared_kernel.short_lived_store import ShortLivedStore
+
+logger = structlog.get_logger()
+
+# Bumped when a source's fields are mapped differently, so older entries are never read.
+CACHE_VERSION: Final = 1
+# The longest a lookup waits for the next second before it asks the caller to retry.
+MAX_WAIT_SECONDS: Final = 1.5
+_ONE_SECOND: Final = timedelta(seconds=1)
+
+
+def cache_namespace(provider_key: str) -> str:
+    """The namespace holding one source's cached lookups."""
+    return f"enrichment:{provider_key}"
+
+
+def _throttle_namespace(provider_key: str) -> str:
+    return f"enrichment_throttle:{provider_key}"
+
+
+class CachedProvider:
+    """`EnrichmentProvider` that remembers lookups and keeps to a source's rate."""
+
+    def __init__(
+        self,
+        provider: EnrichmentProvider,
+        store: ShortLivedStore,
+        settings: ProviderSettings,
+    ) -> None:
+        """Wrap `provider`; `settings` says how long to keep lookups and how fast."""
+        self._provider = provider
+        self._store = store
+        self._settings = settings
+        self._fallback = InMemoryShortLivedStore()
+
+    @property
+    def info(self) -> ProviderInfo:
+        """Return the wrapped provider's own description."""
+        return self._provider.info
+
+    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+        """Return the cached answer, or ask the source (within its rate) and keep it."""
+        policy = await self._settings.policy(self.info.key)
+        address = _address("search", kind, " ".join(text.split()).casefold(), limit)
+        hit = await self._remembered(address)
+        found = _candidates(hit)
+        if found is not None:
+            return found
+        await self._admit(policy)
+        candidates = await self._provider.search(kind, text, limit=limit)
+        await self._remember(
+            address,
+            [
+                {"external_id": c.external_id, "title": c.title, "subtitle": c.subtitle}
+                for c in candidates
+            ],
+            policy,
+        )
+        return candidates
+
+    async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
+        """Return the cached record, or ask the source (within its rate) and keep it."""
+        policy = await self._settings.policy(self.info.key)
+        address = _address("fetch", kind, external_id, None)
+        record = _record(await self._remembered(address))
+        if record is not None:
+            return record
+        await self._admit(policy)
+        record = await self._provider.fetch(kind, external_id)
+        await self._remember(
+            address,
+            {
+                "external_id": record.external_id,
+                "kind": record.kind,
+                "fields": dict(record.fields),
+            },
+            policy,
+        )
+        return record
+
+    async def _remembered(self, address: str) -> JsonValue:
+        try:
+            return await self._store.get(cache_namespace(self.info.key), address)
+        except ShortLivedStoreError:
+            logger.warning("enrichment cache unavailable", provider=self.info.key)
+            return None
+
+    async def _remember(
+        self, address: str, value: JsonValue, policy: ProviderPolicy
+    ) -> None:
+        if policy.cache_ttl.total_seconds() <= 0:
+            return
+        try:
+            await self._store.put(
+                cache_namespace(self.info.key), address, value, ttl=policy.cache_ttl
+            )
+        except ShortLivedStoreError:
+            logger.warning("enrichment cache unavailable", provider=self.info.key)
+
+    async def _admit(self, policy: ProviderPolicy) -> None:
+        """Hold a lookup that has to go out to the source's rate, or say to retry."""
+        for attempt in range(2):
+            window = await self._hit()
+            if window.count <= policy.lookups_per_second:
+                return
+            wait = window.resets_in.total_seconds()
+            if attempt == 1 or wait > MAX_WAIT_SECONDS:
+                msg = f"{self.info.label} is being asked as fast as it allows."
+                raise ProviderBusyError(msg, retry_after=max(1, math.ceil(wait)))
+            await asyncio.sleep(wait)
+
+    async def _hit(self) -> WindowCount:
+        namespace = _throttle_namespace(self.info.key)
+        try:
+            return await self._store.hit(namespace, "lookups", window=_ONE_SECOND)
+        except ShortLivedStoreError:
+            logger.warning("enrichment rate store unavailable", provider=self.info.key)
+            return await self._fallback.hit(namespace, "lookups", window=_ONE_SECOND)
+
+
+def _address(operation: str, kind: str, subject: str, limit: int | None) -> str:
+    """A digest of the question, so the text asked is never a key."""
+    question = json.dumps([CACHE_VERSION, operation, kind, subject, limit])
+    return hashlib.sha256(question.encode()).hexdigest()
+
+
+def _candidates(value: JsonValue) -> list[Candidate] | None:
+    """Read a stored search, or `None` if it is missing or not what was stored."""
+    if not isinstance(value, list):
+        return None
+    found: list[Candidate] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            return None
+        external_id, title, subtitle = (
+            entry.get("external_id"),
+            entry.get("title"),
+            entry.get("subtitle"),
+        )
+        if not isinstance(external_id, str) or not isinstance(title, str):
+            return None
+        found.append(
+            Candidate(
+                external_id=external_id,
+                title=title,
+                subtitle=subtitle if isinstance(subtitle, str) else None,
+            )
+        )
+    return found
+
+
+def _record(value: JsonValue) -> EnrichedRecord | None:
+    """Read a stored record, or `None` if it is missing or not what was stored."""
+    if not isinstance(value, dict):
+        return None
+    external_id, kind, fields = (
+        value.get("external_id"),
+        value.get("kind"),
+        value.get("fields"),
+    )
+    if not (
+        isinstance(external_id, str)
+        and isinstance(kind, str)
+        and isinstance(fields, dict)
+    ):
+        return None
+    return EnrichedRecord(external_id=external_id, kind=kind, fields=fields)

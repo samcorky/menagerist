@@ -17,7 +17,7 @@ PROVIDER_GROUP_PREFIX = "enrichment_"
 
 
 class EnrichmentProviderSettings(MenageristBaseSettings):
-    """Base of a provider's settings: whether an administrator turned it on."""
+    """Base of a provider's settings: whether it is on, and how it is used."""
 
     enabled: Annotated[
         bool,
@@ -30,3 +30,30 @@ class EnrichmentProviderSettings(MenageristBaseSettings):
         ),
         Tunable(),
     ] = False
+    cache_hours: Annotated[
+        int,
+        Field(
+            title="Keep lookups for (hours)",
+            description=(
+                "How long a search or a fetched record is remembered, so the same "
+                + "lookup does not contact the source again. 0 turns the cache off."
+            ),
+            ge=0,
+            le=720,
+        ),
+        Tunable(),
+    ] = 24
+    lookups_per_second: Annotated[
+        int,
+        Field(
+            title="Lookups a second",
+            description=(
+                "How many lookups this server makes to the source each second, "
+                + "across all workers. A lookup can be up to three requests, so "
+                + "leave this at the source's published limit or below."
+            ),
+            ge=1,
+            le=20,
+        ),
+        Tunable(),
+    ] = 1

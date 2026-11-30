@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 from app.modules.enrichment.adapters.platform.reader_provider_settings import (
@@ -24,3 +25,20 @@ async def test_each_provider_is_read_from_its_own_settings_group() -> None:
 
     assert await settings.is_enabled("tmdb") is True
     assert await settings.is_enabled("books") is False
+
+
+async def test_a_providers_policy_is_read_from_its_own_group() -> None:
+    """The cache lifetime and the rate come from that provider's settings."""
+    settings = ReaderProviderSettings(
+        _Reader(
+            {
+                "enrichment_tmdb.cache_hours": 6,
+                "enrichment_tmdb.lookups_per_second": 3,
+            }
+        )
+    )
+
+    policy = await settings.policy("tmdb")
+
+    assert policy.cache_ttl == timedelta(hours=6)
+    assert policy.lookups_per_second == 3

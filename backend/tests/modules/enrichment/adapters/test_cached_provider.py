@@ -1,0 +1,288 @@
+"""The cache and the throttle around any enrichment source."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any, NoReturn
+
+import pytest
+import time_machine
+
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.domain.errors import (
+    ProviderBusyError,
+    ProviderUnavailableError,
+    UnknownRecordKindError,
+)
+from app.modules.enrichment.domain.provider import (
+    Candidate,
+    EnrichedRecord,
+    ProviderInfo,
+    ProviderPolicy,
+    RecordKind,
+)
+from app.shared_kernel.short_lived_store import (
+    InMemoryShortLivedStore,
+    JsonValue,
+    ShortLivedStoreError,
+    WindowCount,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+INFO = ProviderInfo(
+    key="demo", label="Demo", kinds=(RecordKind(key="book", label="Books"),)
+)
+RECORDS: dict[str, Mapping[str, tuple[str, Mapping[str, Any]]]] = {
+    "book": {
+        "B1": ("Dune", {"pages": 412, "subjects": ["sf"]}),
+        "B2": ("Dune Messiah", {"pages": 256}),
+    }
+}
+
+
+def policy(*, hours: int = 24, per_second: int = 5) -> ProviderPolicy:
+    """A source's policy."""
+    return ProviderPolicy(
+        cache_ttl=timedelta(hours=hours), lookups_per_second=per_second
+    )
+
+
+class Recording(InMemoryShortLivedStore):
+    """A store that remembers what it was asked to hold."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.puts: list[tuple[str, str]] = []
+
+    async def put(
+        self, namespace: str, key: str, value: JsonValue, *, ttl: timedelta
+    ) -> None:
+        """Remember the address, then store."""
+        self.puts.append((namespace, key))
+        await super().put(namespace, key, value, ttl=ttl)
+
+
+class Down:
+    """A store that cannot be reached."""
+
+    async def get(self, namespace: str, key: str) -> NoReturn:
+        """Fail."""
+        raise ShortLivedStoreError
+
+    async def put(self, *args: object, **kwargs: object) -> NoReturn:
+        """Fail."""
+        raise ShortLivedStoreError
+
+    async def hit(self, *args: object, **kwargs: object) -> NoReturn:
+        """Fail."""
+        raise ShortLivedStoreError
+
+
+class Crowded:
+    """A store that says the source has been asked too often, for a long while yet."""
+
+    async def get(self, namespace: str, key: str) -> None:
+        """Nothing cached."""
+        return None
+
+    async def put(self, *args: object, **kwargs: object) -> None:
+        """Keep nothing."""
+        return None
+
+    async def hit(self, *args: object, **kwargs: object) -> WindowCount:
+        """Always over the rate."""
+        return WindowCount(count=99, resets_in=timedelta(seconds=7.2))
+
+
+def build(
+    store: Any = None,  # noqa: ANN401
+    *,
+    the_policy: ProviderPolicy | None = None,
+) -> tuple[CachedProvider, InMemoryEnrichmentProvider]:
+    """A cached provider over an in-memory source."""
+    inner = InMemoryEnrichmentProvider(INFO, RECORDS)
+    settings = InMemoryProviderSettings(["demo"])
+    settings.default_policy = the_policy or policy()
+    return CachedProvider(inner, store or InMemoryShortLivedStore(), settings), inner
+
+
+async def test_the_same_search_is_answered_from_the_cache() -> None:
+    """A repeated lookup does not contact the source again."""
+    cached, inner = build()
+
+    first = await cached.search("book", "dune")
+    second = await cached.search("book", "dune")
+
+    assert (
+        first
+        == second
+        == [
+            Candidate(external_id="B1", title="Dune"),
+            Candidate(external_id="B2", title="Dune Messiah"),
+        ]
+    )
+    assert inner.calls == 1
+
+
+async def test_case_and_spacing_do_not_make_a_new_search() -> None:
+    """The person's tidying of the text is not a different question."""
+    cached, inner = build()
+
+    await cached.search("book", "dune messiah")
+    await cached.search("book", "  Dune   MESSIAH ")
+
+    assert inner.calls == 1
+
+
+async def test_a_different_question_is_a_different_entry() -> None:
+    """Text, kind and limit each make a separate entry."""
+    cached, inner = build()
+
+    await cached.search("book", "dune")
+    await cached.search("book", "dune", limit=1)
+    await cached.search("book", "messiah")
+
+    assert inner.calls == 3
+
+
+async def test_a_fetched_record_is_cached_with_its_fields() -> None:
+    """The record comes back whole from the cache."""
+    cached, inner = build()
+
+    first = await cached.fetch("book", "B1")
+    second = await cached.fetch("book", "B1")
+
+    assert (
+        first
+        == second
+        == EnrichedRecord(
+            external_id="B1", kind="book", fields={"pages": 412, "subjects": ["sf"]}
+        )
+    )
+    assert inner.calls == 1
+
+
+async def test_a_lookup_is_forgotten_after_the_cache_lifetime() -> None:
+    """After the hours the administrator set, the source is asked again."""
+    cached, inner = build(the_policy=policy(hours=2))
+    with time_machine.travel(NOW, tick=False) as clock:
+        await cached.search("book", "dune")
+        clock.shift(timedelta(hours=1))
+        await cached.search("book", "dune")
+        clock.shift(timedelta(hours=2))
+        await cached.search("book", "dune")
+
+    assert inner.calls == 2
+
+
+async def test_zero_hours_turns_the_cache_off() -> None:
+    """Nothing is kept, so every lookup goes to the source."""
+    cached, inner = build(the_policy=policy(hours=0))
+
+    await cached.search("book", "dune")
+    await cached.search("book", "dune")
+
+    assert inner.calls == 2
+
+
+async def test_a_failure_is_not_cached() -> None:
+    """The next try asks the source again."""
+    cached, inner = build()
+
+    async def fails(*args: object, **kwargs: object) -> NoReturn:
+        raise ProviderUnavailableError
+
+    original = inner.search
+    inner.search = fails  # type: ignore[method-assign]
+    with pytest.raises(ProviderUnavailableError):
+        await cached.search("book", "dune")
+    inner.search = original  # type: ignore[method-assign]
+
+    assert await cached.search("book", "dune")
+    assert inner.calls == 1
+
+
+async def test_an_unknown_kind_still_says_so() -> None:
+    """Errors from the source pass through unchanged."""
+    cached, _ = build()
+
+    with pytest.raises(UnknownRecordKindError):
+        await cached.search("movie", "dune")
+
+
+async def test_what_was_searched_for_is_not_kept_in_the_open() -> None:
+    """The entry's address is a digest, so the person's text is not a key."""
+    store = Recording()
+    cached, _ = build(store)
+
+    await cached.search("book", "my private diary")
+
+    assert store.puts
+    for namespace, key in store.puts:
+        assert "diary" not in f"{namespace}{key}"
+    assert {namespace for namespace, _ in store.puts} == {"enrichment:demo"}
+
+
+async def test_the_source_is_not_asked_faster_than_its_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Past the rate, a lookup waits for the next second and then goes ahead."""
+    slept: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        clock.shift(timedelta(seconds=seconds))
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    cached, inner = build(the_policy=policy(per_second=2))
+    with time_machine.travel(NOW, tick=False) as clock:
+        for text in ("a", "b", "c"):
+            await cached.search("book", text)
+
+    assert inner.calls == 3
+    assert len(slept) == 1
+    assert 0 < slept[0] <= 1
+
+
+async def test_a_lookup_answered_from_the_cache_costs_the_source_nothing() -> None:
+    """Only a real call counts against the rate."""
+    cached, inner = build(the_policy=policy(per_second=1))
+
+    for _ in range(5):
+        await cached.search("book", "dune")
+
+    assert inner.calls == 1
+
+
+async def test_a_source_that_is_too_busy_says_when_to_try_again() -> None:
+    """A long wait is not slept through; the caller is told how long."""
+    cached, inner = build(Crowded())
+
+    with pytest.raises(ProviderBusyError) as caught:
+        await cached.search("book", "dune")
+
+    assert caught.value.retry_after == 8
+    assert inner.calls == 0
+
+
+async def test_a_store_that_is_down_does_not_stop_a_lookup() -> None:
+    """Without the store the source is asked directly, still at its rate."""
+    cached, inner = build(Down(), the_policy=policy(per_second=1))
+
+    assert await cached.search("book", "dune")
+    assert inner.calls == 1
+
+
+async def test_the_provider_reports_what_it_wraps() -> None:
+    """Callers see the wrapped provider's own info."""
+    cached, _ = build()
+
+    assert cached.info is INFO
