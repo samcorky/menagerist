@@ -1,5 +1,4 @@
 import secrets
-from http import HTTPStatus
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -7,12 +6,12 @@ import structlog
 
 from app.modules.identity.domain.avatar import MAX_AVATAR_BYTES
 from app.modules.identity.domain.errors import CatServiceUnavailableError
-from app.shared_kernel.outbound_http import OutboundHttpError
+from app.shared_kernel.outbound_reply import OutboundReplyError, checked_get
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from app.shared_kernel.outbound_http import OutboundHttp, OutboundResponse
+    from app.shared_kernel.outbound_http import OutboundHttp
 
 logger = structlog.get_logger()
 
@@ -48,16 +47,24 @@ class CataasPictureSource:
                 another host, or the reply is not a non-empty image.
         """
         try:
-            response = await self._http.get(
+            response = await checked_get(
+                self._http,
                 f"{self._base_url}/avatar/{self._seed()}",
+                host=self._host,
                 headers={"Accept": "image/*"},
                 max_bytes=MAX_AVATAR_BYTES,
                 admin_configured=True,
             )
-        except OutboundHttpError as error:
-            logger.info("cat service unreachable", failure=error.failure.value)
+        except OutboundReplyError as error:
+            # The problem and status only, never the address.
+            logger.info(
+                "cat service reply unusable",
+                problem=error.problem.value,
+                status=error.status,
+            )
             raise CatServiceUnavailableError(_UNAVAILABLE) from error
-        if not self._usable(response):
+        content_type = response.headers.get("content-type", "")
+        if not (content_type.lower().startswith("image/") and response.body):
             logger.info(
                 "cat service reply unusable",
                 status=response.status,
@@ -65,12 +72,3 @@ class CataasPictureSource:
             )
             raise CatServiceUnavailableError(_UNAVAILABLE)
         return response.body
-
-    def _usable(self, response: OutboundResponse) -> bool:
-        content_type = response.headers.get("content-type", "")
-        return (
-            response.status == HTTPStatus.OK
-            and content_type.lower().startswith("image/")
-            and bool(response.body)
-            and urlsplit(response.url).hostname == self._host
-        )
