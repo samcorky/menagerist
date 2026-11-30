@@ -37,7 +37,11 @@
 	let schema = $state.raw<unknown>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let saving = $state<string | null>(null);
+	// The settings being saved. Each is guarded on its own, so choosing another while one is
+	// still saving is not lost; only a second choice for the same setting waits.
+	let saving = $state<readonly string[]>([]);
+	const startSaving = (key: string) => (saving = [...saving, key]);
+	const stopSaving = (key: string) => (saving = saving.filter((k) => k !== key));
 
 	const props = $derived(schemaProperties(schema));
 	// Hidden settings are changed elsewhere in the app; only what the schema offers shows here.
@@ -114,23 +118,23 @@
 	}
 
 	async function change(item: SettingResponse, value: unknown) {
-		if (saving || value === item.value) return;
-		saving = item.key;
+		if (saving.includes(item.key) || value === item.value) return;
+		startSaving(item.key);
 		// Clearing a choice means "no preference": go back to the default.
 		const outcome =
 			value === '' || value === null
 				? await preferences.reset(item.key)
 				: await preferences.save(item.key, value as SettingResponse['value']);
-		saving = null;
+		stopSaving(item.key);
 		if (!outcome.ok) toast.error(outcome.message);
 		else toast.success('Saved');
 	}
 
 	async function reset(item: SettingResponse) {
-		if (saving) return;
-		saving = item.key;
+		if (saving.includes(item.key)) return;
+		startSaving(item.key);
 		const outcome = await preferences.reset(item.key);
-		saving = null;
+		stopSaving(item.key);
 		if (!outcome.ok) toast.error(outcome.message);
 		else toast('Back to the default');
 	}
@@ -194,7 +198,7 @@
 				<ul class="divide-y rounded-xl border bg-card">
 					{#each activeGroup.items as item (item.key)}
 						{@const widget = widgetFor(item)}
-						{@const busy = saving === item.key}
+						{@const busy = saving.includes(item.key)}
 						<li
 							class="grid gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] {highlighted ===
 							item.key

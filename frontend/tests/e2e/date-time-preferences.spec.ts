@@ -1,13 +1,6 @@
-import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 test.use({ timezoneId: 'Europe/London', locale: 'en-GB' });
-
-// A choice made while another is still being saved is ignored, so each pick waits for its own save.
-const savedSetting = (page: Page) =>
-	page.waitForResponse(
-		(r) => r.url().includes('/api/v1/me/settings') && r.request().method() === 'PATCH' && r.ok()
-	);
 
 test.afterEach(async ({ request }) => {
 	// The e2e account is shared: leave its preferences as they were found.
@@ -24,24 +17,30 @@ test('time zone, date order and clock change how times read, and the server is t
 	await expect(preview).toBeVisible();
 	await expect(preview).not.toContainText('GMT');
 
+	// Hold the first save open, so the next two choices are made while it is still saving.
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let holdNext = true;
+	await page.route('**/api/v1/me/settings', async (route) => {
+		if (route.request().method() === 'PATCH' && holdNext) {
+			holdNext = false;
+			await held;
+		}
+		await route.continue();
+	});
+
 	// Time zone: search, pick, and the check line shows the time there.
 	await page.getByRole('combobox', { name: 'Time zone' }).click();
 	await page.getByPlaceholder('Search for a city or region…').fill('tokyo');
-	const zoneSaved = savedSetting(page);
 	await page.getByRole('option', { name: /Tokyo/ }).click();
-	await zoneSaved;
-	await expect(page.getByText('Saved').first()).toBeVisible();
-	await expect(preview).toContainText('GMT+9');
 
-	// Date order and clock: the preview reads month first, on a 24-hour clock.
+	// Date order and clock, chosen while the zone is still saving: each is kept, so the preview
+	// reads month first, on a 24-hour clock.
 	await page.getByRole('button', { name: 'Date format', exact: true }).click();
-	const orderSaved = savedSetting(page);
 	await page.getByRole('option', { name: /^Month first/ }).click();
-	await orderSaved;
 	await page.getByRole('button', { name: 'Clock', exact: true }).click();
-	const clockSaved = savedSetting(page);
 	await page.getByRole('option', { name: /^24-hour/ }).click();
-	await clockSaved;
+	release();
 	await expect(preview).toContainText(/[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{2}:\d{2} GMT\+9/);
 
 	// After a reload the choices hold, and requests name the chosen zone for "today".
