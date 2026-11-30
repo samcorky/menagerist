@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
+import time_machine
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -220,12 +221,12 @@ async def test_changing_the_passed_value_does_not_change_the_stored_one(
     assert await store.get("n", "k") == {"a": 1}
 
 
-async def test_the_in_memory_clock_can_be_moved() -> None:
+async def test_the_in_memory_store_ages_with_time_machine() -> None:
     """A test can age entries without waiting."""
-    now = [datetime(2026, 1, 1, tzinfo=UTC)]
-    store = InMemoryShortLivedStore(clock=lambda: now[0])
-    await store.put("n", "k", 1, ttl=timedelta(minutes=1))
+    store = InMemoryShortLivedStore()
+    with time_machine.travel(datetime(2026, 1, 1, tzinfo=UTC), tick=False) as clock:
+        await store.put("n", "k", 1, ttl=timedelta(minutes=1))
 
-    now[0] += timedelta(minutes=2)
+        clock.shift(timedelta(minutes=2))
 
-    assert await store.get("n", "k") is None
+        assert await store.get("n", "k") is None

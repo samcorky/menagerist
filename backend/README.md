@@ -151,6 +151,8 @@ The `SchedulerPort` will need the same shape later (Postgres/APScheduler/Cron ad
 
 Coverage floors (defined in the root `codecov.yml`, enforced by `poe coverage` and Codecov): domain 100%, application 100%, shared_kernel 100%, adapters 80%, platform 70% - matching how much of each layer's correctness is structural versus incidental. Domain code has no framework dependencies and is exhaustively unit-testable; adapters carry real sessions/HTTP/external services where 100% is impractical or low-signal. `@pytest.mark.integration` separates the fast domain-heavy loop from the slower suite touching real adapters.
 
+**Time in tests.** Code reads the time itself (`datetime.now(UTC)`) and tests control it with `time_machine` (`time_machine.travel(moment, tick=False)`, then `shift` to age things), so a constructor does not take a clock just to be testable. Inject a clock only when the code under test must run on a time `time_machine` cannot move, such as the database's own clock (the Postgres short-lived store), and say why beside it.
+
 `ports/` is tracked but has no fixed floor (`target: auto` in `codecov.yml`) rather than the 100% used for domain/application/shared_kernel - its files are `Protocol` interfaces whose stub method bodies (`...`) never execute, so forcing 100% there wouldn't test anything real.
 
 `backend/tests/` mirrors `src/app/modules/<context>/{domain,application,adapters}` directory-for-directory, plus `tests/architecture/`: an `archunitpython` suite encoding the dependency-direction rule itself (domain may not depend on application/adapters/entrypoints, application may not depend on adapters/entrypoints, adapters may not depend on entrypoints). No I/O, always runs, catches a boundary violation before it becomes a design problem.

@@ -13,12 +13,9 @@ and counters are driven with `hit`. Mixing the two on one key is a mistake.
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Final, Protocol
+from typing import Final, Protocol
 
 from app.shared_kernel.errors import InfrastructureError
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 type JsonValue = (
     bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
@@ -132,16 +129,15 @@ def _copy(value: JsonValue) -> JsonValue:
 
 
 class InMemoryShortLivedStore:
-    """Keeps entries in the process, with a clock a test can move."""
+    """Keeps entries in the process; a test ages them with `time_machine`."""
 
-    def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
-        self._clock = clock or (lambda: datetime.now(UTC))
+    def __init__(self) -> None:
         self._entries: dict[tuple[str, str], tuple[JsonValue, datetime]] = {}
 
     async def get(self, namespace: str, key: str) -> JsonValue:
         """Return the live value stored for the key, or `None`."""
         entry = self._entries.get((namespace, key))
-        if entry is None or entry[1] <= self._clock():
+        if entry is None or entry[1] <= datetime.now(UTC):
             return None
         return _copy(entry[0])
 
@@ -155,14 +151,14 @@ class InMemoryShortLivedStore:
         # A copy through JSON, as a database would hold it, so a caller cannot
         # change a stored value by changing the one it passed in.
         stored = _copy(value)
-        self._entries[(namespace, key)] = (stored, self._clock() + ttl)
+        self._entries[(namespace, key)] = (stored, datetime.now(UTC) + ttl)
         await self.sweep()
 
     async def hit(self, namespace: str, key: str, *, window: timedelta) -> WindowCount:
         """Count one use of the key in its current window."""
         check_name(namespace, key)
         check_duration("window", window)
-        now = self._clock()
+        now = datetime.now(UTC)
         entry = self._entries.get((namespace, key))
         if entry is not None and entry[1] > now and isinstance(entry[0], int):
             count = entry[0] + 1
@@ -185,7 +181,7 @@ class InMemoryShortLivedStore:
 
     async def sweep(self) -> int:
         """Remove every entry that has expired."""
-        now = self._clock()
+        now = datetime.now(UTC)
         gone = [k for k, (_, expires) in self._entries.items() if expires <= now]
         for entry_key in gone:
             del self._entries[entry_key]
