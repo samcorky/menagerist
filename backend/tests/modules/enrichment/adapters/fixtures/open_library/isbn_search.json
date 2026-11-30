@@ -1,0 +1,27 @@
+{
+  "numFound": 1,
+  "start": 0,
+  "docs": [
+    {
+      "key": "/works/OL45804W",
+      "title": "Fantastic Mr Fox",
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1970,
+      "editions": {
+        "numFound": 1,
+        "docs": [
+          {
+            "key": "/books/OL7353617M",
+            "title": "Fantastic Mr. Fox",
+            "publish_year": [
+              1988
+            ],
+            "cover_i": 15152634
+          }
+        ]
+      }
+    }
+  ]
+}

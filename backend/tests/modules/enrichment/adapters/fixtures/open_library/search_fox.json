@@ -1,0 +1,47 @@
+{
+  "numFound": 71,
+  "start": 0,
+  "docs": [
+    {
+      "key": "/works/OL45804W",
+      "title": "Fantastic Mr Fox",
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1970,
+      "editions": {
+        "numFound": 161,
+        "docs": [
+          {
+            "key": "/books/OL28339143M",
+            "title": "Fantastic Mr Fox",
+            "publish_year": [
+              2009
+            ],
+            "cover_i": 12895064
+          }
+        ]
+      }
+    },
+    {
+      "key": "/works/OL19748534W",
+      "title": "Fantastic Mr. Fox",
+      "author_name": [
+        "Wes Anderson"
+      ],
+      "first_publish_year": 2016,
+      "editions": {
+        "numFound": 1,
+        "docs": [
+          {
+            "key": "/books/OL26961586M",
+            "title": "Fantastic Mr. Fox",
+            "publish_year": [
+              2016
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

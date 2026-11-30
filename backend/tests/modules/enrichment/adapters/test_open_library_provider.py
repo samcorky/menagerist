@@ -1,0 +1,460 @@
+"""The Open Library provider, over recorded responses (no network).
+
+Fixtures in `fixtures/open_library/` were taken from the live API on 2026-11-30 and
+trimmed to the fields the provider reads:
+
+- `isbn_search.json`: /search.json?q=isbn:9780140328721&limit=1, with `editions`
+- `search_fox.json`: the same fields for q=fantastic mr fox, limit 2
+- `edition_full.json`: /books/OL7353617M.json
+- `work_full.json`: /search.json?q=edition_key:OL7353617M&fields=author_name,subject
+- `edition_sparse.json`, `work_sparse.json`: the same for OL43684247M (no authors)
+- `edition_redirect.json`, `edition_deleted.json` are hand written from Open Library's
+  documented record types (`/type/redirect` with a `location`, `/type/delete`), since no
+  live example was found.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.modules.enrichment.adapters.providers.open_library_provider import (
+    MAX_TEXT,
+    OpenLibraryProvider,
+)
+from app.modules.enrichment.domain.errors import (
+    ProviderUnavailableError,
+    UnknownRecordKindError,
+)
+from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.outbound_http import (
+    InMemoryOutboundHttp,
+    OutboundFailure,
+    OutboundHttpError,
+    OutboundResponse,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "open_library"
+SEARCH_URL = "https://openlibrary.org/search.json"
+FOX = "OL7353617M"
+
+
+def edition_url(olid: str) -> str:
+    """The address of an edition record."""
+    return f"https://openlibrary.org/books/{olid}.json"
+
+
+def fixture(name: str) -> bytes:
+    """A recorded response body."""
+    return (FIXTURES / name).read_bytes()
+
+
+def served(
+    url: str, body: bytes | dict[str, Any], status: int = 200
+) -> OutboundResponse:
+    """A reply from `url` carrying `body` (bytes, or JSON for a dict)."""
+    raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+    return OutboundResponse(url=url, status=status, body=raw)
+
+
+def provider(http: InMemoryOutboundHttp) -> OpenLibraryProvider:
+    """The provider over a client that serves recorded replies."""
+    return OpenLibraryProvider(http)
+
+
+def fox_world() -> InMemoryOutboundHttp:
+    """Open Library as it answers for the Fantastic Mr. Fox edition."""
+    http = InMemoryOutboundHttp()
+    http.reply(edition_url(FOX), served(edition_url(FOX), fixture("edition_full.json")))
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("work_full.json")))
+    return http
+
+
+def test_it_describes_itself_as_a_key_free_book_source() -> None:
+    """The provider key names its settings group, `enrichment_open_library`."""
+    info = provider(InMemoryOutboundHttp()).info
+
+    assert (info.key, info.label, info.needs_api_key) == (
+        "open_library",
+        "Open Library",
+        False,
+    )
+    assert [(k.key, k.label) for k in info.kinds] == [("book", "Books")]
+
+
+# --- search -----------------------------------------------------------------------
+
+
+async def test_an_isbn_with_hyphens_searches_by_isbn_in_one_request() -> None:
+    """A valid ISBN goes to the same search, as `isbn:<digits>`, once."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("isbn_search.json")))
+
+    found = await provider(http).search("book", "978-0-14-032872-1")
+
+    assert len(http.requests) == 1
+    assert http.requests[0].url == SEARCH_URL
+    assert http.requests[0].params["q"] == "isbn:9780140328721"
+    assert "editions" in str(http.requests[0].params["fields"])
+    assert [(c.external_id, c.title, c.subtitle) for c in found] == [
+        (FOX, "Fantastic Mr. Fox", "Roald Dahl (1988)")
+    ]
+
+
+async def test_a_lower_case_x_isbn_10_is_normalised() -> None:
+    """The check digit X is sent upper case."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    await provider(http).search("book", "080442957x")
+
+    assert http.requests[0].params["q"] == "isbn:080442957X"
+
+
+async def test_an_isbn_shaped_number_with_a_bad_check_digit_is_searched_as_text() -> (
+    None
+):
+    """A number that only looks like an ISBN is not looked up as one."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    await provider(http).search("book", "9780140328722")
+
+    assert http.requests[0].params["q"] == "9780140328722"
+
+
+async def test_a_title_search_lists_candidates_with_the_best_edition() -> None:
+    """The edition is the first listed under the work, not edition_key[0]."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("search_fox.json")))
+
+    found = await provider(http).search("book", "fantastic mr fox", limit=2)
+
+    assert http.requests[0].params["q"] == "fantastic mr fox"
+    assert [(c.external_id, c.subtitle) for c in found] == [
+        ("OL28339143M", "Roald Dahl (2009)"),
+        ("OL26961586M", "Wes Anderson (2016)"),
+    ]
+
+
+async def test_a_work_with_no_edition_is_left_out() -> None:
+    """Without an edition there is nothing to fetch, so the result is not offered."""
+    http = InMemoryOutboundHttp()
+    body = {
+        "docs": [
+            {
+                "key": "/works/OL1W",
+                "title": "Orphan",
+                "editions": {"numFound": 0, "docs": []},
+            },
+            {"key": "/works/OL2W", "title": "No editions field"},
+        ]
+    }
+    http.reply(SEARCH_URL, served(SEARCH_URL, body))
+
+    assert await provider(http).search("book", "orphan") == []
+
+
+@pytest.mark.parametrize("key", ["/books/OL1M", "OL1M"])
+async def test_a_key_with_or_without_its_prefix_gives_the_same_id(key: str) -> None:
+    """The documentation shows both forms, so either is read."""
+    http = InMemoryOutboundHttp()
+    body = {"docs": [{"title": "A", "editions": {"docs": [{"key": key}]}}]}
+    http.reply(SEARCH_URL, served(SEARCH_URL, body))
+
+    found = await provider(http).search("book", "a")
+
+    assert [c.external_id for c in found] == ["OL1M"]
+
+
+@pytest.mark.parametrize("text", ["", "   ", "\n"])
+async def test_blank_text_makes_no_request(text: str) -> None:
+    """There is nothing to look for, so nothing is asked."""
+    http = InMemoryOutboundHttp()
+
+    assert await provider(http).search("book", text) == []
+    assert http.requests == []
+
+
+async def test_text_is_cut_to_200_characters() -> None:
+    """A pasted page cannot become a huge query."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    await provider(http).search("book", "a" * 5000)
+
+    assert http.requests[0].params["q"] == "a" * MAX_TEXT
+
+
+@pytest.mark.parametrize(("asked", "sent"), [(0, 1), (-3, 1), (7, 7), (500, 20)])
+async def test_the_limit_is_clamped_to_one_to_twenty(asked: int, sent: int) -> None:
+    """Open Library is never asked for an unbounded page."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    await provider(http).search("book", "dune", limit=asked)
+
+    assert http.requests[0].params["limit"] == sent
+
+
+async def test_awkward_text_is_a_parameter_not_part_of_the_url() -> None:
+    """The client encodes parameters; the address never carries the text."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+    text = "Fahrenheit 451 & more #1 éè 日本"
+
+    await provider(http).search("book", text)
+
+    assert http.requests[0].url == SEARCH_URL
+    assert http.requests[0].params["q"] == text
+
+
+async def test_it_asks_for_a_bounded_reply_and_never_as_an_administrator_address() -> (
+    None
+):
+    """The response cap is set and the address is never marked admin configured."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    await provider(http).search("book", "dune")
+
+    assert http.requests[0].max_bytes == 1_048_576
+    assert http.requests[0].admin_configured is False
+
+
+# --- fetch ------------------------------------------------------------------------
+
+
+async def test_fetch_makes_two_requests_and_maps_the_full_record() -> None:
+    """The edition record and the work's names and subjects make one record."""
+    http = fox_world()
+
+    record = await provider(http).fetch("book", FOX)
+
+    assert [r.url for r in http.requests] == [edition_url(FOX), SEARCH_URL]
+    assert http.requests[1].params["q"] == f"edition_key:{FOX}"
+    assert (record.external_id, record.kind) == (FOX, "book")
+    fields = record.fields
+    assert fields["title"] == "Fantastic Mr. Fox"
+    assert fields["subtitle"] is None
+    assert fields["authors"] == ["Roald Dahl"]
+    assert fields["publishers"] == ["Puffin"]
+    assert fields["publish_date"] == "October 1, 1988"
+    assert fields["publish_year"] == 1988
+    assert fields["page_count"] == 96
+    assert fields["isbn_13"] == "9780140328721"
+    assert fields["isbn_10"] == "0140328726"
+    assert fields["subjects"][:2] == ["Animals", "Hunger"]
+    assert len(fields["subjects"]) <= 20
+    assert fields["cover_url"] == "https://covers.openlibrary.org/b/id/15152634-L.jpg"
+    assert fields["url"] == f"https://openlibrary.org/books/{FOX}"
+
+
+async def test_fetch_of_a_sparse_edition_has_empty_fields() -> None:
+    """No authors and no cover is normal; the fields are empty, not missing."""
+    http = InMemoryOutboundHttp()
+    sparse = "OL43684247M"
+    http.reply(
+        edition_url(sparse), served(edition_url(sparse), fixture("edition_sparse.json"))
+    )
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("work_sparse.json")))
+
+    fields = (await provider(http).fetch("book", sparse)).fields
+
+    assert fields["authors"] == []
+    assert fields["cover_url"] is None
+    assert fields["page_count"] == 108
+    assert fields["publish_year"] == 1985
+    assert fields["subjects"]
+
+
+async def test_a_cover_id_of_minus_one_is_no_cover() -> None:
+    """Open Library lists -1 for a deleted cover; it never becomes a URL."""
+    http = fox_world()
+    edition = json.loads(fixture("edition_full.json"))
+    edition["covers"] = [-1]
+    http.reply(edition_url(FOX), served(edition_url(FOX), edition))
+
+    assert (await provider(http).fetch("book", FOX)).fields["cover_url"] is None
+
+
+async def test_fetch_with_no_work_found_still_returns_the_edition() -> None:
+    """A missing work only means no authors or subjects, not an error."""
+    http = fox_world()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    fields = (await provider(http).fetch("book", FOX)).fields
+
+    assert (fields["title"], fields["authors"], fields["subjects"]) == (
+        "Fantastic Mr. Fox",
+        [],
+        [],
+    )
+
+
+async def test_a_merged_edition_is_followed_once() -> None:
+    """A redirect record leads to the edition it was merged into."""
+    http = fox_world()
+    http.reply(
+        "https://openlibrary.org/books/OL1M.json",
+        served(
+            "https://openlibrary.org/books/OL1M.json", fixture("edition_redirect.json")
+        ),
+    )
+
+    record = await provider(http).fetch("book", "OL1M")
+
+    assert record.external_id == FOX
+    assert record.fields["title"] == "Fantastic Mr. Fox"
+    assert [r.url for r in http.requests][:2] == [
+        "https://openlibrary.org/books/OL1M.json",
+        edition_url(FOX),
+    ]
+
+
+async def test_a_redirect_to_something_that_is_not_an_edition_is_refused() -> None:
+    """The location is checked before it is followed."""
+    http = InMemoryOutboundHttp()
+    url = "https://openlibrary.org/books/OL1M.json"
+    body = {"type": {"key": "/type/redirect"}, "location": "/authors/OL1A"}
+    http.reply(url, served(url, body))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).fetch("book", "OL1M")
+    assert len(http.requests) == 1
+
+
+async def test_a_redirect_loop_is_cut_after_one_hop() -> None:
+    """A second redirect is not followed."""
+    http = InMemoryOutboundHttp()
+    first = "https://openlibrary.org/books/OL1M.json"
+    http.reply(first, served(first, fixture("edition_redirect.json")))
+    http.reply(
+        edition_url(FOX), served(edition_url(FOX), fixture("edition_redirect.json"))
+    )
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).fetch("book", "OL1M")
+    assert len(http.requests) == 2
+
+
+async def test_a_deleted_edition_is_not_found() -> None:
+    """Open Library keeps a deleted record's key; it holds no book."""
+    http = InMemoryOutboundHttp()
+    url = "https://openlibrary.org/books/OL2M.json"
+    http.reply(url, served(url, fixture("edition_deleted.json")))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch("book", "OL2M")
+
+
+async def test_fetch_of_an_unknown_edition_is_not_found() -> None:
+    """A 404 on the edition is not found, and the second request is never made."""
+    http = InMemoryOutboundHttp()
+    url = edition_url("OL9M")
+    http.reply(url, served(url, b"{}", status=404))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch("book", "OL9M")
+    assert len(http.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "bad_id", ["../etc/passwd", "OL1W", "", "ol1m", "OL1M/extra", "9780140328721"]
+)
+async def test_fetch_rejects_an_id_that_is_not_an_edition_id_without_a_request(
+    bad_id: str,
+) -> None:
+    """Only an edition id is put in a path, so nothing else can reach the address."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch("book", bad_id)
+    assert http.requests == []
+
+
+async def test_a_kind_it_does_not_search_is_refused() -> None:
+    """Open Library searches books; asking for movies is a validation error."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(UnknownRecordKindError):
+        await provider(http).search("movie", "x")
+    with pytest.raises(UnknownRecordKindError):
+        await provider(http).fetch("movie", FOX)
+    assert http.requests == []
+
+
+# --- failures ---------------------------------------------------------------------
+
+SECRET = "secret-query-text"
+REFUSALS = {
+    "timeout": OutboundFailure.TIMEOUT,
+    "network": OutboundFailure.NETWORK,
+    "too_large": OutboundFailure.TOO_LARGE,
+    "blocked": OutboundFailure.BLOCKED_ADDRESS,
+}
+KINDS = [
+    *REFUSALS,
+    "rate_limited",
+    "server_error",
+    "forbidden",
+    "html_page",
+    "json_list",
+    "other_host",
+]
+
+
+def failing(kind: str, url: str) -> OutboundHttpError | OutboundResponse:
+    """What Open Library (or the network) does for each way a request can go wrong."""
+    if kind in REFUSALS:
+        return OutboundHttpError(REFUSALS[kind])
+    return {
+        "rate_limited": served(url, {}, status=429),
+        "server_error": served(url, {}, status=503),
+        "forbidden": served(url, {}, status=403),
+        "html_page": served(url, b"<html>oops</html>"),
+        "json_list": served(url, b"[]"),
+        "other_host": served(
+            "https://evil.example/search.json", fixture("work_full.json")
+        ),
+    }[kind]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_search_failures_are_one_friendly_error_that_hides_the_query(
+    kind: str,
+) -> None:
+    """Slow, down, rate limited or unreadable: one calm error, never the query."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, failing(kind, SEARCH_URL))
+
+    with pytest.raises(ProviderUnavailableError) as raised:
+        await provider(http).search("book", SECRET)
+
+    assert SECRET not in str(raised.value)
+    assert "Open Library" in str(raised.value)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_a_failing_edition_request_is_one_friendly_error(kind: str) -> None:
+    """The first request of a fetch fails: no record, and the second is not made."""
+    http = fox_world()
+    http.reply(edition_url(FOX), failing(kind, edition_url(FOX)))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).fetch("book", FOX)
+    assert len(http.requests) == 1
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_a_failing_second_request_returns_no_half_filled_record(
+    kind: str,
+) -> None:
+    """If the work lookup fails the whole fetch fails, not a record without authors."""
+    http = fox_world()
+    http.reply(SEARCH_URL, failing(kind, SEARCH_URL))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).fetch("book", FOX)
+    assert len(http.requests) == 2
