@@ -39,3 +39,12 @@ def test_both_changed_is_a_conflict() -> None:
 def test_a_value_with_nothing_applied_before_that_differs_is_a_conflict() -> None:
     """With no baseline, the item's own value is not overwritten by default."""
     assert compare("My Dune", None, "Dune") is FieldStatus.CONFLICT
+
+
+@pytest.mark.parametrize("held", [0, 400, False, 4.5])
+def test_a_number_or_flag_is_a_value_even_when_it_is_zero_or_false(
+    held: object,
+) -> None:
+    """Only nothing, blank text and empty collections count as empty."""
+    assert compare(held, None, 412) is FieldStatus.CONFLICT
+    assert compare(held, value_hash(held), 412) is FieldStatus.SOURCE_CHANGED
