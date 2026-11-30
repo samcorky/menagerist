@@ -1,0 +1,86 @@
+<script lang="ts">
+	import type { ReviewRowResponse } from '$lib/api/client';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
+	import { rowStatusWords, sourceFieldName, valueText } from '$lib/review';
+
+	// One field of the record: whether to use it, what the item holds, what would be written and
+	// where it goes. Wide screens lay it out as a row of a table, narrow ones as a card.
+	let {
+		row,
+		fields,
+		ticked,
+		readonly = false,
+		ontick,
+		ontarget
+	}: {
+		row: ReviewRowResponse;
+		/** The name of each item field a value can go to, by key. */
+		fields: Record<string, string>;
+		ticked: boolean;
+		/** Nothing can be changed: the source's terms allow no apply. */
+		readonly?: boolean;
+		ontick: (on: boolean) => void;
+		ontarget: (target: string) => void;
+	} = $props();
+
+	const id = $props.id();
+	const name = $derived(sourceFieldName(row.source_field));
+	const placed = $derived(row.target !== null);
+	const now = $derived(valueText(row.current));
+	// With nowhere to go the source's own value is shown, so the person can see what is left out.
+	const incoming = $derived(placed ? valueText(row.converted) : valueText(row.value));
+</script>
+
+<li
+	class="grid gap-x-3 gap-y-2 px-3 py-3 md:grid-cols-[1.5rem_8rem_1fr_1fr_12rem] md:items-start"
+	data-testid="review-row"
+>
+	<div class="flex items-center gap-2 md:contents">
+		<Checkbox
+			id="{id}-use"
+			checked={ticked}
+			disabled={!placed || readonly}
+			aria-label="Use {name}"
+			onCheckedChange={(on) => ontick(on === true)}
+			class="md:mt-0.5"
+		/>
+		<div class="min-w-0">
+			<p class="truncate text-sm font-medium">{name}</p>
+			<p class="text-xs text-muted-foreground">{rowStatusWords(row)}</p>
+		</div>
+	</div>
+	<div class="min-w-0 text-sm">
+		<p class="text-xs text-muted-foreground md:hidden">Now</p>
+		{#if now}
+			<p class="break-words">{now}</p>
+		{:else}
+			<p class="text-muted-foreground">Empty</p>
+		{/if}
+	</div>
+	<div class="min-w-0 text-sm">
+		<p class="text-xs text-muted-foreground md:hidden">From the source</p>
+		<p class="break-words {placed ? '' : 'text-muted-foreground'}">{incoming}</p>
+	</div>
+	<div class="min-w-0">
+		{#if row.options.length > 0}
+			<label class="sr-only" for="{id}-target">Where {name} goes</label>
+			<NativeSelect.Root
+				id="{id}-target"
+				class="w-full"
+				disabled={readonly}
+				value={row.target ?? ''}
+				onchange={(e) => e.currentTarget.value && ontarget(e.currentTarget.value)}
+			>
+				{#if !placed}
+					<NativeSelect.Option value="">Choose a field…</NativeSelect.Option>
+				{/if}
+				{#each row.options as option (option)}
+					<NativeSelect.Option value={option}>{fields[option] ?? option}</NativeSelect.Option>
+				{/each}
+			</NativeSelect.Root>
+		{:else}
+			<p class="text-sm text-muted-foreground">No field fits</p>
+		{/if}
+	</div>
+</li>

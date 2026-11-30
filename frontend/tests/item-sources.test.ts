@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemSourceResponse } from '$lib/api/client';
 import {
+	actionsFor,
 	candidateLine,
+	enrichLabel,
 	linkedTo,
 	searchStart,
 	withLink,
@@ -79,5 +81,21 @@ describe('candidateLine', () => {
 		expect(candidateLine({ external_id: '1', title: 'The Matrix', subtitle: null })).toBe(
 			'The Matrix'
 		);
+	});
+});
+
+describe('actionsFor', () => {
+	it('offers Link and Enrich for an item that is not matched', () => {
+		expect(actionsFor(source())).toEqual(['link', 'enrich']);
+	});
+
+	it('offers Enrich and Unlink for one that is matched', () => {
+		expect(actionsFor(source({ link }))).toEqual(['enrich', 'unlink']);
+	});
+});
+
+describe('enrichLabel', () => {
+	it('names the action by the source, which is also its accessible name', () => {
+		expect(enrichLabel(source())).toBe('Enrich from Film database');
 	});
 });
