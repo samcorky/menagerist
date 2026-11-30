@@ -48,6 +48,10 @@ from app.entrypoints.api.shared.bridges.collection_members import (
     CollectionsMembers,
     get_collection_members,
 )
+from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
+    GraphItemFields,
+    get_enrichment_item_fields,
+)
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     GraphItemTypes,
     get_enrichment_item_types,
@@ -517,6 +521,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
+    "ReviewRequest": lambda s: {"json": {"provider": "films", "external_id": "m1"}},
     "NodeSearchRequest": lambda s: {
         "json": {
             "query": {
@@ -706,6 +711,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
         for route in (
             ("POST", "/api/v1/enrichment/items/{node_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/review"),
         )
     },
 }
@@ -877,6 +883,7 @@ class World:
         o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)
         o[get_enrichment_repos] = lambda: enrichment
         o[get_enrichment_item_types] = lambda: GraphItemTypes(graph)
+        o[get_enrichment_item_fields] = lambda: GraphItemFields(graph)
         o[get_graph_uow] = lambda: create_in_memory_graph_uow(graph)
         o[get_graph_repos] = lambda: graph
         o[get_collections_uow] = lambda: create_in_memory_collections_uow(collections)

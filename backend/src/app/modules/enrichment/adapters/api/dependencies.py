@@ -6,6 +6,10 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
+    GraphItemFields,
+    get_enrichment_item_fields,
+)
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     GraphItemTypes,
     get_enrichment_item_types,
@@ -29,6 +33,7 @@ from app.modules.enrichment.application.list_enrichment_providers import (
 )
 from app.modules.enrichment.application.list_item_sources import ListItemSources
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.unlink_item import UnlinkItem
@@ -147,3 +152,14 @@ def get_unlink_item_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
 ) -> UnlinkItem:
     return UnlinkItem(uow, guard, item_types)
+
+
+def get_review_item_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+) -> ReviewItem:
+    return ReviewItem(repos, guard, registry, settings, item_types, item_fields)

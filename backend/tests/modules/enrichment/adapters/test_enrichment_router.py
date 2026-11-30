@@ -1,9 +1,13 @@
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
+from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
+    get_enrichment_item_fields,
+)
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     get_enrichment_item_types,
 )
@@ -23,6 +27,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -30,6 +37,8 @@ from app.modules.enrichment.adapters.platform.in_memory_provider_settings import
     InMemoryProviderSettings,
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.actor import Actor
@@ -133,8 +142,25 @@ def _sources_client(
     item_types = InMemoryItemTypes()
     item_types.add_type(ALICE.id, FILM)
     item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+    item_fields = InMemoryItemFields()
+    item_fields.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="Dune",
+            description=None,
+            tags=[],
+            attributes={},
+            version=datetime(2026, 11, 30, 12, 0, tzinfo=UTC),
+            fields={
+                "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+                "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
+            },
+        ),
+    )
     client = _client(enabled, films, books)
     app = cast("FastAPI", client.app)
+    app.dependency_overrides[get_enrichment_item_fields] = lambda: item_fields
     app.dependency_overrides[get_enrichment_uow] = lambda: (
         create_in_memory_enrichment_uow(repos)
     )
@@ -351,3 +377,86 @@ def test_another_persons_item_is_not_found_for_search_link_and_unlink(
         client.put(f"{base}/links/films", json={"external_id": "m1"}).status_code == 404
     )
     assert client.delete(f"{base}/links/films").status_code == 404
+
+
+def test_a_review_shows_each_field_against_the_item_and_changes_nothing(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The screen's data: what would be written, how it stands, what is ticked."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1"},
+    )
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["external_id"], body["kind"], body["linked"]) == ("m1", "movie", False)
+    assert body["can_apply"] is True
+    assert body["version"].startswith("2026-11-30T12:00:00")
+    assert body["fields"] == {"name": "Name", "year": "Year"}
+    assert body["rows"] == [
+        {
+            "source_field": "year",
+            "value": 1999,
+            "target": "year",
+            "converted": "1999",
+            "current": None,
+            "status": "new",
+            "ticked": True,
+            "options": ["name", "year"],
+        }
+    ]
+    assert offered[0]["link"] is None
+
+
+def test_a_review_of_an_unlinked_item_needs_a_record_to_look_at(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """With no match and no chosen record there is nothing to show."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review", json={"provider": "films"}
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+def test_a_review_of_a_source_that_is_off_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The switch stops the lookup."""
+    client = _sources_client([], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1"},
+    )
+
+    assert response.status_code == 409
+    assert films.calls == 0
+
+
+def test_another_persons_item_cannot_be_reviewed(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 and reveals nothing."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1"},
+    )
+
+    assert response.status_code == 404
