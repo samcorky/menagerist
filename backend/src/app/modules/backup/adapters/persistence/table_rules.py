@@ -30,6 +30,7 @@ TABLE_RULES = {
             "example_installations",
             "source_links",
             "enrichment_links",
+            "enrichment_type_sources",
             "setting_values",
         ),
         TableRule.KEEP,

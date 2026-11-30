@@ -39,3 +39,24 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
     external_id: Mapped[str]
     fields: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
+    """ORM row for a source an item type is enriched from."""
+
+    __tablename__ = "enrichment_type_sources"
+    __table_args__ = (
+        # One source per provider on a type.
+        Index(
+            "uq_enrichment_type_sources_owner_type_provider",
+            "owner_id",
+            "type_id",
+            "provider",
+            unique=True,
+        ),
+    )
+
+    type_id: Mapped[uuid.UUID]
+    provider: Mapped[str]
+    kind: Mapped[str]
+    mapping: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)

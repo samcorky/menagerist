@@ -3,6 +3,9 @@ from typing import TYPE_CHECKING
 from app.modules.enrichment.adapters.persistence.enrichment_link_repository import (
     SqlAlchemyEnrichmentLinkRepository,
 )
+from app.modules.enrichment.adapters.persistence.type_source_repository import (
+    SqlAlchemyTypeSourceRepository,
+)
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.platform.unit_of_work import SqlAlchemySessionUnitOfWork
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
@@ -15,7 +18,10 @@ if TYPE_CHECKING:
 
 def build_enrichment_repos(session: AsyncSession) -> EnrichmentRepos:
     """Build an `EnrichmentRepos` bundle of SQLAlchemy repositories over `session`."""
-    return EnrichmentRepos(links=SqlAlchemyEnrichmentLinkRepository(session))
+    return EnrichmentRepos(
+        links=SqlAlchemyEnrichmentLinkRepository(session),
+        type_sources=SqlAlchemyTypeSourceRepository(session),
+    )
 
 
 def create_enrichment_uow(

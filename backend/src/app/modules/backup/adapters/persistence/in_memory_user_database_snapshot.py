@@ -70,6 +70,12 @@ class InMemoryUserDatabaseSnapshot:
             for row in selected["enrichment_links"]
             if str(row.get("item_id")) in nodes
         ]
+        types = {str(row["id"]) for row in selected["node_types"]}
+        selected["enrichment_type_sources"] = [
+            row
+            for row in selected["enrichment_type_sources"]
+            if str(row.get("type_id")) in types
+        ]
         selected["node_favourites"] = [
             row
             for row in self.tables.get("node_favourites", [])

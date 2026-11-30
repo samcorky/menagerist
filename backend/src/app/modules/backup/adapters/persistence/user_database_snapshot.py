@@ -66,6 +66,7 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             "example_installations",
             "source_links",
             "enrichment_links",
+            "enrichment_type_sources",
         ):
             predicates[name] = tables[name].c.owner_id == owner_id
         # Soft-deleted content is left out.
@@ -103,6 +104,13 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
         predicates["enrichment_links"] = and_(
             predicates["enrichment_links"],
             tables["enrichment_links"].c.item_id.in_(nodes),
+        )
+        # A source of a type the export leaves out (soft-deleted) would dangle.
+        predicates["enrichment_type_sources"] = and_(
+            predicates["enrichment_type_sources"],
+            tables["enrichment_type_sources"].c.type_id.in_(
+                select(tables["node_types"].c.id).where(predicates["node_types"])
+            ),
         )
         # Only the exporting person's own favourites; other people's stay with them.
         predicates["node_favourites"] = and_(
