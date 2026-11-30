@@ -1,0 +1,60 @@
+"""What an outside source offers: the kinds of record it searches, and what it returns.
+
+A provider (TMDB, Open Library, MusicBrainz) searches one or more kinds of record
+(TMDB offers movies, TV shows and people), so a Movie type picks `movie` and an Actor
+type picks `person`. These are plain values: no HTTP, no settings.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+
+@dataclass(frozen=True, kw_only=True)
+class RecordKind:
+    """A kind of record a provider can search, such as `movie` or `person`."""
+
+    key: str
+    label: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProviderInfo:
+    """What a provider is called and what it can search."""
+
+    key: str
+    label: str
+    kinds: tuple[RecordKind, ...]
+    needs_api_key: bool = False
+
+    def kind(self, key: str) -> RecordKind | None:
+        """Return the kind with `key`, or None when the provider does not search it."""
+        return next((kind for kind in self.kinds if kind.key == key), None)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Candidate:
+    """One search result: enough for a person to tell which record is the right one."""
+
+    external_id: str
+    title: str
+    subtitle: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class EnrichedRecord:
+    """A fetched record: the provider's own field names and their values."""
+
+    external_id: str
+    kind: str
+    fields: Mapping[str, Any]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Provenance:
+    """Where a value came from: the provider, its id for the record, and when."""
+
+    provider: str
+    external_id: str
+    fetched_at: datetime

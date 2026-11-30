@@ -1,0 +1,30 @@
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.domain.provider import (
+        Candidate,
+        EnrichedRecord,
+        ProviderInfo,
+    )
+
+
+class EnrichmentProvider(Protocol):
+    """An outside source that can find records and return their fields.
+
+    A real provider takes an `OutboundHttp` and never builds its own HTTP client, so
+    internal addresses are refused and timeouts and size caps apply. It reports a
+    failure with an `OutboundHttpError` mapped onto the application's own errors.
+    """
+
+    @property
+    def info(self) -> ProviderInfo:
+        """Return what the provider is called and what it can search."""
+        ...
+
+    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+        """Return up to `limit` records of `kind` matching `text`, best first."""
+        ...
+
+    async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
+        """Return the record with `external_id`, with the provider's own field names."""
+        ...

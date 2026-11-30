@@ -42,6 +42,7 @@ CONTENT_VALUES = frozenset(
         "examples:pack:install",
         "catalogue:entry:read",
         "catalogue:entry:install",
+        "enrichment:provider:read",
         "backup:own_data:export",
         "backup:own_data:import",
         "transfer:bundle:read",
@@ -58,7 +59,7 @@ def test_the_default_member_grant_is_the_content_set() -> None:
     assert frozenset(CONTENT_PERMISSIONS) == CONTENT_VALUES
     assert not CONTENT_PERMISSIONS & ADMIN_ONLY_ACTIONS
     assert ALL_PERMISSIONS - MEMBER_PERMISSIONS == ADMIN_ONLY_ACTIONS
-    assert len(ALL_PERMISSIONS) == 42
+    assert len(ALL_PERMISSIONS) == 43
 
 
 def test_the_admin_only_set_matches_the_catalogue() -> None:

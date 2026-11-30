@@ -4,6 +4,7 @@ import type {
 	BackupPermission,
 	CataloguePermission,
 	CollectionPermission,
+	EnrichmentPermission,
 	ExamplePermission,
 	GraphPermission,
 	IdentityPermission,
@@ -20,6 +21,7 @@ export type Permission =
 	| BackupPermission
 	| CataloguePermission
 	| CollectionPermission
+	| EnrichmentPermission
 	| ExamplePermission
 	| GraphPermission
 	| IdentityPermission

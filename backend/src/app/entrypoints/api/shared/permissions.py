@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from app.modules.backup.application.permissions import BackupPermission
 from app.modules.catalogue.application.permissions import CataloguePermission
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.examples.application.permissions import ExamplePermission
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.identity.application.permissions import IdentityPermission
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 Permission = (
     BackupPermission
     | CataloguePermission
+    | EnrichmentPermission
     | CollectionPermission
     | ExamplePermission
     | GraphPermission
@@ -39,6 +41,7 @@ ALL_PERMISSIONS: frozenset[Permission] = frozenset(
         BackupPermission,
         CataloguePermission,
         CollectionPermission,
+        EnrichmentPermission,
         ExamplePermission,
         GraphPermission,
         IdentityPermission,

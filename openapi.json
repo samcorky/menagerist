@@ -22654,6 +22654,156 @@
         "x-required-permission": "catalogue:entry:install"
       }
     },
+    "/api/v1/enrichment/providers": {
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "List Enrichment Providers",
+        "description": "List the outside sources an administrator has turned on.\n\nEvery source is off until an administrator turns it on, so this is empty on a new\ninstall. A source's key is never returned; `needs_api_key` only says one was needed.\n\n**Requires permission:** `enrichment:provider:read`",
+        "operationId": "list_enrichment_providers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnrichmentProviderResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Enrichment Providers",
+                  "description": "Each entry is a `EnrichmentProviderResponse`."
+                },
+                "example": [
+                  {
+                    "key": "tmdb",
+                    "label": "The Movie Database",
+                    "needs_api_key": true,
+                    "kinds": [
+                      {
+                        "key": "movie",
+                        "label": "Movies"
+                      },
+                      {
+                        "key": "person",
+                        "label": "People"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-permission": "enrichment:provider:read"
+      }
+    },
     "/api/v1/bundles/import/plan": {
       "post": {
         "tags": [
@@ -38946,6 +39096,67 @@
         "title": "EdgeTypeSort",
         "description": "What a list of connection types can be sorted by: fields of the response."
       },
+      "EnrichmentPermission": {
+        "type": "string",
+        "enum": [
+          "enrichment:provider:read"
+        ],
+        "title": "EnrichmentPermission",
+        "description": "Permissions for enrichment from outside sources."
+      },
+      "EnrichmentProviderResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Stable key of the source, used to choose it."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the source is called."
+          },
+          "needs_api_key": {
+            "type": "boolean",
+            "title": "Needs Api Key",
+            "description": "Whether the administrator had to supply a key for it."
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RecordKindResponse"
+            },
+            "type": "array",
+            "title": "Kinds",
+            "description": "The kinds of record it can search."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "needs_api_key",
+          "kinds"
+        ],
+        "title": "EnrichmentProviderResponse",
+        "description": "An outside source an administrator has turned on.",
+        "examples": [
+          {
+            "key": "tmdb",
+            "kinds": [
+              {
+                "key": "movie",
+                "label": "Movies"
+              },
+              {
+                "key": "person",
+                "label": "People"
+              }
+            ],
+            "label": "The Movie Database",
+            "needs_api_key": true
+          }
+        ]
+      },
       "EntrySection": {
         "type": "string",
         "enum": [
@@ -39251,6 +39462,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/CataloguePermission"
+                },
+                {
+                  "$ref": "#/components/schemas/EnrichmentPermission"
                 },
                 {
                   "$ref": "#/components/schemas/CollectionPermission"
@@ -42837,6 +43051,9 @@
                   "$ref": "#/components/schemas/CataloguePermission"
                 },
                 {
+                  "$ref": "#/components/schemas/EnrichmentPermission"
+                },
+                {
                   "$ref": "#/components/schemas/CollectionPermission"
                 },
                 {
@@ -43636,6 +43853,33 @@
         "examples": [
           {
             "status": "pass"
+          }
+        ]
+      },
+      "RecordKindResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Stable key of the kind, such as `movie`."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What to call the kind."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "RecordKindResponse",
+        "description": "A kind of record a source can search.",
+        "examples": [
+          {
+            "key": "movie",
+            "label": "Movies"
           }
         ]
       },
@@ -46307,6 +46551,10 @@
     {
       "name": "Catalogue",
       "description": "Endpoints for adding ready-made saved fields and types."
+    },
+    {
+      "name": "Enrichment",
+      "description": "Endpoints for the outside sources that can fill in an item."
     },
     {
       "name": "Bundles",
