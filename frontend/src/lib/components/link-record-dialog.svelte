@@ -30,7 +30,7 @@
 		itemName: string;
 		source: ItemSourceResponse;
 		onOpenChange: (open: boolean) => void;
-		onLinked: (link: ItemSourceLinkResponse) => void;
+		onLinked: (provider: string, link: ItemSourceLinkResponse) => void;
 	} = $props();
 
 	let text = $state('');
@@ -87,7 +87,7 @@
 			return;
 		}
 		onOpenChange(false);
-		onLinked(result.data);
+		onLinked(source.provider, result.data);
 		toast.success(`Linked to ${candidate.title}`);
 	}
 

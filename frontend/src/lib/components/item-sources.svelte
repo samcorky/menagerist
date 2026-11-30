@@ -28,7 +28,9 @@
 	} = $props();
 
 	let sources = $state<ItemSourceResponse[]>([]);
-	let linking = $state<ItemSourceResponse | null>(null);
+	// The dialog keeps its source after it closes, so it is never asked to draw one that is gone.
+	let dialogSource = $state<ItemSourceResponse | null>(null);
+	let dialogOpen = $state(false);
 	let unlinking = $state<string | null>(null);
 
 	// Only the latest read may land, so changing the type quickly cannot show an old type's sources.
@@ -94,7 +96,10 @@
 							<IconButton
 								labelOnTouch={false}
 								label={words.action}
-								onclick={() => (linking = source)}
+								onclick={() => {
+									dialogSource = source;
+									dialogOpen = true;
+								}}
 							>
 								<LinkIcon />
 							</IconButton>
@@ -106,16 +111,13 @@
 	</Card.Root>
 {/if}
 
-{#if linking}
-	{@const current = linking}
+{#if dialogSource}
 	<LinkRecordDialog
-		open
+		open={dialogOpen}
 		itemId={nodeId}
 		itemName={nodeName}
-		source={current}
-		onOpenChange={(open) => {
-			if (!open) linking = null;
-		}}
-		onLinked={(link) => handleLinked(current.provider, link)}
+		source={dialogSource}
+		onOpenChange={(open) => (dialogOpen = open)}
+		onLinked={handleLinked}
 	/>
 {/if}
