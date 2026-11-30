@@ -3,7 +3,6 @@
 import codecs
 import csv
 import io
-import re
 import unicodedata
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NamedTuple
@@ -16,6 +15,7 @@ from app.modules.transfer.domain.tabular import (
     CsvEncoding,
     FieldSpec,
 )
+from app.shared_kernel.field_names import name_index, plain
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -135,11 +135,6 @@ def _table(reader: Iterator[list[str]]) -> CsvTable:
     return CsvTable(headers=headers, rows=tuple(rows), numbers=tuple(numbers))
 
 
-def _plain(text: str) -> str:
-    """Lowercase `text` without spaces, hyphens and underscores."""
-    return re.sub(r"[\s_-]+", "", text).casefold()
-
-
 def suggest_mapping(
     headers: Sequence[str], fields: Sequence[FieldSpec]
 ) -> list[ColumnMapping]:
@@ -147,18 +142,11 @@ def suggest_mapping(
 
     A target is suggested for one column only; the first match wins.
     """
-    by_name: dict[str, str] = {}
-    for field in fields:
-        by_name.setdefault(_plain(field.key), field.key)
-    for field in fields:
-        by_name.setdefault(_plain(field.title), field.key)
-    for target, names in _ALIASES.items():
-        for name in names:
-            by_name.setdefault(name, target)
+    by_name = name_index([(field.key, field.title) for field in fields], _ALIASES)
     used: set[str] = set()
     suggested: list[ColumnMapping] = []
     for header in headers:
-        found = by_name.get(_plain(header))
+        found = by_name.get(plain(header))
         if found is not None and found not in used:
             used.add(found)
             suggested.append(ColumnMapping(column=header, target=found))
