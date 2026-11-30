@@ -1,0 +1,104 @@
+<script lang="ts">
+	import { X } from '@lucide/svelte';
+	import type { EnrichmentProviderResponse } from '$lib/api/client';
+	import IconButton from '$lib/components/icon-button.svelte';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
+	import {
+		addSource,
+		availableProviders,
+		kindChoices,
+		removeSource,
+		setKind,
+		showSection,
+		type SourceRow
+	} from '$lib/enrich-from';
+
+	// The "Enrich from" part of the item type editor: which outside sources fill in this type's
+	// items, and the kind of record each searches (a Movie type picks "Movies", an Actor type
+	// "People"). Only sources an administrator has turned on can be added; one already chosen that
+	// has since been turned off stays listed, so the choice is not lost.
+	let {
+		rows = $bindable([] as SourceRow[]),
+		providers,
+		names,
+		inheritsFrom = null
+	}: {
+		/** What is chosen for the type. */
+		rows?: SourceRow[];
+		/** The sources an administrator has turned on. */
+		providers: EnrichmentProviderResponse[];
+		/** What each chosen source is called, for those that are off and so not in `providers`. */
+		names: Record<string, string>;
+		/** The parent type's name, when this type is a subtype that has chosen no source. */
+		inheritsFrom?: string | null;
+	} = $props();
+
+	const id = $props.id();
+	const offered = $derived(availableProviders(providers, rows));
+	const providerOf = (key: string) => providers.find((p) => p.key === key);
+	const nameOf = (key: string) => providerOf(key)?.label ?? names[key] ?? key;
+</script>
+
+{#if showSection(providers, rows)}
+	<div class="space-y-1.5" data-testid="enrich-from">
+		<Label for="{id}-add">Enrich from</Label>
+		{#if rows.length > 0}
+			<ul class="divide-y rounded-xl border">
+				{#each rows as row (row.provider)}
+					<li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+						<span class="min-w-0 flex-1 truncate font-medium">{nameOf(row.provider)}</span>
+						{#if row.enabled}
+							<NativeSelect.Root
+								id="{id}-kind-{row.provider}"
+								class="w-40"
+								aria-label="Kind of record to search at {nameOf(row.provider)}"
+								value={row.kind}
+								onchange={(e) => (rows = setKind(rows, row.provider, e.currentTarget.value))}
+							>
+								{#each kindChoices(providerOf(row.provider), row.kind) as kind (kind.key)}
+									<NativeSelect.Option value={kind.key}>{kind.label}</NativeSelect.Option>
+								{/each}
+							</NativeSelect.Root>
+						{:else}
+							<span class="text-xs text-muted-foreground">Turned off. Ask your administrator.</span>
+						{/if}
+						<IconButton
+							labelOnTouch={false}
+							label="Remove {nameOf(row.provider)}"
+							onclick={() => (rows = removeSource(rows, row.provider))}
+						>
+							<X />
+						</IconButton>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if offered.length > 0}
+			<NativeSelect.Root
+				id="{id}-add"
+				class="w-full sm:max-w-sm"
+				aria-describedby="{id}-hint"
+				value=""
+				onchange={(e) => {
+					const chosen = offered.find((p) => p.key === e.currentTarget.value);
+					if (chosen) rows = addSource(rows, chosen);
+					e.currentTarget.value = '';
+				}}
+			>
+				<NativeSelect.Option value="">Add a source…</NativeSelect.Option>
+				{#each offered as provider (provider.key)}
+					<NativeSelect.Option value={provider.key}>{provider.label}</NativeSelect.Option>
+				{/each}
+			</NativeSelect.Root>
+		{/if}
+		<p id="{id}-hint" class="text-xs text-muted-foreground">
+			{#if rows.length === 0 && inheritsFrom}
+				Uses {inheritsFrom}'s sources until you choose some here.
+			{:else}
+				Items of this type can be matched to a record from each source. A type can use more than
+				one.
+			{/if}
+		</p>
+	</div>
+{/if}
