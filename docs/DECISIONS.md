@@ -2246,4 +2246,4 @@ Enrichment needs a reply cache and a per-provider throttle, the Status page need
 - **Database clock.** Expiry is judged with `clock_timestamp()` so workers agree, and so a long transaction does not freeze it.
 - **Own transaction per call.** A cache write or a count never rolls back with the request that made it.
 - **Expired rows are swept as they are written** (on a `put`, and when a `hit` starts a window), with `sweep` for a scheduled job if one is ever wanted.
-- **Not done here.** Moving the request limiter onto it changes behaviour that works today, so it is its own change (#933); the enrichment cache and throttle are #361.
+- **The request limiter counts through it (#933).** Its limit now holds across workers instead of being multiplied by them. A refused request is counted too, but the window is fixed at its first request, so waiting out `Retry-After` still works. If the store cannot be reached the count falls back to this process (per worker), so a limit still applies and a failing store never switches the limiter off. The enrichment cache and throttle are #361.

@@ -1,81 +1,94 @@
 import uuid
-from typing import TYPE_CHECKING
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, NoReturn, cast
 
+import time_machine
 from fastapi import Depends, FastAPI
 from starlette.testclient import TestClient
 
 from app.entrypoints.api.shared.http.problem_response import register_exception_handlers
 from app.entrypoints.api.shared.http.rate_limit import (
     WINDOW_SECONDS,
-    FixedWindowCounter,
     RateLimitBucket,
+    RequestLimiter,
     limit_for,
     rate_limited,
 )
 from app.platform.config.rate_limit import RateLimitSettings
+from app.shared_kernel.short_lived_store import (
+    InMemoryShortLivedStore,
+    ShortLivedStoreError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     import pytest
 
-
-class Clock:
-    """A clock the test moves by hand."""
-
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        """Return the current time."""
-        return self.now
+    from app.shared_kernel.short_lived_store import ShortLivedStore
 
 
-def test_requests_up_to_the_limit_pass_and_the_next_waits_for_the_window() -> None:
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+
+
+def _limiter() -> RequestLimiter:
+    return RequestLimiter(InMemoryShortLivedStore())
+
+
+async def test_requests_up_to_the_limit_pass_and_the_next_waits_for_the_window() -> (
+    None
+):
     """The first `limit` pass; the next is told how long is left."""
-    clock = Clock()
-    counter = FixedWindowCounter(clock)
-    for _ in range(3):
-        assert counter.hit(RateLimitBucket.UPLOADS, "a", limit=3) is None
+    limiter = _limiter()
+    with time_machine.travel(NOW, tick=False) as clock:
+        for _ in range(3):
+            assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=3) is None
 
-    clock.now += 20
-    assert counter.hit(RateLimitBucket.UPLOADS, "a", limit=3) == WINDOW_SECONDS - 20
+        clock.shift(timedelta(seconds=20))
+        retry = await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=3)
 
-
-def test_a_refused_request_is_not_counted_and_a_new_window_starts_clean() -> None:
-    """Waiting out the Retry-After always works."""
-    clock = Clock()
-    counter = FixedWindowCounter(clock)
-    assert counter.hit(RateLimitBucket.SEARCH, "a", limit=1) is None
-    for _ in range(5):
-        assert counter.hit(RateLimitBucket.SEARCH, "a", limit=1) is not None
-
-    clock.now += WINDOW_SECONDS
-    assert counter.hit(RateLimitBucket.SEARCH, "a", limit=1) is None
+    assert retry == WINDOW_SECONDS - 20
 
 
-def test_buckets_and_callers_are_counted_separately() -> None:
+async def test_waiting_out_the_window_starts_a_new_one() -> None:
+    """Refused requests do not extend the window, so Retry-After always works."""
+    limiter = _limiter()
+    with time_machine.travel(NOW, tick=False) as clock:
+        assert await limiter.hit(RateLimitBucket.SEARCH, "a", limit=1) is None
+        for _ in range(5):
+            assert await limiter.hit(RateLimitBucket.SEARCH, "a", limit=1) is not None
+
+        clock.shift(timedelta(seconds=WINDOW_SECONDS))
+
+        assert await limiter.hit(RateLimitBucket.SEARCH, "a", limit=1) is None
+
+
+async def test_buckets_and_callers_are_counted_separately() -> None:
     """One caller's or group's use never spends another's."""
-    counter = FixedWindowCounter(Clock())
-    assert counter.hit(RateLimitBucket.UPLOADS, "a", limit=1) is None
-    assert counter.hit(RateLimitBucket.UPLOADS, "b", limit=1) is None
-    assert counter.hit(RateLimitBucket.IMPORTS, "a", limit=1) is None
-    assert counter.hit(RateLimitBucket.UPLOADS, "a", limit=1) is not None
+    limiter = _limiter()
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=1) is None
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "b", limit=1) is None
+    assert await limiter.hit(RateLimitBucket.IMPORTS, "a", limit=1) is None
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=1) is not None
 
 
-def test_stale_counters_are_swept_when_the_table_grows(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Callers who stopped calling do not stay in memory."""
-    monkeypatch.setattr("app.entrypoints.api.shared.http.rate_limit._MAX_ENTRIES", 2)
-    clock = Clock()
-    counter = FixedWindowCounter(clock)
-    for caller in ("a", "b"):
-        counter.hit(RateLimitBucket.UPLOADS, caller, limit=5)
-    clock.now += WINDOW_SECONDS
-    counter.hit(RateLimitBucket.UPLOADS, "c", limit=5)
+class _Down:
+    """A store that cannot be reached."""
 
-    assert list(counter._windows) == [(RateLimitBucket.UPLOADS, "c")]
+    async def hit(self, namespace: str, key: str, *, window: timedelta) -> NoReturn:
+        raise ShortLivedStoreError
+
+
+async def test_a_store_that_cannot_be_reached_still_limits_in_this_process() -> None:
+    """The limit degrades to a count in this process; it is never switched off."""
+    limiter = RequestLimiter(cast("ShortLivedStore", _Down()))
+
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=2) is None
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=2) is None
+    refused = await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=2)
+
+    assert refused is not None
+    assert 1 <= refused <= WINDOW_SECONDS
 
 
 def test_every_bucket_has_a_limit_setting() -> None:
