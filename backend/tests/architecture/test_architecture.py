@@ -73,6 +73,8 @@ def test_domain_layer_has_no_framework_dependencies() -> None:
         # `packaging` is a pure value library; the release check orders versions with it
         .matching("packaging*")
         .matching("re*")
+        # Pure text folding in the standard library: full-width digits in an ISBN.
+        .matching("unicodedata*")
     )
     assert_passes(rule)
 

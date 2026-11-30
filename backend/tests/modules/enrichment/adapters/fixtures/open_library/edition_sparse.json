@@ -1,0 +1,20 @@
+{
+  "key": "/books/OL43684247M",
+  "title": "The three voices of poetry",
+  "publishers": [
+    "Deutscher Grenzverein"
+  ],
+  "publish_date": "1985",
+  "number_of_pages": 108,
+  "isbn_13": [
+    "9780000000002"
+  ],
+  "type": {
+    "key": "/type/edition"
+  },
+  "works": [
+    {
+      "key": "/works/OL31967309W"
+    }
+  ]
+}

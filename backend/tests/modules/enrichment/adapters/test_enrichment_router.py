@@ -69,14 +69,25 @@ def test_it_lists_the_sources_that_are_on_with_what_they_search(
     ]
 
 
-def test_the_real_registry_has_no_sources_yet() -> None:
-    """Until a provider is added, the server lists none even if one is named."""
+def test_open_library_is_listed_only_when_turned_on() -> None:
+    """The real registry has Open Library; it shows once an administrator enables it."""
+    off = _real_client(InMemoryProviderSettings())
+    on = _real_client(InMemoryProviderSettings(["open_library"]))
+
+    assert off.get("/api/v1/enrichment/providers").json() == []
+    assert on.get("/api/v1/enrichment/providers").json() == [
+        {
+            "key": "open_library",
+            "label": "Open Library",
+            "needs_api_key": False,
+            "kinds": [{"key": "book", "label": "Books"}],
+        }
+    ]
+
+
+def _real_client(settings: InMemoryProviderSettings) -> TestClient:
+    """The app with its real provider registry and the given on/off switches."""
     app = create_app()
-    app.dependency_overrides[get_provider_settings] = lambda: InMemoryProviderSettings(
-        ["films"]
-    )
+    app.dependency_overrides[get_provider_settings] = lambda: settings
     app.dependency_overrides[get_current_actor] = lambda: ALICE
-
-    response = TestClient(app).get("/api/v1/enrichment/providers")
-
-    assert response.json() == []
+    return TestClient(app)

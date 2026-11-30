@@ -58,3 +58,18 @@ def test_a_providers_key_is_a_deployment_only_secret(
     assert "s3cret" not in repr(settings)
     keys = {spec.key for spec in discover([DemoSettings]) if spec.tunable}
     assert keys == {"enrichment_demo.enabled"}
+
+
+def test_open_library_is_off_until_an_administrator_turns_it_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Open Library needs no key, so its group is just the shared switch."""
+    from app.platform.config.enrichment_open_library import OpenLibrarySettings
+
+    assert OpenLibrarySettings().enabled is False
+    monkeypatch.setenv("MENAGERIST_ENRICHMENT_OPEN_LIBRARY_ENABLED", "true")
+    assert OpenLibrarySettings().enabled is True
+    descriptor = build_catalogue(
+        discover([OpenLibrarySettings]), {OpenLibrarySettings: OpenLibrarySettings()}
+    ).descriptor("enrichment_open_library.enabled")
+    assert descriptor.scope is SettingScope.INSTANCE

@@ -1,4 +1,13 @@
-from app.shared_kernel.errors import ConflictError, NotFoundError, ValidationError
+from app.shared_kernel.errors import (
+    ConflictError,
+    NotFoundError,
+    UnavailableError,
+    ValidationError,
+)
+
+
+class ProviderUnavailableError(UnavailableError):
+    """Raised when a source could not be reached or sent a reply that cannot be read."""
 
 
 class UnknownProviderError(NotFoundError):
