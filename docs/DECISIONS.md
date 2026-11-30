@@ -2228,3 +2228,12 @@ The first real provider on the port (#365, replacing #244): books, found by ISBN
 - **Network discipline.** The shared client is the only HTTP client; the address is never admin configured; the reply is capped at 1 MiB; the reply must come from `openlibrary.org` after redirects; a timeout, a 429, a 5xx, an unreadable body or another host is one calm `ProviderUnavailableError`, and the query text is never logged.
 - **Rate limits and bulk use.** Identified requests (a User-Agent with a contact address, `MENAGERIST_HTTP_CONTACT`) get three a second, others one. A search is one request and a fetch is two (three after a merged edition is followed). Bulk enrichment (#362) must not use this provider before the throttle and cache (#361) exist.
 - **No language is sent** (`lang`) until the port carries one; a second book source (UPC, regional coverage) is tracked on #896.
+
+## Outbound callers read replies through one checked get (2026-11-30)
+
+The four callers of `OutboundHttp` (GitHub releases, GHCR, the cat service and Open Library) each repeated the same steps: map a transport failure, check the reply came from the trusted host, classify the status and parse the JSON. `checked_get`, `json_object` and `json_array` (`shared_kernel/outbound_reply.py`) do them once, in that order, and raise one neutral `OutboundReplyError` carrying a `ReplyProblem`. Each caller maps the problem onto its own domain error, and the GitHub and GHCR callers share that mapping (`release_failures.py`).
+
+- **The host check is optional.** GHCR serves blobs by redirecting to another host, so it passes no host; the others pass the one host they trust. The host is checked before the status, so another host's error page is never read as a status.
+- **`also_return` keeps the special statuses in the caller.** GitHub's 403 with an exhausted rate limit, GHCR's 401 and 403 and Open Library's 404 on an edition come back as replies, not errors.
+- **Logging stays in the caller.** The helper never logs, so no address or query can leak from it.
+- **Behaviour did not change.** The callers' existing tests pass unedited.
