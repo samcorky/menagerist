@@ -285,6 +285,20 @@
 		loading = false;
 	}
 
+	/** Read the item again after a review filled it in or put it back, without the skeleton. */
+	async function refreshItem() {
+		const result = await getNode({ path: { node_id: nodeId } });
+		if (result.error || !result.data) return;
+		node = result.data;
+		name = node.name;
+		description = node.description ?? '';
+		tags = node.tags;
+		attributeRows = attributesToRows(
+			node.attributes,
+			mergeAttributeSchemas(schemaOfType(node.type), extraSchema)
+		);
+	}
+
 	/** What to keep if the session ends now: only an edit that changed something. */
 	function snapshot(): ItemEditDraft | null {
 		if (mode !== 'edit' || !node) return null;
@@ -1015,7 +1029,12 @@
 					<ItemContents nodeId={node.id} choices={reach.contents} refreshKey={reachKey} />
 				{/if}
 				{#if node}
-					<ItemSources nodeId={node.id} nodeName={node.name} typeSlug={node.type ?? null} />
+					<ItemSources
+						nodeId={node.id}
+						nodeName={node.name}
+						typeSlug={node.type ?? null}
+						onchanged={() => void refreshItem()}
+					/>
 				{/if}
 				<Card.Root>
 					<Card.Header>
