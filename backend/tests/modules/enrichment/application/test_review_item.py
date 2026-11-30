@@ -135,10 +135,18 @@ class _World:
         )
 
     async def review(
-        self, external_id: str | None = None, actor: Actor = ALICE
+        self,
+        external_id: str | None = None,
+        actor: Actor = ALICE,
+        mapping: dict[str, str] | None = None,
     ) -> ReviewResult:
         return await self.use_case.handle(
-            ReviewItemQuery(item_id=ITEM, provider="films", external_id=external_id),
+            ReviewItemQuery(
+                item_id=ITEM,
+                provider="films",
+                external_id=external_id,
+                mapping=mapping or {},
+            ),
             actor,
         )
 
@@ -316,3 +324,34 @@ async def test_the_guard_runs_first() -> None:
 
     with pytest.raises(ForbiddenError):
         await world.review("m1")
+
+
+async def test_targets_the_person_chose_decide_where_a_field_goes_for_this_review() -> (
+    None
+):
+    """A different target gives that target's converted value and status."""
+    world = _World(_provider())
+    await world.set_up({"plot": "description"})
+
+    review = await world.review("m1", mapping={"plot": "name", "year": "description"})
+
+    plot = _row(review.rows, "plot")
+    assert (plot.target, plot.converted) == ("name", "A hacker learns the truth.")
+    year = _row(review.rows, "year")
+    assert (year.target, year.converted, year.status) == (
+        "description",
+        "1999",
+        FieldStatus.NEW,
+    )
+
+
+async def test_choosing_targets_for_a_review_does_not_save_them() -> None:
+    """Only an apply remembers where fields go."""
+    world = _World(_provider())
+    await world.set_up({"plot": "description"})
+
+    await world.review("m1", mapping={"plot": "name"})
+
+    scope = InMemoryAccessGuard().scope_for(ALICE)
+    [source] = await world.repos.type_sources.list_for_type(FILM.id, scope=scope)
+    assert source.mapping == {"plot": "description"}

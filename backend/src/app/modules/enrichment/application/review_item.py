@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
@@ -34,6 +34,8 @@ class ReviewItemQuery:
     item_id: uuid.UUID
     provider: str
     external_id: str | None = None
+    # Where the person has chosen some fields to go, over what the type remembers.
+    mapping: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -96,7 +98,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         same_record = link is not None and link.external_id == record.external_id
         rows = build_rows(
             record.fields,
-            source.mapping,
+            {**source.mapping, **query.mapping},
             item,
             link.fields if link is not None and same_record else {},
         )
