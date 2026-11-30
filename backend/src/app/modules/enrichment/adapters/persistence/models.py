@@ -1,0 +1,41 @@
+"""The enrichment module tables."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, Index
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.platform.database import Base
+from app.platform.orm_mixins import IdentifiableMixin, OwnedMixin, TimestampedMixin
+
+
+class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
+    """ORM row for an item match to one record of one provider."""
+
+    __tablename__ = "enrichment_links"
+    __table_args__ = (
+        # One match per item and source; two items may share a record.
+        Index(
+            "uq_enrichment_links_owner_item_provider",
+            "owner_id",
+            "item_id",
+            "provider",
+            unique=True,
+        ),
+        # Finds every item matched to a record.
+        Index(
+            "ix_enrichment_links_owner_provider_external_id",
+            "owner_id",
+            "provider",
+            "external_id",
+        ),
+    )
+
+    item_id: Mapped[uuid.UUID]
+    provider: Mapped[str]
+    kind: Mapped[str]
+    external_id: Mapped[str]
+    fields: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

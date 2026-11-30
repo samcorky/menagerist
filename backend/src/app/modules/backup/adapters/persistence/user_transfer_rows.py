@@ -20,6 +20,7 @@ OWNED_TABLES = frozenset(
         "media_assets",
         "example_installations",
         "source_links",
+        "enrichment_links",
     }
 )
 # Content tables whose soft-deleted rows an export leaves out and an import skips.
@@ -39,9 +40,10 @@ USER_TABLES = (
     "media_attachments",
     "node_favourites",
     "source_links",
+    "enrichment_links",
 )
 # Tables an archive made before they existed may lack; importing it adds no rows.
-OPTIONAL_TABLES = frozenset({"source_links"})
+OPTIONAL_TABLES = frozenset({"source_links", "enrichment_links"})
 MAX_ROW_BYTES = 16 * 1024 * 1024
 
 
@@ -50,6 +52,7 @@ _PARENTS = {
     "collection_members": (("collection_id", "collections"), ("item_id", "nodes")),
     "media_attachments": (("target_id", "nodes"),),
     "node_favourites": (("node_id", "nodes"),),
+    "enrichment_links": (("item_id", "nodes"),),
 }
 
 

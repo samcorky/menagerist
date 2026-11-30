@@ -1,0 +1,71 @@
+from typing import TYPE_CHECKING
+
+from app.shared_kernel.errors import ConflictError
+
+if TYPE_CHECKING:
+    import uuid
+
+    from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+    from app.shared_kernel.content_filter import ContentFilter
+
+
+class InMemoryEnrichmentLinkRepository:
+    """Dict-backed `EnrichmentLinkRepository` for tests."""
+
+    def __init__(self) -> None:
+        self._links: dict[uuid.UUID, EnrichmentLink] = {}
+
+    async def add(self, link: EnrichmentLink) -> None:
+        """Add a new link, refusing a second one for the same item and provider."""
+        if any(
+            (other.owner_id, other.item_id, other.provider)
+            == (link.owner_id, link.item_id, link.provider)
+            for other in self._links.values()
+        ):
+            msg = "This item is already matched to a record from that source."
+            raise ConflictError(msg)
+        self._links[link.id] = link
+
+    async def save(self, link: EnrichmentLink) -> None:
+        """Persist changes to an existing link."""
+        self._links[link.id] = link
+
+    async def remove(self, link: EnrichmentLink) -> None:
+        """Delete a link."""
+        self._links.pop(link.id, None)
+
+    async def get_for_item(
+        self, item_id: uuid.UUID, provider: str, *, scope: ContentFilter
+    ) -> EnrichmentLink | None:
+        """Return the item link to `provider`, or `None`."""
+        return next(
+            (
+                link
+                for link in self._links.values()
+                if (link.item_id, link.provider) == (item_id, provider)
+                and scope.covers(link.owner_id)
+            ),
+            None,
+        )
+
+    async def list_for_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> list[EnrichmentLink]:
+        """Return every link the item has, ordered by provider."""
+        found = (
+            link
+            for link in self._links.values()
+            if link.item_id == item_id and scope.covers(link.owner_id)
+        )
+        return sorted(found, key=lambda link: link.provider)
+
+    async def list_for_record(
+        self, provider: str, external_id: str, *, scope: ContentFilter
+    ) -> list[EnrichmentLink]:
+        """Return every link to one record."""
+        return [
+            link
+            for link in self._links.values()
+            if (link.provider, link.external_id) == (provider, external_id)
+            and scope.covers(link.owner_id)
+        ]

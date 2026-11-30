@@ -29,6 +29,7 @@ TABLE_RULES = {
             "presets",
             "example_installations",
             "source_links",
+            "enrichment_links",
             "setting_values",
         ),
         TableRule.KEEP,

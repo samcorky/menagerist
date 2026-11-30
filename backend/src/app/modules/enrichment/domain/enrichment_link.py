@@ -1,0 +1,67 @@
+"""Which outside record an item was matched to."""
+
+import uuid
+from collections.abc import Mapping  # noqa: TC003
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from app.shared_kernel.mixins import Identifiable, Owned, Timestamped
+
+
+@dataclass(kw_only=True, eq=False)
+class EnrichmentLink(Identifiable, Owned, Timestamped):
+    """An item's match to one record of one provider.
+
+    One link per item and provider; two items (two copies of one book) can share a
+    record. `fields` holds a hash per field as last applied, so a later enrichment can
+    tell what the person has edited from what the source has changed. It is a map, not
+    a snapshot, so values can be kept alongside the hashes later.
+    """
+
+    item_id: uuid.UUID
+    provider: str
+    kind: str
+    external_id: str
+    fields: dict[str, str]
+    fetched_at: datetime
+
+    @classmethod
+    def create(
+        cls,
+        owner_id: uuid.UUID,
+        item_id: uuid.UUID,
+        provider: str,
+        kind: str,
+        external_id: str,
+        fields: Mapping[str, str],
+    ) -> EnrichmentLink:
+        """Link `owner_id`'s `item_id` to a provider's record, generating its id."""
+        now = datetime.now(UTC)
+        return cls(
+            id=uuid.uuid7(),
+            owner_id=owner_id,
+            item_id=item_id,
+            provider=provider,
+            kind=kind,
+            external_id=external_id,
+            fields=dict(fields),
+            fetched_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+
+    def record_fetch(self, external_id: str, fields: Mapping[str, str]) -> None:
+        """Record a fetch: the id the source resolved to, and what was applied.
+
+        A source that merged the record answers with the surviving id, so the link
+        follows it.
+        """
+        self.external_id = external_id
+        self.fields = dict(fields)
+        self.fetched_at = datetime.now(UTC)
+        self.touch()
+
+    def relink(self, kind: str, external_id: str, fields: Mapping[str, str]) -> None:
+        """Point the link at a different record the person chose."""
+        self.kind = kind
+        self.record_fetch(external_id, fields)

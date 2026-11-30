@@ -1,0 +1,150 @@
+"""One contract for every enrichment link repository: in memory and Postgres."""
+
+import uuid
+from typing import TYPE_CHECKING
+
+import pytest
+
+from app.modules.enrichment.adapters.persistence import (
+    in_memory_enrichment_link_repository as in_memory,
+)
+from app.modules.enrichment.adapters.persistence.enrichment_link_repository import (
+    SqlAlchemyEnrichmentLinkRepository,
+)
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.errors import ConflictError
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.modules.enrichment.ports.enrichment_link_repository import (
+        EnrichmentLinkRepository,
+    )
+
+ME, YOU = uuid.uuid4(), uuid.uuid4()
+ITEM, OTHER_ITEM = uuid.uuid4(), uuid.uuid4()
+
+
+@pytest.fixture(
+    params=["in_memory", pytest.param("postgres", marks=pytest.mark.integration)]
+)
+def repository(request: pytest.FixtureRequest) -> EnrichmentLinkRepository:
+    """Each implementation, empty."""
+    if request.param == "in_memory":
+        return in_memory.InMemoryEnrichmentLinkRepository()
+    session: AsyncSession = request.getfixturevalue("db_session")
+    return SqlAlchemyEnrichmentLinkRepository(session)
+
+
+def _link(
+    owner: uuid.UUID = ME,
+    item: uuid.UUID = ITEM,
+    provider: str = "open_library",
+    external_id: str = "OL1M",
+) -> EnrichmentLink:
+    return EnrichmentLink.create(
+        owner, item, provider, "book", external_id, {"title": "h1"}
+    )
+
+
+async def test_a_link_is_read_back_for_its_item_and_provider(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Everything stored comes back, hashes included."""
+    link = _link()
+    await repository.add(link)
+
+    found = await repository.get_for_item(
+        ITEM, "open_library", scope=ContentFilter.of(ME)
+    )
+
+    assert found is not None
+    assert (found.id, found.item_id, found.external_id) == (link.id, ITEM, "OL1M")
+    assert (found.kind, found.fields) == ("book", {"title": "h1"})
+    assert found.fetched_at == link.fetched_at
+
+
+async def test_an_item_has_one_link_per_provider(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """A second link to the same source is a conflict; another source is fine."""
+    await repository.add(_link())
+
+    with pytest.raises(ConflictError):
+        await repository.add(_link(external_id="OL2M"))
+    await repository.add(_link(provider="tmdb", external_id="t1"))
+
+    providers = [
+        link.provider
+        for link in await repository.list_for_item(ITEM, scope=ContentFilter.of(ME))
+    ]
+    assert providers == ["open_library", "tmdb"]
+
+
+async def test_two_items_can_share_one_record(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Two copies of one book are two items matched to one record."""
+    await repository.add(_link())
+    await repository.add(_link(item=OTHER_ITEM))
+
+    found = await repository.list_for_record(
+        "open_library", "OL1M", scope=ContentFilter.of(ME)
+    )
+
+    assert {link.item_id for link in found} == {ITEM, OTHER_ITEM}
+
+
+async def test_a_saved_change_is_kept(repository: EnrichmentLinkRepository) -> None:
+    """A refetch that followed a merge replaces the id and the hashes."""
+    link = _link()
+    await repository.add(link)
+    link.record_fetch("OL9M", {"title": "h2"})
+    await repository.save(link)
+
+    found = await repository.get_for_item(
+        ITEM, "open_library", scope=ContentFilter.of(ME)
+    )
+
+    assert found is not None
+    assert (found.external_id, found.fields) == ("OL9M", {"title": "h2"})
+
+
+async def test_a_removed_link_is_gone_and_the_others_stay(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Unlinking deletes the one link."""
+    gone, kept = _link(), _link(provider="tmdb", external_id="t1")
+    await repository.add(gone)
+    await repository.add(kept)
+
+    await repository.remove(gone)
+
+    scope = ContentFilter.of(ME)
+    assert await repository.get_for_item(ITEM, "open_library", scope=scope) is None
+    assert await repository.get_for_item(ITEM, "tmdb", scope=scope) is not None
+
+
+async def test_one_persons_links_are_invisible_to_another(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Every read is scoped to the owner."""
+    await repository.add(_link())
+    yours = ContentFilter.of(YOU)
+
+    assert await repository.get_for_item(ITEM, "open_library", scope=yours) is None
+    assert await repository.list_for_item(ITEM, scope=yours) == []
+    assert await repository.list_for_record("open_library", "OL1M", scope=yours) == []
+
+
+async def test_two_people_can_each_link_the_same_item_id_and_provider(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Uniqueness is per owner."""
+    await repository.add(_link(owner=ME))
+    await repository.add(_link(owner=YOU))
+
+    assert (
+        len(await repository.list_for_item(ITEM, scope=ContentFilter.everyone())) == 2
+    )

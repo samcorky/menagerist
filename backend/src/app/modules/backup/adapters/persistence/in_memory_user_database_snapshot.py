@@ -64,6 +64,12 @@ class InMemoryUserDatabaseSnapshot:
             and row.get("target_type") == "node"
             and str(row.get("target_id")) in nodes
         ]
+        # A link to an item the export leaves out (soft-deleted) would dangle.
+        selected["enrichment_links"] = [
+            row
+            for row in selected["enrichment_links"]
+            if str(row.get("item_id")) in nodes
+        ]
         selected["node_favourites"] = [
             row
             for row in self.tables.get("node_favourites", [])

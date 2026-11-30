@@ -2257,3 +2257,14 @@ Every source needs the same two things: not asking twice, and not asking too fas
 - **The rate is a fixed one-second window.** A lookup over the rate waits for the next window if that is within 1.5 seconds, once; otherwise it raises `ProviderBusyError`, a 429 with `Retry-After`, so a bulk run (#362) can pause instead of retrying blindly. A lookup answered from the cache costs the source nothing and does not count.
 - **A store that cannot be reached does not stop a lookup.** The cache is skipped and the rate is kept in this process instead, as the request limiter does.
 - **Not here.** Clearing a source's cache from the admin page is #938; remembering which record an item matched is #360.
+
+## An item remembers its match in its own table, not in source links (2026-11-30)
+
+Re-enriching an item from the record it was matched to needs a stored provider and external id. Four places were weighed: reuse `source_links` as it is, relax its index and add a role, give enrichment a sibling table, or keep it as an item attribute.
+
+- **A sibling table, `enrichment_links`, owned by the enrichment module.** One row per owner, item and provider (unique), holding the record kind, the external id, a hash per field as last applied, and when it was fetched. A second, non-unique index on owner, provider and external id finds every item matched to a record.
+- **Why not `source_links`.** An import key is unique per record; an enrichment link cannot be, because two copies of one book are two items matched to one record. It also has no lookup by item, which is the question enrichment asks. Relaxing it would put two rules in one table behind a role column.
+- **Why not an item attribute.** It would be copied blindly by duplicate-item, which the issue says is wrong, there would be no index to find items by record, and it would fight the item type schema.
+- **Travels with the person, not the instance backup rules.** Items keep their ids in a personal export, so links export and import with them (optional, so an older archive imports); a link to a soft-deleted item is left out so it cannot dangle. The table is kept in an instance backup. Duplicate-item does not copy a link, since it is keyed by item id.
+- **The hashes are opaque here.** The three-way comparison (stored hash, current value, source value) is first needed by the review step (#359) and by #234, so the helpers move to the shared kernel when the second user arrives, not before.
+- **Not built yet.** The use cases (link, re-enrich, unlink) and the API arrive with the Enrich button (#358), which defines the flows. Whether unlinking deletes the row or keeps it as "unlinked" is decided there.
