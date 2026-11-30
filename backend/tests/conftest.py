@@ -27,6 +27,7 @@ from app.platform.config import get_database_settings
 from app.platform.config.rate_limit import get_rate_limit_settings
 from app.platform.database import get_engine, get_session_factory
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Iterator
@@ -288,8 +289,16 @@ def _in_memory_settings(
 
 
 @pytest.fixture(autouse=True)
-def _fresh_rate_limits() -> Iterator[None]:
-    """Give each test its own request counts, so no test spends another's allowance."""
+def _fresh_rate_limits(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Give each test its own request counts, so no test spends another's allowance.
+
+    Counts are kept in memory, so a router test needs no database.
+    """
+    store = InMemoryShortLivedStore()
+    monkeypatch.setattr(
+        "app.entrypoints.api.shared.http.rate_limit.get_short_lived_store",
+        lambda: store,
+    )
     get_rate_limiter.cache_clear()
     get_rate_limit_settings.cache_clear()
     yield

@@ -1,15 +1,16 @@
 """Per-user request limits for the endpoints that are expensive to serve.
 
 A route declares `dependencies=[Depends(rate_limited(RateLimitBucket.UPLOADS))]`.
-The count lives in this process only, so with several workers the effective limit
-is the setting times the number of workers; it protects the server's resources,
-not accounts (credential guessing is throttled in the identity module, backed by
-the database). The check runs after authentication, so a request that is not
-signed in is a 401 and never uses a user's allowance.
+The counts live in the shared short-lived store, so the limit holds across workers;
+it protects the server's resources, not accounts (credential guessing is throttled in
+the identity module). If the store cannot be reached the request goes ahead, because
+a limiter that fails closed would take the endpoints down with the database. The check
+runs after authentication, so a request that is not signed in is a 401 and never uses
+a user's allowance.
 """
 
 import math
-import time
+from datetime import timedelta
 from enum import StrEnum
 from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated, Any
@@ -20,17 +21,20 @@ from fastapi import Depends
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.platform.config.rate_limit import RateLimitSettings, get_rate_limit_settings
+from app.platform.short_lived_store import get_short_lived_store
 from app.shared_kernel.actor import Actor  # noqa: TC001
 from app.shared_kernel.errors import TooManyRequestsError
+from app.shared_kernel.short_lived_store import ShortLivedStoreError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Awaitable, Callable
+
+    from app.shared_kernel.short_lived_store import ShortLivedStore
 
 logger = structlog.get_logger()
 
 WINDOW_SECONDS = 60
-# Counters for users who stopped calling are swept once the table is this large.
-_MAX_ENTRIES = 10_000
+WINDOW = timedelta(seconds=WINDOW_SECONDS)
 
 
 class RateLimitBucket(StrEnum):
@@ -63,56 +67,50 @@ def limit_for(settings: RateLimitSettings, bucket: RateLimitBucket) -> int:
             return settings.imports_per_minute
 
 
-class FixedWindowCounter:
-    """In-memory fixed-window request counts, per bucket and caller."""
+class RequestLimiter:
+    """Fixed-window request counts, per bucket and caller, kept in the shared store."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
-        self._windows: dict[tuple[RateLimitBucket, str], tuple[float, int]] = {}
+    def __init__(self, store: ShortLivedStore) -> None:
+        self._store = store
 
-    def hit(self, bucket: RateLimitBucket, caller: str, *, limit: int) -> int | None:
+    async def hit(
+        self, bucket: RateLimitBucket, caller: str, *, limit: int
+    ) -> int | None:
         """Count one request; return seconds to wait if it is over `limit`, else `None`.
 
-        A refused request is not counted, so waiting out `Retry-After` always works.
+        A refused request is counted too, but the window is fixed at its first request,
+        so waiting out `Retry-After` always works.
         """
-        now = self._clock()
-        key = (bucket, caller)
-        start, count = self._windows.get(key, (now, 0))
-        if now - start >= WINDOW_SECONDS:
-            start, count = now, 0
-        if count >= limit:
-            return max(1, math.ceil(start + WINDOW_SECONDS - now))
-        self._windows[key] = (start, count + 1)
-        if len(self._windows) > _MAX_ENTRIES:
-            self._sweep(now)
-        return None
-
-    def _sweep(self, now: float) -> None:
-        self._windows = {
-            key: value
-            for key, value in self._windows.items()
-            if now - value[0] < WINDOW_SECONDS
-        }
+        try:
+            window = await self._store.hit(
+                f"rate_limit:{bucket.value}", caller, window=WINDOW
+            )
+        except ShortLivedStoreError:
+            logger.warning("rate limit store unavailable; letting the request through")
+            return None
+        if window.count <= limit:
+            return None
+        return max(1, math.ceil(window.resets_in.total_seconds()))
 
 
 @lru_cache(maxsize=1)
-def get_rate_limiter() -> FixedWindowCounter:
-    """Return the process-wide counter."""
-    return FixedWindowCounter()
+def get_rate_limiter() -> RequestLimiter:
+    """Return the process-wide limiter."""
+    return RequestLimiter(get_short_lived_store())
 
 
-def rate_limited(bucket: RateLimitBucket) -> Callable[..., None]:
+def rate_limited(bucket: RateLimitBucket) -> Callable[..., Awaitable[None]]:
     """Build a route dependency that enforces `bucket`'s allowance on the caller."""
 
-    def enforce(
+    async def enforce(
         actor: Annotated[Actor, Depends(get_current_actor)],
-        counter: Annotated[FixedWindowCounter, Depends(get_rate_limiter)],
+        counter: Annotated[RequestLimiter, Depends(get_rate_limiter)],
         settings: Annotated[RateLimitSettings, Depends(get_rate_limit_settings)],
     ) -> None:
         limit = limit_for(settings, bucket)
         if limit == 0:
             return
-        retry_after = counter.hit(bucket, str(actor.id), limit=limit)
+        retry_after = await counter.hit(bucket, str(actor.id), limit=limit)
         if retry_after is not None:
             logger.warning("rate_limited", bucket=bucket, user_id=str(actor.id))
             raise RateLimitedError(
