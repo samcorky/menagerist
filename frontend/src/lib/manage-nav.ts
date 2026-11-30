@@ -11,10 +11,10 @@ import {
 	LayoutGrid,
 	Library,
 	MonitorSmartphone,
+	PackageOpen,
 	Settings2,
 	Shield,
 	SlidersHorizontal,
-	Sparkles,
 	Tag,
 	Trash2,
 	UserRound,
@@ -78,7 +78,7 @@ const LIBRARY: ManageItem[] = [
 	{
 		href: '/library/examples',
 		label: 'Examples',
-		icon: Sparkles,
+		icon: PackageOpen,
 		hub: 'settings',
 		description: 'Explore Menagerist with ready-made example items.'
 	},
