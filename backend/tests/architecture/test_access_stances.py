@@ -174,6 +174,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.TagNodes",
         "graph.GetEdge",
         "graph.GetItemPath",
+        "enrichment.ApplyReview",
         "enrichment.GetTypeSources",
         "enrichment.LinkItem",
         "enrichment.ListItemSources",

@@ -37,3 +37,7 @@ class ItemNotFoundError(NotFoundError):
 
 class SourceNotUsedError(ValidationError):
     """Raised when an item type is not set up to be enriched from a source."""
+
+
+class StorageNotAllowedError(ConflictError):
+    """Raised when a source's terms do not let its values be kept on an item."""

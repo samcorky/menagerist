@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
@@ -25,6 +26,7 @@ from app.shared_kernel.access import Access, Content
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.shared_kernel.cqrs import CommandHandler
+from app.shared_kernel.errors import StaleVersionError
 from app.shared_kernel.slug import slugify
 
 if TYPE_CHECKING:
@@ -52,6 +54,9 @@ class UpdateNodeCommand:
     favourite: bool | None = field(default=None)
     tags: list[str] | None = field(default=None)
     extra_schema: dict[str, Any] | None = field(default=None)
+    # The item's `updated_at` as the caller read it: if the item has moved on, the
+    # update is refused, checked in the same transaction as the write.
+    expected_version: datetime | None = field(default=None)
 
 
 class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
@@ -77,6 +82,11 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
             if node is None:
                 raise NodeNotFoundError(f"Node {command.node_id} not found")
             self._guard.assert_can_modify(actor, node.owner_id)
+            if (
+                command.expected_version is not None
+                and node.updated_at != command.expected_version
+            ):
+                raise StaleVersionError("This item has changed since you read it.")
 
             if command.extra_schema is not None:
                 check_extra_schema_limits(

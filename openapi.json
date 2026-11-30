@@ -24451,6 +24451,235 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
+    "/api/v1/enrichment/items/{node_id}/apply": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Apply Review",
+        "description": "Write the fields ticked in a review to the item.\n\nThe record is fetched again and each value converted afresh. The item is written\nagainst the version from the review: if it has changed since, nothing is written\nand the answer is 409, so the review can be shown again. The item is matched to\nthe record, a digest of each value applied is kept so a later review can tell\nthe person's edits from the source's changes, and where each field went is\nremembered for the item's type. It needs permission to change the item.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "apply_review",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyReviewResponse"
+                },
+                "example": {
+                  "version": "2026-11-30T12:00:05Z",
+                  "applied": [
+                    "page_count",
+                    "title"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when a provider exists but an administrator has not turned it on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ProviderDisabledError",
+                  "status": 409,
+                  "detail": "The enrichment source 'open_library' is not turned on.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
     "/api/v1/bundles/import/plan": {
       "post": {
         "tags": [
@@ -37221,6 +37450,34 @@
   },
   "components": {
     "schemas": {
+      "AcceptedFieldRequest": {
+        "properties": {
+          "source_field": {
+            "type": "string",
+            "title": "Source Field",
+            "description": "The source's name for the field."
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "The key of the item field it goes to."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_field",
+          "target"
+        ],
+        "title": "AcceptedFieldRequest",
+        "description": "A source field the person ticked and the item field it goes to.",
+        "examples": [
+          {
+            "source_field": "page_count",
+            "target": "pages"
+          }
+        ]
+      },
       "AddItemsRequest": {
         "properties": {
           "item_ids": {
@@ -37512,6 +37769,104 @@
         ],
         "title": "ApiTokenSort",
         "description": "What a person's tokens can be sorted by: fields of the response."
+      },
+      "ApplyReviewRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's own id for the record."
+          },
+          "version": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Version",
+            "description": "The item's version from the review. If the item has changed since, nothing is written."
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/AcceptedFieldRequest"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Fields",
+            "description": "The fields to write."
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Mapping",
+            "description": "Where every field goes, ticked or not, to remember for the item's type."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "external_id",
+          "version",
+          "fields"
+        ],
+        "title": "ApplyReviewRequest",
+        "description": "The fields to write to an item from a record, as ticked in the review.",
+        "examples": [
+          {
+            "external_id": "OL7353617M",
+            "fields": [
+              {
+                "source_field": "page_count",
+                "target": "pages"
+              }
+            ],
+            "mapping": {
+              "subjects": "tags"
+            },
+            "provider": "open_library",
+            "version": "2026-11-30T12:00:00Z"
+          }
+        ]
+      },
+      "ApplyReviewResponse": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Version",
+            "description": "The item's new version."
+          },
+          "applied": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Applied",
+            "description": "The source fields that were written."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "applied"
+        ],
+        "title": "ApplyReviewResponse",
+        "description": "What was written.",
+        "examples": [
+          {
+            "applied": [
+              "page_count",
+              "title"
+            ],
+            "version": "2026-11-30T12:00:05Z"
+          }
+        ]
       },
       "AttachMediaRequest": {
         "properties": {

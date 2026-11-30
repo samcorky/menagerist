@@ -460,3 +460,93 @@ def test_another_persons_item_cannot_be_reviewed(
     )
 
     assert response.status_code == 404
+
+
+def _apply(client: TestClient, **overrides: object) -> Any:  # noqa: ANN401
+    body: dict[str, object] = {
+        "provider": "films",
+        "external_id": "m1",
+        "version": "2026-11-30T12:00:00Z",
+        "fields": [{"source_field": "year", "target": "year"}],
+    }
+    body.update(overrides)
+    return client.post(f"/api/v1/enrichment/items/{ITEM}/apply", json=body)
+
+
+def test_applying_writes_the_ticked_fields_and_matches_the_item(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The flow the review ends with: the item changes, and is matched."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = _apply(client, mapping={"year": "year"})
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+    sources = client.get(f"/api/v1/enrichment/types/{FILM.id}/sources").json()
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["applied"] == ["year"]
+    assert body["version"].startswith("2026-11-30T12:00:01")
+    assert offered[0]["link"]["external_id"] == "m1"
+    assert sources[0]["mapping"] == {"year": "year"}
+
+
+def test_applying_to_an_item_that_changed_is_refused_with_409(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The review was made from an older version, so nothing is written."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = _apply(client, version="2026-01-01T00:00:00Z")
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert films.calls == 0
+
+
+def test_applying_nothing_or_something_that_does_not_fit_is_a_400(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A selection the review never offered is refused."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    nothing = _apply(client, fields=[])
+    unknown = _apply(client, fields=[{"source_field": "year", "target": "nowhere"}])
+
+    assert (nothing.status_code, unknown.status_code) == (400, 400)
+
+
+def test_applying_from_a_source_that_is_off_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The switch stops the write as well as the lookup."""
+    client = _sources_client([], films, books)
+    _set_up_films(client)
+
+    assert _apply(client).status_code == 409
+    assert films.calls == 0
+
+
+def test_another_persons_item_cannot_be_applied_to(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 and reveals nothing."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+
+    assert _apply(client).status_code == 404
+
+
+def test_a_body_with_an_unknown_field_is_a_422(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Requests reject what they do not know."""
+    client = _sources_client(["films"], films, books)
+
+    assert _apply(client, extra=1).status_code == 422

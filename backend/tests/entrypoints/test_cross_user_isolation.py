@@ -127,6 +127,7 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
     create_in_memory_graph_uow,
 )
+from app.modules.graph.application.update_node import UpdateNode
 from app.modules.identity.adapters.api.dependencies import (
     get_active_identity_actor,
     get_decoy_hash,
@@ -450,6 +451,7 @@ class Seed:
     """The ids of everything user A owns."""
 
     item: str
+    item_version: str
     item2: str
     edge: str
     film: str
@@ -521,6 +523,14 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
+    "ApplyReviewRequest": lambda s: {
+        "json": {
+            "provider": "films",
+            "external_id": "m1",
+            "version": s.item_version,
+            "fields": [{"source_field": "title", "target": "name"}],
+        }
+    },
     "ReviewRequest": lambda s: {"json": {"provider": "films", "external_id": "m1"}},
     "NodeSearchRequest": lambda s: {
         "json": {
@@ -712,6 +722,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("POST", "/api/v1/enrichment/items/{node_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
             ("POST", "/api/v1/enrichment/items/{node_id}/review"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/apply"),
         )
     },
 }
@@ -883,7 +894,9 @@ class World:
         o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)
         o[get_enrichment_repos] = lambda: enrichment
         o[get_enrichment_item_types] = lambda: GraphItemTypes(graph)
-        o[get_enrichment_item_fields] = lambda: GraphItemFields(graph)
+        o[get_enrichment_item_fields] = lambda: GraphItemFields(
+            graph, UpdateNode(create_in_memory_graph_uow(graph), get_access_guard())
+        )
         o[get_graph_uow] = lambda: create_in_memory_graph_uow(graph)
         o[get_graph_repos] = lambda: graph
         o[get_collections_uow] = lambda: create_in_memory_collections_uow(collections)
@@ -1068,6 +1081,7 @@ class World:
         assert installed.status_code == 200, installed.text
         return Seed(
             item=item["id"],
+            item_version=item["updated_at"],
             item2=item2["id"],
             edge=edge["id"],
             film=film["id"],
@@ -1124,7 +1138,7 @@ class World:
                 label="Films",
                 kinds=(RecordKind(key="movie", label="Movies"),),
             ),
-            {"movie": {"m1": ("Xenomorph", {})}},
+            {"movie": {"m1": ("Xenomorph", {"title": "Xenomorph"})}},
         )
         o = self.app.dependency_overrides
         o[get_provider_registry] = lambda: ProviderRegistry([films])
@@ -1442,8 +1456,9 @@ def _with_unknown_ids(
     url: str, kwargs: dict[str, Any], seed: Seed
 ) -> tuple[str, dict[str, Any]]:
     """The same request with every one of A's ids swapped for a random uuid."""
-    # Item and relationship types are shared vocabulary every member can list.
-    shared = {seed.film, seed.edge_type}
+    # Item and relationship types are shared vocabulary every member can list, and an
+    # item's version is a timestamp, not an id.
+    shared = {seed.film, seed.edge_type, seed.item_version}
     swaps = {v: str(uuid.uuid7()) for v in vars(seed).values() if v not in shared}
 
     def swap(value: Any) -> Any:  # noqa: ANN401

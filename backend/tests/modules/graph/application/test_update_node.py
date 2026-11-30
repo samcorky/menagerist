@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 
 import pytest
 
@@ -26,6 +27,7 @@ from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.errors import StaleVersionError
 from app.shared_kernel.paging import PageRequest
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
@@ -628,3 +630,46 @@ async def test_an_edit_and_a_favourite_in_one_update_both_apply() -> None:
     assert result.name == "Alien (1979)"
     assert result.favourite is True
     assert result.updated_at > node.created_at
+
+
+async def _node_with_use_case() -> tuple[UpdateNode, Node, GraphRepos]:
+    repos = GraphRepos(
+        nodes=InMemoryNodeRepository(),
+        edges=InMemoryEdgeRepository(),
+        node_types=InMemoryNodeTypeRepository(),
+        edge_types=InMemoryEdgeTypeRepository(),
+    )
+    node = Node.create(owner_id=uuid.UUID(int=1), name="Alien")
+    await repos.nodes.add(node)
+    use_case = UpdateNode(InMemoryUnitOfWork(repos), InMemoryAccessGuard())
+    return use_case, node, repos
+
+
+async def test_an_update_with_the_current_version_is_applied() -> None:
+    """The version the caller read is still the item's, so the write goes ahead."""
+    use_case, node, _ = await _node_with_use_case()
+
+    result = await use_case.handle(
+        UpdateNodeCommand(
+            node_id=node.id, name="Alien (1979)", expected_version=node.updated_at
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert result.name == "Alien (1979)"
+
+
+async def test_an_update_with_an_old_version_changes_nothing() -> None:
+    """Someone changed the item since it was read: refused, and nothing is saved."""
+    use_case, node, repos = await _node_with_use_case()
+    old = node.updated_at - timedelta(seconds=5)
+
+    with pytest.raises(StaleVersionError):
+        await use_case.handle(
+            UpdateNodeCommand(node_id=node.id, name="Stolen", expected_version=old),
+            SYSTEM_ACTOR,
+        )
+
+    stored = await repos.nodes.get(node.id, scope=ContentFilter.everyone())
+    assert stored is not None
+    assert stored.name == "Alien"

@@ -26,6 +26,7 @@ from app.modules.enrichment.adapters.providers.cached_provider import CachedProv
 from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
+from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.get_type_sources import GetTypeSources
 from app.modules.enrichment.application.link_item import LinkItem
 from app.modules.enrichment.application.list_enrichment_providers import (
@@ -163,3 +164,14 @@ def get_review_item_use_case(
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
 ) -> ReviewItem:
     return ReviewItem(repos, guard, registry, settings, item_types, item_fields)
+
+
+def get_apply_review_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+) -> ApplyReview:
+    return ApplyReview(uow, guard, registry, settings, item_types, item_fields)

@@ -65,3 +65,23 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         """Point the link at a different record the person chose."""
         self.kind = kind
         self.record_fetch(external_id, fields)
+
+    def record_apply(
+        self,
+        kind: str,
+        external_id: str,
+        hashes: Mapping[str, str],
+        *,
+        previous_id: str | None = None,
+    ) -> None:
+        """Record that fields were applied from a record, with their digests.
+
+        From the record the link is already for, the digests join those kept from
+        earlier applies. `previous_id` is the id the record was asked for by, when the
+        source has since answered with another (a merged record). From any other
+        record the old digests say nothing, so the history starts over.
+        """
+        if (previous_id or external_id) == self.external_id:
+            self.record_fetch(external_id, {**self.fields, **hashes})
+        else:
+            self.relink(kind, external_id, hashes)

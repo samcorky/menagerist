@@ -3,6 +3,10 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.enrichment.application.apply_review import (
+    AcceptedField,
+    ApplyReviewCommand,
+)
 from app.modules.enrichment.application.link_item import LinkItemCommand
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
@@ -16,6 +20,7 @@ from app.shared_kernel.three_way import FieldStatus
 if TYPE_CHECKING:
     import uuid
 
+    from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
@@ -430,3 +435,86 @@ class ReviewResponse(BaseModel):
             version=review.version,
             fields=review.fields,
         )
+
+
+APPLY_EXAMPLE: dict[str, Any] = {
+    "version": "2026-11-30T12:00:05Z",
+    "applied": ["page_count", "title"],
+}
+
+
+class AcceptedFieldRequest(RequestModel):
+    """A source field the person ticked and the item field it goes to."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"source_field": "page_count", "target": "pages"}]
+        },
+    )
+
+    source_field: str = Field(description="The source's name for the field.")
+    target: str = Field(description="The key of the item field it goes to.")
+
+
+class ApplyReviewRequest(RequestModel):
+    """The fields to write to an item from a record, as ticked in the review."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "open_library",
+                    "external_id": "OL7353617M",
+                    "version": "2026-11-30T12:00:00Z",
+                    "fields": [{"source_field": "page_count", "target": "pages"}],
+                    "mapping": {"subjects": "tags"},
+                }
+            ]
+        },
+    )
+
+    provider: str = Field(description="Key of the source.")
+    external_id: str = Field(description="The source's own id for the record.")
+    version: datetime = Field(
+        description="The item's version from the review. If the item has changed "
+        + "since, nothing is written."
+    )
+    fields: list[AcceptedFieldRequest] = Field(
+        description="The fields to write.", max_length=100
+    )
+    mapping: dict[str, str] = Field(
+        default_factory=dict,
+        description="Where every field goes, ticked or not, to remember for the "
+        + "item's type.",
+        max_length=100,
+    )
+
+    def to_command(self, item_id: uuid.UUID) -> ApplyReviewCommand:
+        """Convert to the application command."""
+        return ApplyReviewCommand(
+            item_id=item_id,
+            provider=self.provider,
+            external_id=self.external_id,
+            version=self.version,
+            fields=[
+                AcceptedField(source_field=f.source_field, target=f.target)
+                for f in self.fields
+            ],
+            mapping=self.mapping,
+        )
+
+
+class ApplyReviewResponse(BaseModel):
+    """What was written."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [APPLY_EXAMPLE]})
+
+    version: datetime = Field(description="The item's new version.")
+    applied: list[str] = Field(description="The source fields that were written.")
+
+    @classmethod
+    def from_domain(cls, result: ApplyResult) -> ApplyReviewResponse:
+        """Build from the result of an apply."""
+        return cls(version=result.version, applied=result.applied)

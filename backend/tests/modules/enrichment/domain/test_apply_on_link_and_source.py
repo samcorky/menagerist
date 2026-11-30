@@ -1,0 +1,80 @@
+"""Remembering what was applied, and where a source's fields go."""
+
+import uuid
+
+import pytest
+
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.shared_kernel.errors import ValidationError
+
+OWNER, ITEM, TYPE = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+
+def _link(fields: dict[str, str] | None = None) -> EnrichmentLink:
+    return EnrichmentLink.create(OWNER, ITEM, "films", "movie", "m1", fields or {})
+
+
+def test_applying_from_the_same_record_adds_to_what_was_applied() -> None:
+    """Fields applied earlier keep their digests; the ones applied now join them."""
+    link = _link({"title": "h1", "year": "h2"})
+
+    link.record_apply("movie", "m1", {"year": "h3", "plot": "h4"})
+
+    assert link.fields == {"title": "h1", "year": "h3", "plot": "h4"}
+    assert link.external_id == "m1"
+
+
+def test_applying_from_another_record_starts_the_history_over() -> None:
+    """Digests of another record say nothing about this one."""
+    link = _link({"title": "h1"})
+
+    link.record_apply("movie", "m2", {"year": "h3"})
+
+    assert (link.external_id, link.fields) == ("m2", {"year": "h3"})
+
+
+def test_applying_follows_a_record_the_source_has_renumbered() -> None:
+    """A merged record answers with the surviving id, and the link follows it."""
+    link = _link({"title": "h1"})
+
+    link.record_apply("movie", "m9", {"year": "h3"}, previous_id="m1")
+
+    assert link.external_id == "m9"
+    assert link.fields == {"title": "h1", "year": "h3"}
+
+
+def test_applying_notes_when_it_was_fetched() -> None:
+    """The time moves on with each apply."""
+    link = _link()
+    before = link.fetched_at
+
+    link.record_apply("movie", "m1", {"year": "h"})
+
+    assert link.fetched_at >= before
+
+
+def _source(mapping: dict[str, str] | None = None) -> TypeSource:
+    return TypeSource.create(OWNER, TYPE, "films", "movie", mapping or {})
+
+
+def test_remembering_where_fields_go_adds_to_the_mapping() -> None:
+    """What was chosen joins what was there; the same field is replaced."""
+    source = _source({"year": "published", "plot": "description"})
+
+    source.remap({"plot": "notes", "title": "name"})
+
+    assert source.mapping == {
+        "year": "published",
+        "plot": "notes",
+        "title": "name",
+    }
+
+
+def test_remembering_refuses_a_blank_name() -> None:
+    """The same rules as choosing a mapping in the first place."""
+    source = _source()
+
+    with pytest.raises(ValidationError):
+        source.remap({"title": " "})
+    assert source.mapping == {}
