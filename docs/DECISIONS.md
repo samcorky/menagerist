@@ -2310,3 +2310,12 @@ Applying a review gives back an `undo_id`. The values to put back are not sent t
 - **What it puts back.** Only the fields the apply changed. Tags and details return whole, exactly as they were, rather than by taking away what was added. A description that was empty returns as the empty string, since the item update leaves a missing one unchanged. A match the apply created is removed; one it changed is put back with its digests; one the person removed in between is recreated as it was.
 - **The remembered mapping stays.** Where fields were said to go is a preference for the type, not part of what was written, so undo leaves it.
 - **A convenience, never a gate.** If the store is down or a record is too large for it, the apply still succeeds and simply has no `undo_id`.
+
+## Purging an item or a type purges what enrichment kept for it (2026-11-30)
+
+`enrichment_links` and `enrichment_type_sources` hold plain ids with no foreign key, as the module owns its tables and the graph owns items and types. Nothing removed them when an item or type was purged, so they piled up (#967).
+
+- **Through the same ports as the other dependents.** An item's links go with its memberships and attachments in `ItemDependents`, so Delete forever, the retention purge and pack removal all clean up. A type's sources go through a new `TypeDependents` port from the retention purge of types. Both call `System`-only use cases in the enrichment module, and the graph module still imports nothing from it.
+- **Soft deletion keeps them.** An item or type in Recently deleted keeps its links and sources, so restoring it keeps the match and the choices.
+- **Before the row, in their own transaction.** As for memberships and attachments: if the purge stops part-way the item or type is still in Recently deleted and is purged again.
+- **Existing orphans are removed once.** A migration deletes links whose item and sources whose type no longer exist.

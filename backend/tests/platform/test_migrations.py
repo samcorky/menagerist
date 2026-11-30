@@ -101,3 +101,88 @@ def test_favourites_move_to_their_owner_and_back(
         with alembic_engine.begin() as connection:
             connection.execute(sqlalchemy.text("DELETE FROM nodes"))
         alembic_runner.migrate_up_to("heads")
+
+
+_BEFORE_ENRICHMENT_ORPHANS = "a7e3c9d1b5f0"
+
+
+def test_enrichment_rows_with_nothing_to_point_at_are_removed(
+    alembic_runner: MigrationContext, alembic_engine: sqlalchemy.Engine
+) -> None:
+    """Links and sources of purged items and types go; those of kept ones stay."""
+    item, gone_item, node_type, gone_type = (uuid.uuid4() for _ in range(4))
+    link = sqlalchemy.text(
+        """
+        INSERT INTO enrichment_links (id, owner_id, item_id, provider, kind,
+                                      external_id, fields, fetched_at,
+                                      created_at, updated_at)
+        VALUES (:id, :owner, :item, 'open_library', 'book', 'OL1W', '{}',
+                now(), now(), now())
+        """
+    )
+    source = sqlalchemy.text(
+        """
+        INSERT INTO enrichment_type_sources (id, owner_id, type_id, provider,
+                                             kind, mapping, created_at, updated_at)
+        VALUES (:id, :owner, :type, 'open_library', 'book', '{}', now(), now())
+        """
+    )
+    alembic_runner.migrate_down_to(_BEFORE_ENRICHMENT_ORPHANS)
+    try:
+        with alembic_engine.begin() as connection:
+            connection.execute(
+                sqlalchemy.text(
+                    """
+                    INSERT INTO nodes (id, owner_id, name, attributes, tags,
+                                       created_at, updated_at)
+                    VALUES (:id, :owner, 'Kept', '{}', '[]', now(), now())
+                    """
+                ),
+                {"id": item, "owner": _ALICE},
+            )
+            connection.execute(
+                sqlalchemy.text(
+                    """
+                    INSERT INTO node_types (id, owner_id, slug, label,
+                                            created_at, updated_at)
+                    VALUES (:id, :owner, 'kept', 'Kept', now(), now())
+                    """
+                ),
+                {"id": node_type, "owner": _ALICE},
+            )
+            for item_id in (item, gone_item):
+                connection.execute(
+                    link, {"id": uuid.uuid4(), "owner": _ALICE, "item": item_id}
+                )
+            for type_id in (node_type, gone_type):
+                connection.execute(
+                    source, {"id": uuid.uuid4(), "owner": _ALICE, "type": type_id}
+                )
+
+        alembic_runner.migrate_up_one()
+
+        with alembic_engine.connect() as connection:
+            items = connection.execute(
+                sqlalchemy.text("SELECT item_id FROM enrichment_links")
+            ).scalars()
+            types = connection.execute(
+                sqlalchemy.text("SELECT type_id FROM enrichment_type_sources")
+            ).scalars()
+            assert list(items) == [item]
+            assert list(types) == [node_type]
+    finally:
+        with alembic_engine.begin() as connection:
+            for statement, ids in (
+                (
+                    "DELETE FROM enrichment_links WHERE item_id = ANY(:ids)",
+                    [item, gone_item],
+                ),
+                (
+                    "DELETE FROM enrichment_type_sources WHERE type_id = ANY(:ids)",
+                    [node_type, gone_type],
+                ),
+                ("DELETE FROM nodes WHERE id = ANY(:ids)", [item]),
+                ("DELETE FROM node_types WHERE id = ANY(:ids)", [node_type]),
+            ):
+                connection.execute(sqlalchemy.text(statement), {"ids": ids})
+        alembic_runner.migrate_up_to("heads")

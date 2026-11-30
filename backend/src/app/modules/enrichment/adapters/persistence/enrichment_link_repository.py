@@ -79,6 +79,13 @@ class SqlAlchemyEnrichmentLinkRepository:
             delete(EnrichmentLinkModel).where(EnrichmentLinkModel.id == link.id)
         )
 
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        """Delete every link of an item that is being hard-deleted."""
+        logger.debug("purging enrichment links", item_id=item_id)
+        await self._session.execute(
+            delete(EnrichmentLinkModel).where(EnrichmentLinkModel.item_id == item_id)
+        )
+
     async def get_for_item(
         self, item_id: uuid.UUID, provider: str, *, scope: ContentFilter
     ) -> EnrichmentLink | None:

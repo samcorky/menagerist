@@ -148,3 +148,19 @@ async def test_two_people_can_each_link_the_same_item_id_and_provider(
     assert (
         len(await repository.list_for_item(ITEM, scope=ContentFilter.everyone())) == 2
     )
+
+
+async def test_purging_an_item_removes_every_persons_links_to_it_and_no_others(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """A purged item takes all its links, wherever from; other items keep theirs."""
+    await repository.add(_link(owner=ME, provider="open_library"))
+    await repository.add(_link(owner=ME, provider="tmdb"))
+    await repository.add(_link(owner=YOU, provider="open_library"))
+    await repository.add(_link(owner=ME, item=OTHER_ITEM))
+
+    await repository.purge_for_item(ITEM)
+
+    everyone = ContentFilter.everyone()
+    assert await repository.list_for_item(ITEM, scope=everyone) == []
+    assert len(await repository.list_for_item(OTHER_ITEM, scope=everyone)) == 1

@@ -134,6 +134,7 @@ def build_purge_deleted_content_on(
     """Compose the purge over Postgres sessions from `factory` and `storage`."""
     from app.entrypoints.api.shared.access_guard import get_access_guard
     from app.entrypoints.api.shared.bridges.item_dependents import get_item_dependents
+    from app.entrypoints.api.shared.bridges.type_dependents import get_type_dependents
     from app.modules.collections.adapters.persistence.unit_of_work import (
         create_collections_uow,
     )
@@ -148,7 +149,9 @@ def build_purge_deleted_content_on(
             get_item_dependents(factory, storage, guard),
         ),
         PurgeExpiredCollections(create_collections_uow(factory), guard),
-        PurgeExpiredTypes(create_graph_uow(factory), guard),
+        PurgeExpiredTypes(
+            create_graph_uow(factory), guard, get_type_dependents(factory, guard)
+        ),
         PurgeExpiredPresets(
             create_preset_uow(factory),
             guard,

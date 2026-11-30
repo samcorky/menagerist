@@ -16,6 +16,17 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
 )
 from app.modules.collections.domain.collection import Collection, Membership
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.media.adapters.persistence.unit_of_work import (
     create_in_memory_media_uow,
     make_in_memory_repos,
@@ -46,8 +57,8 @@ async def _asset(repos: MediaRepos, storage: InMemoryMediaStorage) -> MediaAsset
     return asset
 
 
-async def test_purging_an_item_clears_memberships_and_only_its_own_media() -> None:
-    """The item leaves every collection; an asset another item uses stays."""
+async def test_purging_an_item_clears_memberships_links_and_its_own_media() -> None:
+    """The item leaves every collection and loses its links; shared media stays."""
     media, storage = make_in_memory_repos(), InMemoryMediaStorage()
     collections = InMemoryCollectionRepository()
     members = InMemoryMembershipRepository(collections)
@@ -70,6 +81,22 @@ async def test_purging_an_item_clears_memberships_and_only_its_own_media() -> No
         MediaAttachment.for_node(asset_id=shared.id, node_id=other_item)
     )
 
+    enrichment = EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+    )
+    for linked in (item, other_item):
+        await enrichment.links.add(
+            EnrichmentLink.create(
+                owner_id=OWNER,
+                item_id=linked,
+                provider="open_library",
+                kind="book",
+                external_id="OL1W",
+                fields={},
+            )
+        )
+
     @asynccontextmanager
     async def read() -> AsyncIterator[MediaRepos]:
         yield media
@@ -79,6 +106,7 @@ async def test_purging_an_item_clears_memberships_and_only_its_own_media() -> No
         storage=storage,
         collections_uow=lambda: create_in_memory_collections_uow(repos),
         media_uow=lambda: create_in_memory_media_uow(media),
+        enrichment_uow=lambda: create_in_memory_enrichment_uow(enrichment),
         media_read=read,
     )
 
@@ -89,6 +117,8 @@ async def test_purging_an_item_clears_memberships_and_only_its_own_media() -> No
     assert await media.assets.get(own.id, scope=everyone) is None
     assert await media.assets.get(shared.id, scope=everyone) is shared
     assert set(storage._files) == {(shared.id, MediaStatus.ATTACHED.value)}
+    assert await enrichment.links.list_for_item(item, scope=everyone) == []
+    assert await enrichment.links.list_for_item(other_item, scope=everyone) != []
     assert (
         await media.attachments.list_for_target(
             MediaAttachment.for_node(asset_id=own.id, node_id=item).target_type,

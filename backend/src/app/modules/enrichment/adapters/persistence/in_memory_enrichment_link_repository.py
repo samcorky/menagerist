@@ -34,6 +34,14 @@ class InMemoryEnrichmentLinkRepository:
         """Delete a link."""
         self._links.pop(link.id, None)
 
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        """Delete every link of an item that is being hard-deleted."""
+        self._links = {
+            link_id: link
+            for link_id, link in self._links.items()
+            if link.item_id != item_id
+        }
+
     async def get_for_item(
         self, item_id: uuid.UUID, provider: str, *, scope: ContentFilter
     ) -> EnrichmentLink | None:

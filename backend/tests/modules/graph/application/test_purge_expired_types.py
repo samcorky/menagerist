@@ -28,11 +28,24 @@ LONG_AGO = NOW - timedelta(days=31)
 OWNER = uuid.UUID(int=7)
 
 
+class _Dependents:
+    """Records the item types whose dependents were purged."""
+
+    def __init__(self) -> None:
+        self.purged: list[uuid.UUID] = []
+
+    async def purge_for_type(self, type_id: uuid.UUID) -> None:
+        self.purged.append(type_id)
+
+
 class _World:
     def __init__(self) -> None:
         self.repos = build_in_memory_graph_repos()
+        self.dependents = _Dependents()
         self.purge = PurgeExpiredTypes(
-            create_in_memory_graph_uow(self.repos), InMemoryAccessGuard()
+            create_in_memory_graph_uow(self.repos),
+            InMemoryAccessGuard(),
+            self.dependents,
         )
 
     async def run(
@@ -185,3 +198,22 @@ def test_the_command_is_validated() -> None:
         PurgeExpiredTypesCommand(older_than=datetime(2026, 1, 1))
     with pytest.raises(ValidationError, match="batch_size"):
         PurgeExpiredTypesCommand(older_than=CUTOFF, batch_size=0)
+
+
+async def test_a_purged_item_type_has_its_dependents_purged_first() -> None:
+    """What other modules keep for the type goes; kept and dry-run types keep it."""
+    w = _World()
+    old = await w.item_type("old", deleted_at=LONG_AGO)
+    await w.item_type("recent", deleted_at=NOW)
+    await w.item_type("live", deleted_at=None)
+    carried = await w.item_type("carried", deleted_at=LONG_AGO)
+    await w.item("carried", deleted_at=None)
+    await w.edge_type("old-link", deleted_at=LONG_AGO)
+
+    await w.run(dry_run=True)
+    assert w.dependents.purged == []
+
+    await w.run()
+
+    assert w.dependents.purged == [old.id]
+    assert carried.id not in w.dependents.purged

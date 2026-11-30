@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.item_dependents import ItemDependentsPurger
 from app.entrypoints.api.shared.bridges.preset_usage import GraphPresetUsage
+from app.entrypoints.api.shared.bridges.type_dependents import TypeDependentsPurger
 from app.entrypoints.api.shared.purge_deleted import (
     PurgeDeletedContent,
     PurgeDeletedContentCommand,
@@ -27,6 +28,18 @@ from app.modules.collections.application.purge_expired_collections import (
 )
 from app.modules.collections.domain.collection import Collection, Membership
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
     create_in_memory_graph_uow,
@@ -83,6 +96,10 @@ class _World:
         self.media = make_in_memory_repos()
         self.presets = PresetRepos(presets=InMemoryPresetRepository())
         self.storage = InMemoryMediaStorage()
+        self.enrichment = EnrichmentRepos(
+            links=InMemoryEnrichmentLinkRepository(),
+            type_sources=InMemoryTypeSourceRepository(),
+        )
         collections_repos = CollectionsRepos(
             collections=self.collections, memberships=self.members
         )
@@ -97,6 +114,7 @@ class _World:
             storage=self.storage,
             collections_uow=lambda: create_in_memory_collections_uow(collections_repos),
             media_uow=lambda: create_in_memory_media_uow(self.media),
+            enrichment_uow=lambda: create_in_memory_enrichment_uow(self.enrichment),
             media_read=read,
         )
         self.purge = PurgeDeletedContent(
@@ -104,7 +122,16 @@ class _World:
             PurgeExpiredCollections(
                 create_in_memory_collections_uow(collections_repos), guard
             ),
-            PurgeExpiredTypes(create_in_memory_graph_uow(self.graph), guard),
+            PurgeExpiredTypes(
+                create_in_memory_graph_uow(self.graph),
+                guard,
+                TypeDependentsPurger(
+                    guard=guard,
+                    enrichment_uow=lambda: create_in_memory_enrichment_uow(
+                        self.enrichment
+                    ),
+                ),
+            ),
             PurgeExpiredPresets(
                 create_in_memory_preset_uow(self.presets),
                 guard,
@@ -143,6 +170,31 @@ class _World:
         )
         self.storage._files[(asset.id, MediaStatus.ATTACHED.value)] = b"data"
         return asset
+
+    async def link(self, item: Node) -> EnrichmentLink:
+        link = EnrichmentLink.create(
+            owner_id=item.owner_id or ALICE,
+            item_id=item.id,
+            provider="open_library",
+            kind="book",
+            external_id="OL1W",
+            fields={},
+        )
+        await self.enrichment.links.add(link)
+        return link
+
+    async def source(self, node_type: NodeType) -> TypeSource:
+        source = TypeSource.create(
+            owner_id=node_type.owner_id or ALICE,
+            type_id=node_type.id,
+            provider="open_library",
+            kind="book",
+            mapping={},
+        )
+        await self.enrichment.type_sources.replace_for_type(
+            node_type.id, [source], owner_id=source.owner_id or ALICE
+        )
+        return source
 
     async def run(self, *, dry_run: bool = False) -> PurgeDeletedContentResult:
         return await self.purge.handle(
@@ -267,3 +319,45 @@ async def test_types_and_presets_follow_the_items_that_carried_them() -> None:
     assert await w.graph.node_types.list_deleted_before(NOW, after=None, limit=9) == [
         kept_type
     ]
+
+
+async def test_enrichment_links_go_with_the_purged_item_and_only_then() -> None:
+    """A purged item's links go; a live or recently deleted item keeps its match."""
+    w = _World()
+    old = await w.item("Old", deleted_at=LONG_AGO)
+    recent = await w.item("Recent", deleted_at=MINUTE_AGO)
+    live = await w.item("Live")
+    for item in (old, recent, live):
+        await w.link(item)
+
+    await w.run(dry_run=True)
+    assert await w.enrichment.links.list_for_item(old.id, scope=EVERYONE) != []
+
+    await w.run()
+
+    assert await w.enrichment.links.list_for_item(old.id, scope=EVERYONE) == []
+    assert await w.enrichment.links.list_for_item(recent.id, scope=EVERYONE) != []
+    assert await w.enrichment.links.list_for_item(live.id, scope=EVERYONE) != []
+
+
+async def test_enrichment_sources_go_with_the_purged_type_and_only_then() -> None:
+    """A purged type's sources go; a live or recently deleted type keeps them."""
+    w = _World()
+    old = NodeType.create(owner_id=ALICE, slug="old", label="Old")
+    old.deleted_at = LONG_AGO
+    recent = NodeType.create(owner_id=ALICE, slug="recent", label="Recent")
+    recent.deleted_at = MINUTE_AGO
+    live = NodeType.create(owner_id=ALICE, slug="live", label="Live")
+    for node_type in (old, recent, live):
+        await w.graph.node_types.add(node_type)
+        await w.source(node_type)
+
+    await w.run(dry_run=True)
+    assert await w.enrichment.type_sources.list_for_type(old.id, scope=EVERYONE) != []
+
+    await w.run()
+
+    sources = w.enrichment.type_sources
+    assert await sources.list_for_type(old.id, scope=EVERYONE) == []
+    assert await sources.list_for_type(recent.id, scope=EVERYONE) != []
+    assert await sources.list_for_type(live.id, scope=EVERYONE) != []
