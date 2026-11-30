@@ -77,6 +77,12 @@ It runs on `MENAGERIST_RELEASE_CHECK_SCHEDULE` (default `20 5 * * *`), once in t
 
 To stop the instance calling out at all, set `MENAGERIST_RELEASE_CHECK_ENABLED=false`. The scheduled job is then not registered (so it is not on Administration > Scheduled tasks and cannot be run by hand), Check now is unavailable, and the Status page says checks are turned off by the deployment. It is a deployment setting on purpose, so an administrator cannot turn it back on from the interface; changing it needs a restart of both the app and the worker.
 
+## Enrichment sources
+
+An item can be filled in from an outside source, such as a book from its ISBN. Every source is **off** until an administrator turns it on, and nothing contacts one while it is off. Turn a source on on the Admin settings page, in its own section (for example Open Library), or set its variable, which locks the setting in the app. A source that needs a key reads it from its own variable or a secret file, never the app, so keys never reach the database, a backup or the API.
+
+**Open Library** needs no key: `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_ENABLED=true`. When it is used, the ISBN, or the title or author a person typed, is sent to `openlibrary.org` with the usual `Menagerist/<version>` user agent. Open Library asks applications to identify themselves with a contact address and gives identified requests three a second instead of one, so set `MENAGERIST_HTTP_CONTACT` to an email or web address (it is added to the user agent of every outbound request). It also asks that its API is used for people looking things up, not in bulk, with responses cached where possible; [register your use of it](https://openlibrary.org/developers/api) if you use it often. Its data carries no new copyright claim from Open Library, but cover images can carry their publishers' rights. See [settings.md](settings.md) for every variable.
+
 ## Database memory tuning
 
 The Postgres container is capped at 512 MB and its memory settings are sized to match, which suits a small install. Raise the memory values together on a larger machine by setting them in a `.env` file next to `compose.yaml` (Compose reads it automatically) and recreating the stack. The variables (`POSTGRES_MEM_LIMIT`, `POSTGRES_SHARED_BUFFERS`, `POSTGRES_EFFECTIVE_CACHE_SIZE`, `POSTGRES_WORK_MEM` and `POSTGRES_MAX_CONNECTIONS`), their defaults and when to change each are listed under [Compose variables](settings.md#compose).
