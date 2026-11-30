@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final, Protocol
 
+from app.shared_kernel.errors import InfrastructureError
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -24,6 +26,10 @@ type JsonValue = (
 
 MAX_VALUE_BYTES: Final = 64 * 1024
 MAX_NAME_LENGTH: Final = 200
+
+
+class ShortLivedStoreError(InfrastructureError):
+    """The store could not be read or written. A caller decides whether to go on."""
 
 
 @dataclass(frozen=True, kw_only=True)

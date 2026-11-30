@@ -8,6 +8,7 @@ workers agree on what has expired.
 """
 
 from datetime import datetime  # noqa: TC003  (the mapper reads `Mapped[datetime]`)
+from functools import lru_cache, wraps
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from sqlalchemy import (
@@ -23,12 +24,14 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.dialects.postgresql import JSONB, insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.platform.database import Base
+from app.platform.database import Base, get_session_factory
 from app.shared_kernel.short_lived_store import (
     MAX_NAME_LENGTH,
     JsonValue,
+    ShortLivedStoreError,
     WindowCount,
     check_duration,
     check_name,
@@ -36,6 +39,7 @@ from app.shared_kernel.short_lived_store import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
     from datetime import timedelta
 
     from sqlalchemy import CursorResult
@@ -43,6 +47,22 @@ if TYPE_CHECKING:
 
 # `clock_timestamp()`, not `now()`: `now()` is frozen at the start of a transaction.
 _NOW: Final = func.clock_timestamp()
+
+
+def _unavailable[**P, R](
+    method: Callable[P, Coroutine[Any, Any, R]],
+) -> Callable[P, Coroutine[Any, Any, R]]:
+    """Report a database that cannot be reached as `ShortLivedStoreError`."""
+
+    @wraps(method)
+    async def guarded(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            return await method(*args, **kwargs)
+        except (SQLAlchemyError, OSError) as exc:
+            msg = "The short-lived store could not be reached."
+            raise ShortLivedStoreError(msg) from exc
+
+    return guarded
 
 
 class ShortLivedEntryModel(Base):
@@ -66,6 +86,7 @@ class PostgresShortLivedStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
+    @_unavailable
     async def get(self, namespace: str, key: str) -> JsonValue:
         """Return the live value stored for the key, or `None`."""
         statement = select(ShortLivedEntryModel.value).where(
@@ -76,6 +97,7 @@ class PostgresShortLivedStore:
         async with self._sessions() as session:
             return cast("JsonValue", await session.scalar(statement))
 
+    @_unavailable
     async def put(
         self, namespace: str, key: str, value: JsonValue, *, ttl: timedelta
     ) -> None:
@@ -97,6 +119,7 @@ class PostgresShortLivedStore:
             await session.execute(statement)
             await self._sweep(session)
 
+    @_unavailable
     async def hit(self, namespace: str, key: str, *, window: timedelta) -> WindowCount:
         """Count one use in one statement, so callers never share a count."""
         check_name(namespace, key)
@@ -123,6 +146,7 @@ class PostgresShortLivedStore:
                 await self._sweep(session)
         return WindowCount(count=int(count), resets_in=cast("timedelta", resets_in))
 
+    @_unavailable
     async def delete(self, namespace: str, key: str) -> None:
         """Forget the entry for the key now."""
         statement = delete(ShortLivedEntryModel).where(
@@ -132,6 +156,7 @@ class PostgresShortLivedStore:
         async with self._sessions.begin() as session:
             await session.execute(statement)
 
+    @_unavailable
     async def clear(self, namespace: str) -> int:
         """Forget every entry in the namespace now."""
         statement = delete(ShortLivedEntryModel).where(
@@ -141,6 +166,7 @@ class PostgresShortLivedStore:
             result = await session.execute(statement)
         return cast("CursorResult[Any]", result).rowcount
 
+    @_unavailable
     async def sweep(self) -> int:
         """Remove every entry that has expired."""
         async with self._sessions.begin() as session:
@@ -152,3 +178,9 @@ class PostgresShortLivedStore:
             delete(ShortLivedEntryModel).where(ShortLivedEntryModel.expires_at <= _NOW)
         )
         return cast("CursorResult[Any]", result).rowcount
+
+
+@lru_cache(maxsize=1)
+def get_short_lived_store() -> PostgresShortLivedStore:
+    """Return the process-wide store, kept in the application database."""
+    return PostgresShortLivedStore(get_session_factory())
