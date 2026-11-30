@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from starlette.testclient import TestClient
 from testcontainers.community.postgres import PostgresContainer
 
@@ -22,7 +23,7 @@ from app.modules.settings.adapters.persistence.in_memory_setting_value_repositor
 from app.modules.settings.adapters.persistence.unit_of_work import (
     create_in_memory_settings_uow,
 )
-from app.platform import alembic_runner
+from app.platform import alembic_runner, database
 from app.platform.config import get_database_settings
 from app.platform.config.rate_limit import get_rate_limit_settings
 from app.platform.database import get_engine, get_session_factory
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
 
     from anyio.from_thread import BlockingPortal
     from fastapi import FastAPI
+    from sqlalchemy.ext.asyncio import AsyncEngine
 
 # Areas whose tests are all in-memory and quick (about 20 seconds in total), so a
 # pre-commit hook can run them: `pytest -m fast`. Marked by location, so a new test in
@@ -74,7 +76,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _own_process_engine(request: pytest.FixtureRequest) -> None:
+def _own_process_engine(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Give each database test its own process-wide engine.
 
     `get_engine` is cached for the process, but every async test runs in its own
@@ -82,9 +86,21 @@ def _own_process_engine(request: pytest.FixtureRequest) -> None:
     next test's ("attached to a different loop") whenever that test reaches the
     cached engine too. Dropping the pool without closing it is safe, as its
     connections belong to a loop that has already ended.
+
+    The engine is also built without a pool. A dropped pool leaves its connections
+    open on the server until they are collected, and a worker's Postgres allows only
+    100, so a run of app-building tests used to end in "too many clients already".
+    With no pool every connection is closed as soon as its session releases it.
     """
     if request.node.get_closest_marker("docker") is None:
         return
+
+    def create_unpooled(url: str, **options: Any) -> AsyncEngine:  # noqa: ANN401
+        options.pop("pool_size", None)
+        options.pop("max_overflow", None)
+        return create_async_engine(url, poolclass=NullPool, **options)
+
+    monkeypatch.setattr(database, "create_async_engine", create_unpooled)
     if get_engine.cache_info().currsize:
         get_engine().sync_engine.dispose(close=False)
     get_engine.cache_clear()
