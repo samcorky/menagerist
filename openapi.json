@@ -46560,6 +46560,15 @@
             ],
             "title": "External Id",
             "description": "The source's own id for the record to look at. Leave it out to use the record the item is already matched to."
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Mapping",
+            "description": "Where the person has chosen some fields to go, by the source's field name, taking the place of what is remembered for the item's type. Nothing is saved: only an apply remembers it."
           }
         },
         "additionalProperties": false,

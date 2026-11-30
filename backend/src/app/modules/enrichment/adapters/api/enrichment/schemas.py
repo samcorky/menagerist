@@ -354,11 +354,21 @@ class ReviewRequest(RequestModel):
         description="The source's own id for the record to look at. Leave it out to "
         + "use the record the item is already matched to.",
     )
+    mapping: dict[str, str] = Field(
+        default_factory=dict,
+        description="Where the person has chosen some fields to go, by the source's "
+        + "field name, taking the place of what is remembered for the item's type. "
+        + "Nothing is saved: only an apply remembers it.",
+        max_length=100,
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewItemQuery:
         """Convert to the application query."""
         return ReviewItemQuery(
-            item_id=item_id, provider=self.provider, external_id=self.external_id
+            item_id=item_id,
+            provider=self.provider,
+            external_id=self.external_id,
+            mapping=self.mapping,
         )
 
 

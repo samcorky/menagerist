@@ -614,3 +614,20 @@ def test_another_persons_item_cannot_be_undone(
     )
 
     assert response.status_code == 404
+
+
+def test_a_review_can_be_asked_for_other_targets(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The screen asks again with what the person chose for a field."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/review",
+        json={"provider": "films", "external_id": "m1", "mapping": {"year": "name"}},
+    )
+
+    assert response.status_code == 200
+    [row] = response.json()["rows"]
+    assert (row["target"], row["converted"]) == ("name", "1999")
