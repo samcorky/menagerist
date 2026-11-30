@@ -58,3 +58,40 @@ test('the Items list can be put in the order a person picks, and keeps it on rel
 		for (const id of ids) await request.delete(`/api/v1/nodes/${id}`);
 	}
 });
+
+/**
+ * On a phone the toolbar fits two rows (#819): the search box beside the view toggle, then
+ * Filters, Sort and Select, so the list starts higher up the screen.
+ */
+test('the Items toolbar is two rows on a phone', async ({ page, request }, testInfo) => {
+	const name = uniqueName('Toolbar');
+	const res = await request.post('/api/v1/nodes', { data: { name } });
+	expect(res.status(), await res.text()).toBe(201);
+	const id = ((await res.json()) as { id: string }).id;
+	try {
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.goto('/items');
+		const search = page.getByPlaceholder('Search your items…');
+		const toggle = page.getByRole('button', { name: 'List view' });
+		const filters = page.getByRole('button', { name: /^Filters/ });
+		const sort = page.getByLabel('Sort by');
+		const select = page.getByRole('button', { name: 'Select', exact: true });
+		await expect(select).toBeVisible();
+
+		const top = async (locator: typeof search) => Math.round((await locator.boundingBox())!.y);
+		const first = [await top(search), await top(toggle)];
+		const second = [await top(filters), await top(sort), await top(select)];
+		// Each row's controls sit level with one another, and the second row is below the first.
+		expect(Math.max(...first) - Math.min(...first)).toBeLessThan(12);
+		expect(Math.max(...second) - Math.min(...second)).toBeLessThan(12);
+		expect(Math.min(...second)).toBeGreaterThan(Math.max(...first));
+		// Touch targets stay at 44px.
+		for (const control of [filters, sort, select]) {
+			expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(43);
+		}
+		await page.screenshot({ path: testInfo.outputPath('items-toolbar-phone.png') });
+	} finally {
+		await request.delete(`/api/v1/nodes/${id}`);
+	}
+	void name;
+});
