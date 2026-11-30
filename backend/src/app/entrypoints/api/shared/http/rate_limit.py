@@ -3,10 +3,10 @@
 A route declares `dependencies=[Depends(rate_limited(RateLimitBucket.UPLOADS))]`.
 The counts live in the shared short-lived store, so the limit holds across workers;
 it protects the server's resources, not accounts (credential guessing is throttled in
-the identity module). If the store cannot be reached the request goes ahead, because
-a limiter that fails closed would take the endpoints down with the database. The check
-runs after authentication, so a request that is not signed in is a 401 and never uses
-a user's allowance.
+the identity module). If the store cannot be reached the count falls back to this
+process, so a limit still applies (per worker) and a failing store never switches the
+limiter off. The check runs after authentication, so a request that is not signed
+in is a 401 and never uses a user's allowance.
 """
 
 import math
@@ -24,7 +24,10 @@ from app.platform.config.rate_limit import RateLimitSettings, get_rate_limit_set
 from app.platform.short_lived_store import get_short_lived_store
 from app.shared_kernel.actor import Actor  # noqa: TC001
 from app.shared_kernel.errors import TooManyRequestsError
-from app.shared_kernel.short_lived_store import ShortLivedStoreError
+from app.shared_kernel.short_lived_store import (
+    InMemoryShortLivedStore,
+    ShortLivedStoreError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -72,6 +75,7 @@ class RequestLimiter:
 
     def __init__(self, store: ShortLivedStore) -> None:
         self._store = store
+        self._fallback = InMemoryShortLivedStore()
 
     async def hit(
         self, bucket: RateLimitBucket, caller: str, *, limit: int
@@ -81,13 +85,12 @@ class RequestLimiter:
         A refused request is counted too, but the window is fixed at its first request,
         so waiting out `Retry-After` always works.
         """
+        namespace = f"rate_limit:{bucket.value}"
         try:
-            window = await self._store.hit(
-                f"rate_limit:{bucket.value}", caller, window=WINDOW
-            )
+            window = await self._store.hit(namespace, caller, window=WINDOW)
         except ShortLivedStoreError:
-            logger.warning("rate limit store unavailable; letting the request through")
-            return None
+            logger.warning("rate limit store unavailable; counting in this process")
+            window = await self._fallback.hit(namespace, caller, window=WINDOW)
         if window.count <= limit:
             return None
         return max(1, math.ceil(window.resets_in.total_seconds()))

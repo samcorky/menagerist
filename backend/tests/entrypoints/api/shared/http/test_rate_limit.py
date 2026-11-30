@@ -79,12 +79,16 @@ class _Down:
         raise ShortLivedStoreError
 
 
-async def test_a_store_that_cannot_be_reached_lets_the_request_through() -> None:
-    """A limiter that failed closed would take the endpoints down with the database."""
+async def test_a_store_that_cannot_be_reached_still_limits_in_this_process() -> None:
+    """The limit degrades to a count in this process; it is never switched off."""
     limiter = RequestLimiter(cast("ShortLivedStore", _Down()))
 
-    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=1) is None
-    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=1) is None
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=2) is None
+    assert await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=2) is None
+    refused = await limiter.hit(RateLimitBucket.UPLOADS, "a", limit=2)
+
+    assert refused is not None
+    assert 1 <= refused <= WINDOW_SECONDS
 
 
 def test_every_bucket_has_a_limit_setting() -> None:
