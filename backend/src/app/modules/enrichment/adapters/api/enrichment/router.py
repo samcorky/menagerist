@@ -11,6 +11,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_link_item_use_case,
     get_list_enrichment_providers_use_case,
     get_list_item_sources_use_case,
+    get_review_item_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
     get_unlink_item_use_case,
@@ -20,12 +21,15 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ITEM_SOURCE_EXAMPLE,
     ITEM_SOURCE_LINK_EXAMPLE,
     PROVIDER_EXAMPLE,
+    REVIEW_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
     CandidateResponse,
     EnrichmentProviderResponse,
     ItemSourceLinkResponse,
     ItemSourceResponse,
     LinkItemRequest,
+    ReviewRequest,
+    ReviewResponse,
     SearchSourceRequest,
     SetTypeSourcesRequest,
     TypeSourceResponse,
@@ -44,6 +48,7 @@ from app.modules.enrichment.application.list_item_sources import (
     ListItemSources,
     ListItemSourcesQuery,
 )
+from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
@@ -275,3 +280,43 @@ async def unlink_item_from_record(
     no link to it is not an error.
     """
     await use_case.handle(UnlinkItemCommand(item_id=node_id, provider=provider), actor)
+
+
+@router.post(
+    "/items/{node_id}/review",
+    response_model=ReviewResponse,
+    operation_id="review_item",
+    responses={
+        200: {"content": {"application/json": {"example": REVIEW_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item is not set up to be enriched from 'open_library'.",
+        ),
+        **error_response(
+            ProviderDisabledError,
+            detail="The enrichment source 'open_library' is not turned on.",
+        ),
+        **error_response(
+            ProviderUnavailableError,
+            detail="The source could not be reached. Try again in a moment.",
+        ),
+    },
+)
+async def review_item(
+    node_id: NodeId,
+    payload: ReviewRequest,
+    use_case: Annotated[ReviewItem, Depends(get_review_item_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ReviewResponse:
+    """Preview what a record at a source would change on this item.
+
+    Each field of the record is shown next to what the item holds, with the value that
+    would be written, how it stands against the item and whether it is accepted by
+    default. It is a `POST` because it asks an outside service. Nothing is written:
+    the item and its link are unchanged.
+    """
+    review = await use_case.handle(payload.to_query(node_id), actor)
+    return ReviewResponse.from_domain(review)

@@ -27,6 +27,11 @@ class ProviderInfo:
     label: str
     kinds: tuple[RecordKind, ...]
     needs_api_key: bool = False
+    # Whether the source's terms let its values be kept on an item, and the credit
+    # it asks for beside them. Declared per provider by #895; until then every source
+    # is treated as allowing storage.
+    storage_allowed: bool = True
+    attribution: str | None = None
 
     def kind(self, key: str) -> RecordKind | None:
         """Return the kind with `key`, or None when the provider does not search it."""

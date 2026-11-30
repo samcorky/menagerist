@@ -1,0 +1,167 @@
+"""The rows of a review: each source field against what the item holds."""
+
+from datetime import UTC, datetime
+
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.review import (
+    FieldInfo,
+    ItemSnapshot,
+    ReviewRow,
+    build_rows,
+)
+from app.shared_kernel.field_hash import value_hash
+from app.shared_kernel.three_way import FieldStatus
+
+FIELDS = {
+    "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+    "description": FieldInfo(kind=TargetKind.LONGTEXT, label="Description"),
+    "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
+    "pages": FieldInfo(kind=TargetKind.NUMBER, label="Pages"),
+    "published": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Published"),
+    "written_by": FieldInfo(kind=TargetKind.TEXT, label="Authors"),
+}
+
+
+def _item(**overrides: object) -> ItemSnapshot:
+    values: dict[str, object] = {
+        "name": "Dune",
+        "description": None,
+        "tags": [],
+        "attributes": {},
+        "version": datetime(2026, 11, 30, tzinfo=UTC),
+        "fields": FIELDS,
+    }
+    values.update(overrides)
+    return ItemSnapshot(**values)  # type: ignore[arg-type]
+
+
+def _row(rows: list[ReviewRow], source_field: str) -> ReviewRow:
+    return next(r for r in rows if r.source_field == source_field)
+
+
+def test_the_core_fields_are_matched_by_their_usual_names() -> None:
+    """Title, description and subjects go to name, description and tags."""
+    rows = build_rows(
+        {"title": "Dune", "description": "A desert planet.", "subjects": ["Sci-fi"]},
+        {},
+        _item(),
+        {},
+    )
+
+    assert _row(rows, "title").target == "name"
+    assert _row(rows, "description").target == "description"
+    assert _row(rows, "subjects").target == "tags"
+
+
+def test_a_field_the_item_has_nothing_for_is_new_and_ticked() -> None:
+    """Nothing to lose, so it is accepted by default."""
+    row = _row(
+        build_rows({"description": "A desert planet."}, {}, _item(), {}), "description"
+    )
+
+    assert (row.status, row.ticked) == (FieldStatus.NEW, True)
+    assert (row.current, row.converted) == (None, "A desert planet.")
+
+
+def test_a_field_the_item_already_has_is_not_ticked() -> None:
+    """The same value needs no change, so there is nothing to accept."""
+    row = _row(build_rows({"title": "Dune"}, {}, _item(), {}), "title")
+
+    assert (row.status, row.ticked) == (FieldStatus.SAME, False)
+
+
+def test_the_source_changing_a_field_the_item_still_has_as_applied_is_ticked() -> None:
+    """The item is untouched since last time, so the newer value is safe."""
+    hashes = {"title": value_hash("Dune")}
+
+    row = _row(build_rows({"title": "Dune (1965)"}, {}, _item(), hashes), "title")
+
+    assert (row.status, row.ticked) == (FieldStatus.SOURCE_CHANGED, True)
+
+
+def test_a_field_the_person_edited_is_not_ticked() -> None:
+    """The person's edit is theirs, whether or not the source also moved."""
+    hashes = {"title": value_hash("Dune")}
+    item = _item(name="My Dune")
+
+    edited = _row(build_rows({"title": "Dune"}, {}, item, hashes), "title")
+    conflict = _row(build_rows({"title": "Dune (1965)"}, {}, item, hashes), "title")
+
+    assert (edited.status, edited.ticked) == (FieldStatus.ITEM_EDITED, False)
+    assert (conflict.status, conflict.ticked) == (FieldStatus.CONFLICT, False)
+
+
+def test_tags_are_added_to_not_replaced() -> None:
+    """New subjects are safe to add; ones the item already has need nothing."""
+    item = _item(tags=["dune", "classic"])
+
+    adds = _row(build_rows({"subjects": ["dune", "Sci-fi"]}, {}, item, {}), "subjects")
+    nothing = _row(build_rows({"subjects": ["dune"]}, {}, item, {}), "subjects")
+
+    assert (adds.status, adds.ticked) == (FieldStatus.NEW, True)
+    assert (nothing.status, nothing.ticked) == (FieldStatus.SAME, False)
+
+
+def test_a_stored_mapping_beats_the_proposal() -> None:
+    """What was chosen for the type is where the field goes."""
+    row = _row(
+        build_rows({"page_count": 412}, {"page_count": "pages"}, _item(), {}),
+        "page_count",
+    )
+
+    assert row.target == "pages"
+    assert row.converted == 412
+
+
+def test_a_mapping_to_a_field_the_type_no_longer_has_shows_as_unmapped() -> None:
+    """A deleted or archived field is not an error."""
+    row = _row(
+        build_rows({"page_count": 412}, {"page_count": "gone"}, _item(), {}),
+        "page_count",
+    )
+
+    assert (row.target, row.status, row.ticked) == (None, None, False)
+
+
+def test_a_value_the_target_cannot_take_has_no_target() -> None:
+    """A list of authors does not go into the number field it was mapped to."""
+    row = _row(
+        build_rows({"authors": ["a", "b"]}, {"authors": "pages"}, _item(), {}),
+        "authors",
+    )
+
+    assert (row.target, row.converted, row.status) == (None, None, None)
+
+
+def test_a_row_lists_the_fields_that_could_take_its_value() -> None:
+    """The person chooses from what fits, in the order the type lists its fields."""
+    rows = build_rows(
+        {"publish_year": 1990, "isbn": ["9780140328721"]}, {}, _item(), {}
+    )
+
+    assert _row(rows, "publish_year").options == (
+        "name",
+        "description",
+        "pages",
+        "published",
+        "written_by",
+    )
+    assert _row(rows, "isbn").options == ("name", "description", "tags", "written_by")
+
+
+def test_rows_follow_the_order_of_the_source() -> None:
+    """The source's own field order is kept."""
+    rows = build_rows({"b": "1", "a": "2"}, {}, _item(), {})
+
+    assert [r.source_field for r in rows] == ["b", "a"]
+
+
+def test_a_field_stored_in_the_items_details_is_read_from_there() -> None:
+    """A custom field's current value comes from the item's attributes."""
+    item = _item(attributes={"pages": 400})
+
+    row = _row(
+        build_rows({"page_count": 412}, {"page_count": "pages"}, item, {}), "page_count"
+    )
+
+    assert (row.current, row.status) == (400, FieldStatus.CONFLICT)

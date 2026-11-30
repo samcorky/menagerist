@@ -1,0 +1,112 @@
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from typing import TYPE_CHECKING, ClassVar
+
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.type_sources import source_for_item
+from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.review import ReviewRow, build_rows
+
+# Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
+from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
+from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access import Access, Content
+from app.shared_kernel.cqrs import QueryHandler
+from app.shared_kernel.errors import ValidationError
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.shared_kernel.access_guard import AccessGuard
+    from app.shared_kernel.actor import Actor
+
+
+@dataclass(kw_only=True)
+class ReviewItemQuery:
+    """Request to preview what a record at a source would change on an item.
+
+    `external_id` names the record to look at; without it the record the item is
+    already matched to is used.
+    """
+
+    item_id: uuid.UUID
+    provider: str
+    external_id: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewResult:
+    """What a source would change on an item, field by field."""
+
+    rows: list[ReviewRow]
+    external_id: str
+    kind: str
+    linked: bool
+    attribution: str | None
+    can_apply: bool
+    version: datetime
+    fields: dict[str, str]
+
+
+class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
+    """Preview an enrichment: each source field next to what the item holds.
+
+    It asks the source for the record and reads the item, and writes nothing: the
+    item and its link are as they were. The type's stored mapping decides where a
+    field goes, with a proposal for what it leaves out.
+    """
+
+    access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
+
+    def __init__(
+        self,
+        repos: EnrichmentRepos,
+        guard: AccessGuard,
+        registry: ProviderRegistry,
+        settings: ProviderSettings,
+        item_types: ItemTypes,
+        item_fields: ItemFields,
+    ) -> None:
+        super().__init__(repos, guard)
+        self._registry = registry
+        self._settings = settings
+        self._item_types = item_types
+        self._item_fields = item_fields
+
+    async def _handle(self, query: ReviewItemQuery, actor: Actor) -> ReviewResult:
+        """Return the rows of the review."""
+        scope = self.scope(actor)
+        item = await self._item_fields.get(query.item_id, scope=scope)
+        if item is None:
+            raise ItemNotFoundError(f"Item {query.item_id} not found")
+        source = await source_for_item(
+            self._repos, self._item_types, query.item_id, query.provider, scope
+        )
+        provider = await self._registry.require_enabled(self._settings, query.provider)
+        link = await self._repos.links.get_for_item(
+            query.item_id, query.provider, scope=scope
+        )
+        external_id = query.external_id or (link.external_id if link else None)
+        if external_id is None:
+            raise ValidationError("Choose a record to look at first.")
+        record = await provider.fetch(source.kind, external_id)
+        # What was applied before only speaks for the record it was applied from.
+        same_record = link is not None and link.external_id == record.external_id
+        rows = build_rows(
+            record.fields,
+            source.mapping,
+            item,
+            link.fields if link is not None and same_record else {},
+        )
+        return ReviewResult(
+            rows=rows,
+            external_id=record.external_id,
+            kind=source.kind,
+            linked=same_record,
+            attribution=provider.info.attribution,
+            can_apply=provider.info.storage_allowed,
+            version=item.version,
+            fields={key: info.label for key, info in item.fields.items()},
+        )

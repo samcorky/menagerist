@@ -177,6 +177,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "enrichment.GetTypeSources",
         "enrichment.LinkItem",
         "enrichment.ListItemSources",
+        "enrichment.ReviewItem",
         "enrichment.SearchCandidates",
         "enrichment.SetTypeSources",
         "enrichment.UnlinkItem",

@@ -1,0 +1,318 @@
+"""Previewing what a source would change on an item."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+import pytest
+
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.review_item import (
+    ReviewItem,
+    ReviewItemQuery,
+    ReviewResult,
+)
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    ProviderDisabledError,
+    ProviderUnavailableError,
+    SourceNotUsedError,
+)
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access import Content
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import Actor
+from app.shared_kernel.errors import ForbiddenError, NotFoundError, ValidationError
+from app.shared_kernel.field_hash import value_hash
+from app.shared_kernel.three_way import FieldStatus
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.domain.review import ReviewRow
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+FILM = TypeRef(id=uuid.uuid4(), slug="film", parent_id=None, field_keys=frozenset())
+ITEM = uuid.uuid4()
+VERSION = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+FIELDS = {
+    "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+    "description": FieldInfo(kind=TargetKind.LONGTEXT, label="Description"),
+    "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
+    "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
+}
+INFO = ProviderInfo(
+    key="films",
+    label="Film database",
+    attribution="Data from the Film database",
+    kinds=(RecordKind(key="movie", label="Movies"),),
+)
+RECORD = {
+    "title": "The Matrix",
+    "year": 1999,
+    "genres": ["Sci-fi", "Action"],
+    "plot": "A hacker learns the truth.",
+}
+
+
+def _provider(info: ProviderInfo = INFO) -> InMemoryEnrichmentProvider:
+    return InMemoryEnrichmentProvider(
+        info,
+        {"movie": {"m1": ("The Matrix", RECORD), "m2": ("Reloaded", {"title": "R"})}},
+    )
+
+
+class _World:
+    """The use case over in-memory adapters: Alice's film item, set up for `films`."""
+
+    def __init__(
+        self,
+        provider: InMemoryEnrichmentProvider,
+        *,
+        enabled: bool = True,
+        guard: InMemoryAccessGuard | None = None,
+        name: str = "Matrix",
+    ) -> None:
+        self.provider = provider
+        self.repos = EnrichmentRepos(
+            links=InMemoryEnrichmentLinkRepository(),
+            type_sources=InMemoryTypeSourceRepository(),
+        )
+        item_types = InMemoryItemTypes()
+        item_types.add_type(ALICE.id, FILM)
+        item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+        self.items = InMemoryItemFields()
+        self.items.add(
+            ALICE.id,
+            ITEM,
+            ItemSnapshot(
+                name=name,
+                description=None,
+                tags=[],
+                attributes={},
+                version=VERSION,
+                fields=FIELDS,
+            ),
+        )
+        self.use_case = ReviewItem(
+            self.repos,
+            guard or InMemoryAccessGuard(),
+            ProviderRegistry([provider]),
+            InMemoryProviderSettings(["films"] if enabled else []),
+            item_types,
+            self.items,
+        )
+
+    async def set_up(self, mapping: dict[str, str] | None = None) -> None:
+        await self.repos.type_sources.replace_for_type(
+            FILM.id,
+            [TypeSource.create(ALICE.id, FILM.id, "films", "movie", mapping or {})],
+            owner_id=ALICE.id,
+        )
+
+    async def review(
+        self, external_id: str | None = None, actor: Actor = ALICE
+    ) -> ReviewResult:
+        return await self.use_case.handle(
+            ReviewItemQuery(item_id=ITEM, provider="films", external_id=external_id),
+            actor,
+        )
+
+
+def _row(rows: list[ReviewRow], source_field: str) -> ReviewRow:
+    return next(r for r in rows if r.source_field == source_field)
+
+
+def test_reviewing_reads_the_item_and_its_source() -> None:
+    """Reading both is a content read."""
+    assert ReviewItem.access == Content(EnrichmentPermission.SOURCE_READ)
+
+
+async def test_a_linked_item_is_reviewed_from_its_stored_record() -> None:
+    """It fetches by the stored id and never searches again."""
+    world = _World(_provider())
+    await world.set_up()
+    link = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
+    await world.repos.links.add(link)
+
+    review = await world.review()
+
+    assert review.external_id == "m1"
+    assert review.linked is True
+    assert world.provider.calls == 1
+    assert (_row(review.rows, "title").target, _row(review.rows, "year").target) == (
+        "name",
+        "year",
+    )
+
+
+async def test_a_chosen_record_is_reviewed_without_linking_the_item() -> None:
+    """Choosing a record to look at is not the same as matching the item to it."""
+    world = _World(_provider())
+    await world.set_up()
+
+    review = await world.review("m1")
+
+    assert (review.external_id, review.linked) == ("m1", False)
+    scope = InMemoryAccessGuard().scope_for(ALICE)
+    assert await world.repos.links.list_for_item(ITEM, scope=scope) == []
+
+
+async def test_the_review_says_what_the_item_would_gain() -> None:
+    """The statuses, ticks and converted values the screen shows."""
+    world = _World(_provider())
+    await world.set_up()
+
+    review = await world.review("m1")
+
+    title = _row(review.rows, "title")
+    assert (title.status, title.ticked) == (FieldStatus.CONFLICT, False)
+    genres = _row(review.rows, "genres")
+    assert genres.target is None
+    year = _row(review.rows, "year")
+    assert (year.converted, year.status, year.ticked) == ("1999", FieldStatus.NEW, True)
+
+
+async def test_what_was_applied_before_tells_the_source_from_the_person() -> None:
+    """The stored hashes are used for the record the item is matched to, not another."""
+    world = _World(_provider(), name="The Matrix (1999 film)")
+    await world.set_up()
+    link = EnrichmentLink.create(
+        ALICE.id, ITEM, "films", "movie", "m1", {"title": value_hash("The Matrix")}
+    )
+    await world.repos.links.add(link)
+
+    review = await world.review()
+
+    assert _row(review.rows, "title").status is FieldStatus.ITEM_EDITED
+
+    other = await world.review("m2")
+    assert _row(other.rows, "title").status is FieldStatus.CONFLICT
+
+
+async def test_the_type_mapping_is_used_before_a_proposal() -> None:
+    """What was chosen for the type decides where a field goes."""
+    world = _World(_provider())
+    await world.set_up({"plot": "description"})
+
+    review = await world.review("m1")
+
+    assert _row(review.rows, "plot").target == "description"
+
+
+async def test_the_review_carries_the_attribution_and_the_items_version() -> None:
+    """The screen credits the source and later applies against this version."""
+    world = _World(_provider())
+    await world.set_up()
+
+    review = await world.review("m1")
+
+    assert review.attribution == "Data from the Film database"
+    assert review.version == VERSION
+    assert review.can_apply is True
+
+
+async def test_a_source_that_allows_no_storage_cannot_be_applied() -> None:
+    """Its values can be looked at, but not written to the item."""
+    info = ProviderInfo(
+        key="films",
+        label="Film database",
+        storage_allowed=False,
+        kinds=(RecordKind(key="movie", label="Movies"),),
+    )
+    world = _World(_provider(info))
+    await world.set_up()
+
+    review = await world.review("m1")
+
+    assert review.can_apply is False
+
+
+async def test_a_review_needs_a_record_to_look_at() -> None:
+    """An unlinked item with no chosen record has nothing to review."""
+    world = _World(_provider())
+    await world.set_up()
+
+    with pytest.raises(ValidationError):
+        await world.review()
+    assert world.provider.calls == 0
+
+
+async def test_a_record_the_source_does_not_have_is_not_found() -> None:
+    """Nothing is returned for an id the source cannot find."""
+    world = _World(_provider())
+    await world.set_up()
+
+    with pytest.raises(NotFoundError):
+        await world.review("nope")
+
+
+async def test_a_source_that_is_off_or_not_used_by_the_type_is_refused() -> None:
+    """Nothing is asked of a source that is off or that the type does not use."""
+    off = _World(_provider(), enabled=False)
+    await off.set_up()
+    unused = _World(_provider())
+
+    with pytest.raises(ProviderDisabledError):
+        await off.review("m1")
+    with pytest.raises(SourceNotUsedError):
+        await unused.review("m1")
+    assert off.provider.calls == unused.provider.calls == 0
+
+
+async def test_a_source_that_is_down_passes_its_error_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The item is untouched and the error is the existing calm one."""
+    world = _World(_provider())
+    await world.set_up()
+
+    async def down(kind: str, external_id: str) -> None:
+        raise ProviderUnavailableError("down")
+
+    monkeypatch.setattr(world.provider, "fetch", down)
+
+    with pytest.raises(ProviderUnavailableError):
+        await world.review("m1")
+
+
+async def test_another_persons_item_is_not_found() -> None:
+    """Bob learns nothing about Alice's items."""
+    world = _World(_provider())
+    await world.set_up()
+
+    with pytest.raises(ItemNotFoundError):
+        await world.review("m1", actor=BOB)
+    assert world.provider.calls == 0
+
+
+async def test_the_guard_runs_first() -> None:
+    """Without the permission nothing is read."""
+    world = _World(_provider(), guard=InMemoryAccessGuard(deny=True))
+
+    with pytest.raises(ForbiddenError):
+        await world.review("m1")
