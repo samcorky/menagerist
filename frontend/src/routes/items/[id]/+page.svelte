@@ -62,6 +62,7 @@
 	import { retypeImpact } from '$lib/retype';
 	import ItemCollections from '$lib/components/item-collections.svelte';
 	import ItemContents from '$lib/components/item-contents.svelte';
+	import ItemSources from '$lib/components/item-sources.svelte';
 	import ItemPath from '$lib/components/item-path.svelte';
 	import { reachChoices } from '$lib/item-reach';
 	import { allowsItemType, fitsLimits, parentsByType } from '$lib/connection-limits';
@@ -1012,6 +1013,9 @@
 			>
 				{#if node && reach.contents.length > 0}
 					<ItemContents nodeId={node.id} choices={reach.contents} refreshKey={reachKey} />
+				{/if}
+				{#if node}
+					<ItemSources nodeId={node.id} nodeName={node.name} typeSlug={node.type ?? null} />
 				{/if}
 				<Card.Root>
 					<Card.Header>

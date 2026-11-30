@@ -1,0 +1,145 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import {
+		linkItemToRecord,
+		searchItemCandidates,
+		type CandidateResponse,
+		type ItemSourceLinkResponse,
+		type ItemSourceResponse
+	} from '$lib/api/client';
+	import { networkAwareError } from '$lib/api/errors';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
+	import { candidateLine, searchStart } from '$lib/item-sources';
+
+	// Find the record at a source that an item is, and remember the match. The search starts from
+	// the item's name; picking a result links it. Nothing on the item changes.
+	let {
+		open,
+		itemId,
+		itemName,
+		source,
+		onOpenChange,
+		onLinked
+	}: {
+		open: boolean;
+		itemId: string;
+		itemName: string;
+		source: ItemSourceResponse;
+		onOpenChange: (open: boolean) => void;
+		onLinked: (link: ItemSourceLinkResponse) => void;
+	} = $props();
+
+	let text = $state('');
+	let results = $state<CandidateResponse[] | null>(null);
+	let searching = $state(false);
+	let linking = $state<string | null>(null);
+	let failure = $state<string | null>(null);
+
+	// Only the latest search may land, so a slow answer cannot replace a newer one.
+	let requestId = 0;
+
+	// Each opening starts from the item's name and searches at once.
+	// What the search reads is not tracked, so typing does not start another one.
+	$effect(() => {
+		if (!open) return;
+		untrack(() => {
+			text = searchStart(itemName);
+			results = null;
+			failure = null;
+			if (text) void search();
+		});
+	});
+
+	async function search() {
+		const query = text.trim();
+		if (!query) return;
+		const mine = ++requestId;
+		searching = true;
+		failure = null;
+		const result = await searchItemCandidates({
+			path: { node_id: itemId },
+			body: { provider: source.provider, text: query }
+		});
+		if (mine !== requestId) return;
+		searching = false;
+		if (result.error || !result.data) {
+			results = null;
+			failure = networkAwareError(result).description ?? "Couldn't search just now.";
+			return;
+		}
+		results = result.data;
+	}
+
+	async function choose(candidate: CandidateResponse) {
+		linking = candidate.external_id;
+		const result = await linkItemToRecord({
+			path: { node_id: itemId, provider: source.provider },
+			body: { external_id: candidate.external_id }
+		});
+		linking = null;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		onOpenChange(false);
+		onLinked(result.data);
+		toast.success(`Linked to ${candidate.title}`);
+	}
+
+	function handleSubmit(event: SubmitEvent) {
+		event.preventDefault();
+		void search();
+	}
+</script>
+
+<ResponsiveDialog.Root {open} {onOpenChange}>
+	<ResponsiveDialog.Content title="Link to a record at {source.provider_label}" size="md">
+		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
+			<div class="min-w-0 flex-1 space-y-1.5">
+				<Label for="link-record-text">Search {source.kind_label.toLowerCase()}</Label>
+				<Input id="link-record-text" type="search" bind:value={text} />
+			</div>
+			<Button type="submit" disabled={searching || text.trim() === ''}>
+				{searching ? 'Searching…' : 'Search'}
+			</Button>
+		</form>
+
+		<div class="mt-4 min-h-24" aria-live="polite">
+			{#if failure}
+				<p class="text-sm text-destructive">{failure}</p>
+			{:else if searching}
+				<p class="text-sm text-muted-foreground">Looking…</p>
+			{:else if results !== null && results.length === 0}
+				<p class="text-sm text-muted-foreground">
+					Nothing found. Try a different spelling or fewer words.
+				</p>
+			{:else if results !== null}
+				<ul class="divide-y rounded-xl border">
+					{#each results as candidate (candidate.external_id)}
+						<li>
+							<button
+								type="button"
+								class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-accent focus-visible:bg-accent disabled:opacity-60 sm:py-2"
+								disabled={linking !== null}
+								onclick={() => void choose(candidate)}
+							>
+								<span class="min-w-0 truncate">{candidateLine(candidate)}</span>
+								<span class="shrink-0 text-xs text-muted-foreground">
+									{linking === candidate.external_id ? 'Linking…' : 'Choose'}
+								</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+		<div class="mt-4 flex justify-end">
+			<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
+		</div>
+	</ResponsiveDialog.Content>
+</ResponsiveDialog.Root>
