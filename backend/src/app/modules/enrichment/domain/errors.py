@@ -33,3 +33,7 @@ class TypeNotFoundError(NotFoundError):
 
 class ItemNotFoundError(NotFoundError):
     """Raised when an item does not exist or belongs to someone else."""
+
+
+class SourceNotUsedError(ValidationError):
+    """Raised when an item type is not set up to be enriched from a source."""

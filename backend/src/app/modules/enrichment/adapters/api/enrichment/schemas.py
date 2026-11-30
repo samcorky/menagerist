@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.enrichment.application.link_item import LinkItemCommand
+from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
     SourceChoice,
@@ -14,7 +16,12 @@ if TYPE_CHECKING:
 
     from app.modules.enrichment.application.list_item_sources import ItemSource
     from app.modules.enrichment.application.type_sources import TypeSourceView
-    from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+    from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+    from app.modules.enrichment.domain.provider import (
+        Candidate,
+        ProviderInfo,
+        RecordKind,
+    )
 
 PROVIDER_EXAMPLE: dict[str, Any] = {
     "key": "tmdb",
@@ -225,3 +232,74 @@ class ItemSourceResponse(BaseModel):
                 fetched_at=link.fetched_at,
             ),
         )
+
+
+CANDIDATE_EXAMPLE: dict[str, Any] = {
+    "external_id": "603",
+    "title": "The Matrix",
+    "subtitle": "1999",
+}
+
+
+class SearchSourceRequest(RequestModel):
+    """What to look for at a source."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"provider": "tmdb", "text": "the matrix"}]},
+    )
+
+    provider: str = Field(description="Key of the source to search.")
+    text: str = Field(
+        description="What to look for: a title, a name, or a barcode or ISBN."
+    )
+
+    def to_query(self, item_id: uuid.UUID) -> SearchCandidatesQuery:
+        """Convert to the application query."""
+        return SearchCandidatesQuery(
+            item_id=item_id, provider=self.provider, text=self.text
+        )
+
+
+class CandidateResponse(BaseModel):
+    """One record a source offers as a match."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [CANDIDATE_EXAMPLE]})
+
+    external_id: str = Field(description="The source's own id for the record.")
+    title: str = Field(description="What the record is called.")
+    subtitle: str | None = Field(
+        description="A detail that tells similar records apart, such as a year."
+    )
+
+    @classmethod
+    def from_domain(cls, candidate: Candidate) -> CandidateResponse:
+        """Build from a search result."""
+        return cls(
+            external_id=candidate.external_id,
+            title=candidate.title,
+            subtitle=candidate.subtitle,
+        )
+
+
+class LinkItemRequest(RequestModel):
+    """The record an item is matched to."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"external_id": "603"}]}
+    )
+
+    external_id: str = Field(description="The source's own id for the record.")
+
+    def to_command(self, item_id: uuid.UUID, provider: str) -> LinkItemCommand:
+        """Convert to the application command."""
+        return LinkItemCommand(
+            item_id=item_id, provider=provider, external_id=self.external_id
+        )
+
+
+def link_response(link: EnrichmentLink) -> ItemSourceLinkResponse:
+    """Describe an item link."""
+    return ItemSourceLinkResponse(
+        external_id=link.external_id, kind=link.kind, fetched_at=link.fetched_at
+    )

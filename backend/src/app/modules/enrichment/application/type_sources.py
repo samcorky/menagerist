@@ -3,12 +3,18 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.modules.enrichment.domain.errors import UnknownProviderError
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    SourceNotUsedError,
+    UnknownProviderError,
+)
 
 if TYPE_CHECKING:
+    import uuid
+
     from app.modules.enrichment.application.registry import ProviderRegistry
     from app.modules.enrichment.domain.type_source import TypeSource
-    from app.modules.enrichment.ports.item_types import TypeRef
+    from app.modules.enrichment.ports.item_types import ItemTypes, TypeRef
     from app.modules.enrichment.ports.provider_settings import ProviderSettings
     from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
     from app.shared_kernel.content_filter import ContentFilter
@@ -64,3 +70,29 @@ async def view_of(
         mapping=dict(source.mapping),
         enabled=await settings.is_enabled(source.provider),
     )
+
+
+async def kind_for_item(
+    repos: EnrichmentRepos,
+    item_types: ItemTypes,
+    item_id: uuid.UUID,
+    provider_key: str,
+    scope: ContentFilter,
+) -> str:
+    """Return the kind of record to search for `item_id` at `provider_key`.
+
+    Raises:
+        ItemNotFoundError: If the item cannot be seen.
+        SourceNotUsedError: If the item type is not set up for that source.
+    """
+    item = await item_types.of_item(item_id, scope=scope)
+    if item is None:
+        raise ItemNotFoundError(f"Item {item_id} not found")
+    sources = (
+        [] if item.type is None else await own_or_inherited(repos, item.type, scope)
+    )
+    for source in sources:
+        if source.provider == provider_key:
+            return source.kind
+    msg = f"This item is not set up to be enriched from '{provider_key}'."
+    raise SourceNotUsedError(msg)
