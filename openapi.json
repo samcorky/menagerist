@@ -22804,6 +22804,648 @@
         "x-required-permission": "enrichment:provider:read"
       }
     },
+    "/api/v1/enrichment/types/{node_type_id}/sources": {
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "List Type Sources",
+        "description": "List the sources an item type is enriched from.\n\nOnly what the type set itself: a subtype that has set none is not given its\nparent's here. A source an administrator has since turned off is still listed,\nwith `enabled` false.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "list_type_sources",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item type's id.",
+              "title": "Node Type Id"
+            },
+            "description": "The item type's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TypeSourceResponse"
+                  },
+                  "title": "Response List Type Sources",
+                  "description": "Each entry is a `TypeSourceResponse`."
+                },
+                "example": [
+                  {
+                    "provider": "tmdb",
+                    "provider_label": "The Movie Database",
+                    "kind": "movie",
+                    "kind_label": "Movies",
+                    "mapping": {
+                      "release_year": "year"
+                    },
+                    "enabled": true
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item type does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "TypeNotFoundError",
+                  "status": 404,
+                  "detail": "Item type 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      },
+      "put": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Set Type Sources",
+        "description": "Replace the sources an item type is enriched from.\n\nThe list is the whole set: a source left out is removed and an empty list clears\nit. A source that is turned off is accepted and kept. A mapping may only name\nfields the type has, those of its parent included.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "set_type_sources",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item type's id.",
+              "title": "Node Type Id"
+            },
+            "description": "The item type's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTypeSourcesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TypeSourceResponse"
+                  },
+                  "title": "Response Set Type Sources",
+                  "description": "Each entry is a `TypeSourceResponse`."
+                },
+                "example": [
+                  {
+                    "provider": "tmdb",
+                    "provider_label": "The Movie Database",
+                    "kind": "movie",
+                    "kind_label": "Movies",
+                    "mapping": {
+                      "release_year": "year"
+                    },
+                    "enabled": true
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a provider does not search the kind of record asked for.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "UnknownRecordKindError",
+                  "status": 400,
+                  "detail": "'The Movie Database' does not search 'book'.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a provider key is not one this server has.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "UnknownProviderError",
+                  "status": 404,
+                  "detail": "There is no enrichment source called 'nope'.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/items/{node_id}/sources": {
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "List Item Sources",
+        "description": "List the sources the Enrich button offers for an item.\n\nEmpty when the type of the item has no source turned on, and then there is no\nbutton. A subtype that has set none uses its parent's. Each source carries the\nrecord the item is already matched to, if any.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "list_item_sources",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemSourceResponse"
+                  },
+                  "title": "Response List Item Sources",
+                  "description": "Each entry is a `ItemSourceResponse`."
+                },
+                "example": [
+                  {
+                    "provider": "tmdb",
+                    "provider_label": "The Movie Database",
+                    "kind": "movie",
+                    "kind_label": "Movies",
+                    "link": {
+                      "external_id": "603",
+                      "kind": "movie",
+                      "fetched_at": "2026-11-30T12:00:00Z"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/sources"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
     "/api/v1/bundles/import/plan": {
       "post": {
         "tags": [
@@ -39099,7 +39741,9 @@
       "EnrichmentPermission": {
         "type": "string",
         "enum": [
-          "enrichment:provider:read"
+          "enrichment:provider:read",
+          "enrichment:source:read",
+          "enrichment:source:write"
         ],
         "title": "EnrichmentPermission",
         "description": "Permissions for enrichment from outside sources."
@@ -40474,6 +41118,99 @@
         ],
         "title": "ItemImportSort",
         "description": "What a person's uploaded files can be sorted by: fields of the response."
+      },
+      "ItemSourceLinkResponse": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's own id for the record."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record."
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At",
+            "description": "When the record was last fetched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_id",
+          "kind",
+          "fetched_at"
+        ],
+        "title": "ItemSourceLinkResponse",
+        "description": "The outside record an item is matched to.",
+        "examples": [
+          {
+            "external_id": "603",
+            "fetched_at": "2026-11-30T12:00:00Z",
+            "kind": "movie"
+          }
+        ]
+      },
+      "ItemSourceResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label",
+            "description": "What the source is called."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record it searches."
+          },
+          "kind_label": {
+            "type": "string",
+            "title": "Kind Label",
+            "description": "What to call that kind of record."
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemSourceLinkResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The record the item is already matched to, or null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_label",
+          "kind",
+          "kind_label",
+          "link"
+        ],
+        "title": "ItemSourceResponse",
+        "description": "A source the Enrich button offers for an item.",
+        "examples": [
+          {
+            "kind": "movie",
+            "kind_label": "Movies",
+            "link": {
+              "external_id": "603",
+              "fetched_at": "2026-11-30T12:00:00Z",
+              "kind": "movie"
+            },
+            "provider": "tmdb",
+            "provider_label": "The Movie Database"
+          }
+        ]
       },
       "JobResponse": {
         "properties": {
@@ -44644,6 +45381,39 @@
         "title": "SetOwnAvatarBody",
         "description": "The multipart form for `set_own_avatar`."
       },
+      "SetTypeSourcesRequest": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Sources",
+            "description": "Every source the type is enriched from; an empty list clears it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "title": "SetTypeSourcesRequest",
+        "description": "The whole list of sources for an item type; it replaces what was there.",
+        "examples": [
+          {
+            "sources": [
+              {
+                "kind": "movie",
+                "mapping": {
+                  "release_year": "year"
+                },
+                "provider": "tmdb"
+              }
+            ]
+          }
+        ]
+      },
       "SettingJson": {
         "anyOf": [
           {
@@ -44956,6 +45726,45 @@
         "title": "SortOrder",
         "description": "The direction of a list's `order` parameter."
       },
+      "SourceChoiceRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source, as the sources list gives."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record to search."
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Mapping",
+            "description": "Each field name of the source, sent to a field key of the type. May be left empty and filled in when matching."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "kind"
+        ],
+        "title": "SourceChoiceRequest",
+        "description": "One source chosen for an item type.",
+        "examples": [
+          {
+            "kind": "movie",
+            "mapping": {
+              "release_year": "year"
+            },
+            "provider": "tmdb"
+          }
+        ]
+      },
       "StageMediaBody": {
         "properties": {
           "file": {
@@ -45058,6 +45867,66 @@
         ],
         "title": "TransferPermission",
         "description": "Permissions for importing and exporting bundle files.\n\nExporting a file is `BUNDLE_READ`, so a read-only token can export. The\ntargets underneath still check the permission for each kind of thing a bundle\nholds, such as saving presets."
+      },
+      "TypeSourceResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label",
+            "description": "What the source is called."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record it searches."
+          },
+          "kind_label": {
+            "type": "string",
+            "title": "Kind Label",
+            "description": "What to call that kind of record."
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Mapping",
+            "description": "Each field name of the source, sent to a field key of the type."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether an administrator has the source turned on. A source that is off is kept, and offered again when it is turned back on."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_label",
+          "kind",
+          "kind_label",
+          "mapping",
+          "enabled"
+        ],
+        "title": "TypeSourceResponse",
+        "description": "A source an item type is enriched from.",
+        "examples": [
+          {
+            "enabled": true,
+            "kind": "movie",
+            "kind_label": "Movies",
+            "mapping": {
+              "release_year": "year"
+            },
+            "provider": "tmdb",
+            "provider_label": "The Movie Database"
+          }
+        ]
       },
       "UninstallResultResponse": {
         "properties": {

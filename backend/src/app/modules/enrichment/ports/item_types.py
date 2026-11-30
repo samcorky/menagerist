@@ -1,0 +1,41 @@
+import uuid
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from app.shared_kernel.content_filter import ContentFilter
+
+
+@dataclass(frozen=True, kw_only=True)
+class TypeRef:
+    """An item type as enrichment needs it: where it sits and which fields it has.
+
+    `field_keys` are the live fields items of the type use, its parent's included, so
+    a mapping can be checked against them.
+    """
+
+    id: uuid.UUID
+    slug: str
+    parent_id: uuid.UUID | None
+    field_keys: frozenset[str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemType:
+    """The type of one item; `type` is `None` for an item with no type."""
+
+    type: TypeRef | None
+
+
+class ItemTypes(Protocol):
+    """Enrichment's read-only view of item types and the type each item has."""
+
+    async def get(self, type_id: uuid.UUID, *, scope: ContentFilter) -> TypeRef | None:
+        """Return the type, or `None` if it is missing, deleted or not in `scope`."""
+        ...
+
+    async def of_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> ItemType | None:
+        """Return the type of the item, or `None` if the item cannot be seen."""
+        ...

@@ -2268,3 +2268,14 @@ Re-enriching an item from the record it was matched to needs a stored provider a
 - **Travels with the person, not the instance backup rules.** Items keep their ids in a personal export, so links export and import with them (optional, so an older archive imports); a link to a soft-deleted item is left out so it cannot dangle. The table is kept in an instance backup. Duplicate-item does not copy a link, since it is keyed by item id.
 - **The hashes are opaque here.** The three-way comparison (stored hash, current value, source value) is first needed by the review step (#359) and by #234, so the helpers move to the shared kernel when the second user arrives, not before.
 - **Not built yet.** The use cases (link, re-enrich, unlink) and the API arrive with the Enrich button (#358), which defines the flows. Whether unlinking deletes the row or keeps it as "unlinked" is decided there.
+
+## An item type remembers its sources in the enrichment module (2026-11-30)
+
+Which outside sources enrich which item types (#358) is stored as `enrichment_type_sources`, one row per owner, type and provider, holding the kind of record to search and a field mapping. The graph module learns nothing about enrichment.
+
+- **Keyed by the type id, not the slug.** Backup and import already check references by id, and a stored source follows the type through a rename. A deleted type leaves its rows behind until purged; the personal export leaves out the sources of a type it leaves out.
+- **A subtype uses its parent's sources until it sets its own.** The same rule as colour and icon. A type with its own list never merges with the parent's, so a person always sees what a type does by reading one list.
+- **A source that is off is kept.** Choosing one is allowed while an administrator has it off, the type editor shows it as off, and the item page shows no button for it. Turning the switch back on brings everything back. A source this server no longer has, or a kind the provider stopped searching, is skipped on read and refused on write.
+- **The mapping is stored as an opaque object.** The provider's field name to a field key of the type, which may be empty. Checking that every target is a live field of the type (parent fields included) is all that is done here; proposing and editing the mapping is the review (#359).
+- **Reads from the graph go through a port.** `ItemTypes` gives enrichment a type's id, parent and live field keys, and an item's type, and is bridged to the graph repositories in `entrypoints/api/shared/bridges/`, so the enrichment module imports nothing from graph.
+- **Access.** `enrichment:source:read` and `enrichment:source:write`, both content permissions every member holds and a token may be granted.
