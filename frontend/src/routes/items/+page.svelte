@@ -553,12 +553,15 @@
 			bind:value={searchInput}
 			type="search"
 			placeholder="Search your items…"
-			class="flex h-9 min-w-0 flex-1 basis-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none sm:max-w-sm sm:basis-auto md:text-sm"
+			class="flex h-9 min-w-0 flex-1 basis-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none max-sm:order-1 max-sm:basis-0 sm:max-w-sm sm:basis-auto md:text-sm"
 		/>
-		<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+		<!-- On a phone the search box and view toggle share a row, and Filters, Sort and Select the
+		     next: this group steps aside (contents) so its controls can be placed with `order`. -->
+		<div class="hidden max-sm:order-3 max-sm:block max-sm:basis-full" aria-hidden="true"></div>
+		<div class="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:contents">
 			<Button
 				variant="outline"
-				class="max-sm:h-11"
+				class="max-sm:order-4 max-sm:h-11 max-sm:flex-1"
 				aria-haspopup="dialog"
 				onclick={() => openFilters(null)}
 			>
@@ -574,7 +577,7 @@
 			</Button>
 			<NativeSelect.Root
 				size="sm"
-				class="shrink-0 max-sm:[&_select[data-size]]:h-11"
+				class="shrink-0 max-sm:order-5 max-sm:min-w-0 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
 				aria-label="Sort by"
 				value={sortChoice}
 				onchange={(e) => setSort(e.currentTarget.value)}
@@ -589,7 +592,7 @@
 			{#if showExampleFilter}
 				<NativeSelect.Root
 					size="sm"
-					class="max-sm:[&_select[data-size]]:h-11"
+					class="max-sm:order-6 max-sm:[&_select[data-size]]:h-11"
 					aria-label="Examples"
 					value={exampleFilter}
 					onchange={(e) => setExampleFilter(e.currentTarget.value as ExampleFilter)}
@@ -604,15 +607,15 @@
 			{#if showSelect}
 				<Button
 					variant={selection.active ? 'secondary' : 'outline'}
-					class="max-sm:h-11"
+					class="max-sm:order-7 max-sm:h-11 max-sm:w-11 max-sm:px-0"
 					aria-pressed={selection.active}
 					onclick={() => (selection.active ? selection.exit() : selection.enter())}
 				>
 					<ListChecks />
-					Select
+					<span class="max-sm:sr-only">Select</span>
 				</Button>
 			{/if}
-			<div class="flex items-center gap-1">
+			<div class="flex items-center gap-1 max-sm:order-2">
 				<button
 					onclick={() => (viewMode = 'list')}
 					class="relative rounded-md p-1.5 transition-colors after:absolute after:-inset-1.5 after:content-[''] {viewMode ===
