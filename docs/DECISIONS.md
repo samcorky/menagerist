@@ -2237,3 +2237,13 @@ The four callers of `OutboundHttp` (GitHub releases, GHCR, the cat service and O
 - **`also_return` keeps the special statuses in the caller.** GitHub's 403 with an exhausted rate limit, GHCR's 401 and 403 and Open Library's 404 on an edition come back as replies, not errors.
 - **Logging stays in the caller.** The helper never logs, so no address or query can leak from it.
 - **Behaviour did not change.** The callers' existing tests pass unedited.
+
+## Short-lived values sit behind one port (2026-11-30)
+
+Enrichment needs a reply cache and a per-provider throttle, the Status page needs the last outcome of each source, and the request limiter keeps its own in-process counts. They share one need: a value that expires by itself. `ShortLivedStore` is that port, in `shared_kernel`, with `get`, `put` (time to live), `hit` (an atomic count in a window), `delete` and `clear` (explicit invalidation of one entry or a namespace) and `sweep`. Callers invalidate mostly by key design (what a value depends on, and a version, go in the key); there are no prefix deletes or tags, which nothing needs and a Redis adapter would find hard.
+
+- **One unlogged Postgres table.** It is correct across workers, skips the write-ahead log, and a crash only empties it. It is excluded from backups. The port has no SQL-shaped methods, so a Redis adapter could be added without changing a caller; none is planned.
+- **Database clock.** Expiry is judged with `clock_timestamp()` so workers agree, and so a long transaction does not freeze it.
+- **Own transaction per call.** A cache write or a count never rolls back with the request that made it.
+- **Expired rows are swept as they are written** (on a `put`, and when a `hit` starts a window), with `sweep` for a scheduled job if one is ever wanted.
+- **Not done here.** Moving the request limiter onto it changes behaviour that works today, so it is its own change (#933); the enrichment cache and throttle are #361.
