@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemSourceResponse } from '$lib/api/client';
+import {
+	candidateLine,
+	linkedTo,
+	searchStart,
+	withLink,
+	withoutLink,
+	wordsFor
+} from '$lib/item-sources';
+
+const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => ({
+	provider: 'films',
+	provider_label: 'Film database',
+	kind: 'movie',
+	kind_label: 'Movies',
+	link: null,
+	...over
+});
+
+const link = { external_id: 'm1', kind: 'movie', fetched_at: '2026-11-30T12:00:00Z' };
+
+describe('wordsFor', () => {
+	it('names what the person can do for a source that is not linked', () => {
+		expect(wordsFor(source())).toEqual({
+			status: 'Not matched to a record yet',
+			action: 'Link to a record at Film database'
+		});
+	});
+
+	it('says an item is matched, and offers to let go of the match', () => {
+		expect(wordsFor(source({ link }))).toEqual({
+			status: 'Matched to a record at Film database',
+			action: 'Unlink from Film database'
+		});
+	});
+});
+
+describe('linkedTo', () => {
+	it('is true only for a source with a link', () => {
+		expect(linkedTo(source())).toBe(false);
+		expect(linkedTo(source({ link }))).toBe(true);
+	});
+});
+
+describe('withLink and withoutLink', () => {
+	const sources = [source(), source({ provider: 'books', provider_label: 'Books', kind: 'book' })];
+
+	it('records a new link on one source and leaves the others', () => {
+		const next = withLink(sources, 'films', link);
+		expect(next[0].link).toEqual(link);
+		expect(next[1].link).toBeNull();
+	});
+
+	it('forgets a link on one source', () => {
+		const linked = withLink(sources, 'films', link);
+		expect(withoutLink(linked, 'films')[0].link).toBeNull();
+	});
+});
+
+describe('searchStart', () => {
+	it('starts the search from the item name, trimmed', () => {
+		expect(searchStart('  Dune  ')).toBe('Dune');
+	});
+
+	it('starts empty for an item with no name worth searching', () => {
+		expect(searchStart('   ')).toBe('');
+	});
+});
+
+describe('candidateLine', () => {
+	it('shows the title and the detail that tells similar records apart', () => {
+		expect(candidateLine({ external_id: '1', title: 'The Matrix', subtitle: '1999' })).toBe(
+			'The Matrix (1999)'
+		);
+	});
+
+	it('shows just the title when there is no detail', () => {
+		expect(candidateLine({ external_id: '1', title: 'The Matrix', subtitle: null })).toBe(
+			'The Matrix'
+		);
+	});
+});
