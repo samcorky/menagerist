@@ -93,6 +93,7 @@ services:
       interval: 30s
       timeout: 10s
       start_period: 90s
+      start_interval: 2s
       retries: 3
     stop_grace_period: 45s
 
