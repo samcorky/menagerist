@@ -26,6 +26,10 @@ class EnrichmentLinkRepository(Protocol):
         """Delete a link, so the item is no longer matched to that record."""
         ...
 
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        """Delete every link of an item that is being hard-deleted, whoever owns it."""
+        ...
+
     async def get_for_item(
         self, item_id: uuid.UUID, provider: str, *, scope: ContentFilter
     ) -> EnrichmentLink | None:

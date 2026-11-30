@@ -12,6 +12,14 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     in_memory_graph_stores,
 )
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.examples.application.install_example_pack import (
     InstallExamplePack,
     InstallExamplePackCommand,
@@ -47,11 +55,13 @@ class Rig:
         *,
         world: World,
         collection_repos: CollectionsRepos,
+        enrichment: EnrichmentRepos,
         graph: GraphPackTarget,
         collections: CollectionPackTarget,
     ) -> None:
         self.world = world
         self.collection_repos = collection_repos
+        self.enrichment = enrichment
         self.graph = graph
         self.collections = collections
 
@@ -93,6 +103,7 @@ class Rig:
             "media_attachments": len(media.attachments._store),  # type: ignore[attr-defined]
             "media_assets": len(media.assets._assets),  # type: ignore[attr-defined]
             "files": len(self.world.storage._files),
+            "enrichment_links": len(self.enrichment.links._links),  # type: ignore[attr-defined]
         }
 
     async def node(self, name: str) -> Node:
@@ -126,12 +137,21 @@ def _rig(make_world: MakeWorld, sample_pack: SamplePack) -> Rig:
     )
     world = make_world(pack)
     repos = build_in_memory_collections_repos()
+    enrichment = EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+    )
     return Rig(
         world=world,
         collection_repos=repos,
+        enrichment=enrichment,
         graph=GraphPackTarget(
             in_memory_graph_stores(
-                world.graph_repos, world.media_repos, world.preset_repos, repos
+                world.graph_repos,
+                world.media_repos,
+                world.preset_repos,
+                repos,
+                enrichment,
             ),
             world.actor,
         ),
@@ -144,7 +164,7 @@ def _rig(make_world: MakeWorld, sample_pack: SamplePack) -> Rig:
 async def test_nothing_the_pack_created_remains_after_uninstall(
     make_world: MakeWorld, sample_pack: SamplePack
 ) -> None:
-    """Items, connections, collections, memberships, covers and files are all gone."""
+    """Items, connections, collections, memberships, covers, files and links go."""
     rig = _rig(make_world, sample_pack)
     await rig.install()
     assert rig.rows() == {
@@ -155,7 +175,15 @@ async def test_nothing_the_pack_created_remains_after_uninstall(
         "media_attachments": 1,
         "media_assets": 1,
         "files": 1,
+        "enrichment_links": 0,
     }
+    item = next(iter(rig.world.graph_repos.nodes._nodes.values()))  # type: ignore[attr-defined]
+    await rig.enrichment.links.add(
+        EnrichmentLink.create(
+            rig.world.actor.id, item.id, "open_library", "book", "OL1W", {}
+        )
+    )
+    assert rig.rows()["enrichment_links"] == 1
 
     await rig.uninstall()
 

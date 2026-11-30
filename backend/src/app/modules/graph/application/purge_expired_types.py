@@ -5,12 +5,14 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.graph.application.type_scope import owner_scope
+from app.modules.graph.ports.type_dependents import TypeDependents  # noqa: TC001
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.errors import ValidationError
 
 if TYPE_CHECKING:
+    from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
 
 logger = structlog.get_logger()
@@ -51,9 +53,16 @@ class PurgeExpiredTypes(
     afterwards. A type is left alone while any item or connection, live or in
     Recently deleted, still carries its slug, unless a live type has since taken
     that slug over. Run this after the items and connections have been purged.
+    What other modules keep for an item type (its enrichment sources) goes first.
     """
 
     access: ClassVar[Access] = System()
+
+    def __init__(
+        self, uow: GraphUnitOfWork, guard: AccessGuard, dependents: TypeDependents
+    ) -> None:
+        super().__init__(uow, guard)
+        self._dependents = dependents
 
     async def _handle(
         self, command: PurgeExpiredTypesCommand, actor: Actor
@@ -94,6 +103,7 @@ class PurgeExpiredTypes(
                     ):
                         continue
                     if not command.dry_run:
+                        await self._dependents.purge_for_type(node_type.id)
                         await repos.node_types.purge(node_type.id)
                         await self._uow.commit()
                 swept += 1

@@ -61,6 +61,24 @@ from app.modules.collections.ports.unit_of_work import (
     CollectionsRepos,
     CollectionsUnitOfWork,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_enrichment_uow,
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.application.purge_item_links import (
+    PurgeItemLinks,
+    PurgeItemLinksCommand,
+)
+from app.modules.enrichment.ports.unit_of_work import (
+    EnrichmentRepos,
+    EnrichmentUnitOfWork,
+)
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_graph_repos,
     create_graph_uow,
@@ -204,6 +222,7 @@ class GraphStores:
     ]
     collections: Callable[[], AbstractAsyncContextManager[CollectionsRepos]]
     collections_uow: Callable[[], CollectionsUnitOfWork]
+    enrichment_uow: Callable[[], EnrichmentUnitOfWork]
 
 
 @dataclass(kw_only=True)
@@ -248,9 +267,14 @@ def in_memory_graph_stores(
     media_repos: MediaRepos,
     preset_repos: PresetRepos,
     collection_repos: CollectionsRepos | None = None,
+    enrichment_repos: EnrichmentRepos | None = None,
 ) -> GraphStores:
     """Stores over in-memory repositories, for tests."""
     collection_repos = collection_repos or build_in_memory_collections_repos()
+    enrichment_repos = enrichment_repos or EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+    )
 
     @asynccontextmanager
     async def read() -> AsyncIterator[GraphRepos]:
@@ -275,6 +299,7 @@ def in_memory_graph_stores(
         choice_lists=choice_lists,
         collections=collections,
         collections_uow=lambda: create_in_memory_collections_uow(collection_repos),
+        enrichment_uow=lambda: create_in_memory_enrichment_uow(enrichment_repos),
     )
 
 
@@ -355,6 +380,7 @@ def build_graph_stores(
         choice_lists=choice_lists,
         collections=collections,
         collections_uow=lambda: create_collections_uow(session_factory),
+        enrichment_uow=lambda: create_enrichment_uow(session_factory),
     )
 
 
@@ -1046,7 +1072,9 @@ class GraphPackTarget:
         return RemoveResult.REMOVED
 
     async def _purge_item(self, item_id: uuid.UUID) -> RemoveResult:
-        """Hard-delete an item the actor owns, with its connections and memberships.
+        """Hard-delete an item the actor owns, with what hangs off it.
+
+        That is its connections, memberships and enrichment links.
 
         The item goes last, so a run interrupted before that finds it and repeats.
         """
@@ -1055,6 +1083,9 @@ class GraphPackTarget:
                 return RemoveResult.ALREADY_GONE
         await PurgeItemMemberships(self._stores.collections_uow(), self._access).handle(
             PurgeItemMembershipsCommand(item_id=item_id), SYSTEM_ACTOR
+        )
+        await PurgeItemLinks(self._stores.enrichment_uow(), self._access).handle(
+            PurgeItemLinksCommand(item_id=item_id), SYSTEM_ACTOR
         )
         await PurgeNode(self._stores.uow(), self._access).handle(
             PurgeNodeCommand(node_id=item_id), SYSTEM_ACTOR

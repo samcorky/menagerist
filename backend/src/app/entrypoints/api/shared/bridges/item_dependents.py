@@ -13,6 +13,13 @@ from app.modules.collections.application.purge_item_memberships import (
     PurgeItemMemberships,
     PurgeItemMembershipsCommand,
 )
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_enrichment_uow,
+)
+from app.modules.enrichment.application.purge_item_links import (
+    PurgeItemLinks,
+    PurgeItemLinksCommand,
+)
 from app.modules.media.adapters.api.dependencies import get_media_storage
 from app.modules.media.adapters.persistence.unit_of_work import (
     build_media_repos,
@@ -37,11 +44,14 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
+    from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
     from app.modules.media.ports.unit_of_work import MediaRepos, MediaUnitOfWork
 
 
 class ItemDependentsPurger:
-    """Purges an item's memberships and attachments through the System use cases.
+    """Purges an item's memberships, attachments and enrichment links.
+
+    Each goes through its module's System use case.
 
     The caller has already confirmed the item is the person's own and deleted.
     An asset another attachment still uses is kept; stored files go only after
@@ -55,16 +65,18 @@ class ItemDependentsPurger:
         storage: MediaStoragePort,
         collections_uow: Callable[[], CollectionsUnitOfWork],
         media_uow: Callable[[], MediaUnitOfWork],
+        enrichment_uow: Callable[[], EnrichmentUnitOfWork],
         media_read: Callable[[], AbstractAsyncContextManager[MediaRepos]],
     ) -> None:
         self._guard = guard
         self._storage = storage
         self._collections_uow = collections_uow
         self._media_uow = media_uow
+        self._enrichment_uow = enrichment_uow
         self._media_read = media_read
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
-        """Remove the item from every collection and delete its attachments."""
+        """Remove the item from collections and delete its attachments and links."""
         async with self._media_read() as repos:
             # all-users: system clean-up of an item the caller has been checked to own
             attachments = await repos.attachments.list_for_target(
@@ -76,6 +88,9 @@ class ItemDependentsPurger:
             )
         await PurgeItemMemberships(self._collections_uow(), self._guard).handle(
             PurgeItemMembershipsCommand(item_id=item_id), SYSTEM_ACTOR
+        )
+        await PurgeItemLinks(self._enrichment_uow(), self._guard).handle(
+            PurgeItemLinksCommand(item_id=item_id), SYSTEM_ACTOR
         )
 
 
@@ -98,5 +113,6 @@ def get_item_dependents(
         storage=storage,
         collections_uow=lambda: create_collections_uow(session_factory),
         media_uow=lambda: create_media_uow(session_factory),
+        enrichment_uow=lambda: create_enrichment_uow(session_factory),
         media_read=media_read,
     )
