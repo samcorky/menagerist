@@ -37,6 +37,7 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
+from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
 from app.modules.enrichment.ports.unit_of_work import (
@@ -47,6 +48,7 @@ from app.platform.database import get_session_factory
 from app.platform.outbound_http import outbound_http
 from app.platform.short_lived_store import get_short_lived_store
 from app.shared_kernel.access_guard import AccessGuard
+from app.shared_kernel.short_lived_store import ShortLivedStore
 
 
 @lru_cache(maxsize=1)
@@ -173,5 +175,20 @@ def get_apply_review_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+    store: Annotated[ShortLivedStore, Depends(get_undo_store)],
 ) -> ApplyReview:
-    return ApplyReview(uow, guard, registry, settings, item_types, item_fields)
+    return ApplyReview(uow, guard, registry, settings, item_types, item_fields, store)
+
+
+def get_undo_store() -> ShortLivedStore:
+    """Where what is needed to undo an apply is kept, for a short while."""
+    return get_short_lived_store()
+
+
+def get_undo_review_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+    store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+) -> UndoReview:
+    return UndoReview(uow, guard, item_fields, store)

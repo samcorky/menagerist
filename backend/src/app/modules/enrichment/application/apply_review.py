@@ -7,6 +7,7 @@ import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import source_for_item
+from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.conversion import convert
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
@@ -14,6 +15,7 @@ from app.modules.enrichment.domain.errors import (
     StorageNotAllowedError,
 )
 from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
+from app.modules.enrichment.domain.undo import LinkState, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
@@ -27,6 +29,7 @@ from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.errors import StaleVersionError, ValidationError
 from app.shared_kernel.field_hash import value_hash
+from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 
 if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
@@ -69,6 +72,7 @@ class ApplyResult:
 
     version: datetime
     applied: list[str]
+    undo_id: str | None
 
 
 class ApplyReview(
@@ -94,8 +98,10 @@ class ApplyReview(
         settings: ProviderSettings,
         item_types: ItemTypes,
         item_fields: ItemFields,
+        store: ShortLivedStore,
     ) -> None:
         super().__init__(uow, guard)
+        self._store = store
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
@@ -124,17 +130,33 @@ class ApplyReview(
                 raise StorageNotAllowedError(msg)
             record = await provider.fetch(source.kind, command.external_id)
             converted, hashes = self._convert(command, item, record)
+            changes = build_changes(item, converted)
             written = await self._item_fields.write(
                 command.item_id,
-                build_changes(item, converted),
+                changes,
                 expected_version=command.version,
                 actor=actor,
             )
-            await self._record(repos, command, source, record, hashes, actor, scope)
+            before = await self._record(
+                repos, command, source, record, hashes, actor, scope
+            )
             await self._uow.commit()
+        undo_id = await keep(
+            self._store,
+            UndoRecord(
+                owner_id=actor.id,
+                item_id=command.item_id,
+                provider=command.provider,
+                version=written.version,
+                changes=build_undo(item, changes),
+                link=before,
+            ),
+        )
         logger.debug("review applied", item_id=command.item_id, count=len(hashes))
         return ApplyResult(
-            version=written.version, applied=[f.source_field for f in command.fields]
+            version=written.version,
+            applied=[f.source_field for f in command.fields],
+            undo_id=undo_id,
         )
 
     @staticmethod
@@ -178,10 +200,23 @@ class ApplyReview(
         hashes: dict[str, str],
         actor: Actor,
         scope: ContentFilter,
-    ) -> None:
-        """Keep the digests on the item's link and the mapping on the type's source."""
+    ) -> LinkState | None:
+        """Keep the digests on the link and the mapping on the type's source.
+
+        Returns the link as it was before, or `None` if the apply made it.
+        """
         link = await repos.links.get_for_item(
             command.item_id, command.provider, scope=scope
+        )
+        before = (
+            None
+            if link is None
+            else LinkState(
+                kind=link.kind,
+                external_id=link.external_id,
+                fields=dict(link.fields),
+                fetched_at=link.fetched_at,
+            )
         )
         if link is None:
             await repos.links.add(
@@ -210,3 +245,4 @@ class ApplyReview(
         await repos.type_sources.replace_for_type(
             source.type_id, sources, owner_id=actor.id
         )
+        return before

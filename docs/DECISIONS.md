@@ -2301,3 +2301,12 @@ Reviewing what a source would change on an item (#359) is a preview and an apply
 - **Where fields go is remembered per type.** What the person chose for each field, ticked or not, is saved on the source of the type that defines it (the parent's when the item's type inherits it), so the next review starts from it. A mapping may name the core fields (name, description, tags) as well as the type's own.
 - **A source that allows no storage can be looked at but not applied.** `ProviderInfo` carries `storage_allowed` and an attribution line, both defaulted until #895 declares them per source.
 - **A new error.** `StaleVersionError` is a `ConflictError`, so it answers 409.
+
+## An apply can be undone for an hour, from what the server kept (2026-11-30)
+
+Applying a review gives back an `undo_id`. The values to put back are not sent to the browser: the server keeps them in the short-lived store for an hour (what the apply changed, the item's version it produced, and the link as it was), under an unguessable token.
+
+- **It only works while nothing has changed.** The undo is refused (409) if the item is no longer at the version the apply produced, so it can never overwrite something the person did afterwards; it works once, for the person and the item it was made for, and an unknown, used or expired token is a 404 that says nothing about why.
+- **What it puts back.** Only the fields the apply changed. Tags and details return whole, exactly as they were, rather than by taking away what was added. A description that was empty returns as the empty string, since the item update leaves a missing one unchanged. A match the apply created is removed; one it changed is put back with its digests; one the person removed in between is recreated as it was.
+- **The remembered mapping stays.** Where fields were said to go is a preference for the type, not part of what was written, so undo leaves it.
+- **A convenience, never a gate.** If the store is down or a record is too large for it, the apply still succeeds and simply has no `undo_id`.
