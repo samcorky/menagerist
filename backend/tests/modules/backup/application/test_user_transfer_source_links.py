@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from app.shared_kernel.content_filter import ContentFilter
 
 LINK_TABLE = "data/source_links.ndjson"
+ENRICHMENT_TABLE = "data/enrichment_links.ndjson"
 
 
 class _SnapshotWithoutLinks(InMemoryUserDatabaseSnapshot):
@@ -44,7 +45,8 @@ class _SnapshotWithoutLinks(InMemoryUserDatabaseSnapshot):
 
         async def members() -> AsyncGenerator[ArchiveMember]:
             async for member in inner:
-                if member.name != LINK_TABLE:
+                # An archive from before source links also predates enrichment links.
+                if member.name not in {LINK_TABLE, ENRICHMENT_TABLE}:
                     yield member
 
         return members()

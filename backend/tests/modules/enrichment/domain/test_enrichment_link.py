@@ -1,0 +1,70 @@
+"""An item's remembered match to an outside record."""
+
+import uuid
+
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+
+OWNER = uuid.uuid4()
+ITEM = uuid.uuid4()
+
+
+def _link(**overrides: object) -> EnrichmentLink:
+    values: dict[str, object] = {
+        "owner_id": OWNER,
+        "item_id": ITEM,
+        "provider": "open_library",
+        "kind": "book",
+        "external_id": "OL1M",
+        "fields": {"title": "h1"},
+    }
+    values.update(overrides)
+    return EnrichmentLink.create(**values)  # type: ignore[arg-type]
+
+
+def test_a_new_link_remembers_the_match_and_when_it_was_fetched() -> None:
+    """The record, the item and the hashes as first applied."""
+    link = _link()
+
+    assert (link.provider, link.kind, link.external_id) == (
+        "open_library",
+        "book",
+        "OL1M",
+    )
+    assert link.item_id == ITEM
+    assert link.fields == {"title": "h1"}
+    assert link.fetched_at == link.created_at
+
+
+def test_a_link_keeps_its_own_copy_of_the_hashes() -> None:
+    """Changing the caller's dict later does not change the link."""
+    hashes = {"title": "h1"}
+    link = _link(fields=hashes)
+    hashes["title"] = "changed"
+
+    assert link.fields == {"title": "h1"}
+
+
+def test_a_refetch_updates_the_id_the_source_resolved_to_and_the_hashes() -> None:
+    """A merged record's surviving id replaces the old one."""
+    link = _link()
+    before = link.updated_at
+
+    link.record_fetch("OL2M", {"title": "h2", "pages": "h3"})
+
+    assert link.external_id == "OL2M"
+    assert link.fields == {"title": "h2", "pages": "h3"}
+    assert link.fetched_at >= before
+    assert link.updated_at >= before
+
+
+def test_choosing_a_different_match_replaces_the_record() -> None:
+    """The person picks another record: new id, new kind, new hashes."""
+    link = _link()
+
+    link.relink("movie", "tt1", {"title": "h9"})
+
+    assert (link.kind, link.external_id, link.fields) == (
+        "movie",
+        "tt1",
+        {"title": "h9"},
+    )

@@ -1,0 +1,30 @@
+from typing import TYPE_CHECKING
+
+from app.modules.enrichment.adapters.persistence.enrichment_link_repository import (
+    SqlAlchemyEnrichmentLinkRepository,
+)
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.platform.unit_of_work import SqlAlchemySessionUnitOfWork
+from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
+
+
+def build_enrichment_repos(session: AsyncSession) -> EnrichmentRepos:
+    """Build an `EnrichmentRepos` bundle of SQLAlchemy repositories over `session`."""
+    return EnrichmentRepos(links=SqlAlchemyEnrichmentLinkRepository(session))
+
+
+def create_enrichment_uow(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> EnrichmentUnitOfWork:
+    """Wrap a session factory in a SqlAlchemySessionUnitOfWork."""
+    return SqlAlchemySessionUnitOfWork(session_factory, build_enrichment_repos)
+
+
+def create_in_memory_enrichment_uow(repos: EnrichmentRepos) -> EnrichmentUnitOfWork:
+    """Wrap repos in an InMemoryUnitOfWork."""
+    return InMemoryUnitOfWork(repos)

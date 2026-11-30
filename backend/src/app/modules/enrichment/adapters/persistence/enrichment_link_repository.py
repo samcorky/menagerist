@@ -1,0 +1,130 @@
+from typing import TYPE_CHECKING
+
+import structlog
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+
+from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.platform.orm_mixins import owned_by
+from app.shared_kernel.errors import ConflictError
+
+if TYPE_CHECKING:
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.shared_kernel.content_filter import ContentFilter
+
+logger = structlog.get_logger()
+
+
+def _to_domain(model: EnrichmentLinkModel) -> EnrichmentLink:
+    return EnrichmentLink(
+        id=model.id,
+        owner_id=model.owner_id,
+        item_id=model.item_id,
+        provider=model.provider,
+        kind=model.kind,
+        external_id=model.external_id,
+        fields=dict(model.fields),
+        fetched_at=model.fetched_at,
+        created_at=model.created_at,
+        updated_at=model.updated_at,
+    )
+
+
+def _to_model(link: EnrichmentLink) -> EnrichmentLinkModel:
+    return EnrichmentLinkModel(
+        id=link.id,
+        owner_id=link.owner_id,
+        item_id=link.item_id,
+        provider=link.provider,
+        kind=link.kind,
+        external_id=link.external_id,
+        fields=dict(link.fields),
+        fetched_at=link.fetched_at,
+        created_at=link.created_at,
+        updated_at=link.updated_at,
+    )
+
+
+class SqlAlchemyEnrichmentLinkRepository:
+    """Postgres-backed `EnrichmentLinkRepository`, scoped to one session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, link: EnrichmentLink) -> None:
+        """Add a new link, refusing a second one for the same item and provider."""
+        logger.debug("adding enrichment link", link_id=link.id)
+        try:
+            # A savepoint, so a refused insert does not roll back the caller's work.
+            async with self._session.begin_nested():
+                self._session.add(_to_model(link))
+        except IntegrityError as exc:
+            msg = "This item is already matched to a record from that source."
+            raise ConflictError(msg) from exc
+
+    async def save(self, link: EnrichmentLink) -> None:
+        """Persist changes to an existing link."""
+        logger.debug("saving enrichment link", link_id=link.id)
+        await self._session.merge(_to_model(link))
+        await self._session.flush()
+
+    async def remove(self, link: EnrichmentLink) -> None:
+        """Delete a link."""
+        logger.debug("removing enrichment link", link_id=link.id)
+        await self._session.execute(
+            delete(EnrichmentLinkModel).where(EnrichmentLinkModel.id == link.id)
+        )
+
+    async def get_for_item(
+        self, item_id: uuid.UUID, provider: str, *, scope: ContentFilter
+    ) -> EnrichmentLink | None:
+        """Return the item link to `provider`, or `None`."""
+        statement = (
+            select(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.item_id == item_id,
+                EnrichmentLinkModel.provider == provider,
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+            .order_by(EnrichmentLinkModel.id)
+            .limit(1)
+        )
+        model = (await self._session.execute(statement)).scalar_one_or_none()
+        return None if model is None else _to_domain(model)
+
+    async def list_for_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> list[EnrichmentLink]:
+        """Return every link the item has, ordered by provider."""
+        statement = (
+            select(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.item_id == item_id,
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+            .order_by(EnrichmentLinkModel.provider)
+        )
+        return [
+            _to_domain(m) for m in (await self._session.execute(statement)).scalars()
+        ]
+
+    async def list_for_record(
+        self, provider: str, external_id: str, *, scope: ContentFilter
+    ) -> list[EnrichmentLink]:
+        """Return every link to one record."""
+        statement = (
+            select(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.provider == provider,
+                EnrichmentLinkModel.external_id == external_id,
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+            .order_by(EnrichmentLinkModel.id)
+        )
+        return [
+            _to_domain(m) for m in (await self._session.execute(statement)).scalars()
+        ]
