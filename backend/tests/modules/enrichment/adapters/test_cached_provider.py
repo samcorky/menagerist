@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, NoReturn
+from unittest.mock import AsyncMock
 
 import pytest
 import time_machine
@@ -10,7 +11,11 @@ import time_machine
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
-from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
+from app.modules.enrichment.adapters.providers.cached_provider import (
+    CachedProvider,
+    _address,
+    cache_namespace,
+)
 from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
@@ -129,6 +134,59 @@ async def test_the_same_search_is_answered_from_the_cache() -> None:
             Candidate(external_id="B2", title="Dune Messiah"),
         ]
     )
+    assert inner.calls == 1
+
+
+async def test_a_cached_search_keeps_each_detail_line() -> None:
+    """What the source said about each result comes back from the cache as it was."""
+    cached, inner = build()
+    detailed = [
+        Candidate(
+            external_id="B1",
+            title="Dune",
+            details=("Frank Herbert · 1965", "Chilton", "ISBN 9780441172719"),
+        )
+    ]
+    inner.search = AsyncMock(return_value=detailed)  # type: ignore[method-assign]
+
+    first = await cached.search("book", "dune")
+    second = await cached.search("book", "dune")
+
+    assert first == second == detailed
+    assert inner.search.await_count == 1
+
+
+async def test_a_search_stored_in_an_older_shape_is_asked_again() -> None:
+    """An entry without detail lines is not served; the source is asked afresh."""
+    store = InMemoryShortLivedStore()
+    cached, inner = build(store)
+    await store.put(
+        cache_namespace("demo"),
+        _address("search", "book", "dune", 10),
+        [{"external_id": "B1", "title": "Dune", "subtitle": "1965"}],
+        ttl=timedelta(hours=1),
+    )
+
+    found = await cached.search("book", "dune")
+
+    assert [c.external_id for c in found] == ["B1", "B2"]
+    assert inner.calls == 1
+
+
+async def test_a_stored_search_with_a_detail_that_is_not_text_is_asked_again() -> None:
+    """A damaged entry is never served; the source is asked afresh."""
+    store = InMemoryShortLivedStore()
+    cached, inner = build(store)
+    await store.put(
+        cache_namespace("demo"),
+        _address("search", "book", "dune", 10),
+        [{"external_id": "B1", "title": "Dune", "details": ["1965", 7]}],
+        ttl=timedelta(hours=1),
+    )
+
+    found = await cached.search("book", "dune")
+
+    assert [c.external_id for c in found] == ["B1", "B2"]
     assert inner.calls == 1
 
 

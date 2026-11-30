@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ItemSourceResponse } from '$lib/api/client';
 import {
 	actionsFor,
-	candidateLine,
 	enrichLabel,
 	linkedTo,
 	searchStart,
@@ -67,20 +66,6 @@ describe('searchStart', () => {
 
 	it('starts empty for an item with no name worth searching', () => {
 		expect(searchStart('   ')).toBe('');
-	});
-});
-
-describe('candidateLine', () => {
-	it('shows the title and the detail that tells similar records apart', () => {
-		expect(candidateLine({ external_id: '1', title: 'The Matrix', subtitle: '1999' })).toBe(
-			'The Matrix (1999)'
-		);
-	});
-
-	it('shows just the title when there is no detail', () => {
-		expect(candidateLine({ external_id: '1', title: 'The Matrix', subtitle: null })).toBe(
-			'The Matrix'
-		);
 	});
 });
 

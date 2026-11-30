@@ -56,6 +56,8 @@ _SEARCH_FIELDS: Final = ",".join(
         "editions.title",
         "editions.publish_year",
         "editions.cover_i",
+        "editions.publisher",
+        "editions.isbn",
     )
 )
 # An edition id is ASCII digits of a bounded length: it is the only thing put in a path.
@@ -248,15 +250,23 @@ def _candidate(doc: object) -> Candidate | None:
     year = _int(years[0]) if isinstance(years, list) and years else None
     year = year or _int(doc.get("first_publish_year"))
     authors = ", ".join(_strings(doc.get("author_name"))[:2])
-    parts = [part for part in (authors, f"({year})" if year else "") if part]
+    who = " · ".join(part for part in (authors, str(year) if year else "") if part)
+    publisher = _first_string(edition.get("publisher"))
+    isbn = _display_isbn(edition.get("isbn"))
     title = edition.get("title") or doc.get("title")
     if not isinstance(title, str) or not title:
         return None
     return Candidate(
         external_id=found.group(0),
         title=title,
-        subtitle=" ".join(parts) or None,
+        details=tuple(line for line in (who, publisher, isbn) if line),
     )
+
+
+def _display_isbn(value: object) -> str | None:
+    """The edition's ISBN as a line, preferring the 13 digit form it lists first."""
+    isbn = _first_string(value)
+    return f"ISBN {isbn}" if isbn else None
 
 
 def _cover_url(covers: object) -> str | None:

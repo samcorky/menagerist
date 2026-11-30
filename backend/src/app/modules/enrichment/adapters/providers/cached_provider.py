@@ -37,8 +37,9 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger()
 
-# Bumped when a source's fields are mapped differently, so older entries are never read.
-CACHE_VERSION: Final = 1
+# Bumped when a source's fields are mapped differently or a stored result changes
+# shape, so older entries are never read.
+CACHE_VERSION: Final = 2
 # The longest a lookup waits for the next second before it asks the caller to retry.
 MAX_WAIT_SECONDS: Final = 1.5
 _ONE_SECOND: Final = timedelta(seconds=1)
@@ -86,7 +87,11 @@ class CachedProvider:
         await self._remember(
             address,
             [
-                {"external_id": c.external_id, "title": c.title, "subtitle": c.subtitle}
+                {
+                    "external_id": c.external_id,
+                    "title": c.title,
+                    "details": list(c.details),
+                }
                 for c in candidates
             ],
             policy,
@@ -167,20 +172,21 @@ def _candidates(value: JsonValue) -> list[Candidate] | None:
     for entry in value:
         if not isinstance(entry, dict):
             return None
-        external_id, title, subtitle = (
+        external_id, title, details = (
             entry.get("external_id"),
             entry.get("title"),
-            entry.get("subtitle"),
+            entry.get("details"),
         )
-        if not isinstance(external_id, str) or not isinstance(title, str):
+        if (
+            not isinstance(external_id, str)
+            or not isinstance(title, str)
+            or not isinstance(details, list)
+        ):
             return None
-        found.append(
-            Candidate(
-                external_id=external_id,
-                title=title,
-                subtitle=subtitle if isinstance(subtitle, str) else None,
-            )
-        )
+        lines = tuple(line for line in details if isinstance(line, str))
+        if len(lines) != len(details):
+            return None
+        found.append(Candidate(external_id=external_id, title=title, details=lines))
     return found
 
 

@@ -40,11 +40,16 @@ class ProviderInfo:
 
 @dataclass(frozen=True, kw_only=True)
 class Candidate:
-    """One search result: enough for a person to tell which record is the right one."""
+    """One search result: enough for a person to tell which record is the right one.
+
+    `details` are short lines shown under the title, most telling first (for a book:
+    the author and year, the publisher, the ISBN). The source words them, so the
+    result needs no knowledge of what it describes.
+    """
 
     external_id: str
     title: str
-    subtitle: str | None = None
+    details: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
