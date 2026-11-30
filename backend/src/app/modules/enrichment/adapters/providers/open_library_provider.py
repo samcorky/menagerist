@@ -6,7 +6,6 @@ returned, and a person's item type decides which they fill (#358). See
 `docs/DECISIONS.md` for why a fetch takes two requests.
 """
 
-import json
 import re
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
@@ -26,7 +25,12 @@ from app.modules.enrichment.domain.provider import (
     RecordKind,
 )
 from app.shared_kernel.errors import NotFoundError
-from app.shared_kernel.outbound_http import OutboundHttpError
+from app.shared_kernel.outbound_reply import (
+    OutboundReplyError,
+    ReplyProblem,
+    checked_get,
+    json_object,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -62,6 +66,10 @@ _EDITION_PATH: Final = re.compile(rf"/books/({_OLID})\.json")
 _COVER_URL: Final = "https://covers.openlibrary.org/b/id/{id}-L.jpg"
 _UNREACHABLE: Final = "Open Library could not be reached just now. Try again later."
 _UNREADABLE: Final = "Open Library sent a reply Menagerist could not read."
+# Problems that mean "try again later"; the rest mean the reply was not usable.
+_TRY_AGAIN: Final = frozenset(
+    {ReplyProblem.FAILED, ReplyProblem.RATE_LIMITED, ReplyProblem.SERVER_ERROR}
+)
 _INFO: Final = ProviderInfo(
     key="open_library",
     label="Open Library",
@@ -160,29 +168,26 @@ class OpenLibraryProvider:
     ) -> OutboundResponse:
         """Get `path`, refusing a reply that is another host's or not a success."""
         try:
-            response = await self._http.get(
-                f"{BASE_URL}{path}", params=params, max_bytes=MAX_BODY_BYTES
+            return await checked_get(
+                self._http,
+                f"{BASE_URL}{path}",
+                host=_HOST,
+                params=params,
+                max_bytes=MAX_BODY_BYTES,
+                also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
             )
-        except OutboundHttpError as exc:
-            # Only the kind of failure is logged, never the query.
-            logger.warning("open library request failed", failure=exc.failure.value)
-            raise ProviderUnavailableError(_UNREACHABLE) from exc
-        if urlsplit(response.url).hostname != _HOST:
-            logger.warning("open library reply came from another host")
-            raise ProviderUnavailableError(_UNREADABLE)
-        status = response.status
-        if status == HTTPStatus.NOT_FOUND and missing_ok:
-            return response
-        if (
-            status == HTTPStatus.TOO_MANY_REQUESTS
-            or status >= HTTPStatus.INTERNAL_SERVER_ERROR
-        ):
-            logger.warning("open library is busy or down", status=status)
-            raise ProviderUnavailableError(_UNREACHABLE)
-        if status != HTTPStatus.OK:
-            logger.warning("open library refused a request", status=status)
-            raise ProviderUnavailableError(_UNREADABLE)
-        return response
+        except OutboundReplyError as exc:
+            # Only the kind of failure and the status are logged, never the query.
+            failure = exc.failure.value if exc.failure else None
+            logger.warning(
+                "open library request failed",
+                problem=exc.problem.value,
+                failure=failure,
+                status=exc.status,
+            )
+            if exc.problem in _TRY_AGAIN:
+                raise ProviderUnavailableError(_UNREACHABLE) from exc
+            raise ProviderUnavailableError(_UNREADABLE) from exc
 
 
 def _unreadable(reason: str) -> ProviderUnavailableError:
@@ -200,13 +205,9 @@ def _require_book(kind: str) -> None:
 def _body(response: OutboundResponse) -> dict[str, object]:
     """Parse a reply as a JSON object, or say it could not be read."""
     try:
-        body = json.loads(response.body)
-    except (ValueError, RecursionError) as exc:
-        # Deeply nested JSON raises RecursionError, which is not a ValueError.
-        raise _unreadable("not json") from exc
-    if not isinstance(body, dict):
-        raise _unreadable("not an object")
-    return body
+        return json_object(response)
+    except OutboundReplyError as exc:
+        raise _unreadable("not a json object") from exc
 
 
 def _type_key(body: dict[str, object]) -> str | None:

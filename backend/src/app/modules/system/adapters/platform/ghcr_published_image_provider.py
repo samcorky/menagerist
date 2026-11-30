@@ -6,12 +6,17 @@ carrying `org.opencontainers.image.revision`. A moving tag such as `edge` cannot
 baked into the build, so it is read here each time; the revision label cannot move.
 """
 
-import json
 import platform
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 
+from app.modules.system.adapters.platform.release_failures import check_failure
 from app.modules.system.domain.release import CheckFailure, ImageRef, ReleaseCheckError
-from app.shared_kernel.outbound_http import OutboundFailure, OutboundHttpError
+from app.shared_kernel.outbound_reply import (
+    OutboundReplyError,
+    checked_get,
+    json_object,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -43,11 +48,7 @@ _ARCHITECTURES = {
     "arm64": "arm64",
 }
 
-_FAILURES = {
-    OutboundFailure.TIMEOUT: CheckFailure.TIMEOUT,
-    OutboundFailure.TOO_LARGE: CheckFailure.BAD_RESPONSE,
-    OutboundFailure.INVALID_URL: CheckFailure.BAD_RESPONSE,
-}
+_PRIVATE = (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
 
 
 def running_architecture() -> str:
@@ -114,41 +115,30 @@ class GhcrPublishedImageProvider:
         if token is not None:
             headers["Authorization"] = f"Bearer {token}"
         try:
-            response = await self._http.get(
-                url, headers=headers, params=params, max_bytes=MAX_DOCUMENT_BYTES
+            # No host: a blob is served by redirecting to another host.
+            response = await checked_get(
+                self._http,
+                url,
+                host=None,
+                headers=headers,
+                params=params,
+                max_bytes=MAX_DOCUMENT_BYTES,
+                also_return=_PRIVATE,
             )
-        except OutboundHttpError as exc:
-            raise ReleaseCheckError(
-                _FAILURES.get(exc.failure, CheckFailure.NETWORK)
-            ) from exc
-        self._check_status(response)
-        return response
-
-    @staticmethod
-    def _check_status(response: OutboundResponse) -> None:
-        status = response.status
-        if status == 404:
-            raise ReleaseCheckError(CheckFailure.NOT_FOUND)
-        if status == 429:
-            raise ReleaseCheckError(CheckFailure.RATE_LIMITED)
+        except OutboundReplyError as exc:
+            raise ReleaseCheckError(check_failure(exc)) from exc
         # An anonymous read of a private or renamed image is a 401/403; there is
         # nothing to retry, so it is reported the same way as a missing image.
-        if status in {401, 403}:
+        if response.status in _PRIVATE:
             raise ReleaseCheckError(CheckFailure.NOT_FOUND)
-        if status >= 500:
-            raise ReleaseCheckError(CheckFailure.NETWORK)
-        if status != 200:
-            raise ReleaseCheckError(CheckFailure.BAD_RESPONSE)
+        return response
 
     @staticmethod
     def _document(response: OutboundResponse) -> Mapping[str, object]:
         try:
-            payload = json.loads(response.body)
-        except ValueError as exc:
-            raise ReleaseCheckError(CheckFailure.BAD_RESPONSE) from exc
-        if not isinstance(payload, dict):
-            raise ReleaseCheckError(CheckFailure.BAD_RESPONSE)
-        return payload
+            return json_object(response)
+        except OutboundReplyError as exc:
+            raise ReleaseCheckError(check_failure(exc)) from exc
 
     def _platform_digest(self, index: Mapping[str, object]) -> str | None:
         """The running platform's digest, or `None` for a single-platform image."""
