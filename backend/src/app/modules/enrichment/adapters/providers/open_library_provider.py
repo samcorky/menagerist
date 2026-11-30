@@ -54,9 +54,11 @@ _SEARCH_FIELDS: Final = ",".join(
         "editions.cover_i",
     )
 )
-_EDITION_ID: Final = re.compile(r"OL\d+M")
-_EDITION_IN_KEY: Final = re.compile(r"OL\d+M")
-_REDIRECT_LOCATION: Final = re.compile(r"/books/(OL\d+M)")
+# An edition id is ASCII digits of a bounded length: it is the only thing put in a path.
+_OLID: Final = "OL[0-9]{1,12}M"
+_EDITION_ID: Final = re.compile(_OLID)
+_REDIRECT_LOCATION: Final = re.compile(rf"/books/({_OLID})")
+_EDITION_PATH: Final = re.compile(rf"/books/({_OLID})\.json")
 _COVER_URL: Final = "https://covers.openlibrary.org/b/id/{id}-L.jpg"
 _UNREACHABLE: Final = "Open Library could not be reached just now. Try again later."
 _UNREADABLE: Final = "Open Library sent a reply Menagerist could not read."
@@ -125,6 +127,9 @@ class OpenLibraryProvider:
             msg = f"Open Library has no book '{olid}'."
             raise NotFoundError(msg)
         body = _body(response)
+        # An HTTP redirect to the surviving edition leaves its id in the final address.
+        landed = _EDITION_PATH.fullmatch(urlsplit(response.url).path)
+        olid = landed.group(1) if landed else olid
         record_type = _type_key(body)
         if record_type == "/type/delete":
             msg = f"Open Library has no book '{olid}'."
@@ -132,7 +137,7 @@ class OpenLibraryProvider:
         if record_type == "/type/redirect":
             target = _REDIRECT_LOCATION.fullmatch(str(body.get("location", "")))
             if followed or target is None:
-                raise ProviderUnavailableError(_UNREADABLE)
+                raise _unreadable("bad redirect record")
             return await self._edition(target.group(1), followed=True)
         return body, olid
 
@@ -180,6 +185,12 @@ class OpenLibraryProvider:
         return response
 
 
+def _unreadable(reason: str) -> ProviderUnavailableError:
+    """The error for a reply that cannot be used, logged with why (never the query)."""
+    logger.warning("open library reply unreadable", reason=reason)
+    return ProviderUnavailableError(_UNREADABLE)
+
+
 def _require_book(kind: str) -> None:
     if _INFO.kind(kind) is None:
         msg = f"Open Library does not search '{kind}'."
@@ -190,10 +201,11 @@ def _body(response: OutboundResponse) -> dict[str, object]:
     """Parse a reply as a JSON object, or say it could not be read."""
     try:
         body = json.loads(response.body)
-    except ValueError as exc:
-        raise ProviderUnavailableError(_UNREADABLE) from exc
+    except (ValueError, RecursionError) as exc:
+        # Deeply nested JSON raises RecursionError, which is not a ValueError.
+        raise _unreadable("not json") from exc
     if not isinstance(body, dict):
-        raise ProviderUnavailableError(_UNREADABLE)
+        raise _unreadable("not an object")
     return body
 
 
@@ -228,7 +240,7 @@ def _candidate(doc: object) -> Candidate | None:
     edition = listed[0] if isinstance(listed, list) and listed else None
     if not isinstance(edition, dict) or not isinstance(edition.get("key"), str):
         return None
-    found = _EDITION_IN_KEY.search(str(edition["key"]))
+    found = _EDITION_ID.search(str(edition["key"]))
     if found is None:
         return None
     years = edition.get("publish_year")
@@ -237,9 +249,11 @@ def _candidate(doc: object) -> Candidate | None:
     authors = ", ".join(_strings(doc.get("author_name"))[:2])
     parts = [part for part in (authors, f"({year})" if year else "") if part]
     title = edition.get("title") or doc.get("title")
+    if not isinstance(title, str) or not title:
+        return None
     return Candidate(
         external_id=found.group(0),
-        title=title if isinstance(title, str) else "",
+        title=title,
         subtitle=" ".join(parts) or None,
     )
 

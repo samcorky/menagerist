@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 
 from app.modules.enrichment.adapters.providers.open_library_provider import (
     MAX_TEXT,
@@ -458,3 +459,68 @@ async def test_a_failing_second_request_returns_no_half_filled_record(
     with pytest.raises(ProviderUnavailableError):
         await provider(http).fetch("book", FOX)
     assert len(http.requests) == 2
+
+
+async def test_a_deeply_nested_reply_is_an_unreadable_reply_not_a_crash() -> None:
+    """Python raises RecursionError on this; it must still be one calm error."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, b"[" * 200_000))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).search("book", "dune")
+
+
+@pytest.mark.parametrize(
+    "kind", ["html_page", "json_list", "other_host", "rate_limited", "timeout"]
+)
+async def test_every_failure_is_logged_without_the_query(kind: str) -> None:
+    """A failure leaves a log line to go on, and the line never carries the query."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, failing(kind, SEARCH_URL))
+
+    with capture_logs() as logs, pytest.raises(ProviderUnavailableError):
+        await provider(http).search("book", SECRET)
+
+    warnings = [entry for entry in logs if entry["log_level"] == "warning"]
+    assert warnings
+    assert SECRET not in json.dumps(warnings, default=str)
+
+
+async def test_a_merge_served_as_an_http_redirect_gives_the_id_it_ended_on() -> None:
+    """If Open Library redirects over HTTP, the record belongs to the final id."""
+    http = fox_world()
+    asked = "https://openlibrary.org/books/OL1M.json"
+    http.reply(asked, served(edition_url(FOX), fixture("edition_full.json")))
+
+    record = await provider(http).fetch("book", "OL1M")
+
+    assert record.external_id == FOX
+    assert record.fields["url"] == f"https://openlibrary.org/books/{FOX}"
+    assert http.requests[1].params["q"] == f"edition_key:{FOX}"
+
+
+@pytest.mark.parametrize("bad_id", ["OL\uff11M", "OL\u0661M", "OL" + "1" * 13 + "M"])
+async def test_an_edition_id_is_ascii_digits_of_a_bounded_length(bad_id: str) -> None:
+    """Full-width, Arabic-Indic and absurdly long digit runs never reach a path."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch("book", bad_id)
+    assert http.requests == []
+
+
+async def test_a_result_with_no_title_anywhere_is_left_out() -> None:
+    """A row the person cannot read is worse than no row."""
+    http = InMemoryOutboundHttp()
+    body = {
+        "docs": [
+            {"editions": {"docs": [{"key": "/books/OL1M"}]}},
+            {"title": "Has a title", "editions": {"docs": [{"key": "/books/OL2M"}]}},
+            {"title": "", "editions": {"docs": [{"key": "/books/OL3M", "title": ""}]}},
+        ]
+    }
+    http.reply(SEARCH_URL, served(SEARCH_URL, body))
+
+    found = await provider(http).search("book", "x")
+
+    assert [(c.external_id, c.title) for c in found] == [("OL2M", "Has a title")]
