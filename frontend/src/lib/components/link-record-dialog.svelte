@@ -22,15 +22,20 @@
 		itemId,
 		itemName,
 		source,
+		mode = 'link',
 		onOpenChange,
-		onLinked
+		onLinked,
+		onChosen
 	}: {
 		open: boolean;
 		itemId: string;
 		itemName: string;
 		source: ItemSourceResponse;
 		onOpenChange: (open: boolean) => void;
-		onLinked: (provider: string, link: ItemSourceLinkResponse) => void;
+		/** `link` remembers the match; `choose` only picks a record to look at. */
+		mode?: 'link' | 'choose';
+		onLinked?: (provider: string, link: ItemSourceLinkResponse) => void;
+		onChosen?: (candidate: CandidateResponse) => void;
 	} = $props();
 
 	let text = $state('');
@@ -75,6 +80,11 @@
 	}
 
 	async function choose(candidate: CandidateResponse) {
+		if (mode === 'choose') {
+			onOpenChange(false);
+			onChosen?.(candidate);
+			return;
+		}
 		linking = candidate.external_id;
 		const result = await linkItemToRecord({
 			path: { node_id: itemId, provider: source.provider },
@@ -87,7 +97,7 @@
 			return;
 		}
 		onOpenChange(false);
-		onLinked(source.provider, result.data);
+		onLinked?.(source.provider, result.data);
 		toast.success(`Linked to ${candidate.title}`);
 	}
 
@@ -98,7 +108,12 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Link to a record at {source.provider_label}" size="md">
+	<ResponsiveDialog.Content
+		title={mode === 'choose'
+			? `Find the record at ${source.provider_label}`
+			: `Link to a record at ${source.provider_label}`}
+		size="md"
+	>
 		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
 			<div class="min-w-0 flex-1 space-y-1.5">
 				<Label for="link-record-text">Search {source.kind_label.toLowerCase()}</Label>

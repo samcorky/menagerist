@@ -328,3 +328,20 @@ async def test_a_kind_the_provider_stopped_offering_is_not_offered(
     )
 
     assert await world.list.handle(ListItemSourcesQuery(item_id=ITEM), ALICE) == []
+
+
+async def test_a_mapping_may_send_a_field_to_the_items_name_description_or_tags(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Those fields belong to every item, so a mapping may name them."""
+    world = _World(films, books, enabled=["films"])
+    choice = SourceChoice(
+        provider="films",
+        kind="movie",
+        mapping={"title": "name", "plot": "description", "genres": "tags"},
+    )
+
+    await world.choose(FILM.id, choice)
+
+    [view] = await world.get.handle(GetTypeSourcesQuery(type_id=FILM.id), ALICE)
+    assert view.mapping == choice.mapping

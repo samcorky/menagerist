@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger()
 
+# Every item has these, so a mapping may send a source's field to any of them.
+CORE_FIELDS = frozenset({"name", "description", "tags"})
+
 
 @dataclass(kw_only=True)
 class SourceChoice:
@@ -82,7 +85,8 @@ class SetTypeSources(
             if provider.info.kind(choice.kind) is None:
                 msg = f"'{provider.info.label}' does not search '{choice.kind}'."
                 raise UnknownRecordKindError(msg)
-            unknown = sorted(set(choice.mapping.values()) - type_ref.field_keys)
+            allowed = type_ref.field_keys | CORE_FIELDS
+            unknown = sorted(set(choice.mapping.values()) - allowed)
             if unknown:
                 msg = f"The type has no field called '{unknown[0]}'."
                 raise ValidationError(msg)

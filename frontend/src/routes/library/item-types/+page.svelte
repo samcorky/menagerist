@@ -91,9 +91,9 @@
 	let parent = $state<string | null>(null);
 	let savedParent = $state<string | null>(null);
 	let saving = $state(false);
-	// The outside sources this type is enriched from. They belong to a type that exists, so
-	// they are chosen when editing and not while one is created. `savedSources` is what they
-	// were when the editor opened; `sourceNames` names the ones that are now turned off.
+	// The outside sources this type is enriched from, chosen while one is created or edited (a new
+	// type is given its sources once it exists). `savedSources` is what they were when the editor
+	// opened; `sourceNames` names the ones that are now turned off.
 	let sourceRows = $state<SourceRow[]>([]);
 	let savedSources = $state<SourceRow[]>([]);
 	let sourceNames = $state<Record<string, string>>({});
@@ -154,7 +154,9 @@
 		savedParent = null;
 		sourceRows = [];
 		savedSources = [];
+		sourceNames = {};
 		editorOpen = true;
+		void loadProviders();
 	}
 
 	const editingType = $derived(categories.find((c) => c.id === editingId) ?? null);
@@ -214,6 +216,11 @@
 		savedSources = [];
 		editorOpen = true;
 		void loadSources(cat.id);
+	}
+
+	/** The sources an administrator has turned on; a failure just hides the section. */
+	async function loadProviders() {
+		providers = (await listEnrichmentProviders()).data ?? [];
 	}
 
 	/** Read the sources that are on and the ones this type uses; a failure just hides the section. */
@@ -313,6 +320,18 @@
 			} else {
 				list.rows = [result.data, ...categories];
 				editorOpen = false;
+				if (sourceRows.length > 0) {
+					const chosen = await setTypeSources({
+						path: { node_type_id: result.data.id },
+						body: sourcesRequest(sourceRows)
+					});
+					if (chosen.error || !chosen.data) {
+						// The type exists; its sources can be chosen again from its editor.
+						toast.error("Created the item type, but couldn't save its sources", {
+							description: errorMessage(chosen.error)
+						});
+					}
+				}
 				toast.success('Item type created');
 				if (parent) await refreshTypes();
 				else if (allLoaded) allTypes = [result.data, ...allTypes];
@@ -689,7 +708,17 @@
 	submitLabel={editingId ? 'Save' : 'Add item type'}
 	busyLabel={editingId ? 'Saving…' : 'Adding…'}
 	busy={saving}
-	value={{ label, description, schema, icon, colour, parent, sourceRows }}
+	value={{
+		label,
+		description,
+		schema,
+		icon,
+		colour,
+		parent,
+		// Whether the sources differ from when the editor opened, not the rows themselves: they load
+		// a moment after it opens, which is not a change the person made.
+		sourcesChanged: sourcesChanged(savedSources, sourceRows)
+	}}
 	onSubmit={handleSubmit}
 	onClose={() => (editorOpen = false)}
 >
@@ -708,14 +737,12 @@
 		<Textarea id="cat-description" bind:value={description} placeholder="Optional description" />
 	</div>
 	<ParentTypeField bind:parent types={allTypes} editing={editingType} />
-	{#if editingType}
-		<EnrichFromSection
-			bind:rows={sourceRows}
-			{providers}
-			names={sourceNames}
-			inheritsFrom={parent ? typeLabelOf(parent) : null}
-		/>
-	{/if}
+	<EnrichFromSection
+		bind:rows={sourceRows}
+		{providers}
+		names={sourceNames}
+		inheritsFrom={parent ? typeLabelOf(parent) : null}
+	/>
 	<TypeAppearanceFields
 		bind:icon
 		bind:colour

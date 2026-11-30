@@ -3,25 +3,36 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.enrichment.application.apply_review import (
+    AcceptedField,
+    ApplyReviewCommand,
+)
 from app.modules.enrichment.application.link_item import LinkItemCommand
+from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
     SourceChoice,
 )
+from app.modules.enrichment.application.undo_review import UndoReviewCommand
 from app.platform.request_model import RequestModel
+from app.shared_kernel.three_way import FieldStatus
 
 if TYPE_CHECKING:
     import uuid
 
+    from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
+    from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
+    from app.modules.enrichment.application.undo_review import UndoResult
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.modules.enrichment.domain.provider import (
         Candidate,
         ProviderInfo,
         RecordKind,
     )
+    from app.modules.enrichment.domain.review import ReviewRow
 
 PROVIDER_EXAMPLE: dict[str, Any] = {
     "key": "tmdb",
@@ -303,3 +314,257 @@ def link_response(link: EnrichmentLink) -> ItemSourceLinkResponse:
     return ItemSourceLinkResponse(
         external_id=link.external_id, kind=link.kind, fetched_at=link.fetched_at
     )
+
+
+REVIEW_ROW_EXAMPLE: dict[str, Any] = {
+    "source_field": "page_count",
+    "value": 412,
+    "target": "pages",
+    "converted": 412,
+    "current": 400,
+    "status": "conflict",
+    "ticked": False,
+    "options": ["pages", "name", "description"],
+}
+REVIEW_EXAMPLE: dict[str, Any] = {
+    "rows": [REVIEW_ROW_EXAMPLE],
+    "external_id": "OL7353617M",
+    "kind": "book",
+    "linked": True,
+    "attribution": "Data from Open Library",
+    "can_apply": True,
+    "version": "2026-11-30T12:00:00Z",
+    "fields": {"pages": "Pages", "name": "Name", "description": "Description"},
+}
+
+
+class ReviewRequest(RequestModel):
+    """Which record at a source to look at for an item."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"provider": "open_library", "external_id": "OL7353617M"}]
+        },
+    )
+
+    provider: str = Field(description="Key of the source.")
+    external_id: str | None = Field(
+        default=None,
+        description="The source's own id for the record to look at. Leave it out to "
+        + "use the record the item is already matched to.",
+    )
+    mapping: dict[str, str] = Field(
+        default_factory=dict,
+        description="Where the person has chosen some fields to go, by the source's "
+        + "field name, taking the place of what is remembered for the item's type. "
+        + "Nothing is saved: only an apply remembers it.",
+        max_length=100,
+    )
+
+    def to_query(self, item_id: uuid.UUID) -> ReviewItemQuery:
+        """Convert to the application query."""
+        return ReviewItemQuery(
+            item_id=item_id,
+            provider=self.provider,
+            external_id=self.external_id,
+            mapping=self.mapping,
+        )
+
+
+class ReviewRowResponse(BaseModel):
+    """One field of the source and where it would go on the item."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [REVIEW_ROW_EXAMPLE]})
+
+    source_field: str = Field(description="The source's name for the field.")
+    value: Any = Field(description="What the source has, as the source gives it.")
+    target: str | None = Field(
+        description="The key of the item field it would go to, or null."
+    )
+    converted: Any = Field(
+        description="What would be written to the target: shown as New in the review."
+    )
+    current: Any = Field(description="What the item holds in the target now.")
+    status: FieldStatus | None = Field(
+        description="How it stands against the item: `new` (nothing there), `same`, "
+        + "`source_changed` (the source has a newer value and the item is as it was "
+        + "applied), `item_edited` (the person changed it) or `conflict` (both "
+        + "differ). Null when there is no target."
+    )
+    ticked: bool = Field(description="Whether the review accepts it by default.")
+    options: list[str] = Field(
+        description="The keys of the item fields that could take the value."
+    )
+
+    @classmethod
+    def from_domain(cls, row: ReviewRow) -> ReviewRowResponse:
+        """Build from a review row."""
+        return cls(
+            source_field=row.source_field,
+            value=row.value,
+            target=row.target,
+            converted=row.converted,
+            current=row.current,
+            status=row.status,
+            ticked=row.ticked,
+            options=list(row.options),
+        )
+
+
+class ReviewResponse(BaseModel):
+    """What a record at a source would change on an item, field by field."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [REVIEW_EXAMPLE]})
+
+    rows: list[ReviewRowResponse] = Field(description="One row for each source field.")
+    external_id: str = Field(description="The source's id for the record.")
+    kind: str = Field(description="Key of the kind of record.")
+    linked: bool = Field(description="Whether the item is matched to this record.")
+    attribution: str | None = Field(
+        description="The credit the source asks for beside its values, or null."
+    )
+    can_apply: bool = Field(
+        description="Whether the source's terms let its values be kept on the item."
+    )
+    version: datetime = Field(
+        description="The item's version, to send back when applying."
+    )
+    fields: dict[str, str] = Field(
+        description="The name of each item field a value can go to, by key."
+    )
+
+    @classmethod
+    def from_domain(cls, review: ReviewResult) -> ReviewResponse:
+        """Build from a review."""
+        return cls(
+            rows=[ReviewRowResponse.from_domain(row) for row in review.rows],
+            external_id=review.external_id,
+            kind=review.kind,
+            linked=review.linked,
+            attribution=review.attribution,
+            can_apply=review.can_apply,
+            version=review.version,
+            fields=review.fields,
+        )
+
+
+APPLY_EXAMPLE: dict[str, Any] = {
+    "version": "2026-11-30T12:00:05Z",
+    "applied": ["page_count", "title"],
+    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+}
+
+
+class AcceptedFieldRequest(RequestModel):
+    """A source field the person ticked and the item field it goes to."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{"source_field": "page_count", "target": "pages"}]
+        },
+    )
+
+    source_field: str = Field(description="The source's name for the field.")
+    target: str = Field(description="The key of the item field it goes to.")
+
+
+class ApplyReviewRequest(RequestModel):
+    """The fields to write to an item from a record, as ticked in the review."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "open_library",
+                    "external_id": "OL7353617M",
+                    "version": "2026-11-30T12:00:00Z",
+                    "fields": [{"source_field": "page_count", "target": "pages"}],
+                    "mapping": {"subjects": "tags"},
+                }
+            ]
+        },
+    )
+
+    provider: str = Field(description="Key of the source.")
+    external_id: str = Field(description="The source's own id for the record.")
+    version: datetime = Field(
+        description="The item's version from the review. If the item has changed "
+        + "since, nothing is written."
+    )
+    fields: list[AcceptedFieldRequest] = Field(
+        description="The fields to write.", max_length=100
+    )
+    mapping: dict[str, str] = Field(
+        default_factory=dict,
+        description="Where every field goes, ticked or not, to remember for the "
+        + "item's type.",
+        max_length=100,
+    )
+
+    def to_command(self, item_id: uuid.UUID) -> ApplyReviewCommand:
+        """Convert to the application command."""
+        return ApplyReviewCommand(
+            item_id=item_id,
+            provider=self.provider,
+            external_id=self.external_id,
+            version=self.version,
+            fields=[
+                AcceptedField(source_field=f.source_field, target=f.target)
+                for f in self.fields
+            ],
+            mapping=self.mapping,
+        )
+
+
+class ApplyReviewResponse(BaseModel):
+    """What was written."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [APPLY_EXAMPLE]})
+
+    version: datetime = Field(description="The item's new version.")
+    applied: list[str] = Field(description="The source fields that were written.")
+    undo_id: str | None = Field(
+        description="Send this to undo the apply, within an hour and while the item "
+        + "is unchanged. Null when it could not be kept."
+    )
+
+    @classmethod
+    def from_domain(cls, result: ApplyResult) -> ApplyReviewResponse:
+        """Build from the result of an apply."""
+        return cls(
+            version=result.version, applied=result.applied, undo_id=result.undo_id
+        )
+
+
+UNDO_EXAMPLE: dict[str, Any] = {"version": "2026-11-30T12:00:09Z"}
+
+
+class UndoReviewRequest(RequestModel):
+    """Which apply to undo."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp"}]},
+    )
+
+    undo_id: str = Field(description="The `undo_id` the apply returned.")
+
+    def to_command(self, item_id: uuid.UUID) -> UndoReviewCommand:
+        """Convert to the application command."""
+        return UndoReviewCommand(item_id=item_id, undo_id=self.undo_id)
+
+
+class UndoReviewResponse(BaseModel):
+    """The item after it was put back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [UNDO_EXAMPLE]})
+
+    version: datetime = Field(description="The item's new version.")
+
+    @classmethod
+    def from_domain(cls, result: UndoResult) -> UndoReviewResponse:
+        """Build from the result of an undo."""
+        return cls(version=result.version)

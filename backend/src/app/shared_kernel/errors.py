@@ -53,3 +53,7 @@ class TooManyRequestsError(DomainError):
     def __init__(self, message: str, *, retry_after: int | None = None) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+
+
+class StaleVersionError(ConflictError):
+    """Raised when a change was based on a version that has since changed."""

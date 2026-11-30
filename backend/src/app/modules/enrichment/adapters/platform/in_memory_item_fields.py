@@ -1,0 +1,66 @@
+from dataclasses import replace
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.shared_kernel.errors import StaleVersionError
+
+if TYPE_CHECKING:
+    import uuid
+    from datetime import datetime
+
+    from app.modules.enrichment.domain.review import ItemChanges, ItemSnapshot
+    from app.shared_kernel.actor import Actor
+    from app.shared_kernel.content_filter import ContentFilter
+
+
+class InMemoryItemFields:
+    """Dict-backed `ItemFields` for tests: items are set up by hand."""
+
+    def __init__(self) -> None:
+        self._items: dict[uuid.UUID, tuple[uuid.UUID, ItemSnapshot]] = {}
+
+    def add(
+        self, owner_id: uuid.UUID, item_id: uuid.UUID, snapshot: ItemSnapshot
+    ) -> None:
+        """Make `owner_id`'s item visible, as `snapshot`."""
+        self._items[item_id] = (owner_id, snapshot)
+
+    async def get(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> ItemSnapshot | None:
+        """Return the item, or `None` if unknown or not in `scope`."""
+        found = self._items.get(item_id)
+        return found[1] if found and scope.covers(found[0]) else None
+
+    async def write(
+        self,
+        item_id: uuid.UUID,
+        changes: ItemChanges,
+        *,
+        expected_version: datetime,
+        actor: Actor,
+    ) -> ItemSnapshot:
+        """Write `changes`, if the item is the one that was read, and return it."""
+        found = self._items.get(item_id)
+        if found is None or found[0] != actor.id:
+            raise ItemNotFoundError(f"Item {item_id} not found")
+        owner_id, item = found
+        if item.version != expected_version:
+            raise StaleVersionError("This item has changed since you read it.")
+        updated = replace(
+            item,
+            name=item.name if changes.name is None else changes.name,
+            description=(
+                item.description if changes.description is None else changes.description
+            ),
+            tags=item.tags if changes.tags is None else list(changes.tags),
+            attributes=(
+                item.attributes
+                if changes.attributes is None
+                else dict(changes.attributes)
+            ),
+            version=item.version + timedelta(seconds=1),
+        )
+        self._items[item_id] = (owner_id, updated)
+        return updated

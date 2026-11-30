@@ -141,6 +141,26 @@ describe('coerce', () => {
 		expect(choicesOf(schedule)).toBeNull();
 	});
 
+	it('reads the true and false the toggle hands back as booleans', () => {
+		// The boolean field's toggle and checkbox write 'true' and 'false' (item values are stored
+		// that way); a setting is saved as a real boolean.
+		const prop = formProp({ type: 'boolean' });
+
+		expect(coerce(prop, 'true')).toEqual({ ok: true, value: true });
+		expect(coerce(prop, 'false')).toEqual({ ok: true, value: false });
+		expect(coerce(prop, '').ok).toBe(false);
+		expect(coerce(prop, 'maybe').ok).toBe(false);
+	});
+
+	it('sees a toggled boolean as a change only when it differs from what is saved', () => {
+		const prop = formProp({ type: 'boolean' });
+
+		expect(isChanged(prop, false, 'true')).toBe(true);
+		expect(isChanged(prop, true, 'true')).toBe(false);
+		expect(isChanged(prop, false, 'false')).toBe(false);
+		expect(isChanged(prop, true, 'false')).toBe(true);
+	});
+
 	it('passes booleans and lists of strings through', () => {
 		expect(coerce(formProp({ type: 'boolean' }), true)).toEqual({ ok: true, value: true });
 		expect(coerce(formProp({ type: 'boolean' }), 'yes').ok).toBe(false);
