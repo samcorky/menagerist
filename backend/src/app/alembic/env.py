@@ -17,6 +17,7 @@ from app.modules.scheduling.adapters.persistence import models as scheduling_mod
 from app.modules.settings.adapters.persistence import models as settings_models  # noqa: F401
 from app.modules.system.adapters.persistence import models as system_models  # noqa: F401
 from app.modules.transfer.adapters.persistence import models as transfer_models  # noqa: F401
+from app.platform import short_lived_store as short_lived_models  # noqa: F401
 from app.platform.alembic_runner import set_database_url
 from app.platform.database import Base
 
