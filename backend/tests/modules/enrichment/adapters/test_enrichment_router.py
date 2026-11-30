@@ -17,6 +17,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_uow,
     get_provider_registry,
     get_provider_settings,
+    get_undo_store,
 )
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
@@ -42,6 +43,7 @@ from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -161,6 +163,8 @@ def _sources_client(
     client = _client(enabled, films, books)
     app = cast("FastAPI", client.app)
     app.dependency_overrides[get_enrichment_item_fields] = lambda: item_fields
+    undo_store = InMemoryShortLivedStore()
+    app.dependency_overrides[get_undo_store] = lambda: undo_store
     app.dependency_overrides[get_enrichment_uow] = lambda: (
         create_in_memory_enrichment_uow(repos)
     )
@@ -550,3 +554,63 @@ def test_a_body_with_an_unknown_field_is_a_422(
     client = _sources_client(["films"], films, books)
 
     assert _apply(client, extra=1).status_code == 422
+
+
+def test_an_apply_can_be_undone_through_the_routes(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Apply, get a token, undo with it, and the item is as it was."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    applied = _apply(client).json()
+
+    undone = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/undo", json={"undo_id": applied["undo_id"]}
+    )
+    again = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/undo", json={"undo_id": applied["undo_id"]}
+    )
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+
+    assert applied["undo_id"]
+    assert undone.status_code == 200
+    assert undone.json()["version"] > applied["version"]
+    assert again.status_code == 404
+    assert offered[0]["link"] is None
+
+
+def test_an_undo_that_is_not_known_is_a_404_and_one_for_a_changed_item_a_409(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The two ways it can be refused."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    undo = f"/api/v1/enrichment/items/{ITEM}/undo"
+    applied = _apply(client).json()
+
+    unknown = client.post(undo, json={"undo_id": "nothing"})
+    again = [{"source_field": "year", "target": "name"}]
+    _apply(client, version=applied["version"], fields=again)
+    stale = client.post(undo, json={"undo_id": applied["undo_id"]})
+
+    assert unknown.status_code == 404
+    assert stale.status_code == 409
+    assert stale.headers["content-type"].startswith("application/problem+json")
+
+
+def test_another_persons_item_cannot_be_undone(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Someone else's item answers 404 and reveals nothing."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    applied = _apply(client).json()
+    app = cast("FastAPI", client.app)
+    bob = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+    app.dependency_overrides[get_current_actor] = lambda: bob
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/undo", json={"undo_id": applied["undo_id"]}
+    )
+
+    assert response.status_code == 404

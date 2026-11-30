@@ -4,8 +4,12 @@ import uuid
 from collections.abc import Mapping  # noqa: TC003
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from app.shared_kernel.mixins import Identifiable, Owned, Timestamped
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.domain.undo import LinkState
 
 
 @dataclass(kw_only=True, eq=False)
@@ -85,3 +89,11 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
             self.record_fetch(external_id, {**self.fields, **hashes})
         else:
             self.relink(kind, external_id, hashes)
+
+    def restore(self, state: LinkState) -> None:
+        """Put the link back as it stood before an apply."""
+        self.kind = state.kind
+        self.external_id = state.external_id
+        self.fields = dict(state.fields)
+        self.fetched_at = state.fetched_at
+        self.touch()

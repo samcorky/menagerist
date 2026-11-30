@@ -15,6 +15,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_review_item_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
+    get_undo_review_use_case,
     get_unlink_item_use_case,
 )
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
@@ -25,6 +26,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     PROVIDER_EXAMPLE,
     REVIEW_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
+    UNDO_EXAMPLE,
     ApplyReviewRequest,
     ApplyReviewResponse,
     CandidateResponse,
@@ -37,6 +39,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     SearchSourceRequest,
     SetTypeSourcesRequest,
     TypeSourceResponse,
+    UndoReviewRequest,
+    UndoReviewResponse,
     link_response,
 )
 from app.modules.enrichment.application.apply_review import ApplyReview
@@ -56,6 +60,7 @@ from app.modules.enrichment.application.list_item_sources import (
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
+from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
@@ -64,6 +69,7 @@ from app.modules.enrichment.domain.errors import (
     SourceNotUsedError,
     StorageNotAllowedError,
     TypeNotFoundError,
+    UndoUnavailableError,
     UnknownProviderError,
     UnknownRecordKindError,
 )
@@ -368,3 +374,37 @@ async def apply_review(
     """
     result = await use_case.handle(payload.to_command(node_id), actor)
     return ApplyReviewResponse.from_domain(result)
+
+
+@router.post(
+    "/items/{node_id}/undo",
+    response_model=UndoReviewResponse,
+    operation_id="undo_review",
+    responses={
+        200: {"content": {"application/json": {"example": UNDO_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(UndoUnavailableError, detail="This can no longer be undone."),
+        **error_response(
+            StaleVersionError,
+            detail="This item has changed since, so it was left alone.",
+        ),
+    },
+)
+async def undo_review(
+    node_id: NodeId,
+    payload: UndoReviewRequest,
+    use_case: Annotated[UndoReview, Depends(get_undo_review_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> UndoReviewResponse:
+    """Put an item back as it was before an apply.
+
+    The `undo_id` the apply returned works once, within an hour, for the person and
+    the item it was made for, and only while the item is still as the apply left it:
+    if it has changed since, nothing is touched and the answer is 409. A match the
+    apply made is removed, one it changed is put back. Where fields were remembered
+    for the item's type is left as it is.
+    """
+    result = await use_case.handle(payload.to_command(node_id), actor)
+    return UndoReviewResponse.from_domain(result)

@@ -90,6 +90,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_uow,
     get_provider_registry,
     get_provider_settings,
+    get_undo_store,
 )
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
@@ -221,6 +222,7 @@ from app.modules.transfer.domain.bundle import (
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.paging import Cursor, SortOrder
+from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
 if TYPE_CHECKING:
@@ -275,6 +277,10 @@ DIAGNOSTICS = (
 )
 
 ALLOWED: dict[Route, str] = {
+    ("POST", "/api/v1/enrichment/items/{node_id}/undo"): (
+        "needs the token an apply returns; another person is refused in the use case "
+        + "and router tests"
+    ),
     ("GET", "/api/v1/system/version/detail"): DIAGNOSTICS,
     ("POST", "/api/v1/system/version/check"): DIAGNOSTICS,
     ("GET", "/api/v1/scheduling/preview"): SCHEDULING,
@@ -894,6 +900,8 @@ class World:
         o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)
         o[get_enrichment_repos] = lambda: enrichment
         o[get_enrichment_item_types] = lambda: GraphItemTypes(graph)
+        undo_store = InMemoryShortLivedStore()
+        o[get_undo_store] = lambda: undo_store
         o[get_enrichment_item_fields] = lambda: GraphItemFields(
             graph, UpdateNode(create_in_memory_graph_uow(graph), get_access_guard())
         )

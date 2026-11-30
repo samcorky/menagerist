@@ -14,6 +14,7 @@ from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
     SourceChoice,
 )
+from app.modules.enrichment.application.undo_review import UndoReviewCommand
 from app.platform.request_model import RequestModel
 from app.shared_kernel.three_way import FieldStatus
 
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.list_item_sources import ItemSource
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
+    from app.modules.enrichment.application.undo_review import UndoResult
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.modules.enrichment.domain.provider import (
         Candidate,
@@ -440,6 +442,7 @@ class ReviewResponse(BaseModel):
 APPLY_EXAMPLE: dict[str, Any] = {
     "version": "2026-11-30T12:00:05Z",
     "applied": ["page_count", "title"],
+    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
 }
 
 
@@ -513,8 +516,45 @@ class ApplyReviewResponse(BaseModel):
 
     version: datetime = Field(description="The item's new version.")
     applied: list[str] = Field(description="The source fields that were written.")
+    undo_id: str | None = Field(
+        description="Send this to undo the apply, within an hour and while the item "
+        + "is unchanged. Null when it could not be kept."
+    )
 
     @classmethod
     def from_domain(cls, result: ApplyResult) -> ApplyReviewResponse:
         """Build from the result of an apply."""
-        return cls(version=result.version, applied=result.applied)
+        return cls(
+            version=result.version, applied=result.applied, undo_id=result.undo_id
+        )
+
+
+UNDO_EXAMPLE: dict[str, Any] = {"version": "2026-11-30T12:00:09Z"}
+
+
+class UndoReviewRequest(RequestModel):
+    """Which apply to undo."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp"}]},
+    )
+
+    undo_id: str = Field(description="The `undo_id` the apply returned.")
+
+    def to_command(self, item_id: uuid.UUID) -> UndoReviewCommand:
+        """Convert to the application command."""
+        return UndoReviewCommand(item_id=item_id, undo_id=self.undo_id)
+
+
+class UndoReviewResponse(BaseModel):
+    """The item after it was put back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [UNDO_EXAMPLE]})
+
+    version: datetime = Field(description="The item's new version.")
+
+    @classmethod
+    def from_domain(cls, result: UndoResult) -> UndoReviewResponse:
+        """Build from the result of an undo."""
+        return cls(version=result.version)

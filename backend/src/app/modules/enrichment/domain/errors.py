@@ -41,3 +41,7 @@ class SourceNotUsedError(ValidationError):
 
 class StorageNotAllowedError(ConflictError):
     """Raised when a source's terms do not let its values be kept on an item."""
+
+
+class UndoUnavailableError(NotFoundError):
+    """Raised when an undo has run out, was used, or is not for this item or person."""

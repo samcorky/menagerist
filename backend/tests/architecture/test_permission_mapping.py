@@ -58,6 +58,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "enrichment.ReviewItem": "enrichment:source:read",
     "enrichment.SearchCandidates": "enrichment:source:read",
     "enrichment.SetTypeSources": "enrichment:source:write",
+    "enrichment.UndoReview": "enrichment:source:write",
     "enrichment.UnlinkItem": "enrichment:source:write",
     "examples.InstallExamplePack": "examples:pack:install",
     "examples.ListExampleEntities": "examples:pack:read",
