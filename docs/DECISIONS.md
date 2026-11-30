@@ -2187,3 +2187,12 @@ A total kept on a collection (`summary`), on Home (`home.totals`) or in a bundle
 - **The same figure split two ways is two totals.** `by` is part of a total's identity, so spend by type and spend by tag sit side by side; the same split twice is a repeat.
 - **Type and tag only.** The aggregate can group by a field or a related item too, but those need a field or relationship chosen, so the Add dialog offers the two that need nothing more.
 - **Counting items is a choice in the Add dialog.** "Number of items" is a total that reads no field (`{fn: count}`), listed after the fields so the menu still opens on one. It makes "how many of each type or tag" possible, but does not on its own make the strip appear: a collection with no totalisable fields still shows no strip until it has one, or a count is already saved.
+
+## Home cards are a hidden per-person list of titled totals (2026-11-30)
+
+A card on Home (#880) is a title, the items it looks at (every item, or one collection) and its own totals, each perhaps split by item type or tag. It is the general form of the Home totals block (#136) and the strip on a collection (#874): the same strip, over a query the person chose.
+
+- **A hidden setting, `home.cards`.** A list of up to six `{id, title, collection, measures}`, like `home.totals` and `home.collections`: a card is the person's own layout, so it follows them to every device and is not listed in Preferences. Each card has its own id, so one can be renamed or removed without relying on its place in the list; `measures` use the same shape and limits as Home's totals (ten, none repeated).
+- **A card has no automatic totals.** It starts empty and the person adds what they want, including "Number of items" for a split count, so the strip's "Use automatic totals" is not offered on a card.
+- **What a card looks at is a collection or everything, for now.** The aggregate endpoint takes any query, but a filter builder on Home is a bigger design. A collection (manual or smart) already stands for a saved filter, so a card over a collection covers the common case. A card whose collection has gone says so and can be edited to look at another, and comes back if the collection is restored.
+- **Removing a card offers Undo**, as it keeps a person's own work (its totals) that a collection on Home does not.

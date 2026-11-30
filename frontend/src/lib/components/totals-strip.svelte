@@ -36,6 +36,8 @@
 	let {
 		title,
 		label = 'Totals',
+		canReset = true,
+		countAlone = false,
 		query,
 		chosen,
 		catalogue,
@@ -48,6 +50,10 @@
 		title?: string;
 		/** The name of the region, to tell strips apart where a page has several. */
 		label?: string;
+		/** Whether Use automatic totals is offered; a card has no automatic totals. */
+		canReset?: boolean;
+		/** Offer totals even where no field can be totalled, since items can always be counted. */
+		countAlone?: boolean;
 		/** The items the totals are taken over. */
 		query: Query;
 		/** The person's own totals, or null for the automatic ones. */
@@ -68,7 +74,7 @@
 	const choices = $derived(totalChoices(catalogue));
 	const hasItems = $derived(itemCount > 0);
 	// Counting items is always possible, so it alone does not make the strip worth showing.
-	const hasFields = $derived(choices.some((c) => c.kind !== ITEMS_KIND));
+	const hasFields = $derived(countAlone || choices.some((c) => c.kind !== ITEMS_KIND));
 
 	let editing = $state(false);
 	// What each shown total came to, by its key: removing one must not move the rest's values.
@@ -83,7 +89,8 @@
 	$effect(() => {
 		void readKey;
 		const measures = $state.snapshot(totals);
-		if (measures.length === 0 || !catalogue.loaded) {
+		// Counting items needs no field, so it does not wait for the item types to load.
+		if (measures.length === 0 || (!catalogue.loaded && measures.some((m) => m.fn !== 'count'))) {
 			// Whatever is still being read is for totals that are no longer shown.
 			readSeq += 1;
 			results = {};
@@ -322,7 +329,7 @@
 							<Plus /> Add a total
 						</Button>
 					{/if}
-					{#if chosen !== null}
+					{#if chosen !== null && canReset}
 						<Button variant="ghost" size="sm" disabled={saving} onclick={useAutomatic}>
 							<RotateCcw /> Use automatic totals
 						</Button>
@@ -335,7 +342,7 @@
 							<Plus /> Add a total
 						</Button>
 					{/if}
-					{#if chosen !== null}
+					{#if chosen !== null && canReset}
 						<Button variant="ghost" size="sm" disabled={saving} onclick={useAutomatic}>
 							<RotateCcw /> Use automatic totals
 						</Button>

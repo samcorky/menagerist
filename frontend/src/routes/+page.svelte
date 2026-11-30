@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import Page from '$lib/components/page.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
+	import HomeCards from '$lib/components/home-cards.svelte';
 	import HomeCollectionTotals from '$lib/components/home-collection-totals.svelte';
 	import HomeTotals from '$lib/components/home-totals.svelte';
 	import { buildCatalogue } from '$lib/query/fields';
@@ -394,6 +395,9 @@
 				)}
 			</div>
 			<HomeTotals {catalogue} typeSlugs={usedTypes.map((row) => row.slug)} itemCount={s.items} />
+			{#if collections?.status === 'ok'}
+				<HomeCards {catalogue} collections={collections.data} allItems={s.items} />
+			{/if}
 		{/if}
 
 		<div class="grid items-start gap-x-6 gap-y-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
