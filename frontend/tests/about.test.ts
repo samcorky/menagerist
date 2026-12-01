@@ -27,7 +27,8 @@ describe('creditsFor', () => {
 			provider({ key: 'tmdb', label: 'TMDB', attribution: 'T' }),
 			provider({ key: 'films', attribution: 'F' })
 		]);
-		expect(credits.map((c) => c.logo)).toEqual(['/tmdb-logo.svg', null]);
+		expect(credits[0].logo).toBeTruthy();
+		expect(credits[1].logo).toBeNull();
 	});
 
 	it('leaves out a source that asks for no credit, and keeps the order of the rest', () => {

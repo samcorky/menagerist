@@ -121,7 +121,10 @@ def test_open_library_is_listed_only_when_turned_on() -> None:
                 {"key": "book", "label": "Books"},
                 {"key": "author", "label": "Authors"},
             ],
-            "attribution": None,
+            "attribution": (
+                "Book and author data and covers come from Open Library, an open "
+                + "catalogue run by the Internet Archive."
+            ),
         }
     ]
 

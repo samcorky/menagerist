@@ -5,14 +5,22 @@ import type { EnrichmentProviderResponse } from '$lib/api/client';
 
 export type Credit = { key: string; label: string; notice: string; logo: string | null };
 
-// A source's approved logo, where its terms ask for one: files in `static`, by the source's key.
-// TMDB's terms ask for its logo beside its notice, less prominent than our own branding.
-const LOGOS: Record<string, string> = { tmdb: '/tmdb-logo.svg' };
+// A source's approved logo, where its terms ask for one: a file in `credit-logos` named for the
+// source's key (`tmdb.svg`), so adding a source's logo is adding a file. TMDB's terms ask for its
+// logo beside its notice, less prominent than our own branding.
+const LOGO_FILES = import.meta.glob<string>('./credit-logos/*.svg', {
+	eager: true,
+	query: '?url',
+	import: 'default'
+});
+const LOGOS = new Map(
+	Object.entries(LOGO_FILES).map(([path, url]) => [path.replace(/^.*\/(.+)\.svg$/, '$1'), url])
+);
 
 export function creditsFor(providers: EnrichmentProviderResponse[]): Credit[] {
 	return providers.flatMap((p) =>
 		p.attribution
-			? [{ key: p.key, label: p.label, notice: p.attribution, logo: LOGOS[p.key] ?? null }]
+			? [{ key: p.key, label: p.label, notice: p.attribution, logo: LOGOS.get(p.key) ?? null }]
 			: []
 	);
 }

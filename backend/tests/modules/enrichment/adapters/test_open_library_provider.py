@@ -86,6 +86,9 @@ def test_it_describes_itself_as_a_key_free_book_source() -> None:
         ("book", "Books"),
         ("author", "Authors"),
     ]
+    assert info.attribution is not None
+    assert "Open Library" in info.attribution
+    assert "Internet Archive" in info.attribution
 
 
 # --- search -----------------------------------------------------------------------

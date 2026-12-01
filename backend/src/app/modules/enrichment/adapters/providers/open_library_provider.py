@@ -102,6 +102,10 @@ _INFO: Final = ProviderInfo(
         RecordKind(key="author", label="Authors"),
     ),
     needs_api_key=False,
+    attribution=(
+        "Book and author data and covers come from Open Library, an open catalogue "
+        + "run by the Internet Archive."
+    ),
     search_hint="Or search by ISBN, or an author by their Open Library id (OL…A).",
 )
 
