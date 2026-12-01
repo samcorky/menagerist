@@ -7,6 +7,7 @@ import {
 	CalendarClock,
 	Compass,
 	House,
+	Info,
 	Laptop,
 	LayoutGrid,
 	Library,
@@ -124,6 +125,13 @@ const SYSTEM: ManageItem[] = [
 		icon: Activity,
 		hub: 'settings',
 		description: 'Health checks, database connectivity, and build info.'
+	},
+	{
+		href: '/settings/about',
+		label: 'About',
+		icon: Info,
+		hub: 'settings',
+		description: 'Version, source code and credits.'
 	},
 	{
 		href: '/admin/users',

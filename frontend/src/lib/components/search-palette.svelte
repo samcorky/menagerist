@@ -434,11 +434,14 @@
 			'itemTypes',
 			() => void goto(resolve(`/items?${new URLSearchParams({ type: slug }).toString()}`))
 		);
-	const openPage = (path: StaticRoute) => choose('pages', () => void goto(resolve(path)));
+	// `resolve` has one overload per route, and TypeScript cannot check a union of more than 25
+	// routes against them, so a static route is given as the one it accepts for any of them.
+	const href = (path: StaticRoute) => resolve(path as '/');
+	const openPage = (path: StaticRoute) => choose('pages', () => void goto(href(path)));
 	// The pages open at the top: none of them takes a link to one row.
-	const openSavedField = () => choose('savedFields', () => void goto(resolve(SAVED_FIELDS_PAGE)));
-	const openPack = () => choose('packs', () => void goto(resolve(EXAMPLE_PACKS_PAGE)));
-	const openUser = () => choose('users', () => void goto(resolve(USERS_PAGE)));
+	const openSavedField = () => choose('savedFields', () => void goto(href(SAVED_FIELDS_PAGE)));
+	const openPack = () => choose('packs', () => void goto(href(EXAMPLE_PACKS_PAGE)));
+	const openUser = () => choose('users', () => void goto(href(USERS_PAGE)));
 	const openPreference = (preference: Hit) =>
 		choose(
 			'preferences',

@@ -34,7 +34,8 @@ export const PAGES: (PalettePage & { keywords: string[] })[] = [
 	{ label: 'Relationships', path: '/library/connection-types', keywords: ['connections'] },
 	{ label: 'Saved fields', path: '/library/saved-fields', keywords: [] },
 	{ label: 'Examples', path: '/library/examples', keywords: [] },
-	{ label: 'Status', path: '/status', keywords: [] }
+	{ label: 'Status', path: '/status', keywords: [] },
+	{ label: 'About', path: '/settings/about', keywords: ['credits', 'version', 'source'] }
 ];
 
 /** 0 exact, 1 name starts with, 2 a word in the name starts with, 3 anything else. */

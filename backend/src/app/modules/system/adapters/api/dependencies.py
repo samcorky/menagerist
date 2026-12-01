@@ -42,6 +42,7 @@ from app.modules.system.adapters.platform.readiness_check_registry import (
 )
 from app.modules.system.adapters.scheduling.jobs import image_provider, release_provider
 from app.modules.system.application.check_for_updates import CheckForUpdates
+from app.modules.system.application.get_about import GetAbout
 from app.modules.system.application.get_health import GetHealth
 from app.modules.system.application.get_health_ready import GetHealthReady
 from app.modules.system.application.get_health_ready_detail import GetHealthReadyDetail
@@ -129,6 +130,12 @@ def get_get_health_ready_detail_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetHealthReadyDetail:
     return GetHealthReadyDetail(_readiness_registry(session_factory), guard)
+
+
+def get_get_about_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> GetAbout:
+    return GetAbout(PackageAppInfoAdapter(), guard)
 
 
 def get_get_version_use_case(

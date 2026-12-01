@@ -286,6 +286,10 @@ ALLOWED: dict[Route, str] = {
         + "everyone; an unknown source or reference is refused the same way for any "
         + "caller (router tests)"
     ),
+    ("GET", "/api/v1/system/about"): (
+        "the same for everyone who is signed in: version and where the source "
+        + "lives, no content (router tests)"
+    ),
     ("GET", "/api/v1/system/version/detail"): DIAGNOSTICS,
     ("POST", "/api/v1/system/version/check"): DIAGNOSTICS,
     ("GET", "/api/v1/scheduling/preview"): SCHEDULING,

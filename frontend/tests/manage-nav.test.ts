@@ -60,6 +60,7 @@ describe('hubTiles', () => {
 			'Preferences',
 			'Install the app',
 			'Status',
+			'About',
 			'Administration'
 		]);
 	});
@@ -130,7 +131,8 @@ describe('manageGroups', () => {
 			'/settings/account',
 			'/settings/preferences',
 			'/settings/install',
-			'/status'
+			'/status',
+			'/settings/about'
 		]);
 	});
 

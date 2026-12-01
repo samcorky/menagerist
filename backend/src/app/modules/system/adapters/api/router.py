@@ -14,6 +14,7 @@ from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
+    get_get_about_use_case,
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
     get_get_health_use_case,
@@ -28,6 +29,7 @@ from app.modules.system.application.check_for_updates import (
     CheckForUpdates,
     CheckForUpdatesCommand,
 )
+from app.modules.system.application.get_about import GetAbout, GetAboutQuery
 from app.modules.system.application.get_health import GetHealth, GetHealthQuery
 from app.modules.system.application.get_health_ready import (
     GetHealthReady,
@@ -267,6 +269,31 @@ class VersionResponse(BaseModel):
     current_version: Annotated[
         str,
         Field(description="Current version of the application.", examples=["1.2.3"]),
+    ]
+
+
+class AboutResponse(BaseModel):
+    """What the About page shows."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "name": "menagerist",
+                    "current_version": "1.2.3",
+                    "repository_url": "https://github.com/example/menagerist",
+                }
+            ]
+        }
+    )
+
+    name: Annotated[str, Field(description="Distribution package name.")]
+    current_version: Annotated[
+        str, Field(description="Current version of the application.")
+    ]
+    repository_url: Annotated[
+        str | None,
+        Field(description="Where the source is, or null when the build does not say."),
     ]
 
 
@@ -893,6 +920,24 @@ async def get_version(
     """Report the name and version of the running instance."""
     app_info = await use_case.handle(GetVersionQuery(), SYSTEM_ACTOR)
     return VersionResponse(name=app_info.name, current_version=app_info.version)
+
+
+@router.get(
+    "/about",
+    summary="About this application",
+    operation_id="get_about",
+)
+async def get_about(
+    use_case: Annotated[GetAbout, Depends(get_get_about_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> AboutResponse:
+    """Report the version and where the source lives, to anyone signed in."""
+    app_info = await use_case.handle(GetAboutQuery(), actor)
+    return AboutResponse(
+        name=app_info.name,
+        current_version=app_info.version,
+        repository_url=app_info.repository_url,
+    )
 
 
 @router.get(

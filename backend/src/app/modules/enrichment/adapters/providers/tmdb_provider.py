@@ -87,8 +87,10 @@ _INFO: Final = ProviderInfo(
     ),
     needs_api_key=True,
     attribution=(
-        "This product uses the TMDB API but is not endorsed or certified by TMDB."
+        "This application uses TMDB and the TMDB APIs but is not endorsed, "
+        + "certified, or otherwise approved by TMDB."
     ),
+    website="https://www.themoviedb.org",
     search_hint="Or paste a TMDB link, or tmdb: and its number, to go straight to it.",
 )
 # What a kind's records call their title and date, in TMDB's own words.

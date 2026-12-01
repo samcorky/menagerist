@@ -32,6 +32,8 @@ class ProviderInfo:
     # is treated as allowing storage.
     storage_allowed: bool = True
     attribution: str | None = None
+    # Where the source lives on the web, so its credit can link to it.
+    website: str | None = None
     # A line shown beside the search box saying what else it understands (an ISBN, a
     # link to a record), worded by the source.
     search_hint: str | None = None

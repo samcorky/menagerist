@@ -101,6 +101,8 @@ def test_it_lists_the_sources_that_are_on_with_what_they_search(
                 {"key": "movie", "label": "Movies"},
                 {"key": "person", "label": "People"},
             ],
+            "attribution": None,
+            "website": None,
         }
     ]
 
@@ -120,6 +122,11 @@ def test_open_library_is_listed_only_when_turned_on() -> None:
                 {"key": "book", "label": "Books"},
                 {"key": "author", "label": "Authors"},
             ],
+            "attribution": (
+                "Book and author data and covers come from Open Library, an open "
+                + "catalogue run by the Internet Archive."
+            ),
+            "website": "https://openlibrary.org",
         }
     ]
 
@@ -716,3 +723,31 @@ def test_a_review_can_be_asked_for_other_targets(
     assert response.status_code == 200
     [row] = response.json()["rows"]
     assert (row["target"], row["converted"]) == ("name", "1999")
+
+
+def test_the_list_of_sources_carries_each_ones_credit() -> None:
+    """A source that asks for a credit gives it, so a page can show it while on."""
+    credited = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="films",
+            label="Film database",
+            kinds=(RecordKind(key="movie", label="Movies"),),
+            attribution="Data from the film database.",
+            website="https://films.example",
+        ),
+        {},
+    )
+    other = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="other",
+            label="Other",
+            kinds=(RecordKind(key="x", label="X"),),
+        ),
+        {},
+    )
+    client = _client(["films"], credited, other)
+
+    listed = client.get("/api/v1/enrichment/providers").json()
+
+    assert [p["attribution"] for p in listed] == ["Data from the film database."]
+    assert [p["website"] for p in listed] == ["https://films.example"]

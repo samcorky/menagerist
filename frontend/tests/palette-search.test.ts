@@ -90,7 +90,8 @@ describe('PAGES', () => {
 			'/library/connection-types',
 			'/library/saved-fields',
 			'/library/examples',
-			'/status'
+			'/status',
+			'/settings/about'
 		]);
 	});
 });
