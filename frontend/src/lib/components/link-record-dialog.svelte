@@ -14,7 +14,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import CandidateRow from '$lib/components/candidate-row.svelte';
-	import { searchStart } from '$lib/item-sources';
+	import { searchLabel, searchStart } from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
 	// the item's name; picking a result links it. Nothing on the item changes.
@@ -114,10 +114,11 @@
 			? `Find the record at ${source.provider_label}`
 			: `Link to a record at ${source.provider_label}`}
 		size="md"
+		pinned
 	>
 		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
 			<div class="min-w-0 flex-1 space-y-1.5">
-				<Label for="link-record-text">Search {source.kind_label.toLowerCase()}</Label>
+				<Label for="link-record-text">{searchLabel(source.kind_label)}</Label>
 				<Input
 					id="link-record-text"
 					type="search"
@@ -136,7 +137,7 @@
 			</p>
 		{/if}
 
-		<div class="mt-4 min-h-24" aria-live="polite">
+		<ResponsiveDialog.Body aria-live="polite">
 			{#if failure}
 				<p class="text-sm text-destructive">{failure}</p>
 			{:else if searching}
@@ -165,10 +166,10 @@
 					{/each}
 				</ul>
 			{/if}
-		</div>
-		<div class="mt-4 flex items-end justify-between gap-4">
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer class="justify-between gap-4">
 			<p class="min-w-0 text-xs text-muted-foreground">{source.attribution ?? ''}</p>
 			<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
