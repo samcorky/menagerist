@@ -310,9 +310,9 @@ class HttpxOutboundHttp:
         pin = proxy is None or self._settings.http_proxy_pin_addresses
         if pin:
             vetted = await self._vetted_addresses(target, port, trusted=trusted)
-            # Behind a proxy the proxy makes the connection, so a second address
-            # cannot be tried here.
-            candidates: list[str | None] = list(vetted if proxy is None else vetted[:1])
+            # Behind a proxy each address is a separate tunnel, so a later one can still
+            # be tried when the proxy cannot reach an earlier (RFC 8305).
+            candidates: list[str | None] = list(_alternating_families(vetted))
         else:
             await self._vet_before_proxy(target, port, trusted=trusted)
             candidates = [None]
@@ -347,17 +347,10 @@ class HttpxOutboundHttp:
                     limit,
                     target,
                 )
-            except (httpx2.ConnectError, httpx2.ConnectTimeout) as exc:
-                unreachable = exc
-                logger.warning(
-                    "outbound_address_unreachable",
-                    host=target.host,
-                    address=address,
-                )
-            except httpx2.TimeoutException as exc:
-                raise OutboundHttpError(OutboundFailure.TIMEOUT) from exc
             except httpx2.HTTPError as exc:
-                raise OutboundHttpError(OutboundFailure.NETWORK) from exc
+                unreachable = _next_address_or_fail(
+                    exc, target, address, via_proxy=proxy is not None
+                )
         if isinstance(unreachable, httpx2.TimeoutException):
             raise OutboundHttpError(OutboundFailure.TIMEOUT) from unreachable
         raise OutboundHttpError(OutboundFailure.NETWORK) from unreachable
@@ -446,6 +439,53 @@ class HttpxOutboundHttp:
                 return
             raise
         _refuse_non_public(target, addresses, trusted=trusted)
+
+
+def _alternating_families(addresses: list[str]) -> list[str]:
+    """Order addresses so the families alternate, the first family seen going first.
+
+    A host with many addresses of one family, none reachable from here, would otherwise
+    use every attempt on them before the other family is tried (RFC 8305 section 4,
+    First Address Family Count 1).
+    """
+    families: dict[int, list[str]] = {}
+    for address in addresses:
+        families.setdefault(ipaddress.ip_address(address).version, []).append(address)
+    ordered: list[str] = []
+    queues = list(families.values())
+    while any(queues):
+        for queue in queues:
+            if queue:
+                ordered.append(queue.pop(0))
+    return ordered
+
+
+def _next_address_or_fail(
+    exc: httpx2.HTTPError,
+    target: httpx2.URL,
+    address: str | None,
+    *,
+    via_proxy: bool,
+) -> httpx2.HTTPError:
+    """Say whether a failed attempt may be followed by the next address.
+
+    Direct, an address that does not connect can be followed by the next. Through a
+    proxy the connection is the proxy's, so the sign that an address did not work is
+    the proxy answering that it could not open a tunnel to it (`ProxyError`); a proxy
+    that does not answer at all would be met the same way by every address. Anything
+    else ends the request.
+    """
+    retryable = (
+        httpx2.ProxyError if via_proxy else (httpx2.ConnectError, httpx2.ConnectTimeout)
+    )
+    if isinstance(exc, retryable):
+        logger.warning(
+            "outbound_address_unreachable", host=target.host, address=address
+        )
+        return exc
+    if isinstance(exc, httpx2.TimeoutException):
+        raise OutboundHttpError(OutboundFailure.TIMEOUT) from exc
+    raise OutboundHttpError(OutboundFailure.NETWORK) from exc
 
 
 def _refuse_non_public(

@@ -1,10 +1,19 @@
+from typing import TYPE_CHECKING
+
 import httpx2
 import pytest
 from pydantic import ValidationError
 
 from app.platform.config.outbound_http import OutboundHttpSettings
-from app.platform.outbound_http import HttpxOutboundHttp, bypasses_proxy
+from app.platform.outbound_http import (
+    HttpxOutboundHttp,
+    _alternating_families,
+    bypasses_proxy,
+)
 from app.shared_kernel.outbound_http import OutboundFailure, OutboundHttpError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 PUBLIC = "93.184.216.34"
 PROXY = "http://user:secret@proxy.internal:3128"
@@ -414,3 +423,143 @@ def test_an_empty_prefixed_name_turns_off_an_inherited_proxy(
     settings = OutboundHttpSettings()
 
     assert (settings.http_proxy, settings.https_proxy) == (None, None)
+
+
+UNROUTABLE = "2606:4700:4700::1111"
+
+
+def proxied(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+    addresses: list[str],
+) -> HttpxOutboundHttp:
+    """A client behind a proxy whose tunnels are answered by `handler`."""
+
+    async def resolver(host: str, port: int) -> list[str]:
+        """Resolver."""
+        return addresses
+
+    return HttpxOutboundHttp(
+        OutboundHttpSettings(HTTPS_PROXY=PROXY),
+        version="1",
+        resolver=resolver,
+        proxy_transport=lambda proxy: httpx2.MockTransport(handler),
+    )
+
+
+async def test_an_address_the_proxy_cannot_reach_is_followed_by_the_next() -> None:
+    """The proxy refusing a tunnel to an IPv6 address does not end the request."""
+    tried: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Refuse the IPv6 address the way a proxy with no IPv6 route does."""
+        tried.append(request.url.host)
+        if request.url.host == UNROUTABLE:
+            raise httpx2.ProxyError("502 Bad Gateway")
+        return httpx2.Response(200, content=b"reached")
+
+    outbound = proxied(handler, [UNROUTABLE, PUBLIC])
+
+    response = await outbound.get("https://example.com/")
+
+    assert response.body == b"reached"
+    assert tried == [UNROUTABLE, PUBLIC]
+
+
+async def test_every_address_refused_by_the_proxy_is_tried_once_then_fails() -> None:
+    """When no address works the request fails, after each was tried once."""
+    tried: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Refuse every tunnel."""
+        tried.append(request.url.host)
+        raise httpx2.ProxyError("502 Bad Gateway")
+
+    outbound = proxied(handler, [UNROUTABLE, PUBLIC])
+
+    with pytest.raises(OutboundHttpError) as caught:
+        await outbound.get("https://example.com/")
+
+    assert caught.value.failure is OutboundFailure.NETWORK
+    assert tried == [UNROUTABLE, PUBLIC]
+
+
+async def test_a_proxy_that_does_not_answer_is_not_asked_again_for_each_address() -> (
+    None
+):
+    """Another address would meet the same dead proxy, so there is one attempt."""
+    tried: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """The proxy cannot be reached."""
+        tried.append(request.url.host)
+        raise httpx2.ConnectError("cannot reach the proxy")
+
+    outbound = proxied(handler, [UNROUTABLE, PUBLIC])
+
+    with pytest.raises(OutboundHttpError) as caught:
+        await outbound.get("https://example.com/")
+
+    assert caught.value.failure is OutboundFailure.NETWORK
+    assert tried == [UNROUTABLE]
+
+
+async def test_a_proxy_that_is_too_slow_to_answer_is_a_timeout_after_one_attempt() -> (
+    None
+):
+    """A connect timeout to the proxy is reported as a timeout, without retrying."""
+    tried: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """The proxy does not answer in time."""
+        tried.append(request.url.host)
+        raise httpx2.ConnectTimeout("too slow")
+
+    outbound = proxied(handler, [UNROUTABLE, PUBLIC])
+
+    with pytest.raises(OutboundHttpError) as caught:
+        await outbound.get("https://example.com/")
+
+    assert caught.value.failure is OutboundFailure.TIMEOUT
+    assert tried == [UNROUTABLE]
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ([], []),
+        (["1.1.1.1"], ["1.1.1.1"]),
+        (
+            ["2606:4700::1", "2606:4700::2", "1.1.1.1"],
+            ["2606:4700::1", "1.1.1.1", "2606:4700::2"],
+        ),
+        (
+            ["1.1.1.1", "2606:4700::1", "1.0.0.1"],
+            ["1.1.1.1", "2606:4700::1", "1.0.0.1"],
+        ),
+        (["2606:4700::1", "2606:4700::2"], ["2606:4700::1", "2606:4700::2"]),
+    ],
+)
+def test_addresses_alternate_between_families_starting_with_the_first_seen(
+    given: list[str], expected: list[str]
+) -> None:
+    """One family with many unreachable addresses cannot starve the other."""
+    assert _alternating_families(given) == expected
+
+
+async def test_an_ipv4_address_is_tried_after_one_ipv6_not_after_all_of_them() -> None:
+    """Behind a proxy with no IPv6 route, IPv4 is reached on the second attempt."""
+    tried: list[str] = []
+    many_v6 = [f"2606:4700:4700::{n:x}" for n in range(1, 9)]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Refuse every IPv6 address."""
+        tried.append(request.url.host)
+        if ":" in request.url.host:
+            raise httpx2.ProxyError("502 Bad Gateway")
+        return httpx2.Response(200, content=b"reached")
+
+    outbound = proxied(handler, [*many_v6, PUBLIC])
+
+    await outbound.get("https://example.com/")
+
+    assert tried == [many_v6[0], PUBLIC]
