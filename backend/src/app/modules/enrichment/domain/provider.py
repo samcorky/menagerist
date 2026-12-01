@@ -52,12 +52,15 @@ class Candidate:
     `details` are short lines shown under the title, most telling first (for a book:
     the author and year, the publisher, the ISBN). The source words them, so the
     result needs no knowledge of what it describes.
+    `url` is the address of the record's own page at the source, so a person can look
+    at it there before choosing; it is always on the source's own site.
     """
 
     external_id: str
     title: str
     details: tuple[str, ...] = ()
     image: str | None = None
+    url: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

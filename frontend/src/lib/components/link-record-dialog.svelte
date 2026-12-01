@@ -13,7 +13,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import CandidateRow from '$lib/components/candidate-row.svelte';
+	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { searchLabel, searchStart } from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
@@ -43,6 +43,7 @@
 	let results = $state<CandidateResponse[] | null>(null);
 	let searching = $state(false);
 	let linking = $state<string | null>(null);
+	const choiceWord = $derived(mode === 'choose' ? 'Choose' : 'Link');
 	let failure = $state<string | null>(null);
 
 	// Only the latest search may land, so a slow answer cannot replace a newer one.
@@ -150,18 +151,25 @@
 				<ul class="divide-y overflow-hidden rounded-xl border">
 					{#each results as candidate (candidate.external_id)}
 						<li>
-							<CandidateRow
+							<SourceRecordCard
 								{candidate}
 								withPictures={results.some((found) => found.image_url !== null)}
 								source={source.provider_label}
-								action={linking === candidate.external_id
-									? 'Linking…'
-									: mode === 'choose'
-										? 'Choose'
-										: 'Link'}
-								disabled={linking !== null}
-								onchoose={(chosen) => void choose(chosen)}
-							/>
+							>
+								{#snippet action({ describedby })}
+									{@const label = linking === candidate.external_id ? 'Linking…' : choiceWord}
+									<button
+										type="button"
+										class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
+										aria-label="{choiceWord} {candidate.title}"
+										aria-describedby={describedby}
+										disabled={linking !== null}
+										onclick={() => void choose(candidate)}
+									>
+										{label}
+									</button>
+								{/snippet}
+							</SourceRecordCard>
 						</li>
 					{/each}
 				</ul>

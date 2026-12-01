@@ -792,3 +792,18 @@ def test_a_lookup_with_nothing_to_look_for_is_refused(
 
     assert response.status_code == 400
     assert films.calls == 0
+
+
+def test_a_result_says_where_the_record_lives_at_its_source(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Sources that give an address have it passed on, and others give none."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    found = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/search",
+        json={"provider": "films", "text": "matrix"},
+    ).json()
+
+    assert [c["url"] for c in found] == [None, None]

@@ -2393,3 +2393,11 @@ A fourth kind for TMDB, `collection`, labelled "Film collections" so it is not m
 - **Name or address.** A name uses `/search/collection`; a pasted `themoviedb.org/collection/264-...` address or `collection/264` looks that one collection up. TMDB numbers collections separately from films, so a film address finds no collection.
 - **Rows** show the collection's overview and poster, since a collection has no year of its own.
 - **Fields:** `name`, `original_name`, `overview`, `parts` (the films' titles in the order they came out, films with no date last), `part_count`, `first_release_year`, `last_release_year` and `url`. The films are names, not links to records: connecting a collection to its films is for connections (#368).
+
+## One card for a record a source offers (2026-12-01)
+
+The link search drew each result as a button holding the whole row, which left no room for a link to the record at its source, and cut long titles short (TMDB's "Star Trek: The Next Generation Collection"). A result now has a `SourceRecordCard` (#366, #979).
+
+- **The source says where the record lives.** Each candidate carries a `url`, the record's own page on the source's site (TMDB `/movie/603`, `/collection/645`; Open Library `/books/OL…M`, `/authors/OL…A`). It is built by the provider from the record's id, so it is always the source's host and a person can look at the record before choosing it. The cache version was bumped, as the stored result changed shape.
+- **The card shows a record and takes the action as a slot,** so the link search ("Link", "Choose"), the lookup ("Open", "Add as Film", "View on TMDB") and the item's Sources card can share it. A button in the slot stretches over the card, which keeps the card the click target while the source's name, with a small icon ("TMDB ↗"), stays a link of its own to the record at the source (a link cannot sit inside a button).
+- **Titles wrap.** A name is never cut short with an ellipsis; the detail lines already wrapped.
