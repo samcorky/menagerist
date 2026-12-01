@@ -16,7 +16,7 @@ from app.platform.config._markers import Tunable
 PROVIDER_GROUP_PREFIX = "enrichment_"
 
 
-class EnrichmentProviderSettings(MenageristBaseSettings):
+class EnrichmentProviderSettings(MenageristBaseSettings, section="Enrichment sources"):
     """Base of a provider's settings: whether it is on, and how it is used."""
 
     enabled: Annotated[

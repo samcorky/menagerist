@@ -160,3 +160,17 @@ def test_the_deployment_catalogue_lists_the_registered_settings() -> None:
         "backup.schedule",
         "scheduler.run_history_per_job",
     }
+
+
+def test_the_enrichment_sources_share_a_section_and_other_groups_have_none() -> None:
+    """A source's descriptors name the section; a group that stands alone names none."""
+    descriptors = {
+        d.key: d for d in deployment_catalogue().descriptors(SettingScope.INSTANCE)
+    }
+
+    assert descriptors["enrichment_tmdb.enabled"].section_title == "Enrichment sources"
+    assert (
+        descriptors["enrichment_open_library.enabled"].section_title
+        == "Enrichment sources"
+    )
+    assert descriptors["backup.schedule"].section_title == ""

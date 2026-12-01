@@ -27,15 +27,16 @@ class SettingResponse(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "key": "backup.keep_last",
-                    "group": "backup",
-                    "group_title": "Backups",
-                    "title": "Backups to keep",
-                    "description": "Minimum number of ordinary backups to retain.",
-                    "value": 12,
+                    "key": "enrichment_tmdb.lookups_per_second",
+                    "group": "enrichment_tmdb",
+                    "group_title": "TMDB",
+                    "section_title": "Enrichment sources",
+                    "title": "Lookups a second",
+                    "description": "How many lookups are made to TMDB a second.",
+                    "value": 4,
                     "source": "instance",
                     "locked": False,
-                    "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
+                    "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
                     "restart_required": False,
                     "stored_invalid": False,
                     "hidden": False,
@@ -48,6 +49,12 @@ class SettingResponse(BaseModel):
     group: str = Field(description="The part of the app the setting belongs to.")
     group_title: str = Field(
         description="The group's name for people, such as `Backups`; a heading."
+    )
+    section_title: str | None = Field(
+        description=(
+            "A heading that gathers several groups, such as `Enrichment sources`; "
+            + "null when the group stands alone."
+        )
     )
     title: str = Field(description="The setting's name, for people.")
     description: str | None = Field(
@@ -87,6 +94,7 @@ class SettingResponse(BaseModel):
             key=descriptor.key,
             group=descriptor.group,
             group_title=descriptor.group_title or descriptor.group,
+            section_title=descriptor.section_title or None,
             title=descriptor.title,
             description=descriptor.description,
             value=resolved.value,

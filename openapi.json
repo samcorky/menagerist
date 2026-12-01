@@ -19602,18 +19602,19 @@
                 },
                 "example": [
                   {
-                    "description": "Minimum number of ordinary backups to retain.",
-                    "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-                    "group": "backup",
-                    "group_title": "Backups",
+                    "description": "How many lookups are made to TMDB a second.",
+                    "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+                    "group": "enrichment_tmdb",
+                    "group_title": "TMDB",
                     "hidden": false,
-                    "key": "backup.keep_last",
+                    "key": "enrichment_tmdb.lookups_per_second",
                     "locked": false,
                     "restart_required": false,
+                    "section_title": "Enrichment sources",
                     "source": "instance",
                     "stored_invalid": false,
-                    "title": "Backups to keep",
-                    "value": 12
+                    "title": "Lookups a second",
+                    "value": 4
                   }
                 ]
               }
@@ -19750,18 +19751,19 @@
                 },
                 "example": [
                   {
-                    "description": "Minimum number of ordinary backups to retain.",
-                    "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-                    "group": "backup",
-                    "group_title": "Backups",
+                    "description": "How many lookups are made to TMDB a second.",
+                    "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+                    "group": "enrichment_tmdb",
+                    "group_title": "TMDB",
                     "hidden": false,
-                    "key": "backup.keep_last",
+                    "key": "enrichment_tmdb.lookups_per_second",
                     "locked": false,
                     "restart_required": false,
+                    "section_title": "Enrichment sources",
                     "source": "instance",
                     "stored_invalid": false,
-                    "title": "Backups to keep",
-                    "value": 12
+                    "title": "Lookups a second",
+                    "value": 4
                   }
                 ]
               }
@@ -19960,18 +19962,19 @@
                   "$ref": "#/components/schemas/SettingResponse"
                 },
                 "example": {
-                  "description": "Minimum number of ordinary backups to retain.",
-                  "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-                  "group": "backup",
-                  "group_title": "Backups",
+                  "description": "How many lookups are made to TMDB a second.",
+                  "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+                  "group": "enrichment_tmdb",
+                  "group_title": "TMDB",
                   "hidden": false,
-                  "key": "backup.keep_last",
+                  "key": "enrichment_tmdb.lookups_per_second",
                   "locked": false,
                   "restart_required": false,
+                  "section_title": "Enrichment sources",
                   "source": "instance",
                   "stored_invalid": false,
-                  "title": "Backups to keep",
-                  "value": 12
+                  "title": "Lookups a second",
+                  "value": 4
                 }
               }
             }
@@ -20333,18 +20336,19 @@
                 },
                 "example": [
                   {
-                    "description": "Minimum number of ordinary backups to retain.",
-                    "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-                    "group": "backup",
-                    "group_title": "Backups",
+                    "description": "How many lookups are made to TMDB a second.",
+                    "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+                    "group": "enrichment_tmdb",
+                    "group_title": "TMDB",
                     "hidden": false,
-                    "key": "backup.keep_last",
+                    "key": "enrichment_tmdb.lookups_per_second",
                     "locked": false,
                     "restart_required": false,
+                    "section_title": "Enrichment sources",
                     "source": "instance",
                     "stored_invalid": false,
-                    "title": "Backups to keep",
-                    "value": 12
+                    "title": "Lookups a second",
+                    "value": 4
                   }
                 ]
               }
@@ -20484,18 +20488,19 @@
                 },
                 "example": [
                   {
-                    "description": "Minimum number of ordinary backups to retain.",
-                    "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-                    "group": "backup",
-                    "group_title": "Backups",
+                    "description": "How many lookups are made to TMDB a second.",
+                    "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+                    "group": "enrichment_tmdb",
+                    "group_title": "TMDB",
                     "hidden": false,
-                    "key": "backup.keep_last",
+                    "key": "enrichment_tmdb.lookups_per_second",
                     "locked": false,
                     "restart_required": false,
+                    "section_title": "Enrichment sources",
                     "source": "instance",
                     "stored_invalid": false,
-                    "title": "Backups to keep",
-                    "value": 12
+                    "title": "Lookups a second",
+                    "value": 4
                   }
                 ]
               }
@@ -20692,18 +20697,19 @@
                   "$ref": "#/components/schemas/SettingResponse"
                 },
                 "example": {
-                  "description": "Minimum number of ordinary backups to retain.",
-                  "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-                  "group": "backup",
-                  "group_title": "Backups",
+                  "description": "How many lookups are made to TMDB a second.",
+                  "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+                  "group": "enrichment_tmdb",
+                  "group_title": "TMDB",
                   "hidden": false,
-                  "key": "backup.keep_last",
+                  "key": "enrichment_tmdb.lookups_per_second",
                   "locked": false,
                   "restart_required": false,
+                  "section_title": "Enrichment sources",
                   "source": "instance",
                   "stored_invalid": false,
-                  "title": "Backups to keep",
-                  "value": 12
+                  "title": "Lookups a second",
+                  "value": 4
                 }
               }
             }
@@ -48397,6 +48403,18 @@
             "title": "Group Title",
             "description": "The group's name for people, such as `Backups`; a heading."
           },
+          "section_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Title",
+            "description": "A heading that gathers several groups, such as `Enrichment sources`; null when the group stands alone."
+          },
           "title": {
             "type": "string",
             "title": "Title",
@@ -48468,6 +48486,7 @@
           "key",
           "group",
           "group_title",
+          "section_title",
           "title",
           "description",
           "value",
@@ -48482,18 +48501,19 @@
         "description": "One setting with its effective value and where that value came from.",
         "examples": [
           {
-            "description": "Minimum number of ordinary backups to retain.",
-            "env_name": "MENAGERIST_BACKUP_KEEP_LAST",
-            "group": "backup",
-            "group_title": "Backups",
+            "description": "How many lookups are made to TMDB a second.",
+            "env_name": "MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND",
+            "group": "enrichment_tmdb",
+            "group_title": "TMDB",
             "hidden": false,
-            "key": "backup.keep_last",
+            "key": "enrichment_tmdb.lookups_per_second",
             "locked": false,
             "restart_required": false,
+            "section_title": "Enrichment sources",
             "source": "instance",
             "stored_invalid": false,
-            "title": "Backups to keep",
-            "value": 12
+            "title": "Lookups a second",
+            "value": 4
           }
         ]
       },

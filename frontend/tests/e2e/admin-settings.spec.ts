@@ -115,13 +115,24 @@ test('Save and Discard only appear while a value differs from the saved one', as
 	await expect(row.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
 });
 
+test('the enrichment sources share one section, each under its own heading', async ({ page }) => {
+	await page.goto('/settings/server?section=enrichment-sources');
+
+	await expect(page.getByRole('heading', { name: 'Enrichment sources', level: 2 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Open Library', level: 3 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'TMDB', level: 3 })).toBeVisible();
+	await expect(page.getByRole('link', { name: /Enrichment sources/ })).toHaveCount(1);
+	await expect(page.getByRole('link', { name: /^TMDB/ })).toHaveCount(0);
+});
+
 test('an administrator turns a source on with its switch, keeps it and resets it', async ({
 	page
 }) => {
 	await page.goto('/settings/server?section=enrichment_open_library');
-	const card = page.getByRole('listitem').filter({
-		has: page.getByRole('heading', { name: 'Turned on', exact: true })
-	});
+	const card = page
+		.getByRole('group', { name: 'Open Library', exact: true })
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('heading', { name: 'Turned on', exact: true }) });
 	const toggle = card.getByRole('switch', { name: 'Turned on', exact: true });
 	await expect(toggle).toHaveAttribute('aria-checked', 'false');
 

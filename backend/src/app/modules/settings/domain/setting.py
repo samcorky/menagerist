@@ -54,6 +54,8 @@ class SettingDescriptor:
     default_from_env: bool = False
     # The group's name for people ("Dates and times"); empty means use the group key.
     group_title: str = ""
+    # Gathers several groups under one heading on the settings pages; empty when alone.
+    section_title: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)

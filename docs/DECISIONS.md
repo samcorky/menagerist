@@ -2439,3 +2439,12 @@ A person can look their words up at their sources from the search popup (#979). 
 - **One action for each record,** by `recordAction`: open the item already matched to it, else add it (a choice of type when several take it), else nothing. A record added opens its review (`?enrich=`), as when items are made from records.
 - **The credit stays in view.** The notice and logo each source asks for sit at the foot of the section, outside the scrolling list.
 - **The card wraps its action below the text when the row is narrow,** so a phone gets the full width for the title and lines.
+
+## Enrichment sources share one settings section (2026-12-01)
+
+Each source has its own settings group (`enrichment_tmdb`, `enrichment_open_library`), so the server settings page listed them as separate, unrelated entries wherever they first appeared. A settings class can now name a `section`, which gathers several groups under one heading.
+
+- **A section is a heading over groups, not a new kind of group.** Variable names, setting keys and the group's own title are unchanged; `section="Enrichment sources"` is set once on `EnrichmentProviderSettings`, so a new source joins it by subclassing.
+- **The API says it,** as `section_title` on each setting (null for a group on its own), so the page, search and the generated reference agree. Search links that name a group still work: the page opens the section holding it.
+- **Each source keeps its own switch, cache and rate limit,** because they differ by source; the section shows each under its source's name.
+- **The generated `docs/settings.md` and `.env.example` follow:** the groups of a section sit together under one heading, each as a sub-heading.
