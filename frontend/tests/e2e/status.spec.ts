@@ -18,8 +18,8 @@ async function expectPublicView(page: Page) {
 	await expect(page.getByRole('heading', { name: 'System status' })).toBeVisible();
 	await expect(page.getByText('All systems operational')).toBeVisible();
 	await expect(page.getByText(/Last checked at/)).toBeVisible();
-	await expect(page.getByText(/^menagerist v\d/)).toBeVisible();
-	await expect(page.getByText('Build info', { exact: true })).toHaveCount(0);
+	await expect(page.getByText(/^Menagerist v\d/)).toBeVisible();
+	await expect(page.getByTestId('status-build-link')).toHaveCount(0);
 	await expect(page.getByText('Migration', { exact: true })).toHaveCount(0);
 	await expect(page.getByText('Commit', { exact: true })).toHaveCount(0);
 	await expect(page.getByText('Database', { exact: true })).toHaveCount(0);
@@ -75,22 +75,17 @@ test('a member sees the public view and causes no forbidden answers', async ({
 	await context.close();
 });
 
-test('an administrator also sees the checks and the build info', async ({ page }) => {
+test('an administrator also sees the checks and a link to the build', async ({ page }) => {
 	const network = watchNetwork(page);
 	await page.goto('/status');
 
 	await expect(page.getByText('All systems operational')).toBeVisible();
-	await expect(page.getByText('Build info', { exact: true })).toBeVisible();
+	await expect(page.getByTestId('status-build-link')).toBeVisible();
 	await expect(page.getByText('Database', { exact: true })).toBeVisible();
 
-	// Healthy groups and the build info start collapsed.
+	// Healthy groups start collapsed, and the build is on the About page.
 	await expect(page.locator('.status-check-detail:visible')).toHaveCount(0);
-	await expect(page.getByText('Migration', { exact: true })).toBeHidden();
-	const build = page.getByRole('button', { name: 'Show details for build info' });
-	await expect(build).toHaveAttribute('aria-expanded', 'false');
-	await build.click();
-	await expect(page.getByText('Migration', { exact: true })).toBeVisible();
-	await expect(page.getByText('Application', { exact: true })).toBeVisible();
+	await expect(page.getByText('Migration', { exact: true })).toHaveCount(0);
 	const group = page.getByRole('button', { name: /^Show details for / }).first();
 	await group.click();
 	await expect(page.locator('.status-check-detail').first()).toBeVisible();
@@ -103,7 +98,7 @@ test('an administrator also sees the checks and the build info', async ({ page }
 
 test('selecting a check highlights it until the page is clicked elsewhere', async ({ page }) => {
 	await page.goto('/status');
-	await expect(page.getByText('Build info', { exact: true })).toBeVisible();
+	await expect(page.getByTestId('status-build-link')).toBeVisible();
 
 	// The group is collapsed; selecting its segment opens it.
 	await expect(page.locator('.status-check-detail:visible')).toHaveCount(0);
@@ -220,4 +215,13 @@ test('the checks stack in one column on a narrow screen', async ({ page }) => {
 	const second = await groupBars(page).nth(1).boundingBox();
 	expect(Math.abs(second!.x - first!.x)).toBeLessThan(8);
 	expect(second!.y).toBeGreaterThan(first!.y);
+});
+
+test('the Status page links to the build details on the About page', async ({ page }) => {
+	await page.goto('/status');
+
+	await page.getByTestId('status-build-link').getByRole('link', { name: 'About page' }).click();
+
+	await expect(page).toHaveURL(/\/settings\/about$/);
+	await expect(page.getByTestId('about-build')).toContainText('Migration');
 });

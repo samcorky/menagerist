@@ -33,6 +33,7 @@
 	} from '$lib/status';
 	import { formatGroup, formatLabel, groupIcon, metricIcon } from '$lib/status-display';
 	import { formatDateTime } from '$lib/format-date';
+	import { productName } from '$lib/about';
 	import ReleaseCard from '$lib/components/release-card.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -47,7 +48,6 @@
 		CircleX,
 		Globe,
 		LogIn,
-		PackageCheck,
 		RefreshCw,
 		TriangleAlert
 	} from '@lucide/svelte';
@@ -135,7 +135,6 @@
 	let highlightedCheckId = $state<string | null>(null);
 	const openGroups = new SvelteMap<string, boolean>();
 	const lastGroupStatus = new SvelteMap<string, CheckObservation['status']>();
-	let buildOpen = $state(false);
 
 	type CheckGroups = Map<string, Array<{ label: string; obs: CheckObservation }>>;
 
@@ -256,25 +255,6 @@
 			return map;
 		}
 	);
-
-	const versionRows = $derived.by((): Array<{ label: string; value: string }> => {
-		const rows: Array<{ label: string; value: string }> = [];
-		const info = buildInfo;
-		if (!info) return rows;
-
-		rows.push({ label: 'Application', value: `${info.name} v${info.current_version}` });
-		if (info.branch != null) rows.push({ label: 'Branch', value: info.branch });
-		if (info.short_sha != null) {
-			const dirty = info.dirty === true ? ' (dirty)' : '';
-			rows.push({ label: 'Commit', value: `${info.short_sha}${dirty}` });
-		}
-		if (info.build_timestamp != null) {
-			rows.push({ label: 'Built', value: formatDateTime(info.build_timestamp).local });
-		}
-		rows.push({ label: 'Migration', value: info.migration_head.join(', ') || 'none' });
-
-		return rows;
-	});
 
 	const healthSummary = $derived.by(() => {
 		if (!detail?.checks) return countStatuses([]);
@@ -412,7 +392,7 @@
 			{/if}
 			{#if version}
 				<p class="mt-1 text-sm text-muted-foreground">
-					{version.name} v{version.current_version}
+					{productName(version.name)} v{version.current_version}
 				</p>
 			{/if}
 			<p class="mt-1 text-xs text-muted-foreground">
@@ -755,46 +735,12 @@
 				{/if}
 
 				{#if buildInfo}
-					<Card.Root class="overflow-hidden border-border/70 bg-card shadow-sm">
-						<Collapsible.Root bind:open={buildOpen} class="flex flex-col gap-(--card-spacing)">
-							<Card.Header class="px-4 pt-4 pb-0">
-								<div class="flex items-center gap-2.5">
-									<div
-										class="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"
-									>
-										<PackageCheck class="size-4" />
-									</div>
-									<Card.Title class="text-base">Build info</Card.Title>
-								</div>
-							</Card.Header>
-							<Collapsible.Content>
-								<Card.Content class="space-y-0 p-0">
-									{#each versionRows as { label, value }, i (label)}
-										<div
-											class="flex items-start justify-between gap-4 px-5 py-3 {i !==
-											versionRows.length - 1
-												? 'border-b border-border/80'
-												: ''}"
-										>
-											<span class="text-sm text-muted-foreground">{label}</span>
-											<span class="max-w-[60%] text-right font-mono text-sm break-all">
-												{value}
-											</span>
-										</div>
-									{/each}
-								</Card.Content>
-							</Collapsible.Content>
-							<Collapsible.Trigger class={triggerClass}>
-								<ChevronDown
-									class="size-4 transition-transform motion-reduce:transition-none {buildOpen
-										? 'rotate-180'
-										: ''}"
-								/>
-								{buildOpen ? 'Hide details' : 'Show details'}
-								<span class="sr-only"> for build info</span>
-							</Collapsible.Trigger>
-						</Collapsible.Root>
-					</Card.Root>
+					<p class="px-1 text-sm text-muted-foreground" data-testid="status-build-link">
+						The commit, branch and build time of this install are on the
+						<a href={resolve('/settings/about')} class="underline underline-offset-4">
+							About page
+						</a>.
+					</p>
 				{/if}
 			</div>
 		</div>

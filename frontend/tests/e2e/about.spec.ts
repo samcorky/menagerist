@@ -32,6 +32,14 @@ test('About shows the version and no credits while no source asks for one', asyn
 	});
 });
 
+test('an administrator also sees the build', async ({ page }) => {
+	await openAbout(page, async () => {
+		const build = page.getByTestId('about-build');
+		await expect(build).toContainText('Migration', { timeout: 3000 });
+		await expect(build).not.toContainText('Application');
+	});
+});
+
 test('TMDB and Open Library are credited while they are turned on, and not once off', async ({
 	page,
 	request

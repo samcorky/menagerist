@@ -3,28 +3,36 @@
 	import { ExternalLink } from '@lucide/svelte';
 	import {
 		getAbout,
+		getVersionDetail,
 		listEnrichmentProviders,
 		type AboutResponse,
-		type EnrichmentProviderResponse
+		type EnrichmentProviderResponse,
+		type VersionDetailResponse
 	} from '$lib/api/client';
+	import { auth } from '$lib/auth.svelte.js';
 	import BackButton from '$lib/components/back-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
-	import { creditsFor, productName } from '$lib/about';
+	import { buildRows, creditsFor, productName } from '$lib/about';
 
 	// What this install is and where its source lives, and the credit each outside source asks
 	// for while it is turned on. A source that is off is not used, so it is not credited.
 	let about = $state<AboutResponse | null>(null);
 	let providers = $state<EnrichmentProviderResponse[]>([]);
+	let build = $state<VersionDetailResponse | null>(null);
 	let loaded = $state(false);
 
 	const credits = $derived(creditsFor(providers));
+	const rows = $derived(build ? buildRows(build) : []);
 
 	onMount(async () => {
-		const [aboutResult, providersResult] = await Promise.all([
+		// The build is for people who may read diagnostics; asking anyone else would only be refused.
+		const [aboutResult, providersResult, buildResult] = await Promise.all([
 			getAbout(),
-			listEnrichmentProviders()
+			listEnrichmentProviders(),
+			auth.can('system:diagnostics:read') ? getVersionDetail() : undefined
 		]);
+		build = buildResult?.data ?? null;
 		about = aboutResult.data ?? null;
 		// Without the permission to list sources there is simply nothing to credit here.
 		providers = providersResult.data ?? [];
@@ -66,6 +74,20 @@
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
+		</section>
+	{/if}
+
+	{#if rows.length > 0}
+		<section aria-labelledby="about-build" class="space-y-3" data-testid="about-build">
+			<h2 id="about-build" class="font-heading text-lg font-semibold">Build</h2>
+			<dl class="divide-y rounded-xl border">
+				{#each rows as row (row.label)}
+					<div class="flex items-start justify-between gap-4 px-3 py-2">
+						<dt class="text-sm text-muted-foreground">{row.label}</dt>
+						<dd class="max-w-[60%] text-right font-mono text-sm break-all">{row.value}</dd>
+					</div>
+				{/each}
+			</dl>
 		</section>
 	{/if}
 
