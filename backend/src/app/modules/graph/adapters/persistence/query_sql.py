@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final, Literal, cast as type_cast
 
 from sqlalchemy import (
+    Boolean,
     Float,
     Numeric,
     Text,
@@ -401,7 +402,9 @@ def _description(condition: DescriptionCondition) -> _Bool:
             description.is_not(None),
             unaccent_ilike(description, like_pattern(condition.value or "")),
         )
-    blank = func.coalesce(description.op("~")(_BLANK_PATTERN), true())
+    # A match is a boolean; `op` would type it as the text it was applied to.
+    matches = description.op("~", return_type=Boolean)(_BLANK_PATTERN)
+    blank = func.coalesce(matches, true())
     return blank if condition.op == "empty" else not_(blank)
 
 
