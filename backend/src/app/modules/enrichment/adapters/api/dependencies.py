@@ -27,6 +27,7 @@ from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
 from app.modules.enrichment.application.get_type_sources import GetTypeSources
 from app.modules.enrichment.application.link_item import LinkItem
 from app.modules.enrichment.application.list_enrichment_providers import (
@@ -78,6 +79,14 @@ def get_list_enrichment_providers_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> ListEnrichmentProviders:
     return ListEnrichmentProviders(guard, registry, settings)
+
+
+def get_get_candidate_image_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+) -> GetCandidateImage:
+    return GetCandidateImage(guard, registry, settings)
 
 
 def get_enrichment_uow(

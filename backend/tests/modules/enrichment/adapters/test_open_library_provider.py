@@ -28,6 +28,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     UnknownRecordKindError,
 )
+from app.modules.enrichment.domain.provider import ProviderImage
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_http import (
     InMemoryOutboundHttp,
@@ -159,6 +160,7 @@ async def test_a_candidate_lists_its_author_publisher_and_isbn_as_separate_lines
                             "publish_year": [1978],
                             "publisher": ["Berkley", "Ace"],
                             "isbn": ["9780425038918", "0425038912"],
+                            "cover_i": 9705237,
                         }
                     ]
                 },
@@ -178,6 +180,7 @@ async def test_a_candidate_lists_its_author_publisher_and_isbn_as_separate_lines
         ("Frank Herbert · 1978", "Berkley", "ISBN 9780425038918"),
         (),
     ]
+    assert [c.image for c in found] == ["9705237", None]
     assert "editions.publisher" in str(http.requests[0].params["fields"])
     assert "editions.isbn" in str(http.requests[0].params["fields"])
 
@@ -567,3 +570,70 @@ async def test_a_result_with_no_title_anywhere_is_left_out() -> None:
     found = await provider(http).search("book", "x")
 
     assert [(c.external_id, c.title) for c in found] == [("OL2M", "Has a title")]
+
+
+# --- covers -----------------------------------------------------------------------
+
+COVER_URL = "https://covers.openlibrary.org/b/id/9705237-M.jpg"
+ARCHIVE_URL = "https://ia800000.us.archive.org/1/items/covers_0009/covers_0009_70.jpg"
+
+
+def picture(
+    body: bytes = b"jpeg bytes", *, kind: str = "image/jpeg", status: int = 200
+) -> OutboundResponse:
+    """A reply from the Internet Archive, where Open Library's covers are served."""
+    return OutboundResponse(
+        url=ARCHIVE_URL, status=status, headers={"content-type": kind}, body=body
+    )
+
+
+async def test_a_cover_is_fetched_by_its_id_even_after_a_redirect() -> None:
+    """The medium cover comes back as the bytes and type the archive sent."""
+    http = InMemoryOutboundHttp()
+    http.reply(COVER_URL, picture(b"cover bytes"))
+
+    image = await provider(http).image("9705237")
+
+    assert image == ProviderImage(content_type="image/jpeg", data=b"cover bytes")
+    assert [r.url for r in http.requests] == [COVER_URL]
+
+
+@pytest.mark.parametrize(
+    "ref", ["", "abc", "12.5", "-1", "9705237/../x", "9705237-L.jpg", "1" * 13]
+)
+async def test_a_reference_that_is_not_a_cover_id_is_never_asked_for(ref: str) -> None:
+    """Only digits reach the address, so nothing else can be requested."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).image(ref)
+
+    assert http.requests == []
+
+
+async def test_a_cover_that_is_not_there_is_not_found() -> None:
+    """Open Library answers 404 for an id with no cover."""
+    http = InMemoryOutboundHttp()
+    http.reply(COVER_URL, picture(b"", status=404))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).image("9705237")
+
+
+@pytest.mark.parametrize("kind", ["text/html", "application/json", ""])
+async def test_a_reply_that_is_not_a_picture_is_refused(kind: str) -> None:
+    """Whatever the archive sends is served only if it says it is a picture."""
+    http = InMemoryOutboundHttp()
+    http.reply(COVER_URL, picture(b"<html>", kind=kind))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).image("9705237")
+
+
+async def test_a_cover_that_cannot_be_fetched_is_reported_as_unavailable() -> None:
+    """A network failure is the source being unavailable, not a missing cover."""
+    http = InMemoryOutboundHttp()
+    http.reply(COVER_URL, OutboundHttpError(OutboundFailure.TIMEOUT))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).image("9705237")

@@ -281,6 +281,11 @@ ALLOWED: dict[Route, str] = {
         "needs the token an apply returns; another person is refused in the use case "
         + "and router tests"
     ),
+    ("GET", "/api/v1/enrichment/providers/{provider}/images/{ref}"): (
+        "holds no one's content: the picture comes from the source and is the same for "
+        + "everyone; an unknown source or reference is refused the same way for any "
+        + "caller (router tests)"
+    ),
     ("GET", "/api/v1/system/version/detail"): DIAGNOSTICS,
     ("POST", "/api/v1/system/version/check"): DIAGNOSTICS,
     ("GET", "/api/v1/scheduling/preview"): SCHEDULING,

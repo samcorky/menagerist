@@ -21,7 +21,11 @@ from typing import TYPE_CHECKING, Final
 import structlog
 
 from app.modules.enrichment.domain.errors import ProviderBusyError
-from app.modules.enrichment.domain.provider import Candidate, EnrichedRecord
+from app.modules.enrichment.domain.provider import (
+    Candidate,
+    EnrichedRecord,
+    ProviderImage,
+)
 from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
     JsonValue,
@@ -39,7 +43,7 @@ logger = structlog.get_logger()
 
 # Bumped when a source's fields are mapped differently or a stored result changes
 # shape, so older entries are never read.
-CACHE_VERSION: Final = 2
+CACHE_VERSION: Final = 3
 # The longest a lookup waits for the next second before it asks the caller to retry.
 MAX_WAIT_SECONDS: Final = 1.5
 _ONE_SECOND: Final = timedelta(seconds=1)
@@ -91,6 +95,7 @@ class CachedProvider:
                     "external_id": c.external_id,
                     "title": c.title,
                     "details": list(c.details),
+                    "image": c.image,
                 }
                 for c in candidates
             ],
@@ -117,6 +122,14 @@ class CachedProvider:
             policy,
         )
         return record
+
+    async def image(self, ref: str) -> ProviderImage:
+        """Return the picture as the source gives it.
+
+        A picture is neither kept here nor counted against the lookup rate: the
+        browser keeps it, and the route that serves it has its own allowance.
+        """
+        return await self._provider.image(ref)
 
     async def _remembered(self, address: str) -> JsonValue:
         try:
@@ -172,21 +185,25 @@ def _candidates(value: JsonValue) -> list[Candidate] | None:
     for entry in value:
         if not isinstance(entry, dict):
             return None
-        external_id, title, details = (
+        external_id, title, details, image = (
             entry.get("external_id"),
             entry.get("title"),
             entry.get("details"),
+            entry.get("image"),
         )
         if (
             not isinstance(external_id, str)
             or not isinstance(title, str)
             or not isinstance(details, list)
+            or not (image is None or isinstance(image, str))
         ):
             return None
         lines = tuple(line for line in details if isinstance(line, str))
         if len(lines) != len(details):
             return None
-        found.append(Candidate(external_id=external_id, title=title, details=lines))
+        found.append(
+            Candidate(external_id=external_id, title=title, details=lines, image=image)
+        )
     return found
 
 

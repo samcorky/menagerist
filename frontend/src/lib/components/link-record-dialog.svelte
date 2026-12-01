@@ -140,6 +140,7 @@
 						<li>
 							<CandidateRow
 								{candidate}
+								withPictures={results.some((found) => found.image_url !== null)}
 								source={source.provider_label}
 								action={linking === candidate.external_id
 									? 'Linking…'

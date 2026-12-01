@@ -39,6 +39,7 @@ from app.modules.enrichment.adapters.platform.in_memory_provider_settings import
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.provider import ProviderImage
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -318,6 +319,59 @@ def test_an_item_is_searched_linked_and_unlinked_through_the_routes(
     assert (unlinked.status_code, again.status_code) == (204, 204)
     after = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
     assert after[0]["link"] is None
+
+
+def test_a_result_with_a_picture_says_where_to_load_it(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The address is this server's own route for the source, never the source's."""
+    films.images["m1"] = ProviderImage(content_type="image/png", data=b"png")
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    found = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/search",
+        json={"provider": "films", "text": "matrix"},
+    ).json()
+
+    assert [c["image_url"] for c in found] == [
+        "/api/v1/enrichment/providers/films/images/m1",
+        None,
+    ]
+
+
+def test_a_picture_is_served_with_its_type_and_may_be_kept_by_the_browser(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The bytes come back as the source gave them, for a day, and are not sniffed."""
+    films.images["m1"] = ProviderImage(content_type="image/png", data=b"png bytes")
+
+    response = _client(["films"], films, books).get(
+        "/api/v1/enrichment/providers/films/images/m1"
+    )
+
+    assert response.status_code == 200
+    assert response.content == b"png bytes"
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cache-control"] == "private, max-age=86400"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_picture_that_is_not_there_or_a_source_that_is_off_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """An unknown reference is a 404; a source nobody turned on is not asked at all."""
+    films.images["m1"] = ProviderImage(content_type="image/png", data=b"png")
+
+    missing = _client(["films"], films, books).get(
+        "/api/v1/enrichment/providers/films/images/nope"
+    )
+    asked = films.calls
+    off = _client([], films, books).get("/api/v1/enrichment/providers/films/images/m1")
+
+    assert missing.status_code == 404
+    assert off.status_code == 409
+    assert films.calls == asked
 
 
 def test_the_errors_of_the_flow_are_problems_with_the_right_status(

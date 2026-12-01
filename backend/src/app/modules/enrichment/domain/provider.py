@@ -42,6 +42,8 @@ class ProviderInfo:
 class Candidate:
     """One search result: enough for a person to tell which record is the right one.
 
+    `image` is the source's own reference to a picture of the record (a book's cover),
+    read back with `EnrichmentProvider.image`; it is never a URL.
     `details` are short lines shown under the title, most telling first (for a book:
     the author and year, the publisher, the ISBN). The source words them, so the
     result needs no knowledge of what it describes.
@@ -50,6 +52,15 @@ class Candidate:
     external_id: str
     title: str
     details: tuple[str, ...] = ()
+    image: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProviderImage:
+    """A picture a source offers for a record, fetched when shown and never stored."""
+
+    content_type: str
+    data: bytes
 
 
 @dataclass(frozen=True, kw_only=True)
