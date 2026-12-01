@@ -34,21 +34,23 @@ describe('SourceRecordCard', () => {
 	it('shows the title, the source it comes from and each detail line', () => {
 		const out = html();
 		expect(out).toContain('Back to the Future');
-		expect(out).toContain('>TMDB<');
+		expect(out).toMatch(/TMDB/);
 		expect(out).toContain('1985');
 		expect(out).toContain('Marty McFly is sent back in time.');
 	});
 
-	it('links to the record at its source, in a new tab, named for the record and source', () => {
+	it('makes the source name the link to the record, in a new tab, named for both', () => {
 		const out = html();
+		expect(out).toMatch(/<a [^>]*>\s*TMDB\s*(?:<!---->)?\s*<\/a>/);
 		expect(out).toContain('href="https://www.themoviedb.org/movie/105"');
 		expect(out).toContain('target="_blank"');
 		expect(out).toContain('rel="noopener noreferrer"');
 		expect(out).toContain('aria-label="Open Back to the Future at TMDB, in a new tab"');
 	});
 
-	it('has no link when the source gave no address', () => {
+	it('shows the source name as plain text when the source gave no address', () => {
 		const out = html({ candidate: candidate({ url: null }) });
+		expect(out).toContain('TMDB');
 		expect(out).not.toContain('<a ');
 		expect(out).not.toContain('Open Back to the Future');
 	});
