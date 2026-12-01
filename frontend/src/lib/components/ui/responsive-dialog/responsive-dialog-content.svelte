@@ -39,6 +39,7 @@
 		ref = $bindable(null),
 		class: className,
 		size = 'md',
+		pinned = false,
 		title,
 		portalProps,
 		overlayProps,
@@ -46,6 +47,11 @@
 		...restProps
 	}: DialogPrimitive.ContentProps & {
 		size?: ResponsiveDialogContentSize;
+		/**
+		 * Keep a `ResponsiveDialog.Footer` at the bottom, in view: the dialog no longer scrolls as
+		 * one, so put what is long inside a `ResponsiveDialog.Body`, which scrolls instead.
+		 */
+		pinned?: boolean;
 		/** Rendered as the dialog's heading, and its accessible name. */
 		title: string;
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof ResponsiveDialogPortal>>;
@@ -122,7 +128,11 @@
 		bind:ref
 		data-slot="responsive-dialog-content"
 		aria-label={title}
-		class={cn(responsiveDialogContentVariants({ size }), className)}
+		class={cn(
+			responsiveDialogContentVariants({ size }),
+			pinned && 'flex flex-col overflow-y-hidden',
+			className
+		)}
 		{...restProps}
 	>
 		<PageScrollLock />

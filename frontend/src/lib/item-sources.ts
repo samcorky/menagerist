@@ -32,6 +32,15 @@ export function withoutLink(sources: ItemSourceResponse[], provider: string): It
 	return sources.map((s) => (s.provider === provider ? { ...s, link: null } : s));
 }
 
+/**
+ * The label of the search box: "Search films", "Search TV series". A kind's name starts with a
+ * capital, which a sentence drops, unless the name starts with an acronym.
+ */
+export function searchLabel(kindLabel: string): string {
+	const acronym = /^[A-Z]{2}/.test(kindLabel);
+	return `Search ${acronym ? kindLabel : kindLabel.charAt(0).toLowerCase() + kindLabel.slice(1)}`;
+}
+
 /** The text a search starts from: the item's name, so a first look needs no typing. */
 export function searchStart(name: string): string {
 	return name.trim();
