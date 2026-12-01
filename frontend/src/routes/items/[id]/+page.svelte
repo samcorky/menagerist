@@ -1040,6 +1040,13 @@
 						nodeId={node.id}
 						nodeName={node.name}
 						typeSlug={node.type ?? null}
+						reviewOnOpen={page.url.searchParams.get('enrich')}
+						onreviewopened={() =>
+							void goto(resolve('/items/[id]', { id: node!.id }), {
+								replaceState: true,
+								keepFocus: true,
+								noScroll: true
+							})}
 						onchanged={() => void refreshItem()}
 					/>
 				{/if}
