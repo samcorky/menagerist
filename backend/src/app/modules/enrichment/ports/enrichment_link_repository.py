@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Collection
 
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.shared_kernel.content_filter import ContentFilter
@@ -46,4 +47,13 @@ class EnrichmentLinkRepository(Protocol):
         self, provider: str, external_id: str, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:
         """Return every link to one record, so a changed record finds its items."""
+        ...
+
+    async def list_for_records(
+        self, provider: str, external_ids: Collection[str], *, scope: ContentFilter
+    ) -> dict[str, list[EnrichmentLink]]:
+        """Return the links to each of several records of one provider, in one read.
+
+        A record with no link is absent from the result.
+        """
         ...

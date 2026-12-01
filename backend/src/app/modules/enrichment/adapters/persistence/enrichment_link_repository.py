@@ -11,6 +11,7 @@ from app.shared_kernel.errors import ConflictError
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Collection
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -118,6 +119,26 @@ class SqlAlchemyEnrichmentLinkRepository:
         return [
             _to_domain(m) for m in (await self._session.execute(statement)).scalars()
         ]
+
+    async def list_for_records(
+        self, provider: str, external_ids: Collection[str], *, scope: ContentFilter
+    ) -> dict[str, list[EnrichmentLink]]:
+        """Return the links to each of several records of one provider, in one read."""
+        if not external_ids:
+            return {}
+        statement = (
+            select(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.provider == provider,
+                EnrichmentLinkModel.external_id.in_(list(external_ids)),
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+            .order_by(EnrichmentLinkModel.id)
+        )
+        found: dict[str, list[EnrichmentLink]] = {}
+        for model in (await self._session.execute(statement)).scalars():
+            found.setdefault(model.external_id, []).append(_to_domain(model))
+        return found
 
     async def list_for_record(
         self, provider: str, external_id: str, *, scope: ContentFilter

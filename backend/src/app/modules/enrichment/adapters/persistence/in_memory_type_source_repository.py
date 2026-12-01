@@ -51,6 +51,13 @@ class InMemoryTypeSourceRepository:
                 found[type_id] = sources
         return found
 
+    async def list_all(self, *, scope: ContentFilter) -> list[TypeSource]:
+        """Return every source of every type in `scope`, in listed order."""
+        found = (
+            source for source in self._sources.values() if scope.covers(source.owner_id)
+        )
+        return sorted(found, key=lambda source: (source.position, source.provider))
+
     async def remove_for_type(
         self, type_id: uuid.UUID, *, scope: ContentFilter
     ) -> None:

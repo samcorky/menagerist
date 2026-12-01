@@ -751,3 +751,44 @@ def test_the_list_of_sources_carries_each_ones_credit() -> None:
 
     assert [p["attribution"] for p in listed] == ["Data from the film database."]
     assert [p["website"] for p in listed] == ["https://films.example"]
+
+
+def test_a_lookup_finds_records_at_the_sources_the_types_use(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """One group for each source and kind a type uses, and nothing is linked."""
+    client = _sources_client(["films", "books"], films, books)
+    _put(
+        client,
+        [{"provider": "films", "kind": "movie", "mapping": {}}],
+    )
+
+    response = client.post("/api/v1/enrichment/lookup", json={"text": "matrix"})
+
+    assert response.status_code == 200
+    [group] = response.json()
+    assert (group["provider"], group["kind"], group["type_ids"]) == (
+        "films",
+        "movie",
+        [str(FILM.id)],
+    )
+    assert [r["title"] for r in group["records"]] == [
+        "The Matrix",
+        "The Matrix Reloaded",
+    ]
+    assert all(r["item_ids"] == [] for r in group["records"])
+    assert group["failure"] is None
+    listed = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+    assert listed[0]["link"] is None
+
+
+def test_a_lookup_with_nothing_to_look_for_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Blank text asks no source."""
+    client = _sources_client(["films"], films, books)
+
+    response = client.post("/api/v1/enrichment/lookup", json={"text": "   "})
+
+    assert response.status_code == 400
+    assert films.calls == 0

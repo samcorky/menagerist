@@ -23993,6 +23993,225 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
+    "/api/v1/enrichment/lookup": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Look Up Records",
+        "description": "Look for records across the sources the person's item types use.\n\nOne group for each turned-on source and kind some type of the person is set up for,\neach with its best few matches and the items already matched to them. Nothing is\ncreated or linked. A source that cannot be reached gives a group with a `failure`\nand no records, and the others are still answered. The credit each source asks\nfor is on the list of sources, not repeated here. It is a `POST` because it asks\noutside services, which a `GET` must not do.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "look_up_records",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LookupGroupResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Look Up Records",
+                  "description": "Each entry is a `LookupGroupResponse`."
+                },
+                "example": [
+                  {
+                    "provider": "tmdb",
+                    "provider_label": "TMDB",
+                    "kind": "movie",
+                    "kind_label": "Films",
+                    "type_ids": [
+                      "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                    ],
+                    "records": [
+                      {
+                        "external_id": "105",
+                        "title": "Back to the Future",
+                        "details": [
+                          "1985",
+                          "Marty McFly is sent back in time."
+                        ],
+                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "item_ids": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "A value is not acceptable; the detail says which.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ValidationError",
+                  "status": 400,
+                  "detail": "Enter something to look up.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/lookup"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
     "/api/v1/enrichment/items/{node_id}/links/{provider}": {
       "put": {
         "tags": [
@@ -43759,6 +43978,179 @@
           {
             "password": "a long passphrase",
             "username": "alice"
+          }
+        ]
+      },
+      "LookUpRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "What to look for: a title, a name, or an id."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "LookUpRequest",
+        "description": "What to look for across the sources.",
+        "examples": [
+          {
+            "text": "back to the future"
+          }
+        ]
+      },
+      "LookupGroupResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label",
+            "description": "What the source is called."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record."
+          },
+          "kind_label": {
+            "type": "string",
+            "title": "Kind Label",
+            "description": "What to call that kind of record."
+          },
+          "type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Type Ids",
+            "description": "The person's item types set up for this source and kind."
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/LookupRecordResponse"
+            },
+            "type": "array",
+            "title": "Records",
+            "description": "The best matches, best first; empty when there are none."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure",
+            "description": "Why the source gave nothing, when it could not be asked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_label",
+          "kind",
+          "kind_label",
+          "type_ids",
+          "records"
+        ],
+        "title": "LookupGroupResponse",
+        "description": "What one source offered for one kind of record.",
+        "examples": [
+          {
+            "kind": "movie",
+            "kind_label": "Films",
+            "provider": "tmdb",
+            "provider_label": "TMDB",
+            "records": [
+              {
+                "details": [
+                  "1985",
+                  "Marty McFly is sent back in time."
+                ],
+                "external_id": "105",
+                "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                "item_ids": [],
+                "title": "Back to the Future"
+              }
+            ],
+            "type_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ]
+          }
+        ]
+      },
+      "LookupRecordResponse": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's own id for the record."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "What the record is called."
+          },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Details",
+            "description": "Short lines that tell similar records apart, most telling first."
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Where to load a picture of the record, when it has one."
+          },
+          "item_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Item Ids",
+            "description": "Items the person already has matched to this record."
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_id",
+          "title",
+          "details",
+          "image_url",
+          "item_ids"
+        ],
+        "title": "LookupRecordResponse",
+        "description": "A record a source offered, and the items already matched to it.",
+        "examples": [
+          {
+            "details": [
+              "1999",
+              "Warner Bros."
+            ],
+            "external_id": "603",
+            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+            "item_ids": [],
+            "title": "The Matrix"
           }
         ]
       },
