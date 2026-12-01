@@ -2015,7 +2015,7 @@ The import page uploads the file once, as it is chosen, and follows the import's
 
 **Decision:** Each list that has text to search takes `q`, a case- and accent-insensitive contains filter of at most 200 characters, through the same query parameter the collections, presets and items lists already had. A new `SearchedPagedQuery` carries it, so the use case passes it down and the in-memory and SQL lists read it the same way. Closes #624 and the gap in #792.
 
-- **One helper per side.** `contains_any` (`platform/text_search.py`) ORs `unaccent(column) ILIKE` over the columns a list names, with `%`, `_` and `\` escaped; `matches_text` (`shared_kernel/text.py`) is the in-memory twin, built on the same `fold` the main search uses. A blank `q` adds no condition.
+- **One helper per side.** `contains_any` (`platform/text_search.py`) ORs `unaccent(column) ILIKE` over the columns a list names, with `%`, `_` and `` escaped; `matches_text` (`shared_kernel/text.py`) is the in-memory twin, built on the same `fold` the main search uses. A blank `q` adds no condition.
 - **The fields are the ones a person sees.** Types read label, slug and description (connection types add the reverse label), connections the type, the recently deleted lists the name (items add the type), and the small lists what names them: a token's name, a device's name and platform, an account's username, display name and role, a backup's label and app version, an uploaded file's name.
 - **A person's own devices and sessions do not match the IP address or browser string.** An administrator listing everyone's sessions does, because that is how they find which session is from where. The personal lists would only make a person search for the address they are already on.
 - **A connection is found by its type, not by the names of the items it joins.** Those names belong to other rows, and a join to them would make the filter slower than the list it filters; the main search already finds items by name.
@@ -2412,3 +2412,11 @@ Typing "add item" or "sign out" found nothing, so reaching a command meant leavi
 - **They rank below results.** An action scores half what a page would for the same match, so a stray word never puts a command above a result that matches as well; with no tie to break they sit after the pages in every page's order.
 - **The shortcuts help has one shared open state** (`shortcutsHelp`), as quick capture has `captureController`, so the `?` key and the popup open the same dialog.
 - **Where this leads:** the same group can hold the lookup's "Add as Film" and "Open" (#979), which are also results that run something instead of navigating.
+
+## Making items from records, a list at a time (2026-12-01)
+
+The lookup (#979) and the search page (#990) let a person add the record they found as an item, and several at once. The step is one module, `createItemsFromRecords`, used by both.
+
+- **For each record, an item named after it, in the chosen type, matched to the record.** It uses the calls that already exist (create an item, match it to a record), so nothing new is asked of the server, and a failure is that call's own.
+- **One record at a time, and each record's result is its own.** Matching asks the source for the record, which the server holds to the source's rate, so the records are not made in parallel. One that cannot be made leaves the rest made; one that is made but cannot be matched stays as an unmatched item, said so in the answer. The summary the person reads counts each.
+- **The new item arrives with its review open.** An item page opened with `?enrich=<source>` opens that source's review as soon as its sources are read, when the item is matched to it, and takes the parameter off the address, so reloading does not open it again. It is a parameter, not hidden state, so any page can send a person there.
