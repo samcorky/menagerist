@@ -588,3 +588,27 @@ async def test_a_collection_with_no_films_has_empty_fields_not_an_error() -> Non
     assert fields["parts"] == []
     assert (fields["part_count"], fields["first_release_year"]) == (0, None)
     assert fields["last_release_year"] is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "found", "address"),
+    [
+        ("movie", "search_movie", "https://www.themoviedb.org/movie/438631"),
+        ("tv", "search_tv", "https://www.themoviedb.org/tv/1396"),
+        ("person", "search_person", "https://www.themoviedb.org/person/6384"),
+        (
+            "collection",
+            "search_collection",
+            "https://www.themoviedb.org/collection/645",
+        ),
+    ],
+)
+async def test_each_result_names_its_own_page_at_tmdb(
+    kind: str, found: str, address: str
+) -> None:
+    """A person can open the record at TMDB, of any kind, before choosing it."""
+    http = world(**{f"search__{kind}": fixture(found)})
+
+    results = await provider(http).search(kind, "x")
+
+    assert results[0].url == address

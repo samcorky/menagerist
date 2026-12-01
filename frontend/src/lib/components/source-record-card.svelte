@@ -1,0 +1,83 @@
+<script lang="ts">
+	import { ExternalLink } from '@lucide/svelte';
+	import type { Snippet } from 'svelte';
+	import type { CandidateResponse } from '$lib/api/client';
+
+	// One record a source offers, wherever a record is shown: its title and the source's name,
+	// then the lines the source gave to tell it apart from the others (a book's author and year,
+	// publisher, ISBN), a picture when it has one and a small link to the record at the source.
+	// The card draws no action of its own: the one passed in sits at the end of the row, and a
+	// button in it can stretch over the whole card (`after:absolute after:inset-0`) so the card
+	// is the click target while the link to the source stays a link of its own.
+	let {
+		candidate,
+		source,
+		withPictures = false,
+		action
+	}: {
+		candidate: CandidateResponse;
+		/** Where the record comes from, such as "Open Library". */
+		source: string;
+		/** Keep room for a picture, so cards without one still line up with those that have one. */
+		withPictures?: boolean;
+		/**
+		 * The control at the end of the row. It gets the id of the detail lines, to describe it by,
+		 * so a screen reader hears the title and the lines with the button.
+		 */
+		action?: Snippet<[{ describedby: string }]>;
+	} = $props();
+
+	const id = $props.id();
+	// A picture that cannot be loaded leaves the same empty box as no picture.
+	let broken = $state(false);
+</script>
+
+<div
+	data-slot="source-record-card"
+	class="relative flex items-center gap-3 px-3 py-3 focus-within:bg-accent hover:bg-accent"
+>
+	{#if withPictures}
+		<span class="h-[4.5rem] w-12 shrink-0 overflow-hidden rounded bg-muted">
+			{#if candidate.image_url && !broken}
+				<img
+					src={candidate.image_url}
+					alt=""
+					loading="lazy"
+					class="size-full object-cover"
+					onerror={() => (broken = true)}
+				/>
+			{/if}
+		</span>
+	{/if}
+	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+		<span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+			<span class="text-sm font-medium break-words">{candidate.title}</span>
+			<span class="shrink-0 text-xs text-muted-foreground">{source}</span>
+		</span>
+		<span id="{id}-lines" class="flex flex-col gap-0.5">
+			{#each candidate.details as line, index (index)}
+				<span
+					class="break-words tabular-nums {index === 0
+						? 'text-sm text-foreground/80'
+						: 'text-xs text-muted-foreground'}"
+				>
+					{line}
+				</span>
+			{/each}
+		</span>
+	</span>
+	{#if candidate.url}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the source's own site, not an app route -->
+		<a
+			href={candidate.url}
+			target="_blank"
+			rel="noopener noreferrer"
+			class="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground pointer-coarse:size-11"
+			aria-label="Open {candidate.title} at {source}, in a new tab"
+		>
+			<ExternalLink class="size-4" aria-hidden="true" />
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/if}
+	{@render action?.({ describedby: `${id}-lines` })}
+</div>

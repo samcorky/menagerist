@@ -348,6 +348,7 @@ def _candidate(kind: str, doc: object) -> Candidate | None:
         title=title,
         details=tuple(line for line in lines if line),
         image=_picture_ref(doc.get(_PICTURE_KEYS[kind])),
+        url=f"{_SITE}/{kind}/{number}",
     )
 
 

@@ -1,0 +1,85 @@
+// Server-renders SourceRecordCard: the title and source, the detail lines, the picture box, the
+// link to the record at its source, and the action passed in.
+import { describe, expect, it, vi } from 'vitest';
+import { createRawSnippet, type ComponentProps } from 'svelte';
+import { render } from 'svelte/server';
+import type { CandidateResponse } from '$lib/api/client';
+
+vi.mock('@lucide/svelte', async () => ({
+	ExternalLink: (await import('./mocks/noop.svelte')).default
+}));
+
+import SourceRecordCard from '$lib/components/source-record-card.svelte';
+
+const candidate = (over: Partial<CandidateResponse> = {}): CandidateResponse => ({
+	external_id: '105',
+	title: 'Back to the Future',
+	details: ['1985', 'Marty McFly is sent back in time.'],
+	image_url: null,
+	url: 'https://www.themoviedb.org/movie/105',
+	...over
+});
+
+const action = createRawSnippet<[{ describedby: string }]>((props) => ({
+	render: () => `<button aria-describedby="${props().describedby}">Link</button>`
+}));
+
+function html(props: Partial<ComponentProps<typeof SourceRecordCard>> = {}): string {
+	return render(SourceRecordCard, {
+		props: { candidate: candidate(), source: 'TMDB', ...props }
+	}).body;
+}
+
+describe('SourceRecordCard', () => {
+	it('shows the title, the source it comes from and each detail line', () => {
+		const out = html();
+		expect(out).toContain('Back to the Future');
+		expect(out).toContain('>TMDB<');
+		expect(out).toContain('1985');
+		expect(out).toContain('Marty McFly is sent back in time.');
+	});
+
+	it('links to the record at its source, in a new tab, named for the record and source', () => {
+		const out = html();
+		expect(out).toContain('href="https://www.themoviedb.org/movie/105"');
+		expect(out).toContain('target="_blank"');
+		expect(out).toContain('rel="noopener noreferrer"');
+		expect(out).toContain('aria-label="Open Back to the Future at TMDB, in a new tab"');
+	});
+
+	it('has no link when the source gave no address', () => {
+		const out = html({ candidate: candidate({ url: null }) });
+		expect(out).not.toContain('<a ');
+		expect(out).not.toContain('Open Back to the Future');
+	});
+
+	it('draws the action it is given, described by the lines', () => {
+		const out = html({ action });
+		const lines = /id="([^"]+-lines)"/.exec(out)?.[1];
+		expect(lines).toBeTruthy();
+		expect(out).toContain(`<button aria-describedby="${lines}">Link</button>`);
+	});
+
+	it('draws no action when none is given', () => {
+		expect(html()).not.toContain('<button');
+	});
+
+	it('keeps room for a picture only when asked, and draws the one it has', () => {
+		expect(html()).not.toContain('<img');
+		expect(html({ withPictures: true })).not.toContain('<img');
+		const out = html({
+			withPictures: true,
+			candidate: candidate({ image_url: '/api/v1/enrichment/providers/tmdb/images/a.jpg' })
+		});
+		expect(out).toContain('src="/api/v1/enrichment/providers/tmdb/images/a.jpg"');
+		expect(out).toContain('alt=""');
+	});
+
+	it('lets a long title wrap instead of cutting it short', () => {
+		const out = html({
+			candidate: candidate({ title: 'Star Trek: The Next Generation Collection' })
+		});
+		expect(out).toContain('break-words');
+		expect(out).not.toContain('truncate');
+	});
+});

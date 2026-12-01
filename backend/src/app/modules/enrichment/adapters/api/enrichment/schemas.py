@@ -274,6 +274,7 @@ CANDIDATE_EXAMPLE: dict[str, Any] = {
     "title": "The Matrix",
     "details": ["1999", "Warner Bros."],
     "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+    "url": "https://www.themoviedb.org/movie/603",
 }
 
 
@@ -311,6 +312,10 @@ class CandidateResponse(BaseModel):
     image_url: str | None = Field(
         description="Where to load a picture of the record, when it has one."
     )
+    url: str | None = Field(
+        default=None,
+        description="The record's own page at the source, to look at before choosing.",
+    )
 
     @classmethod
     def from_domain(cls, candidate: Candidate, provider: str) -> CandidateResponse:
@@ -319,6 +324,7 @@ class CandidateResponse(BaseModel):
             external_id=candidate.external_id,
             title=candidate.title,
             details=list(candidate.details),
+            url=candidate.url,
             image_url=(
                 None
                 if candidate.image is None
@@ -339,6 +345,7 @@ LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
             "title": "Back to the Future",
             "details": ["1985", "Marty McFly is sent back in time."],
             "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+            "url": "https://www.themoviedb.org/movie/105",
             "item_ids": [],
         }
     ],
