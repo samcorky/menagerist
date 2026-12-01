@@ -599,10 +599,9 @@ for (const size of SIZES) {
 			expect(await smallTextControls(page), 'controls under 16px').toEqual([]);
 		});
 
-		test('status values wrap instead of being cut off with an ellipsis', async ({ page }) => {
-			await page.goto('/status');
-			const build = page.getByRole('button', { name: 'Show details for build info' });
-			await build.click();
+		test('build values wrap instead of being cut off with an ellipsis', async ({ page }) => {
+			await page.goto('/settings/about');
+			await expect(page.getByTestId('about-build')).toBeVisible();
 			await expect(page.getByText('Migration', { exact: true })).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			const cut = await page.evaluate(() =>
