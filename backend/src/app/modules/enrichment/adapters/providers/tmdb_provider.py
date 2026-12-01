@@ -444,6 +444,13 @@ def _series_fields(doc: dict[str, object]) -> dict[str, object]:
     }
 
 
+def _external_id(doc: dict[str, object], name: str) -> str | None:
+    """The record's number in another database, from `external_ids`."""
+    external = doc.get("external_ids")
+    value = external.get(name) if isinstance(external, dict) else None
+    return string_or_none(value)
+
+
 def _person_fields(doc: dict[str, object]) -> dict[str, object]:
     return {
         "name": string_or_none(doc.get("name")) or "",
@@ -454,7 +461,8 @@ def _person_fields(doc: dict[str, object]) -> dict[str, object]:
         "place_of_birth": string_or_none(doc.get("place_of_birth")),
         "known_for_department": string_or_none(doc.get("known_for_department")),
         "known_for": _best_known(doc.get("combined_credits")),
-        "imdb_id": string_or_none(doc.get("imdb_id")),
+        "imdb_id": string_or_none(doc.get("imdb_id")) or _external_id(doc, "imdb_id"),
+        "wikidata_id": _external_id(doc, "wikidata_id"),
         "homepage": string_or_none(doc.get("homepage")),
     }
 

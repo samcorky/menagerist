@@ -2339,3 +2339,10 @@ A second kind for the source, `author`, so a type for people can be enriched lik
 - **Name or id.** A name uses `/search/authors.json`; a pasted `OL…A` id looks that author up directly and finds nothing else, in the same way as a TMDB number. Books are unchanged.
 - **Photos through the same route.** The result's picture reference is the author id, and the image route asks for `/a/olid/<id>-M.jpg?default=false`, so an author without a photo is a 404 and the row keeps its empty box, never a stand-in picture. A reference is a cover number or an author id and nothing else reaches the address.
 - **Open Library's own field names:** `name`, `personal_name`, `alternate_names`, `birth_date`, `birth_year`, `death_date`, `death_year`, `bio` (plain text, whichever form the record uses) and `url`. Works are not fetched: that is a separate request and is left for connections.
+
+## People carry their numbers in other databases (2026-12-01)
+
+An author at Open Library and an actor at TMDB can be one person (an actor who has written a book), and a name does not say so: Open Library often lists a second, nearly empty author of the same name. Both sources agree on the person's IMDb and Wikidata numbers, so an author now has `imdb_id` and `wikidata_id` (from Open Library's `remote_ids`) and a TMDB person has `wikidata_id` beside `imdb_id`.
+
+- **Recognition is by number, never by name.** These fields are what a later step uses to offer a person already linked at one source their record at the other, and to make a book's author and a film's cast the same item (#368). Nothing matches on them yet.
+- **Plain fields.** They map to an item field like any other, and a missing number is empty, not an error.
