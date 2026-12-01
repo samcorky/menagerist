@@ -20,6 +20,7 @@ function setting(over: Partial<SettingResponse>): SettingResponse {
 		key: 'datetime.first_day',
 		group: 'datetime',
 		group_title: 'Dates and times',
+		section_title: null,
 		title: 'First day of the week',
 		description: null,
 		value: 'automatic',

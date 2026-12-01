@@ -40,6 +40,7 @@ class SettingSpec:
     key: str
     group: str
     group_title: str
+    section_title: str | None
     field_name: str
     group_type: type[MenageristBaseSettings]
     field: FieldInfo
@@ -145,6 +146,7 @@ def _spec(
         key=f"{group}.{name}",
         group=group,
         group_title=group_title(group_type),
+        section_title=group_type.section,
         field_name=name,
         group_type=group_type,
         field=field,

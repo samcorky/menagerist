@@ -24,6 +24,7 @@ function setting(over: Partial<SettingResponse>): SettingResponse {
 		key: 'backup.schedule',
 		group: 'backup',
 		group_title: 'Backups',
+		section_title: null,
 		title: 'Backup schedule',
 		description: null,
 		value: '0 3 * * *',
@@ -53,6 +54,32 @@ describe('grouping', () => {
 			['scheduler', ['scheduler.run_history_per_job']]
 		]);
 		expect(groups.map((g) => g.label)).toEqual(['Backups', 'Scheduled tasks']);
+	});
+
+	const source = (key: string, group: string, title: string) =>
+		setting({ key, group, group_title: title, section_title: 'Enrichment sources' });
+
+	it('gathers the groups of one section under its heading, at its first group', () => {
+		const groups = groupSettings([
+			source('enrichment_open_library.enabled', 'enrichment_open_library', 'Open Library'),
+			setting({ key: 'media.max', group: 'media', group_title: 'Media' }),
+			source('enrichment_tmdb.enabled', 'enrichment_tmdb', 'TMDB'),
+			source('enrichment_tmdb.token', 'enrichment_tmdb', 'TMDB')
+		]);
+
+		expect(groups.map((g) => [g.group, g.label, g.items.length])).toEqual([
+			['enrichment-sources', 'Enrichment sources', 3],
+			['media', 'Media', 1]
+		]);
+		expect(groups[0].parts.map((p) => [p.group, p.label, p.items.length])).toEqual([
+			['enrichment_open_library', 'Open Library', 1],
+			['enrichment_tmdb', 'TMDB', 2]
+		]);
+	});
+
+	it('gives a group on its own one part, named as the group is', () => {
+		const [only] = groupSettings([setting({})]);
+		expect(only.parts.map((p) => [p.group, p.label])).toEqual([['backup', 'Backups']]);
 	});
 });
 
@@ -206,6 +233,21 @@ describe('sections', () => {
 
 	it('shows the section asked for', () => {
 		expect(pickSection(groups, 'media')).toBe('media');
+	});
+
+	it('finds the section holding a group, so a link to one source opens the shared section', () => {
+		const shared = groupSettings([
+			setting({}),
+			setting({
+				key: 'enrichment_tmdb.enabled',
+				group: 'enrichment_tmdb',
+				group_title: 'TMDB',
+				section_title: 'Enrichment sources'
+			})
+		]);
+		expect(pickSection(shared, 'enrichment_tmdb')).toBe('enrichment-sources');
+		expect(pickSection(shared, null, 'enrichment_tmdb')).toBe('enrichment-sources');
+		expect(pickSection(shared, 'enrichment-sources')).toBe('enrichment-sources');
 	});
 
 	it('falls back to the section holding a linked setting, then to the first', () => {

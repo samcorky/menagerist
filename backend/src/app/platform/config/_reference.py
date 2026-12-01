@@ -133,6 +133,8 @@ class SettingsSection:
     title: str
     summary: str
     entries: tuple[SettingEntry, ...]
+    parent: str | None = None
+    """The heading that gathers this group with others of its section, if it has one."""
 
 
 def _leaves(tp: object) -> Iterator[object]:
@@ -295,8 +297,10 @@ def build_sections(
     entries: dict[str, list[SettingEntry]] = {}
     summaries: dict[str, str] = {}
     titles: dict[str, str] = {}
+    parents: dict[str, str | None] = {}
     for group_type in groups:
         group = group_name(group_type)
+        parents.setdefault(group, group_type.section)
         summary = (group_type.__doc__ or "").strip().splitlines()[0]
         summaries.setdefault(group, summary)
         titles.setdefault(group, group_title(group_type))
@@ -311,13 +315,28 @@ def build_sections(
             title=titles[group],
             summary=summaries[group],
             entries=tuple(items),
+            parent=parents[group],
         )
         for group, items in entries.items()
         if items
     ]
+    sections = _gathered(sections)
     if compose_texts is not None:
         sections.append(_compose_section(compose_texts))
     return sections
+
+
+def _gathered(sections: list[SettingsSection]) -> list[SettingsSection]:
+    """Put the groups of one section together, where its first group stands."""
+    parents = list(dict.fromkeys(s.parent for s in sections if s.parent is not None))
+    placed: list[SettingsSection] = []
+    for section in sections:
+        if section.parent is None:
+            placed.append(section)
+        elif section.parent in parents:
+            parents.remove(section.parent)
+            placed.extend(s for s in sections if s.parent == section.parent)
+    return placed
 
 
 def _compose_section(texts: Mapping[str, str]) -> SettingsSection:
@@ -355,6 +374,10 @@ def _comment(text: str) -> list[str]:
     return [f"# {line}" for line in textwrap.wrap(text, _WIDTH - 2)]
 
 
+def _banner(title: str, rule: str) -> str:
+    return f"# {rule * 4} {title} {rule * (_WIDTH - 8 - len(title))}"
+
+
 def render_env_example(
     sections: Iterable[SettingsSection], *, enabled: bool = False
 ) -> str:
@@ -372,12 +395,13 @@ def render_env_example(
         *_comment(_IN_THE_APP_SHORT),
         *_comment(_IMAGE_NOTE.replace("`", "")),
     ]
+    parent: str | None = None
     for section in sections:
         title = section.title
-        lines += [
-            "",
-            f"# {'=' * 4} {title} {'=' * (_WIDTH - 8 - len(title))}",
-        ]
+        if section.parent is not None and section.parent != parent:
+            lines += ["", _banner(section.parent, "=")]
+        parent = section.parent
+        lines += ["", _banner(title, "-" if section.parent is not None else "=")]
         lines += _comment(section.summary)
         for entry in section.entries:
             lines.append("")
@@ -443,8 +467,13 @@ def render_settings_doc(sections: Iterable[SettingsSection]) -> str:
         "",
         _IMAGE_NOTE,
     ]
+    parent: str | None = None
     for section in sections:
-        lines += ["", f"## {section.title}", "", section.summary, ""]
+        if section.parent is not None and section.parent != parent:
+            lines += ["", f"## {section.parent}"]
+        parent = section.parent
+        heading = "###" if section.parent is not None else "##"
+        lines += ["", f"{heading} {section.title}", "", section.summary, ""]
         lines += [
             "| Variable | Type | Default | Allowed values | In the app | Notes |",
             "| --- | --- | --- | --- | --- | --- |",
