@@ -106,6 +106,7 @@ _INFO: Final = ProviderInfo(
         "Book and author data and covers come from Open Library, an open catalogue "
         + "run by the Internet Archive."
     ),
+    website="https://openlibrary.org",
     search_hint="Or search by ISBN, or an author by their Open Library id (OL…A).",
 )
 

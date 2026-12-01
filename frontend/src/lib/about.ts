@@ -3,7 +3,14 @@ import type { EnrichmentProviderResponse } from '$lib/api/client';
 // The credit each outside source asks to be shown while it is used. The server lists only the
 // sources an administrator has turned on, so a source that is off is never credited.
 
-export type Credit = { key: string; label: string; notice: string; logo: string | null };
+export type Credit = {
+	key: string;
+	label: string;
+	notice: string;
+	logo: string | null;
+	/** Where the source lives, for its name to link to. */
+	website: string | null;
+};
 
 // A source's approved logo, where its terms ask for one: a file in `credit-logos` named for the
 // source's key (`tmdb.svg`), so adding a source's logo is adding a file. TMDB's terms ask for its
@@ -20,7 +27,15 @@ const LOGOS = new Map(
 export function creditsFor(providers: EnrichmentProviderResponse[]): Credit[] {
 	return providers.flatMap((p) =>
 		p.attribution
-			? [{ key: p.key, label: p.label, notice: p.attribution, logo: LOGOS.get(p.key) ?? null }]
+			? [
+					{
+						key: p.key,
+						label: p.label,
+						notice: p.attribution,
+						logo: LOGOS.get(p.key) ?? null,
+						website: p.website ?? null
+					}
+				]
 			: []
 	);
 }

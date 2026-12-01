@@ -43,6 +43,7 @@ PROVIDER_EXAMPLE: dict[str, Any] = {
         {"key": "person", "label": "People"},
     ],
     "attribution": "This application uses TMDB and the TMDB APIs.",
+    "website": "https://www.themoviedb.org",
 }
 
 
@@ -78,6 +79,9 @@ class EnrichmentProviderResponse(BaseModel):
     attribution: str | None = Field(
         description="The credit the source asks to be shown wherever its data is used."
     )
+    website: str | None = Field(
+        description="Where the source lives on the web, for its credit to link to."
+    )
 
     @classmethod
     def from_domain(cls, info: ProviderInfo) -> EnrichmentProviderResponse:
@@ -88,6 +92,7 @@ class EnrichmentProviderResponse(BaseModel):
             needs_api_key=info.needs_api_key,
             kinds=[RecordKindResponse.from_domain(kind) for kind in info.kinds],
             attribution=info.attribution,
+            website=info.website,
         )
 
 

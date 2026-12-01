@@ -75,11 +75,31 @@
 			<ul class="divide-y rounded-xl border">
 				{#each credits as credit (credit.key)}
 					<li class="flex items-center gap-3 px-3 py-2">
-						{#if credit.logo}
-							<img src={credit.logo} alt="{credit.label} logo" class="h-6 w-auto shrink-0" />
-						{/if}
+						<!-- A fixed column, so names and notices line up whether or not a source has a logo. -->
+						<span
+							class="flex w-24 shrink-0 items-center justify-center rounded-md px-1.5 py-1 dark:bg-white"
+						>
+							{#if credit.logo}
+								<img src={credit.logo} alt="{credit.label} logo" class="h-6 w-auto max-w-full" />
+							{/if}
+						</span>
 						<div class="min-w-0 space-y-0.5">
-							<p class="text-sm font-medium">{credit.label}</p>
+							<p class="text-sm font-medium">
+								{#if credit.website}
+									<!-- eslint-disable svelte/no-navigation-without-resolve -- external link, not an app route -->
+									<a
+										href={credit.website}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="underline underline-offset-4"
+									>
+										{credit.label}<span class="sr-only"> (opens in a new tab)</span>
+									</a>
+									<!-- eslint-enable svelte/no-navigation-without-resolve -->
+								{:else}
+									{credit.label}
+								{/if}
+							</p>
 							<p class="text-sm text-muted-foreground">{credit.notice}</p>
 						</div>
 					</li>

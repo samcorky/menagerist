@@ -19,6 +19,7 @@ const films = {
 	label: 'Film database',
 	needs_api_key: true,
 	attribution: null,
+	website: null,
 	kinds: [
 		{ key: 'movie', label: 'Movies' },
 		{ key: 'person', label: 'People' }
@@ -29,6 +30,7 @@ const books = {
 	label: 'Book database',
 	needs_api_key: false,
 	attribution: null,
+	website: null,
 	kinds: [{ key: 'book', label: 'Books' }]
 };
 

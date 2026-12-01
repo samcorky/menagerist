@@ -90,6 +90,7 @@ _INFO: Final = ProviderInfo(
         "This application uses TMDB and the TMDB APIs but is not endorsed, "
         + "certified, or otherwise approved by TMDB."
     ),
+    website="https://www.themoviedb.org",
     search_hint="Or paste a TMDB link, or tmdb: and its number, to go straight to it.",
 )
 # What a kind's records call their title and date, in TMDB's own words.

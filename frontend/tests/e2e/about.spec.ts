@@ -48,6 +48,11 @@ test('TMDB and Open Library are credited while they are turned on, and not once 
 		});
 		await expect(credits.getByRole('img', { name: 'TMDB logo' })).toBeVisible();
 		await expect(credits).toContainText('Open Library', { timeout: 3000 });
+		await expect(credits.getByRole('img', { name: 'Open Library logo' })).toBeVisible();
+		await expect(credits.getByRole('link', { name: /TMDB/ })).toHaveAttribute(
+			'href',
+			'https://www.themoviedb.org'
+		);
 	});
 
 	await request.delete(`/api/v1/settings/instance/${TMDB_ENABLED}`);

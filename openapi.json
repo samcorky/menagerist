@@ -22691,7 +22691,8 @@
                         "label": "People"
                       }
                     ],
-                    "attribution": "This application uses TMDB and the TMDB APIs."
+                    "attribution": "This application uses TMDB and the TMDB APIs.",
+                    "website": "https://www.themoviedb.org"
                   }
                 ]
               }
@@ -41889,6 +41890,18 @@
             ],
             "title": "Attribution",
             "description": "The credit the source asks to be shown wherever its data is used."
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website",
+            "description": "Where the source lives on the web, for its credit to link to."
           }
         },
         "type": "object",
@@ -41897,7 +41910,8 @@
           "label",
           "needs_api_key",
           "kinds",
-          "attribution"
+          "attribution",
+          "website"
         ],
         "title": "EnrichmentProviderResponse",
         "description": "An outside source an administrator has turned on.",
@@ -41916,7 +41930,8 @@
               }
             ],
             "label": "The Movie Database",
-            "needs_api_key": true
+            "needs_api_key": true,
+            "website": "https://www.themoviedb.org"
           }
         ]
       },

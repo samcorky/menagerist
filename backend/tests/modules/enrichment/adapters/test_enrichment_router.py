@@ -102,6 +102,7 @@ def test_it_lists_the_sources_that_are_on_with_what_they_search(
                 {"key": "person", "label": "People"},
             ],
             "attribution": None,
+            "website": None,
         }
     ]
 
@@ -125,6 +126,7 @@ def test_open_library_is_listed_only_when_turned_on() -> None:
                 "Book and author data and covers come from Open Library, an open "
                 + "catalogue run by the Internet Archive."
             ),
+            "website": "https://openlibrary.org",
         }
     ]
 
@@ -731,6 +733,7 @@ def test_the_list_of_sources_carries_each_ones_credit() -> None:
             label="Film database",
             kinds=(RecordKind(key="movie", label="Movies"),),
             attribution="Data from the film database.",
+            website="https://films.example",
         ),
         {},
     )
@@ -747,3 +750,4 @@ def test_the_list_of_sources_carries_each_ones_credit() -> None:
     listed = client.get("/api/v1/enrichment/providers").json()
 
     assert [p["attribution"] for p in listed] == ["Data from the film database."]
+    assert [p["website"] for p in listed] == ["https://films.example"]
