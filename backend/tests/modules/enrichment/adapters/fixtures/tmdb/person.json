@@ -105,5 +105,9 @@
         "media_type": "movie"
       }
     ]
+  },
+  "external_ids": {
+    "imdb_id": "nm0000206",
+    "wikidata_id": "Q43416"
   }
 }

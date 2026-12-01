@@ -395,6 +395,12 @@ def _bio(value: object) -> str | None:
     return string_or_none(value)
 
 
+def _remote_id(record: dict[str, object], name: str) -> str | None:
+    """The author's number in another database, from `remote_ids`."""
+    remote = record.get("remote_ids")
+    return string_or_none(remote.get(name)) if isinstance(remote, dict) else None
+
+
 def _author_fields(record: dict[str, object], olid: str) -> dict[str, object]:
     """Open Library's own field names for an author."""
     born = string_or_none(record.get("birth_date"))
@@ -408,6 +414,10 @@ def _author_fields(record: dict[str, object], olid: str) -> dict[str, object]:
         "death_date": died,
         "death_year": publish_year(died),
         "bio": _bio(record.get("bio")),
+        # The same person under other databases' numbers, so one found elsewhere (a
+        # film actor who also wrote a book) can be recognised as the same person.
+        "imdb_id": _remote_id(record, "imdb"),
+        "wikidata_id": _remote_id(record, "wikidata"),
         "url": f"{BASE_URL}/authors/{olid}",
     }
 

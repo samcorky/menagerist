@@ -714,6 +714,8 @@ async def test_an_author_is_fetched_with_their_dates_and_life() -> None:
     assert record.fields["death_year"] == 1990
     assert str(record.fields["bio"]).startswith("Roald Dahl was")
     assert record.fields["url"] == f"https://openlibrary.org/authors/{DAHL}"
+    assert record.fields["imdb_id"] == "nm0001094"
+    assert record.fields["wikidata_id"] == "Q25161"
     assert len(record.fields["alternate_names"]) <= 10
 
 
@@ -766,3 +768,14 @@ async def test_an_author_with_no_photo_is_not_found() -> None:
 
     with pytest.raises(NotFoundError):
         await provider(http).image(DAHL)
+
+
+async def test_an_author_with_no_other_database_numbers_gives_none() -> None:
+    """A record without `remote_ids` gives empty identifiers, not an error."""
+    http = InMemoryOutboundHttp()
+    body = {"type": {"key": "/type/author"}, "name": "A", "remote_ids": "odd"}
+    http.reply(author_url("OL4A"), served(author_url("OL4A"), body))
+
+    fields = (await provider(http).fetch("author", "OL4A")).fields
+
+    assert (fields["imdb_id"], fields["wikidata_id"]) == (None, None)

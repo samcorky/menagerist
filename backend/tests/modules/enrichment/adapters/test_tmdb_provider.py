@@ -311,6 +311,8 @@ async def test_it_fetches_a_person_with_their_best_known_work() -> None:
 
     assert fields["name"] == "Keanu Reeves"
     assert fields["birthday"] == "1964-09-02"
+    assert fields["imdb_id"] == "nm0000206"
+    assert fields["wikidata_id"] == "Q43416"
     assert fields["known_for_department"] == "Acting"
     assert fields["known_for"][:3] == [
         "The Matrix",
@@ -502,3 +504,17 @@ async def test_it_refuses_a_picture_that_is_not_an_image() -> None:
 
     with pytest.raises(ProviderUnavailableError):
         await provider(http).image("odd.jpg")
+
+
+async def test_a_person_gets_their_numbers_from_external_ids() -> None:
+    """The number is read from `external_ids` when the record has none of its own."""
+    body = {
+        "id": 9,
+        "name": "P",
+        "external_ids": {"imdb_id": "nm1", "wikidata_id": "Q1"},
+    }
+    http = world(person__9=body)
+
+    fields = (await provider(http).fetch("person", "9")).fields
+
+    assert (fields["imdb_id"], fields["wikidata_id"]) == ("nm1", "Q1")
