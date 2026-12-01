@@ -158,6 +158,22 @@ test('clicking outside the field closes the results', async ({ page }) => {
 	await expect(popup(page)).toBeHidden();
 });
 
+test('clicking outside keeps what was typed, and focusing the field brings the results back', async ({
+	page
+}) => {
+	await openWithSlash(page);
+	await input(page).fill('abc');
+	await expect(popup(page)).toBeVisible();
+
+	await page.locator('main').click({ position: { x: 10, y: 400 } });
+	await expect(popup(page)).toBeHidden();
+	await expect(searchField(page)).toHaveValue('abc');
+
+	await searchField(page).focus();
+	await expect(popup(page)).toBeVisible();
+	await expect(searchField(page)).toHaveValue('abc');
+});
+
 test('example items carry the Example badge in results', async ({ page, request }) => {
 	const res = await request.put('/api/v1/examples/recipes/installation');
 	expect(res.ok()).toBeTruthy();
