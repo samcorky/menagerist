@@ -42,6 +42,7 @@ PROVIDER_EXAMPLE: dict[str, Any] = {
         {"key": "movie", "label": "Movies"},
         {"key": "person", "label": "People"},
     ],
+    "attribution": "This application uses TMDB and the TMDB APIs.",
 }
 
 
@@ -74,6 +75,9 @@ class EnrichmentProviderResponse(BaseModel):
     kinds: list[RecordKindResponse] = Field(
         description="The kinds of record it can search."
     )
+    attribution: str | None = Field(
+        description="The credit the source asks to be shown wherever its data is used."
+    )
 
     @classmethod
     def from_domain(cls, info: ProviderInfo) -> EnrichmentProviderResponse:
@@ -83,6 +87,7 @@ class EnrichmentProviderResponse(BaseModel):
             label=info.label,
             needs_api_key=info.needs_api_key,
             kinds=[RecordKindResponse.from_domain(kind) for kind in info.kinds],
+            attribution=info.attribution,
         )
 
 
@@ -198,9 +203,7 @@ ITEM_SOURCE_EXAMPLE: dict[str, Any] = {
     "kind": "movie",
     "kind_label": "Movies",
     "link": ITEM_SOURCE_LINK_EXAMPLE,
-    "attribution": (
-        "This product uses the TMDB API but is not endorsed or certified by TMDB."
-    ),
+    "attribution": "This application uses TMDB and the TMDB APIs.",
     "search_hint": "Or paste a TMDB link, or tmdb: and its number.",
 }
 

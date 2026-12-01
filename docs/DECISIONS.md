@@ -2354,3 +2354,12 @@ A type can use several sources (an author at Open Library and a person at TMDB, 
 - **The first is used first.** It is the first the item page lists, and the one Quick capture (#958) will use by default.
 - **Where two give the same field, the first wins.** A later source only fills a gap. This is the rule the review follows already, as it leaves a field that holds a different value unticked; showing which source a value came from, and when a later one differs, is a later step.
 - **Order is edited in the type editor** with move up and move down buttons, not drag and drop, so it works by keyboard and on a phone.
+
+## An About page credits the sources that are turned on (2026-12-01)
+
+TMDB's terms ask for a notice and its logo in an About or Credits area of the application, not only beside its results (#366). Settings has an About page for any signed-in person: the version, a link to the source and a Credits list.
+
+- **A credit shows only while its source is on.** The page reads the list of turned-on sources, which the server already filters, and each source brings the credit it asks for (`attribution`). It reads no setting itself, and a source that is off is not used, so it is not credited. Every member holds the permission to list sources, so this is not an administrator view.
+- **Where the source lives is for signed-in people.** `GET /system/about` gives the name, version and repository link; the link comes from the build, which only the server knows, and until now only the diagnostics detail carried it. The name and version stay public as before.
+- **The notice is TMDB's own wording from its terms** ("uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB"), not the shorter form its FAQ gives.
+- **Not done:** the approved TMDB logo, which is TMDB's artwork to download from its brand page.

@@ -22690,7 +22690,8 @@
                         "key": "person",
                         "label": "People"
                       }
-                    ]
+                    ],
+                    "attribution": "This application uses TMDB and the TMDB APIs."
                   }
                 ]
               }
@@ -23569,7 +23570,7 @@
                       "kind": "movie",
                       "fetched_at": "2026-11-30T12:00:00Z"
                     },
-                    "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                    "attribution": "This application uses TMDB and the TMDB APIs.",
                     "search_hint": "Or paste a TMDB link, or tmdb: and its number."
                   }
                 ]
@@ -36950,6 +36951,138 @@
         "x-required-permission": "system:diagnostics:read"
       }
     },
+    "/api/v1/system/about": {
+      "get": {
+        "tags": [
+          "v1",
+          "System"
+        ],
+        "summary": "About this application",
+        "description": "Report the version and where the source lives, to anyone signed in.",
+        "operationId": "get_about",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutResponse"
+                },
+                "example": {
+                  "current_version": "1.2.3",
+                  "name": "menagerist",
+                  "repository_url": "https://github.com/example/menagerist"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/about"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/about"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/system/about"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/system/about"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/about"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/system/about"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/version/detail": {
       "get": {
         "tags": [
@@ -37953,6 +38086,47 @@
   },
   "components": {
     "schemas": {
+      "AboutResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Distribution package name."
+          },
+          "current_version": {
+            "type": "string",
+            "title": "Current Version",
+            "description": "Current version of the application."
+          },
+          "repository_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repository Url",
+            "description": "Where the source is, or null when the build does not say."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "current_version",
+          "repository_url"
+        ],
+        "title": "AboutResponse",
+        "description": "What the About page shows.",
+        "examples": [
+          {
+            "current_version": "1.2.3",
+            "name": "menagerist",
+            "repository_url": "https://github.com/example/menagerist"
+          }
+        ]
+      },
       "AcceptedFieldRequest": {
         "properties": {
           "source_field": {
@@ -41703,6 +41877,18 @@
             "type": "array",
             "title": "Kinds",
             "description": "The kinds of record it can search."
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution",
+            "description": "The credit the source asks to be shown wherever its data is used."
           }
         },
         "type": "object",
@@ -41710,12 +41896,14 @@
           "key",
           "label",
           "needs_api_key",
-          "kinds"
+          "kinds",
+          "attribution"
         ],
         "title": "EnrichmentProviderResponse",
         "description": "An outside source an administrator has turned on.",
         "examples": [
           {
+            "attribution": "This application uses TMDB and the TMDB APIs.",
             "key": "tmdb",
             "kinds": [
               {
@@ -43169,7 +43357,7 @@
         "description": "A source the Enrich button offers for an item.",
         "examples": [
           {
-            "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+            "attribution": "This application uses TMDB and the TMDB APIs.",
             "kind": "movie",
             "kind_label": "Movies",
             "link": {

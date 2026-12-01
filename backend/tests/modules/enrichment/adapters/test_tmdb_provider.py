@@ -78,7 +78,7 @@ def test_it_describes_itself_as_a_source_that_needs_a_key_and_a_credit() -> None
     assert (info.key, info.label, info.needs_api_key) == ("tmdb", "TMDB", True)
     assert [kind.key for kind in info.kinds] == ["movie", "tv", "person"]
     assert info.attribution is not None
-    assert "not endorsed or certified by TMDB" in info.attribution
+    assert "not endorsed, certified, or otherwise approved by TMDB" in info.attribution
     assert info.search_hint is not None
     assert "tmdb:" in info.search_hint
 

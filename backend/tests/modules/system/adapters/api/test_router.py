@@ -19,6 +19,7 @@ from app.modules.settings.domain.setting import SettingScope, StoredSetting
 from app.modules.system.adapters.api import dependencies
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
+    get_get_about_use_case,
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
     get_get_version_detail_use_case,
@@ -45,6 +46,7 @@ from app.modules.system.adapters.platform.in_memory_release_provider import (
     InMemoryReleaseProvider,
 )
 from app.modules.system.application.check_for_updates import CheckForUpdates
+from app.modules.system.application.get_about import GetAbout
 from app.modules.system.application.get_health_ready import GetHealthReady
 from app.modules.system.application.get_health_ready_detail import GetHealthReadyDetail
 from app.modules.system.application.get_version_detail import (
@@ -62,7 +64,7 @@ from app.platform.config import get_identity_settings
 from app.platform.database import get_session_factory
 from app.platform.storage_probe import DirectoryProbe
 from app.shared_kernel.access_guard import InMemoryAccessGuard
-from app.shared_kernel.actor import Actor
+from app.shared_kernel.actor import ANONYMOUS_ACTOR, Actor
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -584,6 +586,55 @@ def test_public_version_has_only_name_and_version() -> None:
     assert set(data) == {"name", "current_version"}
 
 
+def _app_with_about(repository_url: str | None) -> FastAPI:
+    """An app that is signed in and whose build says where the source is."""
+    app = create_app()
+    as_user(app, uuid.UUID(int=7), "member")
+    guard = RoleAccessGuard(RoleAuthorisationAdapter(), OwnerAccessPolicy())
+    info = InMemoryAppInfoAdapter(
+        AppInfo(
+            name="menagerist",
+            version="1.2.3",
+            repository_url=repository_url,
+            migration_head=("abc",),
+        )
+    )
+    app.dependency_overrides[get_get_about_use_case] = lambda: GetAbout(info, guard)
+    return app
+
+
+def test_about_gives_a_signed_in_person_the_version_and_where_the_source_is() -> None:
+    """Any signed-in account sees it, without the diagnostics permission."""
+    app = _app_with_about("https://github.com/o/r")
+
+    response = TestClient(app).get("/api/v1/system/about")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "name": "menagerist",
+        "current_version": "1.2.3",
+        "repository_url": "https://github.com/o/r",
+    }
+
+
+def test_about_says_so_when_the_build_does_not_name_a_repository() -> None:
+    """A build with no repository gives null, not an error."""
+    app = _app_with_about(None)
+
+    assert TestClient(app).get("/api/v1/system/about").json()["repository_url"] is None
+
+
+def test_about_is_not_given_to_someone_who_is_not_signed_in() -> None:
+    """The repository comes from the build, so it is not public."""
+    app = _app_with_about("https://github.com/o/r")
+    app.dependency_overrides[get_current_actor] = lambda: ANONYMOUS_ACTOR
+
+    response = TestClient(app).get("/api/v1/system/about")
+
+    assert response.status_code == 403
+    assert "repository_url" not in response.text
+
+
 def _app_with_updates(
     *,
     repository_url: str | None = "https://github.com/o/r",
@@ -896,6 +947,7 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/health", "get"): "get_health",
         ("/api/health/ready", "get"): "get_health_ready",
         ("/api/v1/system/health/ready/detail", "get"): "get_health_ready_detail",
+        ("/api/v1/system/about", "get"): "get_about",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",
