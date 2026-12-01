@@ -2385,3 +2385,11 @@ Until now a source was only searched from an item, so the item had to exist befo
 - **A source that cannot be asked is a group with a `failure`,** not a failure of the lookup: the others still answer. Only an unreachable source and a throttled one are treated so; anything else is a bug and still fails.
 - **`POST`,** like the item search, because it asks outside services. Blank text is refused before any is asked, and long text is cut to 200 characters. Each group carries its source's credit, so the page showing it can credit the source.
 - **What a record can become** is the type ids on its group: the person's types set up for that source and kind. Choosing among several is the page's job.
+
+## TMDB also searches film collections (2026-12-01)
+
+A fourth kind for TMDB, `collection`, labelled "Film collections" so it is not mistaken for a collection of a person's own items. TMDB groups the films of a series (Back to the Future, James Bond, Star Trek) into collections, with their own search, their own page addresses and a record that lists the films.
+
+- **Name or address.** A name uses `/search/collection`; a pasted `themoviedb.org/collection/264-...` address or `collection/264` looks that one collection up. TMDB numbers collections separately from films, so a film address finds no collection.
+- **Rows** show the collection's overview and poster, since a collection has no year of its own.
+- **Fields:** `name`, `original_name`, `overview`, `parts` (the films' titles in the order they came out, films with no date last), `part_count`, `first_release_year`, `last_release_year` and `url`. The films are names, not links to records: connecting a collection to its films is for connections (#368).
