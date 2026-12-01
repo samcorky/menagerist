@@ -19,7 +19,12 @@
 	import { typeNames } from '$lib/type-names';
 	import { ArrowRight, Search } from '@lucide/svelte';
 	import { collectionRouteParams } from '$lib/collections';
-	import type { NodeTypeResponse } from '$lib/api/client';
+	import {
+		listEnrichmentProviders,
+		type EnrichmentProviderResponse,
+		type NodeTypeResponse
+	} from '$lib/api/client';
+	import LookupSection from '$lib/components/lookup-section.svelte';
 	import { delayedLoading } from '$lib/delayed-loading.svelte';
 	import { loadExampleIds } from '$lib/examples';
 	import {
@@ -67,6 +72,7 @@
 
 	const DEBOUNCE_MS = 250;
 	const SEE_ALL_VALUE = 'see-all-results';
+	const LOOK_UP_VALUE = 'look-up-at-sources';
 	const SEE_ALL_COLLECTIONS_VALUE = 'see-all-collections';
 	const ASYNC_KEYS: AsyncGroupKey[] = [
 		'items',
@@ -122,6 +128,10 @@
 	// The row the popup chose itself; an arrow key moves the highlight off it
 	let autoHighlight = '';
 	let types = $state<NodeTypeResponse[]>([]);
+	// The sources turned on, to look in; none hides the lookup row.
+	let providers = $state<EnrichmentProviderResponse[]>([]);
+	// The words being looked up at the sources; null while the popup shows its own results.
+	let lookingUp = $state<string | null>(null);
 	let exampleIds = $state<ReadonlySet<string>>(new Set());
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let host = $state<HTMLElement | null>(null);
@@ -359,6 +369,12 @@
 			.then((loaded) => (types = loaded))
 			.catch(() => {});
 		void loadExampleIds().then((ids) => (exampleIds = ids.items));
+		void listEnrichmentProviders().then((result) => (providers = result.data ?? []));
+	});
+
+	// A new search leaves the lookup behind: its words are no longer the ones typed.
+	$effect(() => {
+		if (lookingUp !== null && query.trim() !== lookingUp) lookingUp = null;
 	});
 
 	// A shortcut (or anything else) opening the inline search lands focus in its field.
@@ -420,6 +436,7 @@
 		seq++;
 		query = '';
 		groups = emptyResults();
+		lookingUp = null;
 		loading = [];
 		retrying = [];
 		highlighted = '';
@@ -841,7 +858,9 @@
 {/snippet}
 
 {#snippet results()}
-	{#if view === 'hint'}
+	{#if lookingUp !== null}
+		<!-- The lookup shows its own answer: nothing of the popup's own is said above it. -->
+	{:else if view === 'hint'}
 		<p class="py-6 text-center text-sm text-muted-foreground" aria-hidden="true">
 			{hint}
 		</p>
@@ -854,7 +873,21 @@
 			Nothing found for "{query.trim()}"
 		</p>
 	{/if}
-	{#if view !== 'hint'}
+	{#if lookingUp !== null}
+		<LookupSection
+			text={lookingUp}
+			{providers}
+			{types}
+			onback={() => {
+				lookingUp = null;
+				void tick().then(() => inputEl?.focus());
+			}}
+			onleave={() => {
+				navigating = true;
+				onOpenChange(false);
+			}}
+		/>
+	{:else if view !== 'hint'}
 		<Command.List class={inline ? 'max-h-[60dvh]' : 'mt-2 max-h-[50dvh]'}>
 			{#each displayOrder as key (key)}
 				{#if key === 'items'}
@@ -887,6 +920,17 @@
 					{@render actionsGroup()}
 				{/if}
 			{/each}
+			{#if providers.length > 0}
+				<Command.Item
+					value={LOOK_UP_VALUE}
+					class="pointer-coarse:min-h-11"
+					onSelect={() => (lookingUp = query.trim())}
+				>
+					<Search class="size-4" />
+					<span class="min-w-0 flex-1 truncate">Look up “{query.trim()}” at your sources</span>
+					<ArrowRight class="size-4" />
+				</Command.Item>
+			{/if}
 			<Command.Item value={SEE_ALL_VALUE} class="pointer-coarse:min-h-11" onSelect={seeAll}>
 				<Search class="size-4" />
 				<span class="flex-1">See all results in Items</span>

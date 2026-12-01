@@ -2428,3 +2428,14 @@ The lookup asked only the kinds that some item type of the person uses, which hi
 - **Named kinds are asked whether or not a type uses them,** and a group says which types could take it: none, for a kind nobody uses, and then a result can be opened at its source but not added. Without `kinds`, the kinds the types use, as before.
 - **A name that is not a turned-on source's kind is left out,** as are a source that is off and one the server no longer has. An empty list asks nothing; it is a choice of none, not a fall back.
 - **At most twelve, and a repeat is one.** Each kind is a request to an outside service, so a lookup names few; more is refused at the door.
+
+## The lookup lives in the search popup (2026-12-01)
+
+A person can look their words up at their sources from the search popup (#979). The `/search` page (#990) will use the same pieces.
+
+- **A row, not an automatic search.** "Look up “…” at your sources" is the last result row, and only when a source is turned on. A lookup is a request to an outside service, so it runs when chosen, never as the person types.
+- **The answer replaces the popup's own results, with a way back.** It is a section of its own (chips for the kinds, then a group for each kind) rather than rows in the list, so each record keeps the whole card: picture, lines, link to its source and an action. Typing again, or going back, returns to the popup's results.
+- **The first lookup names no kinds; ticking a chip names exactly those ticked.** The first answer says which kinds the person's types use, and those are the ones ticked, so the chips always show what was asked.
+- **One action for each record,** by `recordAction`: open the item already matched to it, else add it (a choice of type when several take it), else nothing. A record added opens its review (`?enrich=`), as when items are made from records.
+- **The credit stays in view.** The notice and logo each source asks for sit at the foot of the section, outside the scrolling list.
+- **The card wraps its action below the text when the row is narrow,** so a phone gets the full width for the title and lines.
