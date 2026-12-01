@@ -807,3 +807,51 @@ def test_a_result_says_where_the_record_lives_at_its_source(
     ).json()
 
     assert [c["url"] for c in found] == [None, None]
+
+
+def test_a_lookup_can_name_the_kinds_to_look_in(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A kind no type uses is looked at when named, and no type could take it."""
+    client = _sources_client(["films", "books"], films, books)
+    _put(client, [{"provider": "films", "kind": "movie", "mapping": {}}])
+
+    response = client.post(
+        "/api/v1/enrichment/lookup",
+        json={"text": "keanu", "kinds": [{"provider": "films", "kind": "person"}]},
+    )
+
+    assert response.status_code == 200
+    [group] = response.json()
+    assert (group["kind"], group["type_ids"]) == ("person", [])
+    assert [r["title"] for r in group["records"]] == ["Keanu Reeves"]
+
+
+def test_a_lookup_result_carries_the_address_of_its_record(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The address a source gave is passed on with each result of the lookup."""
+    films.urls = {"m1": "https://films.example/m1"}
+    client = _sources_client(["films"], films, books)
+    _put(client, [{"provider": "films", "kind": "movie", "mapping": {}}])
+
+    [group] = client.post("/api/v1/enrichment/lookup", json={"text": "matrix"}).json()
+
+    assert {r["external_id"]: r["url"] for r in group["records"]} == {
+        "m1": "https://films.example/m1",
+        "m2": None,
+    }
+
+
+def test_a_lookup_naming_too_many_kinds_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """More kinds than the limit are refused at the door."""
+    client = _sources_client(["films"], films, books)
+    kinds = [{"provider": "films", "kind": f"k{n}"} for n in range(13)]
+
+    response = client.post(
+        "/api/v1/enrichment/lookup", json={"text": "x", "kinds": kinds}
+    )
+
+    assert response.status_code == 422
