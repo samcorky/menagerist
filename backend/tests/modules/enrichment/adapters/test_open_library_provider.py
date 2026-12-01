@@ -82,7 +82,10 @@ def test_it_describes_itself_as_a_key_free_book_source() -> None:
         "Open Library",
         False,
     )
-    assert [(k.key, k.label) for k in info.kinds] == [("book", "Books")]
+    assert [(k.key, k.label) for k in info.kinds] == [
+        ("book", "Books"),
+        ("author", "Authors"),
+    ]
 
 
 # --- search -----------------------------------------------------------------------
@@ -637,3 +640,129 @@ async def test_a_cover_that_cannot_be_fetched_is_reported_as_unavailable() -> No
 
     with pytest.raises(ProviderUnavailableError):
         await provider(http).image("9705237")
+
+
+AUTHOR_SEARCH_URL = "https://openlibrary.org/search/authors.json"
+DAHL = "OL34184A"
+DAHL_PHOTO = f"https://covers.openlibrary.org/a/olid/{DAHL}-M.jpg"
+
+
+def author_url(olid: str) -> str:
+    """The address of an author record."""
+    return f"https://openlibrary.org/authors/{olid}.json"
+
+
+async def test_authors_are_searched_by_name_and_worded_as_people() -> None:
+    """A name finds authors, with their years and best-known work."""
+    http = InMemoryOutboundHttp()
+    http.reply(
+        AUTHOR_SEARCH_URL,
+        served(AUTHOR_SEARCH_URL, fixture("author_search.json")),
+    )
+
+    found = await provider(http).search("author", "roald dahl")
+
+    assert found[0].external_id == DAHL
+    assert found[0].title == "Roald Dahl"
+    assert found[0].details[0] == "1916 to 1990"
+    assert found[0].details[1].startswith("Known for ")
+    assert found[0].image == DAHL
+    assert http.requests[0].params["q"] == "roald dahl"
+
+
+async def test_an_author_with_no_dates_shows_only_what_is_known() -> None:
+    """Missing years leave the line out rather than showing a gap."""
+    http = InMemoryOutboundHttp()
+    body = {"docs": [{"key": "OL1A", "name": "Someone", "work_count": 3}]}
+    http.reply(AUTHOR_SEARCH_URL, served(AUTHOR_SEARCH_URL, body))
+
+    found = await provider(http).search("author", "someone")
+
+    assert found[0].details == ("3 works",)
+
+
+@pytest.mark.parametrize("pasted", [DAHL, DAHL.lower(), f"  {DAHL} "])
+async def test_an_authors_id_goes_straight_to_the_author(pasted: str) -> None:
+    """Pasting an OL id looks up that author alone, with no name search."""
+    http = InMemoryOutboundHttp()
+    http.reply(author_url(DAHL), served(author_url(DAHL), fixture("author_full.json")))
+
+    found = await provider(http).search("author", pasted)
+
+    assert [r.url for r in http.requests] == [author_url(DAHL)]
+    assert [(c.external_id, c.title) for c in found] == [(DAHL, "Roald Dahl")]
+
+
+async def test_an_author_id_that_is_not_there_finds_nothing() -> None:
+    """An unknown OL id is an empty result, as for a name nobody has."""
+    http = InMemoryOutboundHttp()
+    http.reply(author_url("OL9A"), served(author_url("OL9A"), b"", status=404))
+
+    assert await provider(http).search("author", "OL9A") == []
+
+
+async def test_an_author_is_fetched_with_their_dates_and_life() -> None:
+    """An author record keeps Open Library's own names, and the bio's text."""
+    http = InMemoryOutboundHttp()
+    http.reply(author_url(DAHL), served(author_url(DAHL), fixture("author_full.json")))
+
+    record = await provider(http).fetch("author", DAHL)
+
+    assert (record.external_id, record.kind) == (DAHL, "author")
+    assert record.fields["name"] == "Roald Dahl"
+    assert record.fields["birth_year"] == 1916
+    assert record.fields["death_year"] == 1990
+    assert str(record.fields["bio"]).startswith("Roald Dahl was")
+    assert record.fields["url"] == f"https://openlibrary.org/authors/{DAHL}"
+    assert len(record.fields["alternate_names"]) <= 10
+
+
+async def test_a_plain_text_bio_is_kept() -> None:
+    """Some records give the bio as text rather than an object."""
+    http = InMemoryOutboundHttp()
+    body = {"type": {"key": "/type/author"}, "name": "A", "bio": "Plain."}
+    http.reply(author_url("OL2A"), served(author_url("OL2A"), body))
+
+    assert (await provider(http).fetch("author", "OL2A")).fields["bio"] == "Plain."
+
+
+@pytest.mark.parametrize("external_id", ["", "OL1M", "OL1", "abc", "OL1A/../x"])
+async def test_an_id_that_is_not_an_author_is_never_asked_for(external_id: str) -> None:
+    """Only a well-formed author id reaches the address."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch("author", external_id)
+
+    assert http.requests == []
+
+
+@pytest.mark.parametrize("status", [404, 200])
+async def test_a_missing_or_deleted_author_is_not_found(status: int) -> None:
+    """A 404, or a record of the delete type, is no author."""
+    http = InMemoryOutboundHttp()
+    body = {"type": {"key": "/type/delete"}} if status == 200 else {}
+    http.reply(author_url("OL3A"), served(author_url("OL3A"), body, status))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch("author", "OL3A")
+
+
+async def test_an_authors_photo_is_fetched_by_their_id_when_there_is_one() -> None:
+    """The photo comes back as sent, and a 404 is asked for, not a stand-in."""
+    http = InMemoryOutboundHttp()
+    http.reply(DAHL_PHOTO, picture(b"photo bytes"))
+
+    image = await provider(http).image(DAHL)
+
+    assert image == ProviderImage(content_type="image/jpeg", data=b"photo bytes")
+    assert http.requests[0].params == {"default": "false"}
+
+
+async def test_an_author_with_no_photo_is_not_found() -> None:
+    """Open Library answers 404 when asked for no default picture."""
+    http = InMemoryOutboundHttp()
+    http.reply(DAHL_PHOTO, picture(b"", status=404))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).image(DAHL)

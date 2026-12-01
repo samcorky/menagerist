@@ -2331,3 +2331,11 @@ Films, TV series and people (#366), with the owner's own key. It is off until `e
 - **A source words its own hint and credit.** `ProviderInfo.search_hint` and `attribution` reach the link search through the item's sources, so the browser holds no source names.
 - **TMDB's own field names.** Films, series and people each keep TMDB's names (`title` or `name`, `release_year`, `cast`, `directors`, `creators`, `known_for`), so a type maps them as it does Open Library's. A person's `known_for` ranks their roles by votes and leaves out appearances as themselves, which would otherwise be all talk shows.
 - **Not yet done.** The approved TMDB logo that its terms ask for beside the credit: it is TMDB's artwork to download from its brand page, so it is not in the repository yet.
+
+## Open Library also searches authors (2026-12-01)
+
+A second kind for the source, `author`, so a type for people can be enriched like TMDB's `person` (and, later, a book's authors can be connected, #368).
+
+- **Name or id.** A name uses `/search/authors.json`; a pasted `OL…A` id looks that author up directly and finds nothing else, in the same way as a TMDB number. Books are unchanged.
+- **Photos through the same route.** The result's picture reference is the author id, and the image route asks for `/a/olid/<id>-M.jpg?default=false`, so an author without a photo is a 404 and the row keeps its empty box, never a stand-in picture. A reference is a cover number or an author id and nothing else reaches the address.
+- **Open Library's own field names:** `name`, `personal_name`, `alternate_names`, `birth_date`, `birth_year`, `death_date`, `death_year`, `bio` (plain text, whichever form the record uses) and `url`. Works are not fetched: that is a separate request and is left for connections.

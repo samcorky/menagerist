@@ -116,7 +116,10 @@ def test_open_library_is_listed_only_when_turned_on() -> None:
             "key": "open_library",
             "label": "Open Library",
             "needs_api_key": False,
-            "kinds": [{"key": "book", "label": "Books"}],
+            "kinds": [
+                {"key": "book", "label": "Books"},
+                {"key": "author", "label": "Authors"},
+            ],
         }
     ]
 

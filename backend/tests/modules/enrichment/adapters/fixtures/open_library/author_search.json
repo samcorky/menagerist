@@ -1,0 +1,32 @@
+{
+  "numFound": 8,
+  "docs": [
+    {
+      "key": "OL34184A",
+      "name": "Roald Dahl",
+      "birth_date": "13 September 1916",
+      "death_date": "23 November 1990",
+      "top_work": "Charlie and the Chocolate Factory",
+      "work_count": 546,
+      "alternate_names": [
+        "\u30ed\u30a2\u30eb\u30c9\u30fb\u30c0\u30fc\u30eb",
+        "\u8fbe\u5c14",
+        "Roald Dalh"
+      ]
+    },
+    {
+      "key": "OL16278268A",
+      "name": "Roald Dahl",
+      "top_work": "BFG",
+      "work_count": 8,
+      "alternate_names": []
+    },
+    {
+      "key": "OL7825801A",
+      "name": "Roald Dahl",
+      "top_work": "Roald Dahl's ABC",
+      "work_count": 4,
+      "alternate_names": []
+    }
+  ]
+}

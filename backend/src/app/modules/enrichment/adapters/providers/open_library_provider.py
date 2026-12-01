@@ -1,4 +1,6 @@
-"""Open Library as an enrichment source: books, found by ISBN, title or author.
+"""Open Library as an enrichment source: books and their authors.
+
+Books are found by ISBN, title or author; authors by name or by their `OL…A` id.
 
 Uses only Open Library's documented, current endpoints (`/search.json` and
 `/books/{id}.json`); its Books API is marked legacy. Open Library's own field names are
@@ -17,6 +19,7 @@ from app.modules.enrichment.adapters.providers._values import (
     MAX_PICTURE_BYTES,
     first_string,
     picture_type,
+    string_or_none,
     strings,
     whole_number,
 )
@@ -71,6 +74,12 @@ _SEARCH_FIELDS: Final = ",".join(
 # An edition id is ASCII digits of a bounded length: it is the only thing put in a path.
 _OLID: Final = "OL[0-9]{1,12}M"
 _EDITION_ID: Final = re.compile(_OLID)
+# An author id is the same, ending in A. It is also the reference to the author photo.
+_AUTHOR_ID: Final = re.compile(r"OL[0-9]{1,12}A")
+_AUTHOR_PHOTO_URL: Final = "https://covers.openlibrary.org/a/olid/{id}-M.jpg"
+_AUTHOR_SEARCH_FIELDS: Final = (
+    "key,name,birth_date,death_date,top_work,work_count,alternate_names"
+)
 _REDIRECT_LOCATION: Final = re.compile(rf"/books/({_OLID})")
 _EDITION_PATH: Final = re.compile(rf"/books/({_OLID})\.json")
 _COVER_URL: Final = "https://covers.openlibrary.org/b/id/{id}-L.jpg"
@@ -88,9 +97,12 @@ _TRY_AGAIN: Final = frozenset(
 _INFO: Final = ProviderInfo(
     key="open_library",
     label="Open Library",
-    kinds=(RecordKind(key="book", label="Books"),),
+    kinds=(
+        RecordKind(key="book", label="Books"),
+        RecordKind(key="author", label="Authors"),
+    ),
     needs_api_key=False,
-    search_hint="Or search by ISBN.",
+    search_hint="Or search by ISBN, or an author by their Open Library id (OL…A).",
 )
 
 
@@ -107,11 +119,17 @@ class OpenLibraryProvider:
         return _INFO
 
     async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
-        """Return up to `limit` books matching an ISBN, title or author in `text`."""
-        _require_book(kind)
+        """Return up to `limit` books or authors matching `text`.
+
+        A book is found by ISBN, title or author; an author by name, or by pasting
+        their Open Library id.
+        """
+        _require_kind(kind)
         query = text.strip()
         if not query:
             return []
+        if kind == "author":
+            return await self._find_authors(query, limit)
         isbn = normalise_isbn(query)
         response = await self._request(
             "/search.json",
@@ -132,7 +150,9 @@ class OpenLibraryProvider:
             NotFoundError: If the id is not an edition id, or there is no such edition.
             ProviderUnavailableError: If either of the two requests fails.
         """
-        _require_book(kind)
+        _require_kind(kind)
+        if kind == "author":
+            return await self._fetch_author(external_id)
         if not _EDITION_ID.fullmatch(external_id):
             msg = f"Open Library has no book '{external_id}'."
             raise NotFoundError(msg)
@@ -140,6 +160,42 @@ class OpenLibraryProvider:
         work = await self._work(olid)
         return EnrichedRecord(
             external_id=olid, kind="book", fields=_fields(edition, work, olid)
+        )
+
+    async def _find_authors(self, query: str, limit: int) -> list[Candidate]:
+        """Authors matching a name, or the one author whose id was pasted."""
+        wanted = query.upper()
+        if _AUTHOR_ID.fullmatch(wanted):
+            response = await self._request(f"/authors/{wanted}.json", missing_ok=True)
+            if response.status == HTTPStatus.NOT_FOUND:
+                return []
+            found = _author_candidate({**_body(response), "key": f"/authors/{wanted}"})
+            return [found] if found else []
+        response = await self._request(
+            "/search/authors.json",
+            {
+                "q": query[:MAX_TEXT],
+                "limit": min(max(limit, 1), _MAX_LIMIT),
+                "fields": _AUTHOR_SEARCH_FIELDS,
+            },
+        )
+        docs = _body(response).get("docs")
+        listed = docs if isinstance(docs, list) else []
+        found_all = (_author_candidate(doc) for doc in listed)
+        return [candidate for candidate in found_all if candidate is not None]
+
+    async def _fetch_author(self, olid: str) -> EnrichedRecord:
+        """Read an author record."""
+        if not _AUTHOR_ID.fullmatch(olid):
+            msg = f"Open Library has no author '{olid}'."
+            raise NotFoundError(msg)
+        response = await self._request(f"/authors/{olid}.json", missing_ok=True)
+        body = _body(response) if response.status != HTTPStatus.NOT_FOUND else {}
+        if _type_key(body) in (None, "/type/delete", "/type/redirect"):
+            msg = f"Open Library has no author '{olid}'."
+            raise NotFoundError(msg)
+        return EnrichedRecord(
+            external_id=olid, kind="author", fields=_author_fields(body, olid)
         )
 
     async def _edition(
@@ -203,12 +259,17 @@ class OpenLibraryProvider:
             ProviderUnavailableError: If the cover cannot be fetched, or is not a
                 picture.
         """
-        if not _COVER_REF.fullmatch(ref):
+        if _AUTHOR_ID.fullmatch(ref):
+            url, params = _AUTHOR_PHOTO_URL.format(id=ref), {"default": "false"}
+        elif _COVER_REF.fullmatch(ref):
+            url, params = _THUMBNAIL_URL.format(id=ref), None
+        else:
             raise NotFoundError("Open Library has no such cover.")
         try:
             response = await checked_get(
                 self._http,
-                _THUMBNAIL_URL.format(id=ref),
+                url,
+                params=params,
                 # Covers are served from the Internet Archive after a redirect.
                 host=None,
                 max_bytes=MAX_IMAGE_BYTES,
@@ -244,7 +305,7 @@ def _unreadable(reason: str) -> ProviderUnavailableError:
     return ProviderUnavailableError(_UNREADABLE)
 
 
-def _require_book(kind: str) -> None:
+def _require_kind(kind: str) -> None:
     if _INFO.kind(kind) is None:
         msg = f"Open Library does not search '{kind}'."
         raise UnknownRecordKindError(msg)
@@ -293,6 +354,62 @@ def _candidate(doc: object) -> Candidate | None:
         details=tuple(line for line in (who, publisher, isbn) if line),
         image=str(cover) if cover is not None and cover > 0 else None,
     )
+
+
+def _author_candidate(doc: object) -> Candidate | None:
+    """An author, from a search result or a record, as a candidate."""
+    if not isinstance(doc, dict):
+        return None
+    found = _AUTHOR_ID.search(str(doc.get("key", "")))
+    name = string_or_none(doc.get("name"))
+    if found is None or name is None:
+        return None
+    born = publish_year(string_or_none(doc.get("birth_date")))
+    died = publish_year(string_or_none(doc.get("death_date")))
+    if born and died:
+        lifespan: str | None = f"{born} to {died}"
+    else:
+        lifespan = f"born {born}" if born else None
+    works = whole_number(doc.get("work_count"))
+    top = string_or_none(doc.get("top_work"))
+    known = " · ".join(
+        part
+        for part in (
+            f"Known for {top}" if top else "",
+            f"{works} works" if works else "",
+        )
+        if part
+    )
+    return Candidate(
+        external_id=found.group(0),
+        title=name,
+        details=tuple(line for line in (lifespan, known) if line),
+        image=found.group(0),
+    )
+
+
+def _bio(value: object) -> str | None:
+    """A biography: Open Library gives plain text, or an object holding it."""
+    if isinstance(value, dict):
+        value = value.get("value")
+    return string_or_none(value)
+
+
+def _author_fields(record: dict[str, object], olid: str) -> dict[str, object]:
+    """Open Library's own field names for an author."""
+    born = string_or_none(record.get("birth_date"))
+    died = string_or_none(record.get("death_date"))
+    return {
+        "name": string_or_none(record.get("name")) or "",
+        "personal_name": string_or_none(record.get("personal_name")),
+        "alternate_names": strings(record.get("alternate_names"))[:10],
+        "birth_date": born,
+        "birth_year": publish_year(born),
+        "death_date": died,
+        "death_year": publish_year(died),
+        "bio": _bio(record.get("bio")),
+        "url": f"{BASE_URL}/authors/{olid}",
+    }
 
 
 def _display_isbn(value: object) -> str | None:
