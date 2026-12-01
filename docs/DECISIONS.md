@@ -2015,7 +2015,7 @@ The import page uploads the file once, as it is chosen, and follows the import's
 
 **Decision:** Each list that has text to search takes `q`, a case- and accent-insensitive contains filter of at most 200 characters, through the same query parameter the collections, presets and items lists already had. A new `SearchedPagedQuery` carries it, so the use case passes it down and the in-memory and SQL lists read it the same way. Closes #624 and the gap in #792.
 
-- **One helper per side.** `contains_any` (`platform/text_search.py`) ORs `unaccent(column) ILIKE` over the columns a list names, with `%`, `_` and `\` escaped; `matches_text` (`shared_kernel/text.py`) is the in-memory twin, built on the same `fold` the main search uses. A blank `q` adds no condition.
+- **One helper per side.** `contains_any` (`platform/text_search.py`) ORs `unaccent(column) ILIKE` over the columns a list names, with `%`, `_` and `` escaped; `matches_text` (`shared_kernel/text.py`) is the in-memory twin, built on the same `fold` the main search uses. A blank `q` adds no condition.
 - **The fields are the ones a person sees.** Types read label, slug and description (connection types add the reverse label), connections the type, the recently deleted lists the name (items add the type), and the small lists what names them: a token's name, a device's name and platform, an account's username, display name and role, a backup's label and app version, an uploaded file's name.
 - **A person's own devices and sessions do not match the IP address or browser string.** An administrator listing everyone's sessions does, because that is how they find which session is from where. The personal lists would only make a person search for the address they are already on.
 - **A connection is found by its type, not by the names of the items it joins.** Those names belong to other rows, and a join to them would make the filter slower than the list it filters; the main search already finds items by name.
@@ -2375,3 +2375,76 @@ The outbound client resolves a name itself and connects only to addresses it has
 - **Direct requests are unchanged** apart from the alternating order: an address that does not connect is followed by the next.
 - **No Happy Eyeballs engine, and no staggered attempts.** RFC 8305 section 5 starts the next attempt after a delay (250 ms recommended) without waiting for the first to fail, and cancels the rest when one connects. Ours are in turn, so an address that hangs costs a connect timeout (5 seconds by default, a setting) and the whole request stays inside its 30-second total. An engine would need a connected socket handed to the HTTP library, which its transports do not take, and behind a proxy the connection is the proxy's. Revisit if hanging addresses show up in practice.
 - **Not covered:** RFC 8305 section 7, IPv6-only networks with NAT64 and DNS64, where an IPv4 address has to be reached through a synthesised IPv6 one. This client does not do that; on such a network a proxy or the network's own resolver has to.
+
+## A lookup across the sources, not tied to an item (2026-12-01)
+
+Until now a source was only searched from an item, so the item had to exist before anything could be looked up (#979). `POST /enrichment/lookup` takes some text and answers with one group for each turned-on source and kind that some item type of the person is set up for, each with its best five records and the items already matched to them. It creates and links nothing.
+
+- **Only kinds the types use are asked.** A person with no type for people never has TMDB's people searched; the request count is the number of source and kind pairs in use, not the number of types, however many types share a source. A source an administrator has not turned on, or that this server no longer has, is left out.
+- **The sources are asked together; the database is read one thing at a time.** One group's records are matched to the person's items with one read (`list_for_records`), so the statements a lookup makes do not grow with the types or the matches: one read of the type sources, and one read of matches for each group. A Postgres test holds this with thousands of rows, and an in-memory one holds the fan-out and the concurrency.
+- **A source that cannot be asked is a group with a `failure`,** not a failure of the lookup: the others still answer. Only an unreachable source and a throttled one are treated so; anything else is a bug and still fails.
+- **`POST`,** like the item search, because it asks outside services. Blank text is refused before any is asked, and long text is cut to 200 characters. Each group carries its source's credit, so the page showing it can credit the source.
+- **What a record can become** is the type ids on its group: the person's types set up for that source and kind. Choosing among several is the page's job.
+
+## TMDB also searches film collections (2026-12-01)
+
+A fourth kind for TMDB, `collection`, labelled "Film collections" so it is not mistaken for a collection of a person's own items. TMDB groups the films of a series (Back to the Future, James Bond, Star Trek) into collections, with their own search, their own page addresses and a record that lists the films.
+
+- **Name or address.** A name uses `/search/collection`; a pasted `themoviedb.org/collection/264-...` address or `collection/264` looks that one collection up. TMDB numbers collections separately from films, so a film address finds no collection.
+- **Rows** show the collection's overview and poster, since a collection has no year of its own.
+- **Fields:** `name`, `original_name`, `overview`, `parts` (the films' titles in the order they came out, films with no date last), `part_count`, `first_release_year`, `last_release_year` and `url`. The films are names, not links to records: connecting a collection to its films is for connections (#368).
+
+## One card for a record a source offers (2026-12-01)
+
+The link search drew each result as a button holding the whole row, which left no room for a link to the record at its source, and cut long titles short (TMDB's "Star Trek: The Next Generation Collection"). A result now has a `SourceRecordCard` (#366, #979).
+
+- **The source says where the record lives.** Each candidate carries a `url`, the record's own page on the source's site (TMDB `/movie/603`, `/collection/645`; Open Library `/books/OL…M`, `/authors/OL…A`). It is built by the provider from the record's id, so it is always the source's host and a person can look at the record before choosing it. The cache version was bumped, as the stored result changed shape.
+- **The card shows a record and takes the action as a slot,** so the link search ("Link", "Choose"), the lookup ("Open", "Add as Film", "View on TMDB") and the item's Sources card can share it. A button in the slot stretches over the card, which keeps the card the click target while the source's name, with a small icon ("TMDB ↗"), stays a link of its own to the record at the source (a link cannot sit inside a button).
+- **Titles wrap.** A name is never cut short with an ellipsis; the detail lines already wrapped.
+
+## The search popup runs a few actions (2026-12-01)
+
+Typing "add item" or "sign out" found nothing, so reaching a command meant leaving the keyboard (#534). The popup has an Actions group, after Pages.
+
+- **A short, fixed list in the browser,** like the pages list, so nothing is asked of the server: Add an item (opens quick capture, as `n` does), Add a collection (opens the New collection form on the Collections page, through `?new=1`, which is then taken off the address), Use the light, dark or device theme (three actions, not a toggle, so the result is never a guess), Show keyboard shortcuts, and Sign out. Each matches on its name and on keywords ("logout", "dark mode", "hotkeys"), and every word of the query must be in the name or keywords.
+- **Only what the person may do is listed.** Add an item needs the permission to write items, Add a collection the permission to write collections; the rest need none.
+- **Nothing hard to take back runs from one choice.** Sign out asks first in a dialog; the theme actions are undone by choosing another.
+- **They rank below results.** An action scores half what a page would for the same match, so a stray word never puts a command above a result that matches as well; with no tie to break they sit after the pages in every page's order.
+- **The shortcuts help has one shared open state** (`shortcutsHelp`), as quick capture has `captureController`, so the `?` key and the popup open the same dialog.
+- **Where this leads:** the same group can hold the lookup's "Add as Film" and "Open" (#979), which are also results that run something instead of navigating.
+
+## Making items from records, a list at a time (2026-12-01)
+
+The lookup (#979) and the search page (#990) let a person add the record they found as an item, and several at once. The step is one module, `createItemsFromRecords`, used by both.
+
+- **For each record, an item named after it, in the chosen type, matched to the record.** It uses the calls that already exist (create an item, match it to a record), so nothing new is asked of the server, and a failure is that call's own.
+- **One record at a time, and each record's result is its own.** Matching asks the source for the record, which the server holds to the source's rate, so the records are not made in parallel. One that cannot be made leaves the rest made; one that is made but cannot be matched stays as an unmatched item, said so in the answer. The summary the person reads counts each.
+- **The new item arrives with its review open.** An item page opened with `?enrich=<source>` opens that source's review as soon as its sources are read, when the item is matched to it, and takes the parameter off the address, so reloading does not open it again. It is a parameter, not hidden state, so any page can send a person there.
+
+## A lookup can name the kinds to look in (2026-12-01)
+
+The lookup asked only the kinds that some item type of the person uses, which hides TMDB's people and film collections from anyone with no type for them. `POST /enrichment/lookup` now takes an optional `kinds` list of source and kind pairs (#979).
+
+- **Named kinds are asked whether or not a type uses them,** and a group says which types could take it: none, for a kind nobody uses, and then a result can be opened at its source but not added. Without `kinds`, the kinds the types use, as before.
+- **A name that is not a turned-on source's kind is left out,** as are a source that is off and one the server no longer has. An empty list asks nothing; it is a choice of none, not a fall back.
+- **At most twelve, and a repeat is one.** Each kind is a request to an outside service, so a lookup names few; more is refused at the door.
+
+## The lookup lives in the search popup (2026-12-01)
+
+A person can look their words up at their sources from the search popup (#979). The `/search` page (#990) will use the same pieces.
+
+- **A row, not an automatic search.** "Look up “…” at your sources" is the last result row, and only when a source is turned on. A lookup is a request to an outside service, so it runs when chosen, never as the person types.
+- **The answer replaces the popup's own results, with a way back.** It is a section of its own (chips for the kinds, then a group for each kind) rather than rows in the list, so each record keeps the whole card: picture, lines, link to its source and an action. Typing again, or going back, returns to the popup's results.
+- **The first lookup names no kinds; ticking a chip names exactly those ticked.** The first answer says which kinds the person's types use, and those are the ones ticked, so the chips always show what was asked.
+- **One action for each record,** by `recordAction`: open the item already matched to it, else add it (a choice of type when several take it), else nothing. A record added opens its review (`?enrich=`), as when items are made from records.
+- **The credit stays in view.** The notice and logo each source asks for sit at the foot of the section, outside the scrolling list.
+- **The card wraps its action below the text when the row is narrow,** so a phone gets the full width for the title and lines.
+
+## Enrichment sources share one settings section (2026-12-01)
+
+Each source has its own settings group (`enrichment_tmdb`, `enrichment_open_library`), so the server settings page listed them as separate, unrelated entries wherever they first appeared. A settings class can now name a `section`, which gathers several groups under one heading.
+
+- **A section is a heading over groups, not a new kind of group.** Variable names, setting keys and the group's own title are unchanged; `section="Enrichment sources"` is set once on `EnrichmentProviderSettings`, so a new source joins it by subclassing.
+- **The API says it,** as `section_title` on each setting (null for a group on its own), so the page, search and the generated reference agree. Search links that name a group still work: the page opens the section holding it.
+- **Each source keeps its own switch, cache and rate limit,** because they differ by source; the section shows each under its source's name.
+- **The generated `docs/settings.md` and `.env.example` follow:** the groups of a section sit together under one heading, each as a sub-heading.

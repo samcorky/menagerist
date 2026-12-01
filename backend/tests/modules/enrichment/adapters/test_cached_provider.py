@@ -148,6 +148,7 @@ async def test_a_cached_search_keeps_each_detail_line() -> None:
             title="Dune",
             details=("Frank Herbert · 1965", "Chilton", "ISBN 9780441172719"),
             image="9705237",
+            url="https://openlibrary.org/books/B1",
         )
     ]
     inner.search = AsyncMock(return_value=detailed)  # type: ignore[method-assign]

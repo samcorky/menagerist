@@ -79,6 +79,7 @@ def test_list_returns_every_tunable_with_its_source(as_user: AsUser) -> None:
     assert keep["locked"] is False
     assert keep["env_name"] == "MENAGERIST_SCHEDULER_RUN_HISTORY_PER_JOB"
     assert keep["title"] == "Runs kept per task"
+    assert keep["section_title"] is None
     assert response.headers["cache-control"] == "private, no-store"
 
 

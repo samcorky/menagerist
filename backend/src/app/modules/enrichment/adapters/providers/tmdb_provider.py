@@ -1,4 +1,4 @@
-"""TMDB as an enrichment source: films, TV series and people.
+"""TMDB as an enrichment source: films, TV series, people and film collections.
 
 Uses TMDB's version 3 API with the owner's own "API Read Access Token", sent as a bearer
 token and never logged. TMDB's terms allow personal, non-commercial use only and ask for
@@ -84,6 +84,8 @@ _INFO: Final = ProviderInfo(
         RecordKind(key="movie", label="Films"),
         RecordKind(key="tv", label="TV series"),
         RecordKind(key="person", label="People"),
+        # Not "Collections": that is what a group of a person's own items is called.
+        RecordKind(key="collection", label="Film collections"),
     ),
     needs_api_key=True,
     attribution=(
@@ -98,16 +100,19 @@ _TITLE_KEYS: Final = {
     "movie": ("title", "original_title", "release_date"),
     "tv": ("name", "original_name", "first_air_date"),
     "person": ("name", "original_name", ""),
+    "collection": ("name", "original_name", ""),
 }
 _PICTURE_KEYS: Final = {
     "movie": "poster_path",
     "tv": "poster_path",
     "person": "profile_path",
+    "collection": "poster_path",
 }
 _EXTRA: Final = {
     "movie": "credits,external_ids",
     "tv": "credits,external_ids",
     "person": "combined_credits,external_ids",
+    "collection": "",
 }
 
 
@@ -159,11 +164,10 @@ class TmdbProvider:
         if not _RECORD_ID.fullmatch(external_id):
             msg = f"TMDB has no {kind} '{external_id}'."
             raise NotFoundError(msg)
-        response = await self._get(
-            f"/{kind}/{external_id}",
-            {"append_to_response": _EXTRA[kind], "language": _LANGUAGE},
-            missing_ok=True,
-        )
+        params: dict[str, str | int] = {"language": _LANGUAGE}
+        if _EXTRA[kind]:
+            params["append_to_response"] = _EXTRA[kind]
+        response = await self._get(f"/{kind}/{external_id}", params, missing_ok=True)
         if response.status == HTTPStatus.NOT_FOUND:
             msg = f"TMDB has no {kind} '{external_id}'."
             raise NotFoundError(msg)
@@ -344,6 +348,7 @@ def _candidate(kind: str, doc: object) -> Candidate | None:
         title=title,
         details=tuple(line for line in lines if line),
         image=_picture_ref(doc.get(_PICTURE_KEYS[kind])),
+        url=f"{_SITE}/{kind}/{number}",
     )
 
 
@@ -368,6 +373,8 @@ def _fields(kind: str, doc: dict[str, object]) -> dict[str, object]:
         fields |= _movie_fields(doc)
     elif kind == "tv":
         fields |= _series_fields(doc)
+    elif kind == "collection":
+        fields |= _collection_fields(doc)
     else:
         fields |= _person_fields(doc)
     return fields
@@ -451,6 +458,27 @@ def _external_id(doc: dict[str, object], name: str) -> str | None:
     external = doc.get("external_ids")
     value = external.get(name) if isinstance(external, dict) else None
     return string_or_none(value)
+
+
+def _collection_fields(doc: dict[str, object]) -> dict[str, object]:
+    """A film collection: its overview and its films, in the order they came out."""
+    listed = doc.get("parts")
+    parts = [
+        p for p in (listed if isinstance(listed, list) else []) if isinstance(p, dict)
+    ]
+    # A film with no date is last: it is usually one not yet released.
+    parts.sort(key=lambda p: string_or_none(p.get("release_date")) or "9999")
+    titles = [t for p in parts if (t := string_or_none(p.get("title")))]
+    years = [y for p in parts if (y := _year(p.get("release_date"))) is not None]
+    return {
+        "name": string_or_none(doc.get("name")) or "",
+        "original_name": string_or_none(doc.get("original_name")),
+        "overview": string_or_none(doc.get("overview")),
+        "parts": titles,
+        "part_count": len(titles),
+        "first_release_year": min(years, default=None),
+        "last_release_year": max(years, default=None),
+    }
 
 
 def _person_fields(doc: dict[str, object]) -> dict[str, object]:

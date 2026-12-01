@@ -13,8 +13,8 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import CandidateRow from '$lib/components/candidate-row.svelte';
-	import { searchStart } from '$lib/item-sources';
+	import SourceRecordCard from '$lib/components/source-record-card.svelte';
+	import { searchLabel, searchStart } from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
 	// the item's name; picking a result links it. Nothing on the item changes.
@@ -43,6 +43,7 @@
 	let results = $state<CandidateResponse[] | null>(null);
 	let searching = $state(false);
 	let linking = $state<string | null>(null);
+	const choiceWord = $derived(mode === 'choose' ? 'Choose' : 'Link');
 	let failure = $state<string | null>(null);
 
 	// Only the latest search may land, so a slow answer cannot replace a newer one.
@@ -114,10 +115,11 @@
 			? `Find the record at ${source.provider_label}`
 			: `Link to a record at ${source.provider_label}`}
 		size="md"
+		pinned
 	>
 		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
 			<div class="min-w-0 flex-1 space-y-1.5">
-				<Label for="link-record-text">Search {source.kind_label.toLowerCase()}</Label>
+				<Label for="link-record-text">{searchLabel(source.kind_label)}</Label>
 				<Input
 					id="link-record-text"
 					type="search"
@@ -136,7 +138,7 @@
 			</p>
 		{/if}
 
-		<div class="mt-4 min-h-24" aria-live="polite">
+		<ResponsiveDialog.Body aria-live="polite">
 			{#if failure}
 				<p class="text-sm text-destructive">{failure}</p>
 			{:else if searching}
@@ -149,26 +151,33 @@
 				<ul class="divide-y overflow-hidden rounded-xl border">
 					{#each results as candidate (candidate.external_id)}
 						<li>
-							<CandidateRow
+							<SourceRecordCard
 								{candidate}
 								withPictures={results.some((found) => found.image_url !== null)}
 								source={source.provider_label}
-								action={linking === candidate.external_id
-									? 'Linking…'
-									: mode === 'choose'
-										? 'Choose'
-										: 'Link'}
-								disabled={linking !== null}
-								onchoose={(chosen) => void choose(chosen)}
-							/>
+							>
+								{#snippet action({ describedby })}
+									{@const label = linking === candidate.external_id ? 'Linking…' : choiceWord}
+									<button
+										type="button"
+										class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
+										aria-label="{choiceWord} {candidate.title}"
+										aria-describedby={describedby}
+										disabled={linking !== null}
+										onclick={() => void choose(candidate)}
+									>
+										{label}
+									</button>
+								{/snippet}
+							</SourceRecordCard>
 						</li>
 					{/each}
 				</ul>
 			{/if}
-		</div>
-		<div class="mt-4 flex items-end justify-between gap-4">
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer class="justify-between gap-4">
 			<p class="min-w-0 text-xs text-muted-foreground">{source.attribution ?? ''}</p>
 			<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

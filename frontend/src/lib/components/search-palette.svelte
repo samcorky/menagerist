@@ -1,14 +1,30 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import UserAvatar from '$lib/components/user-avatar.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/auth.svelte.js';
+	import { captureController } from '$lib/capture.svelte';
+	import { shortcutsHelp } from '$lib/shortcuts-help.svelte';
+	import { themeController } from '$lib/theme.svelte';
+	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+	import {
+		actionScore,
+		matchActions,
+		needsConfirmation,
+		type PaletteAction
+	} from '$lib/palette-actions';
 	import { typeNames } from '$lib/type-names';
 	import { ArrowRight, Search } from '@lucide/svelte';
 	import { collectionRouteParams } from '$lib/collections';
-	import type { NodeTypeResponse } from '$lib/api/client';
+	import {
+		listEnrichmentProviders,
+		type EnrichmentProviderResponse,
+		type NodeTypeResponse
+	} from '$lib/api/client';
+	import LookupSection from '$lib/components/lookup-section.svelte';
 	import { delayedLoading } from '$lib/delayed-loading.svelte';
 	import { loadExampleIds } from '$lib/examples';
 	import {
@@ -56,6 +72,7 @@
 
 	const DEBOUNCE_MS = 250;
 	const SEE_ALL_VALUE = 'see-all-results';
+	const LOOK_UP_VALUE = 'look-up-at-sources';
 	const SEE_ALL_COLLECTIONS_VALUE = 'see-all-collections';
 	const ASYNC_KEYS: AsyncGroupKey[] = [
 		'items',
@@ -111,6 +128,10 @@
 	// The row the popup chose itself; an arrow key moves the highlight off it
 	let autoHighlight = '';
 	let types = $state<NodeTypeResponse[]>([]);
+	// The sources turned on, to look in; none hides the lookup row.
+	let providers = $state<EnrichmentProviderResponse[]>([]);
+	// The words being looked up at the sources; null while the popup shows its own results.
+	let lookingUp = $state<string | null>(null);
 	let exampleIds = $state<ReadonlySet<string>>(new Set());
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let host = $state<HTMLElement | null>(null);
@@ -128,6 +149,9 @@
 	const canSettings = $derived(auth.can('settings:instance:read'));
 	const canTasks = $derived(auth.can('scheduling:job:read'));
 	const canUsers = $derived(auth.can('identity:user:list'));
+	// Matched in the browser, as the pages are, and only the ones this person may run.
+	const actionRows = $derived(matchActions(query, (permission) => auth.can(permission)));
+	let confirmingSignOut = $state(false);
 	// Only what this person may open is named, so nobody learns of a kind they cannot search.
 	const hint = $derived.by(() => {
 		const kinds = [
@@ -164,7 +188,8 @@
 			okRows(groups.preferences).length +
 			okRows(groups.settings).length +
 			okRows(groups.tasks).length +
-			groups.pages.length
+			groups.pages.length +
+			actionRows.length
 	);
 	const paletteState = $derived({
 		query,
@@ -176,7 +201,9 @@
 	const view = $derived(paletteView(paletteState));
 	const announcement = $derived(liveMessage(paletteState));
 	// Rows from an earlier query stay up until their source answers; they cannot be opened
-	const staleKeys = $derived(debouncing ? [...ASYNC_KEYS, 'pages' as const] : loading);
+	const staleKeys = $derived<readonly PaletteGroup[]>(
+		debouncing ? [...ASYNC_KEYS, 'pages'] : loading
+	);
 	// The best match in each group decides the order; the page only breaks ties.
 	const displayOrder = $derived.by(() => {
 		const best: Partial<Record<PaletteGroup, number>> = {};
@@ -196,6 +223,11 @@
 		// Pages are matched in the browser, so it rates them on the server's scale.
 		if (groups.pages.length > 0) {
 			best.pages = Math.max(...groups.pages.map((r) => localScore(r.label, query)));
+		}
+		// An action ranks below a result that matches as well as it does, so a stray word never
+		// puts a command first.
+		if (actionRows.length > 0) {
+			best.actions = Math.max(...actionRows.map((action) => actionScore(action, query)));
 		}
 		return orderGroups(layout.order, best);
 	});
@@ -236,6 +268,8 @@
 				return okRows(groups.tasks).map((r) => `task:${r.ref}`);
 			case 'pages':
 				return groups.pages.map((r) => `page:${r.path}`);
+			case 'actions':
+				return actionRows.map((r) => `action:${r.id}`);
 		}
 	}
 
@@ -335,6 +369,12 @@
 			.then((loaded) => (types = loaded))
 			.catch(() => {});
 		void loadExampleIds().then((ids) => (exampleIds = ids.items));
+		void listEnrichmentProviders().then((result) => (providers = result.data ?? []));
+	});
+
+	// A new search leaves the lookup behind: its words are no longer the ones typed.
+	$effect(() => {
+		if (lookingUp !== null && query.trim() !== lookingUp) lookingUp = null;
 	});
 
 	// A shortcut (or anything else) opening the inline search lands focus in its field.
@@ -348,9 +388,10 @@
 	});
 
 	// The field keeps focus after a result is opened, so focusing it again opens nothing: typing
-	// into it has to bring the results back.
+	// into it has to bring the results back. Only a change to the text does: the results closing
+	// on blur must not open them again while the text is kept.
 	$effect(() => {
-		if (inline && query.trim() !== '' && !searchPaletteController.open) {
+		if (inline && query.trim() !== '' && !untrack(() => searchPaletteController.open)) {
 			searchPaletteController.show();
 		}
 	});
@@ -367,8 +408,16 @@
 	function onInlineFocusOut() {
 		clearTimeout(focusOutTimer);
 		focusOutTimer = setTimeout(() => {
-			if (!host?.contains(document.activeElement)) onOpenChange(false);
+			if (!host?.contains(document.activeElement)) closeKeepingText();
 		}, 0);
+	}
+
+	// Leaving the field closes the results but keeps what was typed, so coming back finds it where
+	// it was; Escape and choosing a result are what clear it. A lookup is left too, since its
+	// section would ask again when the results open.
+	function closeKeepingText() {
+		searchPaletteController.hide();
+		lookingUp = null;
 	}
 
 	// Escape first clears what was typed, then closes and hands focus back.
@@ -396,6 +445,7 @@
 		seq++;
 		query = '';
 		groups = emptyResults();
+		lookingUp = null;
 		loading = [];
 		retrying = [];
 		highlighted = '';
@@ -437,6 +487,41 @@
 	// `resolve` has one overload per route, and TypeScript cannot check a union of more than 25
 	// routes against them, so a static route is given as the one it accepts for any of them.
 	const href = (path: StaticRoute) => resolve(path as '/');
+	/** Runs an action. It leaves the popup first; one that asks, asks in a dialog of its own. */
+	function runAction(action: PaletteAction) {
+		onOpenChange(false);
+		switch (action.id) {
+			case 'add-item':
+				captureController.show();
+				break;
+			case 'add-collection':
+				navigating = true;
+				void goto(resolve('/collections?new=1'));
+				break;
+			case 'theme-light':
+				themeController.set('light');
+				break;
+			case 'theme-dark':
+				themeController.set('dark');
+				break;
+			case 'theme-system':
+				themeController.set('system');
+				break;
+			case 'shortcuts':
+				shortcutsHelp.show();
+				break;
+			case 'sign-out':
+				confirmingSignOut = needsConfirmation(action.id);
+				break;
+		}
+	}
+
+	async function signOut() {
+		confirmingSignOut = false;
+		const result = await auth.signOut();
+		if (!result.ok) toast.error("Couldn't sign out", { description: result.message });
+	}
+
 	const openPage = (path: StaticRoute) => choose('pages', () => void goto(href(path)));
 	// The pages open at the top: none of them takes a link to one row.
 	const openSavedField = () => choose('savedFields', () => void goto(href(SAVED_FIELDS_PAGE)));
@@ -762,8 +847,29 @@
 	{/if}
 {/snippet}
 
+{#snippet actionsGroup()}
+	{#if actionRows.length > 0}
+		<Command.Group heading="Actions">
+			{#each actionRows as action (action.id)}
+				<Command.Item
+					value={`action:${action.id}`}
+					class="pointer-coarse:min-h-11"
+					onSelect={() => runAction(action)}
+				>
+					<div class="min-w-0 flex-1">
+						<span class="block truncate font-medium">{action.label}</span>
+						<p class="truncate text-xs text-muted-foreground">Action</p>
+					</div>
+				</Command.Item>
+			{/each}
+		</Command.Group>
+	{/if}
+{/snippet}
+
 {#snippet results()}
-	{#if view === 'hint'}
+	{#if lookingUp !== null}
+		<!-- The lookup shows its own answer: nothing of the popup's own is said above it. -->
+	{:else if view === 'hint'}
 		<p class="py-6 text-center text-sm text-muted-foreground" aria-hidden="true">
 			{hint}
 		</p>
@@ -776,7 +882,21 @@
 			Nothing found for "{query.trim()}"
 		</p>
 	{/if}
-	{#if view !== 'hint'}
+	{#if lookingUp !== null}
+		<LookupSection
+			text={lookingUp}
+			{providers}
+			{types}
+			onback={() => {
+				lookingUp = null;
+				void tick().then(() => inputEl?.focus());
+			}}
+			onleave={() => {
+				navigating = true;
+				onOpenChange(false);
+			}}
+		/>
+	{:else if view !== 'hint'}
 		<Command.List class={inline ? 'max-h-[60dvh]' : 'mt-2 max-h-[50dvh]'}>
 			{#each displayOrder as key (key)}
 				{#if key === 'items'}
@@ -803,10 +923,23 @@
 					{@render settingsGroup()}
 				{:else if key === 'tasks'}
 					{@render tasksGroup()}
-				{:else}
+				{:else if key === 'pages'}
 					{@render pagesGroup()}
+				{:else}
+					{@render actionsGroup()}
 				{/if}
 			{/each}
+			{#if providers.length > 0}
+				<Command.Item
+					value={LOOK_UP_VALUE}
+					class="pointer-coarse:min-h-11"
+					onSelect={() => (lookingUp = query.trim())}
+				>
+					<Search class="size-4" />
+					<span class="min-w-0 flex-1 truncate">Look up “{query.trim()}” at your sources</span>
+					<ArrowRight class="size-4" />
+				</Command.Item>
+			{/if}
 			<Command.Item value={SEE_ALL_VALUE} class="pointer-coarse:min-h-11" onSelect={seeAll}>
 				<Search class="size-4" />
 				<span class="flex-1">See all results in Items</span>
@@ -884,3 +1017,13 @@
 		</ResponsiveDialog.Content>
 	</ResponsiveDialog.Root>
 {/if}
+
+<ConfirmDialog
+	open={confirmingSignOut}
+	title="Sign out?"
+	description="You will need to sign in again to use Menagerist."
+	confirmLabel="Sign out"
+	destructive={false}
+	onOpenChange={(open) => (confirmingSignOut = open)}
+	onConfirm={() => void signOut()}
+/>

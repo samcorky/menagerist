@@ -35,6 +35,7 @@ from app.modules.enrichment.application.list_enrichment_providers import (
     ListEnrichmentProviders,
 )
 from app.modules.enrichment.application.list_item_sources import ListItemSources
+from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
@@ -158,6 +159,15 @@ def get_search_candidates_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
 ) -> SearchCandidates:
     return SearchCandidates(repos, guard, registry, settings, item_types)
+
+
+def get_look_up_records_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+) -> LookUpRecords:
+    return LookUpRecords(repos, guard, registry, settings)
 
 
 def get_link_item_use_case(

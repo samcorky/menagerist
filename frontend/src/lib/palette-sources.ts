@@ -15,7 +15,8 @@ import {
 import { normaliseQuery } from '$lib/search-palette';
 
 export type GroupKey = PaletteGroup;
-export type AsyncGroupKey = Exclude<GroupKey, 'pages'>;
+// The pages and the actions are matched in the browser, so they are never waited for.
+export type AsyncGroupKey = Exclude<GroupKey, 'pages' | 'actions'>;
 export type GroupState<T> = { status: 'ok'; rows: T[] } | { status: 'error' };
 /** One row of any searched group, as the server ranked it. */
 export type Hit = SearchHitResponse;

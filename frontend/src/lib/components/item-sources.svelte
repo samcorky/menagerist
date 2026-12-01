@@ -21,12 +21,21 @@
 		nodeId,
 		nodeName,
 		typeSlug,
+		reviewOnOpen = null,
+		onreviewopened = () => {},
 		onchanged = () => {}
 	}: {
 		nodeId: string;
 		nodeName: string;
 		/** Changes when the item's type does, to read the sources again. */
 		typeSlug: string | null;
+		/**
+		 * The source whose review to open as soon as the sources are read, for an item that was just
+		 * made from a record at that source. Nothing opens for a source the item has no link to.
+		 */
+		reviewOnOpen?: string | null;
+		/** The review was opened for `reviewOnOpen`, so the page can stop asking for it. */
+		onreviewopened?: () => void;
 		/** The item was filled in by a review, or put back, so it should be read again. */
 		onchanged?: () => void;
 	} = $props();
@@ -56,6 +65,11 @@
 		if (mine !== requestId) return;
 		// A failure only hides the card: the item page works without it.
 		sources = result.data ?? [];
+		const wanted = reviewOnOpen ? sources.find((s) => s.provider === reviewOnOpen) : undefined;
+		if (wanted?.link) {
+			openReview(wanted, null);
+			onreviewopened();
+		}
 	}
 
 	function openDialog(source: ItemSourceResponse, mode: 'link' | 'choose') {

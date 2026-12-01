@@ -358,6 +358,7 @@ def _candidate(doc: object) -> Candidate | None:
         title=title,
         details=tuple(line for line in (who, publisher, isbn) if line),
         image=str(cover) if cover is not None and cover > 0 else None,
+        url=f"{BASE_URL}/books/{found.group(0)}",
     )
 
 
@@ -390,6 +391,7 @@ def _author_candidate(doc: object) -> Candidate | None:
         title=name,
         details=tuple(line for line in (lifespan, known) if line),
         image=found.group(0),
+        url=f"{BASE_URL}/authors/{found.group(0)}",
     )
 
 

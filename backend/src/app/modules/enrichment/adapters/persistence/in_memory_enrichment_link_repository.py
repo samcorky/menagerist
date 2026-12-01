@@ -4,6 +4,7 @@ from app.shared_kernel.errors import ConflictError
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Collection
 
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.shared_kernel.content_filter import ContentFilter
@@ -66,6 +67,21 @@ class InMemoryEnrichmentLinkRepository:
             if link.item_id == item_id and scope.covers(link.owner_id)
         )
         return sorted(found, key=lambda link: link.provider)
+
+    async def list_for_records(
+        self, provider: str, external_ids: Collection[str], *, scope: ContentFilter
+    ) -> dict[str, list[EnrichmentLink]]:
+        """Return the links to each of several records of one provider, in one read."""
+        wanted = set(external_ids)
+        found: dict[str, list[EnrichmentLink]] = {}
+        for link in self._links.values():
+            if (
+                link.provider == provider
+                and link.external_id in wanted
+                and scope.covers(link.owner_id)
+            ):
+                found.setdefault(link.external_id, []).append(link)
+        return found
 
     async def list_for_record(
         self, provider: str, external_id: str, *, scope: ContentFilter

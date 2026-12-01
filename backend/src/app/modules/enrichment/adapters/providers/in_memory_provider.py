@@ -30,6 +30,8 @@ class InMemoryEnrichmentProvider:
         self._info = info
         self._records = records
         self.images: dict[str, ProviderImage] = {}
+        # The address of a record's own page, by id, for the records that have one.
+        self.urls: dict[str, str] = {}
         self.calls = 0
 
     @property
@@ -52,6 +54,7 @@ class InMemoryEnrichmentProvider:
                 external_id=external_id,
                 title=title,
                 image=external_id if external_id in self.images else None,
+                url=self.urls.get(external_id),
             )
             for external_id, (title, _fields) in self._kind(kind).items()
             if needle in title.casefold()

@@ -245,3 +245,61 @@ def test_the_reference_says_who_changes_each_setting() -> None:
     assert "Personal (each person; set here, it is only the default)" in " ".join(
         line.removeprefix("# ") for line in env.splitlines()
     )
+
+
+class SectionOne(MenageristBaseSettings, group="one", label="One", section="Things"):
+    """The first of a section."""
+
+    a: int = Field(default=1, description="A.")
+
+
+class Plain(MenageristBaseSettings, group="plain"):
+    """Stands alone."""
+
+    b: int = Field(default=2, description="B.")
+
+
+class SectionTwo(SectionOne, group="two", label="Two"):
+    """The second of a section, in it because its base is."""
+
+    c: int = Field(default=3, description="C.")
+
+
+def test_groups_of_one_section_sit_together_where_its_first_group_stands() -> None:
+    """A section's groups are gathered at its first group, whatever comes between."""
+    sections = build_sections([SectionOne, Plain, SectionTwo])
+
+    assert [(s.group, s.parent) for s in sections] == [
+        ("one", "Things"),
+        ("two", "Things"),
+        ("plain", None),
+    ]
+
+
+def test_the_reference_gives_a_section_a_heading_and_each_group_a_sub_heading() -> None:
+    """The generated files head a section once, with each group under it."""
+    sections = build_sections([SectionOne, Plain, SectionTwo])
+
+    doc = render_settings_doc(sections)
+    env = render_env_example(sections)
+
+    assert doc.index("## Things") < doc.index("### One") < doc.index("### Two")
+    assert doc.count("## Things") == 1
+    assert "\n## Plain\n" in doc
+    assert env.count("==== Things ") == 1
+    assert env.index("==== Things ") < env.index("---- One ") < env.index("---- Two ")
+    assert "==== Plain " in env
+
+
+def test_both_enrichment_sources_are_in_the_enrichment_sources_section() -> None:
+    """TMDB and Open Library share a section; a new source joins by subclassing."""
+    parents = {
+        s.group: s.parent
+        for s in build_sections(ALL_SETTINGS)
+        if s.group.startswith("enrichment_")
+    }
+
+    assert parents == {
+        "enrichment_tmdb": "Enrichment sources",
+        "enrichment_open_library": "Enrichment sources",
+    }

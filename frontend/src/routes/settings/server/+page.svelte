@@ -317,126 +317,140 @@
 					<h2 id="settings-section-heading" class="font-heading text-lg font-semibold">
 						{activeGroup.label}
 					</h2>
-					<ul class="divide-y rounded-xl border bg-card" aria-busy={loading}>
-						{#each activeGroup.items as item (item.key)}
-							{@const widget = widgetFor(item)}
-							{@const editable = canWrite && !item.locked && widget !== null}
-							{@const isSaving = saving === item.key}
-							{@const locked = lockedNote(item)}
-							{@const restart = restartNote(item)}
-							{@const stale = staleNote(item)}
-							<li
-								class="grid gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] {highlighted ===
-								item.key
-									? 'bg-accent'
-									: ''}"
-							>
-								<div class="space-y-1">
-									<div class="flex flex-wrap items-center gap-2">
-										<h3
-											id={settingId(item.key)}
-											tabindex="-1"
-											class="font-heading font-semibold outline-none focus-visible:underline"
-										>
-											{item.title}
-										</h3>
-										<Badge variant="secondary">
-											{#if item.source === 'env'}
-												<Server aria-hidden="true" />
-											{:else if item.source === 'default'}
-												<Info aria-hidden="true" />
+					{#each activeGroup.parts as part (part.group)}
+						{@const several = activeGroup.parts.length > 1}
+						<div
+							class="flex flex-col gap-2"
+							role={several ? 'group' : undefined}
+							aria-label={several ? part.label : undefined}
+						>
+							<!-- A section that gathers several groups names each one above its settings. -->
+							{#if activeGroup.parts.length > 1}
+								<h3 class="mt-2 font-heading text-base font-semibold">{part.label}</h3>
+							{/if}
+							<ul class="divide-y rounded-xl border bg-card" aria-busy={loading}>
+								{#each part.items as item (item.key)}
+									{@const widget = widgetFor(item)}
+									{@const editable = canWrite && !item.locked && widget !== null}
+									{@const isSaving = saving === item.key}
+									{@const locked = lockedNote(item)}
+									{@const restart = restartNote(item)}
+									{@const stale = staleNote(item)}
+									<li
+										class="grid gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] {highlighted ===
+										item.key
+											? 'bg-accent'
+											: ''}"
+									>
+										<div class="space-y-1">
+											<div class="flex flex-wrap items-center gap-2">
+												<svelte:element
+													this={activeGroup.parts.length > 1 ? 'h4' : 'h3'}
+													id={settingId(item.key)}
+													tabindex="-1"
+													class="font-heading font-semibold outline-none focus-visible:underline"
+												>
+													{item.title}
+												</svelte:element>
+												<Badge variant="secondary">
+													{#if item.source === 'env'}
+														<Server aria-hidden="true" />
+													{:else if item.source === 'default'}
+														<Info aria-hidden="true" />
+													{:else}
+														<Pencil aria-hidden="true" />
+													{/if}
+													{sourceLabel(item)}
+												</Badge>
+											</div>
+											{#if item.description}
+												<p class="text-sm text-muted-foreground">{item.description}</p>
+											{/if}
+											{#if locked}<p class="text-sm text-muted-foreground">{locked}</p>{/if}
+											{#if restart}<p class="text-sm text-muted-foreground">{restart}</p>{/if}
+											{#if stale}<p class="text-sm text-muted-foreground">{stale}</p>{/if}
+										</div>
+
+										<div class="space-y-2">
+											{#if editable && widget}
+												{@const Input = widget.core.InputWidget}
+												<div class:opacity-60={isSaving}>
+													<Input
+														value={drafts[item.key]}
+														onChange={(value) => setDraft(item.key, value)}
+														ariaLabel={item.title}
+														prop={widget.prop}
+													/>
+												</div>
+											{:else if widget?.prop.type === 'boolean'}
+												<!-- Looks like the switch it becomes when it can be changed. -->
+												{@const on = item.value === true}
+												<button
+													type="button"
+													role="switch"
+													disabled
+													aria-checked={on}
+													aria-label={item.title}
+													class="inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent opacity-60 {on
+														? 'bg-primary'
+														: 'bg-input'}"
+												>
+													<span
+														class="pointer-events-none block size-5 rounded-full bg-background shadow {on
+															? 'translate-x-5'
+															: 'translate-x-0'}"
+													></span>
+												</button>
+											{:else if widget?.core.ViewWidget}
+												{@const View = widget.core.ViewWidget}
+												<View value={item.value} prop={widget.prop} />
 											{:else}
-												<Pencil aria-hidden="true" />
+												<p class="text-sm">{plainText(item.value, widget?.prop)}</p>
 											{/if}
-											{sourceLabel(item)}
-										</Badge>
-									</div>
-									{#if item.description}
-										<p class="text-sm text-muted-foreground">{item.description}</p>
-									{/if}
-									{#if locked}<p class="text-sm text-muted-foreground">{locked}</p>{/if}
-									{#if restart}<p class="text-sm text-muted-foreground">{restart}</p>{/if}
-									{#if stale}<p class="text-sm text-muted-foreground">{stale}</p>{/if}
-								</div>
 
-								<div class="space-y-2">
-									{#if editable && widget}
-										{@const Input = widget.core.InputWidget}
-										<div class:opacity-60={isSaving}>
-											<Input
-												value={drafts[item.key]}
-												onChange={(value) => setDraft(item.key, value)}
-												ariaLabel={item.title}
-												prop={widget.prop}
-											/>
-										</div>
-									{:else if widget?.prop.type === 'boolean'}
-										<!-- Looks like the switch it becomes when it can be changed. -->
-										{@const on = item.value === true}
-										<button
-											type="button"
-											role="switch"
-											disabled
-											aria-checked={on}
-											aria-label={item.title}
-											class="inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent opacity-60 {on
-												? 'bg-primary'
-												: 'bg-input'}"
-										>
-											<span
-												class="pointer-events-none block size-5 rounded-full bg-background shadow {on
-													? 'translate-x-5'
-													: 'translate-x-0'}"
-											></span>
-										</button>
-									{:else if widget?.core.ViewWidget}
-										{@const View = widget.core.ViewWidget}
-										<View value={item.value} prop={widget.prop} />
-									{:else}
-										<p class="text-sm">{plainText(item.value, widget?.prop)}</p>
-									{/if}
-
-									{#if fieldErrors[item.key]}
-										<p role="alert" class="text-sm text-destructive">{fieldErrors[item.key]}</p>
-									{/if}
-
-									{#if editable && (changed(item) || item.source === 'instance')}
-										<div class="flex flex-wrap items-center gap-2">
-											{#if changed(item)}
-												<Button
-													class="pointer-coarse:h-11"
-													disabled={isSaving}
-													onclick={() => save(item)}
-												>
-													{#if isSaving}<Spinner
-															class="motion-reduce:animate-none"
-															aria-hidden="true"
-														/>{:else}<Check class="size-4" aria-hidden="true" />{/if}
-													{isSaving ? 'Saving...' : 'Save'}
-												</Button>
-												<IconButton
-													label="Discard"
-													disabled={isSaving}
-													onclick={() => discard(item)}
-												>
-													<X />
-												</IconButton>
+											{#if fieldErrors[item.key]}
+												<p role="alert" class="text-sm text-destructive">{fieldErrors[item.key]}</p>
 											{/if}
-											{#if item.source === 'instance'}
-												<IconButton
-													label="Reset to default"
-													disabled={isSaving}
-													onclick={() => reset(item)}
-												>
-													<RotateCcw />
-												</IconButton>
+
+											{#if editable && (changed(item) || item.source === 'instance')}
+												<div class="flex flex-wrap items-center gap-2">
+													{#if changed(item)}
+														<Button
+															class="pointer-coarse:h-11"
+															disabled={isSaving}
+															onclick={() => save(item)}
+														>
+															{#if isSaving}<Spinner
+																	class="motion-reduce:animate-none"
+																	aria-hidden="true"
+																/>{:else}<Check class="size-4" aria-hidden="true" />{/if}
+															{isSaving ? 'Saving...' : 'Save'}
+														</Button>
+														<IconButton
+															label="Discard"
+															disabled={isSaving}
+															onclick={() => discard(item)}
+														>
+															<X />
+														</IconButton>
+													{/if}
+													{#if item.source === 'instance'}
+														<IconButton
+															label="Reset to default"
+															disabled={isSaving}
+															onclick={() => reset(item)}
+														>
+															<RotateCcw />
+														</IconButton>
+													{/if}
+												</div>
 											{/if}
 										</div>
-									{/if}
-								</div>
-							</li>
-						{/each}
-					</ul>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/each}
 				</section>
 			</div>
 		{/if}

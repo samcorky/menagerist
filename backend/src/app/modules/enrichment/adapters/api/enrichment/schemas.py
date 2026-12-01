@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final
 
@@ -8,6 +9,11 @@ from app.modules.enrichment.application.apply_review import (
     ApplyReviewCommand,
 )
 from app.modules.enrichment.application.link_item import LinkItemCommand
+from app.modules.enrichment.application.look_up_records import (
+    MAX_KINDS,
+    KindToAsk,
+    LookUpRecordsQuery,
+)
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
@@ -19,10 +25,9 @@ from app.platform.request_model import RequestModel
 from app.shared_kernel.three_way import FieldStatus
 
 if TYPE_CHECKING:
-    import uuid
-
     from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
+    from app.modules.enrichment.application.look_up_records import LookupGroup
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
@@ -273,6 +278,7 @@ CANDIDATE_EXAMPLE: dict[str, Any] = {
     "title": "The Matrix",
     "details": ["1999", "Warner Bros."],
     "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+    "url": "https://www.themoviedb.org/movie/603",
 }
 
 
@@ -310,6 +316,10 @@ class CandidateResponse(BaseModel):
     image_url: str | None = Field(
         description="Where to load a picture of the record, when it has one."
     )
+    url: str | None = Field(
+        default=None,
+        description="The record's own page at the source, to look at before choosing.",
+    )
 
     @classmethod
     def from_domain(cls, candidate: Candidate, provider: str) -> CandidateResponse:
@@ -318,11 +328,138 @@ class CandidateResponse(BaseModel):
             external_id=candidate.external_id,
             title=candidate.title,
             details=list(candidate.details),
+            url=candidate.url,
             image_url=(
                 None
                 if candidate.image is None
                 else f"{IMAGE_PATH}/{provider}/images/{candidate.image}"
             ),
+        )
+
+
+LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
+    "provider": "tmdb",
+    "provider_label": "TMDB",
+    "kind": "movie",
+    "kind_label": "Films",
+    "type_ids": ["01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"],
+    "records": [
+        {
+            "external_id": "105",
+            "title": "Back to the Future",
+            "details": ["1985", "Marty McFly is sent back in time."],
+            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+            "url": "https://www.themoviedb.org/movie/105",
+            "item_ids": [],
+        }
+    ],
+    "failure": None,
+}
+
+
+class LookUpKind(RequestModel):
+    """A kind of record at a source."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"provider": "tmdb", "kind": "movie"}]},
+    )
+
+    provider: str = Field(description="Key of the source.")
+    kind: str = Field(description="Key of the kind of record.")
+
+
+class LookUpRequest(RequestModel):
+    """What to look for across the sources."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {"text": "back to the future"},
+                {
+                    "text": "star trek",
+                    "kinds": [
+                        {"provider": "tmdb", "kind": "movie"},
+                        {"provider": "tmdb", "kind": "collection"},
+                    ],
+                },
+            ]
+        },
+    )
+
+    text: str = Field(description="What to look for: a title, a name, or an id.")
+    kinds: list[LookUpKind] | None = Field(
+        default=None,
+        max_length=MAX_KINDS,
+        description=(
+            "The source and kind pairs to look in, such as films and film collections "
+            + "at TMDB, whether or not an item type uses them. Without it, the kinds "
+            + "the person's item types use."
+        ),
+    )
+
+    def to_query(self) -> LookUpRecordsQuery:
+        """Convert to the application query."""
+        return LookUpRecordsQuery(
+            text=self.text,
+            kinds=None
+            if self.kinds is None
+            else tuple(KindToAsk(provider=k.provider, kind=k.kind) for k in self.kinds),
+        )
+
+
+class LookupRecordResponse(CandidateResponse):
+    """A record a source offered, and the items already matched to it."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{**CANDIDATE_EXAMPLE, "item_ids": []}]}
+    )
+
+    item_ids: list[uuid.UUID] = Field(
+        description="Items the person already has matched to this record."
+    )
+
+
+class LookupGroupResponse(BaseModel):
+    """What one source offered for one kind of record."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [LOOKUP_GROUP_EXAMPLE]})
+
+    provider: str = Field(description="Key of the source.")
+    provider_label: str = Field(description="What the source is called.")
+    kind: str = Field(description="Key of the kind of record.")
+    kind_label: str = Field(description="What to call that kind of record.")
+    type_ids: list[uuid.UUID] = Field(
+        description="The person's item types set up for this source and kind."
+    )
+    records: list[LookupRecordResponse] = Field(
+        description="The best matches, best first; empty when there are none."
+    )
+    failure: str | None = Field(
+        default=None,
+        description="Why the source gave nothing, when it could not be asked.",
+    )
+
+    @classmethod
+    def from_domain(cls, group: LookupGroup) -> LookupGroupResponse:
+        """Build from a group of results."""
+        return cls(
+            provider=group.provider,
+            provider_label=group.provider_label,
+            kind=group.kind,
+            kind_label=group.kind_label,
+            type_ids=list(group.type_ids),
+            records=[
+                LookupRecordResponse(
+                    **CandidateResponse.from_domain(
+                        record.candidate, group.provider
+                    ).model_dump(),
+                    item_ids=list(record.item_ids),
+                )
+                for record in group.records
+            ],
+            failure=group.failure,
         )
 
 

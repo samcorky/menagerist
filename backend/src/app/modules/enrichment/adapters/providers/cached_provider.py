@@ -43,7 +43,7 @@ logger = structlog.get_logger()
 
 # Bumped when a source's fields are mapped differently or a stored result changes
 # shape, so older entries are never read.
-CACHE_VERSION: Final = 3
+CACHE_VERSION: Final = 4
 # The longest a lookup waits for the next second before it asks the caller to retry.
 MAX_WAIT_SECONDS: Final = 1.5
 _ONE_SECOND: Final = timedelta(seconds=1)
@@ -96,6 +96,7 @@ class CachedProvider:
                     "title": c.title,
                     "details": list(c.details),
                     "image": c.image,
+                    "url": c.url,
                 }
                 for c in candidates
             ],
@@ -191,18 +192,26 @@ def _candidates(value: JsonValue) -> list[Candidate] | None:
             entry.get("details"),
             entry.get("image"),
         )
+        url = entry.get("url")
         if (
             not isinstance(external_id, str)
             or not isinstance(title, str)
             or not isinstance(details, list)
             or not (image is None or isinstance(image, str))
+            or not (url is None or isinstance(url, str))
         ):
             return None
         lines = tuple(line for line in details if isinstance(line, str))
         if len(lines) != len(details):
             return None
         found.append(
-            Candidate(external_id=external_id, title=title, details=lines, image=image)
+            Candidate(
+                external_id=external_id,
+                title=title,
+                details=lines,
+                image=image,
+                url=url,
+            )
         )
     return found
 

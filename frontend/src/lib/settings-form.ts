@@ -4,7 +4,20 @@ import type { JsonSchemaProperty } from '$lib/json-schema';
 /** A value a setting can hold: one scalar, or a list of strings. */
 export type SettingValue = boolean | number | string | string[];
 
-export type SettingGroup = { group: string; label: string; items: SettingResponse[] };
+/** The settings of one group, which a section may share with others. */
+export type SettingPart = { group: string; label: string; items: SettingResponse[] };
+
+/**
+ * What one section of a settings page shows: a group on its own, or several groups the server
+ * gathers under one heading (`section_title`). `group` is the section's key, a group's key or the
+ * heading's slug.
+ */
+export type SettingGroup = {
+	group: string;
+	label: string;
+	items: SettingResponse[];
+	parts: SettingPart[];
+};
 
 /** The prefix of each setting's element id, which a link's `#` fragment points at. */
 const SETTING_ID_PREFIX = 'setting-';
@@ -25,19 +38,41 @@ export function settingKeyFromHash(hash: string): string | null {
 	}
 }
 
-/** Settings grouped for display, in the order each group first appears. */
+/** A heading as a key for the address: "Enrichment sources" is `enrichment-sources`. */
+const slug = (text: string) =>
+	text
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '');
+
+/**
+ * Settings grouped for display, in the order each section first appears. Groups the server puts
+ * in one section (`section_title`) share an entry, each kept as a part of it.
+ */
 export function groupSettings(items: SettingResponse[]): SettingGroup[] {
-	const groups = new Map<string, SettingGroup>();
+	const sections = new Map<string, SettingGroup>();
 	for (const item of items) {
-		let entry = groups.get(item.group);
+		const key = item.section_title ? slug(item.section_title) : item.group;
+		let entry = sections.get(key);
 		if (!entry) {
-			// The server names each group (`group_title`), so every page and search agree.
-			entry = { group: item.group, label: item.group_title || item.group, items: [] };
-			groups.set(item.group, entry);
+			// The server names each group (`group_title`) and section, so every page and search agree.
+			entry = {
+				group: key,
+				label: item.section_title || item.group_title || item.group,
+				items: [],
+				parts: []
+			};
+			sections.set(key, entry);
 		}
+		let part = entry.parts.find((p) => p.group === item.group);
+		if (!part) {
+			part = { group: item.group, label: item.group_title || item.group, items: [] };
+			entry.parts.push(part);
+		}
+		part.items.push(item);
 		entry.items.push(item);
 	}
-	return [...groups.values()];
+	return [...sections.values()];
 }
 
 /**
@@ -178,8 +213,9 @@ export function groupOfSetting(items: SettingResponse[], key: string | null): st
 }
 
 /**
- * The group to show: the one asked for, else the one holding the setting a link points at, else the
- * first. An unknown name falls back rather than showing nothing; an empty list gives ''.
+ * The section to show: the one asked for, else the one holding the setting a link points at, else
+ * the first. Either may name a section or one group of it. An unknown name falls back rather than
+ * showing nothing; an empty list gives ''.
  */
 export function pickSection(
 	groups: SettingGroup[],
@@ -187,7 +223,10 @@ export function pickSection(
 	settingGroup: string | null = null
 ): string {
 	for (const candidate of [requested, settingGroup]) {
-		if (candidate !== null && groups.some((g) => g.group === candidate)) return candidate;
+		const found = groups.find(
+			(g) => g.group === candidate || g.parts.some((part) => part.group === candidate)
+		);
+		if (candidate !== null && found) return found.group;
 	}
 	return groups[0]?.group ?? '';
 }

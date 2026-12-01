@@ -4,6 +4,7 @@ import {
 	actionsFor,
 	enrichLabel,
 	linkedTo,
+	searchLabel,
 	searchStart,
 	withLink,
 	withoutLink,
@@ -84,5 +85,16 @@ describe('actionsFor', () => {
 describe('enrichLabel', () => {
 	it('names the action by the source, which is also its accessible name', () => {
 		expect(enrichLabel(source())).toBe('Enrich from Film database');
+	});
+});
+
+describe('searchLabel', () => {
+	it('lowers the first letter of a kind of record, as a sentence does', () => {
+		expect(searchLabel('Films')).toBe('Search films');
+		expect(searchLabel('Film collections')).toBe('Search film collections');
+	});
+
+	it('keeps a name that starts with an acronym as it is', () => {
+		expect(searchLabel('TV series')).toBe('Search TV series');
 	});
 });

@@ -50,6 +50,7 @@ def build_catalogue(
                 key=spec.key,
                 group=spec.group,
                 group_title=spec.group_title,
+                section_title=spec.section_title or "",
                 title=spec.title,
                 description=spec.description,
                 scope=scope,

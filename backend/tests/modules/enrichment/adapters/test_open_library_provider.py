@@ -783,3 +783,19 @@ async def test_an_author_with_no_other_database_numbers_gives_none() -> None:
     fields = (await provider(http).fetch("author", "OL4A")).fields
 
     assert (fields["imdb_id"], fields["wikidata_id"]) == (None, None)
+
+
+async def test_a_book_and_an_author_each_name_their_own_page_at_open_library() -> None:
+    """A result can be opened at Open Library before it is chosen."""
+    books = InMemoryOutboundHttp()
+    books.reply(SEARCH_URL, served(SEARCH_URL, fixture("search_fox.json")))
+    authors = InMemoryOutboundHttp()
+    authors.reply(
+        AUTHOR_SEARCH_URL, served(AUTHOR_SEARCH_URL, fixture("author_search.json"))
+    )
+
+    book = (await provider(books).search("book", "fox"))[0]
+    author = (await provider(authors).search("author", "dahl"))[0]
+
+    assert book.url == f"https://openlibrary.org/books/{book.external_id}"
+    assert author.url == f"https://openlibrary.org/authors/{DAHL}"
