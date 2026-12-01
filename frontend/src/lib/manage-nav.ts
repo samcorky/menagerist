@@ -124,7 +124,7 @@ const SYSTEM: ManageItem[] = [
 		label: 'Status',
 		icon: Activity,
 		hub: 'settings',
-		description: 'Health checks, database connectivity, and build info.'
+		description: 'Health checks, database connectivity and updates.'
 	},
 	{
 		href: '/settings/about',

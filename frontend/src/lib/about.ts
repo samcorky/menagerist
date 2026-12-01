@@ -1,4 +1,5 @@
-import type { EnrichmentProviderResponse } from '$lib/api/client';
+import type { EnrichmentProviderResponse, VersionDetailResponse } from '$lib/api/client';
+import { formatDateTime } from '$lib/format-date';
 
 // The credit each outside source asks to be shown while it is used. The server lists only the
 // sources an administrator has turned on, so a source that is off is never credited.
@@ -47,4 +48,21 @@ export function productName(packageName: string): string {
 		.filter(Boolean)
 		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
 		.join(' ');
+}
+
+export type BuildRow = { label: string; value: string };
+
+/** The facts worth quoting in a bug report about this build, in display order. */
+export function buildRows(info: VersionDetailResponse): BuildRow[] {
+	const rows: BuildRow[] = [];
+	if (info.branch != null) rows.push({ label: 'Branch', value: info.branch });
+	if (info.short_sha != null) {
+		const dirty = info.dirty === true ? ' (dirty)' : '';
+		rows.push({ label: 'Commit', value: `${info.short_sha}${dirty}` });
+	}
+	if (info.build_timestamp != null) {
+		rows.push({ label: 'Built', value: formatDateTime(info.build_timestamp).local });
+	}
+	rows.push({ label: 'Migration', value: info.migration_head.join(', ') || 'none' });
+	return rows;
 }

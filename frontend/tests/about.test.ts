@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EnrichmentProviderResponse } from '$lib/api/client';
-import { creditsFor, productName } from '$lib/about';
+import type { VersionDetailResponse } from '$lib/api/client';
+import { buildRows, creditsFor, productName } from '$lib/about';
 
 const provider = (over: Partial<EnrichmentProviderResponse>): EnrichmentProviderResponse => ({
 	key: 'films',
@@ -69,5 +70,32 @@ describe('productName', () => {
 
 	it('is empty for an empty name', () => {
 		expect(productName('')).toBe('');
+	});
+});
+
+describe('buildRows', () => {
+	const info = (over: Partial<VersionDetailResponse>): VersionDetailResponse => ({
+		name: 'menagerist',
+		current_version: '1.2.3',
+		migration_head: ['abc123'],
+		...over
+	});
+
+	it('lists what a bug report needs, in order, and leaves out what is unknown', () => {
+		const rows = buildRows(info({ branch: 'main', short_sha: 'c75e612', dirty: false }));
+		expect(rows.map((r) => r.label)).toEqual(['Branch', 'Commit', 'Migration']);
+		expect(rows[1].value).toBe('c75e612');
+	});
+
+	it('says when a build has uncommitted changes', () => {
+		const rows = buildRows(info({ short_sha: 'c75e612', dirty: true }));
+		expect(rows.find((r) => r.label === 'Commit')?.value).toBe('c75e612 (dirty)');
+	});
+
+	it('always gives the migration, and says none when there is none', () => {
+		expect(buildRows(info({ migration_head: [] }))).toEqual([
+			{ label: 'Migration', value: 'none' }
+		]);
+		expect(buildRows(info({ migration_head: ['a', 'b'] }))[0].value).toBe('a, b');
 	});
 });
