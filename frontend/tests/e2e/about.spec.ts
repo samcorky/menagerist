@@ -14,7 +14,7 @@ test('About shows the version and no credits while no source asks for one', asyn
 	await page.goto('/settings/about');
 
 	await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
-	await expect(page.getByTestId('about-app')).toContainText(/menagerist v\d/i);
+	await expect(page.getByTestId('about-app')).toContainText(/^This install\s*Menagerist v\d/);
 	await expect(page.getByTestId('about-credits')).toHaveCount(0);
 });
 

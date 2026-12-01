@@ -16,3 +16,12 @@ export function creditsFor(providers: EnrichmentProviderResponse[]): Credit[] {
 			: []
 	);
 }
+
+/** The product's name as people read it: the package name (`menagerist`) with capitals. */
+export function productName(packageName: string): string {
+	return packageName
+		.split(/[-_\s]+/)
+		.filter(Boolean)
+		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+		.join(' ');
+}

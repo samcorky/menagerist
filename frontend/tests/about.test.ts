@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EnrichmentProviderResponse } from '$lib/api/client';
-import { creditsFor } from '$lib/about';
+import { creditsFor, productName } from '$lib/about';
 
 const provider = (over: Partial<EnrichmentProviderResponse>): EnrichmentProviderResponse => ({
 	key: 'films',
@@ -41,5 +41,20 @@ describe('creditsFor', () => {
 
 	it('has nothing to show when no source is on', () => {
 		expect(creditsFor([])).toEqual([]);
+	});
+});
+
+describe('productName', () => {
+	it('gives the package name capitals', () => {
+		expect(productName('menagerist')).toBe('Menagerist');
+	});
+
+	it('reads a name made of several words, and leaves capitals already there', () => {
+		expect(productName('my-collection_manager')).toBe('My Collection Manager');
+		expect(productName('MenaGerist')).toBe('MenaGerist');
+	});
+
+	it('is empty for an empty name', () => {
+		expect(productName('')).toBe('');
 	});
 });

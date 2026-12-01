@@ -10,7 +10,7 @@
 	import BackButton from '$lib/components/back-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
-	import { creditsFor } from '$lib/about';
+	import { creditsFor, productName } from '$lib/about';
 
 	// What this install is and where its source lives, and the credit each outside source asks
 	// for while it is turned on. A source that is off is not used, so it is not credited.
@@ -51,7 +51,7 @@
 	{:else if about}
 		<section aria-labelledby="about-app" class="space-y-2" data-testid="about-app">
 			<h2 id="about-app" class="font-heading text-lg font-semibold">This install</h2>
-			<p class="text-sm">{about.name} v{about.current_version}</p>
+			<p class="text-sm">{productName(about.name)} v{about.current_version}</p>
 			{#if about.repository_url}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- external link, not an app route -->
 				<a
