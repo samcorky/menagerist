@@ -44016,7 +44016,13 @@
           "kind"
         ],
         "title": "LookUpKind",
-        "description": "A kind of record at a source."
+        "description": "A kind of record at a source.",
+        "examples": [
+          {
+            "kind": "movie",
+            "provider": "tmdb"
+          }
+        ]
       },
       "LookUpRequest": {
         "properties": {

@@ -360,7 +360,10 @@ LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
 class LookUpKind(RequestModel):
     """A kind of record at a source."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"provider": "tmdb", "kind": "movie"}]},
+    )
 
     provider: str = Field(description="Key of the source.")
     kind: str = Field(description="Key of the kind of record.")
