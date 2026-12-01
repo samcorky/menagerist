@@ -13,7 +13,8 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import { candidateLine, searchStart } from '$lib/item-sources';
+	import CandidateRow from '$lib/components/candidate-row.svelte';
+	import { searchStart } from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
 	// the item's name; picking a result links it. Nothing on the item changes.
@@ -134,20 +135,20 @@
 					Nothing found. Try a different spelling or fewer words.
 				</p>
 			{:else if results !== null}
-				<ul class="divide-y rounded-xl border">
+				<ul class="divide-y overflow-hidden rounded-xl border">
 					{#each results as candidate (candidate.external_id)}
 						<li>
-							<button
-								type="button"
-								class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-accent focus-visible:bg-accent disabled:opacity-60 sm:py-2"
+							<CandidateRow
+								{candidate}
+								source={source.provider_label}
+								action={linking === candidate.external_id
+									? 'Linking…'
+									: mode === 'choose'
+										? 'Choose'
+										: 'Link'}
 								disabled={linking !== null}
-								onclick={() => void choose(candidate)}
-							>
-								<span class="min-w-0 truncate">{candidateLine(candidate)}</span>
-								<span class="shrink-0 text-xs text-muted-foreground">
-									{linking === candidate.external_id ? 'Linking…' : 'Choose'}
-								</span>
-							</button>
+								onchoose={(chosen) => void choose(chosen)}
+							/>
 						</li>
 					{/each}
 				</ul>

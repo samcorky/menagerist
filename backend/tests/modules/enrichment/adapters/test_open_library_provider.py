@@ -98,8 +98,8 @@ async def test_an_isbn_with_hyphens_searches_by_isbn_in_one_request() -> None:
     assert http.requests[0].url == SEARCH_URL
     assert http.requests[0].params["q"] == "isbn:9780140328721"
     assert "editions" in str(http.requests[0].params["fields"])
-    assert [(c.external_id, c.title, c.subtitle) for c in found] == [
-        (FOX, "Fantastic Mr. Fox", "Roald Dahl (1988)")
+    assert [(c.external_id, c.title, c.details) for c in found] == [
+        (FOX, "Fantastic Mr. Fox", ("Roald Dahl · 1988",))
     ]
 
 
@@ -133,10 +133,53 @@ async def test_a_title_search_lists_candidates_with_the_best_edition() -> None:
     found = await provider(http).search("book", "fantastic mr fox", limit=2)
 
     assert http.requests[0].params["q"] == "fantastic mr fox"
-    assert [(c.external_id, c.subtitle) for c in found] == [
-        ("OL28339143M", "Roald Dahl (2009)"),
-        ("OL26961586M", "Wes Anderson (2016)"),
+    assert [(c.external_id, c.details) for c in found] == [
+        ("OL28339143M", ("Roald Dahl · 2009",)),
+        ("OL26961586M", ("Wes Anderson · 2016",)),
     ]
+
+
+async def test_a_candidate_lists_its_author_publisher_and_isbn_as_separate_lines() -> (
+    None
+):
+    """The row can show each on its own line, and leaves out what is not known."""
+    http = InMemoryOutboundHttp()
+    body = {
+        "docs": [
+            {
+                "key": "/works/OL893414W",
+                "title": "Dune",
+                "author_name": ["Frank Herbert"],
+                "first_publish_year": 1965,
+                "editions": {
+                    "docs": [
+                        {
+                            "key": "/books/OL7500941M",
+                            "title": "Dune",
+                            "publish_year": [1978],
+                            "publisher": ["Berkley", "Ace"],
+                            "isbn": ["9780425038918", "0425038912"],
+                        }
+                    ]
+                },
+            },
+            {
+                "key": "/works/OL2W",
+                "title": "Bare",
+                "editions": {"docs": [{"key": "/books/OL2M"}]},
+            },
+        ]
+    }
+    http.reply(SEARCH_URL, served(SEARCH_URL, body))
+
+    found = await provider(http).search("book", "dune")
+
+    assert [c.details for c in found] == [
+        ("Frank Herbert · 1978", "Berkley", "ISBN 9780425038918"),
+        (),
+    ]
+    assert "editions.publisher" in str(http.requests[0].params["fields"])
+    assert "editions.isbn" in str(http.requests[0].params["fields"])
 
 
 async def test_a_work_with_no_edition_is_left_out() -> None:

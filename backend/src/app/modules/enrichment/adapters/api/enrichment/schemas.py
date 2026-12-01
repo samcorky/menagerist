@@ -248,7 +248,7 @@ class ItemSourceResponse(BaseModel):
 CANDIDATE_EXAMPLE: dict[str, Any] = {
     "external_id": "603",
     "title": "The Matrix",
-    "subtitle": "1999",
+    "details": ["1999", "Warner Bros."],
 }
 
 
@@ -279,8 +279,8 @@ class CandidateResponse(BaseModel):
 
     external_id: str = Field(description="The source's own id for the record.")
     title: str = Field(description="What the record is called.")
-    subtitle: str | None = Field(
-        description="A detail that tells similar records apart, such as a year."
+    details: list[str] = Field(
+        description="Short lines that tell similar records apart, most telling first.",
     )
 
     @classmethod
@@ -289,7 +289,7 @@ class CandidateResponse(BaseModel):
         return cls(
             external_id=candidate.external_id,
             title=candidate.title,
-            subtitle=candidate.subtitle,
+            details=list(candidate.details),
         )
 
 

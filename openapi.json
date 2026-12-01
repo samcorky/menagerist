@@ -23504,7 +23504,10 @@
                   {
                     "external_id": "603",
                     "title": "The Matrix",
-                    "subtitle": "1999"
+                    "details": [
+                      "1999",
+                      "Warner Bros."
+                    ]
                   }
                 ]
               }
@@ -39353,31 +39356,30 @@
             "title": "Title",
             "description": "What the record is called."
           },
-          "subtitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subtitle",
-            "description": "A detail that tells similar records apart, such as a year."
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Details",
+            "description": "Short lines that tell similar records apart, most telling first."
           }
         },
         "type": "object",
         "required": [
           "external_id",
           "title",
-          "subtitle"
+          "details"
         ],
         "title": "CandidateResponse",
         "description": "One record a source offers as a match.",
         "examples": [
           {
+            "details": [
+              "1999",
+              "Warner Bros."
+            ],
             "external_id": "603",
-            "subtitle": "1999",
             "title": "The Matrix"
           }
         ]

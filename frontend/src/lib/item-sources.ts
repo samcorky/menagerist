@@ -1,8 +1,4 @@
-import type {
-	CandidateResponse,
-	ItemSourceLinkResponse,
-	ItemSourceResponse
-} from '$lib/api/client';
+import type { ItemSourceLinkResponse, ItemSourceResponse } from '$lib/api/client';
 
 // What the item page shows for the outside sources its type is enriched from: for each, whether
 // the item is matched to a record there, and the words for the buttons.
@@ -39,11 +35,6 @@ export function withoutLink(sources: ItemSourceResponse[], provider: string): It
 /** The text a search starts from: the item's name, so a first look needs no typing. */
 export function searchStart(name: string): string {
 	return name.trim();
-}
-
-/** One match as a single line: its title, and the detail that tells similar records apart. */
-export function candidateLine(candidate: CandidateResponse): string {
-	return candidate.subtitle ? `${candidate.title} (${candidate.subtitle})` : candidate.title;
 }
 
 /** The buttons a source shows for an item, in order: what it can do now. */
