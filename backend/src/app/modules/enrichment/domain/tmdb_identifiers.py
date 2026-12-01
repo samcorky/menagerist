@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 _ID: Final = r"[1-9][0-9]{0,8}"
-_KINDS: Final = "movie|tv|person"
+_KINDS: Final = "movie|tv|person|collection"
 # `https://www.themoviedb.org/movie/603-the-matrix` and its sub-pages, with or without
 # a language prefix (`/en-GB/`) or a scheme; the slug after the number is decoration.
 _HOST: Final = r"(?:https?://)?(?:www\.)?themoviedb\.org/"

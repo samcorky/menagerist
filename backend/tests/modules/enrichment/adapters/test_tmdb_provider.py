@@ -76,7 +76,8 @@ def test_it_describes_itself_as_a_source_that_needs_a_key_and_a_credit() -> None
     info = provider(InMemoryOutboundHttp()).info
 
     assert (info.key, info.label, info.needs_api_key) == ("tmdb", "TMDB", True)
-    assert [kind.key for kind in info.kinds] == ["movie", "tv", "person"]
+    assert [kind.key for kind in info.kinds] == ["movie", "tv", "person", "collection"]
+    assert info.kind("collection").label == "Film collections"  # type: ignore[union-attr]
     assert info.attribution is not None
     assert "not endorsed, certified, or otherwise approved by TMDB" in info.attribution
     assert info.website == "https://www.themoviedb.org"
@@ -519,3 +520,71 @@ async def test_a_person_gets_their_numbers_from_external_ids() -> None:
     fields = (await provider(http).fetch("person", "9")).fields
 
     assert (fields["imdb_id"], fields["wikidata_id"]) == ("nm1", "Q1")
+
+
+async def test_it_searches_film_collections_and_words_each_by_its_overview() -> None:
+    """A collection has no year of its own, so its row is its overview."""
+    http = world(search__collection=fixture("search_collection"))
+
+    found = await provider(http).search("collection", "james bond")
+
+    assert found[0].title == "James Bond Collection"
+    assert found[0].external_id == "645"
+    assert found[0].details[0].startswith("The James Bond Collection")
+    assert found[0].image is not None
+    assert paths(http) == ["/search/collection"]
+
+
+async def test_it_looks_a_collection_up_by_its_pasted_address() -> None:
+    """The address of a collection page finds that collection alone."""
+    http = world(collection__645=fixture("collection"))
+
+    found = await provider(http).search(
+        "collection",
+        "https://www.themoviedb.org/collection/645-james-bond-collection?language=en-GB",
+    )
+
+    assert paths(http) == ["/collection/645"]
+    assert [c.title for c in found] == ["James Bond Collection"]
+
+
+async def test_a_film_address_is_not_taken_for_a_collection() -> None:
+    """Films and collections are numbered separately, so the kinds are not mixed."""
+    http = InMemoryOutboundHttp()
+
+    found = await provider(http).search(
+        "collection", "https://www.themoviedb.org/movie/603-the-matrix"
+    )
+
+    assert found == []
+    assert http.requests == []
+
+
+async def test_it_fetches_a_collection_with_its_films_in_the_order_they_came_out() -> (
+    None
+):
+    """The fields list the films by release date, with the years the series spans."""
+    http = world(collection__645=fixture("collection"))
+
+    record = await provider(http).fetch("collection", "645")
+
+    fields = record.fields
+    assert (record.external_id, record.kind) == ("645", "collection")
+    assert fields["name"] == "James Bond Collection"
+    assert fields["parts"][0] == "Dr. No"
+    assert fields["part_count"] == len(fixture("collection")["parts"])
+    assert fields["first_release_year"] == 1962
+    assert fields["last_release_year"] >= 2021
+    assert fields["url"] == "https://www.themoviedb.org/collection/645"
+    assert "append_to_response" not in http.requests[0].params
+
+
+async def test_a_collection_with_no_films_has_empty_fields_not_an_error() -> None:
+    """A bare collection gives an empty list and no years."""
+    http = world(collection__7={"id": 7, "name": "Empty"})
+
+    fields = (await provider(http).fetch("collection", "7")).fields
+
+    assert fields["parts"] == []
+    assert (fields["part_count"], fields["first_release_year"]) == (0, None)
+    assert fields["last_release_year"] is None
