@@ -23,7 +23,7 @@ class TypeSourceRepository(Protocol):
     async def list_for_type(
         self, type_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[TypeSource]:
-        """Return a type's sources, ordered by provider."""
+        """Return a type's sources in the order the type lists them."""
         ...
 
     async def list_for_types(

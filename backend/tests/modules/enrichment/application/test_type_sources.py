@@ -144,6 +144,26 @@ async def test_chosen_sources_are_saved_and_read_back_with_their_names(
     assert view.enabled is True
 
 
+async def test_sources_keep_the_order_they_were_chosen_in(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The first chosen is first when read back and when an item is offered them."""
+    world = _World(films, books, enabled=["films", "books"])
+    book = SourceChoice(provider="books", kind="book")
+    await world.choose(FILM.id, book, _movie())
+
+    views = await world.get.handle(GetTypeSourcesQuery(type_id=FILM.id), ALICE)
+    offered = await world.list.handle(ListItemSourcesQuery(item_id=ITEM), ALICE)
+
+    assert [v.provider for v in views] == ["books", "films"]
+    assert [o.provider for o in offered] == ["books", "films"]
+
+    await world.choose(FILM.id, _movie(), book)
+
+    views = await world.get.handle(GetTypeSourcesQuery(type_id=FILM.id), ALICE)
+    assert [v.provider for v in views] == ["films", "books"]
+
+
 async def test_a_source_that_is_off_is_kept_and_shown_as_off(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { X } from '@lucide/svelte';
+	import { ChevronDown, ChevronUp, X } from '@lucide/svelte';
 	import type { EnrichmentProviderResponse } from '$lib/api/client';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -8,6 +8,7 @@
 		addSource,
 		availableProviders,
 		kindChoices,
+		moveSource,
 		removeSource,
 		setKind,
 		showSection,
@@ -45,9 +46,13 @@
 		<Label for="{id}-add">Enrich from</Label>
 		{#if rows.length > 0}
 			<ul class="divide-y rounded-xl border">
-				{#each rows as row (row.provider)}
+				{#each rows as row, index (row.provider)}
 					<li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-						<span class="min-w-0 flex-1 truncate font-medium">{nameOf(row.provider)}</span>
+						<span class="min-w-32 flex-1 truncate font-medium">
+							{#if rows.length > 1}<span class="mr-1.5 text-muted-foreground tabular-nums">
+									{index + 1}.
+								</span>{/if}{nameOf(row.provider)}
+						</span>
 						{#if row.enabled}
 							<NativeSelect.Root
 								id="{id}-kind-{row.provider}"
@@ -62,6 +67,24 @@
 							</NativeSelect.Root>
 						{:else}
 							<span class="text-xs text-muted-foreground">Turned off. Ask your administrator.</span>
+						{/if}
+						{#if rows.length > 1}
+							<IconButton
+								labelOnTouch={false}
+								label="Move {nameOf(row.provider)} up"
+								disabled={index === 0}
+								onclick={() => (rows = moveSource(rows, row.provider, -1))}
+							>
+								<ChevronUp />
+							</IconButton>
+							<IconButton
+								labelOnTouch={false}
+								label="Move {nameOf(row.provider)} down"
+								disabled={index === rows.length - 1}
+								onclick={() => (rows = moveSource(rows, row.provider, 1))}
+							>
+								<ChevronDown />
+							</IconButton>
 						{/if}
 						<IconButton
 							labelOnTouch={false}
@@ -97,7 +120,7 @@
 				Uses {inheritsFrom}'s sources until you choose some here.
 			{:else}
 				Items of this type can be matched to a record from each source. A type can use more than
-				one.
+				one: the first is used first, and where two give the same field its value wins.
 			{/if}
 		</p>
 	</div>

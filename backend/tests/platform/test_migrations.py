@@ -186,3 +186,65 @@ def test_enrichment_rows_with_nothing_to_point_at_are_removed(
             ):
                 connection.execute(sqlalchemy.text(statement), {"ids": ids})
         alembic_runner.migrate_up_to("heads")
+
+
+_BEFORE_SOURCE_ORDER = "b9f4e6a2c8d1"
+
+
+def test_type_sources_keep_the_order_they_were_shown_in(
+    alembic_runner: MigrationContext, alembic_engine: sqlalchemy.Engine
+) -> None:
+    """Each type's sources are numbered by provider, from 0, a type at a time."""
+    first, second = uuid.uuid4(), uuid.uuid4()
+    source = sqlalchemy.text(
+        """
+        INSERT INTO enrichment_type_sources (id, owner_id, type_id, provider,
+                                             kind, mapping, created_at, updated_at)
+        VALUES (:id, :owner, :type, :provider, 'x', '{}', now(), now())
+        """
+    )
+    alembic_runner.migrate_down_to(_BEFORE_SOURCE_ORDER)
+    try:
+        with alembic_engine.begin() as connection:
+            for type_id, provider in (
+                (first, "tmdb"),
+                (first, "open_library"),
+                (second, "tmdb"),
+            ):
+                connection.execute(
+                    source,
+                    {
+                        "id": uuid.uuid4(),
+                        "owner": _ALICE,
+                        "type": type_id,
+                        "provider": provider,
+                    },
+                )
+
+        alembic_runner.migrate_up_one()
+
+        with alembic_engine.connect() as connection:
+            placed = connection.execute(
+                sqlalchemy.text(
+                    """
+                    SELECT type_id, provider, position FROM enrichment_type_sources
+                    WHERE type_id = ANY(:ids) ORDER BY type_id, position
+                    """
+                ),
+                {"ids": [first, second]},
+            ).all()
+        by_type = {
+            type_id: [(p, n) for t, p, n in placed if t == type_id]
+            for type_id in (first, second)
+        }
+        assert by_type[first] == [("open_library", 0), ("tmdb", 1)]
+        assert by_type[second] == [("tmdb", 0)]
+    finally:
+        with alembic_engine.begin() as connection:
+            connection.execute(
+                sqlalchemy.text(
+                    "DELETE FROM enrichment_type_sources WHERE type_id = ANY(:ids)"
+                ),
+                {"ids": [first, second]},
+            )
+        alembic_runner.migrate_up_to("heads")

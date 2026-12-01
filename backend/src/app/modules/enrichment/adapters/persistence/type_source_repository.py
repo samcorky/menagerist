@@ -26,6 +26,7 @@ def _to_domain(model: TypeSourceModel) -> TypeSource:
         provider=model.provider,
         kind=model.kind,
         mapping=dict(model.mapping),
+        position=model.position,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -39,6 +40,7 @@ def _to_model(source: TypeSource) -> TypeSourceModel:
         provider=source.provider,
         kind=source.kind,
         mapping=dict(source.mapping),
+        position=source.position,
         created_at=source.created_at,
         updated_at=source.updated_at,
     )
@@ -68,14 +70,14 @@ class SqlAlchemyTypeSourceRepository:
     async def list_for_type(
         self, type_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[TypeSource]:
-        """Return a type's sources, ordered by provider."""
+        """Return a type's sources in the order the type lists them."""
         statement = (
             select(TypeSourceModel)
             .where(
                 TypeSourceModel.type_id == type_id,
                 owned_by(TypeSourceModel, scope.user_id),
             )
-            .order_by(TypeSourceModel.provider)
+            .order_by(TypeSourceModel.position, TypeSourceModel.provider)
         )
         return [
             _to_domain(m) for m in (await self._session.execute(statement)).scalars()
@@ -91,7 +93,7 @@ class SqlAlchemyTypeSourceRepository:
                 TypeSourceModel.type_id.in_(type_ids),
                 owned_by(TypeSourceModel, scope.user_id),
             )
-            .order_by(TypeSourceModel.provider)
+            .order_by(TypeSourceModel.position, TypeSourceModel.provider)
         )
         found: dict[uuid.UUID, list[TypeSource]] = {}
         for model in (await self._session.execute(statement)).scalars():
