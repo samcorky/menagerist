@@ -1,0 +1,109 @@
+{
+  "id": 6384,
+  "name": "Keanu Reeves",
+  "biography": "Keanu Charles Reeves is a Canadian actor. Reeves is known for his roles in Bill & Ted's Excellent Adventure, Speed, Point Break, and The Matrix franchise as Neo.\n\nHe has collaborated with major directors such as Stephen Frears (in the 1988 period drama Dangerous Liaisons); Gus Van Sant (in the 1991 independent film My Own Private Idaho); and Bernardo Bertolucci (in the 1993 film Little Buddha). Referring to his 1991 film releases, The New York Times' critic, Janet Maslin, praised Reeves' versatility, saying that he \"displays considerable discipline and range. He moves easily between the buttoned-down demeanor that suits a police procedural story and the loose-jointed manner of his comic roles.\" A repeated theme in roles he has portrayed is that of saving the world, including the characters of Ted Logan, Buddha, Neo, Johnny Mnemonic, John Constantine and Klaatu.",
+  "birthday": "1964-09-02",
+  "deathday": null,
+  "place_of_birth": "Beirut, Lebanon",
+  "known_for_department": "Acting",
+  "imdb_id": "nm0000206",
+  "homepage": null,
+  "also_known_as": [
+    "Dogstar",
+    "Keanu Charles Reeves"
+  ],
+  "combined_credits": {
+    "cast": [
+      {
+        "name": "The Tonight Show Starring Jimmy Fallon",
+        "character": "Self - Musical Guest",
+        "vote_count": 406,
+        "media_type": "tv"
+      },
+      {
+        "name": "The Tonight Show Starring Jimmy Fallon",
+        "character": "Self",
+        "vote_count": 406,
+        "media_type": "tv"
+      },
+      {
+        "name": "The Late Show with Stephen Colbert",
+        "character": "Self - Guest",
+        "vote_count": 375,
+        "media_type": "tv"
+      },
+      {
+        "title": "The Matrix",
+        "character": "Neo",
+        "vote_count": 29385,
+        "media_type": "movie"
+      },
+      {
+        "title": "John Wick",
+        "character": "John Wick",
+        "vote_count": 21700,
+        "media_type": "movie"
+      },
+      {
+        "title": "John Wick: Chapter 2",
+        "character": "John Wick",
+        "vote_count": 14897,
+        "media_type": "movie"
+      },
+      {
+        "title": "The Matrix Reloaded",
+        "character": "Neo",
+        "vote_count": 12605,
+        "media_type": "movie"
+      },
+      {
+        "title": "John Wick: Chapter 3 - Parabellum",
+        "character": "John Wick",
+        "vote_count": 12331,
+        "media_type": "movie"
+      },
+      {
+        "title": "The Matrix Revolutions",
+        "character": "Neo",
+        "vote_count": 11380,
+        "media_type": "movie"
+      },
+      {
+        "title": "Toy Story 4",
+        "character": "Duke Caboom (voice)",
+        "vote_count": 11198,
+        "media_type": "movie"
+      },
+      {
+        "title": "Constantine",
+        "character": "John Constantine",
+        "vote_count": 8778,
+        "media_type": "movie"
+      },
+      {
+        "title": "John Wick: Chapter 4",
+        "character": "John Wick",
+        "vote_count": 8591,
+        "media_type": "movie"
+      },
+      {
+        "title": "The Devil's Advocate",
+        "character": "Kevin Lomax",
+        "vote_count": 7233,
+        "media_type": "movie"
+      },
+      {
+        "title": "Speed",
+        "character": "Jack Traven",
+        "vote_count": 7214,
+        "media_type": "movie"
+      },
+      {
+        "title": "The Matrix Resurrections",
+        "character": "Neo / Thomas Anderson",
+        "vote_count": 6911,
+        "media_type": "movie"
+      }
+    ]
+  }
+}

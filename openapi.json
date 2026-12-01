@@ -23568,7 +23568,9 @@
                       "external_id": "603",
                       "kind": "movie",
                       "fetched_at": "2026-11-30T12:00:00Z"
-                    }
+                    },
+                    "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                    "search_hint": "Or paste a TMDB link, or tmdb: and its number."
                   }
                 ]
               }
@@ -43127,6 +43129,30 @@
               }
             ],
             "description": "The record the item is already matched to, or null."
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution",
+            "description": "The credit the source asks to be shown beside its data, if any."
+          },
+          "search_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Hint",
+            "description": "What else its search understands, such as a link, if it says."
           }
         },
         "type": "object",
@@ -43135,12 +43161,15 @@
           "provider_label",
           "kind",
           "kind_label",
-          "link"
+          "link",
+          "attribution",
+          "search_hint"
         ],
         "title": "ItemSourceResponse",
         "description": "A source the Enrich button offers for an item.",
         "examples": [
           {
+            "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
             "kind": "movie",
             "kind_label": "Movies",
             "link": {
@@ -43149,7 +43178,8 @@
               "kind": "movie"
             },
             "provider": "tmdb",
-            "provider_label": "The Movie Database"
+            "provider_label": "The Movie Database",
+            "search_hint": "Or paste a TMDB link, or tmdb: and its number."
           }
         ]
       },

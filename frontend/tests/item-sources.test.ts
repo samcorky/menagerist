@@ -16,6 +16,8 @@ const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => (
 	kind: 'movie',
 	kind_label: 'Movies',
 	link: null,
+	attribution: null,
+	search_hint: null,
 	...over
 });
 

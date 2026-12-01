@@ -2319,3 +2319,15 @@ Applying a review gives back an `undo_id`. The values to put back are not sent t
 - **Soft deletion keeps them.** An item or type in Recently deleted keeps its links and sources, so restoring it keeps the match and the choices.
 - **Before the row, in their own transaction.** As for memberships and attachments: if the purge stops part-way the item or type is still in Recently deleted and is purged again.
 - **Existing orphans are removed once.** A migration deletes links whose item and sources whose type no longer exist.
+
+## TMDB is the second enrichment source (2026-12-01)
+
+Films, TV series and people (#366), with the owner's own key. It is off until `enrichment_tmdb.enabled` is turned on and does nothing without the token.
+
+- **The token is a deployment-only secret.** `MENAGERIST_ENRICHMENT_TMDB_READ_TOKEN` is TMDB's "API Read Access Token", sent as a bearer header and never logged, returned, stored or put in `.env.example`. A lookup without one fails with a plain message before any request, and a refused token (401) says so rather than "unreadable".
+- **Non-commercial, and said so.** TMDB's terms allow personal use only. The setting's description, the deployment guide and the credit line carry that, and it is the person's key and account, not the project's.
+- **Pictures are live only.** A result's poster or photo is read through the same server route as covers, at TMDB's published `w185` size, and kept no longer than the browser's day. No picture address is in a fetched record, so nothing can save one as an item's image. Values a person applies are their own data; the risk that this counts as caching beyond TMDB's six months is accepted for personal use, and is to be revisited if the project is ever offered as a service.
+- **A record can be found by its number.** A pasted themoviedb.org address, `movie/603` or `tmdb:603` looks that one record up and nothing else. A bare number is looked up and also searched as a title, since a film can be called "1984". TMDB numbers films, series and people separately, so another kind's address finds nothing. The rule lives in the domain (`tmdb_identifiers`), in the backend only: the search box needs no copy of it.
+- **A source words its own hint and credit.** `ProviderInfo.search_hint` and `attribution` reach the link search through the item's sources, so the browser holds no source names.
+- **TMDB's own field names.** Films, series and people each keep TMDB's names (`title` or `name`, `release_year`, `cast`, `directors`, `creators`, `known_for`), so a type maps them as it does Open Library's. A person's `known_for` ranks their roles by votes and leaves out appearances as themselves, which would otherwise be all talk shows.
+- **Not yet done.** The approved TMDB logo that its terms ask for beside the credit: it is TMDB's artwork to download from its brand page, so it is not in the repository yet.

@@ -13,6 +13,13 @@ from urllib.parse import urlsplit
 
 import structlog
 
+from app.modules.enrichment.adapters.providers._values import (
+    MAX_PICTURE_BYTES,
+    first_string,
+    picture_type,
+    strings,
+    whole_number,
+)
 from app.modules.enrichment.domain.book_identifiers import normalise_isbn, publish_year
 from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
@@ -71,8 +78,7 @@ _COVER_URL: Final = "https://covers.openlibrary.org/b/id/{id}-L.jpg"
 # the only thing put in the address, so a reference is digits or it is not asked for.
 _THUMBNAIL_URL: Final = "https://covers.openlibrary.org/b/id/{id}-M.jpg"
 _COVER_REF: Final = re.compile(r"[0-9]{1,12}")
-MAX_IMAGE_BYTES: Final = 1_048_576
-_IMAGE_TYPES: Final = frozenset({"image/jpeg", "image/png", "image/gif"})
+MAX_IMAGE_BYTES: Final = MAX_PICTURE_BYTES
 _UNREACHABLE: Final = "Open Library could not be reached just now. Try again later."
 _UNREADABLE: Final = "Open Library sent a reply Menagerist could not read."
 # Problems that mean "try again later"; the rest mean the reply was not usable.
@@ -84,6 +90,7 @@ _INFO: Final = ProviderInfo(
     label="Open Library",
     kinds=(RecordKind(key="book", label="Books"),),
     needs_api_key=False,
+    search_hint="Or search by ISBN.",
 )
 
 
@@ -211,8 +218,8 @@ class OpenLibraryProvider:
             raise _unavailable(exc) from exc
         if response.status == HTTPStatus.NOT_FOUND:
             raise NotFoundError("Open Library has no such cover.")
-        kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
-        if kind not in _IMAGE_TYPES:
+        kind = picture_type(response)
+        if kind is None:
             raise _unreadable("cover is not a picture")
         return ProviderImage(content_type=kind, data=response.body)
 
@@ -257,22 +264,6 @@ def _type_key(body: dict[str, object]) -> str | None:
     return key if isinstance(key, str) else None
 
 
-def _strings(value: object) -> list[str]:
-    """The non-empty strings in a list; anything else is an empty list."""
-    if not isinstance(value, list):
-        return []
-    return [item for item in value if isinstance(item, str) and item]
-
-
-def _first_string(value: object) -> str | None:
-    found = _strings(value)
-    return found[0] if found else None
-
-
-def _int(value: object) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
 def _candidate(doc: object) -> Candidate | None:
     """A work's best edition as a candidate, or None when it lists no edition."""
     if not isinstance(doc, dict):
@@ -286,16 +277,16 @@ def _candidate(doc: object) -> Candidate | None:
     if found is None:
         return None
     years = edition.get("publish_year")
-    year = _int(years[0]) if isinstance(years, list) and years else None
-    year = year or _int(doc.get("first_publish_year"))
-    authors = ", ".join(_strings(doc.get("author_name"))[:2])
+    year = whole_number(years[0]) if isinstance(years, list) and years else None
+    year = year or whole_number(doc.get("first_publish_year"))
+    authors = ", ".join(strings(doc.get("author_name"))[:2])
     who = " · ".join(part for part in (authors, str(year) if year else "") if part)
-    publisher = _first_string(edition.get("publisher"))
+    publisher = first_string(edition.get("publisher"))
     isbn = _display_isbn(edition.get("isbn"))
     title = edition.get("title") or doc.get("title")
     if not isinstance(title, str) or not title:
         return None
-    cover = _int(edition.get("cover_i"))
+    cover = whole_number(edition.get("cover_i"))
     return Candidate(
         external_id=found.group(0),
         title=title,
@@ -306,7 +297,7 @@ def _candidate(doc: object) -> Candidate | None:
 
 def _display_isbn(value: object) -> str | None:
     """The edition's ISBN as a line, preferring the 13 digit form it lists first."""
-    isbn = _first_string(value)
+    isbn = first_string(value)
     return f"ISBN {isbn}" if isbn else None
 
 
@@ -315,7 +306,7 @@ def _cover_url(covers: object) -> str | None:
     if not isinstance(covers, list):
         return None
     for cover in covers:
-        identifier = _int(cover)
+        identifier = whole_number(cover)
         if identifier is not None and identifier > 0:
             return _COVER_URL.format(id=identifier)
     return None
@@ -330,14 +321,14 @@ def _fields(
     return {
         "title": edition.get("title") if isinstance(edition.get("title"), str) else "",
         "subtitle": subtitle if isinstance(subtitle, str) and subtitle else None,
-        "authors": _strings(work.get("author_name")),
-        "publishers": _strings(edition.get("publishers")),
+        "authors": strings(work.get("author_name")),
+        "publishers": strings(edition.get("publishers")),
         "publish_date": date if isinstance(date, str) and date else None,
         "publish_year": publish_year(date if isinstance(date, str) else None),
-        "page_count": _int(edition.get("number_of_pages")),
-        "subjects": _strings(work.get("subject"))[:_MAX_SUBJECTS],
-        "isbn_13": _first_string(edition.get("isbn_13")),
-        "isbn_10": _first_string(edition.get("isbn_10")),
+        "page_count": whole_number(edition.get("number_of_pages")),
+        "subjects": strings(work.get("subject"))[:_MAX_SUBJECTS],
+        "isbn_13": first_string(edition.get("isbn_13")),
+        "isbn_10": first_string(edition.get("isbn_10")),
         "cover_url": _cover_url(edition.get("covers")),
         "url": f"{BASE_URL}/books/{olid}",
     }

@@ -26,6 +26,7 @@ from app.modules.enrichment.adapters.providers.cached_provider import CachedProv
 from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
+from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
 from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
 from app.modules.enrichment.application.get_type_sources import GetTypeSources
@@ -45,6 +46,7 @@ from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
 )
+from app.platform.config import get_tmdb_settings
 from app.platform.database import get_session_factory
 from app.platform.outbound_http import outbound_http
 from app.platform.short_lived_store import get_short_lived_store
@@ -58,13 +60,23 @@ def get_provider_registry() -> ProviderRegistry:
 
     Each takes the shared outbound client and stays off until an administrator turns it
     on. Each is wrapped in the cache and the throttle, so no source is asked faster
-    than its setting or asked the same thing twice. TMDB and MusicBrainz are added
-    here by their own issues.
+    than its setting or asked the same thing twice. TMDB needs the owner's access token
+    from the deployment settings and says so when a lookup is asked for without one.
+    MusicBrainz is added here by its own issue.
     """
     store = get_short_lived_store()
     settings = get_provider_settings()
+    http = outbound_http()
+    token = get_tmdb_settings().read_token
     return ProviderRegistry(
-        [CachedProvider(OpenLibraryProvider(outbound_http()), store, settings)]
+        [
+            CachedProvider(OpenLibraryProvider(http), store, settings),
+            CachedProvider(
+                TmdbProvider(http, token.get_secret_value() if token else None),
+                store,
+                settings,
+            ),
+        ]
     )
 
 
