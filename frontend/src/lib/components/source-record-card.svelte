@@ -35,7 +35,7 @@
 
 <div
 	data-slot="source-record-card"
-	class="relative flex items-center gap-3 px-3 py-3 focus-within:bg-accent hover:bg-accent"
+	class="relative flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 focus-within:bg-accent hover:bg-accent"
 >
 	{#if withPictures}
 		<span class="h-[4.5rem] w-12 shrink-0 overflow-hidden rounded bg-muted">
@@ -50,7 +50,7 @@
 			{/if}
 		</span>
 	{/if}
-	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+	<span class="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
 		<span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
 			<span class="text-sm font-medium break-words">{candidate.title}</span>
 			{#if candidate.url}
