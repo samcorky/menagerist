@@ -30,6 +30,7 @@ level with the host and address but never the query string or credentials.
 import asyncio
 import ipaddress
 import socket
+import uuid
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin
 
@@ -202,6 +203,13 @@ class HttpxOutboundHttp:
         )
         self._resolver = resolver
         self._transport = transport
+        logger.debug(
+            "outbound_client_initialised",
+            user_agent=self._user_agent,
+            version=version,
+            contact=settings.contact,
+            user_agent_note=settings.user_agent_note,
+        )
         self._proxy_transport = proxy_transport
 
     @property
@@ -231,7 +239,12 @@ class HttpxOutboundHttp:
             target = httpx2.URL(url, params=params)
         except (httpx2.InvalidURL, ValueError) as exc:
             raise OutboundHttpError(OutboundFailure.INVALID_URL) from exc
-        return await self._follow(target, sent, limit, admin_configured)
+        # One id for every hop, retry and refusal of this call; any inbound
+        # request_id stays beside it.
+        with structlog.contextvars.bound_contextvars(
+            outbound_request_id=str(uuid.uuid7())
+        ):
+            return await self._follow(target, sent, limit, admin_configured)
 
     async def _follow(
         self,
@@ -318,6 +331,7 @@ class HttpxOutboundHttp:
             candidates = [None]
         logger.debug(
             "outbound_hop_started",
+            user_agent=self._user_agent,
             scheme=target.scheme,
             host=target.host,
             via_proxy=proxy is not None,

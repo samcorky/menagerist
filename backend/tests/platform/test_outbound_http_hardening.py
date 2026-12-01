@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx2
 import pytest
+from structlog.contextvars import bound_contextvars, get_contextvars, merge_contextvars
 from structlog.testing import capture_logs
 
 from app.platform.config.outbound_http import OutboundHttpSettings
@@ -277,3 +278,79 @@ async def test_each_hop_and_redirect_is_logged_at_debug_without_path_or_query() 
     assert logs[2]["to_host"] == "other.example"
     assert "secret" not in str(logs)
     assert "/start" not in str(logs)
+
+
+def _redirecting(request: httpx2.Request) -> httpx2.Response:
+    """Redirect once to another host, then answer."""
+    if request.url.path == "/start":
+        return httpx2.Response(302, headers={"location": "https://other.example/end"})
+    return httpx2.Response(200)
+
+
+async def test_every_line_of_one_request_shares_an_outbound_request_id() -> None:
+    """Hops, the redirect between them and the outcome all carry the same id."""
+    outbound = client(httpx2.MockTransport(_redirecting))
+
+    with capture_logs(processors=[merge_contextvars]) as logs:
+        await outbound.get("https://example.com/start")
+
+    ids = {log.get("outbound_request_id") for log in logs}
+    assert len(logs) == 5
+    assert len(ids) == 1
+    assert None not in ids
+    assert get_contextvars().get("outbound_request_id") is None
+
+
+async def test_each_request_gets_its_own_outbound_request_id() -> None:
+    """Two requests in a row are told apart."""
+    outbound = client(httpx2.MockTransport(lambda r: httpx2.Response(200)))
+
+    with capture_logs(processors=[merge_contextvars]) as logs:
+        await outbound.get("https://example.com/")
+        await outbound.get("https://example.com/")
+
+    assert len({log["outbound_request_id"] for log in logs}) == 2
+
+
+async def test_a_failover_and_a_refusal_carry_the_outbound_request_id() -> None:
+    """Warnings, not just debug lines, can be traced back to their request."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Refuse the first address, accept the second."""
+        if request.url.host == PUBLIC:
+            message = "unreachable"
+            raise httpx2.ConnectError(message)
+        return httpx2.Response(200)
+
+    outbound = client(
+        httpx2.MockTransport(handler), resolves={"example.com": [PUBLIC, SECOND]}
+    )
+    with capture_logs(processors=[merge_contextvars]) as logs:
+        await outbound.get("https://example.com/")
+        with pytest.raises(OutboundHttpError):
+            await client(
+                httpx2.MockTransport(handler), resolves={"example.com": ["10.0.0.1"]}
+            ).get("https://example.com/")
+
+    by_event = {log["event"]: log for log in logs}
+    unreachable = by_event["outbound_address_unreachable"]
+    refused = by_event["outbound_request_refused"]
+    assert (
+        unreachable["outbound_request_id"]
+        == by_event["outbound_hop_completed"]["outbound_request_id"]
+    )
+    assert refused["outbound_request_id"] != unreachable["outbound_request_id"]
+
+
+async def test_the_outbound_id_sits_beside_the_inbound_request_id() -> None:
+    """An inbound request's id is kept, and the outbound one is added beside it."""
+    outbound = client(httpx2.MockTransport(lambda r: httpx2.Response(200)))
+
+    with (
+        bound_contextvars(request_id="inbound-1"),
+        capture_logs(processors=[merge_contextvars]) as logs,
+    ):
+        await outbound.get("https://example.com/")
+
+    assert {log["request_id"] for log in logs} == {"inbound-1"}
+    assert all(log["outbound_request_id"] != "inbound-1" for log in logs)
