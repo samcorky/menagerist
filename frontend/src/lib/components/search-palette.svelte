@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import UserAvatar from '$lib/components/user-avatar.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -388,9 +388,10 @@
 	});
 
 	// The field keeps focus after a result is opened, so focusing it again opens nothing: typing
-	// into it has to bring the results back.
+	// into it has to bring the results back. Only a change to the text does: the results closing
+	// on blur must not open them again while the text is kept.
 	$effect(() => {
-		if (inline && query.trim() !== '' && !searchPaletteController.open) {
+		if (inline && query.trim() !== '' && !untrack(() => searchPaletteController.open)) {
 			searchPaletteController.show();
 		}
 	});
@@ -407,8 +408,16 @@
 	function onInlineFocusOut() {
 		clearTimeout(focusOutTimer);
 		focusOutTimer = setTimeout(() => {
-			if (!host?.contains(document.activeElement)) onOpenChange(false);
+			if (!host?.contains(document.activeElement)) closeKeepingText();
 		}, 0);
+	}
+
+	// Leaving the field closes the results but keeps what was typed, so coming back finds it where
+	// it was; Escape and choosing a result are what clear it. A lookup is left too, since its
+	// section would ask again when the results open.
+	function closeKeepingText() {
+		searchPaletteController.hide();
+		lookingUp = null;
 	}
 
 	// Escape first clears what was typed, then closes and hands focus back.
