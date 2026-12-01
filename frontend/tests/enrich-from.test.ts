@@ -4,6 +4,7 @@ import {
 	addSource,
 	availableProviders,
 	kindChoices,
+	moveSource,
 	removeSource,
 	rowsFromSources,
 	setKind,
@@ -91,6 +92,40 @@ describe('setKind and removeSource', () => {
 
 	it('removes one source', () => {
 		expect(removeSource(rows, 'films').map((r) => r.provider)).toEqual(['books']);
+	});
+});
+
+describe('moveSource', () => {
+	const rows: SourceRow[] = ['a', 'b', 'c'].map((provider) => ({
+		provider,
+		kind: 'x',
+		mapping: {},
+		enabled: true
+	}));
+	const order = (list: SourceRow[]) => list.map((r) => r.provider).join('');
+
+	it('moves a source earlier or later by one place', () => {
+		expect(order(moveSource(rows, 'b', -1))).toBe('bac');
+		expect(order(moveSource(rows, 'b', 1))).toBe('acb');
+	});
+
+	it('leaves the first and last where they are when moved past the ends', () => {
+		expect(moveSource(rows, 'a', -1)).toBe(rows);
+		expect(moveSource(rows, 'c', 1)).toBe(rows);
+	});
+
+	it('ignores a source that is not chosen, and does not change the list it was given', () => {
+		expect(moveSource(rows, 'z', 1)).toBe(rows);
+		moveSource(rows, 'a', 1);
+		expect(order(rows)).toBe('abc');
+	});
+
+	it('is the order the request carries', () => {
+		expect(sourcesRequest(moveSource(rows, 'c', -1)).sources.map((s) => s.provider)).toEqual([
+			'a',
+			'c',
+			'b'
+		]);
 	});
 });
 

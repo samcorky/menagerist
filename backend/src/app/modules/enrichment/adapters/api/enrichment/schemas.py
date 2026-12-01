@@ -152,7 +152,7 @@ class SourceChoiceRequest(RequestModel):
 
 
 class SetTypeSourcesRequest(RequestModel):
-    """The whole list of sources for an item type; it replaces what was there."""
+    """The sources for an item type, in order; the list replaces what was there."""
 
     model_config = ConfigDict(
         extra="forbid",

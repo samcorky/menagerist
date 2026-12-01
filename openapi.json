@@ -23282,7 +23282,7 @@
           "Enrichment"
         ],
         "summary": "Set Type Sources",
-        "description": "Replace the sources an item type is enriched from.\n\nThe list is the whole set: a source left out is removed and an empty list clears\nit. A source that is turned off is accepted and kept. A mapping may only name\nfields the type has, those of its parent included.\n\n**Requires permission:** `enrichment:source:write`",
+        "description": "Replace the sources an item type is enriched from.\n\nThe list is the whole set, and its order is the order the type uses its sources\nin (the first is used first and wins where two give the same field): a source left\nout is removed and an empty list clears it. A source that is turned off is\naccepted and kept. A mapping may only name fields the type has, those of its\nparent included.\n\n**Requires permission:** `enrichment:source:write`",
         "operationId": "set_type_sources",
         "security": [
           {
@@ -47650,7 +47650,7 @@
           "sources"
         ],
         "title": "SetTypeSourcesRequest",
-        "description": "The whole list of sources for an item type; it replaces what was there.",
+        "description": "The sources for an item type, in order; the list replaces what was there.",
         "examples": [
           {
             "sources": [

@@ -32,13 +32,13 @@ class InMemoryTypeSourceRepository:
     async def list_for_type(
         self, type_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[TypeSource]:
-        """Return a type's sources, ordered by provider."""
+        """Return a type's sources in the order the type lists them."""
         found = (
             source
             for source in self._sources.values()
             if source.type_id == type_id and scope.covers(source.owner_id)
         )
-        return sorted(found, key=lambda source: source.provider)
+        return sorted(found, key=lambda source: (source.position, source.provider))
 
     async def list_for_types(
         self, type_ids: list[uuid.UUID], *, scope: ContentFilter

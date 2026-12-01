@@ -40,14 +40,17 @@ def _source(
     type_id: uuid.UUID = FILM,
     provider: str = "tmdb",
     kind: str = "movie",
+    position: int = 0,
 ) -> TypeSource:
-    return TypeSource.create(owner, type_id, provider, kind, {"title": "name"})
+    return TypeSource.create(
+        owner, type_id, provider, kind, {"title": "name"}, position=position
+    )
 
 
-async def test_a_types_sources_are_read_back_by_provider(
+async def test_sources_in_the_same_place_are_read_back_by_provider(
     repository: TypeSourceRepository,
 ) -> None:
-    """Everything stored comes back, ordered by provider."""
+    """Sources with no order of their own come back ordered by provider."""
     await repository.replace_for_type(
         FILM, [_source(provider="tmdb"), _source(provider="imdb")], owner_id=ME
     )
@@ -57,6 +60,33 @@ async def test_a_types_sources_are_read_back_by_provider(
     assert [s.provider for s in found] == ["imdb", "tmdb"]
     assert found[1].kind == "movie"
     assert found[1].mapping == {"title": "name"}
+
+
+async def test_a_types_sources_come_back_in_the_order_they_were_given(
+    repository: TypeSourceRepository,
+) -> None:
+    """The place in the list wins over the provider's name, for one type or several."""
+    scope = ContentFilter.of(ME)
+    await repository.replace_for_type(
+        FILM,
+        [_source(provider="tmdb", position=0), _source(provider="imdb", position=1)],
+        owner_id=ME,
+    )
+    await repository.replace_for_type(
+        ACTOR,
+        [
+            _source(type_id=ACTOR, provider="b", position=1),
+            _source(type_id=ACTOR, provider="a", position=0),
+        ],
+        owner_id=ME,
+    )
+
+    one = await repository.list_for_type(FILM, scope=scope)
+    many = await repository.list_for_types([FILM, ACTOR], scope=scope)
+
+    assert [(s.provider, s.position) for s in one] == [("tmdb", 0), ("imdb", 1)]
+    assert [s.provider for s in many[FILM]] == ["tmdb", "imdb"]
+    assert [s.provider for s in many[ACTOR]] == ["a", "b"]
 
 
 async def test_replacing_swaps_the_whole_list(

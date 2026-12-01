@@ -42,7 +42,7 @@ class SourceChoice:
 
 @dataclass(kw_only=True)
 class SetTypeSourcesCommand:
-    """Request to make `sources` the whole list a type is enriched from."""
+    """Request to make `sources` the whole list a type is enriched from, in order."""
 
     type_id: uuid.UUID
     sources: list[SourceChoice]
@@ -80,7 +80,7 @@ class SetTypeSources(
         if type_ref is None:
             raise TypeNotFoundError(f"Item type {command.type_id} not found")
         sources: list[TypeSource] = []
-        for choice in command.sources:
+        for place, choice in enumerate(command.sources):
             provider = self._registry.get(choice.provider)
             if provider.info.kind(choice.kind) is None:
                 msg = f"'{provider.info.label}' does not search '{choice.kind}'."
@@ -92,7 +92,12 @@ class SetTypeSources(
                 raise ValidationError(msg)
             sources.append(
                 TypeSource.create(
-                    actor.id, type_ref.id, choice.provider, choice.kind, choice.mapping
+                    actor.id,
+                    type_ref.id,
+                    choice.provider,
+                    choice.kind,
+                    choice.mapping,
+                    position=place,
                 )
             )
         async with self._uow as repos:

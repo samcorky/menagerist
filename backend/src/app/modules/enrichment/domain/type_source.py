@@ -28,13 +28,16 @@ class TypeSource(Identifiable, Owned, Timestamped):
     """One source an item type is enriched from, and the kind of record it searches.
 
     A type has at most one per provider. `mapping` sends the provider's field names
-    to the type's field keys; it may be empty until the person maps fields.
+    to the type's field keys; it may be empty until the person maps fields. `position`
+    is the place in the order the type lists its sources, from 0: the first is the one
+    used first and, where two sources give the same field, the one that wins.
     """
 
     type_id: uuid.UUID
     provider: str
     kind: str
     mapping: dict[str, str]
+    position: int = 0
 
     @classmethod
     def create(
@@ -44,6 +47,7 @@ class TypeSource(Identifiable, Owned, Timestamped):
         provider: str,
         kind: str,
         mapping: Mapping[str, str],
+        position: int = 0,
     ) -> TypeSource:
         """Choose `provider` and `kind` for `owner_id`'s type, generating its id."""
         if not provider.strip():
@@ -58,6 +62,7 @@ class TypeSource(Identifiable, Owned, Timestamped):
             provider=provider,
             kind=kind,
             mapping=_clean_mapping(mapping),
+            position=position,
             created_at=now,
             updated_at=now,
         )

@@ -7,10 +7,11 @@ import { ownedData, uniqueName } from './helpers';
  */
 const { makeItemType, cleanUp } = ownedData();
 const ENABLED = 'enrichment_open_library.enabled';
+const TMDB_ENABLED = 'enrichment_tmdb.enabled';
 
 test.beforeEach(async ({ request }) => {
 	const on = await request.patch('/api/v1/settings/instance', {
-		data: { values: { [ENABLED]: true } }
+		data: { values: { [ENABLED]: true, [TMDB_ENABLED]: true } }
 	});
 	expect(on.ok(), await on.text()).toBe(true);
 });
@@ -18,6 +19,7 @@ test.beforeEach(async ({ request }) => {
 test.afterEach(async ({ request }) => {
 	await cleanUp(request);
 	await request.delete(`/api/v1/settings/instance/${ENABLED}`);
+	await request.delete(`/api/v1/settings/instance/${TMDB_ENABLED}`);
 });
 
 test('a source can be chosen while a new item type is created', async ({ page, request }) => {
@@ -64,4 +66,36 @@ test('closing an untouched editor of a type with a source does not ask to discar
 
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('group', { name: 'Discard changes?' })).toHaveCount(0);
+});
+
+test('the order of a types sources is chosen in the editor and kept', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const set = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
+		data: {
+			sources: [
+				{ provider: 'open_library', kind: 'author' },
+				{ provider: 'tmdb', kind: 'person' }
+			]
+		}
+	});
+	expect(set.ok(), await set.text()).toBe(true);
+	await page.goto('/library/item-types');
+
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: type.label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('button', { name: 'Move Open Library up' })).toBeDisabled();
+	await expect(dialog.getByRole('button', { name: 'Move TMDB down' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Move TMDB up' }).click();
+	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Item type updated')).toBeVisible();
+
+	const saved = await request.get(`/api/v1/enrichment/types/${type.id}/sources`);
+	expect(((await saved.json()) as { provider: string }[]).map((s) => s.provider)).toEqual([
+		'tmdb',
+		'open_library'
+	]);
 });

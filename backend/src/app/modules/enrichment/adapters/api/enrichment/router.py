@@ -225,9 +225,11 @@ async def set_type_sources(
 ) -> list[TypeSourceResponse]:
     """Replace the sources an item type is enriched from.
 
-    The list is the whole set: a source left out is removed and an empty list clears
-    it. A source that is turned off is accepted and kept. A mapping may only name
-    fields the type has, those of its parent included.
+    The list is the whole set, and its order is the order the type uses its sources
+    in (the first is used first and wins where two give the same field): a source left
+    out is removed and an empty list clears it. A source that is turned off is
+    accepted and kept. A mapping may only name fields the type has, those of its
+    parent included.
     """
     views = await use_case.handle(payload.to_command(node_type_id), actor)
     return [TypeSourceResponse.from_domain(view) for view in views]

@@ -2346,3 +2346,11 @@ An author at Open Library and an actor at TMDB can be one person (an actor who h
 
 - **Recognition is by number, never by name.** These fields are what a later step uses to offer a person already linked at one source their record at the other, and to make a book's author and a film's cast the same item (#368). Nothing matches on them yet.
 - **Plain fields.** They map to an item field like any other, and a missing number is empty, not an error.
+
+## A type lists its sources in an order (2026-12-01)
+
+A type can use several sources (an author at Open Library and a person at TMDB, for the same kind of item), so the order matters (#965). Each type source has a `position`, from 0, set by the order of the list when a type's sources are saved, so the list a person makes is the order kept. Existing types keep the order they were shown in: by provider.
+
+- **The first is used first.** It is the first the item page lists, and the one Quick capture (#958) will use by default.
+- **Where two give the same field, the first wins.** A later source only fills a gap. This is the rule the review follows already, as it leaves a field that holds a different value unticked; showing which source a value came from, and when a later one differs, is a later step.
+- **Order is edited in the type editor** with move up and move down buttons, not drag and drop, so it works by keyboard and on a phone.
