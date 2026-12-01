@@ -4,6 +4,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.domain.provider import (
         Candidate,
         EnrichedRecord,
+        ProviderImage,
         ProviderInfo,
     )
 
@@ -27,4 +28,13 @@ class EnrichmentProvider(Protocol):
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the record with `external_id`, with the provider's own field names."""
+        ...
+
+    async def image(self, ref: str) -> ProviderImage:
+        """Return the picture a candidate's `image` reference names.
+
+        Raises:
+            NotFoundError: If the reference is not one the source gave, or it has no
+                picture.
+        """
         ...

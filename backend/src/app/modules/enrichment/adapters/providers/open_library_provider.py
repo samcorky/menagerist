@@ -21,6 +21,7 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
+    ProviderImage,
     ProviderInfo,
     RecordKind,
 )
@@ -66,6 +67,12 @@ _EDITION_ID: Final = re.compile(_OLID)
 _REDIRECT_LOCATION: Final = re.compile(rf"/books/({_OLID})")
 _EDITION_PATH: Final = re.compile(rf"/books/({_OLID})\.json")
 _COVER_URL: Final = "https://covers.openlibrary.org/b/id/{id}-L.jpg"
+# What a result shows: the medium cover, by the numeric id the search gives. The id is
+# the only thing put in the address, so a reference is digits or it is not asked for.
+_THUMBNAIL_URL: Final = "https://covers.openlibrary.org/b/id/{id}-M.jpg"
+_COVER_REF: Final = re.compile(r"[0-9]{1,12}")
+MAX_IMAGE_BYTES: Final = 1_048_576
+_IMAGE_TYPES: Final = frozenset({"image/jpeg", "image/png", "image/gif"})
 _UNREACHABLE: Final = "Open Library could not be reached just now. Try again later."
 _UNREADABLE: Final = "Open Library sent a reply Menagerist could not read."
 # Problems that mean "try again later"; the rest mean the reply was not usable.
@@ -179,17 +186,49 @@ class OpenLibraryProvider:
                 also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
             )
         except OutboundReplyError as exc:
-            # Only the kind of failure and the status are logged, never the query.
-            failure = exc.failure.value if exc.failure else None
-            logger.warning(
-                "open library request failed",
-                problem=exc.problem.value,
-                failure=failure,
-                status=exc.status,
+            raise _unavailable(exc) from exc
+
+    async def image(self, ref: str) -> ProviderImage:
+        """Return the medium cover for the cover id `ref`.
+
+        Raises:
+            NotFoundError: If `ref` is not a cover id, or there is no such cover.
+            ProviderUnavailableError: If the cover cannot be fetched, or is not a
+                picture.
+        """
+        if not _COVER_REF.fullmatch(ref):
+            raise NotFoundError("Open Library has no such cover.")
+        try:
+            response = await checked_get(
+                self._http,
+                _THUMBNAIL_URL.format(id=ref),
+                # Covers are served from the Internet Archive after a redirect.
+                host=None,
+                max_bytes=MAX_IMAGE_BYTES,
+                also_return=(HTTPStatus.NOT_FOUND,),
             )
-            if exc.problem in _TRY_AGAIN:
-                raise ProviderUnavailableError(_UNREACHABLE) from exc
-            raise ProviderUnavailableError(_UNREADABLE) from exc
+        except OutboundReplyError as exc:
+            raise _unavailable(exc) from exc
+        if response.status == HTTPStatus.NOT_FOUND:
+            raise NotFoundError("Open Library has no such cover.")
+        kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
+        if kind not in _IMAGE_TYPES:
+            raise _unreadable("cover is not a picture")
+        return ProviderImage(content_type=kind, data=response.body)
+
+
+def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
+    """The error for a request that failed; only the kind of failure is logged."""
+    failure = exc.failure.value if exc.failure else None
+    logger.warning(
+        "open library request failed",
+        problem=exc.problem.value,
+        failure=failure,
+        status=exc.status,
+    )
+    return ProviderUnavailableError(
+        _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
+    )
 
 
 def _unreadable(reason: str) -> ProviderUnavailableError:
@@ -256,10 +295,12 @@ def _candidate(doc: object) -> Candidate | None:
     title = edition.get("title") or doc.get("title")
     if not isinstance(title, str) or not title:
         return None
+    cover = _int(edition.get("cover_i"))
     return Candidate(
         external_id=found.group(0),
         title=title,
         details=tuple(line for line in (who, publisher, isbn) if line),
+        image=str(cover) if cover is not None and cover > 0 else None,
     )
 
 

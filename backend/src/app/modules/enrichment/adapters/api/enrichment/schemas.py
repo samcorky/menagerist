@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -245,10 +245,14 @@ class ItemSourceResponse(BaseModel):
         )
 
 
+# Where a result's picture is served: the images route of this module.
+IMAGE_PATH: Final = "/api/v1/enrichment/providers"
+
 CANDIDATE_EXAMPLE: dict[str, Any] = {
     "external_id": "603",
     "title": "The Matrix",
     "details": ["1999", "Warner Bros."],
+    "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
 }
 
 
@@ -283,13 +287,22 @@ class CandidateResponse(BaseModel):
         description="Short lines that tell similar records apart, most telling first.",
     )
 
+    image_url: str | None = Field(
+        description="Where to load a picture of the record, when it has one."
+    )
+
     @classmethod
-    def from_domain(cls, candidate: Candidate) -> CandidateResponse:
-        """Build from a search result."""
+    def from_domain(cls, candidate: Candidate, provider: str) -> CandidateResponse:
+        """Build from a search result offered by `provider`."""
         return cls(
             external_id=candidate.external_id,
             title=candidate.title,
             details=list(candidate.details),
+            image_url=(
+                None
+                if candidate.image is None
+                else f"{IMAGE_PATH}/{provider}/images/{candidate.image}"
+            ),
         )
 
 

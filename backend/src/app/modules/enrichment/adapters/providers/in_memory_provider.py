@@ -4,6 +4,7 @@ from app.modules.enrichment.domain.errors import UnknownRecordKindError
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
+    ProviderImage,
     ProviderInfo,
 )
 from app.shared_kernel.errors import NotFoundError
@@ -28,6 +29,7 @@ class InMemoryEnrichmentProvider:
         """Initialise with what the provider is, and its records by kind."""
         self._info = info
         self._records = records
+        self.images: dict[str, ProviderImage] = {}
         self.calls = 0
 
     @property
@@ -46,7 +48,11 @@ class InMemoryEnrichmentProvider:
         self.calls += 1
         needle = text.casefold()
         found = [
-            Candidate(external_id=external_id, title=title)
+            Candidate(
+                external_id=external_id,
+                title=title,
+                image=external_id if external_id in self.images else None,
+            )
             for external_id, (title, _fields) in self._kind(kind).items()
             if needle in title.casefold()
         ]
@@ -60,3 +66,12 @@ class InMemoryEnrichmentProvider:
             msg = f"There is no {kind} '{external_id}' at '{self._info.label}'."
             raise NotFoundError(msg)
         return EnrichedRecord(external_id=external_id, kind=kind, fields=entry[1])
+
+    async def image(self, ref: str) -> ProviderImage:
+        """Return the picture held under `ref`, or raise `NotFoundError`."""
+        self.calls += 1
+        found = self.images.get(ref)
+        if found is None:
+            msg = f"There is no picture '{ref}' at '{self._info.label}'."
+            raise NotFoundError(msg)
+        return found

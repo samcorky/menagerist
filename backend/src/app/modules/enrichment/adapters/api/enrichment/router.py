@@ -1,13 +1,19 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Response
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.parameters import NodeId, NodeTypeId
 from app.entrypoints.api.shared.http.problem_response import error_response
+from app.entrypoints.api.shared.http.rate_limit import (
+    RATE_LIMITED_RESPONSE,
+    RateLimitBucket,
+    rate_limited,
+)
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.enrichment.adapters.api.dependencies import (
     get_apply_review_use_case,
+    get_get_candidate_image_use_case,
     get_get_type_sources_use_case,
     get_link_item_use_case,
     get_list_enrichment_providers_use_case,
@@ -44,6 +50,10 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     link_response,
 )
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.get_candidate_image import (
+    GetCandidateImage,
+    GetCandidateImageQuery,
+)
 from app.modules.enrichment.application.get_type_sources import (
     GetTypeSources,
     GetTypeSourcesQuery,
@@ -74,7 +84,7 @@ from app.modules.enrichment.domain.errors import (
     UnknownRecordKindError,
 )
 from app.shared_kernel.actor import Actor
-from app.shared_kernel.errors import ConflictError, StaleVersionError
+from app.shared_kernel.errors import ConflictError, NotFoundError, StaleVersionError
 
 router = APIRouter(
     prefix="/enrichment", tags=["Enrichment"], route_class=PermissionAwareRoute
@@ -82,6 +92,14 @@ router = APIRouter(
 
 _TYPE_ID_EXAMPLE = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
 ProviderKey = Annotated[str, Path(description="The key of the outside source.")]
+ImageRef = Annotated[
+    str,
+    Path(
+        max_length=64,
+        description="The source's reference to a picture, from a search result.",
+    ),
+]
+_BINARY = {"type": "string", "format": "binary", "description": "The picture's bytes."}
 
 
 @router.get(
@@ -103,6 +121,56 @@ async def list_enrichment_providers(
     """
     infos = await use_case.handle(ListEnrichmentProvidersQuery(), actor)
     return [EnrichmentProviderResponse.from_domain(info) for info in infos]
+
+
+@router.get(
+    "/providers/{provider}/images/{ref}",
+    operation_id="get_candidate_image",
+    response_class=Response,
+    response_model=None,
+    dependencies=[Depends(rate_limited(RateLimitBucket.THUMBNAILS))],
+    responses={
+        **RATE_LIMITED_RESPONSE,
+        200: {
+            "content": {
+                "image/jpeg": {"schema": _BINARY},
+                "image/png": {"schema": _BINARY},
+                "image/gif": {"schema": _BINARY},
+            }
+        },
+        **error_response(NotFoundError, detail="Open Library has no such cover."),
+        **error_response(
+            ProviderDisabledError,
+            detail="The enrichment source 'open_library' is not turned on.",
+        ),
+        **error_response(
+            ProviderUnavailableError,
+            detail="The source could not be reached. Try again in a moment.",
+        ),
+    },
+)
+async def get_candidate_image(
+    provider: ProviderKey,
+    ref: ImageRef,
+    use_case: Annotated[GetCandidateImage, Depends(get_get_candidate_image_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> Response:
+    """Return the picture a search result offered, such as a book's cover.
+
+    It is fetched from the source when asked for and is never stored here, so it
+    shares the allowance of the other small images. The browser may keep it for a day.
+    """
+    image = await use_case.handle(
+        GetCandidateImageQuery(provider=provider, ref=ref), actor
+    )
+    return Response(
+        content=image.data,
+        media_type=image.content_type,
+        headers={
+            "Cache-Control": "private, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get(
@@ -227,7 +295,10 @@ async def search_item_candidates(
     it changes nothing on the item.
     """
     found = await use_case.handle(payload.to_query(node_id), actor)
-    return [CandidateResponse.from_domain(candidate) for candidate in found]
+    return [
+        CandidateResponse.from_domain(candidate, payload.provider)
+        for candidate in found
+    ]
 
 
 @router.put(

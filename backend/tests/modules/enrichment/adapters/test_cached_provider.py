@@ -27,10 +27,12 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
+    ProviderImage,
     ProviderInfo,
     ProviderPolicy,
     RecordKind,
 )
+from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
     JsonValue,
@@ -145,6 +147,7 @@ async def test_a_cached_search_keeps_each_detail_line() -> None:
             external_id="B1",
             title="Dune",
             details=("Frank Herbert · 1965", "Chilton", "ISBN 9780441172719"),
+            image="9705237",
         )
     ]
     inner.search = AsyncMock(return_value=detailed)  # type: ignore[method-assign]
@@ -154,6 +157,22 @@ async def test_a_cached_search_keeps_each_detail_line() -> None:
 
     assert first == second == detailed
     assert inner.search.await_count == 1
+
+
+async def test_a_picture_is_passed_on_each_time_and_never_counted_or_kept() -> None:
+    """It is not a lookup: the browser keeps it, and the route has its own allowance."""
+    store = Recording()
+    cached, inner = build(store, the_policy=policy(per_second=1))
+    inner.images["9705237"] = ProviderImage(content_type="image/jpeg", data=b"jpeg")
+
+    first = await cached.image("9705237")
+    second = await cached.image("9705237")
+
+    assert first == second == ProviderImage(content_type="image/jpeg", data=b"jpeg")
+    assert store.puts == []
+    assert inner.calls == 2
+    with pytest.raises(NotFoundError):
+        await cached.image("missing")
 
 
 async def test_a_search_stored_in_an_older_shape_is_asked_again() -> None:
