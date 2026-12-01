@@ -9,7 +9,11 @@ from app.modules.enrichment.application.apply_review import (
     ApplyReviewCommand,
 )
 from app.modules.enrichment.application.link_item import LinkItemCommand
-from app.modules.enrichment.application.look_up_records import LookUpRecordsQuery
+from app.modules.enrichment.application.look_up_records import (
+    MAX_KINDS,
+    KindToAsk,
+    LookUpRecordsQuery,
+)
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
@@ -353,18 +357,53 @@ LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
 }
 
 
+class LookUpKind(RequestModel):
+    """A kind of record at a source."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str = Field(description="Key of the source.")
+    kind: str = Field(description="Key of the kind of record.")
+
+
 class LookUpRequest(RequestModel):
     """What to look for across the sources."""
 
     model_config = ConfigDict(
-        extra="forbid", json_schema_extra={"examples": [{"text": "back to the future"}]}
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {"text": "back to the future"},
+                {
+                    "text": "star trek",
+                    "kinds": [
+                        {"provider": "tmdb", "kind": "movie"},
+                        {"provider": "tmdb", "kind": "collection"},
+                    ],
+                },
+            ]
+        },
     )
 
     text: str = Field(description="What to look for: a title, a name, or an id.")
+    kinds: list[LookUpKind] | None = Field(
+        default=None,
+        max_length=MAX_KINDS,
+        description=(
+            "The source and kind pairs to look in, such as films and film collections "
+            + "at TMDB, whether or not an item type uses them. Without it, the kinds "
+            + "the person's item types use."
+        ),
+    )
 
     def to_query(self) -> LookUpRecordsQuery:
         """Convert to the application query."""
-        return LookUpRecordsQuery(text=self.text)
+        return LookUpRecordsQuery(
+            text=self.text,
+            kinds=None
+            if self.kinds is None
+            else tuple(KindToAsk(provider=k.provider, kind=k.kind) for k in self.kinds),
+        )
 
 
 class LookupRecordResponse(CandidateResponse):

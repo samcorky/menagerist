@@ -2420,3 +2420,11 @@ The lookup (#979) and the search page (#990) let a person add the record they fo
 - **For each record, an item named after it, in the chosen type, matched to the record.** It uses the calls that already exist (create an item, match it to a record), so nothing new is asked of the server, and a failure is that call's own.
 - **One record at a time, and each record's result is its own.** Matching asks the source for the record, which the server holds to the source's rate, so the records are not made in parallel. One that cannot be made leaves the rest made; one that is made but cannot be matched stays as an unmatched item, said so in the answer. The summary the person reads counts each.
 - **The new item arrives with its review open.** An item page opened with `?enrich=<source>` opens that source's review as soon as its sources are read, when the item is matched to it, and takes the parameter off the address, so reloading does not open it again. It is a parameter, not hidden state, so any page can send a person there.
+
+## A lookup can name the kinds to look in (2026-12-01)
+
+The lookup asked only the kinds that some item type of the person uses, which hides TMDB's people and film collections from anyone with no type for them. `POST /enrichment/lookup` now takes an optional `kinds` list of source and kind pairs (#979).
+
+- **Named kinds are asked whether or not a type uses them,** and a group says which types could take it: none, for a kind nobody uses, and then a result can be opened at its source but not added. Without `kinds`, the kinds the types use, as before.
+- **A name that is not a turned-on source's kind is left out,** as are a source that is off and one the server no longer has. An empty list asks nothing; it is a choice of none, not a fall back.
+- **At most twelve, and a repeat is one.** Each kind is a request to an outside service, so a lookup names few; more is refused at the door.

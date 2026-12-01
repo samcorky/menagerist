@@ -18,8 +18,10 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.look_up_records import (
+    MAX_KINDS,
     MAX_TEXT_LENGTH,
     RESULTS_PER_KIND,
+    KindToAsk,
     LookupGroup,
     LookUpRecords,
     LookUpRecordsQuery,
@@ -84,9 +86,16 @@ class _World:
             owner_id=owner.id,
         )
 
-    async def ask(self, text: str, actor: Actor = ALICE) -> list[LookupGroup]:
-        """Look `text` up as `actor`."""
-        return await self.lookup.handle(LookUpRecordsQuery(text=text), actor)
+    async def ask(
+        self,
+        text: str,
+        actor: Actor = ALICE,
+        kinds: tuple[KindToAsk, ...] | None = None,
+    ) -> list[LookupGroup]:
+        """Look `text` up as `actor`, in the kinds named or the ones the types use."""
+        return await self.lookup.handle(
+            LookUpRecordsQuery(text=text, kinds=kinds), actor
+        )
 
 
 def test_looking_up_needs_permission_to_read_sources() -> None:
@@ -283,3 +292,93 @@ async def test_a_person_with_no_sources_set_up_gets_nothing(
     world = _World([films], enabled=["films"])
 
     assert await world.ask("matrix") == []
+
+
+async def test_a_kind_no_type_uses_is_asked_when_it_is_named(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The people at a source can be looked at with no type for them."""
+    world = _World([films, books], enabled=["films", "books"])
+    await world.use(FILM, ("films", "movie"))
+
+    groups = await world.ask(
+        "keanu",
+        kinds=(KindToAsk(provider="films", kind="person"),),
+    )
+
+    [people] = groups
+    assert (people.provider, people.kind, people.type_ids) == ("films", "person", ())
+    assert [r.candidate.title for r in people.records] == ["Keanu Reeves"]
+
+
+async def test_naming_kinds_asks_only_those_and_still_says_which_types_take_them(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A named kind that a type uses says which type; others are not asked."""
+    world = _World([films, books], enabled=["films", "books"])
+    await world.use(FILM, ("films", "movie"))
+    await world.use(BOOK, ("books", "book"))
+
+    groups = await world.ask(
+        "matrix", kinds=(KindToAsk(provider="films", kind="movie"),)
+    )
+
+    [movies] = groups
+    assert movies.type_ids == (FILM,)
+    assert books.calls == 0
+
+
+async def test_a_named_kind_that_is_not_a_turned_on_sources_is_left_out(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A source that is off or unknown, and a kind it does not search, are skipped."""
+    world = _World([films, books], enabled=["films"])
+
+    groups = await world.ask(
+        "matrix",
+        kinds=(
+            KindToAsk(provider="books", kind="book"),
+            KindToAsk(provider="gone", kind="thing"),
+            KindToAsk(provider="films", kind="album"),
+            KindToAsk(provider="films", kind="movie"),
+        ),
+    )
+
+    assert [(g.provider, g.kind) for g in groups] == [("films", "movie")]
+    assert books.calls == 0
+
+
+async def test_naming_the_same_kind_twice_asks_it_once(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """A repeated name is one request."""
+    world = _World([films], enabled=["films"])
+    movie = KindToAsk(provider="films", kind="movie")
+
+    groups = await world.ask("matrix", kinds=(movie, movie))
+
+    assert len(groups) == 1
+    assert films.calls == 1
+
+
+async def test_naming_no_kinds_asks_nothing(films: InMemoryEnrichmentProvider) -> None:
+    """An empty list is a choice of none, not a fall back to the types' kinds."""
+    world = _World([films], enabled=["films"])
+    await world.use(FILM, ("films", "movie"))
+
+    assert await world.ask("matrix", kinds=()) == []
+    assert films.calls == 0
+
+
+async def test_too_many_kinds_are_refused_before_any_source_is_asked(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """Each kind is a request to an outside service, so a lookup names few."""
+    world = _World([films], enabled=["films"])
+    many = tuple(
+        KindToAsk(provider="films", kind=f"k{n}") for n in range(MAX_KINDS + 1)
+    )
+
+    with pytest.raises(ValidationError):
+        await world.ask("matrix", kinds=many)
+    assert films.calls == 0

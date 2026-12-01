@@ -43996,12 +43996,50 @@
           }
         ]
       },
+      "LookUpKind": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "kind"
+        ],
+        "title": "LookUpKind",
+        "description": "A kind of record at a source."
+      },
       "LookUpRequest": {
         "properties": {
           "text": {
             "type": "string",
             "title": "Text",
             "description": "What to look for: a title, a name, or an id."
+          },
+          "kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LookUpKind"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kinds",
+            "description": "The source and kind pairs to look in, such as films and film collections at TMDB, whether or not an item type uses them. Without it, the kinds the person's item types use."
           }
         },
         "additionalProperties": false,
@@ -44014,6 +44052,19 @@
         "examples": [
           {
             "text": "back to the future"
+          },
+          {
+            "kinds": [
+              {
+                "kind": "movie",
+                "provider": "tmdb"
+              },
+              {
+                "kind": "collection",
+                "provider": "tmdb"
+              }
+            ],
+            "text": "star trek"
           }
         ]
       },

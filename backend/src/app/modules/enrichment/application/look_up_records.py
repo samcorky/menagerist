@@ -25,15 +25,31 @@ if TYPE_CHECKING:
     from app.shared_kernel.content_filter import ContentFilter
 
 MAX_TEXT_LENGTH: Final = 200
+# Each source and kind asked is a request to an outside service, so a lookup names few.
+MAX_KINDS: Final = 12
 # A few of the best records of each kind: a lookup is for finding the one, not browsing.
 RESULTS_PER_KIND: Final = 5
 
 
+@dataclass(frozen=True, kw_only=True)
+class KindToAsk:
+    """A kind of record at a source, asked for by name."""
+
+    provider: str
+    kind: str
+
+
 @dataclass(kw_only=True)
 class LookUpRecordsQuery:
-    """Request to look for records at the sources the person's types use."""
+    """Request to look for records at the sources the person's types use.
+
+    `kinds` names the source and kind pairs to ask instead, so a person can also look at
+    kinds none of their types use (the people at TMDB, say); each result then says which
+    types could take it, and there may be none. Without it, the kinds the types use.
+    """
 
     text: str
+    kinds: tuple[KindToAsk, ...] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -103,7 +119,10 @@ class LookUpRecords(
         text = query.text.strip()[:MAX_TEXT_LENGTH]
         if not text:
             raise ValidationError("Enter something to look up.")
-        targets = await self._targets(scope)
+        if query.kinds is not None and len(set(query.kinds)) > MAX_KINDS:
+            msg = f"Look in at most {MAX_KINDS} kinds of record at a time."
+            raise ValidationError(msg)
+        targets = await self._targets(scope, query.kinds)
         # The sources are asked together; the database is read one thing at a time.
         asked = await asyncio.gather(*(_ask(target, text) for target in targets))
         return [
@@ -111,8 +130,10 @@ class LookUpRecords(
             for target, outcome in zip(targets, asked, strict=True)
         ]
 
-    async def _targets(self, scope: ContentFilter) -> list[_Target]:
-        """The source and kind pairs to ask, in the order the types list them."""
+    async def _targets(
+        self, scope: ContentFilter, asked: tuple[KindToAsk, ...] | None
+    ) -> list[_Target]:
+        """The source and kind pairs to ask: those named, else those the types use."""
         enabled = {p.info.key: p for p in await self._registry.enabled(self._settings)}
         types_using: dict[tuple[str, str], list[uuid.UUID]] = {}
         for source in await self._repos.type_sources.list_all(scope=scope):
@@ -122,9 +143,23 @@ class LookUpRecords(
             types_using.setdefault((source.provider, source.kind), []).append(
                 source.type_id
             )
+        if asked is None:
+            pairs = list(types_using)
+        else:
+            # A name that is not a turned-on source's kind is left out.
+            pairs = [
+                (named.provider, named.kind)
+                for named in dict.fromkeys(asked)
+                if (provider := enabled.get(named.provider)) is not None
+                and provider.info.kind(named.kind) is not None
+            ]
         return [
-            _Target(provider=enabled[key], kind=kind, type_ids=tuple(type_ids))
-            for (key, kind), type_ids in types_using.items()
+            _Target(
+                provider=enabled[key],
+                kind=kind,
+                type_ids=tuple(types_using.get((key, kind), ())),
+            )
+            for key, kind in pairs
         ]
 
     async def _group(
