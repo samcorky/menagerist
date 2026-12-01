@@ -118,12 +118,23 @@
 		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
 			<div class="min-w-0 flex-1 space-y-1.5">
 				<Label for="link-record-text">Search {source.kind_label.toLowerCase()}</Label>
-				<Input id="link-record-text" type="search" bind:value={text} />
+				<Input
+					id="link-record-text"
+					type="search"
+					bind:value={text}
+					aria-describedby={source.search_hint ? 'link-record-hint' : undefined}
+				/>
 			</div>
 			<Button type="submit" disabled={searching || text.trim() === ''}>
 				{searching ? 'Searching…' : 'Search'}
 			</Button>
 		</form>
+
+		{#if source.search_hint}
+			<p id="link-record-hint" class="mt-1.5 text-xs text-muted-foreground">
+				{source.search_hint}
+			</p>
+		{/if}
 
 		<div class="mt-4 min-h-24" aria-live="polite">
 			{#if failure}
@@ -155,7 +166,8 @@
 				</ul>
 			{/if}
 		</div>
-		<div class="mt-4 flex justify-end">
+		<div class="mt-4 flex items-end justify-between gap-4">
+			<p class="min-w-0 text-xs text-muted-foreground">{source.attribution ?? ''}</p>
 			<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 		</div>
 	</ResponsiveDialog.Content>

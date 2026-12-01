@@ -32,6 +32,9 @@ class ProviderInfo:
     # is treated as allowing storage.
     storage_allowed: bool = True
     attribution: str | None = None
+    # A line shown beside the search box saying what else it understands (an ISBN, a
+    # link to a record), worded by the source.
+    search_hint: str | None = None
 
     def kind(self, key: str) -> RecordKind | None:
         """Return the kind with `key`, or None when the provider does not search it."""

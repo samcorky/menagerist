@@ -9,6 +9,7 @@ from app.platform.config.enrichment_open_library import (
     OpenLibrarySettings,
     get_open_library_settings,
 )
+from app.platform.config.enrichment_tmdb import TmdbSettings, get_tmdb_settings
 from app.platform.config.home import HomeSettings, get_home_settings
 from app.platform.config.identity import IdentitySettings, get_identity_settings
 from app.platform.config.identity_cli import (
@@ -51,6 +52,7 @@ INSTANCE_SETTINGS = (
     get_retention_settings,
     get_scheduler_settings,
     get_server_settings,
+    get_tmdb_settings,
     get_transfer_settings,
 )
 
@@ -77,6 +79,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     ServerSettings,
     SharedDataSettings,
     TerminalSettings,
+    TmdbSettings,
     TransferSettings,
 )
 
@@ -105,6 +108,7 @@ __all__ = [
     "ServerSettings",
     "SharedDataSettings",
     "TerminalSettings",
+    "TmdbSettings",
     "TransferSettings",
     "get_api_settings",
     "get_avatar_settings",
@@ -126,5 +130,6 @@ __all__ = [
     "get_server_settings",
     "get_shared_data_settings",
     "get_terminal_settings",
+    "get_tmdb_settings",
     "get_transfer_settings",
 ]

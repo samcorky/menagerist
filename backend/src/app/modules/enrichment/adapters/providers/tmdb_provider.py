@@ -1,0 +1,484 @@
+"""TMDB as an enrichment source: films, TV series and people.
+
+Uses TMDB's version 3 API with the owner's own "API Read Access Token", sent as a bearer
+token and never logged. TMDB's terms allow personal, non-commercial use only and ask for
+a credit line wherever its data shows, so the provider declares one (`ProviderInfo
+.attribution`). Pictures are served live through `image` and are never saved: a
+result's poster is read when shown, and a fetched record carries no picture address.
+
+A search also finds a record by its number: a pasted themoviedb.org address, `tmdb:603`
+or a bare `603` (see `tmdb_identifiers`), so a person who knows the record skips the
+list.
+"""
+
+import re
+from http import HTTPStatus
+from typing import TYPE_CHECKING, Final
+
+import structlog
+
+from app.modules.enrichment.adapters.providers._values import (
+    MAX_PICTURE_BYTES,
+    picture_type,
+    string_or_none,
+    strings,
+    whole_number,
+)
+from app.modules.enrichment.domain.errors import (
+    ProviderUnavailableError,
+    UnknownRecordKindError,
+)
+from app.modules.enrichment.domain.provider import (
+    Candidate,
+    EnrichedRecord,
+    ProviderImage,
+    ProviderInfo,
+    RecordKind,
+)
+from app.modules.enrichment.domain.tmdb_identifiers import parse_tmdb_reference
+from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.outbound_reply import (
+    OutboundReplyError,
+    ReplyProblem,
+    checked_get,
+    json_object,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from app.shared_kernel.outbound_http import OutboundHttp, OutboundResponse
+
+logger = structlog.get_logger()
+
+BASE_URL: Final = "https://api.themoviedb.org/3"
+_HOST: Final = "api.themoviedb.org"
+_SITE: Final = "https://www.themoviedb.org"
+# Posters and profile photos at a width that suits a result row; TMDB documents this
+# base address and its sizes, and serves them without the token.
+_PICTURE_URL: Final = "https://image.tmdb.org/t/p/w185/{ref}"
+_PICTURE_HOST: Final = "image.tmdb.org"
+# A picture's file name without its leading slash: the only thing put in the address.
+_PICTURE_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,60}\.(?:jpg|png)")
+_RECORD_ID: Final = re.compile(r"[1-9][0-9]{0,8}")
+MAX_BODY_BYTES: Final = 1_048_576
+MAX_TEXT: Final = 200
+_MAX_LIMIT: Final = 20
+_LANGUAGE: Final = "en-GB"
+_OVERVIEW_LENGTH: Final = 160
+_CAST_LENGTH: Final = 10
+_KNOWN_FOR_LENGTH: Final = 8
+_UNREACHABLE: Final = "TMDB could not be reached just now. Try again later."
+_UNREADABLE: Final = "TMDB sent a reply Menagerist could not read."
+_NO_TOKEN: Final = (
+    "TMDB has no access token on this server. An administrator needs to set one."
+)
+_BAD_TOKEN: Final = "TMDB did not accept the access token set on this server."
+_TRY_AGAIN: Final = frozenset(
+    {ReplyProblem.FAILED, ReplyProblem.RATE_LIMITED, ReplyProblem.SERVER_ERROR}
+)
+_INFO: Final = ProviderInfo(
+    key="tmdb",
+    label="TMDB",
+    kinds=(
+        RecordKind(key="movie", label="Films"),
+        RecordKind(key="tv", label="TV series"),
+        RecordKind(key="person", label="People"),
+    ),
+    needs_api_key=True,
+    attribution=(
+        "This product uses the TMDB API but is not endorsed or certified by TMDB."
+    ),
+    search_hint="Or paste a TMDB link, or tmdb: and its number, to go straight to it.",
+)
+# What a kind's records call their title and date, in TMDB's own words.
+_TITLE_KEYS: Final = {
+    "movie": ("title", "original_title", "release_date"),
+    "tv": ("name", "original_name", "first_air_date"),
+    "person": ("name", "original_name", ""),
+}
+_PICTURE_KEYS: Final = {
+    "movie": "poster_path",
+    "tv": "poster_path",
+    "person": "profile_path",
+}
+_EXTRA: Final = {
+    "movie": "credits,external_ids",
+    "tv": "credits,external_ids",
+    "person": "combined_credits,external_ids",
+}
+
+
+class TmdbProvider:
+    """Searches TMDB and fetches one record over the outbound client."""
+
+    def __init__(self, http: OutboundHttp, token: str | None) -> None:
+        """Initialise with the outbound client and the owner's access token, if set."""
+        self._http = http
+        self._token = token
+
+    @property
+    def info(self) -> ProviderInfo:
+        """Return what the provider is called and what it can search."""
+        return _INFO
+
+    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+        """Return up to `limit` records of `kind` for a name, or for a record's number.
+
+        A pasted address, `tmdb:603` or `movie/603` finds that one record. A bare
+        number is looked up as a record number and also searched as a title.
+        """
+        _require_kind(kind)
+        query = text.strip()
+        if not query:
+            return []
+        reference = parse_tmdb_reference(query)
+        if reference is not None and reference.kind not in (None, kind):
+            # TMDB numbers films, series and people separately: this is another kind.
+            return []
+        direct = await self._by_number(kind, reference.id) if reference else []
+        if reference is not None and reference.exact:
+            return direct
+        found = await self._by_name(kind, query[:MAX_TEXT], limit)
+        known = {candidate.external_id for candidate in direct}
+        return (
+            direct
+            + [candidate for candidate in found if candidate.external_id not in known]
+        )[: min(max(limit, 1), _MAX_LIMIT)]
+
+    async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
+        """Return the record `external_id`, with its credits.
+
+        Raises:
+            NotFoundError: If the id is not a record number, or there is no such record.
+            ProviderUnavailableError: If TMDB cannot be reached or read.
+        """
+        _require_kind(kind)
+        if not _RECORD_ID.fullmatch(external_id):
+            msg = f"TMDB has no {kind} '{external_id}'."
+            raise NotFoundError(msg)
+        response = await self._get(
+            f"/{kind}/{external_id}",
+            {"append_to_response": _EXTRA[kind], "language": _LANGUAGE},
+            missing_ok=True,
+        )
+        if response.status == HTTPStatus.NOT_FOUND:
+            msg = f"TMDB has no {kind} '{external_id}'."
+            raise NotFoundError(msg)
+        return EnrichedRecord(
+            external_id=external_id, kind=kind, fields=_fields(kind, _body(response))
+        )
+
+    async def image(self, ref: str) -> ProviderImage:
+        """Return the poster or photo whose file name is `ref`.
+
+        Raises:
+            NotFoundError: If `ref` is not a picture name, or there is no such picture.
+            ProviderUnavailableError: If it cannot be fetched, or is not a picture.
+        """
+        if not _PICTURE_REF.fullmatch(ref):
+            raise NotFoundError("TMDB has no such picture.")
+        try:
+            response = await checked_get(
+                self._http,
+                _PICTURE_URL.format(ref=ref),
+                host=_PICTURE_HOST,
+                max_bytes=MAX_PICTURE_BYTES,
+                also_return=(HTTPStatus.NOT_FOUND,),
+            )
+        except OutboundReplyError as exc:
+            raise _unavailable(exc) from exc
+        if response.status == HTTPStatus.NOT_FOUND:
+            raise NotFoundError("TMDB has no such picture.")
+        content_type = picture_type(response)
+        if content_type is None:
+            raise _unreadable("picture is not a picture")
+        return ProviderImage(content_type=content_type, data=response.body)
+
+    async def _by_number(self, kind: str, number: str) -> list[Candidate]:
+        """The record with this number as a list of one, or none when there is none."""
+        response = await self._get(
+            f"/{kind}/{number}", {"language": _LANGUAGE}, missing_ok=True
+        )
+        if response.status == HTTPStatus.NOT_FOUND:
+            return []
+        candidate = _candidate(kind, _body(response))
+        return [candidate] if candidate else []
+
+    async def _by_name(self, kind: str, query: str, limit: int) -> list[Candidate]:
+        """The records whose name matches `query`, best first."""
+        response = await self._get(
+            f"/search/{kind}",
+            {"query": query, "include_adult": "false", "language": _LANGUAGE},
+        )
+        results = _body(response).get("results")
+        found = (
+            _candidate(kind, doc)
+            for doc in (results if isinstance(results, list) else [])
+        )
+        return [c for c in found if c is not None][: min(max(limit, 1), _MAX_LIMIT)]
+
+    async def _get(
+        self,
+        path: str,
+        params: Mapping[str, str | int],
+        *,
+        missing_ok: bool = False,
+    ) -> OutboundResponse:
+        """Get `path` with the access token, refusing a reply that is not a success."""
+        if not self._token:
+            raise ProviderUnavailableError(_NO_TOKEN)
+        try:
+            return await checked_get(
+                self._http,
+                f"{BASE_URL}{path}",
+                host=_HOST,
+                headers={
+                    "Authorization": f"Bearer {self._token}",
+                    "Accept": "application/json",
+                },
+                params=params,
+                max_bytes=MAX_BODY_BYTES,
+                also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
+            )
+        except OutboundReplyError as exc:
+            raise _unavailable(exc) from exc
+
+
+def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
+    """The error for a request that failed; only the kind of failure is logged."""
+    failure = exc.failure.value if exc.failure else None
+    logger.warning(
+        "tmdb request failed",
+        problem=exc.problem.value,
+        failure=failure,
+        status=exc.status,
+    )
+    if exc.status == HTTPStatus.UNAUTHORIZED:
+        return ProviderUnavailableError(_BAD_TOKEN)
+    return ProviderUnavailableError(
+        _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
+    )
+
+
+def _unreadable(reason: str) -> ProviderUnavailableError:
+    """The error for a reply that cannot be used, logged with why (never the query)."""
+    logger.warning("tmdb reply unreadable", reason=reason)
+    return ProviderUnavailableError(_UNREADABLE)
+
+
+def _require_kind(kind: str) -> None:
+    if _INFO.kind(kind) is None:
+        msg = f"TMDB does not search '{kind}'."
+        raise UnknownRecordKindError(msg)
+
+
+def _body(response: OutboundResponse) -> dict[str, object]:
+    """Parse a reply as a JSON object, or say it could not be read."""
+    try:
+        return json_object(response)
+    except OutboundReplyError as exc:
+        raise _unreadable("not a json object") from exc
+
+
+def _year(date: object) -> int | None:
+    """The year a `YYYY-MM-DD` date starts with, or None."""
+    value = string_or_none(date)
+    return int(value[:4]) if value and value[:4].isdigit() else None
+
+
+def _shorten(value: object, length: int = _OVERVIEW_LENGTH) -> str | None:
+    """A long text cut at a word boundary, with an ellipsis."""
+    value = string_or_none(value)
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    if len(value) <= length:
+        return value
+    return value[:length].rsplit(" ", 1)[0].rstrip(",.;: ") + "…"
+
+
+def _picture_ref(path: object) -> str | None:
+    """A picture's file name from the path TMDB gives (`/abc.jpg`), if it is plain."""
+    name = string_or_none(path)
+    name = name.lstrip("/") if name else None
+    return name if name and _PICTURE_REF.fullmatch(name) else None
+
+
+def _names(value: object) -> list[str]:
+    """The `name` of each object in a list."""
+    if not isinstance(value, list):
+        return []
+    return [
+        name
+        for item in value
+        if isinstance(item, dict) and (name := string_or_none(item.get("name")))
+    ]
+
+
+def _candidate(kind: str, doc: object) -> Candidate | None:
+    """A search result, or a record read by its number, as a candidate."""
+    if not isinstance(doc, dict):
+        return None
+    number = whole_number(doc.get("id"))
+    title_key, original_key, date_key = _TITLE_KEYS[kind]
+    title = string_or_none(doc.get(title_key))
+    if number is None or number <= 0 or title is None:
+        return None
+    if kind == "person":
+        lines = (
+            string_or_none(doc.get("known_for_department")),
+            _known_for_line(doc.get("known_for")),
+        )
+    else:
+        original = string_or_none(doc.get(original_key))
+        year = _year(doc.get(date_key))
+        facts = [str(year)] if year else []
+        if original and original != title:
+            facts.append(original)
+        lines = (" · ".join(facts) or None, _shorten(doc.get("overview")))
+    return Candidate(
+        external_id=str(number),
+        title=title,
+        details=tuple(line for line in lines if line),
+        image=_picture_ref(doc.get(_PICTURE_KEYS[kind])),
+    )
+
+
+def _known_for_line(value: object) -> str | None:
+    """`Known for A, B, C` from a person's best-known films and series."""
+    if not isinstance(value, list):
+        return None
+    titles = [
+        title
+        for item in value
+        if isinstance(item, dict)
+        and (title := string_or_none(item.get("title") or item.get("name")))
+    ]
+    return f"Known for {', '.join(titles[:3])}" if titles else None
+
+
+def _fields(kind: str, doc: dict[str, object]) -> dict[str, object]:
+    """TMDB's own field names for a record; missing data is an empty list or None."""
+    number = whole_number(doc.get("id"))
+    fields: dict[str, object] = {"url": f"{_SITE}/{kind}/{number}"}
+    if kind == "movie":
+        fields |= _movie_fields(doc)
+    elif kind == "tv":
+        fields |= _series_fields(doc)
+    else:
+        fields |= _person_fields(doc)
+    return fields
+
+
+def _credits(doc: dict[str, object]) -> tuple[list[str], list[str]]:
+    """The cast's names in billing order, and the directors."""
+    credits_ = doc.get("credits")
+    credits_ = credits_ if isinstance(credits_, dict) else {}
+    cast = credits_.get("cast")
+    ordered = sorted(
+        (c for c in cast if isinstance(c, dict)) if isinstance(cast, list) else [],
+        key=lambda c: whole_number(c.get("order")) or 0,
+    )
+    crew = credits_.get("crew")
+    directors = [
+        name
+        for member in (crew if isinstance(crew, list) else [])
+        if isinstance(member, dict)
+        and member.get("job") == "Director"
+        and (name := string_or_none(member.get("name")))
+    ]
+    return _names(ordered)[:_CAST_LENGTH], list(dict.fromkeys(directors))
+
+
+def _movie_fields(doc: dict[str, object]) -> dict[str, object]:
+    cast, directors = _credits(doc)
+    runtime = whole_number(doc.get("runtime"))
+    return {
+        "title": string_or_none(doc.get("title")) or "",
+        "original_title": string_or_none(doc.get("original_title")),
+        "tagline": string_or_none(doc.get("tagline")),
+        "overview": string_or_none(doc.get("overview")),
+        "release_date": string_or_none(doc.get("release_date")),
+        "release_year": _year(doc.get("release_date")),
+        "runtime": runtime if runtime else None,
+        "genres": _names(doc.get("genres")),
+        "directors": directors,
+        "cast": cast,
+        "production_countries": _names(doc.get("production_countries")),
+        "original_language": string_or_none(doc.get("original_language")),
+        "status": string_or_none(doc.get("status")),
+        "imdb_id": string_or_none(doc.get("imdb_id")),
+        "homepage": string_or_none(doc.get("homepage")),
+    }
+
+
+def _series_fields(doc: dict[str, object]) -> dict[str, object]:
+    cast, _directors = _credits(doc)
+    lengths = doc.get("episode_run_time")
+    external = doc.get("external_ids")
+    return {
+        "name": string_or_none(doc.get("name")) or "",
+        "original_name": string_or_none(doc.get("original_name")),
+        "tagline": string_or_none(doc.get("tagline")),
+        "overview": string_or_none(doc.get("overview")),
+        "first_air_date": string_or_none(doc.get("first_air_date")),
+        "first_air_year": _year(doc.get("first_air_date")),
+        "last_air_date": string_or_none(doc.get("last_air_date")),
+        "number_of_seasons": whole_number(doc.get("number_of_seasons")),
+        "number_of_episodes": whole_number(doc.get("number_of_episodes")),
+        "episode_run_time": whole_number(lengths[0])
+        if isinstance(lengths, list) and lengths
+        else None,
+        "genres": _names(doc.get("genres")),
+        "creators": _names(doc.get("created_by")),
+        "cast": cast,
+        "networks": _names(doc.get("networks")),
+        "origin_country": strings(doc.get("origin_country")),
+        "original_language": string_or_none(doc.get("original_language")),
+        "status": string_or_none(doc.get("status")),
+        "imdb_id": string_or_none(external.get("imdb_id"))
+        if isinstance(external, dict)
+        else None,
+        "homepage": string_or_none(doc.get("homepage")),
+    }
+
+
+def _person_fields(doc: dict[str, object]) -> dict[str, object]:
+    return {
+        "name": string_or_none(doc.get("name")) or "",
+        "also_known_as": strings(doc.get("also_known_as"))[:5],
+        "biography": string_or_none(doc.get("biography")),
+        "birthday": string_or_none(doc.get("birthday")),
+        "deathday": string_or_none(doc.get("deathday")),
+        "place_of_birth": string_or_none(doc.get("place_of_birth")),
+        "known_for_department": string_or_none(doc.get("known_for_department")),
+        "known_for": _best_known(doc.get("combined_credits")),
+        "imdb_id": string_or_none(doc.get("imdb_id")),
+        "homepage": string_or_none(doc.get("homepage")),
+    }
+
+
+def _votes(credit: dict[str, object]) -> int:
+    return whole_number(credit.get("vote_count")) or 0
+
+
+def _played_themselves(credit: dict[str, object]) -> bool:
+    """Whether a credit is a person appearing as themselves, as on a talk show."""
+    role = string_or_none(credit.get("character")) or ""
+    return role.lower().startswith("self")
+
+
+def _best_known(credits_: object) -> list[str]:
+    """The titles a person's roles are best known by, most voted for first.
+
+    Appearances as themselves are left out: they are talk shows and awards, not what
+    the person is known for.
+    """
+    cast = credits_.get("cast") if isinstance(credits_, dict) else None
+    entries = [c for c in cast if isinstance(c, dict)] if isinstance(cast, list) else []
+    roles = sorted(
+        (c for c in entries if not _played_themselves(c)), key=_votes, reverse=True
+    )
+    titles = (string_or_none(c.get("title") or c.get("name")) for c in roles)
+    return list(dict.fromkeys(t for t in titles if t))[:_KNOWN_FOR_LENGTH]

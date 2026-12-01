@@ -37,9 +37,16 @@ from app.modules.enrichment.adapters.platform.in_memory_item_types import (
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.conversion import TargetKind
-from app.modules.enrichment.domain.provider import ProviderImage
+from app.modules.enrichment.domain.provider import (
+    ProviderImage,
+    ProviderInfo,
+    RecordKind,
+)
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -48,10 +55,6 @@ from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-
-    from app.modules.enrichment.adapters.providers.in_memory_provider import (
-        InMemoryEnrichmentProvider,
-    )
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 
@@ -214,8 +217,33 @@ def test_the_sources_a_type_is_given_are_read_back_and_make_the_button_appear(
             "kind": "movie",
             "kind_label": "Movies",
             "link": None,
+            "attribution": None,
+            "search_hint": None,
         }
     ]
+
+
+def test_a_source_that_asks_for_a_credit_gives_it_with_its_hint(
+    books: InMemoryEnrichmentProvider,
+) -> None:
+    """The credit and the hint a source words are passed on for the search to show."""
+    credited = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="films",
+            label="Film database",
+            kinds=(RecordKind(key="movie", label="Movies"),),
+            attribution="Data from the film database.",
+            search_hint="Or paste a link.",
+        ),
+        {},
+    )
+    client = _sources_client(["films"], credited, books)
+    _put(client, [{"provider": "films", "kind": "movie", "mapping": {}}])
+
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+
+    assert offered[0]["attribution"] == "Data from the film database."
+    assert offered[0]["search_hint"] == "Or paste a link."
 
 
 def test_a_type_with_no_source_offers_its_items_nothing(

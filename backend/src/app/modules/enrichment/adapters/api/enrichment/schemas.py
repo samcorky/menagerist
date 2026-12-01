@@ -198,6 +198,10 @@ ITEM_SOURCE_EXAMPLE: dict[str, Any] = {
     "kind": "movie",
     "kind_label": "Movies",
     "link": ITEM_SOURCE_LINK_EXAMPLE,
+    "attribution": (
+        "This product uses the TMDB API but is not endorsed or certified by TMDB."
+    ),
+    "search_hint": "Or paste a TMDB link, or tmdb: and its number.",
 }
 
 
@@ -225,6 +229,12 @@ class ItemSourceResponse(BaseModel):
     link: ItemSourceLinkResponse | None = Field(
         description="The record the item is already matched to, or null."
     )
+    attribution: str | None = Field(
+        description="The credit the source asks to be shown beside its data, if any."
+    )
+    search_hint: str | None = Field(
+        description="What else its search understands, such as a link, if it says."
+    )
 
     @classmethod
     def from_domain(cls, source: ItemSource) -> ItemSourceResponse:
@@ -235,6 +245,8 @@ class ItemSourceResponse(BaseModel):
             provider_label=source.provider_label,
             kind=source.kind,
             kind_label=source.kind_label,
+            attribution=source.attribution,
+            search_hint=source.search_hint,
             link=None
             if link is None
             else ItemSourceLinkResponse(

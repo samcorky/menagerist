@@ -220,6 +220,17 @@ What the terminal the process writes to can show.
 | --- | --- | --- | --- | --- | --- |
 | `NO_COLOR` | text | unset | any | Deployment only | Set to any value that does not start with 0 to turn off colour in console logs (see https://no-color.org). |
 
+## TMDB
+
+TMDB, a film, TV and people source that needs its own access token.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_TMDB_ENABLED` | true or false | `false` | any | Admin setting | Whether TMDB may be searched to fill in an item. It is off until turned on, and needs the access token set first. TMDB's terms allow personal, non-commercial use only; do not turn this on for a service that is sold or run for profit. |
+| `MENAGERIST_ENRICHMENT_TMDB_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND` | whole number | `4` | 1 to 20 | Admin setting | How many lookups this server makes to TMDB each second, across all workers. TMDB publishes no fixed limit but treats heavy use as a breach of its terms, so keep this low. |
+| `MENAGERIST_ENRICHMENT_TMDB_READ_TOKEN` | secret | none (sensitive) | any | Deployment only | The API Read Access Token from your own TMDB account. It is sent to TMDB with each lookup and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
+
 ## Imports
 
 How long uploaded import files are kept.

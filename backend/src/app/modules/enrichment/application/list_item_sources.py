@@ -36,6 +36,8 @@ class ItemSource:
     kind: str
     kind_label: str
     link: EnrichmentLink | None
+    attribution: str | None
+    search_hint: str | None
 
 
 class ListItemSources(
@@ -96,6 +98,8 @@ class ListItemSources(
                     kind=source.kind,
                     kind_label=kind.label,
                     link=links.get(source.provider),
+                    attribution=provider.info.attribution,
+                    search_hint=provider.info.search_hint,
                 )
             )
         return offered

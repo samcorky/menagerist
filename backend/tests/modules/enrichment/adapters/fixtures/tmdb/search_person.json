@@ -1,0 +1,28 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "id": 6384,
+      "name": "Keanu Reeves",
+      "known_for_department": "Acting",
+      "profile_path": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+      "known_for": [
+        {
+          "id": 603,
+          "media_type": "movie",
+          "title": "The Matrix"
+        },
+        {
+          "id": 245891,
+          "media_type": "movie",
+          "title": "John Wick"
+        },
+        {
+          "id": 324552,
+          "media_type": "movie",
+          "title": "John Wick: Chapter 2"
+        }
+      ]
+    }
+  ]
+}
