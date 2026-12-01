@@ -2401,3 +2401,14 @@ The link search drew each result as a button holding the whole row, which left n
 - **The source says where the record lives.** Each candidate carries a `url`, the record's own page on the source's site (TMDB `/movie/603`, `/collection/645`; Open Library `/books/OL…M`, `/authors/OL…A`). It is built by the provider from the record's id, so it is always the source's host and a person can look at the record before choosing it. The cache version was bumped, as the stored result changed shape.
 - **The card shows a record and takes the action as a slot,** so the link search ("Link", "Choose"), the lookup ("Open", "Add as Film", "View on TMDB") and the item's Sources card can share it. A button in the slot stretches over the card, which keeps the card the click target while the source's name, with a small icon ("TMDB ↗"), stays a link of its own to the record at the source (a link cannot sit inside a button).
 - **Titles wrap.** A name is never cut short with an ellipsis; the detail lines already wrapped.
+
+## The search popup runs a few actions (2026-12-01)
+
+Typing "add item" or "sign out" found nothing, so reaching a command meant leaving the keyboard (#534). The popup has an Actions group, after Pages.
+
+- **A short, fixed list in the browser,** like the pages list, so nothing is asked of the server: Add an item (opens quick capture, as `n` does), Add a collection (opens the New collection form on the Collections page, through `?new=1`, which is then taken off the address), Use the light, dark or device theme (three actions, not a toggle, so the result is never a guess), Show keyboard shortcuts, and Sign out. Each matches on its name and on keywords ("logout", "dark mode", "hotkeys"), and every word of the query must be in the name or keywords.
+- **Only what the person may do is listed.** Add an item needs the permission to write items, Add a collection the permission to write collections; the rest need none.
+- **Nothing hard to take back runs from one choice.** Sign out asks first in a dialog; the theme actions are undone by choosing another.
+- **They rank below results.** An action scores half what a page would for the same match, so a stray word never puts a command above a result that matches as well; with no tie to break they sit after the pages in every page's order.
+- **The shortcuts help has one shared open state** (`shortcutsHelp`), as quick capture has `captureController`, so the `?` key and the popup open the same dialog.
+- **Where this leads:** the same group can hold the lookup's "Add as Film" and "Open" (#979), which are also results that run something instead of navigating.

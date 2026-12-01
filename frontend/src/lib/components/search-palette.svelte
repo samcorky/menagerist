@@ -4,7 +4,18 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/auth.svelte.js';
+	import { captureController } from '$lib/capture.svelte';
+	import { shortcutsHelp } from '$lib/shortcuts-help.svelte';
+	import { themeController } from '$lib/theme.svelte';
+	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+	import {
+		actionScore,
+		matchActions,
+		needsConfirmation,
+		type PaletteAction
+	} from '$lib/palette-actions';
 	import { typeNames } from '$lib/type-names';
 	import { ArrowRight, Search } from '@lucide/svelte';
 	import { collectionRouteParams } from '$lib/collections';
@@ -128,6 +139,9 @@
 	const canSettings = $derived(auth.can('settings:instance:read'));
 	const canTasks = $derived(auth.can('scheduling:job:read'));
 	const canUsers = $derived(auth.can('identity:user:list'));
+	// Matched in the browser, as the pages are, and only the ones this person may run.
+	const actionRows = $derived(matchActions(query, (permission) => auth.can(permission)));
+	let confirmingSignOut = $state(false);
 	// Only what this person may open is named, so nobody learns of a kind they cannot search.
 	const hint = $derived.by(() => {
 		const kinds = [
@@ -164,7 +178,8 @@
 			okRows(groups.preferences).length +
 			okRows(groups.settings).length +
 			okRows(groups.tasks).length +
-			groups.pages.length
+			groups.pages.length +
+			actionRows.length
 	);
 	const paletteState = $derived({
 		query,
@@ -176,7 +191,9 @@
 	const view = $derived(paletteView(paletteState));
 	const announcement = $derived(liveMessage(paletteState));
 	// Rows from an earlier query stay up until their source answers; they cannot be opened
-	const staleKeys = $derived(debouncing ? [...ASYNC_KEYS, 'pages' as const] : loading);
+	const staleKeys = $derived<readonly PaletteGroup[]>(
+		debouncing ? [...ASYNC_KEYS, 'pages'] : loading
+	);
 	// The best match in each group decides the order; the page only breaks ties.
 	const displayOrder = $derived.by(() => {
 		const best: Partial<Record<PaletteGroup, number>> = {};
@@ -196,6 +213,11 @@
 		// Pages are matched in the browser, so it rates them on the server's scale.
 		if (groups.pages.length > 0) {
 			best.pages = Math.max(...groups.pages.map((r) => localScore(r.label, query)));
+		}
+		// An action ranks below a result that matches as well as it does, so a stray word never
+		// puts a command first.
+		if (actionRows.length > 0) {
+			best.actions = Math.max(...actionRows.map((action) => actionScore(action, query)));
 		}
 		return orderGroups(layout.order, best);
 	});
@@ -236,6 +258,8 @@
 				return okRows(groups.tasks).map((r) => `task:${r.ref}`);
 			case 'pages':
 				return groups.pages.map((r) => `page:${r.path}`);
+			case 'actions':
+				return actionRows.map((r) => `action:${r.id}`);
 		}
 	}
 
@@ -437,6 +461,41 @@
 	// `resolve` has one overload per route, and TypeScript cannot check a union of more than 25
 	// routes against them, so a static route is given as the one it accepts for any of them.
 	const href = (path: StaticRoute) => resolve(path as '/');
+	/** Runs an action. It leaves the popup first; one that asks, asks in a dialog of its own. */
+	function runAction(action: PaletteAction) {
+		onOpenChange(false);
+		switch (action.id) {
+			case 'add-item':
+				captureController.show();
+				break;
+			case 'add-collection':
+				navigating = true;
+				void goto(resolve('/collections?new=1'));
+				break;
+			case 'theme-light':
+				themeController.set('light');
+				break;
+			case 'theme-dark':
+				themeController.set('dark');
+				break;
+			case 'theme-system':
+				themeController.set('system');
+				break;
+			case 'shortcuts':
+				shortcutsHelp.show();
+				break;
+			case 'sign-out':
+				confirmingSignOut = needsConfirmation(action.id);
+				break;
+		}
+	}
+
+	async function signOut() {
+		confirmingSignOut = false;
+		const result = await auth.signOut();
+		if (!result.ok) toast.error("Couldn't sign out", { description: result.message });
+	}
+
 	const openPage = (path: StaticRoute) => choose('pages', () => void goto(href(path)));
 	// The pages open at the top: none of them takes a link to one row.
 	const openSavedField = () => choose('savedFields', () => void goto(href(SAVED_FIELDS_PAGE)));
@@ -762,6 +821,25 @@
 	{/if}
 {/snippet}
 
+{#snippet actionsGroup()}
+	{#if actionRows.length > 0}
+		<Command.Group heading="Actions">
+			{#each actionRows as action (action.id)}
+				<Command.Item
+					value={`action:${action.id}`}
+					class="pointer-coarse:min-h-11"
+					onSelect={() => runAction(action)}
+				>
+					<div class="min-w-0 flex-1">
+						<span class="block truncate font-medium">{action.label}</span>
+						<p class="truncate text-xs text-muted-foreground">Action</p>
+					</div>
+				</Command.Item>
+			{/each}
+		</Command.Group>
+	{/if}
+{/snippet}
+
 {#snippet results()}
 	{#if view === 'hint'}
 		<p class="py-6 text-center text-sm text-muted-foreground" aria-hidden="true">
@@ -803,8 +881,10 @@
 					{@render settingsGroup()}
 				{:else if key === 'tasks'}
 					{@render tasksGroup()}
-				{:else}
+				{:else if key === 'pages'}
 					{@render pagesGroup()}
+				{:else}
+					{@render actionsGroup()}
 				{/if}
 			{/each}
 			<Command.Item value={SEE_ALL_VALUE} class="pointer-coarse:min-h-11" onSelect={seeAll}>
@@ -884,3 +964,13 @@
 		</ResponsiveDialog.Content>
 	</ResponsiveDialog.Root>
 {/if}
+
+<ConfirmDialog
+	open={confirmingSignOut}
+	title="Sign out?"
+	description="You will need to sign in again to use Menagerist."
+	confirmLabel="Sign out"
+	destructive={false}
+	onOpenChange={(open) => (confirmingSignOut = open)}
+	onConfirm={() => void signOut()}
+/>

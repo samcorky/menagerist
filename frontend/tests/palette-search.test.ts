@@ -30,6 +30,7 @@ describe('GROUP_CAPS', () => {
 			packs: 3,
 			users: 3,
 			pages: 4,
+			actions: 4,
 			preferences: 4,
 			settings: 4,
 			tasks: 3,
@@ -161,6 +162,7 @@ describe('paletteLayout', () => {
 			'savedFields',
 			'packs',
 			'pages',
+			'actions',
 			'preferences',
 			'settings',
 			'tasks',
@@ -178,7 +180,7 @@ describe('paletteLayout', () => {
 		expect(paletteLayout('/settings/server').order.slice(0, 2)).toEqual(['settings', 'tasks']);
 		expect(first('/admin')).toBe('settings');
 		expect(first('/items/')).toBe('items');
-		expect(paletteLayout('/settings/server').order).toHaveLength(10);
+		expect(paletteLayout('/settings/server').order).toHaveLength(11);
 		expect(paletteLayout('/settings/preferences').order[0]).toBe('preferences');
 	});
 	it('leads with saved fields, example packs or users on the page that holds them', () => {
@@ -192,7 +194,7 @@ describe('paletteLayout', () => {
 		const layout = paletteLayout('/collections/my%20films');
 		expect(layout.collection).toBe('my films');
 		expect(layout.order[0]).toBe('collectionItems');
-		expect(layout.order).toHaveLength(11);
+		expect(layout.order).toHaveLength(12);
 		expect(paletteLayout('/collections/%E0%A4%A').collection).toBe('%E0%A4%A');
 	});
 	it('gives no group extra rows when no page leads', () => {

@@ -168,6 +168,24 @@
 		});
 	});
 
+	// "Add a collection" in the search popup comes here as `?new=1`: open the New collection dialog,
+	// and take the parameter off the address, so reloading the page does not open it again.
+	$effect(() => {
+		if (page.url.searchParams.get('new') !== '1') return;
+		untrack(() => {
+			resetDialog();
+			dialogOpen = true;
+		});
+		const params = new SvelteURLSearchParams(page.url.searchParams);
+		params.delete('new');
+		const rest = params.toString();
+		void goto(resolve(rest ? `/collections?${rest}` : '/collections'), {
+			replaceState: true,
+			keepFocus: true,
+			noScroll: true
+		});
+	});
+
 	$effect(() => {
 		const value = normaliseQuery(searchInput);
 		const timer = setTimeout(() => {

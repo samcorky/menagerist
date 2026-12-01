@@ -58,6 +58,7 @@
 	import DeviceNameDialog from '$lib/components/device-name-dialog.svelte';
 	import { registerShortcut, attachShortcuts } from '$lib/shortcuts.svelte';
 	import ShortcutsHelpDialog from '$lib/components/shortcuts-help-dialog.svelte';
+	import { shortcutsHelp } from '$lib/shortcuts-help.svelte';
 
 	// On a phone the keyboard takes half the screen, so the bottom bar steps aside while a text
 	// field has focus instead of riding above the keyboard.
@@ -77,8 +78,6 @@
 	}
 
 	let { children } = $props();
-
-	let helpOpen = $state(false);
 
 	$effect(() => {
 		themeController.init();
@@ -291,7 +290,7 @@
 			keys: '[Shift]+?',
 			description: 'Show keyboard shortcuts',
 			group: 'Global',
-			handler: () => (helpOpen = true)
+			handler: () => shortcutsHelp.show()
 		});
 	});
 
@@ -328,7 +327,7 @@
 {#if !inlineSearch.current}
 	<SearchPalette />
 {/if}
-<ShortcutsHelpDialog open={helpOpen} onOpenChange={(v) => (helpOpen = v)} />
+<ShortcutsHelpDialog open={shortcutsHelp.open} onOpenChange={(v) => (shortcutsHelp.open = v)} />
 
 <TooltipProvider>
 	<!-- Fixed, not h-dvh: on Chrome for Android 100dvh can exceed the visible area, which lets the
