@@ -164,3 +164,38 @@ async def test_purging_an_item_removes_every_persons_links_to_it_and_no_others(
     everyone = ContentFilter.everyone()
     assert await repository.list_for_item(ITEM, scope=everyone) == []
     assert len(await repository.list_for_item(OTHER_ITEM, scope=everyone)) == 1
+
+
+async def test_several_records_are_read_in_one_go_and_only_for_the_owner(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Each record maps to its items; one with none is absent; no one else is seen."""
+    await repository.add(_link(external_id="OL1M"))
+    await repository.add(_link(item=OTHER_ITEM, external_id="OL1M"))
+    await repository.add(_link(item=uuid.uuid4(), external_id="OL2M"))
+    await repository.add(_link(owner=YOU, item=uuid.uuid4(), external_id="OL3M"))
+    await repository.add(_link(item=uuid.uuid4(), provider="films", external_id="OL1M"))
+
+    found = await repository.list_for_records(
+        "open_library", ["OL1M", "OL2M", "OL3M", "OL4M"], scope=ContentFilter.of(ME)
+    )
+
+    assert set(found) == {"OL1M", "OL2M"}
+    assert {link.item_id for link in found["OL1M"]} == {ITEM, OTHER_ITEM}
+    assert all(
+        link.provider == "open_library" for links in found.values() for link in links
+    )
+
+
+async def test_asking_for_no_records_reads_nothing(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """An empty list gives an empty answer."""
+    await repository.add(_link())
+
+    assert (
+        await repository.list_for_records(
+            "open_library", [], scope=ContentFilter.of(ME)
+        )
+        == {}
+    )

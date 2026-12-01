@@ -32,6 +32,10 @@ class TypeSourceRepository(Protocol):
         """Return the sources of each type asked about; a type with none is absent."""
         ...
 
+    async def list_all(self, *, scope: ContentFilter) -> list[TypeSource]:
+        """Return every source of every type in `scope`, in listed order."""
+        ...
+
     async def remove_for_type(
         self, type_id: uuid.UUID, *, scope: ContentFilter
     ) -> None:

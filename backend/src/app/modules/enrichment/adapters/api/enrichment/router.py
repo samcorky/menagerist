@@ -18,6 +18,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_link_item_use_case,
     get_list_enrichment_providers_use_case,
     get_list_item_sources_use_case,
+    get_look_up_records_use_case,
     get_review_item_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
@@ -29,6 +30,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     CANDIDATE_EXAMPLE,
     ITEM_SOURCE_EXAMPLE,
     ITEM_SOURCE_LINK_EXAMPLE,
+    LOOKUP_GROUP_EXAMPLE,
     PROVIDER_EXAMPLE,
     REVIEW_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
@@ -40,6 +42,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ItemSourceLinkResponse,
     ItemSourceResponse,
     LinkItemRequest,
+    LookupGroupResponse,
+    LookUpRequest,
     ReviewRequest,
     ReviewResponse,
     SearchSourceRequest,
@@ -67,6 +71,7 @@ from app.modules.enrichment.application.list_item_sources import (
     ListItemSources,
     ListItemSourcesQuery,
 )
+from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
@@ -84,7 +89,12 @@ from app.modules.enrichment.domain.errors import (
     UnknownRecordKindError,
 )
 from app.shared_kernel.actor import Actor
-from app.shared_kernel.errors import ConflictError, NotFoundError, StaleVersionError
+from app.shared_kernel.errors import (
+    ConflictError,
+    NotFoundError,
+    StaleVersionError,
+    ValidationError,
+)
 
 router = APIRouter(
     prefix="/enrichment", tags=["Enrichment"], route_class=PermissionAwareRoute
@@ -301,6 +311,33 @@ async def search_item_candidates(
         CandidateResponse.from_domain(candidate, payload.provider)
         for candidate in found
     ]
+
+
+@router.post(
+    "/lookup",
+    response_model=list[LookupGroupResponse],
+    operation_id="look_up_records",
+    responses={
+        200: {"content": {"application/json": {"example": [LOOKUP_GROUP_EXAMPLE]}}},
+        **error_response(ValidationError, detail="Enter something to look up."),
+    },
+)
+async def look_up_records(
+    payload: LookUpRequest,
+    use_case: Annotated[LookUpRecords, Depends(get_look_up_records_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[LookupGroupResponse]:
+    """Look for records across the sources the person's item types use.
+
+    One group for each turned-on source and kind some type of the person is set up for,
+    each with its best few matches and the items already matched to them. Nothing is
+    created or linked. A source that cannot be reached gives a group with a `failure`
+    and no records, and the others are still answered. The credit each source asks
+    for is on the list of sources, not repeated here. It is a `POST` because it asks
+    outside services, which a `GET` must not do.
+    """
+    groups = await use_case.handle(payload.to_query(), actor)
+    return [LookupGroupResponse.from_domain(group) for group in groups]
 
 
 @router.put(

@@ -100,6 +100,17 @@ class SqlAlchemyTypeSourceRepository:
             found.setdefault(model.type_id, []).append(_to_domain(model))
         return found
 
+    async def list_all(self, *, scope: ContentFilter) -> list[TypeSource]:
+        """Return every source of every type in `scope`, in listed order."""
+        statement = (
+            select(TypeSourceModel)
+            .where(owned_by(TypeSourceModel, scope.user_id))
+            .order_by(TypeSourceModel.position, TypeSourceModel.provider)
+        )
+        return [
+            _to_domain(m) for m in (await self._session.execute(statement)).scalars()
+        ]
+
     async def remove_for_type(
         self, type_id: uuid.UUID, *, scope: ContentFilter
     ) -> None:
