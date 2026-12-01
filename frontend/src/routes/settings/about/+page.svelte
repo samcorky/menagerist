@@ -74,9 +74,14 @@
 			<h2 id="about-credits" class="font-heading text-lg font-semibold">Credits</h2>
 			<ul class="divide-y rounded-xl border">
 				{#each credits as credit (credit.key)}
-					<li class="space-y-0.5 px-3 py-2">
-						<p class="text-sm font-medium">{credit.label}</p>
-						<p class="text-sm text-muted-foreground">{credit.notice}</p>
+					<li class="flex items-center gap-3 px-3 py-2">
+						{#if credit.logo}
+							<img src={credit.logo} alt="{credit.label} logo" class="h-6 w-auto shrink-0" />
+						{/if}
+						<div class="min-w-0 space-y-0.5">
+							<p class="text-sm font-medium">{credit.label}</p>
+							<p class="text-sm text-muted-foreground">{credit.notice}</p>
+						</div>
 					</li>
 				{/each}
 			</ul>

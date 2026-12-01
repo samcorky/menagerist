@@ -31,6 +31,7 @@ test('TMDB is credited while it is turned on, and not once it is off', async ({
 	const credits = page.getByTestId('about-credits');
 	await expect(credits).toContainText('TMDB');
 	await expect(credits).toContainText('not endorsed, certified, or otherwise approved by TMDB');
+	await expect(credits.getByRole('img', { name: 'TMDB logo' })).toBeVisible();
 
 	await request.delete(`/api/v1/settings/instance/${TMDB_ENABLED}`);
 	await page.reload();
