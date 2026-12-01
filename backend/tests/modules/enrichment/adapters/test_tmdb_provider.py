@@ -330,7 +330,12 @@ async def test_it_gives_no_picture_address_in_a_fetched_record() -> None:
     assert not any(
         "poster" in key or "image" in key or "photo" in key for key in fields
     )
-    assert not any("image.tmdb.org" in str(value) for value in fields.values())
+    addresses = {
+        key
+        for key, value in fields.items()
+        if isinstance(value, str) and value.startswith("http")
+    }
+    assert addresses <= {"url", "homepage"}
 
 
 async def test_it_fills_missing_data_with_empty_values() -> None:
