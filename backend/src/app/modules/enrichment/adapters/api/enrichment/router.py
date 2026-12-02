@@ -18,6 +18,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_link_item_use_case,
     get_list_enrichment_providers_use_case,
     get_list_item_sources_use_case,
+    get_list_source_records_use_case,
     get_look_up_records_use_case,
     get_review_item_use_case,
     get_search_candidates_use_case,
@@ -48,6 +49,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ReviewResponse,
     SearchSourceRequest,
     SetTypeSourcesRequest,
+    SourceRecordsPageResponse,
+    SourceSearchRequest,
     TypeSourceResponse,
     UndoReviewRequest,
     UndoReviewResponse,
@@ -71,6 +74,7 @@ from app.modules.enrichment.application.list_item_sources import (
     ListItemSources,
     ListItemSourcesQuery,
 )
+from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
@@ -338,6 +342,36 @@ async def look_up_records(
     """
     groups = await use_case.handle(payload.to_query(), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
+
+
+@router.post(
+    "/sources/{provider}/kinds/{kind}/search",
+    response_model=SourceRecordsPageResponse,
+    operation_id="search_source_records",
+    responses={
+        **error_response(ValidationError, detail="Enter something to look up."),
+        **error_response(
+            NotFoundError, detail="No turned-on source offers 'movie' at 'tmdb'."
+        ),
+    },
+)
+async def search_source_records(
+    provider: Annotated[str, Path(description="Key of the source.")],
+    kind: Annotated[str, Path(description="Key of the kind of record.")],
+    payload: SourceSearchRequest,
+    use_case: Annotated[ListSourceRecords, Depends(get_list_source_records_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> SourceRecordsPageResponse:
+    """Page through one source's records of one kind, in the source's own order.
+
+    The lookup gives the best few of each kind; this is the rest of one of them, a
+    page at a time, by `cursor`. Each record lists the items already matched to it.
+    The order is the source's ranking, so there is no `sort`, and no total, as the
+    sources count their matches loosely. At most 200 records in. It is a `POST`
+    because it asks an outside service, which a `GET` must not do.
+    """
+    page = await use_case.handle(payload.to_query(provider, kind), actor)
+    return SourceRecordsPageResponse.from_page(page, provider)
 
 
 @router.put(

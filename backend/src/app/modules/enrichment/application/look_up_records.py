@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 MAX_TEXT_LENGTH: Final = 200
 # Each source and kind asked is a request to an outside service, so a lookup names few.
 MAX_KINDS: Final = 12
-# A few of the best records of each kind: a lookup is for finding the one, not browsing.
+# A few of the best records of each kind; the rest of a kind is a list of its own.
 RESULTS_PER_KIND: Final = 5
 
 
@@ -65,7 +65,8 @@ class LookupGroup:
     """What one source offered for one kind of record, and which types use it.
 
     `failure` says why the source gave nothing, when it could not be asked; the other
-    groups are still answered.
+    groups are still answered. `has_more` says the source has more records of the kind
+    than these, which the list of that kind pages through.
     """
 
     provider: str
@@ -75,6 +76,7 @@ class LookupGroup:
     type_ids: tuple[uuid.UUID, ...]
     records: tuple[LookedUpRecord, ...]
     failure: str | None
+    has_more: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -163,12 +165,17 @@ class LookUpRecords(
         ]
 
     async def _group(
-        self, target: _Target, outcome: list[Candidate] | str, scope: ContentFilter
+        self,
+        target: _Target,
+        outcome: list[Candidate] | str,
+        scope: ContentFilter,
     ) -> LookupGroup:
         """Words an answer, or why there was none, with the items already matched."""
         info = target.provider.info
         kind = info.kind(target.kind)
-        candidates = [] if isinstance(outcome, str) else outcome
+        # One more than is shown was asked for, to tell the end from a full group.
+        found = [] if isinstance(outcome, str) else outcome
+        candidates = found[:RESULTS_PER_KIND]
         # One read for the whole group, however many records it offers.
         matched = await self._repos.links.list_for_records(
             info.key, [c.external_id for c in candidates], scope=scope
@@ -190,12 +197,15 @@ class LookUpRecords(
             type_ids=target.type_ids,
             records=tuple(records),
             failure=outcome if isinstance(outcome, str) else None,
+            has_more=len(found) > RESULTS_PER_KIND,
         )
 
 
 async def _ask(target: _Target, text: str) -> list[Candidate] | str:
-    """The records a source offers, or the reason it could not be asked."""
+    """The records a source offers, one past those shown, or why it was not asked."""
     try:
-        return await target.provider.search(target.kind, text, limit=RESULTS_PER_KIND)
+        return await target.provider.search(
+            target.kind, text, limit=RESULTS_PER_KIND + 1
+        )
     except (ProviderUnavailableError, ProviderBusyError) as exc:
         return str(exc)

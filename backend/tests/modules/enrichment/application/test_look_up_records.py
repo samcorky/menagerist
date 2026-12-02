@@ -225,7 +225,9 @@ class _Failing(InMemoryEnrichmentProvider):
         )
         self._error = error
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
         """Fail the way an unreachable source does."""
         raise self._error
 
@@ -283,6 +285,19 @@ async def test_only_the_best_few_of_each_kind_are_returned() -> None:
     [group] = await world.ask("thing")
 
     assert len(group.records) == RESULTS_PER_KIND
+    assert group.has_more is True
+
+
+async def test_a_group_with_no_more_than_it_shows_says_so(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """Asking one record more than is shown tells the end from a full group."""
+    world = _World([films], enabled=["films"])
+    await world.use(FILM, ("films", "movie"))
+
+    [group] = await world.ask("matrix")
+
+    assert group.has_more is False
 
 
 async def test_a_person_with_no_sources_set_up_gets_nothing(

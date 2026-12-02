@@ -27,8 +27,13 @@ class EnrichmentProvider(Protocol):
         """Whether a key is set for a source that needs one; never the key itself."""
         ...
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
-        """Return up to `limit` records of `kind` matching `text`, best first."""
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        """Return up to `limit` records of `kind` matching `text`, best first.
+
+        `offset` skips that many of the best, so a later window follows the first.
+        """
         ...
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:

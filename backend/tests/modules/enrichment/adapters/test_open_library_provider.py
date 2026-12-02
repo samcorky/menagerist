@@ -241,8 +241,8 @@ async def test_text_is_cut_to_200_characters() -> None:
     assert http.requests[0].params["q"] == "a" * MAX_TEXT
 
 
-@pytest.mark.parametrize(("asked", "sent"), [(0, 1), (-3, 1), (7, 7), (500, 20)])
-async def test_the_limit_is_clamped_to_one_to_twenty(asked: int, sent: int) -> None:
+@pytest.mark.parametrize(("asked", "sent"), [(0, 1), (-3, 1), (7, 7), (500, 40)])
+async def test_the_limit_is_clamped_to_one_to_forty(asked: int, sent: int) -> None:
     """Open Library is never asked for an unbounded page."""
     http = InMemoryOutboundHttp()
     http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
@@ -695,6 +695,37 @@ async def test_an_authors_id_goes_straight_to_the_author(pasted: str) -> None:
 
     assert [r.url for r in http.requests] == [author_url(DAHL)]
     assert [(c.external_id, c.title) for c in found] == [(DAHL, "Roald Dahl")]
+
+
+@pytest.mark.parametrize(("asked", "sent"), [(0, 0), (-5, 0), (20, 20)])
+async def test_a_book_search_skips_the_offset_it_is_given(
+    asked: int, sent: int
+) -> None:
+    """Open Library takes an offset, so a later window is one request."""
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, fixture("empty_search.json")))
+
+    await provider(http).search("book", "dune", limit=5, offset=asked)
+
+    assert http.requests[0].params["offset"] == sent
+
+
+async def test_an_author_search_skips_the_offset_it_is_given() -> None:
+    """The author search pages the same way."""
+    http = InMemoryOutboundHttp()
+    http.reply(AUTHOR_SEARCH_URL, served(AUTHOR_SEARCH_URL, {"docs": []}))
+
+    await provider(http).search("author", "dahl", limit=5, offset=10)
+
+    assert http.requests[0].params["offset"] == 10
+
+
+async def test_a_pasted_author_id_has_nothing_after_the_first_window() -> None:
+    """The one author an id names is the whole answer, so a later window is empty."""
+    http = InMemoryOutboundHttp()
+
+    assert await provider(http).search("author", DAHL, offset=5) == []
+    assert http.requests == []
 
 
 async def test_an_author_id_that_is_not_there_finds_nothing() -> None:

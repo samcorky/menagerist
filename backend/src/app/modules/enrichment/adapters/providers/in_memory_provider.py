@@ -53,7 +53,9 @@ class InMemoryEnrichmentProvider:
             raise UnknownRecordKindError(msg)
         return self._records.get(kind, {})
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
         """Return up to `limit` records of `kind` whose title contains `text`."""
         self.calls += 1
         needle = text.casefold()
@@ -67,7 +69,7 @@ class InMemoryEnrichmentProvider:
             for external_id, (title, _fields) in self._kind(kind).items()
             if needle in title.casefold()
         ]
-        return found[:limit]
+        return found[offset : offset + limit]
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the record, or raise `NotFoundError` when there is none."""

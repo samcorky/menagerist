@@ -24053,7 +24053,8 @@
                         "url": "https://www.themoviedb.org/movie/105",
                         "item_ids": []
                       }
-                    ]
+                    ],
+                    "has_more": false
                   }
                 ]
               }
@@ -24217,6 +24218,257 @@
             "HTTPBearer": []
           }
         ],
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
+    "/api/v1/enrichment/sources/{provider}/kinds/{kind}/search": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Search Source Records",
+        "description": "Page through one source's records of one kind, in the source's own order.\n\nThe lookup gives the best few of each kind; this is the rest of one of them, a\npage at a time, by `cursor`. Each record lists the items already matched to it.\nThe order is the source's ranking, so there is no `sort`, and no total, as the\nsources count their matches loosely. At most 200 records in. It is a `POST`\nbecause it asks an outside service, which a `GET` must not do.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "search_source_records",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Key of the source.",
+              "title": "Provider"
+            },
+            "description": "Key of the source."
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Key of the kind of record.",
+              "title": "Kind"
+            },
+            "description": "Key of the kind of record."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRecordsPageResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "details": [
+                        "1985",
+                        "Marty McFly is sent back in time."
+                      ],
+                      "external_id": "105",
+                      "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                      "item_ids": [],
+                      "title": "Back to the Future",
+                      "url": "https://www.themoviedb.org/movie/105"
+                    }
+                  ],
+                  "next_cursor": "eyJ2IjoxLCJzIjpbInBvc2l0aW9uIl0sIm8iOlsiYXNjIl0sImsiOlsyMF0sImkiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAifQ",
+                  "type_ids": [
+                    "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value is not acceptable; the detail says which.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ValidationError",
+                  "status": 400,
+                  "detail": "Enter something to look up.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or is not yours.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NotFoundError",
+                  "status": 404,
+                  "detail": "No turned-on source offers 'movie' at 'tmdb'.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/search"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "x-required-permission": "enrichment:source:read"
       }
     },
@@ -44130,6 +44382,11 @@
             ],
             "title": "Failure",
             "description": "Why the source gave nothing, when it could not be asked."
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More",
+            "description": "Whether the source has more of this kind than these; the search of one source and kind pages through the rest."
           }
         },
         "type": "object",
@@ -44139,12 +44396,14 @@
           "kind",
           "kind_label",
           "type_ids",
-          "records"
+          "records",
+          "has_more"
         ],
         "title": "LookupGroupResponse",
         "description": "What one source offered for one kind of record.",
         "examples": [
           {
+            "has_more": false,
             "kind": "movie",
             "kind_label": "Films",
             "provider": "tmdb",
@@ -48714,6 +48973,111 @@
               "release_year": "year"
             },
             "provider": "tmdb"
+          }
+        ]
+      },
+      "SourceRecordsPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LookupRecordResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "This page of records, in the source's own order, best first."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as `cursor` for the next page; null on the last."
+          },
+          "type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Type Ids",
+            "description": "The person's item types set up for this source and kind, which a record can be added to."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "type_ids"
+        ],
+        "title": "SourceRecordsPageResponse",
+        "description": "One page of what one source offers for one kind of record.",
+        "examples": [
+          {
+            "items": [
+              {
+                "details": [
+                  "1985",
+                  "Marty McFly is sent back in time."
+                ],
+                "external_id": "105",
+                "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                "item_ids": [],
+                "title": "Back to the Future",
+                "url": "https://www.themoviedb.org/movie/105"
+              }
+            ],
+            "next_cursor": "eyJ2IjoxLCJzIjpbInBvc2l0aW9uIl0sIm8iOlsiYXNjIl0sImsiOlsyMF0sImkiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAifQ",
+            "type_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ]
+          }
+        ]
+      },
+      "SourceSearchRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "What to look for: a title, a name, or an id."
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor",
+            "description": "Where the previous page ended, from its `next_cursor`. Leave it out for the first page; pass it back unchanged, with the same `text`."
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Most records to return on this page.",
+            "default": 20
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SourceSearchRequest",
+        "description": "What to look for in one kind of record at one source, and which page.",
+        "examples": [
+          {
+            "limit": 20,
+            "text": "dune"
           }
         ]
       },
