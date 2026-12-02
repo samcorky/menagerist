@@ -20,7 +20,9 @@ class _Reader:
 async def test_each_provider_is_read_from_its_own_settings_group() -> None:
     """A provider is on when its own `enrichment_<key>.enabled` is true."""
     settings = ReaderProviderSettings(
-        _Reader({"enrichment_tmdb.enabled": True, "enrichment_books.enabled": False})
+        lambda: _Reader(
+            {"enrichment_tmdb.enabled": True, "enrichment_books.enabled": False}
+        )
     )
 
     assert await settings.is_enabled("tmdb") is True
@@ -30,7 +32,7 @@ async def test_each_provider_is_read_from_its_own_settings_group() -> None:
 async def test_a_providers_policy_is_read_from_its_own_group() -> None:
     """The cache lifetime and the rate come from that provider's settings."""
     settings = ReaderProviderSettings(
-        _Reader(
+        lambda: _Reader(
             {
                 "enrichment_tmdb.cache_hours": 6,
                 "enrichment_tmdb.lookups_per_second": 3,
@@ -42,3 +44,18 @@ async def test_a_providers_policy_is_read_from_its_own_group() -> None:
 
     assert policy.cache_ttl == timedelta(hours=6)
     assert policy.lookups_per_second == 3
+
+
+async def test_each_question_reads_the_settings_afresh() -> None:
+    """The providers keep this for the whole process, so it never keeps a value."""
+    made: list[_Reader] = []
+
+    def reader() -> _Reader:
+        made.append(_Reader({"enrichment_tmdb.enabled": len(made) > 0}))
+        return made[-1]
+
+    settings = ReaderProviderSettings(reader)
+
+    assert await settings.is_enabled("tmdb") is False
+    assert await settings.is_enabled("tmdb") is True
+    assert len(made) == 2

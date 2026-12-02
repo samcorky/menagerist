@@ -298,10 +298,8 @@ def _in_memory_settings(
         lambda: create_in_memory_settings_uow(settings_store),
     )
     settings_reader.get_settings_catalogue.cache_clear()
-    settings_reader.get_settings_reader.cache_clear()
     yield
     settings_reader.get_settings_catalogue.cache_clear()
-    settings_reader.get_settings_reader.cache_clear()
 
 
 @pytest.fixture(autouse=True)

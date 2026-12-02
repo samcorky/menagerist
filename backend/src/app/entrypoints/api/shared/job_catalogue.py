@@ -8,7 +8,6 @@ contributing a `JobContribution` to `CONTRIBUTIONS`.
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
-from app.entrypoints.api.shared import settings_reader
 from app.entrypoints.api.shared.data_jobs import data_job_contribution
 from app.entrypoints.api.shared.import_jobs import import_job_contribution
 from app.entrypoints.api.shared.settings_reader import (
@@ -23,14 +22,12 @@ from app.modules.scheduling.adapters.platform.reader_schedule_source import (
     ReaderScheduleSource,
 )
 from app.modules.scheduling.adapters.scheduling.jobs import scheduling_job_contribution
-from app.modules.settings.application.settings_reader import CachedSettingsReader
 from app.modules.settings.domain.setting import SettingScope
 from app.modules.system.adapters.scheduling.jobs import system_job_contribution
 from app.modules.transfer.adapters.scheduling.jobs import transfer_job_contribution
 
 if TYPE_CHECKING:
     from app.shared_kernel.jobs import JobContribution
-    from app.shared_kernel.settings import SettingsReader
 
 CONTRIBUTIONS: tuple[JobContribution, ...] = (
     scheduling_job_contribution(),
@@ -59,14 +56,14 @@ def tunable_schedule_keys() -> frozenset[str]:
     )
 
 
-def build_schedule_source(reader: SettingsReader | None = None) -> ReaderScheduleSource:
-    """Resolve tunable schedules through a settings reader, the rest from env.
+def build_schedule_source() -> ReaderScheduleSource:
+    """Resolve tunable schedules through the settings, the rest from env.
 
-    Without `reader`, the process-wide one, whose cache keeps a value for a few
-    seconds: right for the worker, which reads the schedules on every tick.
+    The worker keeps it for its whole life, so it reads the saved schedules afresh
+    for each question: a schedule saved through any process applies at the next tick.
     """
     return ReaderScheduleSource(
-        reader or get_settings_reader(),
+        get_settings_reader,
         live=tunable_schedule_keys(),
         static={
             key: value
@@ -83,13 +80,5 @@ def get_job_catalogue() -> JobCatalogue:
 
 
 def get_schedule_source() -> ReaderScheduleSource:
-    """The schedule source for one API request, reading the saved schedules afresh.
-
-    Each server process keeps its own settings cache, and a save clears only the
-    cache of the process that made it. A reader of the request's own reads the
-    database once and nothing older, so the scheduled tasks page shows a schedule
-    saved through any process at once (#1023).
-    """
-    return build_schedule_source(
-        CachedSettingsReader(get_settings_catalogue(), settings_reader.settings_uow)
-    )
+    """The schedule source for the API: the saved schedules, read afresh (#1023)."""
+    return build_schedule_source()

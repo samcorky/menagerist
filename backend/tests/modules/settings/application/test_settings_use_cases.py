@@ -60,10 +60,9 @@ def uow_over(repo: InMemorySettingValueRepository) -> InMemoryUnitOfWork[Setting
 def update(
     catalogue: PydanticSettingsCatalogue,
     repo: InMemorySettingValueRepository,
-    on_changed: Callable[[], None] | None = None,
 ) -> UpdateSettings:
     """An update use case over the store."""
-    return UpdateSettings(uow_over(repo), get_access_guard(), catalogue, on_changed)
+    return UpdateSettings(uow_over(repo), get_access_guard(), catalogue)
 
 
 async def test_list_shows_defaults_saved_values_and_pins(
@@ -119,8 +118,7 @@ async def test_update_saves_validates_and_records_the_editor(
     catalogue: PydanticSettingsCatalogue, repo: InMemorySettingValueRepository
 ) -> None:
     """A valid patch is saved with the editor's id and returned resolved."""
-    changed: list[bool] = []
-    result = await update(catalogue, repo, lambda: changed.append(True)).handle(
+    result = await update(catalogue, repo).handle(
         UpdateSettingsCommand(values={"backup.keep_last": 12}), ADMIN
     )
     assert [(r.descriptor.key, r.value, r.source) for r in result] == [
@@ -128,7 +126,6 @@ async def test_update_saves_validates_and_records_the_editor(
     ]
     row = (await repo.list(SettingScope.INSTANCE, None))["backup.keep_last"]
     assert (row.value, row.updated_by) == (12, ADMIN.id)
-    assert changed == [True]
 
 
 async def test_update_replaces_an_existing_value(
@@ -159,17 +156,15 @@ async def test_a_system_actor_leaves_no_editor(
 async def test_update_is_all_or_nothing(
     catalogue: PydanticSettingsCatalogue, repo: InMemorySettingValueRepository
 ) -> None:
-    """One bad value stops the whole patch, and nothing is saved or announced."""
-    changed: list[bool] = []
+    """One bad value stops the whole patch, and nothing is saved."""
     with pytest.raises(InvalidSettingValueError):
-        await update(catalogue, repo, lambda: changed.append(True)).handle(
+        await update(catalogue, repo).handle(
             UpdateSettingsCommand(
                 values={"backup.schedule": "", "backup.keep_last": 0}
             ),
             ADMIN,
         )
     assert await repo.list(SettingScope.INSTANCE, None) == {}
-    assert changed == []
 
 
 async def test_update_refuses_a_pinned_key(
@@ -212,30 +207,11 @@ async def test_reset_removes_the_saved_value_and_is_idempotent(
 ) -> None:
     """After a reset the default applies; a second reset is harmless."""
     await repo.save(make_stored("backup.keep_last", 12))
-    changed: list[bool] = []
-    reset = ResetSetting(
-        uow_over(repo), get_access_guard(), catalogue, lambda: changed.append(True)
-    )
+    reset = ResetSetting(uow_over(repo), get_access_guard(), catalogue)
     first = await reset.handle(ResetSettingCommand(key="backup.keep_last"), ADMIN)
     assert (first.value, first.source) == (7, SettingSource.DEFAULT)
-    again = await ResetSetting(
-        uow_over(repo), get_access_guard(), catalogue, lambda: changed.append(True)
-    ).handle(ResetSettingCommand(key="backup.keep_last"), ADMIN)
+    again = await reset.handle(ResetSettingCommand(key="backup.keep_last"), ADMIN)
     assert again.value == 7
-    assert changed == [True]
-    assert await repo.list(SettingScope.INSTANCE, None) == {}
-
-
-async def test_reset_works_without_a_change_callback(
-    catalogue: PydanticSettingsCatalogue,
-    repo: InMemorySettingValueRepository,
-    make_stored: Stored,
-) -> None:
-    """The cache hook is optional."""
-    await repo.save(make_stored("backup.keep_last", 12))
-    await ResetSetting(uow_over(repo), get_access_guard(), catalogue).handle(
-        ResetSettingCommand(key="backup.keep_last"), ADMIN
-    )
     assert await repo.list(SettingScope.INSTANCE, None) == {}
 
 

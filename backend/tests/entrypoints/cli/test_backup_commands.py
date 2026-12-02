@@ -277,7 +277,6 @@ def test_prune_follows_the_retention_an_administrator_saved(
     report = commands.prune(dry_run=True).value
     assert (len(report["kept"]), report["deleted"]) == (3, [])  # type: ignore[index]
     _save(settings_store, "backup.keep_last", 2)
-    get_settings_reader().invalidate()  # the API does this after a save
     report = commands.prune(dry_run=True).value
     assert (len(report["kept"]), len(report["deleted"])) == (2, 1)  # type: ignore[index]
 

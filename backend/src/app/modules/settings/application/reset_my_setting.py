@@ -13,8 +13,6 @@ from app.shared_kernel.access import Access, OwnAccount
 from app.shared_kernel.cqrs import CommandHandler
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from app.modules.settings.ports.settings_catalogue import SettingsCatalogue
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -41,11 +39,9 @@ class ResetMySetting(
         uow: SettingsUnitOfWork,
         guard: AccessGuard,
         catalogue: SettingsCatalogue,
-        on_changed: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(uow, guard)
         self._catalogue = catalogue
-        self._on_changed = on_changed
 
     async def _handle(
         self, request: ResetMySettingCommand, actor: Actor
@@ -57,7 +53,5 @@ class ResetMySetting(
             )
             await self._uow.commit()
         if removed:
-            if self._on_changed is not None:
-                self._on_changed()
             logger.info("own setting reset", key=request.key, actor_id=actor.id)
         return resolve_setting(self._catalogue, descriptor, None)

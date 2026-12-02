@@ -2492,7 +2492,18 @@ An item can be matched to one record at each source, but nothing told that a fil
 
 ## The scheduled tasks page reads schedules afresh (2026-12-02)
 
+> Replaced the same day by [Settings are never kept between requests](#settings-are-never-kept-between-requests-2026-12-02): no settings are cached across requests, ticks or commands any more, in the API or the worker.
+
 Outside a container the server runs one process per CPU core, and each keeps its own settings cache for a few seconds (`CachedSettingsReader`); saving a setting clears only the cache of the process that made the save. Straight after saving a schedule, the page's reload could be served by another process and show the old schedule until the next poll, up to 30 seconds later (#1023).
 
 - **The API reads schedules with a reader of its own for each request** (`get_schedule_source`): its cache starts empty, so the request reads the saved settings once and nothing older. The scheduled tasks list and the Status page's scheduler checks use it. It is one small read of the instance settings per request, on an admin page polled every 30 seconds.
 - **The worker keeps the shared, cached reader** (`build_schedule_source()` with no reader): it reads the schedules on every tick, and a changed schedule taking effect a few seconds later there is harmless.
+
+## Settings are never kept between requests (2026-12-02)
+
+Each server process kept saved settings for five seconds (`CachedSettingsReader` with a TTL), and a save cleared only the cache of the process that made it. With a process per CPU core, a page shown straight after a save could be served by another process and show the old value: a schedule (#1023), a source turned on or off, and any other setting the API reads. The cache saved one small, indexed read, which was not worth a value that could be wrong.
+
+- **A reader lives for one request, worker tick or command.** `get_settings_reader()` makes a new one each time it is called and nothing keeps it. A reader still reads each owner's saved rows once while it lives, so a request that reads several settings reads the database once.
+- **What lives longer takes the way to make a reader, not a reader.** The enrichment providers (built once per process) and the worker's schedule source ask `get_settings_reader` for a new reader for each question, so a source turned on or a rate or schedule changed through any process is seen by the next question.
+- **No invalidation.** With nothing kept, the settings use cases no longer take an `on_changed` hook and the settings API clears nothing after a save.
+- **Cost.** One read of the instance settings per request that reads a setting, and per worker tick. Both are small and indexed.

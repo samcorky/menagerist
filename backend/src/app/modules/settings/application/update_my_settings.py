@@ -14,8 +14,6 @@ from app.shared_kernel.access import Access, OwnAccount
 from app.shared_kernel.cqrs import CommandHandler
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from app.modules.settings.ports.settings_catalogue import SettingsCatalogue
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -42,11 +40,9 @@ class UpdateMySettings(
         uow: SettingsUnitOfWork,
         guard: AccessGuard,
         catalogue: SettingsCatalogue,
-        on_changed: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(uow, guard)
         self._catalogue = catalogue
-        self._on_changed = on_changed
 
     async def _handle(
         self, request: UpdateMySettingsCommand, actor: Actor
@@ -57,8 +53,6 @@ class UpdateMySettings(
                 repos.values, SettingScope.USER, actor.id, checked, actor.id
             )
             await self._uow.commit()
-        if self._on_changed is not None:
-            self._on_changed()
         if checked:
             logger.info("own settings updated", keys=sorted(checked), actor_id=actor.id)
         return [

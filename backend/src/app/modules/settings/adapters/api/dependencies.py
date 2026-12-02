@@ -5,10 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
-from app.entrypoints.api.shared.settings_reader import (
-    get_settings_catalogue,
-    get_settings_reader,
-)
+from app.entrypoints.api.shared.settings_reader import get_settings_catalogue
 from app.modules.settings.adapters.persistence.unit_of_work import (
     build_settings_repos,
     create_settings_uow,
@@ -31,10 +28,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.shared_kernel.access_guard import AccessGuard
-
-
-def _invalidate_reader() -> None:
-    get_settings_reader().invalidate()
 
 
 async def get_setting_values(
@@ -69,9 +62,7 @@ def get_update_settings_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     catalogue: Annotated[SettingsCatalogue, Depends(get_settings_catalogue)],
 ) -> UpdateSettings:
-    return UpdateSettings(
-        create_settings_uow(session_factory), guard, catalogue, _invalidate_reader
-    )
+    return UpdateSettings(create_settings_uow(session_factory), guard, catalogue)
 
 
 def get_reset_setting_use_case(
@@ -81,9 +72,7 @@ def get_reset_setting_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     catalogue: Annotated[SettingsCatalogue, Depends(get_settings_catalogue)],
 ) -> ResetSetting:
-    return ResetSetting(
-        create_settings_uow(session_factory), guard, catalogue, _invalidate_reader
-    )
+    return ResetSetting(create_settings_uow(session_factory), guard, catalogue)
 
 
 def get_list_my_settings_use_case(
@@ -108,9 +97,7 @@ def get_update_my_settings_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     catalogue: Annotated[SettingsCatalogue, Depends(get_settings_catalogue)],
 ) -> UpdateMySettings:
-    return UpdateMySettings(
-        create_settings_uow(session_factory), guard, catalogue, _invalidate_reader
-    )
+    return UpdateMySettings(create_settings_uow(session_factory), guard, catalogue)
 
 
 def get_reset_my_setting_use_case(
@@ -120,6 +107,4 @@ def get_reset_my_setting_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     catalogue: Annotated[SettingsCatalogue, Depends(get_settings_catalogue)],
 ) -> ResetMySetting:
-    return ResetMySetting(
-        create_settings_uow(session_factory), guard, catalogue, _invalidate_reader
-    )
+    return ResetMySetting(create_settings_uow(session_factory), guard, catalogue)

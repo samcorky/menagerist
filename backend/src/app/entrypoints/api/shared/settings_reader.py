@@ -26,7 +26,11 @@ def settings_uow() -> SettingsUnitOfWork:
     return create_settings_uow(get_session_factory())
 
 
-@lru_cache(maxsize=1)
 def get_settings_reader() -> CachedSettingsReader:
-    """The reader the API, CLI and worker resolve effective settings through."""
+    """A new reader, for one request, worker tick or command; never kept.
+
+    The server runs a process per CPU core, and nothing is cached across requests,
+    so a setting saved through any process is seen by the next request in every
+    process (#1023). A reader still reads each owner's rows once while it lives.
+    """
     return CachedSettingsReader(get_settings_catalogue(), lambda: settings_uow())

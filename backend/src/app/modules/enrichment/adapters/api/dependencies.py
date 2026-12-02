@@ -95,7 +95,7 @@ def get_source_health_log() -> SourceHealthLog:
 
 def get_provider_settings() -> ProviderSettings:
     """Which providers the administrator turned on, read from the instance settings."""
-    return ReaderProviderSettings(get_settings_reader())
+    return ReaderProviderSettings(get_settings_reader)
 
 
 def get_list_enrichment_providers_use_case(
