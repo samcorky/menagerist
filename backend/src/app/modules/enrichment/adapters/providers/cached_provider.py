@@ -20,7 +20,10 @@ from typing import TYPE_CHECKING, Final
 
 import structlog
 
-from app.modules.enrichment.domain.errors import ProviderBusyError
+from app.modules.enrichment.domain.errors import (
+    ProviderBusyError,
+    ProviderUnavailableError,
+)
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
@@ -34,9 +37,12 @@ from app.shared_kernel.short_lived_store import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable
+
     from app.modules.enrichment.domain.provider import ProviderInfo, ProviderPolicy
     from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
     from app.modules.enrichment.ports.provider_settings import ProviderSettings
+    from app.modules.enrichment.ports.source_health_log import SourceHealthLog
     from app.shared_kernel.short_lived_store import ShortLivedStore
 
 logger = structlog.get_logger()
@@ -66,17 +72,27 @@ class CachedProvider:
         provider: EnrichmentProvider,
         store: ShortLivedStore,
         settings: ProviderSettings,
+        health: SourceHealthLog,
     ) -> None:
-        """Wrap `provider`; `settings` says how long to keep lookups and how fast."""
+        """Wrap `provider`; `settings` says how long to keep lookups and how fast.
+
+        `health` records the outcome of every call that goes out to the source.
+        """
         self._provider = provider
         self._store = store
         self._settings = settings
+        self._health = health
         self._fallback = InMemoryShortLivedStore()
 
     @property
     def info(self) -> ProviderInfo:
         """Return the wrapped provider's own description."""
         return self._provider.info
+
+    @property
+    def has_api_key(self) -> bool:
+        """Whether the wrapped provider has its key."""
+        return self._provider.has_api_key
 
     async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
         """Return the cached answer, or ask the source (within its rate) and keep it."""
@@ -87,7 +103,9 @@ class CachedProvider:
         if found is not None:
             return found
         await self._admit(policy)
-        candidates = await self._provider.search(kind, text, limit=limit)
+        candidates = await self._recorded(
+            self._provider.search(kind, text, limit=limit)
+        )
         await self._remember(
             address,
             [
@@ -112,7 +130,7 @@ class CachedProvider:
         if record is not None:
             return record
         await self._admit(policy)
-        record = await self._provider.fetch(kind, external_id)
+        record = await self._recorded(self._provider.fetch(kind, external_id))
         await self._remember(
             address,
             {
@@ -131,6 +149,16 @@ class CachedProvider:
         browser keeps it, and the route that serves it has its own allowance.
         """
         return await self._provider.image(ref)
+
+    async def _recorded[T](self, call: Awaitable[T]) -> T:
+        """Await a call to the source and record how it went."""
+        try:
+            result = await call
+        except ProviderUnavailableError as exc:
+            await self._health.failed(self.info.key, exc.failure)
+            raise
+        await self._health.succeeded(self.info.key)
+        return result
 
     async def _remembered(self, address: str) -> JsonValue:
         try:

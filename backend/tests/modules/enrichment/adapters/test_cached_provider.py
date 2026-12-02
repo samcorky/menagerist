@@ -8,6 +8,9 @@ from unittest.mock import AsyncMock
 import pytest
 import time_machine
 
+from app.modules.enrichment.adapters.persistence.in_memory_source_health_log import (
+    InMemorySourceHealthLog,
+)
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
@@ -32,6 +35,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderPolicy,
     RecordKind,
 )
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
@@ -113,12 +117,19 @@ def build(
     store: Any = None,  # noqa: ANN401
     *,
     the_policy: ProviderPolicy | None = None,
+    health: InMemorySourceHealthLog | None = None,
 ) -> tuple[CachedProvider, InMemoryEnrichmentProvider]:
     """A cached provider over an in-memory source."""
     inner = InMemoryEnrichmentProvider(INFO, RECORDS)
     settings = InMemoryProviderSettings(["demo"])
     settings.default_policy = the_policy or policy()
-    return CachedProvider(inner, store or InMemoryShortLivedStore(), settings), inner
+    cached = CachedProvider(
+        inner,
+        store or InMemoryShortLivedStore(),
+        settings,
+        health or InMemorySourceHealthLog(),
+    )
+    return cached, inner
 
 
 async def test_the_same_search_is_answered_from_the_cache() -> None:
@@ -364,3 +375,40 @@ async def test_the_provider_reports_what_it_wraps() -> None:
     cached, _ = build()
 
     assert cached.info is INFO
+
+
+async def test_a_call_that_goes_out_records_a_success() -> None:
+    """The source's health hears of each real call, and not of cached answers."""
+    health = InMemorySourceHealthLog()
+    cached, _inner = build(health=health)
+
+    await cached.search("book", "dune")
+    await cached.search("book", "dune")
+
+    recorded = await health.read("demo")
+    assert recorded.last_success_at is not None
+    assert recorded.failure_streak == 0
+
+
+async def test_a_failed_call_records_why_and_still_fails() -> None:
+    """The kind of failure is kept, and the caller still sees the error."""
+    health = InMemorySourceHealthLog()
+    cached, inner = build(health=health)
+
+    async def fails(*args: object, **kwargs: object) -> NoReturn:
+        raise ProviderUnavailableError(failure=SourceFailure.RATE_LIMITED)
+
+    inner.fetch = fails  # type: ignore[method-assign]
+    for _ in range(2):
+        with pytest.raises(ProviderUnavailableError):
+            await cached.fetch("book", "OL1M")
+
+    recorded = await health.read("demo")
+    assert recorded.last_failure is SourceFailure.RATE_LIMITED
+    assert recorded.failure_streak == 2
+    assert recorded.last_success_at is None
+
+
+def test_the_wrapper_passes_on_whether_the_source_has_its_key() -> None:
+    """The Status page asks the wrapped source, never a stored key."""
+    assert build()[0].has_api_key is False

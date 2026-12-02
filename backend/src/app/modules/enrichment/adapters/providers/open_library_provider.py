@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 import structlog
 
+from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._values import (
     MAX_PICTURE_BYTES,
     first_string,
@@ -35,6 +36,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     RecordKind,
 )
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
@@ -122,6 +124,11 @@ class OpenLibraryProvider:
     def info(self) -> ProviderInfo:
         """Return what the provider is called and what it can search."""
         return _INFO
+
+    @property
+    def has_api_key(self) -> bool:
+        """Whether a key is set; this source needs none."""
+        return False
 
     async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
         """Return up to `limit` books or authors matching `text`.
@@ -300,14 +307,15 @@ def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
         status=exc.status,
     )
     return ProviderUnavailableError(
-        _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
+        _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE,
+        failure=failure_of(exc),
     )
 
 
 def _unreadable(reason: str) -> ProviderUnavailableError:
     """The error for a reply that cannot be used, logged with why (never the query)."""
     logger.warning("open library reply unreadable", reason=reason)
-    return ProviderUnavailableError(_UNREADABLE)
+    return ProviderUnavailableError(_UNREADABLE, failure=SourceFailure.UNREADABLE)
 
 
 def _require_kind(kind: str) -> None:

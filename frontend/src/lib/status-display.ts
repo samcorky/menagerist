@@ -6,6 +6,7 @@ import {
 	Database,
 	Gauge,
 	GitBranch,
+	Globe,
 	HardDrive,
 	HeartPulse,
 	Hourglass,
@@ -26,6 +27,7 @@ export type StatusIconName =
 	| 'calendar'
 	| 'database'
 	| 'gauge'
+	| 'globe'
 	| 'branch'
 	| 'disk'
 	| 'heartbeat'
@@ -47,6 +49,7 @@ const ICONS: Record<StatusIconName, Component> = {
 	calendar: CalendarClock,
 	database: Database,
 	gauge: Gauge,
+	globe: Globe,
 	branch: GitBranch,
 	disk: HardDrive,
 	heartbeat: HeartPulse,
@@ -64,6 +67,9 @@ const ICONS: Record<StatusIconName, Component> = {
 	wrench: Wrench
 };
 
+/** The enrichment sources the server can report, by their check name in lower case. */
+const ENRICHMENT_SOURCES = new Set(['openlibrary', 'tmdb']);
+
 /** What a check with no recognised name gets; a known check must never land on it. */
 export const FALLBACK_METRIC_ICON: StatusIconName = 'wrench';
 /** What a group with no recognised name gets. */
@@ -75,10 +81,12 @@ export function formatLabel(camel: string): string {
 		.replace(/([A-Z])/g, ' $1')
 		.replace(/^./, (s) => s.toUpperCase())
 		.replace(/\bCors\b/g, 'CORS')
+		.replace(/^Tmdb$/, 'TMDB')
 		.replace(/\bHttps?\b/g, (word) => word.toUpperCase());
 }
 
 export function formatGroup(key: string): string {
+	if (key === 'sources') return 'Enrichment sources';
 	return key.charAt(0).toUpperCase() + key.slice(1);
 }
 
@@ -91,11 +99,14 @@ export function groupIconName(key: string): StatusIconName {
 	if (key === 'storage') return 'disk';
 	if (key === 'scheduler') return 'calendar';
 	if (key === 'identity') return 'shield';
+	if (key === 'sources') return 'globe';
 	return FALLBACK_GROUP_ICON;
 }
 
 export function metricIconName(label: string): StatusIconName {
 	const lower = label.toLowerCase();
+	// Before the database rule, which "tmdb" would otherwise match.
+	if (ENRICHMENT_SOURCES.has(lower) || lower.includes('source')) return 'globe';
 	if (lower.includes('proxy') || lower.includes('cors')) return 'network';
 	if (lower.includes('database') || lower.includes('db')) return 'database';
 	if (lower.includes('migration') || lower.includes('schema')) return 'branch';

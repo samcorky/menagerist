@@ -22,6 +22,7 @@ from app.modules.enrichment.domain.errors import (
     UnknownRecordKindError,
 )
 from app.modules.enrichment.domain.provider import ProviderImage
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_http import (
     InMemoryOutboundHttp,
@@ -384,9 +385,12 @@ async def test_it_makes_no_request_and_says_so_when_it_has_no_token() -> None:
     http = InMemoryOutboundHttp()
 
     for no_token in (None, ""):
-        with pytest.raises(ProviderUnavailableError, match="access token"):
+        with pytest.raises(ProviderUnavailableError, match="access token") as caught:
             await provider(http, no_token).search("movie", "dune")
+        assert caught.value.failure is SourceFailure.KEY_MISSING
+        assert provider(http, no_token).has_api_key is False
     assert http.requests == []
+    assert provider(http).has_api_key is True
 
 
 async def test_it_says_the_token_was_not_accepted_when_tmdb_refuses_it() -> None:
@@ -395,19 +399,30 @@ async def test_it_says_the_token_was_not_accepted_when_tmdb_refuses_it() -> None
     url = f"{API}/search/movie"
     http.reply(url, served(url, {"status_code": 7}, status=401))
 
-    with pytest.raises(ProviderUnavailableError, match="did not accept"):
+    with pytest.raises(ProviderUnavailableError, match="did not accept") as caught:
         await provider(http).search("movie", "dune")
+    assert caught.value.failure is SourceFailure.KEY_REJECTED
 
 
-@pytest.mark.parametrize("status", [429, 500, 503])
-async def test_it_asks_to_try_again_when_tmdb_is_busy_or_down(status: int) -> None:
-    """It asks to try again when tmdb is busy or down."""
+@pytest.mark.parametrize(
+    ("status", "failure"),
+    [
+        (429, SourceFailure.RATE_LIMITED),
+        (500, SourceFailure.UNREACHABLE),
+        (503, SourceFailure.UNREACHABLE),
+    ],
+)
+async def test_it_asks_to_try_again_when_tmdb_is_busy_or_down(
+    status: int, failure: SourceFailure
+) -> None:
+    """It asks to try again when tmdb is busy or down, and says which."""
     http = InMemoryOutboundHttp()
     url = f"{API}/search/movie"
     http.reply(url, served(url, b"", status=status))
 
-    with pytest.raises(ProviderUnavailableError, match="Try again later"):
+    with pytest.raises(ProviderUnavailableError, match="Try again later") as caught:
         await provider(http).search("movie", "dune")
+    assert caught.value.failure is failure
 
 
 async def test_it_asks_to_try_again_when_tmdb_cannot_be_reached() -> None:
