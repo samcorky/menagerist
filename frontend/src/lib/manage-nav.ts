@@ -19,10 +19,12 @@ import {
 	Tag,
 	Trash2,
 	UserRound,
-	Users
+	Users,
+	WandSparkles
 } from '@lucide/svelte';
 import type { Permission } from '$lib/auth';
 import { displayMode } from '$lib/display-mode.svelte';
+import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 
 /** Whether the signed-in account holds a permission (`auth.can`). */
 export type ManagePermissionCheck = (permission: Permission) => boolean;
@@ -51,8 +53,19 @@ export const mainDestinations: ManageItem[] = [
 	{ href: '/', label: 'Home', icon: House },
 	{ href: '/items', label: 'Items', icon: LayoutGrid },
 	{ href: '/collections', label: 'Collections', icon: Library },
-	{ href: '/explore', label: 'Explore', icon: Compass }
+	{ href: '/explore', label: 'Explore', icon: Compass },
+	// Searching outward at the sources (#990), only while one is turned on.
+	{
+		href: '/sources',
+		label: 'Sources',
+		icon: WandSparkles,
+		hideWhen: () => !enrichmentSources.on
+	}
 ];
+
+/** The everyday destinations this person sees now: Sources goes while no source is on. */
+export const visibleDestinations = (): ManageItem[] =>
+	mainDestinations.filter((item) => !item.hideWhen?.());
 
 const LIBRARY: ManageItem[] = [
 	{
