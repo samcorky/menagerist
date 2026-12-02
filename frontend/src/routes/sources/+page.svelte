@@ -1,0 +1,353 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { Search } from '@lucide/svelte';
+	import { untrack } from 'svelte';
+	import {
+		lookUpRecords,
+		searchSourceRecords,
+		type LookupGroupResponse,
+		type LookupRecordResponse,
+		type NodeTypeResponse
+	} from '$lib/api/client';
+	import { errorMessage, networkAwareError } from '$lib/api/errors';
+	import { addFromRecord } from '$lib/add-from-record';
+	import { auth } from '$lib/auth.svelte.js';
+	import { delayedLoading } from '$lib/delayed-loading.svelte.js';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import {
+		groupHeading,
+		groupNote,
+		lookOnly,
+		orderedGroups,
+		recordAction,
+		requestBody
+	} from '$lib/lookup-view';
+	import { loadItemTypes } from '$lib/palette-sources';
+	import {
+		appendRecords,
+		chosenKind,
+		everyKind,
+		kindTabs,
+		seeAllLabel,
+		sourcesQuery
+	} from '$lib/sources-view';
+	import ListFoot from '$lib/components/list-foot.svelte';
+	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
+	import LoadFailed from '$lib/components/load-failed.svelte';
+	import Page from '$lib/components/page.svelte';
+	import RecordAction from '$lib/components/record-action.svelte';
+	import SourceCredits from '$lib/components/source-credits.svelte';
+	import SourceRecordCard from '$lib/components/source-record-card.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+
+	// Searching outward at the sources (#990): every kind of every turned-on source, the best few
+	// of each, with "See all" for a kind that has more. A kind on its own is one list that loads
+	// more as it is scrolled (§19). Each record can be opened where it is already an item, or added.
+
+	const PAGE_SIZE = 20;
+
+	const q = $derived((page.url.searchParams.get('q') ?? '').trim());
+	const providers = $derived(enrichmentSources.providers);
+	const chosen = $derived(chosenKind(page.url.searchParams.get('kind'), providers));
+	const tabs = $derived(kindTabs(providers, chosen?.key ?? null));
+
+	// The field follows the address, so Back shows the words that were searched; typing changes
+	// only the field until the search is sent.
+	let draft = $derived(q);
+	let types = $state<NodeTypeResponse[]>([]);
+	let ready = $state(false);
+	let adding = $state(false);
+
+	// Every kind at once: one group per kind.
+	let groups = $state<LookupGroupResponse[]>([]);
+	// One kind: its records so far, and where the next page starts.
+	let records = $state<LookupRecordResponse[]>([]);
+	let typeIds = $state<string[]>([]);
+	let cursor = $state<string | null>(null);
+	let hasMore = $state(false);
+	let moreFailed = $state(false);
+
+	let loading = $state(false);
+	let failure = $state<string | null>(null);
+	let seq = 0;
+	const skeleton = delayedLoading();
+	$effect(() => skeleton.set(loading));
+
+	$effect(() => {
+		void enrichmentSources.load().then(() => (ready = true));
+		void loadItemTypes()
+			.then((loaded) => (types = loaded))
+			.catch(() => {});
+	});
+
+	// A new search, or another kind, starts again from the first records.
+	$effect(() => {
+		const words = q;
+		const kind = chosen;
+		const sources = providers;
+		untrack(() => void search(words, kind, sources));
+	});
+
+	async function search(
+		words: string,
+		kind: typeof chosen,
+		sources: typeof providers
+	): Promise<void> {
+		const mine = ++seq;
+		groups = [];
+		records = [];
+		cursor = null;
+		hasMore = false;
+		moreFailed = false;
+		failure = null;
+		if (!words || sources.length === 0) {
+			loading = false;
+			return;
+		}
+		loading = true;
+		if (kind) {
+			const result = await searchSourceRecords({
+				path: { provider: kind.provider, kind: kind.kind },
+				body: { text: words, limit: PAGE_SIZE }
+			});
+			if (mine !== seq) return;
+			loading = false;
+			if (result.error || !result.data) {
+				failure = result.response ? errorMessage(result.error) : networkAwareError(result).title;
+				return;
+			}
+			records = result.data.items;
+			typeIds = result.data.type_ids;
+			cursor = result.data.next_cursor ?? null;
+			hasMore = cursor !== null;
+			return;
+		}
+		const result = await lookUpRecords({ body: requestBody(words, everyKind(sources)) });
+		if (mine !== seq) return;
+		loading = false;
+		if (result.error || !result.data) {
+			failure = result.response ? errorMessage(result.error) : networkAwareError(result).title;
+			return;
+		}
+		groups = orderedGroups(result.data);
+	}
+
+	async function loadMore() {
+		if (!chosen || !cursor || loading) return;
+		const mine = seq;
+		loading = true;
+		moreFailed = false;
+		const result = await searchSourceRecords({
+			path: { provider: chosen.provider, kind: chosen.kind },
+			body: { text: q, cursor, limit: PAGE_SIZE }
+		});
+		if (mine !== seq) return;
+		loading = false;
+		if (result.error || !result.data) {
+			moreFailed = true;
+			return;
+		}
+		records = appendRecords(records, result.data.items);
+		cursor = result.data.next_cursor ?? null;
+		hasMore = cursor !== null;
+	}
+
+	function go(words: string, kind: string | null) {
+		const path = resolve('/sources');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
+		void goto(`${path}${sourcesQuery(words, kind)}`, { keepFocus: true });
+	}
+
+	function submit(event: SubmitEvent) {
+		event.preventDefault();
+		go(draft.trim(), chosen?.key ?? null);
+	}
+
+	function open(itemId: string) {
+		void goto(resolve('/items/[id]', { id: itemId }));
+	}
+
+	async function add(provider: string, record: LookupRecordResponse, type: NodeTypeResponse) {
+		adding = true;
+		const path = await addFromRecord(record, provider, type);
+		adding = false;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
+		if (path) void goto(path);
+	}
+</script>
+
+<svelte:head>
+	<title>{q ? `“${q}” at your sources` : 'Sources'} - Menagerist</title>
+</svelte:head>
+
+<Page width="reading" class="gap-5">
+	<div>
+		<h1 class="font-heading text-3xl font-semibold tracking-tight">Sources</h1>
+		<p class="mt-1 text-muted-foreground">
+			Look for films, books, people and more at your sources, and add what you're missing.
+		</p>
+	</div>
+
+	{#if ready && providers.length === 0}
+		<div class="rounded-xl border bg-card p-5">
+			<p class="font-medium">No sources are turned on</p>
+			<p class="mt-1 text-sm text-muted-foreground">
+				Sources such as TMDB and Open Library fill in details and find what you're missing.
+				{#if auth.can('settings:instance:read')}
+					Turn one on in the server settings.
+				{:else}
+					Ask whoever runs this Menagerist to turn one on.
+				{/if}
+			</p>
+			{#if auth.can('settings:instance:read')}
+				<Button
+					href={`${resolve('/settings/server')}?section=enrichment-sources`}
+					variant="outline"
+					class="mt-3"
+				>
+					Open the source settings
+				</Button>
+			{/if}
+		</div>
+	{:else}
+		<form role="search" class="flex gap-2" onsubmit={submit}>
+			<label for="sources-q" class="sr-only">Search your sources</label>
+			<Input
+				id="sources-q"
+				type="search"
+				bind:value={draft}
+				placeholder="A title, a name, or an ISBN"
+				autocomplete="off"
+				class="min-w-0 flex-1 pointer-coarse:min-h-11"
+			/>
+			<Button type="submit" disabled={!draft.trim()} class="pointer-coarse:min-h-11">
+				<Search class="size-4" aria-hidden="true" />
+				Search
+			</Button>
+		</form>
+
+		{#if providers.length > 0}
+			<nav aria-label="Kinds of record">
+				<ul class="flex gap-1.5 overflow-x-auto pb-1">
+					{#each tabs as tab (tab.key ?? 'all')}
+						<li class="shrink-0">
+							<Button
+								variant={tab.current ? 'secondary' : 'outline'}
+								size="sm"
+								aria-current={tab.current ? 'page' : undefined}
+								class="rounded-full pointer-coarse:min-h-11"
+								onclick={() => go(q, tab.key)}
+							>
+								{tab.label}
+								{#if tab.source}<span class="text-muted-foreground">{tab.source}</span>{/if}
+							</Button>
+						</li>
+					{/each}
+				</ul>
+			</nav>
+		{/if}
+
+		{#if !q}
+			<p class="text-sm text-muted-foreground">
+				Search to see what your sources have. Anything already in your collection says so, with a
+				way to open it.
+			</p>
+		{:else if failure}
+			<LoadFailed
+				what="the results from your sources"
+				onretry={() => void search(q, chosen, providers)}
+			/>
+		{:else if loading && records.length === 0 && groups.length === 0}
+			{#if skeleton.show}<ListRowSkeleton count={5} tile />{/if}
+		{:else if chosen}
+			<section aria-label={`${chosen.label} · ${chosen.source}`}>
+				{#if records.length === 0}
+					<p class="text-sm text-muted-foreground">
+						{chosen.source} has no {chosen.label.toLowerCase()} for “{q}”.
+					</p>
+				{:else}
+					<ul class="divide-y rounded-xl border bg-card">
+						{#each records as record (record.external_id)}
+							<li>
+								<SourceRecordCard candidate={record} source={chosen.source} withPictures>
+									{#snippet action({ describedby })}
+										<RecordAction
+											action={recordAction({ type_ids: typeIds }, record)}
+											title={record.title}
+											{types}
+											{describedby}
+											busy={adding}
+											onopen={open}
+											onadd={(type) => void add(chosen.provider, record, type)}
+										/>
+									{/snippet}
+								</SourceRecordCard>
+							</li>
+						{/each}
+					</ul>
+					<ListFoot
+						{loading}
+						{hasMore}
+						rows={records.length}
+						noun="record"
+						failed={moreFailed}
+						onload={() => void loadMore()}
+						onretry={() => void loadMore()}
+					/>
+				{/if}
+			</section>
+		{:else}
+			<div class="flex flex-col gap-6">
+				{#each groups as group (`${group.provider}:${group.kind}`)}
+					{@const note = groupNote(group)}
+					<section aria-label={groupHeading(group)} class="flex flex-col gap-2">
+						<h2 class="text-sm font-medium text-muted-foreground">{groupHeading(group)}</h2>
+						{#if note}
+							<p class="text-sm text-muted-foreground">{note}</p>
+						{:else}
+							<ul class="divide-y rounded-xl border bg-card">
+								{#each group.records as record (record.external_id)}
+									<li>
+										<SourceRecordCard candidate={record} source={group.provider_label} withPictures>
+											{#snippet action({ describedby })}
+												<RecordAction
+													action={recordAction(group, record)}
+													title={record.title}
+													{types}
+													{describedby}
+													busy={adding}
+													onopen={open}
+													onadd={(type) => void add(group.provider, record, type)}
+												/>
+											{/snippet}
+										</SourceRecordCard>
+									</li>
+								{/each}
+							</ul>
+							{#if lookOnly(group)}
+								<p class="text-xs text-muted-foreground">
+									None of your item types takes these yet. Open one at its source.
+								</p>
+							{/if}
+							{#if group.has_more}
+								<Button
+									variant="ghost"
+									size="sm"
+									class="self-start pointer-coarse:min-h-11"
+									onclick={() => go(q, `${group.provider}:${group.kind}`)}
+								>
+									{seeAllLabel(group)}
+								</Button>
+							{/if}
+						{/if}
+					</section>
+				{/each}
+			</div>
+		{/if}
+
+		<SourceCredits {providers} class="border-t pt-3" />
+	{/if}
+</Page>

@@ -6,9 +6,11 @@ import {
 	mainDestinations,
 	isManageRoute,
 	manageGroups,
+	visibleDestinations,
 	type ManagePermissionCheck
 } from '$lib/manage-nav';
 import { displayMode } from '$lib/display-mode.svelte';
+import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 
 const none: ManagePermissionCheck = () => false;
 const all: ManagePermissionCheck = () => true;
@@ -171,13 +173,34 @@ describe('activeManageHref', () => {
 });
 
 describe('main destinations', () => {
-	it('lists Home, Items, Collections and Explore in that order', () => {
+	it('lists Home, Items, Collections, Explore and Sources in that order', () => {
 		expect(mainDestinations.map((item) => [item.label, item.href])).toEqual([
 			['Home', '/'],
 			['Items', '/items'],
 			['Collections', '/collections'],
-			['Explore', '/explore']
+			['Explore', '/explore'],
+			['Sources', '/sources']
 		]);
+	});
+
+	it('shows Sources only while a source is turned on', () => {
+		const labels = () => visibleDestinations().map((item) => item.label);
+
+		enrichmentSources.set([]);
+		expect(labels()).not.toContain('Sources');
+
+		enrichmentSources.set([
+			{
+				key: 'tmdb',
+				label: 'TMDB',
+				needs_api_key: true,
+				attribution: null,
+				website: null,
+				kinds: []
+			}
+		]);
+		expect(labels()).toContain('Sources');
+		enrichmentSources.set([]);
 	});
 
 	it('matches Home only on the home page, and the others by path prefix', () => {

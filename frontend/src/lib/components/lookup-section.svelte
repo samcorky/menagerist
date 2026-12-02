@@ -2,7 +2,6 @@
 	import { ArrowLeft } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { toast } from 'svelte-sonner';
 	import {
 		lookUpRecords,
 		type EnrichmentProviderResponse,
@@ -11,8 +10,7 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
-	import { creditsFor } from '$lib/about';
-	import { createItemsFromRecords, madeItems, outcomeSummary } from '$lib/create-from-records';
+	import { addFromRecord } from '$lib/add-from-record';
 	import {
 		askedKinds,
 		groupHeading,
@@ -25,6 +23,7 @@
 		toggled
 	} from '$lib/lookup-view';
 	import RecordAction from '$lib/components/record-action.svelte';
+	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
@@ -58,7 +57,6 @@
 
 	const chips = $derived(kindChips(providers, asked));
 	const shown = $derived(orderedGroups(groups));
-	const credits = $derived(creditsFor([...providers]));
 
 	async function ask(chosen: ReadonlySet<string> | null) {
 		const mine = ++seq;
@@ -96,18 +94,12 @@
 		type: NodeTypeResponse
 	) {
 		adding = true;
-		const outcomes = await createItemsFromRecords([record], group.provider, type.slug);
+		const path = await addFromRecord(record, group.provider, type);
 		adding = false;
-		const summary = outcomeSummary(outcomes);
-		if (summary.ok) toast.success(summary.title);
-		else toast.error(summary.title, { description: summary.description });
-		const [made] = madeItems(outcomes);
-		if (!made) return;
+		if (!path) return;
 		onleave();
-		// The item opens with the review of what the source knows about it.
-		const path = resolve('/items/[id]', { id: made.id });
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
-		void goto(`${path}?enrich=${encodeURIComponent(group.provider)}`);
+		void goto(path);
 	}
 </script>
 
@@ -191,20 +183,5 @@
 		{/if}
 	</div>
 
-	{#if credits.length > 0}
-		<ul
-			class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-3 pt-2 text-xs text-muted-foreground"
-		>
-			{#each credits as credit (credit.key)}
-				<li class="flex items-center gap-2">
-					{#if credit.logo}
-						<span class="rounded px-1 py-0.5 dark:bg-white">
-							<img src={credit.logo} alt="{credit.label} logo" class="h-4 w-auto" />
-						</span>
-					{/if}
-					<span>{credit.notice}</span>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<SourceCredits {providers} class="border-t px-3 pt-2" />
 </section>

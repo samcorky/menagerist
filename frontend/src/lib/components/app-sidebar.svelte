@@ -8,10 +8,11 @@
 	import {
 		activeManageHref,
 		isManageRoute,
-		mainDestinations,
 		manageGroups,
+		visibleDestinations,
 		type ManageItem
 	} from '$lib/manage-nav';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { sidebar } from '$lib/sidebar.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import PageScrollLock from '$lib/components/page-scroll-lock.svelte';
@@ -55,6 +56,12 @@
 		indicator.style.transform = `translate(${x}px, ${y}px)`;
 		if (!placed) requestAnimationFrame(() => (placed = true));
 	}
+
+	// Sources is a destination only while one is turned on, which the server says once signed in.
+	$effect(() => {
+		if (auth.user) void enrichmentSources.load();
+	});
+	const destinations = $derived(visibleDestinations());
 
 	// Follow the current page, the sidebar's width and anything that moves the links.
 	$effect(() => {
@@ -226,7 +233,7 @@
 			)}
 		></span>
 		<ul class="flex flex-col gap-0.5">
-			{#each mainDestinations as item (item.href)}
+			{#each destinations as item (item.href)}
 				<li>{@render entry(item, active === item.href)}</li>
 			{/each}
 		</ul>
