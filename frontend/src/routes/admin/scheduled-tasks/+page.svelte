@@ -179,7 +179,12 @@
 		}
 	}
 
+	// Only the latest read may change the table, so a poll that set off before a save cannot
+	// put the old schedule back when it lands after the save's own read.
+	let latestLoad = 0;
+
 	async function loadJobs(initial = false) {
+		const load = ++latestLoad;
 		if (initial) {
 			loading = true;
 			error = null;
@@ -189,6 +194,7 @@
 			const read = await readPages((after) =>
 				listJobs({ query: { after, limit: PAGE_LIMIT, ...sortQuery(sort) } })
 			);
+			if (load !== latestLoad) return;
 			if (!read.ok) {
 				// Stale content stays visible; the alert appears above it.
 				error = networkAwareError(read.failure).title;
@@ -206,6 +212,7 @@
 				}
 			}
 		} catch {
+			if (load !== latestLoad) return;
 			error = 'Could not load scheduled tasks.';
 		}
 		loading = false;
