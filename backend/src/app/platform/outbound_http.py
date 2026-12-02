@@ -272,7 +272,7 @@ class HttpxOutboundHttp:
                         "outbound_hop_completed",
                         scheme=target.scheme,
                         host=target.host,
-                        port=target.port,
+                        port=target.port or _DEFAULT_PORTS[target.scheme],
                         status=response.status,
                     )
                     location = response.headers.get("location")

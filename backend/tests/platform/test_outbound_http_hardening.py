@@ -277,6 +277,18 @@ async def test_each_hop_and_redirect_is_logged_at_debug_without_path_or_query() 
     assert logs[2]["from_host"] == "example.com"
     assert logs[2]["to_host"] == "other.example"
     assert "secret" not in str(logs)
+
+
+async def test_a_hop_logs_the_port_it_used_even_when_the_url_leaves_it_out() -> None:
+    """A default port is logged as the number connected to, not as nothing."""
+    outbound = client(httpx2.MockTransport(lambda r: httpx2.Response(200)))
+
+    with capture_logs() as logs:
+        await outbound.get("https://example.com/")
+        await outbound.get("http://example.com:8080/")
+
+    ports = [log["port"] for log in logs if log["event"] == "outbound_hop_completed"]
+    assert ports == [443, 8080]
     assert "/start" not in str(logs)
 
 
