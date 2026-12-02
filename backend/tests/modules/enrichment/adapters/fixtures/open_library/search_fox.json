@@ -18,7 +18,14 @@
             "publish_year": [
               2009
             ],
-            "cover_i": 12895064
+            "cover_i": 12895064,
+            "isbn": [
+              "9780141327761",
+              "0141327766"
+            ],
+            "publisher": [
+              "Puffin Books"
+            ]
           }
         ]
       }
