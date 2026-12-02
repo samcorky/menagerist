@@ -72,6 +72,50 @@ test('an administrator changes a schedule from the table and puts it back', asyn
 	await expect(row.getByText(/04:17/)).toHaveCount(0);
 });
 
+test('a refresh that was already on its way does not undo a saved schedule', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/admin/scheduled-tasks');
+	const row = page
+		.getByRole('table', { name: 'Scheduled tasks' })
+		.getByRole('row')
+		.filter({ has: page.getByRole('rowheader', { name: TASK }) });
+	await expect(row.getByText(/04:15/).first()).toBeVisible();
+
+	// Hold the next refresh's answer, read before the save, until after the save.
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let held = false;
+	let heldDone = Promise.resolve();
+	await page.route(/\/api\/v1\/scheduling\/jobs(\?.*)?$/, async (route) => {
+		if (held) return route.continue();
+		held = true;
+		let done = () => {};
+		heldDone = new Promise<void>((resolve) => (done = resolve));
+		const stale = await route.fetch();
+		await released;
+		await route.fulfill({ response: stale });
+		done();
+	});
+	await page.clock.runFor(31_000);
+	await expect.poll(() => held).toBe(true);
+
+	await row.getByRole('button', { name: `Change schedule of ${TASK}` }).click();
+	await page.getByRole('button', { name: 'Cron', exact: true }).click();
+	await page.getByRole('textbox', { name: `Schedule for ${TASK}`, exact: true }).fill('17 4 * * *');
+	await page.getByRole('button', { name: 'Save schedule' }).click();
+	await expect(row.getByText(/04:17/).first()).toBeVisible();
+
+	release();
+	await heldDone;
+	await expect(row.getByText(/04:17/).first()).toBeVisible();
+	await expect(row.getByText(/04:15/)).toHaveCount(0);
+
+	await page.unroute(/\/api\/v1\/scheduling\/jobs(\?.*)?$/);
+	await row.getByRole('button', { name: `Change schedule of ${TASK}` }).click();
+	await page.getByRole('button', { name: 'Reset to default' }).click();
+	await expect(row.getByText(/04:15/).first()).toBeVisible();
+});
+
 test('a heavy task asks before it runs and is never scheduled', async ({ page }) => {
 	const heavy = 'Rebuild thumbnails';
 	await page.goto('/admin/scheduled-tasks');
