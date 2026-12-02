@@ -71,7 +71,7 @@ Uniform, scannable lists in settings and admin (users, devices, backups, schedul
 
 ## 6. Navigation
 
-Core destinations are **Collection**, **Search** and **Explore**. Keep “Add item” easy to find at every breakpoint. Settings stay visually secondary (the bottom of the sidebar); occasional features appear contextually rather than becoming navigation destinations. **Sources** is the one destination that depends on the server: searching outward at the enrichment sources is a place of its own, but only while a source is turned on, so it is hidden otherwise. It shows the best few records of each kind, with See all for a kind that has more; a kind on its own is one list that loads more as it is scrolled (§19). The top bar holds the burger, the logo, the search field, New item, the theme toggle and the account menu.
+Core destinations are **Collection**, **Search** and **Explore**. Keep “Add item” easy to find at every breakpoint. Settings stay visually secondary (the bottom of the sidebar); occasional features appear contextually rather than becoming navigation destinations. **Sources** is the one destination that depends on the server: searching outward at the enrichment sources is a place of its own, but only while a source is turned on, so it is hidden otherwise. It shows the best few records of each kind, with See all for a kind that has more; a kind on its own is one list that loads more as it is scrolled (§19). The search popup stays with a person's own things: while a source is on, one row opens Sources with the words typed. The top bar holds the burger, the logo, the search field, New item, the theme toggle and the account menu.
 
 ## 7. Collection View
 

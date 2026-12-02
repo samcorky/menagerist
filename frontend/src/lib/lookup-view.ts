@@ -1,59 +1,10 @@
-import type {
-	EnrichmentProviderResponse,
-	LookupGroupResponse,
-	LookupRecordResponse
-} from '$lib/api/client';
+import type { LookupGroupResponse, LookupRecordResponse } from '$lib/api/client';
 
-// What the lookup section shows and sends: the kinds a person can tick, which are ticked, the
-// request, the order of the groups and the one action each result gets. Pure, so each rule is held
-// by a test and the search popup and the search page share them.
+// How the Sources page asks for records and words what comes back: the request, the order of the
+// groups and the one action each record gets. Pure, so each rule is held by a test.
 
 /** A kind of record at a source, as one key: "tmdb:movie". */
 export const kindKey = (provider: string, kind: string) => `${provider}:${kind}`;
-
-export type KindChip = {
-	key: string;
-	provider: string;
-	kind: string;
-	/** "Films". */
-	label: string;
-	/** "TMDB", to tell two sources' kinds of the same name apart. */
-	source: string;
-	pressed: boolean;
-};
-
-/** Every kind of every turned-on source, ticked when it is among those asked. */
-export function kindChips(
-	providers: readonly EnrichmentProviderResponse[],
-	asked: ReadonlySet<string>
-): KindChip[] {
-	return providers.flatMap((provider) =>
-		provider.kinds.map((kind) => {
-			const key = kindKey(provider.key, kind.key);
-			return {
-				key,
-				provider: provider.key,
-				kind: kind.key,
-				label: kind.label,
-				source: provider.label,
-				pressed: asked.has(key)
-			};
-		})
-	);
-}
-
-/** The kinds an answer covers, which is what was asked: the first answer says which the types use. */
-export function askedKinds(groups: readonly LookupGroupResponse[]): Set<string> {
-	return new Set(groups.map((group) => kindKey(group.provider, group.kind)));
-}
-
-/** The kinds after one is ticked or unticked. */
-export function toggled(asked: ReadonlySet<string>, chip: Pick<KindChip, 'key'>): Set<string> {
-	const next = new Set(asked);
-	if (next.has(chip.key)) next.delete(chip.key);
-	else next.add(chip.key);
-	return next;
-}
 
 /**
  * The request body: the text, and the kinds when the person has chosen them. The first lookup
