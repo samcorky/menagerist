@@ -209,3 +209,27 @@ test('a record already matched to an item opens that item', async ({ page }) => 
 
 	await expect(page).toHaveURL(new RegExp(`/items/${OWNED}$`));
 });
+
+test('typing searches after a pause, once, and shows it is searching', async ({ page }) => {
+	const asked: unknown[] = [];
+	await mock(page, asked);
+	await page.goto('/');
+	await page.goto('/sources');
+	const field = page.getByRole('searchbox', { name: 'Search your sources' });
+
+	await field.pressSequentially('st', { delay: 30 });
+	await page.waitForTimeout(1000);
+	// Two characters match too much to ask a source about.
+	expect(asked).toEqual([]);
+
+	await field.pressSequentially('ar trek', { delay: 30 });
+
+	await expect(page.getByRole('status').getByText('Searching your sources…')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'See all Films at TMDB' })).toBeVisible();
+	await expect(page).toHaveURL(/\/sources\?q=star\+trek$/);
+	// One search for the pause, not one for each key.
+	expect(asked).toHaveLength(1);
+	// Typing did not add a page to Back for every pause.
+	await page.goBack();
+	await expect(page).toHaveURL(/\/$/);
+});
