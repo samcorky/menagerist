@@ -174,6 +174,18 @@ test('clicking outside keeps what was typed, and focusing the field brings the r
 	await expect(searchField(page)).toHaveValue('abc');
 });
 
+test('the clear button empties the field and leaves the person typing in it', async ({ page }) => {
+	await openWithSlash(page);
+	const clear = page.getByRole('button', { name: 'Clear search' });
+	await expect(clear).toBeHidden();
+	await input(page).fill('abc');
+
+	await clear.click();
+	await expect(searchField(page)).toHaveValue('');
+	await expect(searchField(page)).toBeFocused();
+	await expect(clear).toBeHidden();
+});
+
 test('example items carry the Example badge in results', async ({ page, request }) => {
 	const res = await request.put('/api/v1/examples/recipes/installation');
 	expect(res.ok()).toBeTruthy();
