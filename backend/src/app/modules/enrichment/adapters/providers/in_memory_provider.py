@@ -25,9 +25,12 @@ class InMemoryEnrichmentProvider:
         self,
         info: ProviderInfo,
         records: Mapping[str, Mapping[str, tuple[str, Mapping[str, Any]]]],
+        *,
+        has_api_key: bool = False,
     ) -> None:
         """Initialise with what the provider is, and its records by kind."""
         self._info = info
+        self._has_api_key = has_api_key
         self._records = records
         self.images: dict[str, ProviderImage] = {}
         # The address of a record's own page, by id, for the records that have one.
@@ -38,6 +41,11 @@ class InMemoryEnrichmentProvider:
     def info(self) -> ProviderInfo:
         """Return what the provider is called and what it can search."""
         return self._info
+
+    @property
+    def has_api_key(self) -> bool:
+        """Whether a key is set, as the test says."""
+        return self._has_api_key
 
     def _kind(self, kind: str) -> Mapping[str, tuple[str, Mapping[str, Any]]]:
         if self._info.kind(kind) is None:

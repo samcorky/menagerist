@@ -1,5 +1,5 @@
 {
-  "description": "Every readiness check key the backend can report, with its unit and a sample value. `*` stands for a part the backend fills in (a storage area name). `plain_units` are shown as the raw value on purpose. `states` are the words sent with the `state` unit.",
+  "description": "Every readiness check key the backend can report, with its unit and a sample value. `*` stands for a part the backend fills in (a storage area name). `plain_units` are shown as the raw value on purpose. `states` are the words sent with the `state` unit. `source_states` are the words sent with the `source` unit, one line per enrichment source.",
   "plain_units": [
     "version",
     "revision"
@@ -119,6 +119,21 @@
       "key": "identity:lockedAddresses",
       "unit": "locked",
       "sample": 2
+    },
+    {
+      "key": "sources:openLibrary",
+      "unit": "source",
+      "sample": "answering"
+    },
+    {
+      "key": "sources:tmdb",
+      "unit": "source",
+      "sample": "rate-limited"
+    },
+    {
+      "key": "sources:enrichmentSources",
+      "unit": "source",
+      "sample": "off"
     }
   ],
   "states": [
@@ -128,5 +143,17 @@
     "running",
     "stale",
     "unknown"
+  ],
+  "source_states": [
+    "off",
+    "on",
+    "no-key",
+    "answering",
+    "unreachable",
+    "timeout",
+    "rate-limited",
+    "unreadable",
+    "key-missing",
+    "key-rejected"
   ]
 }

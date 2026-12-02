@@ -55,6 +55,20 @@ export function countStatuses(observations: ReadonlyArray<{ status: string }>): 
 	return counts;
 }
 
+// An enrichment source's line: off or on, or how its last lookup went.
+const SOURCE_WORDS: Record<string, string> = {
+	off: 'Off',
+	on: 'On, not used yet',
+	'no-key': 'No API key set',
+	answering: 'Answering',
+	unreachable: 'Last lookup: could not reach it',
+	timeout: 'Last lookup: timed out',
+	'rate-limited': 'Last lookup: asked to slow down',
+	unreadable: 'Last lookup: reply could not be read',
+	'key-missing': 'No API key set',
+	'key-rejected': 'Last lookup: API key not accepted'
+};
+
 /** Renders an observed value with its unit. */
 export function formatObservedValue(value: unknown, unit: string | null | undefined): string {
 	// A check that could not run reports the word `unknown` in its own unit.
@@ -71,6 +85,9 @@ export function formatObservedValue(value: unknown, unit: string | null | undefi
 		if (value === 'running') return 'Running';
 		if (value === 'stale') return 'No recent heartbeat';
 		if (value === 'unknown') return 'Unknown';
+	}
+	if (unit === 'source' && typeof value === 'string' && value in SOURCE_WORDS) {
+		return SOURCE_WORDS[value];
 	}
 	if (unit === 'open origins') return value === 0 ? 'Listed origins only' : 'Any origin allowed';
 	if (unit === 'flagged requests') {

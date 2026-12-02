@@ -15,6 +15,9 @@ from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     get_enrichment_item_types,
 )
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
+from app.modules.enrichment.adapters.persistence.short_lived_source_health_log import (
+    ShortLivedSourceHealthLog,
+)
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     build_enrichment_repos,
     create_enrichment_uow,
@@ -43,6 +46,7 @@ from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
+from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
@@ -69,16 +73,23 @@ def get_provider_registry() -> ProviderRegistry:
     settings = get_provider_settings()
     http = outbound_http()
     token = get_tmdb_settings().read_token
+    health = get_source_health_log()
     return ProviderRegistry(
         [
-            CachedProvider(OpenLibraryProvider(http), store, settings),
+            CachedProvider(OpenLibraryProvider(http), store, settings, health),
             CachedProvider(
                 TmdbProvider(http, token.get_secret_value() if token else None),
                 store,
                 settings,
+                health,
             ),
         ]
     )
+
+
+def get_source_health_log() -> SourceHealthLog:
+    """The record of how each source has been answering, in the shared store."""
+    return ShortLivedSourceHealthLog(get_short_lived_store())
 
 
 def get_provider_settings() -> ProviderSettings:

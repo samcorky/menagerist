@@ -9,11 +9,14 @@ import ast
 import json
 import re
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, NoReturn, get_args
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from pydantic import SecretStr
 
+from app.entrypoints.api.shared.bridges.enrichment_sources_check import (
+    EnrichmentSourcesCheck,
+)
 from app.entrypoints.api.shared.bridges.scheduler_jobs_check import (
     ALL_KEYS,
     SchedulerJobsCheck,
@@ -22,6 +25,9 @@ from app.entrypoints.api.shared.bridges.sign_in_protection_check import (
     ALL_KEYS as SIGN_IN_KEYS,
     SignInProtectionCheck,
 )
+from app.modules.enrichment.adapters.api.dependencies import get_provider_registry
+from app.modules.enrichment.application.assess_source_health import SourceStatus
+from app.modules.enrichment.domain.source_health import SourceFailure, SourceHealth
 from app.modules.identity.application.assess_sign_in_protection import (
     AssessSignInProtection,
     SignInProtection,
@@ -212,5 +218,43 @@ async def test_live_sign_in_protection_check_reports_listed_keys_and_units() -> 
         result = await check.run()
 
     assert tuple(result) == SIGN_IN_KEYS
+    for key, observed in result.items():
+        assert listed.get(key) == observed.observed_unit, key
+
+
+def test_every_source_state_has_a_contract_entry() -> None:
+    """Each word a source's line can show needs wording on the page."""
+    listed = set(_contract()["source_states"])
+    sent = {"off", "on", "no-key", "answering"} | {f.value for f in SourceFailure}
+
+    assert sorted(sent - listed) == []
+
+
+async def test_live_sources_check_reports_listed_keys_and_units() -> None:
+    """Every source this server has gets a listed key, and so does a failed check."""
+    listed = {c["key"]: c["unit"] for c in _contract()["checks"]}
+    registry = get_provider_registry()
+
+    async def assess() -> list[SourceStatus]:
+        return [
+            SourceStatus(
+                key=p.info.key,
+                label=p.info.label,
+                enabled=False,
+                key_missing=False,
+                health=SourceHealth(),
+            )
+            for p in registry.all()
+        ]
+
+    async def broken() -> NoReturn:
+        raise RuntimeError
+
+    result = {
+        **await EnrichmentSourcesCheck(assess).run(),
+        **await EnrichmentSourcesCheck(broken).run(),
+    }
+
+    assert len(result) == len(registry.all()) + 1
     for key, observed in result.items():
         assert listed.get(key) == observed.observed_unit, key

@@ -2448,3 +2448,13 @@ Each source has its own settings group (`enrichment_tmdb`, `enrichment_open_libr
 - **The API says it,** as `section_title` on each setting (null for a group on its own), so the page, search and the generated reference agree. Search links that name a group still work: the page opens the section holding it.
 - **Each source keeps its own switch, cache and rate limit,** because they differ by source; the section shows each under its source's name.
 - **The generated `docs/settings.md` and `.env.example` follow:** the groups of a section sit together under one heading, each as a sub-heading.
+
+## Enrichment sources report their health from real calls (2026-12-02)
+
+A revoked key, an expired token or an outage at a source has to show on the Status page, as the outbound proxy line does (#895, #376). Each source gets one line under **Enrichment sources** on the admin detail view (`/api/v1/system/health/ready/detail`).
+
+- **Passive, not active.** `CachedProvider` records the outcome of every call that goes out to a source (`SourceHealthLog`): the time of the last success, the time and kind of the last failure, and how many calls have failed in a row. A cached answer records nothing. The Status page never calls a source: a probe would spend requests against a limit of one to three a second, could cause the rate limiting it reports, and would send traffic to a third party just because someone looked at a page.
+- **The kinds are fixed words** (`unreachable`, `timeout`, `rate-limited`, `unreadable`, `key-missing`, `key-rejected`), carried on `ProviderUnavailableError.failure`. No query, title, ISBN or key is ever recorded.
+- **When it warns.** A source that is off shows as off, never as a problem. One that is on warns after three failures in a row with no success between (`FAILURES_BEFORE_WARNING`), and at once when it needs a key and has none, since it can never work. Health only ever warns: readiness never fails because of a source.
+- **Where it lives.** One small entry per source in the shared short-lived store (`enrichment_health`, kept 30 days and refreshed by use), next to the throttle rows. Reading, changing and writing it is not atomic, so two calls ending together can lose a count; the streak only decides when to warn. An empty store after a restart reads as "not used yet", which is the honest answer, and a store that cannot be reached drops the outcome rather than fail the lookup.
+- **Whether a key is set** comes from the provider (`has_api_key`), so the line can say a key is missing without the key ever leaving the provider.

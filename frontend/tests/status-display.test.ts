@@ -25,6 +25,9 @@ const PLAIN_UNITS = new Set(contract.plain_units);
 /** Every state string the backend sends with the `state` unit. */
 const STATES: readonly string[] = contract.states;
 
+/** Every word an enrichment source's line can send with the `source` unit. */
+const SOURCE_STATES: readonly string[] = contract.source_states;
+
 const parts = (key: string) => {
 	const [group, metric] = key.replaceAll('*', 'media').split(':');
 	return { group, metric };
@@ -33,7 +36,7 @@ const parts = (key: string) => {
 describe('every known check can be shown', () => {
 	it.each(KNOWN_CHECKS)('$key has a readable label', ({ key }) => {
 		const label = formatLabel(parts(key).metric);
-		expect(label).toMatch(/^[A-Z][a-z]+( [A-Z][A-Za-z]*)* ?$|^CORS /);
+		expect(label).toMatch(/^[A-Z][a-z]+( [A-Z][A-Za-z]*)* ?$|^CORS |^TMDB$/);
 	});
 
 	it.each(KNOWN_CHECKS)('$key has its own metric icon', ({ key }) => {
@@ -70,6 +73,12 @@ describe('every known check can be shown', () => {
 		expect(shown).toMatch(/^[A-Z]/);
 	});
 
+	it.each(SOURCE_STATES)('the source state "%s" has wording', (state) => {
+		const shown = formatObservedValue(state, 'source');
+		expect(shown).not.toBe(state);
+		expect(shown).toMatch(/^[A-Z]/);
+	});
+
 	it.each(KNOWN_CHECKS)('$key says "Unknown" when its check failed', ({ unit }) => {
 		// A failed check reports the word `unknown` in the check's own unit.
 		expect(formatObservedValue('unknown', unit)).toBe('Unknown');
@@ -83,6 +92,20 @@ describe('the outbound proxy labels', () => {
 		['outboundProxyExemptions', 'Outbound Proxy Exemptions']
 	])('%s reads as "%s"', (metric, label) => {
 		expect(formatLabel(metric)).toBe(label);
+	});
+});
+
+describe('the enrichment source labels', () => {
+	it.each([
+		['openLibrary', 'Open Library'],
+		['tmdb', 'TMDB'],
+		['enrichmentSources', 'Enrichment Sources']
+	])('%s reads as "%s"', (metric, label) => {
+		expect(formatLabel(metric)).toBe(label);
+	});
+
+	it('titles the group for what it is', () => {
+		expect(formatGroup('sources')).toBe('Enrichment sources');
 	});
 });
 

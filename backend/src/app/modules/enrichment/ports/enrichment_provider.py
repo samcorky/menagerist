@@ -22,6 +22,11 @@ class EnrichmentProvider(Protocol):
         """Return what the provider is called and what it can search."""
         ...
 
+    @property
+    def has_api_key(self) -> bool:
+        """Whether a key is set for a source that needs one; never the key itself."""
+        ...
+
     async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
         """Return up to `limit` records of `kind` matching `text`, best first."""
         ...

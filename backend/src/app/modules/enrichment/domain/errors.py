@@ -1,3 +1,4 @@
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import (
     ConflictError,
     NotFoundError,
@@ -8,7 +9,21 @@ from app.shared_kernel.errors import (
 
 
 class ProviderUnavailableError(UnavailableError):
-    """Raised when a source could not be reached or sent a reply that cannot be read."""
+    """Raised when a source could not be reached or sent a reply that cannot be read.
+
+    `failure` says why, for the source's health on the Status page; the message is
+    what the person sees.
+    """
+
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        failure: SourceFailure = SourceFailure.UNREACHABLE,
+    ) -> None:
+        """Initialise with the message shown and the kind of failure."""
+        super().__init__(*([message] if message else []))
+        self.failure = failure
 
 
 class ProviderBusyError(TooManyRequestsError):

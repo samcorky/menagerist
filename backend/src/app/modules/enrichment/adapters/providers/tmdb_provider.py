@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Final
 
 import structlog
 
+from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._values import (
     MAX_PICTURE_BYTES,
     picture_type,
@@ -35,6 +36,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     RecordKind,
 )
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.modules.enrichment.domain.tmdb_identifiers import parse_tmdb_reference
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
@@ -128,6 +130,11 @@ class TmdbProvider:
     def info(self) -> ProviderInfo:
         """Return what the provider is called and what it can search."""
         return _INFO
+
+    @property
+    def has_api_key(self) -> bool:
+        """Whether a key is set."""
+        return bool(self._token)
 
     async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
         """Return up to `limit` records of `kind` for a name, or for a record's number.
@@ -233,7 +240,7 @@ class TmdbProvider:
     ) -> OutboundResponse:
         """Get `path` with the access token, refusing a reply that is not a success."""
         if not self._token:
-            raise ProviderUnavailableError(_NO_TOKEN)
+            raise ProviderUnavailableError(_NO_TOKEN, failure=SourceFailure.KEY_MISSING)
         try:
             return await checked_get(
                 self._http,
@@ -261,16 +268,17 @@ def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
         status=exc.status,
     )
     if exc.status == HTTPStatus.UNAUTHORIZED:
-        return ProviderUnavailableError(_BAD_TOKEN)
+        return ProviderUnavailableError(_BAD_TOKEN, failure=SourceFailure.KEY_REJECTED)
     return ProviderUnavailableError(
-        _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
+        _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE,
+        failure=failure_of(exc),
     )
 
 
 def _unreadable(reason: str) -> ProviderUnavailableError:
     """The error for a reply that cannot be used, logged with why (never the query)."""
     logger.warning("tmdb reply unreadable", reason=reason)
-    return ProviderUnavailableError(_UNREADABLE)
+    return ProviderUnavailableError(_UNREADABLE, failure=SourceFailure.UNREADABLE)
 
 
 def _require_kind(kind: str) -> None:
