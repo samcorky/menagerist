@@ -10,7 +10,7 @@ import {
 	type ManagePermissionCheck
 } from '$lib/manage-nav';
 import { displayMode } from '$lib/display-mode.svelte';
-import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+import { changesSources, enrichmentSources } from '$lib/enrichment-sources.svelte';
 
 const none: ManagePermissionCheck = () => false;
 const all: ManagePermissionCheck = () => true;
@@ -210,5 +210,16 @@ describe('main destinations', () => {
 		expect(activeManageHref('/collections/some-slug', all)).toBe('/collections');
 		expect(activeManageHref('/explore', all)).toBe('/explore');
 		expect(activeManageHref('/login', all)).toBeUndefined();
+	});
+});
+
+describe('what changes the sources', () => {
+	it.each([
+		['enrichment_tmdb.enabled', true],
+		['enrichment_open_library.rate_per_second', true],
+		['backup.schedule', false],
+		['enrichment', false]
+	])('%s changes which sources are on: %s', (key, expected) => {
+		expect(changesSources(key)).toBe(expected);
 	});
 });

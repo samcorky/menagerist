@@ -246,3 +246,25 @@ test('the clear button empties the field and leaves the person typing in it', as
 	await expect(field).toBeFocused();
 	await expect(page.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
 });
+
+test('turning a source on or off shows in the sidebar without a reload', async ({ page }) => {
+	await page.goto('/settings/server?section=enrichment_open_library');
+	const sidebar = page
+		.getByRole('navigation')
+		.filter({ has: page.getByRole('link', { name: 'Explore' }) });
+	await expect(sidebar.getByRole('link', { name: 'Explore' })).toBeVisible();
+	await expect(sidebar.getByRole('link', { name: 'Sources' })).toHaveCount(0);
+	const card = page
+		.getByRole('group', { name: 'Open Library', exact: true })
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('heading', { name: 'Turned on', exact: true }) });
+
+	await card.getByRole('switch', { name: 'Turned on', exact: true }).click();
+	await card.getByRole('button', { name: 'Save', exact: true }).click();
+
+	await expect(sidebar.getByRole('link', { name: 'Sources' })).toBeVisible();
+
+	await card.getByRole('button', { name: 'Reset to default' }).click();
+
+	await expect(sidebar.getByRole('link', { name: 'Sources' })).toHaveCount(0);
+});

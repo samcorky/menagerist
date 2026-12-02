@@ -32,3 +32,6 @@ class EnrichmentSources {
 }
 
 export const enrichmentSources = new EnrichmentSources();
+
+/** Whether saving a setting can turn a source on or off: each source's own settings group. */
+export const changesSources = (key: string) => key.startsWith('enrichment_');
