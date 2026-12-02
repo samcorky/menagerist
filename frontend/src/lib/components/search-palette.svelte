@@ -17,15 +17,10 @@
 		type PaletteAction
 	} from '$lib/palette-actions';
 	import { typeNames } from '$lib/type-names';
-	import { ArrowRight, Search, X } from '@lucide/svelte';
+	import { ArrowRight, Search, WandSparkles, X } from '@lucide/svelte';
 	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 	import { collectionRouteParams } from '$lib/collections';
-	import {
-		listEnrichmentProviders,
-		type EnrichmentProviderResponse,
-		type NodeTypeResponse
-	} from '$lib/api/client';
-	import LookupSection from '$lib/components/lookup-section.svelte';
+	import { type NodeTypeResponse } from '$lib/api/client';
 	import { delayedLoading } from '$lib/delayed-loading.svelte';
 	import { loadExampleIds } from '$lib/examples';
 	import {
@@ -64,6 +59,8 @@
 		seeAllCollectionsPath,
 		seeAllSearch
 	} from '$lib/search-palette';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import { sourcesQuery } from '$lib/sources-view';
 	import { searchPaletteController } from '$lib/search-palette.svelte';
 	import * as Command from '$lib/components/ui/command/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
@@ -73,7 +70,7 @@
 
 	const DEBOUNCE_MS = 250;
 	const SEE_ALL_VALUE = 'see-all-results';
-	const LOOK_UP_VALUE = 'look-up-at-sources';
+	const SOURCES_VALUE = 'search-your-sources';
 	const SEE_ALL_COLLECTIONS_VALUE = 'see-all-collections';
 	const ASYNC_KEYS: AsyncGroupKey[] = [
 		'items',
@@ -129,10 +126,6 @@
 	// The row the popup chose itself; an arrow key moves the highlight off it
 	let autoHighlight = '';
 	let types = $state<NodeTypeResponse[]>([]);
-	// The sources turned on, to look in; none hides the lookup row.
-	let providers = $state<EnrichmentProviderResponse[]>([]);
-	// The words being looked up at the sources; null while the popup shows its own results.
-	let lookingUp = $state<string | null>(null);
 	let exampleIds = $state<ReadonlySet<string>>(new Set());
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let host = $state<HTMLElement | null>(null);
@@ -370,12 +363,7 @@
 			.then((loaded) => (types = loaded))
 			.catch(() => {});
 		void loadExampleIds().then((ids) => (exampleIds = ids.items));
-		void listEnrichmentProviders().then((result) => (providers = result.data ?? []));
-	});
-
-	// A new search leaves the lookup behind: its words are no longer the ones typed.
-	$effect(() => {
-		if (lookingUp !== null && query.trim() !== lookingUp) lookingUp = null;
+		void enrichmentSources.load();
 	});
 
 	// A shortcut (or anything else) opening the inline search lands focus in its field.
@@ -414,11 +402,9 @@
 	}
 
 	// Leaving the field closes the results but keeps what was typed, so coming back finds it where
-	// it was; Escape and choosing a result are what clear it. A lookup is left too, since its
-	// section would ask again when the results open.
+	// it was; Escape and choosing a result are what clear it.
 	function closeKeepingText() {
 		searchPaletteController.hide();
-		lookingUp = null;
 	}
 
 	// Escape first clears what was typed, then closes and hands focus back.
@@ -446,7 +432,6 @@
 		seq++;
 		query = '';
 		groups = emptyResults();
-		lookingUp = null;
 		loading = [];
 		retrying = [];
 		highlighted = '';
@@ -547,6 +532,17 @@
 		navigating = true;
 		onOpenChange(false);
 		void goto(resolve(`/items?${search}`));
+	}
+
+	// The sources are searched on their own page, never from here: the popup stays with a person's
+	// own things.
+	function searchSources() {
+		const words = query.trim();
+		navigating = true;
+		onOpenChange(false);
+		const path = resolve('/sources');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
+		void goto(`${path}${sourcesQuery(words, null)}`);
 	}
 </script>
 
@@ -868,9 +864,7 @@
 {/snippet}
 
 {#snippet results()}
-	{#if lookingUp !== null}
-		<!-- The lookup shows its own answer: nothing of the popup's own is said above it. -->
-	{:else if view === 'hint'}
+	{#if view === 'hint'}
 		<p class="py-6 text-center text-sm text-muted-foreground" aria-hidden="true">
 			{hint}
 		</p>
@@ -883,21 +877,7 @@
 			Nothing found for "{query.trim()}"
 		</p>
 	{/if}
-	{#if lookingUp !== null}
-		<LookupSection
-			text={lookingUp}
-			{providers}
-			{types}
-			onback={() => {
-				lookingUp = null;
-				void tick().then(() => inputEl?.focus());
-			}}
-			onleave={() => {
-				navigating = true;
-				onOpenChange(false);
-			}}
-		/>
-	{:else if view !== 'hint'}
+	{#if view !== 'hint'}
 		<Command.List class={inline ? 'max-h-[60dvh]' : 'mt-2 max-h-[50dvh]'}>
 			{#each displayOrder as key (key)}
 				{#if key === 'items'}
@@ -930,14 +910,16 @@
 					{@render actionsGroup()}
 				{/if}
 			{/each}
-			{#if providers.length > 0}
+			{#if enrichmentSources.on}
 				<Command.Item
-					value={LOOK_UP_VALUE}
+					value={SOURCES_VALUE}
 					class="pointer-coarse:min-h-11"
-					onSelect={() => (lookingUp = query.trim())}
+					onSelect={searchSources}
 				>
-					<Search class="size-4" />
-					<span class="min-w-0 flex-1 truncate">Look up “{query.trim()}” at your sources</span>
+					<WandSparkles class="size-4" />
+					<span class="line-clamp-2 min-w-0 flex-1 break-words">
+						Search your sources for “{query.trim()}”
+					</span>
 					<ArrowRight class="size-4" />
 				</Command.Item>
 			{/if}

@@ -2431,6 +2431,8 @@ The lookup asked only the kinds that some item type of the person uses, which hi
 
 ## The lookup lives in the search popup (2026-12-01)
 
+> Replaced on 2026-12-02 by [The search popup hands sources to the Sources page](#the-search-popup-hands-sources-to-the-sources-page-2026-12-02): the lookup moved to a page of its own, and the popup keeps one row that opens it.
+
 A person can look their words up at their sources from the search popup (#979). The `/search` page (#990) will use the same pieces.
 
 - **A row, not an automatic search.** "Look up “…” at your sources" is the last result row, and only when a source is turned on. A lookup is a request to an outside service, so it runs when chosen, never as the person types.
@@ -2468,3 +2470,11 @@ The Sources page (#990) needs more of a kind than the lookup's best five, so one
 - **The cursor holds the source's position.** The sources only page by position (TMDB by pages of 20, Open Library by an offset), so the shared `Cursor` gains `at_position`, opaque to clients like every cursor. No offset appears in the API. A provider's `search` takes an `offset` internally; TMDB reads the pages that hold the window and stops at one that is not full.
 - **No sort and no total.** The order is the source's own ranking, and TMDB's search cannot be sorted, so the list offers no `sort` rather than one that reorders a single page. The sources count their matches loosely, so there is no total either.
 - **Bounded.** A page is 1 to 20 records, one source page, and paging stops 200 records in; past that a better search finds more than paging would. Each page is one or two requests to the source, through its cache and throttle.
+
+## The search popup hands sources to the Sources page (2026-12-02)
+
+Looking things up at the sources from inside the search popup (#979) crowded it, worst on a phone (#1000), and could only show a few records of each kind. Searching outward is a job of its own, so it has a page (#990), and the popup goes back to a person's own things.
+
+- **One row, while a source is on.** "Search your sources for “…”" sits above "See all results in Items" and opens `/sources?q=…`. With no source turned on there is no row.
+- **The popup asks no source.** Nothing it shows needs an outside service, so typing in it never spends a source's rate.
+- **The Sources page reuses what the popup had.** The record card, the one action for each record (open, add or nothing), the credits and adding a record (`addFromRecord`) are shared; the popup's own lookup section and its kind chips are gone, the page's kind tabs taking their place.

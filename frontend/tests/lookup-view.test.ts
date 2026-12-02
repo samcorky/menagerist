@@ -1,31 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type {
-	EnrichmentProviderResponse,
-	LookupGroupResponse,
-	LookupRecordResponse
-} from '$lib/api/client';
+import type { LookupGroupResponse, LookupRecordResponse } from '$lib/api/client';
 import {
-	askedKinds,
 	groupHeading,
 	groupNote,
-	kindChips,
 	kindKey,
 	lookOnly,
 	orderedGroups,
 	recordAction,
-	requestBody,
-	toggled
+	requestBody
 } from '$lib/lookup-view';
-
-const provider = (key: string, label: string, kinds: [string, string][]) =>
-	({
-		key,
-		label,
-		needs_api_key: false,
-		attribution: null,
-		website: null,
-		kinds: kinds.map(([k, l]) => ({ key: k, label: l }))
-	}) as EnrichmentProviderResponse;
 
 const record = (id: string, items: string[] = []) =>
 	({
@@ -54,58 +37,7 @@ const group = (
 		failure
 	}) as LookupGroupResponse;
 
-const providers = [
-	provider('tmdb', 'TMDB', [
-		['movie', 'Films'],
-		['collection', 'Film collections']
-	]),
-	provider('open_library', 'Open Library', [['book', 'Books']])
-];
-
-describe('kindChips', () => {
-	it('has a chip for every kind of every turned-on source, in order', () => {
-		expect(kindChips(providers, new Set()).map((c) => c.key)).toEqual([
-			'tmdb:movie',
-			'tmdb:collection',
-			'open_library:book'
-		]);
-	});
-
-	it('presses the kinds that were asked, and no others', () => {
-		const chips = kindChips(providers, new Set(['tmdb:movie', 'open_library:book']));
-		expect(chips.map((c) => [c.key, c.pressed])).toEqual([
-			['tmdb:movie', true],
-			['tmdb:collection', false],
-			['open_library:book', true]
-		]);
-	});
-
-	it('names each chip for its kind and its source', () => {
-		const [films] = kindChips(providers, new Set());
-		expect([films.label, films.source]).toEqual(['Films', 'TMDB']);
-	});
-
-	it('has none when no source is turned on', () => {
-		expect(kindChips([], new Set())).toEqual([]);
-	});
-});
-
-describe('askedKinds, toggled and requestBody', () => {
-	it('reads which kinds were asked from the groups an answer holds', () => {
-		const asked = askedKinds([group('tmdb', 'movie'), group('open_library', 'book')]);
-		expect([...asked]).toEqual(['tmdb:movie', 'open_library:book']);
-	});
-
-	it('ticks a kind that is not asked and unticks one that is, leaving the set it was given', () => {
-		const asked = new Set(['tmdb:movie']);
-		expect([...toggled(asked, { key: 'tmdb:collection' })]).toEqual([
-			'tmdb:movie',
-			'tmdb:collection'
-		]);
-		expect([...toggled(asked, { key: 'tmdb:movie' })]).toEqual([]);
-		expect([...asked]).toEqual(['tmdb:movie']);
-	});
-
+describe('requestBody', () => {
 	it('names no kinds until the person chooses, so the server asks the types kinds', () => {
 		expect(requestBody('star trek', null)).toEqual({ text: 'star trek' });
 	});

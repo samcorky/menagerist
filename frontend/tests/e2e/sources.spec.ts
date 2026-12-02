@@ -177,3 +177,35 @@ test('with no source turned on, the page says how to turn one on', async ({ page
 	await page.getByRole('link', { name: 'Open the source settings' }).click();
 	await expect(page).toHaveURL(/\/settings\/server\?section=enrichment-sources/);
 });
+
+test('adding a record makes an item of the type, matches it and opens it for review', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	await mock(page, [], [type.id]);
+	const made: unknown[] = [];
+	await page.route('**/api/v1/nodes', (route) => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		made.push(route.request().postDataJSON());
+		return route.fulfill({ status: 201, json: { id: 'made-1', name: 'Star Trek 2' } });
+	});
+	await page.route('**/api/v1/nodes/made-1/**', (route) =>
+		route.fulfill({ json: { external_id: '2', kind: 'movie', fetched_at: '2026-12-01T00:00:00Z' } })
+	);
+	await page.goto('/sources?q=star%20trek');
+
+	await page.getByRole('button', { name: `Add Star Trek 2 as ${type.label}` }).click();
+
+	await expect(page).toHaveURL(/\/items\/made-1\?enrich=tmdb$/);
+	expect(made).toEqual([{ name: 'Star Trek 2', type: type.slug }]);
+});
+
+test('a record already matched to an item opens that item', async ({ page }) => {
+	await mock(page);
+	await page.goto('/sources?q=star%20trek');
+
+	await page.getByRole('button', { name: 'Open Star Trek 1' }).click();
+
+	await expect(page).toHaveURL(new RegExp(`/items/${OWNED}$`));
+});
