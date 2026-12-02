@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
 
 /**
  * The Sources page (#990): searching outward at the turned-on sources, the best few of each kind
@@ -20,18 +21,31 @@ const providers = [
 	}
 ];
 
+const { makeItemType, cleanUp } = ownedData();
+
+test.afterEach(({ request }) => cleanUp(request));
+
+// A 1×1 picture, standing in for a poster the server passes through from TMDB.
+const PICTURE = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+	'base64'
+);
+
 const film = (n: number, items: string[] = []) => ({
 	external_id: String(n),
 	title: `Star Trek ${n}`,
-	details: [String(1978 + n)],
-	image_url: null,
-	url: null,
+	details: [String(1978 + n), 'The crew of the Enterprise.'],
+	image_url: `/api/v1/enrichment/providers/tmdb/images/poster${n}.jpg`,
+	url: `https://www.themoviedb.org/movie/${n}`,
 	item_ids: items
 });
 
 const OWNED = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20';
 
-async function mock(page: Page, asked: unknown[] = []) {
+async function mock(page: Page, asked: unknown[] = [], typeIds: string[] = []) {
+	await page.route('**/api/v1/enrichment/providers/tmdb/images/*', (route) =>
+		route.fulfill({ contentType: 'image/png', body: PICTURE })
+	);
 	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
 	await page.route('**/api/v1/enrichment/lookup', (route) => {
 		asked.push(route.request().postDataJSON());
@@ -42,7 +56,7 @@ async function mock(page: Page, asked: unknown[] = []) {
 					provider_label: 'TMDB',
 					kind: 'movie',
 					kind_label: 'Films',
-					type_ids: [],
+					type_ids: typeIds,
 					failure: null,
 					has_more: true,
 					records: [film(1, [OWNED]), film(2), film(3), film(4), film(5)]
@@ -66,17 +80,19 @@ async function mock(page: Page, asked: unknown[] = []) {
 		const second = Array.from({ length: 3 }, (_, n) => film(n + 21));
 		return route.fulfill({
 			json: cursor
-				? { items: second, next_cursor: null, type_ids: [] }
-				: { items: first, next_cursor: 'next', type_ids: [] }
+				? { items: second, next_cursor: null, type_ids: typeIds }
+				: { items: first, next_cursor: 'next', type_ids: typeIds }
 		});
 	});
 }
 
 test('every kind is searched, a record you have opens, and See all lists the rest', async ({
-	page
+	page,
+	request
 }) => {
 	const asked: unknown[] = [];
-	await mock(page, asked);
+	const type = await makeItemType(request, uniqueName('Film'));
+	await mock(page, asked, [type.id]);
 	await page.goto('/sources');
 
 	await page.getByRole('searchbox', { name: 'Search your sources' }).fill('star trek');
@@ -95,6 +111,16 @@ test('every kind is searched, a record you have opens, and See all lists the res
 		});
 	const films = page.getByRole('region', { name: 'Films · TMDB' });
 	await expect(films.getByRole('button', { name: 'Open Star Trek 1' })).toBeVisible();
+	// The same card as the search popup: the link to the record at its source, its picture and
+	// its lines, and Add for a record that is not yours yet.
+	await expect(
+		films.getByRole('link', { name: 'Open Star Trek 2 at TMDB, in a new tab' })
+	).toHaveAttribute('href', 'https://www.themoviedb.org/movie/2');
+	await expect(films.getByText('The crew of the Enterprise.').first()).toBeVisible();
+	await expect(films.locator('img').first()).toHaveJSProperty('naturalWidth', 1);
+	await expect(
+		films.getByRole('button', { name: `Add Star Trek 2 as ${type.label}` })
+	).toBeVisible();
 	await expect(page.getByRole('region', { name: 'People · TMDB' })).toContainText('Nothing found.');
 	await expect(page.getByText(/not endorsed or certified by TMDB/)).toBeVisible();
 
