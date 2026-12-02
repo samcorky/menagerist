@@ -77,12 +77,39 @@ def test_an_undo_record_survives_being_stored_as_json() -> None:
             external_id="m1",
             fields={"title": "h"},
             fetched_at=datetime(2026, 11, 1, 9, 30, tzinfo=UTC),
+            identifiers=("imdb:tt0133093",),
         ),
     )
 
     again = UndoRecord.from_json(json.loads(json.dumps(record.to_json())))
 
     assert again == record
+
+
+def test_an_undo_record_stored_before_identifiers_reads_back_with_none() -> None:
+    """A record kept in the store from before still undoes."""
+    record = UndoRecord(
+        owner_id=OWNER,
+        item_id=ITEM,
+        provider="films",
+        version=VERSION,
+        changes=ItemChanges(name="M", description=None, tags=None, attributes=None),
+        link=LinkState(
+            kind="movie",
+            external_id="m1",
+            fields={},
+            fetched_at=datetime(2026, 11, 1, 9, 30, tzinfo=UTC),
+        ),
+    )
+    stored = record.to_json()
+    link = stored["link"]
+    assert isinstance(link, dict)
+    del link["identifiers"]
+
+    again = UndoRecord.from_json(json.loads(json.dumps(stored)))
+
+    assert again.link is not None
+    assert again.link.identifiers == ()
 
 
 def test_an_undo_record_for_a_link_the_apply_created_has_no_link_state() -> None:

@@ -196,6 +196,26 @@ async def test_a_record_already_matched_to_an_item_says_which(
     assert by_id == {"m1": (ITEM,), "m2": ()}
 
 
+async def test_a_record_matched_at_another_source_says_which_item(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A shared id (here an ISBN) recognises an item matched through another source."""
+    films.identifiers = {"m1": ("isbn:9780441172719",)}
+    world = _World([films, books], enabled=["films"])
+    await world.use(FILM, ("films", "movie"))
+    elsewhere = EnrichmentLink.create(ALICE.id, ITEM, "books", "book", "b9", {})
+    elsewhere.know(["isbn:9780441172719"])
+    await world.repos.links.add(elsewhere)
+    theirs = EnrichmentLink.create(BOB.id, uuid.uuid4(), "books", "book", "b9", {})
+    theirs.know(["isbn:9780441172719"])
+    await world.repos.links.add(theirs)
+
+    [group] = await world.ask("matrix")
+
+    by_id = {r.candidate.external_id: r.item_ids for r in group.records}
+    assert by_id == {"m1": (ITEM,), "m2": ()}
+
+
 async def test_an_item_of_another_person_matched_to_the_record_is_not_shown(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:

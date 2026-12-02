@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, ClassVar, Final
 from app.modules.enrichment.application.look_up_records import (
     MAX_TEXT_LENGTH,
     LookedUpRecord,
+    matched_items,
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 
@@ -92,23 +93,14 @@ class ListSourceRecords(
         found = await provider.search(query.kind, text, limit=size + 1, offset=position)
         shown = found[:size]
         scope = self.scope(actor)
-        matched = await self._repos.links.list_for_records(
-            provider.info.key,
-            [candidate.external_id for candidate in shown],
-            scope=scope,
-        )
+        matched = await matched_items(self._repos, provider.info.key, shown, scope)
         type_ids = tuple(
             source.type_id
             for source in await self._repos.type_sources.list_all(scope=scope)
             if (source.provider, source.kind) == (query.provider, query.kind)
         )
         records = [
-            LookedUpRecord(
-                candidate=candidate,
-                item_ids=tuple(
-                    link.item_id for link in matched.get(candidate.external_id, [])
-                ),
-            )
+            LookedUpRecord(candidate=candidate, item_ids=matched[candidate.external_id])
             for candidate in shown
         ]
         more = len(found) > size and position + size <= MAX_POSITION

@@ -68,3 +68,34 @@ def test_choosing_a_different_match_replaces_the_record() -> None:
         "tt1",
         {"title": "h9"},
     )
+
+
+def test_a_link_knows_its_records_identifiers_each_once_in_order() -> None:
+    """They are what lets the same thing at another source be recognised."""
+    link = _link()
+    assert not link.identifiers
+    before = link.updated_at
+
+    link.know(["isbn:9780441172719", "imdb:tt0087182", "isbn:9780441172719"])
+
+    assert link.identifiers == ("imdb:tt0087182", "isbn:9780441172719")
+    assert link.updated_at >= before
+
+
+def test_restoring_a_link_puts_its_identifiers_back() -> None:
+    """An undone apply to another record takes that record's identifiers away."""
+    from app.modules.enrichment.domain.undo import LinkState
+
+    link = _link()
+    state = LinkState(
+        kind="book",
+        external_id="OL1M",
+        fields={},
+        fetched_at=link.fetched_at,
+        identifiers=("isbn:9780441172719",),
+    )
+    link.know(["imdb:tt0087182"])
+
+    link.restore(state)
+
+    assert link.identifiers == ("isbn:9780441172719",)

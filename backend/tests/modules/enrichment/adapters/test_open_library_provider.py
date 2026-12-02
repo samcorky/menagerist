@@ -1,7 +1,8 @@
 """The Open Library provider, over recorded responses (no network).
 
 Fixtures in `fixtures/open_library/` were taken from the live API on 2026-11-30 and
-trimmed to the fields the provider reads:
+trimmed to the fields the provider reads; the search fixtures' edition `isbn` and
+`publisher` were added from the live API on 2026-12-02:
 
 - `isbn_search.json`: /search.json?q=isbn:9780140328721&limit=1, with `editions`
 - `search_fox.json`: the same fields for q=fantastic mr fox, limit 2
@@ -107,8 +108,13 @@ async def test_an_isbn_with_hyphens_searches_by_isbn_in_one_request() -> None:
     assert http.requests[0].params["q"] == "isbn:9780140328721"
     assert "editions" in str(http.requests[0].params["fields"])
     assert [(c.external_id, c.title, c.details) for c in found] == [
-        (FOX, "Fantastic Mr. Fox", ("Roald Dahl · 1988",))
+        (
+            FOX,
+            "Fantastic Mr. Fox",
+            ("Roald Dahl · 1988", "Puffin", "ISBN 9780140328721"),
+        )
     ]
+    assert found[0].identifiers == ("isbn:9780140328721",)
 
 
 async def test_a_lower_case_x_isbn_10_is_normalised() -> None:
@@ -142,9 +148,11 @@ async def test_a_title_search_lists_candidates_with_the_best_edition() -> None:
 
     assert http.requests[0].params["q"] == "fantastic mr fox"
     assert [(c.external_id, c.details) for c in found] == [
-        ("OL28339143M", ("Roald Dahl · 2009",)),
+        ("OL28339143M", ("Roald Dahl · 2009", "Puffin Books", "ISBN 9780141327761")),
         ("OL26961586M", ("Wes Anderson · 2016",)),
     ]
+    # Each edition's ISBN-10 and ISBN-13 are one identifier; one with none has none.
+    assert [c.identifiers for c in found] == [("isbn:9780141327761",), ()]
 
 
 async def test_a_candidate_lists_its_author_publisher_and_isbn_as_separate_lines() -> (
@@ -830,3 +838,43 @@ async def test_a_book_and_an_author_each_name_their_own_page_at_open_library() -
 
     assert book.url == f"https://openlibrary.org/books/{book.external_id}"
     assert author.url == f"https://openlibrary.org/authors/{DAHL}"
+
+
+async def test_a_fetched_edition_carries_its_isbn_as_one_identifier() -> None:
+    """Its ISBN-10 and ISBN-13 name the same book, so they are one identifier."""
+    record = await provider(fox_world()).fetch("book", FOX)
+
+    assert record.identifiers == ("isbn:9780140328721",)
+
+
+async def test_a_fetched_author_carries_the_ids_other_sources_share() -> None:
+    """An author's IMDb and Wikidata ids meet the same person at TMDB."""
+    http = InMemoryOutboundHttp()
+    http.reply(author_url(DAHL), served(author_url(DAHL), fixture("author_full.json")))
+
+    record = await provider(http).fetch("author", DAHL)
+
+    assert record.identifiers == ("imdb:nm0001094", "wikidata:Q25161")
+
+
+async def test_a_book_found_by_search_carries_its_isbn_as_an_identifier() -> None:
+    """So a search result is known as an item matched to the book at any source."""
+    doc = {
+        "title": "Dune",
+        "author_name": ["Frank Herbert"],
+        "editions": {
+            "docs": [
+                {
+                    "key": "/books/OL7353617M",
+                    "title": "Dune",
+                    "isbn": ["0441172717", "9780441172719"],
+                }
+            ]
+        },
+    }
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, {"docs": [doc]}))
+
+    [found] = await provider(http).search("book", "dune")
+
+    assert found.identifiers == ("isbn:9780441172719",)

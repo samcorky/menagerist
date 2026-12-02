@@ -176,17 +176,10 @@ class LookUpRecords(
         # One more than is shown was asked for, to tell the end from a full group.
         found = [] if isinstance(outcome, str) else outcome
         candidates = found[:RESULTS_PER_KIND]
-        # One read for the whole group, however many records it offers.
-        matched = await self._repos.links.list_for_records(
-            info.key, [c.external_id for c in candidates], scope=scope
-        )
+        # Two reads for the whole group, however many records it offers.
+        matched = await matched_items(self._repos, info.key, candidates, scope)
         records = [
-            LookedUpRecord(
-                candidate=candidate,
-                item_ids=tuple(
-                    link.item_id for link in matched.get(candidate.external_id, [])
-                ),
-            )
+            LookedUpRecord(candidate=candidate, item_ids=matched[candidate.external_id])
             for candidate in candidates
         ]
         return LookupGroup(
@@ -199,6 +192,37 @@ class LookUpRecords(
             failure=outcome if isinstance(outcome, str) else None,
             has_more=len(found) > RESULTS_PER_KIND,
         )
+
+
+async def matched_items(
+    repos: EnrichmentRepos,
+    provider: str,
+    candidates: list[Candidate],
+    scope: ContentFilter,
+) -> dict[str, tuple[uuid.UUID, ...]]:
+    """The person's items for each record: matched to it, then sharing an id with it.
+
+    Two reads whatever the number of records: the matches to these records at their
+    own source, then the matches anywhere that share an identifier with one (an
+    ISBN, an IMDb or Wikidata id), so a film matched at TMDB is known when its record
+    turns up at another source. Each item is listed once, its own source's first.
+    """
+    same = await repos.links.list_for_records(
+        provider, [c.external_id for c in candidates], scope=scope
+    )
+    shared = await repos.links.list_for_identifiers(
+        [i for c in candidates for i in c.identifiers], scope=scope
+    )
+    found: dict[str, tuple[uuid.UUID, ...]] = {}
+    for candidate in candidates:
+        items = [link.item_id for link in same.get(candidate.external_id, [])]
+        items += [
+            link.item_id
+            for identifier in candidate.identifiers
+            for link in shared.get(identifier, [])
+        ]
+        found[candidate.external_id] = tuple(dict.fromkeys(items))
+    return found
 
 
 async def _ask(target: _Target, text: str) -> list[Candidate] | str:

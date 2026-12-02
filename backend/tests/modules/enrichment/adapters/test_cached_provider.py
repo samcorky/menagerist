@@ -424,3 +424,30 @@ async def test_a_failed_call_records_why_and_still_fails() -> None:
 def test_the_wrapper_passes_on_whether_the_source_has_its_key() -> None:
     """The Status page asks the wrapped source, never a stored key."""
     assert build()[0].has_api_key is False
+
+
+async def test_a_cached_record_keeps_its_shared_identifiers() -> None:
+    """A record answered from the cache still says what other sources call it."""
+    cached, inner = build()
+    first_id = next(iter(RECORDS["book"]))
+    inner.identifiers = {first_id: ("isbn:9780441172719",)}
+
+    await cached.fetch("book", first_id)
+    again = await cached.fetch("book", first_id)
+
+    assert inner.calls == 1
+    assert again.identifiers == ("isbn:9780441172719",)
+
+
+async def test_a_cached_search_keeps_each_results_shared_identifiers() -> None:
+    """A search answered from the cache still recognises items matched elsewhere."""
+    cached, inner = build()
+    inner.identifiers = {"B1": ("isbn:9780441172719",)}
+
+    await cached.search("book", "dune")
+    again = await cached.search("book", "dune")
+
+    assert inner.calls == 1
+    assert {c.external_id: c.identifiers for c in again}["B1"] == (
+        "isbn:9780441172719",
+    )

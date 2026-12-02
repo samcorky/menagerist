@@ -1,7 +1,7 @@
 """Which outside record an item was matched to."""
 
 import uuid
-from collections.abc import Mapping  # noqa: TC003
+from collections.abc import Iterable, Mapping  # noqa: TC003
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -19,7 +19,9 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     One link per item and provider; two items (two copies of one book) can share a
     record. `fields` holds a hash per field as last applied, so a later enrichment can
     tell what the person has edited from what the source has changed. It is a map, not
-    a snapshot, so values can be kept alongside the hashes later.
+    a snapshot, so values can be kept alongside the hashes later. `identifiers` are the
+    record's ids that other sources share (`imdb:tt0133093`), so the same thing found
+    at another source is known to be this item.
     """
 
     item_id: uuid.UUID
@@ -28,6 +30,7 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     external_id: str
     fields: dict[str, str]
     fetched_at: datetime
+    identifiers: tuple[str, ...] = ()
 
     @classmethod
     def create(
@@ -90,10 +93,16 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         else:
             self.relink(kind, external_id, hashes)
 
+    def know(self, identifiers: Iterable[str]) -> None:
+        """Keep the record's shared identifiers, each once, in order."""
+        self.identifiers = tuple(sorted(set(identifiers)))
+        self.touch()
+
     def restore(self, state: LinkState) -> None:
         """Put the link back as it stood before an apply."""
         self.kind = state.kind
         self.external_id = state.external_id
         self.fields = dict(state.fields)
         self.fetched_at = state.fetched_at
+        self.identifiers = state.identifiers
         self.touch()

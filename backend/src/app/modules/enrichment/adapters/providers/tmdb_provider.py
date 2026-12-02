@@ -36,6 +36,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     RecordKind,
 )
+from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.modules.enrichment.domain.tmdb_identifiers import parse_tmdb_reference
 from app.shared_kernel.errors import NotFoundError
@@ -189,8 +190,18 @@ class TmdbProvider:
         if response.status == HTTPStatus.NOT_FOUND:
             msg = f"TMDB has no {kind} '{external_id}'."
             raise NotFoundError(msg)
+        body = _body(response)
+        fields = _fields(kind, body)
         return EnrichedRecord(
-            external_id=external_id, kind=kind, fields=_fields(kind, _body(response))
+            external_id=external_id,
+            kind=kind,
+            fields=fields,
+            identifiers=identifiers(
+                [
+                    ("imdb", fields.get("imdb_id")),
+                    ("wikidata", _external_id(body, "wikidata_id")),
+                ]
+            ),
         )
 
     async def image(self, ref: str) -> ProviderImage:

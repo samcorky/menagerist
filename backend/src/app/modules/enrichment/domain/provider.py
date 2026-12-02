@@ -54,6 +54,8 @@ class Candidate:
     result needs no knowledge of what it describes.
     `url` is the address of the record's own page at the source, so a person can look
     at it there before choosing; it is always on the source's own site.
+    `identifiers` are the ids other sources share that the search already gave (a
+    book's ISBN), so the result can be recognised as an item matched elsewhere.
     """
 
     external_id: str
@@ -61,6 +63,7 @@ class Candidate:
     details: tuple[str, ...] = ()
     image: str | None = None
     url: str | None = None
+    identifiers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -73,11 +76,16 @@ class ProviderImage:
 
 @dataclass(frozen=True, kw_only=True)
 class EnrichedRecord:
-    """A fetched record: the provider's own field names and their values."""
+    """A fetched record: the provider's own field names and their values.
+
+    `identifiers` are its ids that other sources share (`imdb:tt0133093`), from
+    `record_identifiers`, so the same thing at another source can be recognised.
+    """
 
     external_id: str
     kind: str
     fields: Mapping[str, Any]
+    identifiers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

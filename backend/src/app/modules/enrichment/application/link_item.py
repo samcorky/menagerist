@@ -74,6 +74,7 @@ class LinkItem(CommandHandler[EnrichmentUnitOfWork, LinkItemCommand, EnrichmentL
                 record.external_id,
                 {},
             )
+            link.know(record.identifiers)
             await repos.links.add(link)
             await self._uow.commit()
         logger.debug("item linked", item_id=command.item_id, provider=command.provider)

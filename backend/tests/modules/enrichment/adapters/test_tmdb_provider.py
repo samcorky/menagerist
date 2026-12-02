@@ -3,7 +3,8 @@
 Fixtures in `fixtures/tmdb/` were taken from the live API on 2026-12-01 and trimmed to
 the fields the provider reads: searches for "dune" (films), "breaking bad" (TV) and
 "keanu reeves" (people), and the records `/movie/603`, `/tv/1396` and `/person/6384`
-with `append_to_response`.
+with `append_to_response`. The film's and series' `external_ids` (IMDb and
+Wikidata) were added from the live API on 2026-12-02.
 """
 
 import json
@@ -661,3 +662,23 @@ async def test_each_result_names_its_own_page_at_tmdb(
     results = await provider(http).search(kind, "x")
 
     assert results[0].url == address
+
+
+@pytest.mark.parametrize(
+    ("kind", "number", "name", "expected"),
+    [
+        ("movie", "603", "movie", ("imdb:tt0133093", "wikidata:Q83495")),
+        ("tv", "1396", "tv", ("imdb:tt0903747", "wikidata:Q1079")),
+        ("person", "6384", "person", ("imdb:nm0000206", "wikidata:Q43416")),
+    ],
+)
+async def test_a_fetched_record_carries_the_ids_other_sources_share(
+    kind: str, number: str, name: str, expected: tuple[str, ...]
+) -> None:
+    """The IMDb and Wikidata ids come with the record, at no extra request."""
+    http = world(**{f"{kind}__{number}": fixture(name)})
+
+    record = await provider(http).fetch(kind, number)
+
+    assert record.identifiers == expected
+    assert len(http.requests) == 1

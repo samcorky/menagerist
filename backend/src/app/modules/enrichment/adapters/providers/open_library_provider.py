@@ -36,6 +36,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     RecordKind,
 )
+from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
@@ -175,8 +176,14 @@ class OpenLibraryProvider:
             raise NotFoundError(msg)
         edition, olid = await self._edition(external_id, followed=False)
         work = await self._work(olid)
+        fields = _fields(edition, work, olid)
         return EnrichedRecord(
-            external_id=olid, kind="book", fields=_fields(edition, work, olid)
+            external_id=olid,
+            kind="book",
+            fields=fields,
+            identifiers=identifiers(
+                [("isbn", fields.get("isbn_13")), ("isbn", fields.get("isbn_10"))]
+            ),
         )
 
     async def _find_authors(
@@ -217,8 +224,17 @@ class OpenLibraryProvider:
         if _type_key(body) in (None, "/type/delete", "/type/redirect"):
             msg = f"Open Library has no author '{olid}'."
             raise NotFoundError(msg)
+        fields = _author_fields(body, olid)
         return EnrichedRecord(
-            external_id=olid, kind="author", fields=_author_fields(body, olid)
+            external_id=olid,
+            kind="author",
+            fields=fields,
+            identifiers=identifiers(
+                [
+                    ("imdb", fields.get("imdb_id")),
+                    ("wikidata", fields.get("wikidata_id")),
+                ]
+            ),
         )
 
     async def _edition(
@@ -378,6 +394,9 @@ def _candidate(doc: object) -> Candidate | None:
         details=tuple(line for line in (who, publisher, isbn) if line),
         image=str(cover) if cover is not None and cover > 0 else None,
         url=f"{BASE_URL}/books/{found.group(0)}",
+        identifiers=identifiers(
+            ("isbn", isbn) for isbn in strings(edition.get("isbn"))
+        ),
     )
 
 
