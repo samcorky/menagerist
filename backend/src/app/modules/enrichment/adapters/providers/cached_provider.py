@@ -118,6 +118,7 @@ class CachedProvider:
                     "details": list(c.details),
                     "image": c.image,
                     "url": c.url,
+                    "identifiers": list(c.identifiers),
                 }
                 for c in candidates
             ],
@@ -140,6 +141,7 @@ class CachedProvider:
                 "external_id": record.external_id,
                 "kind": record.kind,
                 "fields": dict(record.fields),
+                "identifiers": list(record.identifiers),
             },
             policy,
         )
@@ -244,9 +246,17 @@ def _candidates(value: JsonValue) -> list[Candidate] | None:
                 details=lines,
                 image=image,
                 url=url,
+                identifiers=_strings(entry.get("identifiers")),
             )
         )
     return found
+
+
+def _strings(value: JsonValue) -> tuple[str, ...]:
+    """The text entries of a stored list; none for what an older entry lacks."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(item for item in value if isinstance(item, str))
 
 
 def _record(value: JsonValue) -> EnrichedRecord | None:
@@ -264,4 +274,11 @@ def _record(value: JsonValue) -> EnrichedRecord | None:
         and isinstance(fields, dict)
     ):
         return None
-    return EnrichedRecord(external_id=external_id, kind=kind, fields=fields)
+    # A record kept before identifiers were stored has none until it is fetched again.
+    shared = value.get("identifiers")
+    return EnrichedRecord(
+        external_id=external_id,
+        kind=kind,
+        fields=fields,
+        identifiers=_strings(shared),
+    )

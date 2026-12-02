@@ -35,6 +35,8 @@ class InMemoryEnrichmentProvider:
         self.images: dict[str, ProviderImage] = {}
         # The address of a record's own page, by id, for the records that have one.
         self.urls: dict[str, str] = {}
+        # The ids other sources share, by record id, for the records that have them.
+        self.identifiers: dict[str, tuple[str, ...]] = {}
         self.calls = 0
 
     @property
@@ -65,6 +67,7 @@ class InMemoryEnrichmentProvider:
                 title=title,
                 image=external_id if external_id in self.images else None,
                 url=self.urls.get(external_id),
+                identifiers=self.identifiers.get(external_id, ()),
             )
             for external_id, (title, _fields) in self._kind(kind).items()
             if needle in title.casefold()
@@ -78,7 +81,12 @@ class InMemoryEnrichmentProvider:
         if entry is None:
             msg = f"There is no {kind} '{external_id}' at '{self._info.label}'."
             raise NotFoundError(msg)
-        return EnrichedRecord(external_id=external_id, kind=kind, fields=entry[1])
+        return EnrichedRecord(
+            external_id=external_id,
+            kind=kind,
+            fields=entry[1],
+            identifiers=self.identifiers.get(external_id, ()),
+        )
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the picture held under `ref`, or raise `NotFoundError`."""

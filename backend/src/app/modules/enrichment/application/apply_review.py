@@ -216,19 +216,20 @@ class ApplyReview(
                 external_id=link.external_id,
                 fields=dict(link.fields),
                 fetched_at=link.fetched_at,
+                identifiers=link.identifiers,
             )
         )
         if link is None:
-            await repos.links.add(
-                EnrichmentLink.create(
-                    actor.id,
-                    command.item_id,
-                    command.provider,
-                    source.kind,
-                    record.external_id,
-                    hashes,
-                )
+            made = EnrichmentLink.create(
+                actor.id,
+                command.item_id,
+                command.provider,
+                source.kind,
+                record.external_id,
+                hashes,
             )
+            made.know(record.identifiers)
+            await repos.links.add(made)
         else:
             link.record_apply(
                 source.kind,
@@ -236,6 +237,7 @@ class ApplyReview(
                 hashes,
                 previous_id=command.external_id,
             )
+            link.know(record.identifiers)
             await repos.links.save(link)
         chosen = {f.source_field: f.target for f in command.fields}
         sources = await repos.type_sources.list_for_type(source.type_id, scope=scope)

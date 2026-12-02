@@ -83,6 +83,19 @@ class InMemoryEnrichmentLinkRepository:
                 found.setdefault(link.external_id, []).append(link)
         return found
 
+    async def list_for_identifiers(
+        self, identifiers: Collection[str], *, scope: ContentFilter
+    ) -> dict[str, list[EnrichmentLink]]:
+        """Return the links sharing each of some identifiers, whatever their source."""
+        wanted = set(identifiers)
+        found: dict[str, list[EnrichmentLink]] = {}
+        for link in sorted(self._links.values(), key=lambda link: link.id):
+            if not scope.covers(link.owner_id):
+                continue
+            for shared in wanted & set(link.identifiers):
+                found.setdefault(shared, []).append(link)
+        return found
+
     async def list_for_record(
         self, provider: str, external_id: str, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:

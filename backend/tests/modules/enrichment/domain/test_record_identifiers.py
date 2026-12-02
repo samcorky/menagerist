@@ -1,0 +1,42 @@
+"""Identifiers two sources share, so one thing is recognised at both."""
+
+import pytest
+
+from app.modules.enrichment.domain.record_identifiers import identifier, identifiers
+
+
+@pytest.mark.parametrize(
+    ("scheme", "raw", "expected"),
+    [
+        ("imdb", "tt1160419", "imdb:tt1160419"),
+        ("imdb", " nm0000123 ", "imdb:nm0000123"),
+        ("imdb", "1160419", None),
+        ("imdb", "", None),
+        ("wikidata", "q42", "wikidata:Q42"),
+        ("wikidata", "Q", None),
+        ("wikidata", "42", None),
+        ("isbn", "978-0-441-17271-9", "isbn:9780441172719"),
+        ("isbn", "0-441-17271-7", "isbn:9780441172719"),
+        ("isbn", "0441172718", None),
+        ("isbn", None, None),
+        ("imdb", 1160419, None),
+        ("doi", "10.1000/182", None),
+    ],
+)
+def test_an_identifier_is_kept_in_one_form_or_not_at_all(
+    scheme: str, raw: object, expected: str | None
+) -> None:
+    """An ISBN-10 becomes its ISBN-13, so two editions meet; junk is dropped."""
+    assert identifier(scheme, raw) == expected
+
+
+def test_a_records_identifiers_are_each_kept_once_in_order() -> None:
+    """The same thing given twice, or in another form, is one identifier."""
+    assert identifiers(
+        [
+            ("isbn", "0441172717"),
+            ("imdb", "tt1160419"),
+            ("isbn", "9780441172719"),
+            ("wikidata", "nonsense"),
+        ]
+    ) == ("imdb:tt1160419", "isbn:9780441172719")

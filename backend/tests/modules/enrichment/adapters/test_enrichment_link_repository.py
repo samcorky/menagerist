@@ -199,3 +199,41 @@ async def test_asking_for_no_records_reads_nothing(
         )
         == {}
     )
+
+
+async def test_a_links_shared_identifiers_are_kept(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Saved with the link and read back in the same order."""
+    link = _link()
+    link.know(["isbn:9780441172719", "wikidata:Q190192"])
+    await repository.add(link)
+
+    stored = await repository.get_for_item(
+        ITEM, "open_library", scope=ContentFilter.of(ME)
+    )
+
+    assert stored is not None
+    assert stored.identifiers == ("isbn:9780441172719", "wikidata:Q190192")
+
+
+async def test_links_are_found_by_any_identifier_they_share_and_only_the_owners(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """The same thing at another source finds the items matched to it anywhere."""
+    book = _link()
+    book.know(["isbn:9780441172719", "wikidata:Q190192"])
+    film = _link(item=OTHER_ITEM, provider="tmdb", external_id="438631")
+    film.know(["imdb:tt1160419", "wikidata:Q190192"])
+    theirs = _link(owner=YOU, item=uuid.uuid4(), external_id="OL9M")
+    theirs.know(["wikidata:Q190192"])
+    for link in (book, film, theirs):
+        await repository.add(link)
+
+    found = await repository.list_for_identifiers(
+        ["wikidata:Q190192", "imdb:tt0000001"], scope=ContentFilter.of(ME)
+    )
+
+    assert set(found) == {"wikidata:Q190192"}
+    assert {link.item_id for link in found["wikidata:Q190192"]} == {ITEM, OTHER_ITEM}
+    assert await repository.list_for_identifiers([], scope=ContentFilter.of(ME)) == {}

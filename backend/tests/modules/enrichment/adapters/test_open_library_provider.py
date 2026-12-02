@@ -830,3 +830,43 @@ async def test_a_book_and_an_author_each_name_their_own_page_at_open_library() -
 
     assert book.url == f"https://openlibrary.org/books/{book.external_id}"
     assert author.url == f"https://openlibrary.org/authors/{DAHL}"
+
+
+async def test_a_fetched_edition_carries_its_isbn_as_one_identifier() -> None:
+    """Its ISBN-10 and ISBN-13 name the same book, so they are one identifier."""
+    record = await provider(fox_world()).fetch("book", FOX)
+
+    assert record.identifiers == ("isbn:9780140328721",)
+
+
+async def test_a_fetched_author_carries_the_ids_other_sources_share() -> None:
+    """An author's IMDb and Wikidata ids meet the same person at TMDB."""
+    http = InMemoryOutboundHttp()
+    http.reply(author_url(DAHL), served(author_url(DAHL), fixture("author_full.json")))
+
+    record = await provider(http).fetch("author", DAHL)
+
+    assert record.identifiers == ("imdb:nm0001094", "wikidata:Q25161")
+
+
+async def test_a_book_found_by_search_carries_its_isbn_as_an_identifier() -> None:
+    """So a search result is known as an item matched to the book at any source."""
+    doc = {
+        "title": "Dune",
+        "author_name": ["Frank Herbert"],
+        "editions": {
+            "docs": [
+                {
+                    "key": "/books/OL7353617M",
+                    "title": "Dune",
+                    "isbn": ["0441172717", "9780441172719"],
+                }
+            ]
+        },
+    }
+    http = InMemoryOutboundHttp()
+    http.reply(SEARCH_URL, served(SEARCH_URL, {"docs": [doc]}))
+
+    [found] = await provider(http).search("book", "dune")
+
+    assert found.identifiers == ("isbn:9780441172719",)

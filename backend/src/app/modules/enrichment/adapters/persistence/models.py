@@ -3,8 +3,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Index
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import DateTime, Index, String
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.database import Base
@@ -31,6 +31,8 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
             "provider",
             "external_id",
         ),
+        # Finds every link sharing any of some identifiers, whatever its source.
+        Index("ix_enrichment_links_identifiers", "identifiers", postgresql_using="gin"),
     )
 
     item_id: Mapped[uuid.UUID]
@@ -39,6 +41,9 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
     external_id: Mapped[str]
     fields: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    identifiers: Mapped[list[str]] = mapped_column(
+        ARRAY(String), default=list, server_default="{}"
+    )
 
 
 class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):

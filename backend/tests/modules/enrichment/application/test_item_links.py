@@ -187,6 +187,21 @@ async def test_linking_stores_the_record_the_source_resolved(
     assert link.fields == {}
 
 
+async def test_linking_keeps_the_ids_other_sources_share(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """So the same film found at another source is known to be this item."""
+    films.identifiers = {"m1": ("imdb:tt0133093", "wikidata:Q83495")}
+    world = _World(films, books, enabled=["films"])
+    await world.set_up()
+
+    link = await world.link.handle(
+        LinkItemCommand(item_id=ITEM, provider="films", external_id="m1"), ALICE
+    )
+
+    assert link.identifiers == ("imdb:tt0133093", "wikidata:Q83495")
+
+
 async def test_linking_a_record_the_source_does_not_have_is_refused(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:

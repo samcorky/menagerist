@@ -261,6 +261,19 @@ async def test_applying_to_an_unlinked_item_links_it_with_the_digests() -> None:
     }
 
 
+async def test_applying_keeps_the_ids_other_sources_share() -> None:
+    """The apply is the match, so it keeps the record's shared ids too."""
+    world = _World()
+    world.provider.identifiers = {"m1": ("imdb:tt0133093",)}
+    await world.set_up()
+
+    await world.apply(("title", "name"))
+
+    link = await world.link()
+    assert link is not None
+    assert link.identifiers == ("imdb:tt0133093",)
+
+
 async def test_applying_again_adds_to_the_digests_of_the_same_record() -> None:
     """Fields applied before keep theirs."""
     world = _World()

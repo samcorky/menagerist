@@ -32,6 +32,7 @@ class LinkState:
     external_id: str
     fields: dict[str, str]
     fetched_at: datetime
+    identifiers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,6 +75,7 @@ class UndoRecord:
                 "external_id": link.external_id,
                 "fields": dict(link.fields),
                 "fetched_at": link.fetched_at.isoformat(),
+                "identifiers": list(link.identifiers),
             },
         }
 
@@ -100,5 +102,7 @@ class UndoRecord:
                 external_id=link["external_id"],
                 fields=dict(link["fields"]),
                 fetched_at=datetime.fromisoformat(link["fetched_at"]),
+                # A record stored before identifiers were kept has none.
+                identifiers=tuple(link.get("identifiers", ())),
             ),
         )

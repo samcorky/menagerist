@@ -122,6 +122,24 @@ async def test_a_page_says_which_of_the_persons_items_are_matched_to_each() -> N
     assert by_id == {"0": (), "1": (ITEM,), "2": ()}
 
 
+async def test_a_record_matched_at_another_source_says_which_item() -> None:
+    """A shared id recognises an item matched through another source, once."""
+    world = _World(3)
+    world.source.identifiers = {"1": ("imdb:tt0133093",)}
+    same = EnrichmentLink.create(ALICE.id, ITEM, "many", "thing", "1", {})
+    same.know(["imdb:tt0133093"])
+    await world.repos.links.add(same)
+    other = uuid.uuid4()
+    elsewhere = EnrichmentLink.create(ALICE.id, other, "films", "movie", "m1", {})
+    elsewhere.know(["imdb:tt0133093"])
+    await world.repos.links.add(elsewhere)
+
+    page = await world.page()
+
+    by_id = {r.candidate.external_id: r.item_ids for r in page.items}
+    assert by_id == {"0": (), "1": (ITEM, other), "2": ()}
+
+
 async def test_a_page_says_which_of_the_persons_types_take_the_kind() -> None:
     """So a record can be added to one; another person's types are not offered."""
     world = _World(3)

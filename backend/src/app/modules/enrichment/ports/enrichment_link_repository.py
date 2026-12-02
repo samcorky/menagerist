@@ -49,6 +49,15 @@ class EnrichmentLinkRepository(Protocol):
         """Return every link to one record, so a changed record finds its items."""
         ...
 
+    async def list_for_identifiers(
+        self, identifiers: Collection[str], *, scope: ContentFilter
+    ) -> dict[str, list[EnrichmentLink]]:
+        """Return the links sharing each of some identifiers, whatever their source.
+
+        An identifier no link has is absent from the result.
+        """
+        ...
+
     async def list_for_records(
         self, provider: str, external_ids: Collection[str], *, scope: ContentFilter
     ) -> dict[str, list[EnrichmentLink]]:

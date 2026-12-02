@@ -30,6 +30,7 @@ def _to_domain(model: EnrichmentLinkModel) -> EnrichmentLink:
         external_id=model.external_id,
         fields=dict(model.fields),
         fetched_at=model.fetched_at,
+        identifiers=tuple(model.identifiers),
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -45,6 +46,7 @@ def _to_model(link: EnrichmentLink) -> EnrichmentLinkModel:
         external_id=link.external_id,
         fields=dict(link.fields),
         fetched_at=link.fetched_at,
+        identifiers=list(link.identifiers),
         created_at=link.created_at,
         updated_at=link.updated_at,
     )
@@ -138,6 +140,28 @@ class SqlAlchemyEnrichmentLinkRepository:
         found: dict[str, list[EnrichmentLink]] = {}
         for model in (await self._session.execute(statement)).scalars():
             found.setdefault(model.external_id, []).append(_to_domain(model))
+        return found
+
+    async def list_for_identifiers(
+        self, identifiers: Collection[str], *, scope: ContentFilter
+    ) -> dict[str, list[EnrichmentLink]]:
+        """Return the links sharing each of some identifiers, whatever their source."""
+        wanted = list(dict.fromkeys(identifiers))
+        if not wanted:
+            return {}
+        statement = (
+            select(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.identifiers.overlap(wanted),
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+            .order_by(EnrichmentLinkModel.id)
+        )
+        found: dict[str, list[EnrichmentLink]] = {}
+        for model in (await self._session.execute(statement)).scalars():
+            link = _to_domain(model)
+            for shared in set(wanted) & set(link.identifiers):
+                found.setdefault(shared, []).append(link)
         return found
 
     async def list_for_record(
