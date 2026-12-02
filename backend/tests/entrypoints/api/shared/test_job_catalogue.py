@@ -1,10 +1,20 @@
 """Every job a module contributes explains itself to administrators."""
 
+from typing import TYPE_CHECKING
+
 from app.entrypoints.api.shared.job_catalogue import (
     CONTRIBUTIONS,
     build_catalogue,
+    build_schedule_source,
+    get_schedule_source,
     tunable_schedule_keys,
 )
+from app.modules.settings.domain.setting import SettingScope, StoredSetting
+
+if TYPE_CHECKING:
+    from app.modules.settings.adapters.persistence.in_memory_setting_value_repository import (  # noqa: E501
+        InMemorySettingValueRepository,
+    )
 
 
 def test_every_contributed_job_has_a_title_and_description() -> None:
@@ -51,3 +61,31 @@ def test_only_tunable_settings_are_live() -> None:
     ):
         assert key in live
     assert "scheduling.prune_schedule" not in live
+
+
+async def test_the_api_reads_a_saved_schedule_that_another_process_saved(
+    settings_store: InMemorySettingValueRepository,
+) -> None:
+    """Each server process caches settings; a save clears only its own cache.
+
+    The scheduled tasks page must show a schedule saved through another process at
+    once, so the API reads schedules fresh for each request. The worker's shared,
+    cached reader may lag, which a scheduler tick a few seconds late does not mind.
+    """
+    key = "identity.purge_expired_schedule"
+    shared = build_schedule_source()
+    before = await shared.schedule_for(key)
+    # Saved by another process: nothing here is told, so the shared cache keeps
+    # what it read.
+    await settings_store.save(
+        StoredSetting.create(
+            scope=SettingScope.INSTANCE,
+            owner_id=None,
+            key=key,
+            value="17 4 * * *",
+            updated_by=None,
+        )
+    )
+
+    assert await get_schedule_source().schedule_for(key) == "17 4 * * *"
+    assert await shared.schedule_for(key) == before

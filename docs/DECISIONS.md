@@ -2489,3 +2489,10 @@ An item can be matched to one record at each source, but nothing told that a fil
 - **Kept on the link, not in a table of their own.** A Postgres text array with a GIN index answers "which of my links share any of these ids" in one read with no join, and an id only ever belongs to its link. Undo keeps them too, so undoing an apply from another record puts the old ids back.
 - **Search results use what the search gives, never more requests.** Open Library's book search returns each edition's ISBNs, so a book found there is recognised as an item matched through any source. TMDB's search returns no shared ids, and fetching each result to get them would cost a request per result, so a film found by search is recognised only through a match at TMDB itself. A record's own page fetches the record anyway, so it will recognise it everywhere.
 - **"Is this yours?" reads twice, whatever the number of records:** the matches at the record's own source, then the matches anywhere that share one of its ids. An item is listed once, its own source's match first.
+
+## The scheduled tasks page reads schedules afresh (2026-12-02)
+
+Outside a container the server runs one process per CPU core, and each keeps its own settings cache for a few seconds (`CachedSettingsReader`); saving a setting clears only the cache of the process that made the save. Straight after saving a schedule, the page's reload could be served by another process and show the old schedule until the next poll, up to 30 seconds later (#1023).
+
+- **The API reads schedules with a reader of its own for each request** (`get_schedule_source`): its cache starts empty, so the request reads the saved settings once and nothing older. The scheduled tasks list and the Status page's scheduler checks use it. It is one small read of the instance settings per request, on an admin page polled every 30 seconds.
+- **The worker keeps the shared, cached reader** (`build_schedule_source()` with no reader): it reads the schedules on every tick, and a changed schedule taking effect a few seconds later there is harmless.
