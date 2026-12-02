@@ -49,17 +49,6 @@ def test_keys_are_camel_case_under_sources() -> None:
     assert source_key("tmdb") == "sources:tmdb"
 
 
-def test_a_source_that_is_off_is_not_a_problem() -> None:
-    """Off is shown as off, even with a missing key or failures behind it."""
-    row = observe(status(enabled=False, health=failing(9)), NOW)
-
-    assert (row.observed_value, row.status, row.output) == (
-        "off",
-        CheckStatus.PASS,
-        None,
-    )
-
-
 def test_a_missing_key_warns_at_once() -> None:
     """A source that can never work says so without waiting for failures."""
     row = observe(status(key_missing=True), NOW)
@@ -114,24 +103,35 @@ def test_several_failures_in_a_row_warn_with_why_and_the_last_success() -> None:
     )
 
 
-async def test_the_check_reports_every_source() -> None:
-    """Each source the query returns gets its own line."""
-    books = SourceStatus(
+def _books(*, enabled: bool) -> SourceStatus:
+    return SourceStatus(
         key="open_library",
         label="Open Library",
-        enabled=False,
+        enabled=enabled,
         key_missing=False,
         health=SourceHealth(),
     )
 
+
+async def test_the_check_reports_every_source_that_is_on() -> None:
+    """Each source that is on gets its own line."""
+
     async def assess() -> list[SourceStatus]:
-        return [books, status()]
+        return [_books(enabled=True), status()]
 
     rows = await EnrichmentSourcesCheck(assess).run()
 
     assert list(rows) == ["sources:openLibrary", "sources:tmdb"]
-    assert rows["sources:openLibrary"].observed_value == "off"
     assert rows["sources:tmdb"].observed_value == "on"
+
+
+async def test_a_source_that_is_off_is_left_out() -> None:
+    """Off is neither healthy nor unhealthy, so it has no line, whatever its past."""
+
+    async def assess() -> list[SourceStatus]:
+        return [_books(enabled=False), status(enabled=False, health=failing(9))]
+
+    assert await EnrichmentSourcesCheck(assess).run() == {}
 
 
 async def test_a_check_that_cannot_run_only_warns() -> None:
