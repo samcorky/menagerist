@@ -32,22 +32,9 @@ type Stored = Callable[..., StoredSetting]
 type Uow = Callable[[], InMemoryUnitOfWork[SettingsRepos]]
 
 
-class Clock:
-    """A settable monotonic clock."""
-
-    def __init__(self) -> None:
-        self.now = 0.0
-
-    def __call__(self) -> float:
-        """Return the current time."""
-        return self.now
-
-
-def reader(
-    catalogue: PydanticSettingsCatalogue, uow: Uow, clock: Clock | None = None
-) -> CachedSettingsReader:
-    """A reader with a five-second cache."""
-    return CachedSettingsReader(catalogue, uow, ttl=5, clock=clock or Clock())
+def reader(catalogue: PydanticSettingsCatalogue, uow: Uow) -> CachedSettingsReader:
+    """A reader, as one request, tick or command makes it."""
+    return CachedSettingsReader(catalogue, uow)
 
 
 async def test_nothing_set_returns_the_default(
@@ -102,35 +89,23 @@ async def test_a_pin_is_returned_without_opening_a_transaction(
     assert await CachedSettingsReader(pinned_catalogue, never).get(KEEP) == 30
 
 
-async def test_rows_are_cached_until_the_ttl_passes(
+async def test_a_reader_reads_the_saved_settings_once_for_as_long_as_it_lives(
     catalogue: PydanticSettingsCatalogue,
     uow: Uow,
     repo: InMemorySettingValueRepository,
     make_stored: Stored,
 ) -> None:
-    """A change is seen after the TTL, not before."""
-    clock = Clock()
-    cached = reader(catalogue, uow, clock)
-    assert await cached.get(KEEP) == 7
+    """One request, tick or command sees one state; the next reader sees a change.
+
+    No reader outlives its request, tick or command, so no process ever holds a
+    value older than that, whichever process saved the change.
+    """
+    first = reader(catalogue, uow)
+    assert await first.get(KEEP) == 7
     await repo.save(make_stored("backup.keep_last", 12))
-    clock.now = 4.9
-    assert await cached.get(KEEP) == 7
-    clock.now = 5.1
-    assert await cached.get(KEEP) == 12
 
-
-async def test_invalidate_shows_a_write_at_once(
-    catalogue: PydanticSettingsCatalogue,
-    uow: Uow,
-    repo: InMemorySettingValueRepository,
-    make_stored: Stored,
-) -> None:
-    """A writer drops the cache so its own process sees the change immediately."""
-    cached = reader(catalogue, uow)
-    assert await cached.get(SCHEDULE) == "0 3 * * *"
-    await repo.save(make_stored("backup.schedule", ""))
-    cached.invalidate()
-    assert await cached.get(SCHEDULE) == ""
+    assert await first.get(KEEP) == 7
+    assert await reader(catalogue, uow).get(KEEP) == 12
 
 
 async def test_user_settings_are_read_per_owner(

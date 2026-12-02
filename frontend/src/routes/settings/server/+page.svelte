@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { changesSources, enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -183,6 +184,8 @@
 			const item = updated?.find((u) => u.key === key);
 			if (!result.error && updated && item) {
 				replaceItems(updated);
+				// The sidebar and the Sources page follow a source turned on or off without a reload.
+				if (changesSources(key)) void enrichmentSources.load(true);
 				return { ok: true, item };
 			}
 			if (status === 400) showRejection(errorMessage(result.error));

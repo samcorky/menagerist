@@ -9,6 +9,7 @@ from app.entrypoints.api.shared.job_catalogue import (
     get_schedule_source,
     tunable_schedule_keys,
 )
+from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.settings.domain.setting import SettingScope, StoredSetting
 
 if TYPE_CHECKING:
@@ -63,20 +64,18 @@ def test_only_tunable_settings_are_live() -> None:
     assert "scheduling.prune_schedule" not in live
 
 
-async def test_the_api_reads_a_saved_schedule_that_another_process_saved(
+async def test_a_schedule_saved_by_another_process_is_seen_at_once(
     settings_store: InMemorySettingValueRepository,
 ) -> None:
-    """Each server process caches settings; a save clears only its own cache.
+    """Each process used to cache settings, and a save cleared only its own copy.
 
-    The scheduled tasks page must show a schedule saved through another process at
-    once, so the API reads schedules fresh for each request. The worker's shared,
-    cached reader may lag, which a scheduler tick a few seconds late does not mind.
+    Nothing is kept between requests or ticks any more, so the scheduled tasks page
+    and the worker both see a schedule saved through any process at once (#1023).
     """
     key = "identity.purge_expired_schedule"
-    shared = build_schedule_source()
-    before = await shared.schedule_for(key)
-    # Saved by another process: nothing here is told, so the shared cache keeps
-    # what it read.
+    worker = build_schedule_source()
+    assert await worker.schedule_for(key) != "17 4 * * *"
+    # Saved by another process: nothing here is told.
     await settings_store.save(
         StoredSetting.create(
             scope=SettingScope.INSTANCE,
@@ -88,4 +87,29 @@ async def test_the_api_reads_a_saved_schedule_that_another_process_saved(
     )
 
     assert await get_schedule_source().schedule_for(key) == "17 4 * * *"
-    assert await shared.schedule_for(key) == before
+    assert await worker.schedule_for(key) == "17 4 * * *"
+
+
+async def test_the_api_reads_a_source_turned_on_through_another_process(
+    settings_store: InMemorySettingValueRepository,
+) -> None:
+    """Sources in the sidebar follow a source turned on, whichever process saved it."""
+    from app.modules.enrichment.adapters.api.dependencies import get_provider_settings
+
+    assert await get_provider_settings().is_enabled("open_library") is False
+    await settings_store.save(
+        StoredSetting.create(
+            scope=SettingScope.INSTANCE,
+            owner_id=None,
+            key="enrichment_open_library.enabled",
+            value=True,
+            updated_by=None,
+        )
+    )
+
+    assert await get_provider_settings().is_enabled("open_library") is True
+
+
+def test_every_call_makes_a_new_settings_reader() -> None:
+    """No reader is shared, so none can hold a value older than its own first read."""
+    assert get_settings_reader() is not get_settings_reader()

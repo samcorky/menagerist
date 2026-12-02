@@ -9,22 +9,30 @@ from app.modules.enrichment.application.setting_keys import (
 from app.modules.enrichment.domain.provider import ProviderPolicy
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from app.shared_kernel.settings import SettingsReader
 
 
 class ReaderProviderSettings:
-    """`ProviderSettings` read from each provider's own settings group."""
+    """`ProviderSettings` read from each provider's own settings group.
 
-    def __init__(self, reader: SettingsReader) -> None:
-        """Initialise with the settings reader."""
+    It is kept for the life of the process (the providers hold it), so it makes a
+    reader for each question and never holds an answer: a source turned on or a rate
+    changed through any process is seen at once.
+    """
+
+    def __init__(self, reader: Callable[[], SettingsReader]) -> None:
+        """Initialise with what makes a settings reader."""
         self._reader = reader
 
     async def is_enabled(self, provider_key: str) -> bool:
         """Return the provider's `enrichment_<key>.enabled` setting."""
-        return await self._reader.get(provider_enabled_key(provider_key))
+        return await self._reader().get(provider_enabled_key(provider_key))
 
     async def policy(self, provider_key: str) -> ProviderPolicy:
         """Return the provider's cache lifetime and rate settings."""
-        hours = await self._reader.get(provider_cache_hours_key(provider_key))
-        rate = await self._reader.get(provider_rate_key(provider_key))
+        reader = self._reader()
+        hours = await reader.get(provider_cache_hours_key(provider_key))
+        rate = await reader.get(provider_rate_key(provider_key))
         return ProviderPolicy(cache_ttl=timedelta(hours=hours), lookups_per_second=rate)

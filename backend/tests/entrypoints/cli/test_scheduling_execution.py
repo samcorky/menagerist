@@ -130,7 +130,6 @@ async def test_registered_maintenance_prunes_through_the_real_executor(
         settings_reader, "settings_uow", lambda: create_settings_uow(factory)
     )
     settings_reader.get_settings_catalogue.cache_clear()
-    settings_reader.get_settings_reader.cache_clear()
     key = f"retention-{uuid7()}"
     now = datetime.now(UTC)
     try:
@@ -184,7 +183,6 @@ async def test_registered_maintenance_prunes_through_the_real_executor(
                 )
             )
             await session.execute(delete(SettingValueModel))
-        settings_reader.get_settings_reader.cache_clear()
         await engine.dispose()
 
 

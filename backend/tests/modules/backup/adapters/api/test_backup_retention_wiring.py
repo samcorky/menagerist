@@ -78,7 +78,6 @@ async def test_a_deployment_value_wins_over_a_saved_one(
     monkeypatch.setenv("MENAGERIST_BACKUP_KEEP_LAST", "30")
     get_backup_settings.cache_clear()
     settings_reader.get_settings_catalogue.cache_clear()
-    settings_reader.get_settings_reader.cache_clear()
     try:
         prune = await get_prune_backups(
             Mock(), Mock(), settings_reader.get_settings_reader()
@@ -88,4 +87,3 @@ async def test_a_deployment_value_wins_over_a_saved_one(
         monkeypatch.delenv("MENAGERIST_BACKUP_KEEP_LAST")
         get_backup_settings.cache_clear()
         settings_reader.get_settings_catalogue.cache_clear()
-        settings_reader.get_settings_reader.cache_clear()

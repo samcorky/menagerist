@@ -10,7 +10,6 @@ from starlette.testclient import TestClient
 from structlog.testing import capture_logs
 
 from app.entrypoints.api import create_app
-from app.entrypoints.api.shared import settings_reader
 from app.entrypoints.api.shared.access_guard import RoleAccessGuard, get_access_guard
 from app.entrypoints.api.shared.access_policy import OwnerAccessPolicy
 from app.entrypoints.api.shared.authorisation import RoleAuthorisationAdapter
@@ -553,7 +552,6 @@ async def test_manifest_uses_the_branding_an_administrator_saves(
                 updated_by=None,
             )
         )
-    settings_reader.get_settings_reader().invalidate()
     after = client.get("/manifest.webmanifest")
 
     manifest = after.json()

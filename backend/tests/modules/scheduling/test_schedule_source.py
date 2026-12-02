@@ -34,8 +34,9 @@ def _in_memory() -> ScheduleSource:
 
 
 def _reader_backed() -> ScheduleSource:
+    reader = FakeReader({"backup.schedule": "0 3 * * *", "also.live": ""})
     return ReaderScheduleSource(
-        FakeReader({"backup.schedule": "0 3 * * *", "also.live": ""}),
+        lambda: reader,
         live={"backup.schedule", "also.live"},
         static={"disabled": ""},
     )
@@ -54,7 +55,7 @@ async def test_schedule_source_contract(make: Callable[[], ScheduleSource]) -> N
 async def test_a_live_schedule_follows_the_reader_on_every_call() -> None:
     """A change made through settings is seen without rebuilding the source."""
     reader = FakeReader({"backup.schedule": "0 3 * * *"})
-    source = ReaderScheduleSource(reader, live={"backup.schedule"}, static={})
+    source = ReaderScheduleSource(lambda: reader, live={"backup.schedule"}, static={})
     assert await source.schedule_for("backup.schedule") == "0 3 * * *"
     reader.values["backup.schedule"] = "0 4 * * *"
     assert await source.schedule_for("backup.schedule") == "0 4 * * *"
@@ -69,5 +70,23 @@ async def test_a_static_schedule_ignores_the_reader() -> None:
         async def get(self, key: object, *, user_id: object = None) -> str:
             raise AssertionError("must not read settings")
 
-    source = ReaderScheduleSource(Boom(), live=set(), static={"fixed": "0 5 * * *"})  # type: ignore[arg-type]
+    source = ReaderScheduleSource(
+        lambda: Boom(),  # type: ignore[arg-type,return-value]
+        live=set(),
+        static={"fixed": "0 5 * * *"},
+    )
     assert await source.schedule_for("fixed") == "0 5 * * *"
+
+
+async def test_each_live_schedule_is_read_with_a_new_reader() -> None:
+    """The worker keeps the source for its whole life, so it never keeps a value."""
+    made: list[FakeReader] = []
+
+    def reader() -> FakeReader:
+        made.append(FakeReader({"backup.schedule": f"0 {len(made)} * * *"}))
+        return made[-1]
+
+    source = ReaderScheduleSource(reader, live={"backup.schedule"}, static={})
+
+    assert await source.schedule_for("backup.schedule") == "0 0 * * *"
+    assert await source.schedule_for("backup.schedule") == "0 1 * * *"

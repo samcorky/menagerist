@@ -91,12 +91,10 @@ async def _update(
     repo: InMemorySettingValueRepository,
     actor: Actor,
     values: dict[str, object],
-    on_changed: list[str] | None = None,
 ) -> None:
-    changed = on_changed if on_changed is not None else []
-    await UpdateMySettings(
-        _uow(repo), get_access_guard(), catalogue, lambda: changed.append("x")
-    ).handle(UpdateMySettingsCommand(values=values), actor)
+    await UpdateMySettings(_uow(repo), get_access_guard(), catalogue).handle(
+        UpdateMySettingsCommand(values=values), actor
+    )
 
 
 async def test_list_shows_every_own_setting_with_the_env_default(
@@ -114,9 +112,8 @@ async def test_list_shows_every_own_setting_with_the_env_default(
 async def test_a_change_is_the_persons_own(mine: PydanticSettingsCatalogue) -> None:
     """One person's value never shows for another."""
     repo = InMemorySettingValueRepository()
-    changed: list[str] = []
 
-    await _update(mine, repo, ALICE, {"datetime.first_day": "monday"}, changed)
+    await _update(mine, repo, ALICE, {"datetime.first_day": "monday"})
 
     assert (await _list(mine, repo, ALICE))["datetime.first_day"] == (
         "monday",
@@ -126,7 +123,6 @@ async def test_a_change_is_the_persons_own(mine: PydanticSettingsCatalogue) -> N
         "sunday",
         SettingSource.ENV_DEFAULT,
     )
-    assert changed == ["x"]
 
 
 async def test_a_list_value_replaces_the_saved_one(
@@ -196,17 +192,13 @@ async def test_reset_restores_the_default_for_that_person_only(
     repo = InMemorySettingValueRepository()
     await _update(mine, repo, ALICE, {"datetime.first_day": "monday"})
     await _update(mine, repo, BOB, {"datetime.first_day": "monday"})
-    changed: list[str] = []
-    reset = ResetMySetting(
-        _uow(repo), get_access_guard(), mine, lambda: changed.append("x")
-    )
+    reset = ResetMySetting(_uow(repo), get_access_guard(), mine)
 
     result = await reset.handle(ResetMySettingCommand(key="datetime.first_day"), ALICE)
     again = await reset.handle(ResetMySettingCommand(key="datetime.first_day"), ALICE)
 
     assert (result.value, result.source) == ("sunday", SettingSource.ENV_DEFAULT)
     assert (again.value, again.source) == ("sunday", SettingSource.ENV_DEFAULT)
-    assert changed == ["x"]
     assert (await _list(mine, repo, BOB))["datetime.first_day"][0] == "monday"
 
 

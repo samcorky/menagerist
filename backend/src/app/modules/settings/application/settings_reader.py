@@ -1,6 +1,5 @@
-"""Read effective settings for other modules, with a short per-process cache."""
+"""Read effective settings for other modules: each owner's saved rows once a reader."""
 
-from time import monotonic
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
@@ -25,29 +24,22 @@ type Address = tuple[SettingScope, UUID | None]
 class CachedSettingsReader:
     """Resolve keys from the pin, the saved row, then the default.
 
-    Saved rows are cached for `ttl` seconds per owner, so a job or request does not
-    read the database for every setting. A write invalidates this process at once and
-    others (the worker) within the TTL. A saved value that no longer validates is
-    ignored, logged, and replaced by the default; it never fails the reader.
+    A reader reads each owner's saved rows once, for as long as it lives, so a request
+    that reads several settings reads the database once. Each request, worker tick and
+    command makes its own (`get_settings_reader`) and none is kept, so no process ever
+    shows a value older than that, whichever process saved it. A saved value that no
+    longer validates is ignored, logged, and replaced by the default; it never fails
+    the reader.
     """
 
     def __init__(
         self,
         catalogue: SettingsCatalogue,
         uow: Callable[[], SettingsUnitOfWork],
-        *,
-        ttl: float = 5.0,
-        clock: Callable[[], float] = monotonic,
     ) -> None:
         self._catalogue = catalogue
         self._uow = uow
-        self._ttl = ttl
-        self._clock = clock
-        self._cache: dict[Address, tuple[float, dict[str, SettingValue]]] = {}
-
-    def invalidate(self) -> None:
-        """Forget every cached row, so the next read sees the database."""
-        self._cache.clear()
+        self._rows_read: dict[Address, dict[str, SettingValue]] = {}
 
     async def get[T](self, key: SettingKey[T], *, user_id: UUID | None = None) -> T:
         """Return the effective value as the type the setting reads as."""
@@ -72,13 +64,13 @@ class CachedSettingsReader:
         return cast("T", self._catalogue.to_python(key.key, resolved.value))
 
     async def _rows(self, address: Address) -> dict[str, SettingValue]:
-        cached = self._cache.get(address)
-        if cached is not None and self._clock() - cached[0] < self._ttl:
-            return cached[1]
+        read = self._rows_read.get(address)
+        if read is not None:
+            return read
         scope, owner = address
         async with self._uow() as repos:
             rows = {
                 k: r.value for k, r in (await repos.values.list(scope, owner)).items()
             }
-        self._cache[address] = (self._clock(), rows)
+        self._rows_read[address] = rows
         return rows
