@@ -107,6 +107,18 @@ describe('the enrichment source labels', () => {
 	it('titles the group for what it is', () => {
 		expect(formatGroup('sources')).toBe('Enrichment sources');
 	});
+
+	it.each([
+		['tmdb', 'film'],
+		['openLibrary', 'book'],
+		['enrichmentSources', 'wand']
+	])('gives %s the icon of what it holds (%s)', (metric, icon) => {
+		expect(metricIconName(metric)).toBe(icon);
+	});
+
+	it('marks the group with the wand enriching uses elsewhere', () => {
+		expect(groupIconName('sources')).toBe('wand');
+	});
 });
 
 describe('the lists stay honest', () => {

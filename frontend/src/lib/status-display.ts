@@ -2,11 +2,12 @@ import type { Component } from 'svelte';
 import {
 	Activity,
 	AlarmClock,
+	BookOpen,
 	CalendarClock,
+	Clapperboard,
 	Database,
 	Gauge,
 	GitBranch,
-	Globe,
 	HardDrive,
 	HeartPulse,
 	Hourglass,
@@ -19,15 +20,17 @@ import {
 	ShieldCheck,
 	TriangleAlert,
 	UserSearch,
+	WandSparkles,
 	Wrench
 } from '@lucide/svelte';
 
 export type StatusIconName =
 	| 'activity'
+	| 'book'
 	| 'calendar'
 	| 'database'
+	| 'film'
 	| 'gauge'
-	| 'globe'
 	| 'branch'
 	| 'disk'
 	| 'heartbeat'
@@ -42,14 +45,16 @@ export type StatusIconName =
 	| 'pencil'
 	| 'shield'
 	| 'server'
+	| 'wand'
 	| 'wrench';
 
 const ICONS: Record<StatusIconName, Component> = {
 	activity: Activity,
+	book: BookOpen,
 	calendar: CalendarClock,
 	database: Database,
+	film: Clapperboard,
 	gauge: Gauge,
-	globe: Globe,
 	branch: GitBranch,
 	disk: HardDrive,
 	heartbeat: HeartPulse,
@@ -64,11 +69,12 @@ const ICONS: Record<StatusIconName, Component> = {
 	pencil: Pencil,
 	shield: ShieldCheck,
 	server: Server,
+	wand: WandSparkles,
 	wrench: Wrench
 };
 
-/** The enrichment sources the server can report, by their check name in lower case. */
-const ENRICHMENT_SOURCES = new Set(['openlibrary', 'tmdb']);
+/** Each enrichment source's icon, by its check name in lower case: what it holds. */
+const ENRICHMENT_SOURCES: Record<string, StatusIconName> = { openlibrary: 'book', tmdb: 'film' };
 
 /** What a check with no recognised name gets; a known check must never land on it. */
 export const FALLBACK_METRIC_ICON: StatusIconName = 'wrench';
@@ -99,14 +105,16 @@ export function groupIconName(key: string): StatusIconName {
 	if (key === 'storage') return 'disk';
 	if (key === 'scheduler') return 'calendar';
 	if (key === 'identity') return 'shield';
-	if (key === 'sources') return 'globe';
+	// The wand an item's Enrich sources shows, so the group reads as enrichment.
+	if (key === 'sources') return 'wand';
 	return FALLBACK_GROUP_ICON;
 }
 
 export function metricIconName(label: string): StatusIconName {
 	const lower = label.toLowerCase();
 	// Before the database rule, which "tmdb" would otherwise match.
-	if (ENRICHMENT_SOURCES.has(lower) || lower.includes('source')) return 'globe';
+	if (lower in ENRICHMENT_SOURCES) return ENRICHMENT_SOURCES[lower];
+	if (lower.includes('source')) return 'wand';
 	if (lower.includes('proxy') || lower.includes('cors')) return 'network';
 	if (lower.includes('database') || lower.includes('db')) return 'database';
 	if (lower.includes('migration') || lower.includes('schema')) return 'branch';
