@@ -50,6 +50,9 @@ function instanceEnv(name: string, extraEnv: Record<string, string> = {}) {
 		// Every spec signs in as the same person, so the per-person import limit (10 a minute)
 		// would be shared by the whole run; an import flow alone makes up to three calls.
 		MENAGERIST_RATE_LIMIT_IMPORTS_PER_MINUTE: '0',
+		// The same goes for searches (120 a minute): item lists, counts and Home's totals all
+		// count, so a busy shard could use it up and a later spec read a 429 as a failure.
+		MENAGERIST_RATE_LIMIT_SEARCH_PER_MINUTE: '0',
 		...extraEnv
 	};
 }
