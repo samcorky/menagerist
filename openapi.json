@@ -24294,7 +24294,10 @@
                       "url": "https://www.themoviedb.org/movie/105"
                     }
                   ],
-                  "next_cursor": "eyJ2IjoxLCJzIjpbInBvc2l0aW9uIl0sIm8iOlsiYXNjIl0sImsiOlsyMF0sImkiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAifQ"
+                  "next_cursor": "eyJ2IjoxLCJzIjpbInBvc2l0aW9uIl0sIm8iOlsiYXNjIl0sImsiOlsyMF0sImkiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAifQ",
+                  "type_ids": [
+                    "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                  ]
                 }
               }
             }
@@ -48994,12 +48997,22 @@
             ],
             "title": "Next Cursor",
             "description": "Pass as `cursor` for the next page; null on the last."
+          },
+          "type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Type Ids",
+            "description": "The person's item types set up for this source and kind, which a record can be added to."
           }
         },
         "type": "object",
         "required": [
           "items",
-          "next_cursor"
+          "next_cursor",
+          "type_ids"
         ],
         "title": "SourceRecordsPageResponse",
         "description": "One page of what one source offers for one kind of record.",
@@ -49018,7 +49031,10 @@
                 "url": "https://www.themoviedb.org/movie/105"
               }
             ],
-            "next_cursor": "eyJ2IjoxLCJzIjpbInBvc2l0aW9uIl0sIm8iOlsiYXNjIl0sImsiOlsyMF0sImkiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAifQ"
+            "next_cursor": "eyJ2IjoxLCJzIjpbInBvc2l0aW9uIl0sIm8iOlsiYXNjIl0sImsiOlsyMF0sImkiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDAifQ",
+            "type_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ]
           }
         ]
       },

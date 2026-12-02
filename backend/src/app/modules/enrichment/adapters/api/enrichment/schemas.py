@@ -12,6 +12,7 @@ from app.modules.enrichment.application.link_item import LinkItemCommand
 from app.modules.enrichment.application.list_source_records import (
     MAX_RECORDS_PER_PAGE,
     ListSourceRecordsQuery,
+    SourceRecordsPage,
 )
 from app.modules.enrichment.application.look_up_records import (
     MAX_KINDS,
@@ -32,10 +33,7 @@ from app.shared_kernel.three_way import FieldStatus
 if TYPE_CHECKING:
     from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
-    from app.modules.enrichment.application.look_up_records import (
-        LookedUpRecord,
-        LookupGroup,
-    )
+    from app.modules.enrichment.application.look_up_records import LookupGroup
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
@@ -46,7 +44,6 @@ if TYPE_CHECKING:
         RecordKind,
     )
     from app.modules.enrichment.domain.review import ReviewRow
-    from app.shared_kernel.paging import Page
 
 PROVIDER_EXAMPLE: dict[str, Any] = {
     "key": "tmdb",
@@ -801,6 +798,7 @@ class SourceRecordsPageResponse(BaseModel):
                 {
                     "items": LOOKUP_GROUP_EXAMPLE["records"],
                     "next_cursor": Cursor.at_position(20).encode(),
+                    "type_ids": LOOKUP_GROUP_EXAMPLE["type_ids"],
                 }
             ]
         }
@@ -812,10 +810,14 @@ class SourceRecordsPageResponse(BaseModel):
     next_cursor: str | None = Field(
         description="Pass as `cursor` for the next page; null on the last."
     )
+    type_ids: list[uuid.UUID] = Field(
+        description="The person's item types set up for this source and kind, which "
+        + "a record can be added to."
+    )
 
     @classmethod
     def from_page(
-        cls, page: Page[LookedUpRecord], provider: str
+        cls, page: SourceRecordsPage, provider: str
     ) -> SourceRecordsPageResponse:
         """Build from a page of records."""
         return cls(
@@ -829,4 +831,5 @@ class SourceRecordsPageResponse(BaseModel):
                 for record in page.items
             ],
             next_cursor=None if page.next is None else page.next.encode(),
+            type_ids=list(page.type_ids),
         )

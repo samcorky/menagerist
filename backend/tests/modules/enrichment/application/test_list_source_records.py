@@ -21,17 +21,19 @@ from app.modules.enrichment.application.list_source_records import (
     MAX_RECORDS_PER_PAGE,
     ListSourceRecords,
     ListSourceRecordsQuery,
+    SourceRecordsPage,
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import NotFoundError, ValidationError
-from app.shared_kernel.paging import Cursor, InvalidCursorError, Page
+from app.shared_kernel.paging import Cursor, InvalidCursorError
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
@@ -67,19 +69,18 @@ class _World:
         limit: int = 3,
         kind: str = "thing",
         actor: Actor = ALICE,
-    ) -> Page[object]:
+    ) -> SourceRecordsPage:
         """One page, as `actor`."""
-        page = await self.list.handle(
+        return await self.list.handle(
             ListSourceRecordsQuery(
                 provider="many", kind=kind, text=text, after=after, limit=limit
             ),
             actor,
         )
-        return page  # type: ignore[return-value]
 
 
-def _ids(page: Page[object]) -> list[str]:
-    return [record.candidate.external_id for record in page.items]  # type: ignore[attr-defined]
+def _ids(page: SourceRecordsPage) -> list[str]:
+    return [record.candidate.external_id for record in page.items]
 
 
 def test_listing_a_sources_records_needs_permission_to_read_sources() -> None:
@@ -117,8 +118,24 @@ async def test_a_page_says_which_of_the_persons_items_are_matched_to_each() -> N
 
     page = await world.page()
 
-    by_id = {r.candidate.external_id: r.item_ids for r in page.items}  # type: ignore[attr-defined]
+    by_id = {r.candidate.external_id: r.item_ids for r in page.items}
     assert by_id == {"0": (), "1": (ITEM,), "2": ()}
+
+
+async def test_a_page_says_which_of_the_persons_types_take_the_kind() -> None:
+    """So a record can be added to one; another person's types are not offered."""
+    world = _World(3)
+    film, other = uuid.uuid4(), uuid.uuid4()
+    for owner, type_id in ((ALICE, film), (BOB, other)):
+        await world.repos.type_sources.replace_for_type(
+            type_id,
+            [TypeSource.create(owner.id, type_id, "many", "thing", {}, position=0)],
+            owner_id=owner.id,
+        )
+
+    page = await world.page()
+
+    assert page.type_ids == (film,)
 
 
 async def test_a_page_is_never_longer_than_one_source_page() -> None:

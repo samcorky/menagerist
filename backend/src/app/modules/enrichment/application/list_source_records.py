@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Final
 
@@ -13,7 +14,7 @@ from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import QueryHandler
 from app.shared_kernel.errors import NotFoundError, ValidationError
-from app.shared_kernel.paging import Cursor, Page
+from app.shared_kernel.paging import Cursor
 
 if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
@@ -37,8 +38,17 @@ class ListSourceRecordsQuery:
     limit: int = MAX_RECORDS_PER_PAGE
 
 
+@dataclass(frozen=True, kw_only=True)
+class SourceRecordsPage:
+    """One page of a source's records, and which of the person's types take them."""
+
+    items: list[LookedUpRecord]
+    next: Cursor | None
+    type_ids: tuple[uuid.UUID, ...]
+
+
 class ListSourceRecords(
-    QueryHandler[EnrichmentRepos, ListSourceRecordsQuery, Page[LookedUpRecord]]
+    QueryHandler[EnrichmentRepos, ListSourceRecordsQuery, SourceRecordsPage]
 ):
     """Page through one source's records of one kind, best first, as the source ranks.
 
@@ -63,7 +73,7 @@ class ListSourceRecords(
 
     async def _handle(
         self, query: ListSourceRecordsQuery, actor: Actor
-    ) -> Page[LookedUpRecord]:
+    ) -> SourceRecordsPage:
         """Return the page, with the cursor of the next while the source has more."""
         text = query.text.strip()[:MAX_TEXT_LENGTH]
         if not text:
@@ -81,10 +91,16 @@ class ListSourceRecords(
         # One more than the page, to tell the last page from a full one.
         found = await provider.search(query.kind, text, limit=size + 1, offset=position)
         shown = found[:size]
+        scope = self.scope(actor)
         matched = await self._repos.links.list_for_records(
             provider.info.key,
             [candidate.external_id for candidate in shown],
-            scope=self.scope(actor),
+            scope=scope,
+        )
+        type_ids = tuple(
+            source.type_id
+            for source in await self._repos.type_sources.list_all(scope=scope)
+            if (source.provider, source.kind) == (query.provider, query.kind)
         )
         records = [
             LookedUpRecord(
@@ -96,7 +112,8 @@ class ListSourceRecords(
             for candidate in shown
         ]
         more = len(found) > size and position + size <= MAX_POSITION
-        return Page(
+        return SourceRecordsPage(
             items=records,
             next=Cursor.at_position(position + size) if more else None,
+            type_ids=type_ids,
         )

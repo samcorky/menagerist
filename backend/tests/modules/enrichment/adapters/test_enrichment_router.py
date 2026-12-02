@@ -879,6 +879,7 @@ def test_a_sources_records_of_one_kind_are_paged_by_cursor(
     body = first.json()
     assert [r["external_id"] for r in body["items"]] == ["m1"]
     assert body["items"][0]["item_ids"] == []
+    assert body["type_ids"] == []
     assert body["next_cursor"]
     last = _source_search(
         client, {"text": "matrix", "limit": 1, "cursor": body["next_cursor"]}
