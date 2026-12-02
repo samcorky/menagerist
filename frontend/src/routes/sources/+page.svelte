@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Search } from '@lucide/svelte';
+	import { Search, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import {
 		lookUpRecords,
@@ -44,7 +44,7 @@
 	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
+	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 
 	// Searching outward at the sources (#990): every kind of every turned-on source, the best few
 	// of each, with "See all" for a kind that has more. A kind on its own is one list that loads
@@ -60,6 +60,7 @@
 	// The field follows the address, so Back shows the words that were searched; typing changes
 	// only the field until the search is sent.
 	let draft = $derived(q);
+	let field = $state<HTMLInputElement | null>(null);
 	let types = $state<NodeTypeResponse[]>([]);
 	let ready = $state(false);
 	let adding = $state(false);
@@ -243,14 +244,35 @@
 	{:else}
 		<form role="search" class="flex gap-2" onsubmit={submit}>
 			<label for="sources-q" class="sr-only">Search your sources</label>
-			<Input
-				id="sources-q"
-				type="search"
-				bind:value={draft}
-				placeholder="A title, a name, or an ISBN"
-				autocomplete="off"
-				class="min-w-0 flex-1 pointer-coarse:min-h-11"
-			/>
+			<InputGroup.Root class="min-w-0 flex-1 pointer-coarse:h-11!">
+				<!-- The browser's own clear control is hidden: the button below is the one way to clear. -->
+				<InputGroup.Input
+					id="sources-q"
+					type="search"
+					bind:value={draft}
+					bind:ref={field}
+					placeholder="A title, a name, or an ISBN"
+					autocomplete="off"
+					class="[&::-webkit-search-cancel-button]:appearance-none"
+				/>
+				{#if draft !== ''}
+					<InputGroup.Addon align="inline-end">
+						<!-- mousedown would take focus from the field; clearing leaves the person typing there -->
+						<InputGroup.Button
+							size="icon-xs"
+							aria-label="Clear search"
+							class="pointer-coarse:size-9"
+							onmousedown={(event: MouseEvent) => event.preventDefault()}
+							onclick={() => {
+								draft = '';
+								field?.focus();
+							}}
+						>
+							<X class="size-4" />
+						</InputGroup.Button>
+					</InputGroup.Addon>
+				{/if}
+			</InputGroup.Root>
 			<Button type="submit" disabled={!draft.trim()} class="pointer-coarse:min-h-11">
 				<Search class="size-4" aria-hidden="true" />
 				Search

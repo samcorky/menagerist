@@ -233,3 +233,16 @@ test('typing searches after a pause, once, and shows it is searching', async ({ 
 	await page.goBack();
 	await expect(page).toHaveURL(/\/$/);
 });
+
+test('the clear button empties the field and leaves the person typing in it', async ({ page }) => {
+	await mock(page);
+	await page.goto('/sources?q=star%20trek');
+	const field = page.getByRole('searchbox', { name: 'Search your sources' });
+	await expect(field).toHaveValue('star trek');
+
+	await page.getByRole('button', { name: 'Clear search' }).click();
+
+	await expect(field).toHaveValue('');
+	await expect(field).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Clear search' })).toHaveCount(0);
+});
