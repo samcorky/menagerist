@@ -239,6 +239,42 @@ test('filters a collection by item type', async ({ page, request }) => {
 	await expectNoShelfCopy(page);
 });
 
+test('a removal made while a filter reloads stays removed', async ({ page, request }) => {
+	const collection = await makeCollection(request, uniqueName('Typed'));
+	const books = await makeItemType(request, uniqueName('Books'));
+	const films = await makeItemType(request, uniqueName('Films'));
+	const book = await makeItem(request, uniqueName('Dune'), books.slug);
+	const film = await makeItem(request, uniqueName('Alien'), films.slug);
+	await addToCollection(request, collection.id, [book.id, film.id]);
+	await page.goto(`/collections/${collection.id}`);
+	await expect(page.getByRole('link', { name: book.name }).first()).toBeVisible();
+
+	// Hold the filter's reload, read before the removal, until the removal is done.
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	let held = false;
+	await page.route('**/api/v1/nodes?*', async (route) => {
+		const url = new URL(route.request().url());
+		if (held || url.searchParams.get('type') !== books.slug) return route.fallback();
+		held = true;
+		const stale = await route.fetch();
+		await released;
+		await route.fulfill({ response: stale });
+	});
+	await page.getByLabel('Item type').selectOption({ label: `${books.label} (1)` });
+	await expect.poll(() => held).toBe(true);
+
+	const removed = page.waitForResponse(
+		(r) => r.request().method() === 'DELETE' && r.url().includes(`/items/${book.id}`)
+	);
+	await page.getByRole('button', { name: `Remove ${book.name} from this collection` }).click();
+	await removed;
+	release();
+
+	await expect(page.getByText('Nothing matched this type')).toBeVisible();
+	await expect(page.getByRole('link', { name: book.name })).toHaveCount(0);
+});
+
 test('hides the item type filter when the collection holds one type', async ({ page, request }) => {
 	const collection = await makeCollection(request, uniqueName('OneType'));
 	const books = await makeItemType(request, uniqueName('Books'));
