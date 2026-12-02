@@ -1,5 +1,6 @@
 import httpx2
 import pytest
+from structlog.testing import capture_logs
 
 from app.platform.config.outbound_http import OutboundHttpSettings
 from app.platform.outbound_http import (
@@ -355,3 +356,34 @@ async def test_the_system_resolver_reports_an_unknown_host_as_a_network_failure(
     failure = await failure_of(resolve_host("nonexistent.invalid", 443))
 
     assert failure is OutboundFailure.NETWORK
+
+
+def test_the_client_logs_its_user_agent_when_set_up() -> None:
+    """Setting the client up records the identity every request will carry."""
+    with capture_logs() as logs:
+        HttpxOutboundHttp(
+            OutboundHttpSettings(contact="me@example.com", user_agent_note="home"),
+            version="1.2.3",
+        )
+
+    assert logs == [
+        {
+            "event": "outbound_client_initialised",
+            "user_agent": (
+                f"Menagerist/1.2.3 (+{PROJECT}; contact: me@example.com; home)"
+            ),
+            "version": "1.2.3",
+            "contact": "me@example.com",
+            "user_agent_note": "home",
+            "log_level": "debug",
+        }
+    ]
+
+
+async def test_each_hop_says_which_user_agent_it_sent() -> None:
+    """The start of a hop names the outgoing identity, so no other line is needed."""
+    with capture_logs() as logs:
+        await client().get("https://example.com/")
+
+    started = [log for log in logs if log["event"] == "outbound_hop_started"]
+    assert started[0]["user_agent"] == f"Menagerist/1.2.3 (+{PROJECT})"

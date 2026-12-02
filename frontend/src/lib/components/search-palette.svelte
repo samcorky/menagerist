@@ -17,7 +17,8 @@
 		type PaletteAction
 	} from '$lib/palette-actions';
 	import { typeNames } from '$lib/type-names';
-	import { ArrowRight, Search } from '@lucide/svelte';
+	import { ArrowRight, Search, X } from '@lucide/svelte';
+	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 	import { collectionRouteParams } from '$lib/collections';
 	import {
 		listEnrichmentProviders,
@@ -963,7 +964,25 @@
 			aria-label="Search"
 			wrapperClass={inline ? 'p-0' : undefined}
 			class="pointer-coarse:h-11"
-		/>
+		>
+			{#snippet end()}
+				{#if query !== ''}
+					<!-- mousedown would take focus from the field; clearing leaves the person typing there -->
+					<InputGroup.Button
+						size="icon-xs"
+						aria-label="Clear search"
+						class="pointer-coarse:size-9"
+						onmousedown={(event: MouseEvent) => event.preventDefault()}
+						onclick={() => {
+							query = '';
+							inputEl?.focus();
+						}}
+					>
+						<X class="size-4" />
+					</InputGroup.Button>
+				{/if}
+			{/snippet}
+		</Command.Input>
 		<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 		{#if inline}
 			{#if searchPaletteController.open}
