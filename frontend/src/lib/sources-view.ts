@@ -82,3 +82,17 @@ export function appendRecords(
 /** "See all Films at TMDB". */
 export const seeAllLabel = (group: { kind_label: string; provider_label: string }) =>
 	`See all ${group.kind_label} at ${group.provider_label}`;
+
+/**
+ * How long the page waits after the last key before it searches. Each search asks every kind
+ * at every source, within each source's rate, so it waits for a pause rather than every key.
+ */
+export const AUTO_SEARCH_DELAY_MS = 700;
+/** Fewer characters than this match too much to be worth asking a source about. */
+export const AUTO_SEARCH_MIN_LENGTH = 3;
+
+/** Whether what is typed should be searched once the person pauses: enough of it, and new. */
+export function searchesAsTyped(draft: string, searched: string): boolean {
+	const words = draft.trim();
+	return words.length >= AUTO_SEARCH_MIN_LENGTH && words !== searched;
+}

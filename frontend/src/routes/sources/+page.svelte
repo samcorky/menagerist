@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Search } from '@lucide/svelte';
+	import { Search, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import {
 		lookUpRecords,
@@ -26,13 +26,16 @@
 	} from '$lib/lookup-view';
 	import { loadItemTypes } from '$lib/palette-sources';
 	import {
+		AUTO_SEARCH_DELAY_MS,
 		appendRecords,
 		chosenKind,
 		everyKind,
 		kindTabs,
+		searchesAsTyped,
 		seeAllLabel,
 		sourcesQuery
 	} from '$lib/sources-view';
+	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import ListFoot from '$lib/components/list-foot.svelte';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
@@ -41,7 +44,7 @@
 	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
+	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 
 	// Searching outward at the sources (#990): every kind of every turned-on source, the best few
 	// of each, with "See all" for a kind that has more. A kind on its own is one list that loads
@@ -57,6 +60,7 @@
 	// The field follows the address, so Back shows the words that were searched; typing changes
 	// only the field until the search is sent.
 	let draft = $derived(q);
+	let field = $state<HTMLInputElement | null>(null);
 	let types = $state<NodeTypeResponse[]>([]);
 	let ready = $state(false);
 	let adding = $state(false);
@@ -155,14 +159,39 @@
 		hasMore = cursor !== null;
 	}
 
-	function go(words: string, kind: string | null) {
+	// A search the person asked for (Search, a kind, See all) is a step Back returns to; one made
+	// while typing replaces the address, so Back does not step through every pause.
+	function go(words: string, kind: string | null, { typed = false } = {}) {
 		const path = resolve('/sources');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
-		void goto(`${path}${sourcesQuery(words, kind)}`, { keepFocus: true });
+		void goto(`${path}${sourcesQuery(words, kind)}`, {
+			keepFocus: true,
+			noScroll: typed,
+			replaceState: typed
+		});
 	}
+
+	// What is typed is searched once the person pauses, so the sources are asked once for the
+	// words, not for every key. Typing again starts the wait again.
+	let waiting = $state(false);
+	$effect(() => {
+		const words = draft;
+		if (!searchesAsTyped(words, q)) {
+			waiting = false;
+			return;
+		}
+		waiting = true;
+		const timer = setTimeout(() => {
+			waiting = false;
+			untrack(() => go(words.trim(), chosen?.key ?? null, { typed: true }));
+		}, AUTO_SEARCH_DELAY_MS);
+		return () => clearTimeout(timer);
+	});
+	const searching = $derived(waiting || (loading && records.length === 0 && groups.length === 0));
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
+		waiting = false;
 		go(draft.trim(), chosen?.key ?? null);
 	}
 
@@ -215,19 +244,47 @@
 	{:else}
 		<form role="search" class="flex gap-2" onsubmit={submit}>
 			<label for="sources-q" class="sr-only">Search your sources</label>
-			<Input
-				id="sources-q"
-				type="search"
-				bind:value={draft}
-				placeholder="A title, a name, or an ISBN"
-				autocomplete="off"
-				class="min-w-0 flex-1 pointer-coarse:min-h-11"
-			/>
+			<InputGroup.Root class="min-w-0 flex-1 pointer-coarse:h-11!">
+				<!-- The browser's own clear control is hidden: the button below is the one way to clear. -->
+				<InputGroup.Input
+					id="sources-q"
+					type="search"
+					bind:value={draft}
+					bind:ref={field}
+					placeholder="A title, a name, or an ISBN"
+					autocomplete="off"
+					class="[&::-webkit-search-cancel-button]:appearance-none"
+				/>
+				{#if draft !== ''}
+					<InputGroup.Addon align="inline-end">
+						<!-- mousedown would take focus from the field; clearing leaves the person typing there -->
+						<InputGroup.Button
+							size="icon-xs"
+							aria-label="Clear search"
+							class="pointer-coarse:size-9"
+							onmousedown={(event: MouseEvent) => event.preventDefault()}
+							onclick={() => {
+								draft = '';
+								field?.focus();
+							}}
+						>
+							<X class="size-4" />
+						</InputGroup.Button>
+					</InputGroup.Addon>
+				{/if}
+			</InputGroup.Root>
 			<Button type="submit" disabled={!draft.trim()} class="pointer-coarse:min-h-11">
 				<Search class="size-4" aria-hidden="true" />
 				Search
 			</Button>
 		</form>
+		<p role="status" class="-mt-3 flex min-h-5 items-center gap-2 text-sm text-muted-foreground">
+			{#if searching && draft.trim()}
+				<!-- Not beside the list's skeleton: one loading sign at a time (§13a). -->
+				{#if waiting || !skeleton.show}<Spinner class="size-3.5" />{/if}
+				Searching your sources…
+			{/if}
+		</p>
 
 		{#if providers.length > 0}
 			<nav aria-label="Kinds of record">

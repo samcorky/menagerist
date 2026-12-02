@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { EnrichmentProviderResponse, LookupRecordResponse } from '$lib/api/client';
 import {
+	AUTO_SEARCH_DELAY_MS,
 	appendRecords,
 	chosenKind,
 	everyKind,
 	kindTabs,
+	searchesAsTyped,
 	seeAllLabel,
 	sourcesQuery
 } from '$lib/sources-view';
@@ -100,5 +102,21 @@ describe('more of one kind', () => {
 		expect(seeAllLabel({ kind_label: 'Films', provider_label: 'TMDB' })).toBe(
 			'See all Films at TMDB'
 		);
+	});
+});
+
+describe('searching as the person types', () => {
+	it('waits for a pause long enough not to ask on every key', () => {
+		expect(AUTO_SEARCH_DELAY_MS).toBeGreaterThanOrEqual(500);
+	});
+
+	it.each([
+		['star', '', true],
+		['  star  ', 'star', false],
+		['st', '', false],
+		['   ', 'star', false],
+		['star trek', 'star', true]
+	])('typing %j over %j searches: %s', (draft, searched, expected) => {
+		expect(searchesAsTyped(draft, searched)).toBe(expected);
 	});
 });
