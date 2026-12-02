@@ -163,8 +163,10 @@ async def test_clear_forgets_a_whole_namespace(store: ShortLivedStore) -> None:
 
 async def test_sweep_removes_only_what_has_expired(store: ShortLivedStore) -> None:
     """The count is of expired entries; live ones stay."""
-    await store.put("books", "old", 1, ttl=SHORT)
+    # Every put sweeps too, so the expired entry is stored last: on a loaded machine
+    # a put after it could otherwise sweep it before the sweep under test.
     await store.put("books", "new", 2, ttl=LONG)
+    await store.put("books", "old", 1, ttl=SHORT)
     await asyncio.sleep(PAUSE)
 
     assert await store.sweep() >= 1
