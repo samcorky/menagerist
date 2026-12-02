@@ -158,6 +158,40 @@ async def test_it_returns_no_more_than_the_limit() -> None:
     assert len(found) == 2
 
 
+def twenty() -> dict[str, Any]:
+    """A full page of TMDB results, numbered 1 to 20."""
+    return {"results": [{"id": n, "title": f"Film {n}"} for n in range(1, 21)]}
+
+
+async def test_an_offset_reads_the_page_that_holds_it() -> None:
+    """TMDB answers 20 a page, so record 21 is the first on page 2."""
+    http = world(search__movie=twenty())
+
+    found = await provider(http).search("movie", "film", limit=5, offset=20)
+
+    assert [request.params["page"] for request in http.requests] == [2]
+    assert [c.external_id for c in found] == ["1", "2", "3", "4", "5"]
+
+
+async def test_a_window_across_two_pages_reads_both() -> None:
+    """Records 19 to 22 are the last two of page 1 and the first two of page 2."""
+    http = world(search__movie=twenty())
+
+    found = await provider(http).search("movie", "film", limit=4, offset=18)
+
+    assert [request.params["page"] for request in http.requests] == [1, 2]
+    assert [c.external_id for c in found] == ["19", "20", "1", "2"]
+
+
+async def test_a_later_page_does_not_look_the_number_up_again() -> None:
+    """The record a number names comes first, so only the first window has it."""
+    http = world(search__movie=twenty())
+
+    await provider(http).search("movie", "603", limit=5, offset=5)
+
+    assert paths(http) == ["/search/movie"]
+
+
 async def test_it_skips_a_result_without_a_title_or_number() -> None:
     """It skips a result without a title or number."""
     odd = {

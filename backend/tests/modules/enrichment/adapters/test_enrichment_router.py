@@ -55,6 +55,7 @@ from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
+    from httpx2 import Response
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 
@@ -855,3 +856,55 @@ def test_a_lookup_naming_too_many_kinds_is_refused(
     )
 
     assert response.status_code == 422
+
+
+def _source_search(
+    client: TestClient, body: dict[str, object], kind: str = "movie"
+) -> Response:
+    """Search one kind at the films source."""
+    return client.post(
+        f"/api/v1/enrichment/sources/films/kinds/{kind}/search", json=body
+    )
+
+
+def test_a_sources_records_of_one_kind_are_paged_by_cursor(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Each page carries the cursor of the next, and the last carries none."""
+    client = _sources_client(["films"], films, books)
+
+    first = _source_search(client, {"text": "matrix", "limit": 1})
+
+    assert first.status_code == 200
+    body = first.json()
+    assert [r["external_id"] for r in body["items"]] == ["m1"]
+    assert body["items"][0]["item_ids"] == []
+    assert body["next_cursor"]
+    last = _source_search(
+        client, {"text": "matrix", "limit": 1, "cursor": body["next_cursor"]}
+    ).json()
+    assert [r["external_id"] for r in last["items"]] == ["m2"]
+    assert last["next_cursor"] is None
+
+
+def test_paging_a_source_that_is_off_or_a_kind_it_lacks_is_not_found(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Only a turned-on source's own kinds can be paged."""
+    client = _sources_client([], films, books)
+
+    assert _source_search(client, {"text": "matrix"}).status_code == 404
+    client = _sources_client(["films"], films, books)
+    assert _source_search(client, {"text": "matrix"}, kind="nope").status_code == 404
+
+
+def test_paging_a_source_refuses_blank_text_and_a_bad_cursor(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Blank text and an unreadable cursor are 400; too large a page is 422."""
+    client = _sources_client(["films"], films, books)
+
+    assert _source_search(client, {"text": "  "}).status_code == 400
+    assert _source_search(client, {"text": "m", "cursor": "nope"}).status_code == 400
+    assert _source_search(client, {"text": "m", "limit": 21}).status_code == 422
+    assert films.calls == 0

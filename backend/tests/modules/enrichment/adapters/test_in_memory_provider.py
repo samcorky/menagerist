@@ -24,6 +24,15 @@ async def test_search_matches_titles_ignoring_case_and_limits_results(
     assert [c.title for c in limited] == ["The Matrix"]
 
 
+async def test_search_skips_the_offset_it_is_given(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """A later window starts after the records already shown."""
+    later = await films.search("movie", "matrix", limit=1, offset=1)
+
+    assert [c.external_id for c in later] == ["m2"]
+
+
 async def test_fetch_returns_the_providers_own_fields(
     films: InMemoryEnrichmentProvider,
 ) -> None:

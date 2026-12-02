@@ -65,7 +65,10 @@ _PICTURE_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,60}\.(?:jpg|png)")
 _RECORD_ID: Final = re.compile(r"[1-9][0-9]{0,8}")
 MAX_BODY_BYTES: Final = 1_048_576
 MAX_TEXT: Final = 200
-_MAX_LIMIT: Final = 20
+# A lookup asks one record more than it shows, to know whether there are more.
+_MAX_LIMIT: Final = 40
+# TMDB answers a search 20 records a page.
+_PAGE_SIZE: Final = 20
 _LANGUAGE: Final = "en-GB"
 _OVERVIEW_LENGTH: Final = 160
 _CAST_LENGTH: Final = 10
@@ -136,11 +139,15 @@ class TmdbProvider:
         """Whether a key is set."""
         return bool(self._token)
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
         """Return up to `limit` records of `kind` for a name, or for a record's number.
 
         A pasted address, `tmdb:603` or `movie/603` finds that one record. A bare
-        number is looked up as a record number and also searched as a title.
+        number is looked up as a record number and also searched as a title. `offset`
+        skips that many of the name's matches; the record a number names comes only
+        before the first.
         """
         _require_kind(kind)
         query = text.strip()
@@ -150,10 +157,14 @@ class TmdbProvider:
         if reference is not None and reference.kind not in (None, kind):
             # TMDB numbers films, series and people separately: this is another kind.
             return []
-        direct = await self._by_number(kind, reference.id) if reference else []
+        offset = max(offset, 0)
+        first = reference is not None and offset == 0
+        direct = (
+            await self._by_number(kind, reference.id) if first and reference else []
+        )
         if reference is not None and reference.exact:
             return direct
-        found = await self._by_name(kind, query[:MAX_TEXT], limit)
+        found = await self._by_name(kind, query[:MAX_TEXT], limit, offset)
         known = {candidate.external_id for candidate in direct}
         return (
             direct
@@ -218,18 +229,36 @@ class TmdbProvider:
         candidate = _candidate(kind, _body(response))
         return [candidate] if candidate else []
 
-    async def _by_name(self, kind: str, query: str, limit: int) -> list[Candidate]:
-        """The records whose name matches `query`, best first."""
-        response = await self._get(
-            f"/search/{kind}",
-            {"query": query, "include_adult": "false", "language": _LANGUAGE},
-        )
-        results = _body(response).get("results")
-        found = (
-            _candidate(kind, doc)
-            for doc in (results if isinstance(results, list) else [])
-        )
-        return [c for c in found if c is not None][: min(max(limit, 1), _MAX_LIMIT)]
+    async def _by_name(
+        self, kind: str, query: str, limit: int, offset: int
+    ) -> list[Candidate]:
+        """The records whose name matches `query`, best first, from `offset` on.
+
+        TMDB pages its answer, so the pages that hold the window are read in turn,
+        stopping early at a page that is not full.
+        """
+        size = min(max(limit, 1), _MAX_LIMIT)
+        first_page = offset // _PAGE_SIZE + 1
+        last_page = (offset + size - 1) // _PAGE_SIZE + 1
+        docs: list[object] = []
+        for page in range(first_page, last_page + 1):
+            response = await self._get(
+                f"/search/{kind}",
+                {
+                    "query": query,
+                    "include_adult": "false",
+                    "language": _LANGUAGE,
+                    "page": page,
+                },
+            )
+            results = _body(response).get("results")
+            listed = results if isinstance(results, list) else []
+            docs.extend(listed)
+            if len(listed) < _PAGE_SIZE:
+                break
+        start = offset - (first_page - 1) * _PAGE_SIZE
+        found = (_candidate(kind, doc) for doc in docs[start : start + size])
+        return [c for c in found if c is not None]
 
     async def _get(
         self,

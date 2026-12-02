@@ -94,17 +94,20 @@ class CachedProvider:
         """Whether the wrapped provider has its key."""
         return self._provider.has_api_key
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
         """Return the cached answer, or ask the source (within its rate) and keep it."""
         policy = await self._settings.policy(self.info.key)
-        address = _address("search", kind, " ".join(text.split()).casefold(), limit)
+        subject = " ".join(text.split()).casefold()
+        address = _address("search", kind, subject, limit, offset)
         hit = await self._remembered(address)
         found = _candidates(hit)
         if found is not None:
             return found
         await self._admit(policy)
         candidates = await self._recorded(
-            self._provider.search(kind, text, limit=limit)
+            self._provider.search(kind, text, limit=limit, offset=offset)
         )
         await self._remember(
             address,
@@ -200,9 +203,11 @@ class CachedProvider:
             return await self._fallback.hit(namespace, "lookups", window=_ONE_SECOND)
 
 
-def _address(operation: str, kind: str, subject: str, limit: int | None) -> str:
+def _address(
+    operation: str, kind: str, subject: str, limit: int | None, offset: int = 0
+) -> str:
     """A digest of the question, so the text asked is never a key."""
-    question = json.dumps([CACHE_VERSION, operation, kind, subject, limit])
+    question = json.dumps([CACHE_VERSION, operation, kind, subject, limit, offset])
     return hashlib.sha256(question.encode()).hexdigest()
 
 

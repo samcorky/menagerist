@@ -31,6 +31,10 @@ type CursorValue = str | int | float | bool | None
 
 CURSOR_VERSION = 1
 
+# A list in another service's order resumes at a position; its cursor has no row id.
+_POSITION_KEY = "position"
+_NO_ID = uuid.UUID(int=0)
+
 # The most rows one page returns, whatever `limit` asks for. Lists that cap `limit`
 # in the API stay under it; the few that never did cannot be asked for everything.
 MAX_PAGE_ROWS = 1000
@@ -73,6 +77,35 @@ class Cursor:
     def after_id(cls, row_id: uuid.UUID, order: SortOrder = SortOrder.ASC) -> Cursor:
         """The cursor for a list in its default order, resuming after `row_id`."""
         return cls(sort=(), order=(order,), values=(), id=row_id)
+
+    @classmethod
+    def at_position(cls, position: int) -> Cursor:
+        """The cursor for a list in another service's order, resuming at `position`.
+
+        Such a list (an outside source's search results) has no rows of ours to
+        resume after, only the source's own position, so the id is left empty.
+        """
+        return cls(
+            sort=(_POSITION_KEY,),
+            order=(SortOrder.ASC,),
+            values=(position,),
+            id=_NO_ID,
+        )
+
+    def position(self) -> int:
+        """The position an `at_position` cursor resumes at.
+
+        Raises:
+            InvalidCursorError: This is not a position cursor.
+        """
+        match self.values:
+            case (int(position),) if (
+                self.sort == (_POSITION_KEY,)
+                and not isinstance(position, bool)
+                and position >= 0
+            ):
+                return position
+        raise InvalidCursorError("The page cursor is not valid.")
 
     def encode(self) -> str:
         """The opaque text a client passes back as `after`."""

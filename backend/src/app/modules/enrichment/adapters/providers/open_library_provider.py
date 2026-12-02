@@ -56,7 +56,8 @@ BASE_URL: Final = "https://openlibrary.org"
 _HOST: Final = "openlibrary.org"
 MAX_BODY_BYTES: Final = 1_048_576
 MAX_TEXT: Final = 200
-_MAX_LIMIT: Final = 20
+# A lookup asks one record more than it shows, to know whether there are more.
+_MAX_LIMIT: Final = 40
 _MAX_SUBJECTS: Final = 20
 _SEARCH_FIELDS: Final = ",".join(
     (
@@ -130,8 +131,10 @@ class OpenLibraryProvider:
         """Whether a key is set; this source needs none."""
         return False
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
-        """Return up to `limit` books or authors matching `text`.
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        """Return up to `limit` books or authors matching `text`, from `offset` on.
 
         A book is found by ISBN, title or author; an author by name, or by pasting
         their Open Library id.
@@ -140,14 +143,16 @@ class OpenLibraryProvider:
         query = text.strip()
         if not query:
             return []
+        offset = max(offset, 0)
         if kind == "author":
-            return await self._find_authors(query, limit)
+            return await self._find_authors(query, limit, offset)
         isbn = normalise_isbn(query)
         response = await self._request(
             "/search.json",
             {
                 "q": f"isbn:{isbn}" if isbn else query[:MAX_TEXT],
                 "limit": min(max(limit, 1), _MAX_LIMIT),
+                "offset": offset,
                 "fields": _SEARCH_FIELDS,
             },
         )
@@ -174,10 +179,15 @@ class OpenLibraryProvider:
             external_id=olid, kind="book", fields=_fields(edition, work, olid)
         )
 
-    async def _find_authors(self, query: str, limit: int) -> list[Candidate]:
+    async def _find_authors(
+        self, query: str, limit: int, offset: int
+    ) -> list[Candidate]:
         """Authors matching a name, or the one author whose id was pasted."""
         wanted = query.upper()
         if _AUTHOR_ID.fullmatch(wanted):
+            # That author is the whole answer, so a later window has nothing.
+            if offset:
+                return []
             response = await self._request(f"/authors/{wanted}.json", missing_ok=True)
             if response.status == HTTPStatus.NOT_FOUND:
                 return []
@@ -188,6 +198,7 @@ class OpenLibraryProvider:
             {
                 "q": query[:MAX_TEXT],
                 "limit": min(max(limit, 1), _MAX_LIMIT),
+                "offset": offset,
                 "fields": _AUTHOR_SEARCH_FIELDS,
             },
         )

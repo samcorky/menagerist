@@ -42,7 +42,9 @@ DELAY = 0.05
 class _Slow(InMemoryEnrichmentProvider):
     """A source that takes a moment to answer, as an outside service does."""
 
-    async def search(self, kind: str, text: str, *, limit: int = 10) -> list[Candidate]:
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
         """Wait, then answer as the in-memory source does."""
         await asyncio.sleep(DELAY)
         return await super().search(kind, text, limit=limit)

@@ -77,6 +77,45 @@ def test_a_cursor_survives_being_encoded_and_decoded() -> None:
 
 
 @pytest.mark.fast
+def test_a_position_cursor_survives_being_encoded_and_decoded() -> None:
+    """A list in another service's order resumes at a position, not after an id."""
+    cursor = Cursor.at_position(25)
+
+    assert decode_cursor(cursor.encode()).position() == 25
+
+
+@pytest.mark.fast
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        Cursor.after_id(uuid.UUID(int=7)),
+        Cursor(
+            sort=("position",),
+            order=(SortOrder.ASC,),
+            values=("x",),
+            id=uuid.UUID(int=0),
+        ),
+        Cursor(
+            sort=("position",),
+            order=(SortOrder.ASC,),
+            values=(-1,),
+            id=uuid.UUID(int=0),
+        ),
+        Cursor(
+            sort=("position",),
+            order=(SortOrder.ASC,),
+            values=(True,),
+            id=uuid.UUID(int=0),
+        ),
+    ],
+)
+def test_a_cursor_that_is_not_a_position_is_refused_as_one(cursor: Cursor) -> None:
+    """A keyset cursor, or a position that is not a whole number from 0, is refused."""
+    with pytest.raises(InvalidCursorError):
+        cursor.position()
+
+
+@pytest.mark.fast
 def test_a_cursor_is_url_safe_text() -> None:
     """It goes in a query string and a `Link` header unescaped."""
     cursor = Cursor.after_id(uuid.uuid7())

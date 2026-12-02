@@ -232,14 +232,26 @@ async def test_case_and_spacing_do_not_make_a_new_search() -> None:
 
 
 async def test_a_different_question_is_a_different_entry() -> None:
-    """Text, kind and limit each make a separate entry."""
+    """Text, kind, limit and offset each make a separate entry."""
     cached, inner = build()
 
     await cached.search("book", "dune")
     await cached.search("book", "dune", limit=1)
+    await cached.search("book", "dune", offset=5)
     await cached.search("book", "messiah")
 
-    assert inner.calls == 3
+    assert inner.calls == 4
+
+
+async def test_a_later_window_is_passed_on_and_kept_on_its_own() -> None:
+    """Asking again for the same later window is answered from the cache."""
+    cached, inner = build()
+
+    first = await cached.search("book", "dune", limit=1, offset=1)
+    again = await cached.search("book", "dune", limit=1, offset=1)
+
+    assert first == again
+    assert inner.calls == 1
 
 
 async def test_a_fetched_record_is_cached_with_its_fields() -> None:

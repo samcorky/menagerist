@@ -9,6 +9,10 @@ from app.modules.enrichment.application.apply_review import (
     ApplyReviewCommand,
 )
 from app.modules.enrichment.application.link_item import LinkItemCommand
+from app.modules.enrichment.application.list_source_records import (
+    MAX_RECORDS_PER_PAGE,
+    ListSourceRecordsQuery,
+)
 from app.modules.enrichment.application.look_up_records import (
     MAX_KINDS,
     KindToAsk,
@@ -22,12 +26,16 @@ from app.modules.enrichment.application.set_type_sources import (
 )
 from app.modules.enrichment.application.undo_review import UndoReviewCommand
 from app.platform.request_model import RequestModel
+from app.shared_kernel.paging import Cursor, decode_cursor
 from app.shared_kernel.three_way import FieldStatus
 
 if TYPE_CHECKING:
     from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
-    from app.modules.enrichment.application.look_up_records import LookupGroup
+    from app.modules.enrichment.application.look_up_records import (
+        LookedUpRecord,
+        LookupGroup,
+    )
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
@@ -38,6 +46,7 @@ if TYPE_CHECKING:
         RecordKind,
     )
     from app.modules.enrichment.domain.review import ReviewRow
+    from app.shared_kernel.paging import Page
 
 PROVIDER_EXAMPLE: dict[str, Any] = {
     "key": "tmdb",
@@ -354,6 +363,7 @@ LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
         }
     ],
     "failure": None,
+    "has_more": False,
 }
 
 
@@ -440,6 +450,10 @@ class LookupGroupResponse(BaseModel):
         default=None,
         description="Why the source gave nothing, when it could not be asked.",
     )
+    has_more: bool = Field(
+        description="Whether the source has more of this kind than these; the search "
+        + "of one source and kind pages through the rest."
+    )
 
     @classmethod
     def from_domain(cls, group: LookupGroup) -> LookupGroupResponse:
@@ -460,6 +474,7 @@ class LookupGroupResponse(BaseModel):
                 for record in group.records
             ],
             failure=group.failure,
+            has_more=group.has_more,
         )
 
 
@@ -738,3 +753,80 @@ class UndoReviewResponse(BaseModel):
     def from_domain(cls, result: UndoResult) -> UndoReviewResponse:
         """Build from the result of an undo."""
         return cls(version=result.version)
+
+
+class SourceSearchRequest(RequestModel):
+    """What to look for in one kind of record at one source, and which page."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"text": "dune", "limit": 20}]},
+    )
+
+    text: str = Field(description="What to look for: a title, a name, or an id.")
+    cursor: str | None = Field(
+        default=None,
+        max_length=512,
+        description="Where the previous page ended, from its `next_cursor`. Leave it "
+        + "out for the first page; pass it back unchanged, with the same `text`.",
+    )
+    limit: int = Field(
+        default=MAX_RECORDS_PER_PAGE,
+        ge=1,
+        le=MAX_RECORDS_PER_PAGE,
+        description="Most records to return on this page.",
+    )
+
+    def to_query(self, provider: str, kind: str) -> ListSourceRecordsQuery:
+        """Convert to the application query.
+
+        Raises:
+            InvalidCursorError: `cursor` is not a cursor.
+        """
+        return ListSourceRecordsQuery(
+            provider=provider,
+            kind=kind,
+            text=self.text,
+            after=None if self.cursor is None else decode_cursor(self.cursor),
+            limit=self.limit,
+        )
+
+
+class SourceRecordsPageResponse(BaseModel):
+    """One page of what one source offers for one kind of record."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "items": LOOKUP_GROUP_EXAMPLE["records"],
+                    "next_cursor": Cursor.at_position(20).encode(),
+                }
+            ]
+        }
+    )
+
+    items: list[LookupRecordResponse] = Field(
+        description="This page of records, in the source's own order, best first."
+    )
+    next_cursor: str | None = Field(
+        description="Pass as `cursor` for the next page; null on the last."
+    )
+
+    @classmethod
+    def from_page(
+        cls, page: Page[LookedUpRecord], provider: str
+    ) -> SourceRecordsPageResponse:
+        """Build from a page of records."""
+        return cls(
+            items=[
+                LookupRecordResponse(
+                    **CandidateResponse.from_domain(
+                        record.candidate, provider
+                    ).model_dump(),
+                    item_ids=list(record.item_ids),
+                )
+                for record in page.items
+            ],
+            next_cursor=None if page.next is None else page.next.encode(),
+        )
