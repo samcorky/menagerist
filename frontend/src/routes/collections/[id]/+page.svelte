@@ -951,6 +951,9 @@
 		}
 		if (id !== collection?.id) return;
 		list.rows = list.rows.filter((i) => i.id !== item.id);
+		// A read already on its way (a filter or search just changed) was made before the
+		// removal and would put the item back when it lands; read again instead, so it is dropped.
+		if (list.loading) reloadItems();
 		void loadCollection(id, true);
 		void loadTypeCounts(id);
 		void tick().then(() => {
