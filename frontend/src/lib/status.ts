@@ -55,9 +55,8 @@ export function countStatuses(observations: ReadonlyArray<{ status: string }>): 
 	return counts;
 }
 
-// An enrichment source's line: off or on, or how its last lookup went.
+// The line of an enrichment source that is on: unused, or how its last lookup went.
 const SOURCE_WORDS: Record<string, string> = {
-	off: 'Off',
 	on: 'On, not used yet',
 	'no-key': 'No API key set',
 	answering: 'Answering',

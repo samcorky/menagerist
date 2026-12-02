@@ -133,7 +133,7 @@
     {
       "key": "sources:enrichmentSources",
       "unit": "source",
-      "sample": "off"
+      "sample": "unknown"
     }
   ],
   "states": [
@@ -145,7 +145,6 @@
     "unknown"
   ],
   "source_states": [
-    "off",
     "on",
     "no-key",
     "answering",

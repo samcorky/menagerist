@@ -1,9 +1,10 @@
 """Bridge each enrichment source's recent outcomes into the Status page.
 
-One line per source, on the admin detail view only. It reads what real lookups
-recorded and never calls a source. A source that is off is shown as off, never as a
-problem; one that is on warns after several failures in a row, or at once when it
-needs a key and has none. No query, title or key appears in any line.
+One line per source that is turned on, on the admin detail view only. It reads what
+real lookups recorded and never calls a source. A source that is off is neither
+healthy nor unhealthy, so it has no line, and with none on the group is not shown. One
+that is on warns after several failures in a row, or at once when it needs a key and
+has none. No query, title or key appears in any line.
 """
 
 from datetime import UTC, datetime
@@ -73,9 +74,7 @@ def _when(at: datetime | None) -> str:
 
 
 def observe(source: SourceStatus, now: datetime) -> CheckObservation:
-    """The line for one source: off, short of a key, unused, answering or failing."""
-    if not source.enabled:
-        return _row("off", now)
+    """A source that is on: short of a key, unused, answering or failing."""
     if source.key_missing:
         return _row(
             "no-key",
@@ -129,7 +128,7 @@ class EnrichmentSourcesCheck:
         self._assess = assess
 
     async def run(self) -> dict[str, CheckObservation]:
-        """Report each source; a check that cannot run only warns."""
+        """Report each source that is on; a check that cannot run only warns."""
         now = datetime.now(UTC)
         try:
             sources = await self._assess()
@@ -143,4 +142,4 @@ class EnrichmentSourcesCheck:
                     output="The enrichment sources could not be checked.",
                 )
             }
-        return {source_key(s.key): observe(s, now) for s in sources}
+        return {source_key(s.key): observe(s, now) for s in sources if s.enabled}

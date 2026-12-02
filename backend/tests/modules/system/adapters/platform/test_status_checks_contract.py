@@ -225,7 +225,7 @@ async def test_live_sign_in_protection_check_reports_listed_keys_and_units() -> 
 def test_every_source_state_has_a_contract_entry() -> None:
     """Each word a source's line can show needs wording on the page."""
     listed = set(_contract()["source_states"])
-    sent = {"off", "on", "no-key", "answering"} | {f.value for f in SourceFailure}
+    sent = {"on", "no-key", "answering"} | {f.value for f in SourceFailure}
 
     assert sorted(sent - listed) == []
 
@@ -240,7 +240,7 @@ async def test_live_sources_check_reports_listed_keys_and_units() -> None:
             SourceStatus(
                 key=p.info.key,
                 label=p.info.label,
-                enabled=False,
+                enabled=True,
                 key_missing=False,
                 health=SourceHealth(),
             )
