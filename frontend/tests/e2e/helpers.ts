@@ -60,6 +60,20 @@ export type FieldSpec = {
 };
 
 /** Create an item type and return its label. */
+/**
+ * Wait until every closed sheet or dialog has given back its history entry. Each one owns an entry
+ * while open, so Back closes it, and closing it steps back a moment later; a `goto` started in that
+ * moment is aborted by the step back (#1008).
+ */
+export async function waitForLayersClosed(page: Page) {
+	await page.waitForFunction(
+		() =>
+			!(history.state as { 'sveltekit:states'?: { layers?: unknown[] } } | null)?.[
+				'sveltekit:states'
+			]?.layers?.length
+	);
+}
+
 export async function createItemType(
 	page: Page,
 	options: { label: string; description?: string; fields?: FieldSpec[] }
@@ -96,6 +110,7 @@ export async function createItemType(
 	await form.getByRole('button', { name: 'Add item type' }).click();
 	await expect(page.getByText('Item type created')).toBeVisible();
 	await expect(page.getByText(options.label, { exact: true }).first()).toBeVisible();
+	await waitForLayersClosed(page);
 
 	return { label: options.label };
 }

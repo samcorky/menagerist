@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createItemType, uniqueName, chooseItemType } from './helpers';
+import { createItemType, uniqueName, chooseItemType, waitForLayersClosed } from './helpers';
 
 /**
  * Input, validation and view coverage for the field-type kinds, driven through the real UI
@@ -225,6 +225,7 @@ test('choice field: input via the dropdown, options set in the schema editor, an
 	await form.getByPlaceholder('Add option…').last().press('Enter');
 	await form.getByRole('button', { name: 'Add item type' }).click();
 	await expect(page.getByText('Item type created')).toBeVisible();
+	await waitForLayersClosed(page);
 
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Bookends'));
@@ -296,6 +297,7 @@ test('group (table) field: add a sub-field, input a row, and view', async ({ pag
 	await form.getByLabel('Sub-field label').last().fill('Actor');
 	await form.getByRole('button', { name: 'Add item type' }).click();
 	await expect(page.getByText('Item type created')).toBeVisible();
+	await waitForLayersClosed(page);
 
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Alien'));
@@ -393,6 +395,7 @@ test('multiple choice field: options set in the schema editor, tick several, and
 	}
 	await form.getByRole('button', { name: 'Add item type' }).click();
 	await expect(page.getByText('Item type created')).toBeVisible();
+	await waitForLayersClosed(page);
 
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Kind of Blue'));
