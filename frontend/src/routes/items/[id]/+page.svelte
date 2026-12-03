@@ -583,11 +583,11 @@
 		}
 	}
 
+	// The list stays open with the same search after a pick, so several items, even two with one
+	// name, can be picked in a row; the picked ones drop out of it.
 	function addSelectedTarget(candidate: NodeResponse) {
 		if (selectedTargets.some((t) => t.id === candidate.id)) return;
 		selectedTargets = [...selectedTargets, candidate];
-		edgeTargetSearch = '';
-		edgeTargetOpen = false;
 	}
 
 	function removeSelectedTarget(id: string) {
@@ -1058,7 +1058,8 @@
 						onchanged={() => void refreshItem()}
 					/>
 				{/if}
-				<Card.Root>
+				<!-- Not clipped, so the lists that open under its search fields show whole. -->
+				<Card.Root class="overflow-visible">
 					<Card.Header>
 						<Card.Title class="font-heading">Connected to</Card.Title>
 					</Card.Header>
@@ -1164,7 +1165,9 @@
 								<div class="relative">
 									<Input
 										id="edge-type"
-										value={edgeTypeOpen ? edgeTypeSearch : newEdgeType}
+										value={edgeTypeOpen
+											? edgeTypeSearch
+											: (edgeTypesById.get(newEdgeType)?.label ?? newEdgeType)}
 										placeholder="e.g. Directed by"
 										autocomplete="off"
 										oninput={(e) => {
@@ -1249,6 +1252,10 @@
 										bind:value={edgeTargetSearch}
 										placeholder="Search items…"
 										autocomplete="off"
+										oninput={() => (edgeTargetOpen = true)}
+										onkeydown={(e) => {
+											if (e.key === 'Escape') edgeTargetOpen = false;
+										}}
 										onfocus={() => (edgeTargetOpen = true)}
 										onblur={() => setTimeout(() => (edgeTargetOpen = false), 150)}
 									/>
