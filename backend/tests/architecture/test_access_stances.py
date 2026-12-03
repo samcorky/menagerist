@@ -75,6 +75,7 @@ EXPECTED_SYSTEM: frozenset[str] = frozenset(
         "scheduling.MaintainWorker",
         "scheduling.PruneJobRuns",
         "scheduling.QueueJobRun",
+        "settings.ListSavedSettings",
         "transfer.PruneItemImports",
         "transfer.RecordItemImportProgress",
         "transfer.RunQueuedImports",

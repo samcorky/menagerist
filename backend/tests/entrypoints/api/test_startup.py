@@ -3,9 +3,10 @@
 import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 
 import pytest
+from pydantic import Field, TypeAdapter
 from starlette.testclient import TestClient
 from structlog.testing import capture_logs
 
@@ -27,6 +28,19 @@ from app.modules.identity.adapters.persistence.in_memory_user_repository import 
 )
 from app.modules.identity.domain.user import Role, User
 from app.modules.identity.ports.unit_of_work import IdentityRepos
+from app.modules.settings.adapters.persistence.in_memory_setting_value_repository import (  # noqa: E501
+    InMemorySettingValueRepository,
+)
+from app.modules.settings.adapters.platform.pydantic_settings_catalogue import (
+    PydanticSettingsCatalogue,
+)
+from app.modules.settings.domain.setting import (
+    Pin,
+    SettingDescriptor,
+    SettingScope,
+    StoredSetting,
+)
+from app.modules.settings.ports.unit_of_work import SettingsRepos
 from app.platform.app_info import load_app_info
 from app.platform.config.api import CORS_OPEN_HINT
 from app.platform.storage_probe import DirectoryProbe
@@ -416,3 +430,149 @@ async def test_ensure_avatar_directory_failure_is_not_a_startup_error(
     with capture_logs() as logs:
         await startup.ensure_avatar_directory()
     assert not [entry for entry in logs if entry["log_level"] == "warning"]
+
+
+def _settings_catalogue(*, pinned: bool = False) -> PydanticSettingsCatalogue:
+    descriptors = [
+        SettingDescriptor(
+            key=f"backup.{key}",
+            group="backup",
+            title=key,
+            description=None,
+            scope=SettingScope.INSTANCE,
+            restart_required=False,
+            default=default,
+            env_name=f"MENAGERIST_BACKUP_{key.upper()}",
+        )
+        for key, default in (("keep_last", 7), ("schedule", "0 3 * * *"))
+    ]
+    adapters: dict[str, TypeAdapter[object]] = {
+        "backup.keep_last": TypeAdapter(Annotated[int, Field(ge=1)]),
+        "backup.schedule": TypeAdapter(str),
+    }
+    pins = (
+        {"backup.schedule": Pin(env_name="MENAGERIST_BACKUP_SCHEDULE", value="")}
+        if pinned
+        else {}
+    )
+    return PydanticSettingsCatalogue(descriptors, adapters, pins)
+
+
+async def _wire_saved(
+    monkeypatch: pytest.MonkeyPatch,
+    saved: dict[str, object],
+    *,
+    pinned: bool = False,
+) -> None:
+    repo = InMemorySettingValueRepository()
+    for key, value in saved.items():
+        await repo.save(
+            StoredSetting.create(
+                scope=SettingScope.INSTANCE,
+                owner_id=None,
+                key=key,
+                value=value,  # type: ignore[arg-type]
+                updated_by=None,
+            )
+        )
+    monkeypatch.setattr(startup, "get_session_factory", lambda: _Session)
+    monkeypatch.setattr(
+        startup, "build_settings_repos", lambda _session: SettingsRepos(values=repo)
+    )
+    monkeypatch.setattr(
+        startup, "get_settings_catalogue", lambda: _settings_catalogue(pinned=pinned)
+    )
+
+
+def test_the_start_up_settings_lines_say_they_are_the_deployment_s() -> None:
+    """Each group's line says it is the deployment's, which saved settings override."""
+    with capture_logs() as logs:
+        startup.log_instance_settings()
+    groups = [entry for entry in logs if entry["event"] == "settings"]
+    assert groups
+    assert all(entry["layer"] == "deployment" for entry in groups)
+    assert all(entry["overridden_by"] == "saved settings" for entry in groups)
+
+
+async def test_logs_each_saved_setting_in_force(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each saved value in force gets one line, with where it came from."""
+    await _wire_saved(
+        monkeypatch, {"backup.keep_last": 12, "backup.schedule": "0 3 * * *"}
+    )
+    with capture_logs() as logs:
+        await startup.log_saved_settings()
+    assert logs == [
+        {
+            "event": "saved setting",
+            "log_level": "info",
+            "key": "backup.keep_last",
+            "value": 12,
+            "source": "instance",
+        }
+    ]
+
+
+async def test_says_so_when_nothing_saved_overrides_the_deployment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With nothing saved, one line says the deployment's values stand."""
+    await _wire_saved(monkeypatch, {})
+    with capture_logs() as logs:
+        await startup.log_saved_settings()
+    assert [(e["event"], e["log_level"]) for e in logs] == [
+        ("no saved settings override the deployment's", "info")
+    ]
+
+
+async def test_warns_of_a_saved_setting_the_deployment_pins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A saved value the deployment overrules is a warning, naming the variable."""
+    await _wire_saved(monkeypatch, {"backup.schedule": "0 4 * * *"}, pinned=True)
+    with capture_logs() as logs:
+        await startup.log_saved_settings()
+    assert logs == [
+        {
+            "event": "saved setting not applied: the deployment sets it",
+            "log_level": "warning",
+            "key": "backup.schedule",
+            "value": "0 4 * * *",
+            "env_name": "MENAGERIST_BACKUP_SCHEDULE",
+        }
+    ]
+
+
+async def test_warns_of_a_saved_setting_that_is_no_longer_valid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A saved value that no longer validates is a warning."""
+    await _wire_saved(monkeypatch, {"backup.keep_last": 0})
+    with capture_logs() as logs:
+        await startup.log_saved_settings()
+    assert [(e["event"], e["log_level"], e["key"], e["applies"]) for e in logs] == [
+        (
+            "saved setting not applied: no longer valid",
+            "warning",
+            "backup.keep_last",
+            "default",
+        )
+    ]
+
+
+async def test_an_unreachable_database_leaves_the_saved_settings_unread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A database not reachable yet is said once and does not stop start-up."""
+
+    def broken() -> object:
+        raise ConnectionError("no database")
+
+    monkeypatch.setattr(startup, "get_session_factory", broken)
+    with capture_logs() as logs:
+        await startup.log_saved_settings()
+    shown = [e for e in logs if e["log_level"] != "debug"]
+    assert [(e["event"], e["log_level"]) for e in shown] == [
+        ("saved settings not read: the database could not be reached", "info")
+    ]
