@@ -46,6 +46,7 @@
 	data-slot="type-icon"
 	data-icon={icon ?? ''}
 	data-colour={colour ?? ''}
+	data-boxed={boxed ? '' : undefined}
 	class={cn(
 		'inline-flex shrink-0 items-center justify-center',
 		classes.text,
