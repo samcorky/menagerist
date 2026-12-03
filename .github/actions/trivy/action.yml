@@ -1,0 +1,50 @@
+name: Trivy
+description: >-
+  Run Trivy (https://trivy.dev) from its official image, pinned by digest here and
+  nowhere else, with its vulnerability database and checks cached for a day so a run
+  does not depend on the registry. Not the Trivy GitHub Actions: in March 2026 their
+  tags were hijacked (GHSA-69fq-xp46-6x23), and even a pinned trivy-action pulled
+  setup-trivy by a movable tag. Renovate updates the pin, after a fortnight.
+
+inputs:
+  args:
+    description: >-
+      Trivy's arguments, split on spaces (no quoting), run in the checkout. The Docker
+      socket is mounted read-only, so `image` can read an image the job has built.
+    required: true
+  cache:
+    description: >-
+      Restore and save the database cache. A second scan in the same job passes
+      "false" with --skip-db-update, so the cache is saved once.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Name the day's cache
+      id: day
+      if: inputs.cache == 'true'
+      shell: bash
+      run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the Trivy database
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/trivy-cache
+        key: trivy-db-${{ runner.os }}-${{ steps.day.outputs.day }}
+        restore-keys: trivy-db-${{ runner.os }}-
+
+    - name: Run Trivy
+      shell: bash
+      env:
+        TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+        ARGS: ${{ inputs.args }}
+      run: |
+        read -ra args <<< "$ARGS"
+        mkdir -p "$RUNNER_TEMP/trivy-cache"
+        docker run --rm \
+          --volume /var/run/docker.sock:/var/run/docker.sock:ro \
+          --volume "$GITHUB_WORKSPACE:/src" --workdir /src \
+          --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+          "$TRIVY_IMAGE" "${args[@]}"

@@ -53,6 +53,8 @@ META_FILES = frozenset(
         ".github/workflows/preview-image.yml",
         ".github/workflows/publish.yml",
         ".github/workflows/release.yml",
+        # Its own workflow: no job in ci.yml runs it.
+        ".github/workflows/trivy.yml",
         ".gitignore",
         ".gitleaksignore",
         ".pre-commit-config.yaml",
@@ -80,7 +82,14 @@ FRONTEND_FILES = frozenset({".node-version", "openapi.json"})
 # The image build and its smoke test. Only the image job reads them, so they are matched
 # before BACKEND_PREFIXES, which would otherwise claim scripts/smoke_test.py.
 IMAGE_FILES = frozenset(
-    {"Dockerfile", "docker-bake.hcl", ".dockerignore", "scripts/smoke_test.py"}
+    {
+        "Dockerfile",
+        "docker-bake.hcl",
+        ".dockerignore",
+        "scripts/smoke_test.py",
+        # The image scan's exceptions; trivy.yml reads them too, but runs on its own.
+        ".trivyignore.yaml",
+    }
 )
 # The change detection and its own test. The script runs in the `changes` job and the
 # test in the backend suite, and nothing in the frontend, e2e or image reads either, so

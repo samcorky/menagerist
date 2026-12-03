@@ -1,0 +1,61 @@
+name: Trivy
+
+# The published edge image, scanned with Trivy (.github/actions/trivy) on a schedule.
+# Pull requests and main are scanned in ci.yml: the image build.yml builds, and the lock
+# files and the Dockerfile. Results appear under Security > Code scanning.
+on:
+  schedule:
+    # Weekly, like CodeQL: a new CVE can be disclosed against an image that has not
+    # changed, and the database is updated daily.
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  published-image:
+    name: "Trivy: published edge image"
+    # The image main last published, base image packages included. Its findings become
+    # code scanning alerts, and close once a later image no longer has them; it never
+    # fails, since nothing in a pull request can change what is already published.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan the edge image
+        uses: ./.github/actions/trivy
+        with:
+          args: >-
+            image --scanners vuln,secret --ignorefile .trivyignore.yaml
+            --format sarif --output trivy-edge-image.sarif
+            ghcr.io/samcorky/menagerist:edge
+
+      - name: Upload it to code scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-edge-image.sarif
+          category: trivy-edge-image
+
+      - name: Summarise it
+        uses: ./.github/actions/trivy
+        with:
+          cache: "false"
+          args: >-
+            image --skip-db-update --scanners vuln --severity HIGH,CRITICAL
+            --format table --output trivy-edge-image.txt
+            ghcr.io/samcorky/menagerist:edge
+
+      - name: Write the job summary
+        run: |
+          {
+            echo "### HIGH and CRITICAL findings in the edge image"
+            echo '```'
+            cat trivy-edge-image.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

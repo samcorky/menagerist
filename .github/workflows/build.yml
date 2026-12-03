@@ -109,6 +109,49 @@ jobs:
           path: ${{ runner.temp }}/smoke-test.md
           retention-days: 1
 
+      # Every vulnerability and leaked secret Trivy finds in the image, the base image's
+      # own packages included, for code scanning. This workflow stays read-only, so
+      # ci.yml uploads the report.
+      - name: Scan the image
+        uses: ./.github/actions/trivy
+        with:
+          args: >-
+            image --scanners vuln,secret --ignorefile .trivyignore.yaml
+            --format sarif --output trivy-image.sarif menagerist:local
+
+      # The HIGH and CRITICAL findings as JSON, for the pull request comment ci.yml posts
+      # (scripts/trivy_comment.py).
+      - name: Summarise the image scan
+        uses: ./.github/actions/trivy
+        with:
+          cache: "false"
+          args: >-
+            image --skip-db-update --scanners vuln,secret --severity HIGH,CRITICAL
+            --ignorefile .trivyignore.yaml --format json --output trivy-image.json
+            menagerist:local
+
+      - name: Upload the image scan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image
+          path: |
+            trivy-image.sarif
+            trivy-image.json
+          retention-days: 1
+
+      # Fails on a HIGH or CRITICAL finding with a fix in a package our lock files choose
+      # (Python and npm), and on a secret baked into the image. One in the base image's
+      # own packages is only reported above: its fix is a newer base image digest, which
+      # Renovate proposes.
+      - name: Check the image's own packages
+        uses: ./.github/actions/trivy
+        with:
+          cache: "false"
+          args: >-
+            image --skip-db-update --scanners vuln,secret --pkg-types library
+            --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1
+            --ignorefile .trivyignore.yaml menagerist:local
+
       - name: Measure the image size
         run: python3 scripts/measure_image_size.py menagerist:local | tee "${RUNNER_TEMP}/image-size.json"
 

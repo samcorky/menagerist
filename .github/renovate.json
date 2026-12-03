@@ -97,6 +97,17 @@
         "PostgresContainer\\(\"(?<depName>postgres):(?<currentValue>[^\"]+)\"\\)"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The Trivy image the scans run, pinned by digest in the composite action (not a uses: line, so the Docker managers do not see it)",
+      "managerFilePatterns": [
+        "/^\\.github/actions/trivy/action\\.yml$/"
+      ],
+      "matchStrings": [
+        "TRIVY_IMAGE: (?<depName>ghcr\\.io/aquasecurity/trivy):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "pre-commit": {
@@ -606,6 +617,14 @@
         "major"
       ],
       "minimumReleaseAge": "90 days"
+    },
+    {
+      "description": "Give a new Trivy release a fortnight before the scans use it: in March 2026 its actions and one release were hijacked (GHSA-69fq-xp46-6x23), and a bad release is pulled within days. Never automerged",
+      "matchPackageNames": [
+        "ghcr.io/aquasecurity/trivy"
+      ],
+      "minimumReleaseAge": "14 days",
+      "automerge": false
     }
   ]
 }
