@@ -15,6 +15,7 @@
 		candidate,
 		source,
 		withPictures = false,
+		href,
 		action
 	}: {
 		candidate: CandidateResponse;
@@ -22,6 +23,8 @@
 		source: string;
 		/** Keep room for a picture, so cards without one still line up with those that have one. */
 		withPictures?: boolean;
+		/** The record's own page in Menagerist, which its title links to, when it has one. */
+		href?: string;
 		/**
 		 * The control at the end of the row. It gets the id of the detail lines, to describe it by,
 		 * so a screen reader hears the title and the lines with the button.
@@ -54,7 +57,19 @@
 	{/if}
 	<span class="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
 		<span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-			<span class="text-sm font-medium break-words">{candidate.title}</span>
+			{#if href}
+				<!-- Above the stretched action, like the source's link, so it stays a link of its own -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
+				<a
+					{href}
+					class="relative z-10 text-sm font-medium break-words underline-offset-4 hover:underline"
+				>
+					{candidate.title}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{:else}
+				<span class="text-sm font-medium break-words">{candidate.title}</span>
+			{/if}
 			{#if candidate.url}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- the source's own site, not an app route -->
 				<a

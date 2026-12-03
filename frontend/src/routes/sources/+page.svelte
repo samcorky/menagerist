@@ -195,6 +195,10 @@
 		go(draft.trim(), chosen?.key ?? null);
 	}
 
+	// A result's title opens the record's own page: what its source links to it, and which are yours.
+	const recordHref = (provider: string, kind: string, id: string) =>
+		resolve('/sources/[provider]/[kind]/[id]', { provider, kind, id });
+
 	function open(itemId: string) {
 		void goto(resolve('/items/[id]', { id: itemId }));
 	}
@@ -329,7 +333,12 @@
 					<ul class="divide-y rounded-xl border bg-card">
 						{#each records as record (record.external_id)}
 							<li>
-								<SourceRecordCard candidate={record} source={chosen.source} withPictures>
+								<SourceRecordCard
+									candidate={record}
+									source={chosen.source}
+									href={recordHref(chosen.provider, chosen.kind, record.external_id)}
+									withPictures
+								>
 									{#snippet action({ describedby })}
 										<RecordAction
 											action={recordAction({ type_ids: typeIds }, record)}
@@ -368,7 +377,12 @@
 							<ul class="divide-y rounded-xl border bg-card">
 								{#each group.records as record (record.external_id)}
 									<li>
-										<SourceRecordCard candidate={record} source={group.provider_label} withPictures>
+										<SourceRecordCard
+											candidate={record}
+											source={group.provider_label}
+											href={recordHref(group.provider, group.kind, record.external_id)}
+											withPictures
+										>
 											{#snippet action({ describedby })}
 												<RecordAction
 													action={recordAction(group, record)}
