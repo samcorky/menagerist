@@ -24472,6 +24472,273 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
+    "/api/v1/enrichment/sources/{provider}/kinds/{kind}/records/{external_id}/lookup": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Look Up Source Record",
+        "description": "One record at a source, what the source links to it, and which are the person's.\n\nThe groups are what the source states as facts (a film's cast and the collection\nit is part of, a person's films, an author's books), never its recommendations.\nEach record lists the person's items matched to it, and each group the item types\nwhose saved sources take its kind. The pictures are the record's own, then the\nsame thing's at other turned-on sources the person's items are matched at. Nothing\nis created or linked. It is a `POST` because it asks outside services, which a\n`GET` must not do.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "look_up_source_record",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Key of the source.",
+              "title": "Provider"
+            },
+            "description": "Key of the source."
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Key of the kind of record.",
+              "title": "Kind"
+            },
+            "description": "Key of the kind of record."
+          },
+          {
+            "name": "external_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The source's own id for the record.",
+              "title": "External Id"
+            },
+            "description": "The source's own id for the record."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRecordResponse"
+                },
+                "example": {
+                  "groups": [
+                    {
+                      "key": "directors",
+                      "kind": "person",
+                      "kind_label": "People",
+                      "label": "Directed by",
+                      "records": [
+                        {
+                          "details": [],
+                          "external_id": "9340",
+                          "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+                          "item_ids": [],
+                          "title": "Lana Wachowski",
+                          "url": "https://www.themoviedb.org/person/9340"
+                        }
+                      ],
+                      "type_ids": []
+                    }
+                  ],
+                  "kind": "movie",
+                  "kind_label": "Films",
+                  "pictures": [
+                    {
+                      "external_id": "603",
+                      "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                      "kind": "movie",
+                      "provider": "tmdb",
+                      "provider_label": "TMDB",
+                      "url": "https://www.themoviedb.org/movie/603"
+                    }
+                  ],
+                  "provider": "tmdb",
+                  "provider_label": "TMDB",
+                  "record": {
+                    "details": [
+                      "1999",
+                      "Warner Bros."
+                    ],
+                    "external_id": "603",
+                    "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                    "item_ids": [],
+                    "title": "The Matrix",
+                    "url": "https://www.themoviedb.org/movie/603"
+                  },
+                  "summary": "Set in the 22nd century, The Matrix tells the story of a computer hacker.",
+                  "type_ids": [
+                    "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or is not yours.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NotFoundError",
+                  "status": 404,
+                  "detail": "No turned-on source offers 'movie' at 'tmdb'.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/lookup"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
     "/api/v1/enrichment/items/{node_id}/links/{provider}": {
       "put": {
         "tags": [
@@ -47558,6 +47825,77 @@
           }
         ]
       },
+      "RelatedGroupResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "What links them, as the source says (`cast`)."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What to call the group (`Cast`, `Part of`)."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of every record in the group."
+          },
+          "kind_label": {
+            "type": "string",
+            "title": "Kind Label",
+            "description": "What to call that kind of record."
+          },
+          "type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Type Ids",
+            "description": "The person's item types whose saved sources take this kind, which a record can be added to."
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/LookupRecordResponse"
+            },
+            "type": "array",
+            "title": "Records",
+            "description": "The records, best first, each with the items matched to it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "kind_label",
+          "type_ids",
+          "records"
+        ],
+        "title": "RelatedGroupResponse",
+        "description": "Records the source links to this one, in one group.",
+        "examples": [
+          {
+            "key": "directors",
+            "kind": "person",
+            "kind_label": "People",
+            "label": "Directed by",
+            "records": [
+              {
+                "details": [],
+                "external_id": "9340",
+                "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+                "item_ids": [],
+                "title": "Lana Wachowski",
+                "url": "https://www.themoviedb.org/person/9340"
+              }
+            ],
+            "type_ids": []
+          }
+        ]
+      },
       "ReleaseResponse": {
         "properties": {
           "channel": {
@@ -48973,6 +49311,199 @@
               "release_year": "year"
             },
             "provider": "tmdb"
+          }
+        ]
+      },
+      "SourcePictureResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source the picture is from."
+          },
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label",
+            "description": "What that source is called."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of the record it pictures."
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "That source's id for the record."
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "Where to load the picture."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The record's own page at that source."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_label",
+          "kind",
+          "external_id",
+          "image_url",
+          "url"
+        ],
+        "title": "SourcePictureResponse",
+        "description": "A picture of the record, or of the same thing at another source.",
+        "examples": [
+          {
+            "external_id": "603",
+            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+            "kind": "movie",
+            "provider": "tmdb",
+            "provider_label": "TMDB",
+            "url": "https://www.themoviedb.org/movie/603"
+          }
+        ]
+      },
+      "SourceRecordResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "provider_label": {
+            "type": "string",
+            "title": "Provider Label",
+            "description": "What the source is called."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record."
+          },
+          "kind_label": {
+            "type": "string",
+            "title": "Kind Label",
+            "description": "What to call that kind of record."
+          },
+          "record": {
+            "$ref": "#/components/schemas/LookupRecordResponse",
+            "description": "The record, with the items already matched to it."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary",
+            "description": "The source's longer description, when it has one."
+          },
+          "type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Type Ids",
+            "description": "The person's item types whose saved sources take this kind."
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedGroupResponse"
+            },
+            "type": "array",
+            "title": "Groups",
+            "description": "What the source states is linked to the record, by relation. Only facts the source states, never its recommendations."
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/SourcePictureResponse"
+            },
+            "type": "array",
+            "title": "Pictures",
+            "description": "The record's own picture first, then the same thing's at the other turned-on sources the person's items are matched at."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_label",
+          "kind",
+          "kind_label",
+          "record",
+          "summary",
+          "type_ids",
+          "groups",
+          "pictures"
+        ],
+        "title": "SourceRecordResponse",
+        "description": "One record's page: the record, what its source links to it, which are yours.",
+        "examples": [
+          {
+            "groups": [
+              {
+                "key": "directors",
+                "kind": "person",
+                "kind_label": "People",
+                "label": "Directed by",
+                "records": [
+                  {
+                    "details": [],
+                    "external_id": "9340",
+                    "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+                    "item_ids": [],
+                    "title": "Lana Wachowski",
+                    "url": "https://www.themoviedb.org/person/9340"
+                  }
+                ],
+                "type_ids": []
+              }
+            ],
+            "kind": "movie",
+            "kind_label": "Films",
+            "pictures": [
+              {
+                "external_id": "603",
+                "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                "kind": "movie",
+                "provider": "tmdb",
+                "provider_label": "TMDB",
+                "url": "https://www.themoviedb.org/movie/603"
+              }
+            ],
+            "provider": "tmdb",
+            "provider_label": "TMDB",
+            "record": {
+              "details": [
+                "1999",
+                "Warner Bros."
+              ],
+              "external_id": "603",
+              "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+              "item_ids": [],
+              "title": "The Matrix",
+              "url": "https://www.themoviedb.org/movie/603"
+            },
+            "summary": "Set in the 22nd century, The Matrix tells the story of a computer hacker.",
+            "type_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ]
           }
         ]
       },

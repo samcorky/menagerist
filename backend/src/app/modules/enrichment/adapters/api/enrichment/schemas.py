@@ -33,7 +33,13 @@ from app.shared_kernel.three_way import FieldStatus
 if TYPE_CHECKING:
     from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
-    from app.modules.enrichment.application.look_up_records import LookupGroup
+    from app.modules.enrichment.application.look_up_records import (
+        LookedUpRecord,
+        LookupGroup,
+    )
+    from app.modules.enrichment.application.look_up_source_record import (
+        SourceRecordView,
+    )
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
@@ -832,4 +838,149 @@ class SourceRecordsPageResponse(BaseModel):
             ],
             next_cursor=None if page.next is None else page.next.encode(),
             type_ids=list(page.type_ids),
+        )
+
+
+def _looked_up(record: LookedUpRecord, provider: str) -> LookupRecordResponse:
+    return LookupRecordResponse(
+        **CandidateResponse.from_domain(record.candidate, provider).model_dump(),
+        item_ids=list(record.item_ids),
+    )
+
+
+RELATED_GROUP_EXAMPLE: dict[str, Any] = {
+    "key": "directors",
+    "label": "Directed by",
+    "kind": "person",
+    "kind_label": "People",
+    "type_ids": [],
+    "records": [
+        {
+            "external_id": "9340",
+            "title": "Lana Wachowski",
+            "details": [],
+            "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+            "url": "https://www.themoviedb.org/person/9340",
+            "item_ids": [],
+        }
+    ],
+}
+SOURCE_PICTURE_EXAMPLE: dict[str, Any] = {
+    "provider": "tmdb",
+    "provider_label": "TMDB",
+    "kind": "movie",
+    "external_id": "603",
+    "image_url": CANDIDATE_EXAMPLE["image_url"],
+    "url": CANDIDATE_EXAMPLE["url"],
+}
+
+
+class RelatedGroupResponse(BaseModel):
+    """Records the source links to this one, in one group."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [RELATED_GROUP_EXAMPLE]})
+
+    key: str = Field(description="What links them, as the source says (`cast`).")
+    label: str = Field(description="What to call the group (`Cast`, `Part of`).")
+    kind: str = Field(description="Key of the kind of every record in the group.")
+    kind_label: str = Field(description="What to call that kind of record.")
+    type_ids: list[uuid.UUID] = Field(
+        description="The person's item types whose saved sources take this kind, "
+        + "which a record can be added to."
+    )
+    records: list[LookupRecordResponse] = Field(
+        description="The records, best first, each with the items matched to it."
+    )
+
+
+class SourcePictureResponse(BaseModel):
+    """A picture of the record, or of the same thing at another source."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [SOURCE_PICTURE_EXAMPLE]})
+
+    provider: str = Field(description="Key of the source the picture is from.")
+    provider_label: str = Field(description="What that source is called.")
+    kind: str = Field(description="Key of the kind of the record it pictures.")
+    external_id: str = Field(description="That source's id for the record.")
+    image_url: str = Field(description="Where to load the picture.")
+    url: str | None = Field(description="The record's own page at that source.")
+
+
+class SourceRecordResponse(BaseModel):
+    """One record's page: the record, what its source links to it, which are yours."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "tmdb",
+                    "provider_label": "TMDB",
+                    "kind": "movie",
+                    "kind_label": "Films",
+                    "record": {**CANDIDATE_EXAMPLE, "item_ids": []},
+                    "summary": "Set in the 22nd century, The Matrix tells the story "
+                    + "of a computer hacker.",
+                    "type_ids": LOOKUP_GROUP_EXAMPLE["type_ids"],
+                    "groups": [RELATED_GROUP_EXAMPLE],
+                    "pictures": [SOURCE_PICTURE_EXAMPLE],
+                }
+            ]
+        }
+    )
+
+    provider: str = Field(description="Key of the source.")
+    provider_label: str = Field(description="What the source is called.")
+    kind: str = Field(description="Key of the kind of record.")
+    kind_label: str = Field(description="What to call that kind of record.")
+    record: LookupRecordResponse = Field(
+        description="The record, with the items already matched to it."
+    )
+    summary: str | None = Field(
+        description="The source's longer description, when it has one."
+    )
+    type_ids: list[uuid.UUID] = Field(
+        description="The person's item types whose saved sources take this kind."
+    )
+    groups: list[RelatedGroupResponse] = Field(
+        description="What the source states is linked to the record, by relation. "
+        + "Only facts the source states, never its recommendations."
+    )
+    pictures: list[SourcePictureResponse] = Field(
+        description="The record's own picture first, then the same thing's at the "
+        + "other turned-on sources the person's items are matched at."
+    )
+
+    @classmethod
+    def from_view(cls, view: SourceRecordView) -> SourceRecordResponse:
+        """Build from a record's page."""
+        return cls(
+            provider=view.provider,
+            provider_label=view.provider_label,
+            kind=view.kind,
+            kind_label=view.kind_label,
+            record=_looked_up(view.record, view.provider),
+            summary=view.summary,
+            type_ids=list(view.type_ids),
+            groups=[
+                RelatedGroupResponse(
+                    key=group.key,
+                    label=group.label,
+                    kind=group.kind,
+                    kind_label=group.kind_label,
+                    type_ids=list(group.type_ids),
+                    records=[_looked_up(r, view.provider) for r in group.records],
+                )
+                for group in view.groups
+            ],
+            pictures=[
+                SourcePictureResponse(
+                    provider=picture.provider,
+                    provider_label=picture.provider_label,
+                    kind=picture.kind,
+                    external_id=picture.external_id,
+                    image_url=f"{IMAGE_PATH}/{picture.provider}/images/{picture.image}",
+                    url=picture.url,
+                )
+                for picture in view.pictures
+            ],
         )

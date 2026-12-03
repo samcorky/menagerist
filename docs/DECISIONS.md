@@ -2507,3 +2507,16 @@ Each server process kept saved settings for five seconds (`CachedSettingsReader`
 - **What lives longer takes the way to make a reader, not a reader.** The enrichment providers (built once per process) and the worker's schedule source ask `get_settings_reader` for a new reader for each question, so a source turned on or a rate or schedule changed through any process is seen by the next question.
 - **No invalidation.** With nothing kept, the settings use cases no longer take an `on_changed` hook and the settings API clears nothing after a save.
 - **Cost.** One read of the instance settings per request that reads a setting, and per worker tick. Both are small and indexed.
+
+## A source record has a page of its own (2026-12-03)
+
+Opening a result on the Sources page showed the record alone. A record's page (#1009) shows what its source states is linked to it, and which of those the person has, so both kinds of missing connection show: what they lack that relates to what they have, and what they have that is not joined up.
+
+- **One provider call, `record(kind, external_id)`,** returns the record, the source's longer summary and its linked groups (`RelatedRecords`: a key, a label in collector's words, the kind of its records and the records). Only links a source states as facts belong there, never its recommendations or "similar" lists.
+- **What each source gives.** TMDB, in the one request a fetch already makes: a film's directors, writers, cast and the collection it is part of; a series' creators and cast; a person's films and series, most voted for first, without appearances as themselves; a collection's films in order. Open Library: a book's authors and more by its first author (without the book itself, which takes a third request), and an author's books, those with most editions first. Each group shows at most 20.
+- **Cached and throttled like every lookup,** so a page someone opens often costs nothing extra.
+- **"Yours" is the same two reads as the lookup's,** per group, and now checks the kind: a source may number each kind on its own, so TMDB's film 603 is not person 603. That check also corrects the lookup and the Sources page.
+- **Each group names the person's item types whose saved sources take its kind,** so a missing record is added as one of them and filled through that type's mapping, as on the Sources page. A group no type takes shows its records without Add.
+- **Pictures come from every source the person's matching items are linked at:** the record's own first, then the same thing's at up to three other turned-on sources. One that cannot be had (a source down, busy or without it) is left out; it never fails the page.
+- **`POST /enrichment/sources/{provider}/kinds/{kind}/records/{external_id}/lookup`.** A `POST` action because it asks outside services. The rule is now in API_STYLE as well.
+- **Not yet:** Connect, which joins a record you have to this one with the right relationship, comes with #368. The Open Library series a book belongs to is not offered, since Open Library has no dependable series data.

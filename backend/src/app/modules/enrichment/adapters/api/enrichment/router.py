@@ -20,6 +20,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_list_item_sources_use_case,
     get_list_source_records_use_case,
     get_look_up_records_use_case,
+    get_look_up_source_record_use_case,
     get_review_item_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
@@ -49,6 +50,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ReviewResponse,
     SearchSourceRequest,
     SetTypeSourcesRequest,
+    SourceRecordResponse,
     SourceRecordsPageResponse,
     SourceSearchRequest,
     TypeSourceResponse,
@@ -76,6 +78,10 @@ from app.modules.enrichment.application.list_item_sources import (
 )
 from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
+from app.modules.enrichment.application.look_up_source_record import (
+    LookUpSourceRecord,
+    LookUpSourceRecordQuery,
+)
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
@@ -372,6 +378,44 @@ async def search_source_records(
     """
     page = await use_case.handle(payload.to_query(provider, kind), actor)
     return SourceRecordsPageResponse.from_page(page, provider)
+
+
+@router.post(
+    "/sources/{provider}/kinds/{kind}/records/{external_id}/lookup",
+    response_model=SourceRecordResponse,
+    operation_id="look_up_source_record",
+    responses={
+        **error_response(
+            NotFoundError, detail="No turned-on source offers 'movie' at 'tmdb'."
+        ),
+    },
+)
+async def look_up_source_record(
+    provider: Annotated[str, Path(description="Key of the source.")],
+    kind: Annotated[str, Path(description="Key of the kind of record.")],
+    external_id: Annotated[
+        str, Path(max_length=64, description="The source's own id for the record.")
+    ],
+    use_case: Annotated[
+        LookUpSourceRecord, Depends(get_look_up_source_record_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> SourceRecordResponse:
+    """One record at a source, what the source links to it, and which are the person's.
+
+    The groups are what the source states as facts (a film's cast and the collection
+    it is part of, a person's films, an author's books), never its recommendations.
+    Each record lists the person's items matched to it, and each group the item types
+    whose saved sources take its kind. The pictures are the record's own, then the
+    same thing's at other turned-on sources the person's items are matched at. Nothing
+    is created or linked. It is a `POST` because it asks outside services, which a
+    `GET` must not do.
+    """
+    view = await use_case.handle(
+        LookUpSourceRecordQuery(provider=provider, kind=kind, external_id=external_id),
+        actor,
+    )
+    return SourceRecordResponse.from_view(view)
 
 
 @router.put(

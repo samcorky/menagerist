@@ -40,6 +40,7 @@ from app.modules.enrichment.application.list_enrichment_providers import (
 from app.modules.enrichment.application.list_item_sources import ListItemSources
 from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
+from app.modules.enrichment.application.look_up_source_record import LookUpSourceRecord
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
@@ -189,6 +190,15 @@ def get_list_source_records_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> ListSourceRecords:
     return ListSourceRecords(repos, guard, registry, settings)
+
+
+def get_look_up_source_record_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+) -> LookUpSourceRecord:
+    return LookUpSourceRecord(repos, guard, registry, settings)
 
 
 def get_link_item_use_case(
