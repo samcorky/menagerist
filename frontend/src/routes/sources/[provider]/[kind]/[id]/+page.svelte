@@ -54,6 +54,11 @@
 	let notFound = $state(false);
 	let types = $state<NodeTypeResponse[]>([]);
 	let adding = $state(false);
+	// A source can name a picture it does not have (an author with no photo): it is left out.
+	let broken = $state<string[]>([]);
+	const pictures = $derived(
+		(view?.pictures ?? []).filter((picture) => !broken.includes(picture.image_url))
+	);
 	let seq = 0;
 	const skeleton = delayedLoading();
 	$effect(() => skeleton.set(loading));
@@ -156,18 +161,19 @@
 		<LoadFailed what="this record" onretry={() => void load({ provider, kind, id })} />
 	{:else}
 		<header class="flex flex-col gap-4">
-			{#if view.pictures.length > 0}
+			{#if pictures.length > 0}
 				<!-- Every source's picture of it side by side; a phone scrolls them sideways -->
 				<ul
 					class="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
 					aria-label="Pictures from your sources"
 				>
-					{#each view.pictures as picture (`${picture.provider}:${picture.external_id}`)}
+					{#each pictures as picture (`${picture.provider}:${picture.external_id}`)}
 						<li class="shrink-0 snap-start">
 							<figure class="flex flex-col gap-1">
 								<img
 									src={picture.image_url}
 									alt="{view.record.title} at {picture.provider_label}"
+									onerror={() => (broken = [...broken, picture.image_url])}
 									class="h-56 w-auto max-w-[70vw] rounded-lg bg-muted object-cover sm:h-64"
 								/>
 								<figcaption class="text-xs text-muted-foreground">

@@ -184,3 +184,31 @@ test('a result on the Sources page opens its record page from its title', async 
 	await expect(page).toHaveURL(/\/sources\/tmdb\/movie\/438631$/);
 	await expect(page.getByRole('heading', { name: 'Dune', level: 1 })).toBeVisible();
 });
+
+test('a picture a source cannot give is left out', async ({ page }) => {
+	await mock(page);
+	const record = dune([], []);
+	record.pictures.push({
+		provider: 'open_library',
+		provider_label: 'Open Library',
+		kind: 'author',
+		external_id: 'OL1A',
+		image_url: '/api/v1/enrichment/providers/open_library/images/OL1A',
+		url: 'https://openlibrary.org/authors/OL1A'
+	});
+	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/438631/lookup', (route) =>
+		route.fulfill({ json: record })
+	);
+	await page.route('**/api/v1/enrichment/providers/open_library/images/*', (route) =>
+		route.fulfill({
+			status: 404,
+			contentType: 'application/problem+json',
+			body: JSON.stringify({ title: 'Not Found', status: 404 })
+		})
+	);
+	await page.goto('/sources/tmdb/movie/438631');
+
+	const pictures = page.getByRole('list', { name: 'Pictures from your sources' });
+	await expect(pictures.getByRole('img')).toHaveCount(1);
+	await expect(pictures.getByRole('img', { name: 'Dune at TMDB' })).toBeVisible();
+});
