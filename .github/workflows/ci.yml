@@ -654,6 +654,8 @@ jobs:
         with:
           sparse-checkout: |
             .github/actions/pr-comment
+            .github/actions/trivy
+            .trivyignore.yaml
             scripts/trivy_comment.py
           sparse-checkout-cone-mode: false
 
@@ -684,6 +686,28 @@ jobs:
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-image/trivy-image.sarif
+          category: trivy-image
+
+      # A pull request that does not build the image ships main's. Scan the published
+      # edge image (main's latest) under the same category, so code scanning compares
+      # it with main and finds nothing new, instead of warning that the image's
+      # configuration is missing from the pull request.
+      - name: Scan the published image instead
+        id: edge
+        if: >-
+          ${{ steps.image.outcome != 'success' && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: ./.github/actions/trivy
+        with:
+          args: >-
+            image --scanners vuln,secret --ignorefile .trivyignore.yaml
+            --format sarif --output trivy-edge-image.sarif ghcr.io/samcorky/menagerist:edge
+
+      - name: Upload it to code scanning
+        if: ${{ steps.edge.outcome == 'success' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-edge-image.sarif
           category: trivy-image
 
       - name: Build the comment
