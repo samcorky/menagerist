@@ -518,8 +518,12 @@ for (const size of SIZES) {
 			});
 			expect(await fits(page, s)).toBe(true);
 			expect(s.height).toBeGreaterThanOrEqual(GUIDELINE_TARGET);
-			await select.tap();
+			// No tap: on a phone a native select opens the platform's picker, which headless
+			// Chromium leaves open and cannot close, so the test could never end. The size and
+			// fit above are what this checks; choosing is the select's own job.
+			const second = await select.locator('option').nth(1).getAttribute('value');
 			await select.selectOption({ index: 1 });
+			await expect(select).toHaveValue(second ?? '');
 		});
 
 		test('form, settings and admin pages do not scroll horizontally', async ({ page }) => {
