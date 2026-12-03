@@ -217,7 +217,7 @@ RUN --mount=type=cache,target=/app/node_modules/.vite \
     npm run build
 
 
-FROM gcr.io/distroless/base-debian13:nonroot@sha256:a08d9054afbaf1af9b90fd02cdc7b32236319b5376d374505a41548d42b0c5db AS runtime
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:7088bf1cdc94a65af4e0d5ad94518ed489a372dec1ece38ff4411c6c15fb5864 AS runtime
 
 ARG VERSION=""
 ARG DESCRIPTION=""
