@@ -43,9 +43,11 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.provider import (
+    Candidate,
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    RelatedRecords,
 )
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -908,4 +910,77 @@ def test_paging_a_source_refuses_blank_text_and_a_bad_cursor(
     assert _source_search(client, {"text": "  "}).status_code == 400
     assert _source_search(client, {"text": "m", "cursor": "nope"}).status_code == 400
     assert _source_search(client, {"text": "m", "limit": 21}).status_code == 422
+    assert films.calls == 0
+
+
+def test_a_record_s_page_carries_its_groups_and_pictures(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The record, its summary, its linked groups and its picture, by POST."""
+    films.summaries["m1"] = "A hacker learns the truth."
+    films.images["m1"] = ProviderImage(content_type="image/png", data=b"")
+    films.related["m1"] = (
+        RelatedRecords(
+            key="sequels",
+            label="Sequels",
+            kind="movie",
+            records=(Candidate(external_id="m2", title="The Matrix Reloaded"),),
+        ),
+    )
+    client = _sources_client(["films"], films, books)
+
+    response = client.post(
+        "/api/v1/enrichment/sources/films/kinds/movie/records/m1/lookup"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["record"]["title"] == "The Matrix"
+    assert body["record"]["item_ids"] == []
+    assert body["summary"] == "A hacker learns the truth."
+    assert body["kind_label"] == "Movies"
+    [group] = body["groups"]
+    assert (group["key"], group["label"], group["kind"]) == (
+        "sequels",
+        "Sequels",
+        "movie",
+    )
+    assert group["records"][0]["external_id"] == "m2"
+    assert body["pictures"] == [
+        {
+            "provider": "films",
+            "provider_label": "Film database",
+            "kind": "movie",
+            "external_id": "m1",
+            "image_url": "/api/v1/enrichment/providers/films/images/m1",
+            "url": None,
+        }
+    ]
+
+
+def test_a_record_s_page_at_a_source_that_is_off_is_not_found(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A turned-off source has no pages, and is not asked."""
+    client = _sources_client([], films, books)
+
+    response = client.post(
+        "/api/v1/enrichment/sources/films/kinds/movie/records/m1/lookup"
+    )
+
+    assert response.status_code == 404
+    assert films.calls == 0
+
+
+def test_a_record_s_page_is_not_a_get(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """It asks an outside service, so another site cannot set it off with a link."""
+    client = _sources_client(["films"], films, books)
+
+    response = client.get(
+        "/api/v1/enrichment/sources/films/kinds/movie/records/m1/lookup"
+    )
+
+    assert response.status_code == 405
     assert films.calls == 0

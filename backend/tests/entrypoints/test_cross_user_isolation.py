@@ -295,6 +295,14 @@ ALLOWED: dict[Route, str] = {
         "reads only the caller's own links, through the content scope, and asks an "
         + "outside source for public records; two-person use case tests"
     ),
+    (
+        "POST",
+        "/api/v1/enrichment/sources/{provider}/kinds/{kind}/records/{external_id}/lookup",
+    ): (
+        "reads only the caller's own type sources and links, through the content "
+        + "scope, and asks outside sources for public records; two-person use case "
+        + "tests"
+    ),
     ("GET", "/api/v1/system/about"): (
         "the same for everyone who is signed in: version and where the source "
         + "lives, no content (router tests)"
