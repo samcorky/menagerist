@@ -57,6 +57,8 @@
 	import { loadItemTypes } from '$lib/palette-sources';
 	import { formatCount } from '$lib/query/items-page';
 	import CollectionSplit from '$lib/components/collection-split.svelte';
+	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
+	import { typeLook } from '$lib/item-type-look';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { effectiveSchema } from '$lib/node-types';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -597,7 +599,10 @@
 									href={resolve('/items/[id]', { id: item.id })}
 									class="flex min-h-10 items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
 								>
-									<span class="truncate">{item.name}</span>
+									<span class="flex min-w-0 flex-1 items-center gap-2">
+										<span class="truncate">{item.name}</span>
+										<ItemTypeBadge look={typeLook(item.type, types)} compact class="max-w-2/5" />
+									</span>
 									<span class="shrink-0 text-xs text-muted-foreground">
 										{formatRelativeTime(item.updated_at)}
 									</span>
