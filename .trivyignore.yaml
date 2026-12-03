@@ -1,0 +1,14 @@
+# Findings the Trivy scans may skip (.github/actions/trivy). Each entry names the
+# finding, says why it cannot be fixed or reached, and expires, so it is looked at again:
+#
+#   vulnerabilities:
+#     - id: CVE-2026-0000
+#       paths: ["app/.venv/lib/python3.14/site-packages/example"]
+#       statement: Only reachable through X, which Menagerist never calls.
+#       expired_at: 2027-03-01
+#
+# A finding in the base image's own packages needs no entry: it is reported, not failed,
+# and the fix is a newer base image, which Renovate proposes.
+vulnerabilities: []
+misconfigurations: []
+secrets: []

@@ -2529,3 +2529,15 @@ A book matched to one Open Library edition showed as missing wherever a source l
 - **Open Library's work is kept with the shared identifiers,** as `olwork:OL45804W`, on search results, fetched books and matches. Its search and the work lookup already return it, so it costs no request. It lives in the identifiers a match already keeps (with undo and the cache), but `record_identifiers.works` and `same_thing` keep it apart: "is this yours?" reads only `same_thing`.
 - **Each looked-up record also lists `edition_item_ids`:** the person's items holding another edition of its work, one read more and only when a record names a work. The search popup, the Sources page and a record's page all read it through `looked_up`.
 - **A match learns its work the next time it is fetched or reviewed.** The cache version was bumped so cached results gain theirs at once.
+
+## Trivy scans the image, the lock files and the Dockerfile (2026-12-03)
+
+CodeQL reads our code and Renovate keeps dependencies current, but nothing looked inside the built image, where the base image's operating system packages live (#956).
+
+- **Trivy runs from its official image, pinned by digest in one place** (`.github/actions/trivy`), never through the Trivy GitHub Actions. In March 2026 their tags were hijacked (GHSA-69fq-xp46-6x23), and workflows that pinned `trivy-action` by commit were still hit through the `setup-trivy` tag it pulled inside. A Renovate rule updates the pin after a fortnight and never automerges it. The vulnerability database and checks are cached for a day.
+- **What fails, and what is only reported.** A HIGH or CRITICAL finding with a fix fails when it is in a package our lock files choose: Python and npm packages in the built image (`build.yml`) or in `uv.lock` and the `package-lock.json` files, and a Dockerfile misconfiguration as serious (`trivy.yml`). A finding in the base image's own packages is reported, not failed: its fix is a newer base image digest, which Renovate already proposes after three days, and failing would block every unrelated pull request until then.
+- **Everything is reported to code scanning,** every severity, so findings sit beside CodeQL's under Security, and close once a later scan no longer has them. `build.yml` stays read-only, so `ci.yml` uploads the image's report from a job that may only write security events. Fork pull requests are scanned but not uploaded.
+- **The published `edge` image is scanned weekly,** because a CVE can be disclosed against an image that has not changed. It raises alerts and a job summary, and never fails.
+- **Secrets:** the image is scanned for them, since a file baked into it is something the pre-commit hook never sees. The repository is not: the pre-commit hook already stops a secret before it is committed.
+- **`.trivyignore.yaml`** lists findings to skip, each with a statement of why and an expiry date, so it is reviewed again. It starts empty.
+- **Not scanned:** the Compose files, which Trivy has no checks for.
