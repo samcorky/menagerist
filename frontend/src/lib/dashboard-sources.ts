@@ -10,8 +10,10 @@ import {
 	editedQuery,
 	everythingQuery,
 	favouriteQuery,
+	inCollectionQuery,
 	monthQuery,
 	newestQuery,
+	notInCollectionQuery,
 	photoQuery,
 	type TidyRow
 } from '$lib/dashboard';
@@ -72,7 +74,32 @@ export const loadCollections = (): Promise<Block<CollectionResponse[]>> =>
 		return all;
 	});
 
-export type Stats = {
+/**
+ * How many items are in a collection and how many in none. Each item counts once, however many
+ * collections it is in, and a smart collection's matches count as in it.
+ */
+export type CollectionSplit = { inCollections: Count; inNone: Count };
+
+const splitQueries = () => ({
+	inCollections: inCollectionQuery(),
+	inNone: notInCollectionQuery()
+});
+
+function readCount(counts: Record<string, Count>, name: string): Count {
+	if (!counts[name]) throw new Error(`no count for ${name}`);
+	return counts[name];
+}
+
+export const loadCollectionSplit = (): Promise<Block<CollectionSplit>> =>
+	guarded(async () => {
+		const counts = await countSearches(splitQueries());
+		return {
+			inCollections: readCount(counts, 'inCollections'),
+			inNone: readCount(counts, 'inNone')
+		};
+	});
+
+export type Stats = CollectionSplit & {
 	items: number;
 	favourites: number;
 	month: Count;
@@ -85,17 +112,17 @@ export const loadStats = (): Promise<Block<Stats>> =>
 			items: everythingQuery(),
 			favourites: favouriteQuery(),
 			month: monthQuery(),
-			photo: photoQuery()
+			photo: photoQuery(),
+			...splitQueries()
 		});
-		const need = (name: string): Count => {
-			if (!counts[name]) throw new Error(`no count for ${name}`);
-			return counts[name];
-		};
+		const need = (name: string): Count => readCount(counts, name);
 		return {
 			items: need('items').total,
 			favourites: need('favourites').total,
 			month: need('month'),
-			withPhoto: need('photo')
+			withPhoto: need('photo'),
+			inCollections: need('inCollections'),
+			inNone: need('inNone')
 		};
 	});
 

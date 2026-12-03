@@ -56,6 +56,7 @@
 	} from '$lib/api/client';
 	import { loadItemTypes } from '$lib/palette-sources';
 	import { formatCount } from '$lib/query/items-page';
+	import CollectionSplit from '$lib/components/collection-split.svelte';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { effectiveSchema } from '$lib/node-types';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -336,6 +337,9 @@
 						{/if}
 					{/if}
 				</p>
+				{#if stats.status === 'ok' && collections?.status === 'ok' && collections.data.length > 0}
+					<CollectionSplit split={stats.data} class="mt-0.5" />
+				{/if}
 			</div>
 			<div class="flex flex-wrap gap-2">
 				<Button onclick={() => goto(resolve('/items/new'))}>
