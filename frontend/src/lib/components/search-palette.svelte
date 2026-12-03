@@ -581,7 +581,10 @@
 				>
 					<div class="min-w-0 flex-1">
 						<div class="flex items-center gap-2">
-							<span class="truncate font-medium">{item.title}</span>
+							<!-- Two lines on a phone, where one cuts most names short -->
+							<span class="font-medium break-words max-sm:line-clamp-2 sm:truncate">
+								{item.title}
+							</span>
 							{#if exampleIds.has(item.ref)}
 								<Badge variant="outline" class="shrink-0 text-muted-foreground">Example</Badge>
 							{/if}
@@ -609,7 +612,9 @@
 					onSelect={() => openCollection(collection)}
 				>
 					<div class="min-w-0 flex-1">
-						<span class="block truncate font-medium">{collection.title}</span>
+						<span class="block font-medium break-words max-sm:line-clamp-2 sm:truncate">
+							{collection.title}
+						</span>
 						<p class="truncate text-xs text-muted-foreground">
 							{countLabel(collection.item_count ?? 0)}
 						</p>
