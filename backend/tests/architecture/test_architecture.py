@@ -86,7 +86,8 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
     The standard-library modules for encoding (`base64`, `binascii`, `json`) and
     ordering (`functools`) are pure computation like `hashlib` and `re`: the list
     cursor in `paging.py` uses them. `http` (status names) and `urllib` (splitting an
-    address) are the same: `outbound_reply.py` reads a reply with them.
+    address) are the same: `outbound_reply.py` reads a reply with them. `dateutil` is
+    pure computation too: `dates.py` reads a date written in words with its parser.
     """
     rule = (
         project_files(SRC_PATH)
@@ -111,6 +112,7 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
         .matching("json*")
         .matching("http")
         .matching("urllib*")
+        .matching("dateutil*")
     )
     assert_passes(rule)
 

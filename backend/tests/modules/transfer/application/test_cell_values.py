@@ -167,6 +167,21 @@ def test_a_partial_date_reads_excels_shapes(text: str, stored: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "kind", "stored"),
+    [
+        ("9 Sept 1964", "date", "1964-09-09"),
+        ("3rd of May, 1999", "date", "1999-05-03"),
+        ("Signed 3 December 1965 in London", "date", "1965-12-03"),
+        ("December 2026", "partialdate", "2026-12"),
+        ("9 Sept 1964", "partialdate", "1964-09-09"),
+    ],
+)
+def test_a_date_written_in_words_is_read(text: str, kind: str, stored: str) -> None:
+    """Month names, and a date inside a longer note, read as the shared reader does."""
+    assert _convert(text, kind=kind) == stored
+
+
+@pytest.mark.parametrize(
     ("text", "stored"),
     [("49", "2049"), ("00", "2000"), ("50", "1950"), ("99", "1999")],
 )
