@@ -28,13 +28,20 @@ const PICTURE = Buffer.from(
 
 const OWNED = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20';
 
-const person = (id: string, name: string, role: string, items: string[] = []) => ({
+const person = (
+	id: string,
+	name: string,
+	role: string,
+	items: string[] = [],
+	editions: string[] = []
+) => ({
 	external_id: id,
 	title: name,
 	details: [role],
 	image_url: `/api/v1/enrichment/providers/tmdb/images/p${id}.jpg`,
 	url: `https://www.themoviedb.org/person/${id}`,
-	item_ids: items
+	item_ids: items,
+	edition_item_ids: editions
 });
 
 function dune(personTypes: string[], filmTypes: string[]) {
@@ -49,7 +56,8 @@ function dune(personTypes: string[], filmTypes: string[]) {
 			details: ['2021'],
 			image_url: '/api/v1/enrichment/providers/tmdb/images/dune.jpg',
 			url: 'https://www.themoviedb.org/movie/438631',
-			item_ids: []
+			item_ids: [],
+			edition_item_ids: [] as string[]
 		},
 		summary: 'Paul Atreides travels to the most dangerous planet in the universe.',
 		type_ids: filmTypes,
@@ -211,4 +219,25 @@ test('a picture a source cannot give is left out', async ({ page }) => {
 	const pictures = page.getByRole('list', { name: 'Pictures from your sources' });
 	await expect(pictures.getByRole('img')).toHaveCount(1);
 	await expect(pictures.getByRole('img', { name: 'Dune at TMDB' })).toBeVisible();
+});
+
+test('a book you have in another edition says so, links to it, and counts as yours', async ({
+	page
+}) => {
+	await mock(page);
+	const record = dune([], []);
+	record.groups[1].records[1] = person('933238', 'Rebecca Ferguson', 'Lady Jessica', [], [OWNED]);
+	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/438631/lookup', (route) =>
+		route.fulfill({ json: record })
+	);
+	await page.goto('/sources/tmdb/movie/438631');
+
+	const cast = page.getByRole('region', { name: 'Cast' });
+	await expect(cast.getByRole('link', { name: 'You have another edition' })).toHaveAttribute(
+		'href',
+		`/items/${OWNED}`
+	);
+	await expect(cast.getByText('You have 1 of 2')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Missing 1' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Yours 2' })).toBeVisible();
 });

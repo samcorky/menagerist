@@ -6,7 +6,8 @@ import { render } from 'svelte/server';
 import type { CandidateResponse } from '$lib/api/client';
 
 vi.mock('@lucide/svelte', async () => ({
-	ExternalLink: (await import('./mocks/noop.svelte')).default
+	ExternalLink: (await import('./mocks/noop.svelte')).default,
+	ArrowRight: (await import('./mocks/noop.svelte')).default
 }));
 
 import SourceRecordCard from '$lib/components/source-record-card.svelte';
@@ -45,6 +46,14 @@ describe('SourceRecordCard', () => {
 			/<a [^>]*href="\/sources\/tmdb\/movie\/105"[^>]*>\s*Back to the Future\s*<\/a>/
 		);
 		expect(html()).not.toContain('href="/sources/');
+	});
+
+	it('says when you have another edition, linking to that item', () => {
+		const out = html({ editionHref: '/items/abc' });
+		expect(out).toMatch(
+			/<a [^>]*href="\/items\/abc"[^>]*>\s*You have another edition[\s\S]*?<\/a>/
+		);
+		expect(html()).not.toContain('another edition');
 	});
 
 	it('runs short details together on one line, so the card stays short', () => {

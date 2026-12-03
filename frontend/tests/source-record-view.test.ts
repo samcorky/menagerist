@@ -2,20 +2,21 @@ import { describe, expect, it } from 'vitest';
 import type { RelatedGroupResponse } from '$lib/api/client';
 import {
 	chosenFilter,
+	editionOf,
 	filterCounts,
 	haveLine,
 	recordQuery,
 	shownGroups
 } from '$lib/source-record-view';
 
-const record = (id: string, items: string[] = []) => ({
+const record = (id: string, items: string[] = [], editions: string[] = []) => ({
 	external_id: id,
 	title: id,
 	details: [],
 	image_url: null,
 	url: null,
 	item_ids: items,
-	edition_item_ids: []
+	edition_item_ids: editions
 });
 
 const group = (key: string, records: ReturnType<typeof record>[]): RelatedGroupResponse => ({
@@ -68,5 +69,19 @@ describe('source record view', () => {
 		expect(haveLine(group('none', [record('x'), record('y')]))).toBe('You have none of these');
 		expect(haveLine(group('one', [record('x')]))).toBe("You don't have it");
 		expect(haveLine(group('all', [record('x', ['i']), record('y', ['j'])]))).toBe('You have all 2');
+	});
+
+	it('counts a book you have in another edition as yours, never as missing', () => {
+		const books = [group('books', [record('a', ['i1']), record('b', [], ['i2']), record('c')])];
+		expect(filterCounts(books)).toEqual({ all: 3, missing: 1, yours: 2 });
+		expect(shownGroups(books, 'missing')[0].records.map((r) => r.external_id)).toEqual(['c']);
+		expect(shownGroups(books, 'yours')[0].records.map((r) => r.external_id)).toEqual(['a', 'b']);
+		expect(haveLine(books[0])).toBe('You have 2 of 3');
+	});
+
+	it('links another edition to the item that holds it', () => {
+		expect(editionOf(record('b', [], ['i2', 'i3']))).toBe('i2');
+		expect(editionOf(record('a', ['i1'], ['i2']))).toBeNull();
+		expect(editionOf(record('c'))).toBeNull();
 	});
 });

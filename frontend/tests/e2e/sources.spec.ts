@@ -37,7 +37,8 @@ const film = (n: number, items: string[] = []) => ({
 	details: [String(1978 + n), 'The crew of the Enterprise.'],
 	image_url: `/api/v1/enrichment/providers/tmdb/images/poster${n}.jpg`,
 	url: `https://www.themoviedb.org/movie/${n}`,
-	item_ids: items
+	item_ids: items,
+	edition_item_ids: [] as string[]
 });
 
 const OWNED = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20';
