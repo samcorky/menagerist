@@ -42,6 +42,7 @@ EVERYTHING = {"backend": True, "frontend": True, "e2e": True, "image": True}
             ".github/workflows/api-breaking-changes.yml",
             ".github/workflows/autofix.yml",
             ".github/workflows/codeql.yml",
+            ".github/workflows/trivy.yml",
             ".github/workflows/preview-image.yml",
             ".github/workflows/publish.yml",
             ".github/workflows/release.yml",
@@ -129,7 +130,15 @@ def test_shared_contracts_run_both_sides() -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["Dockerfile", "docker-bake.hcl", ".dockerignore", "scripts/smoke_test.py"]
+    "path",
+    [
+        "Dockerfile",
+        "docker-bake.hcl",
+        ".dockerignore",
+        "scripts/smoke_test.py",
+        # The image scan's exceptions: only build.yml's scan reads them here.
+        ".trivyignore.yaml",
+    ],
 )
 def test_an_image_only_change_runs_only_the_image(path: str) -> None:
     """The image build and its smoke test change nothing the other tests run against."""
@@ -177,6 +186,7 @@ def test_test_stack_compose_files_beside_the_scripts_count_as_compose(
         ".github/workflows/ci.yml",
         ".github/workflows/build.yml",
         ".github/actions/postgres-image/action.yml",
+        ".github/actions/trivy/action.yml",
     ],
 )
 def test_changing_the_pipeline_runs_everything(path: str) -> None:
