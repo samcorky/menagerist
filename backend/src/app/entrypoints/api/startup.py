@@ -5,10 +5,17 @@ from typing import TYPE_CHECKING
 import structlog
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.settings_reader import get_settings_catalogue
 from app.modules.identity.adapters.persistence.unit_of_work import build_identity_repos
 from app.modules.identity.application.has_administrator import (
     HasAdministrator,
     HasAdministratorQuery,
+)
+from app.modules.settings.adapters.persistence.unit_of_work import build_settings_repos
+from app.modules.settings.application.list_saved_settings import (
+    ListSavedSettings,
+    ListSavedSettingsQuery,
+    SavedSettingOutcome,
 )
 from app.platform.app_info import load_app_info
 from app.platform.config import INSTANCE_SETTINGS
@@ -116,13 +123,19 @@ def log_build_info() -> None:
 
 
 def log_instance_settings() -> None:
-    """Log each settings group once at INFO; never prevents start-up."""
+    """Log each settings group once at INFO; never prevents start-up.
+
+    These are the deployment's values (environment and defaults). Settings saved in
+    the app can override them; `log_saved_settings` logs those next.
+    """
     for getter in INSTANCE_SETTINGS:
         try:
             settings = getter()
             logger.info(
                 "settings",
                 group=type(settings).__name__,
+                layer="deployment",
+                overridden_by="saved settings",
                 values=settings.model_dump(mode="json"),
                 sources=settings.sources(),
             )
@@ -130,11 +143,55 @@ def log_instance_settings() -> None:
             logger.debug("settings logging skipped", exc_info=True)
 
 
+async def log_saved_settings() -> None:
+    """Log the saved instance settings that differ from the deployment's, once.
+
+    A database that cannot be reached yet is not a start-up error: say so and go on.
+    """
+    try:
+        async with get_session_factory()() as session:
+            saved = await ListSavedSettings(
+                build_settings_repos(session).values,
+                get_access_guard(),
+                get_settings_catalogue(),
+            ).handle(ListSavedSettingsQuery(), SYSTEM_ACTOR)
+    except Exception:
+        logger.info("saved settings not read: the database could not be reached")
+        logger.debug("saved settings read failed", exc_info=True)
+        return
+    if not saved:
+        logger.info("no saved settings override the deployment's")
+    for setting in saved:
+        match setting.outcome:
+            case SavedSettingOutcome.APPLIED:
+                logger.info(
+                    "saved setting",
+                    key=setting.key,
+                    value=setting.value,
+                    source="instance",
+                )
+            case SavedSettingOutcome.PINNED:
+                logger.warning(
+                    "saved setting not applied: the deployment sets it",
+                    key=setting.key,
+                    value=setting.value,
+                    env_name=setting.env_name,
+                )
+            case SavedSettingOutcome.INVALID:
+                logger.warning(
+                    "saved setting not applied: no longer valid",
+                    key=setting.key,
+                    value=setting.value,
+                    applies="default",
+                )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Run start-up checks once per worker, then serve."""
     log_build_info()
     log_instance_settings()
+    await log_saved_settings()
     await ensure_avatar_directory()
     await warn_if_storage_not_writable()
     await warn_if_cors_open()
