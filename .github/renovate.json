@@ -272,7 +272,7 @@
       "minimumReleaseAge": "90 days"
     },
     {
-      "description": "Give a new base image digest of the Dockerfile (Debian and distroless) three days, so a bad rebuild is pulled before it reaches the shipped image",
+      "description": "Give a new base image digest of the Dockerfile (Debian and distroless) three days, so a bad rebuild is pulled before it reaches the shipped image. A digest with no release date (distroless is built reproducibly and dated 1970, and gcr.io gives no upload date) is not held back: requiring one left every digest update pending for good, base image security fixes included. The weekend schedule still delays it a few days",
       "matchManagers": [
         "dockerfile"
       ],
@@ -280,7 +280,8 @@
         "digest",
         "pinDigest"
       ],
-      "minimumReleaseAge": "3 days"
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Wait three months before moving the Dockerfile to a new release of a base image (distroless base-debian14, a new Debian), so it has had its first fixes and the Python and Node builds we copy into it are known to run on it",
