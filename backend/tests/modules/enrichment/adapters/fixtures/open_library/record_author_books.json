@@ -1,0 +1,235 @@
+{
+  "numFound": 550,
+  "start": 0,
+  "numFoundExact": true,
+  "num_found": 550,
+  "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+  "q": "author_key:OL34184A",
+  "offset": null,
+  "docs": [
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1964,
+      "key": "/works/OL45790W",
+      "title": "Charlie and the Chocolate Factory",
+      "editions": {
+        "numFound": 245,
+        "docs": [
+          {
+            "key": "/books/OL28338839M",
+            "title": "Charlie and the Chocolate Factory",
+            "cover_i": 14809955,
+            "publisher": [
+              "Puffin"
+            ],
+            "publish_year": [
+              2000
+            ],
+            "isbn": [
+              "9780141326191",
+              "0141326190"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1988,
+      "key": "/works/OL45846W",
+      "title": "Matilda",
+      "editions": {
+        "numFound": 184,
+        "docs": [
+          {
+            "key": "/books/OL39486910M",
+            "title": "Matilda",
+            "cover_i": 12895022,
+            "publisher": [
+              "Jonathan Cape"
+            ],
+            "publish_year": [
+              2007
+            ],
+            "isbn": [
+              "9780224070966",
+              "0224070967"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1961,
+      "key": "/works/OL45809W",
+      "title": "James and the Giant Peach",
+      "editions": {
+        "numFound": 167,
+        "docs": [
+          {
+            "key": "/books/OL26118470M",
+            "title": "James and the Giant Peach",
+            "cover_i": 7759871,
+            "publisher": [
+              "Pearson Education Limited"
+            ],
+            "publish_year": [
+              2014
+            ],
+            "isbn": [
+              "9781447931379",
+              "1447931378"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1970,
+      "key": "/works/OL45804W",
+      "title": "Fantastic Mr Fox",
+      "editions": {
+        "numFound": 161,
+        "docs": [
+          {
+            "key": "/books/OL28339143M",
+            "title": "Fantastic Mr Fox",
+            "cover_i": 12895064,
+            "publisher": [
+              "Puffin Books"
+            ],
+            "publish_year": [
+              2009
+            ],
+            "isbn": [
+              "9780141327761",
+              "0141327766"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1980,
+      "key": "/works/OL45885W",
+      "title": "The BFG",
+      "editions": {
+        "numFound": 155,
+        "docs": [
+          {
+            "key": "/books/OL58678256M",
+            "title": "The BFG",
+            "cover_i": 15268734,
+            "publisher": [
+              "Scholastic Inc."
+            ],
+            "publish_year": [
+              1982
+            ],
+            "isbn": [
+              "9780439387866",
+              "0439387868"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1972,
+      "key": "/works/OL45793W",
+      "title": "Charlie and the Great Glass Elevator",
+      "editions": {
+        "numFound": 126,
+        "docs": [
+          {
+            "key": "/books/OL39486892M",
+            "title": "Charlie and the Great Glass Elevator",
+            "cover_i": 12894997,
+            "publisher": [
+              "Alfred A. Knopf"
+            ],
+            "publish_year": [
+              1972
+            ],
+            "isbn": [
+              "0394824725",
+              "9780394824727"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1983,
+      "key": "/works/OL45886W",
+      "title": "The Witches",
+      "editions": {
+        "numFound": 121,
+        "docs": [
+          {
+            "key": "/books/OL23270375M",
+            "title": "The Witches",
+            "cover_i": 15231648,
+            "publisher": [
+              "Puffin"
+            ],
+            "publish_year": [
+              1985
+            ],
+            "isbn": [
+              "0140340203",
+              "9780140340204"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "first_publish_year": 1967,
+      "key": "/works/OL45884W",
+      "title": "The Twits",
+      "editions": {
+        "numFound": 110,
+        "docs": [
+          {
+            "key": "/books/OL37757335M",
+            "title": "The Twits",
+            "cover_i": 12888190,
+            "publisher": [
+              "Puffin Books"
+            ],
+            "publish_year": [
+              2013
+            ],
+            "isbn": [
+              "9780141349916",
+              "0141349913"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

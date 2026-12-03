@@ -12,6 +12,7 @@ list.
 """
 
 import re
+from dataclasses import replace
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
@@ -35,6 +36,8 @@ from app.modules.enrichment.domain.provider import (
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    RelatedRecords,
+    SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
@@ -180,17 +183,7 @@ class TmdbProvider:
             ProviderUnavailableError: If TMDB cannot be reached or read.
         """
         _require_kind(kind)
-        if not _RECORD_ID.fullmatch(external_id):
-            msg = f"TMDB has no {kind} '{external_id}'."
-            raise NotFoundError(msg)
-        params: dict[str, str | int] = {"language": _LANGUAGE}
-        if _EXTRA[kind]:
-            params["append_to_response"] = _EXTRA[kind]
-        response = await self._get(f"/{kind}/{external_id}", params, missing_ok=True)
-        if response.status == HTTPStatus.NOT_FOUND:
-            msg = f"TMDB has no {kind} '{external_id}'."
-            raise NotFoundError(msg)
-        body = _body(response)
+        body = await self._record_body(kind, external_id)
         fields = _fields(kind, body)
         return EnrichedRecord(
             external_id=external_id,
@@ -203,6 +196,55 @@ class TmdbProvider:
                 ]
             ),
         )
+
+    async def record(self, kind: str, external_id: str) -> SourceRecord:
+        """Return the record `external_id` and the records TMDB links to it.
+
+        One request, like `fetch`: a film's or series' credits, a person's roles, a
+        collection's films and the collection a film is part of all come with it.
+
+        Raises:
+            NotFoundError: If the id is not a record number, or there is no such record.
+            ProviderUnavailableError: If TMDB cannot be reached or read.
+        """
+        _require_kind(kind)
+        body = await self._record_body(kind, external_id)
+        found = _candidate(kind, body)
+        if found is None:
+            raise _unreadable("record has no number or title")
+        shared = identifiers(
+            [
+                ("imdb", string_or_none(body.get("imdb_id"))),
+                ("imdb", _external_id(body, "imdb_id")),
+                ("wikidata", _external_id(body, "wikidata_id")),
+            ]
+        )
+        summary_key = "biography" if kind == "person" else "overview"
+        summary = string_or_none(body.get(summary_key))
+        # A result shows the overview cut short as a line; the page shows it whole.
+        shortened = _shorten(summary)
+        return SourceRecord(
+            record=replace(
+                found,
+                details=tuple(d for d in found.details if d != shortened),
+                identifiers=shared,
+            ),
+            summary=summary,
+            related=tuple(group for group in _related(kind, body) if group.records),
+        )
+
+    async def _record_body(self, kind: str, external_id: str) -> dict[str, object]:
+        if not _RECORD_ID.fullmatch(external_id):
+            msg = f"TMDB has no {kind} '{external_id}'."
+            raise NotFoundError(msg)
+        params: dict[str, str | int] = {"language": _LANGUAGE}
+        if _EXTRA[kind]:
+            params["append_to_response"] = _EXTRA[kind]
+        response = await self._get(f"/{kind}/{external_id}", params, missing_ok=True)
+        if response.status == HTTPStatus.NOT_FOUND:
+            msg = f"TMDB has no {kind} '{external_id}'."
+            raise NotFoundError(msg)
+        return _body(response)
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the poster or photo whose file name is `ref`.
@@ -568,3 +610,168 @@ def _best_known(credits_: object) -> list[str]:
     )
     titles = (string_or_none(c.get("title") or c.get("name")) for c in roles)
     return list(dict.fromkeys(t for t in titles if t))[:_KNOWN_FOR_LENGTH]
+
+
+def _related(kind: str, doc: dict[str, object]) -> list[RelatedRecords]:
+    """The groups of records TMDB states are linked to this one."""
+    if kind == "movie":
+        crew = _list(_object(doc.get("credits")).get("crew"))
+        return [
+            _people("directors", "Directed by", crew, jobs=_DIRECTING),
+            _people("writers", "Written by", crew, jobs=_WRITING),
+            _cast(doc),
+            _part_of(doc.get("belongs_to_collection")),
+        ]
+    if kind == "tv":
+        return [
+            _people("creators", "Created by", _list(doc.get("created_by"))),
+            _cast(doc),
+        ]
+    if kind == "collection":
+        parts = _list(doc.get("parts"))
+        parts.sort(key=lambda p: string_or_none(p.get("release_date")) or "9999")
+        films = (_candidate("movie", part) for part in parts)
+        return [
+            RelatedRecords(
+                key="films",
+                label="Films",
+                kind="movie",
+                records=tuple(f for f in films if f is not None),
+            )
+        ]
+    credits_ = _object(doc.get("combined_credits"))
+    return [
+        _roles("films", "Films", "movie", credits_),
+        _roles("series", "TV series", "tv", credits_),
+    ]
+
+
+_DIRECTING: Final = frozenset({"Director"})
+_WRITING: Final = frozenset({"Screenplay", "Novel", "Writer", "Story", "Author"})
+# How many records a group shows: a page of the best, not a whole filmography.
+_GROUP_LENGTH: Final = 20
+
+
+def _object(value: object) -> dict[str, object]:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value: object) -> list[dict[str, object]]:
+    """The objects in a list TMDB gives, skipping anything else."""
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _person(entry: dict[str, object], roles: list[str]) -> Candidate | None:
+    """A person in a credit, with the parts or jobs they had."""
+    number = whole_number(entry.get("id"))
+    name = string_or_none(entry.get("name"))
+    if number is None or number <= 0 or name is None:
+        return None
+    role = ", ".join(dict.fromkeys(r for r in roles if r))
+    return Candidate(
+        external_id=str(number),
+        title=name,
+        details=(role,) if role else (),
+        image=_picture_ref(entry.get("profile_path")),
+        url=f"{_SITE}/person/{number}",
+    )
+
+
+def _people(
+    key: str,
+    label: str,
+    entries: list[dict[str, object]],
+    *,
+    jobs: frozenset[str] | None = None,
+) -> RelatedRecords:
+    """The people in a list of credits, once each with every job, in TMDB's order."""
+    jobs_by_id: dict[object, list[str]] = {}
+    first: dict[object, dict[str, object]] = {}
+    for entry in entries:
+        job = string_or_none(entry.get("job"))
+        if jobs is not None and job not in jobs:
+            continue
+        number = entry.get("id")
+        first.setdefault(number, entry)
+        # A director's job goes without saying under "Directed by".
+        shown = job if job and job not in _DIRECTING else None
+        jobs_by_id.setdefault(number, []).append(shown or "")
+    people = (_person(entry, jobs_by_id[n]) for n, entry in first.items())
+    return RelatedRecords(
+        key=key,
+        label=label,
+        kind="person",
+        records=tuple(p for p in people if p is not None)[:_GROUP_LENGTH],
+    )
+
+
+def _cast(doc: dict[str, object]) -> RelatedRecords:
+    """A film's or series' cast in billing order, with the parts they play."""
+    cast = _list(_object(doc.get("credits")).get("cast"))
+    cast.sort(key=lambda c: whole_number(c.get("order")) or 0)
+    people = (_person(c, [string_or_none(c.get("character")) or ""]) for c in cast)
+    return RelatedRecords(
+        key="cast",
+        label="Cast",
+        kind="person",
+        records=tuple(p for p in people if p is not None)[:_GROUP_LENGTH],
+    )
+
+
+def _part_of(value: object) -> RelatedRecords:
+    """The collection a film belongs to, as a group of one (or none)."""
+    found = _candidate("collection", value) if isinstance(value, dict) else None
+    return RelatedRecords(
+        key="collection",
+        label="Part of",
+        kind="collection",
+        records=(found,) if found else (),
+    )
+
+
+def _roles(
+    key: str, label: str, kind: str, credits_: dict[str, object]
+) -> RelatedRecords:
+    """A person's films or series, most voted for first, one entry a title.
+
+    A part played comes before a crew job on the same title, and appearances as
+    themselves (talk shows, award nights) are left out.
+    """
+    media = "movie" if kind == "movie" else "tv"
+    cast = [
+        c
+        for c in _list(credits_.get("cast"))
+        if c.get("media_type") == media and not _played_themselves(c)
+    ]
+    crew = [c for c in _list(credits_.get("crew")) if c.get("media_type") == media]
+    roles: dict[int, list[str]] = {}
+    works: dict[int, dict[str, object]] = {}
+    for credit, role in [(c, c.get("character")) for c in cast] + [
+        (c, c.get("job")) for c in crew
+    ]:
+        number = whole_number(credit.get("id"))
+        if number is None or number <= 0:
+            continue
+        works.setdefault(number, credit)
+        roles.setdefault(number, []).append(string_or_none(role) or "")
+    ordered = sorted(works.items(), key=lambda item: _votes(item[1]), reverse=True)
+    records = [
+        found
+        for number, work in ordered
+        if (found := _work(kind, work, roles[number])) is not None
+    ]
+    return RelatedRecords(
+        key=key, label=label, kind=kind, records=tuple(records[:_GROUP_LENGTH])
+    )
+
+
+def _work(kind: str, credit: dict[str, object], roles: list[str]) -> Candidate | None:
+    """A film or series in a person's credits: its year and what they did in it."""
+    found = _candidate(kind, credit)
+    if found is None:
+        return None
+    _title_key, _original_key, date_key = _TITLE_KEYS[kind]
+    year = _year(credit.get(date_key))
+    role = ", ".join(dict.fromkeys(r for r in roles if r))
+    line = " · ".join(part for part in (str(year) if year else "", role) if part)
+    return replace(found, details=(line,) if line else ())

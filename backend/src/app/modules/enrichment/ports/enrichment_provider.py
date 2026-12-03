@@ -6,6 +6,7 @@ if TYPE_CHECKING:
         EnrichedRecord,
         ProviderImage,
         ProviderInfo,
+        SourceRecord,
     )
 
 
@@ -38,6 +39,14 @@ class EnrichmentProvider(Protocol):
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the record with `external_id`, with the provider's own field names."""
+        ...
+
+    async def record(self, kind: str, external_id: str) -> SourceRecord:
+        """Return the record with `external_id` and the records it is linked to.
+
+        Raises:
+            NotFoundError: If there is no such record.
+        """
         ...
 
     async def image(self, ref: str) -> ProviderImage:

@@ -16,7 +16,7 @@ trimmed to the fields the provider reads; the search fixtures' edition `isbn` an
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from structlog.testing import capture_logs
@@ -36,7 +36,11 @@ from app.shared_kernel.outbound_http import (
     OutboundFailure,
     OutboundHttpError,
     OutboundResponse,
+    RecordedRequest,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 FIXTURES = Path(__file__).parent / "fixtures" / "open_library"
 SEARCH_URL = "https://openlibrary.org/search.json"
@@ -878,3 +882,112 @@ async def test_a_book_found_by_search_carries_its_isbn_as_an_identifier() -> Non
     [found] = await provider(http).search("book", "dune")
 
     assert found.identifiers == ("isbn:9780441172719",)
+
+
+# A record's page (#1009). Recorded from the live API on 2026-12-03:
+# - `record_work.json`: /search.json?q=edition_key:OL7353617M with
+#   fields=key,author_name,author_key,subject (subjects cut to five)
+# - `record_author_books.json`: /search.json?q=author_key:OL34184A&sort=editions,
+#   limit 8, with the search's edition fields (one edition each, trimmed)
+
+
+class SearchesByQuery(InMemoryOutboundHttp):
+    """Open Library answering each `/search.json` question with its own reply."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.searches: dict[str, bytes] = {}
+
+    async def get(
+        self,
+        url: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+        params: Mapping[str, str | int] | None = None,
+        max_bytes: int | None = None,
+        admin_configured: bool = False,
+    ) -> OutboundResponse:
+        """Answer a search by its `q`, and anything else as registered."""
+        question = str((params or {}).get("q", ""))
+        if url == SEARCH_URL and question in self.searches:
+            self.requests.append(
+                RecordedRequest(
+                    url=url,
+                    headers=dict(headers or {}),
+                    params=dict(params or {}),
+                    max_bytes=max_bytes,
+                )
+            )
+            return served(url, self.searches[question])
+        return await super().get(
+            url,
+            headers=headers,
+            params=params,
+            max_bytes=max_bytes,
+            admin_configured=admin_configured,
+        )
+
+
+def fox_page_world() -> SearchesByQuery:
+    """Open Library as it answers for the Fantastic Mr. Fox edition's page."""
+    http = SearchesByQuery()
+    http.reply(edition_url(FOX), served(edition_url(FOX), fixture("edition_full.json")))
+    http.searches[f"edition_key:{FOX}"] = fixture("record_work.json")
+    http.searches[f"author_key:{DAHL}"] = fixture("record_author_books.json")
+    return http
+
+
+async def test_a_book_s_page_lists_its_author_and_more_by_them() -> None:
+    """Written by, then the author's best-known other books, without this one."""
+    http = fox_page_world()
+
+    page = await provider(http).record("book", FOX)
+
+    assert page.record.title == "Fantastic Mr. Fox"
+    assert page.record.external_id == FOX
+    assert page.record.url == f"https://openlibrary.org/books/{FOX}"
+    assert "isbn:9780140328721" in page.record.identifiers
+    assert [(g.key, g.label, g.kind) for g in page.related] == [
+        ("authors", "Written by", "author"),
+        ("more_by", "More by Roald Dahl", "book"),
+    ]
+    [author] = page.related[0].records
+    assert (author.title, author.external_id, author.image) == (
+        "Roald Dahl",
+        DAHL,
+        DAHL,
+    )
+    more = [r.title for r in page.related[1].records]
+    assert more[:2] == ["Charlie and the Chocolate Factory", "Matilda"]
+    assert not any("Fox" in title for title in more)
+    assert [r.params.get("q") for r in http.requests if r.url == SEARCH_URL] == [
+        f"edition_key:{FOX}",
+        f"author_key:{DAHL}",
+    ]
+
+
+async def test_an_author_s_page_lists_their_books_best_known_first() -> None:
+    """An author's biography, then their books by how many editions they have."""
+    http = SearchesByQuery()
+    http.reply(author_url(DAHL), served(author_url(DAHL), fixture("author_full.json")))
+    http.searches[f"author_key:{DAHL}"] = fixture("record_author_books.json")
+
+    page = await provider(http).record("author", DAHL)
+
+    assert page.record.title == "Roald Dahl"
+    assert page.summary is not None
+    [books] = page.related
+    assert (books.key, books.label, books.kind) == ("books", "Books", "book")
+    assert books.records[0].title == "Charlie and the Chocolate Factory"
+    assert len(books.records) == 8
+
+
+async def test_a_book_s_page_for_an_id_that_is_not_an_edition_asks_nothing() -> None:
+    """A malformed id is not found before anything is asked."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).record("book", "../OL1M")
+    with pytest.raises(NotFoundError):
+        await provider(http).record("author", "OL1M")
+    assert http.requests == []

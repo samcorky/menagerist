@@ -6,6 +6,8 @@ from app.modules.enrichment.domain.provider import (
     EnrichedRecord,
     ProviderImage,
     ProviderInfo,
+    RelatedRecords,
+    SourceRecord,
 )
 from app.shared_kernel.errors import NotFoundError
 
@@ -37,6 +39,9 @@ class InMemoryEnrichmentProvider:
         self.urls: dict[str, str] = {}
         # The ids other sources share, by record id, for the records that have them.
         self.identifiers: dict[str, tuple[str, ...]] = {}
+        # A record's page: its summary and the groups linked to it, by record id.
+        self.summaries: dict[str, str] = {}
+        self.related: dict[str, tuple[RelatedRecords, ...]] = {}
         self.calls = 0
 
     @property
@@ -86,6 +91,25 @@ class InMemoryEnrichmentProvider:
             kind=kind,
             fields=entry[1],
             identifiers=self.identifiers.get(external_id, ()),
+        )
+
+    async def record(self, kind: str, external_id: str) -> SourceRecord:
+        """Return the record's page, or raise `NotFoundError` when there is none."""
+        self.calls += 1
+        entry = self._kind(kind).get(external_id)
+        if entry is None:
+            msg = f"There is no {kind} '{external_id}' at '{self._info.label}'."
+            raise NotFoundError(msg)
+        return SourceRecord(
+            record=Candidate(
+                external_id=external_id,
+                title=entry[0],
+                image=external_id if external_id in self.images else None,
+                url=self.urls.get(external_id),
+                identifiers=self.identifiers.get(external_id, ()),
+            ),
+            summary=self.summaries.get(external_id),
+            related=self.related.get(external_id, ()),
         )
 
     async def image(self, ref: str) -> ProviderImage:

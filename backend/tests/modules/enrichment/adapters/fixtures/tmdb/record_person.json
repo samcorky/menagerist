@@ -1,0 +1,436 @@
+{
+  "id": 6384,
+  "name": "Keanu Reeves",
+  "biography": "Keanu Charles Reeves is a Canadian actor. Reeves is known for his roles in Bill & Ted's Excellent Adventure, Speed, Point Break, and The Matrix franchise as Neo.\n\nHe has collaborated with major directors such as Stephen Frears (in the 1988 period drama Dangerous Liaisons); Gus Van Sant (in the 1991 independent film My Own Private Idaho); and Bernardo Bertolucci (in the 1993 film Little Buddha). Referring to his 1991 film releases, The New York Times' critic, Janet Maslin, praised Reeves' versatility, saying that he \"displays considerable discipline and range. He moves easily between the buttoned-down demeanor that suits a police procedural story and the loose-jointed manner of his comic roles.\" A repeated theme in roles he has portrayed is that of saving the world, including the characters of Ted Logan, Buddha, Neo, Johnny Mnemonic, John Constantine and Klaatu.",
+  "known_for_department": "Acting",
+  "profile_path": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+  "imdb_id": "nm0000206",
+  "combined_credits": {
+    "cast": [
+      {
+        "id": 603,
+        "title": "The Matrix",
+        "original_title": "The Matrix",
+        "media_type": "movie",
+        "character": "Neo",
+        "release_date": "1999-03-31",
+        "poster_path": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+        "vote_count": 29400,
+        "overview": "The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth."
+      },
+      {
+        "id": 245891,
+        "title": "John Wick",
+        "original_title": "John Wick",
+        "media_type": "movie",
+        "character": "John Wick",
+        "release_date": "2014-10-16",
+        "poster_path": "/wXqWR7dHncNRbxoEGybEy7QTe9h.jpg",
+        "vote_count": 21710,
+        "overview": "Ex-hitman John Wick comes out of retirement to track down the gangsters that took everything from him."
+      },
+      {
+        "id": 324552,
+        "title": "John Wick: Chapter 2",
+        "original_title": "John Wick: Chapter 2",
+        "media_type": "movie",
+        "character": "John Wick",
+        "release_date": "2017-02-08",
+        "poster_path": "/hXWBc0ioZP3cN4zCu6SN3YHXZVO.jpg",
+        "vote_count": 14905,
+        "overview": "John Wick is forced out of retirement by a former associate looking to seize control of a shadowy international assassins\u2019 guild. Bound by a blood oath to aid him, Wick travels to Rome and does battle against some of the world\u2019s most dangerous killers."
+      },
+      {
+        "id": 604,
+        "title": "The Matrix Reloaded",
+        "original_title": "The Matrix Reloaded",
+        "media_type": "movie",
+        "character": "Neo",
+        "release_date": "2003-05-15",
+        "poster_path": "/8xEVAe84zlL9rkfYT6dZXero4KK.jpg",
+        "vote_count": 12613,
+        "overview": "The Resistance builds in numbers as humans are freed from the Matrix and brought to the city of Zion. Neo discovers his superpowers, including the ability to see the code inside the Matrix. With machine sentinels digging to Zion in 72 hours, Neo, Morpheus and Trinity must find the Keymaker to ultimately reach the Source."
+      },
+      {
+        "id": 458156,
+        "title": "John Wick: Chapter 3 - Parabellum",
+        "original_title": "John Wick: Chapter 3 - Parabellum",
+        "media_type": "movie",
+        "character": "John Wick",
+        "release_date": "2019-05-15",
+        "poster_path": "/ziEuG1essDuWuC5lpWUaw1uXY2O.jpg",
+        "vote_count": 12339,
+        "overview": "Super-assassin John Wick returns with a $14 million price tag on his head and an army of bounty-hunting killers on his trail. After killing a member of the shadowy international assassin\u2019s guild, the High Table, John Wick is excommunicado, but the world\u2019s most ruthless hit men and women await his every turn."
+      },
+      {
+        "id": 605,
+        "title": "The Matrix Revolutions",
+        "original_title": "The Matrix Revolutions",
+        "media_type": "movie",
+        "character": "Neo",
+        "release_date": "2003-11-05",
+        "poster_path": "/qEWiBXJGXK28jGBAm8oFKKTB0WD.jpg",
+        "vote_count": 11390,
+        "overview": "The human city of Zion defends itself against the massive invasion of the machines as Neo fights to end the war at another front while also opposing the rogue Agent Smith."
+      },
+      {
+        "id": 301528,
+        "title": "Toy Story 4",
+        "original_title": "Toy Story 4",
+        "media_type": "movie",
+        "character": "Duke Caboom (voice)",
+        "release_date": "2019-06-19",
+        "poster_path": "/w9kR8qbmQ01HwnvK4alvnQ2ca0L.jpg",
+        "vote_count": 11204,
+        "overview": "Woody has always been confident about his place in the world, devoted to taking care of his kid\u2014whether that's Andy or Bonnie. But after Bonnie creates a reluctant new toy called \"Forky\", a road trip adventure alongside old and new friends challenges everything Woody believes about loyalty, purpose, and what it truly means to be a toy."
+      },
+      {
+        "id": 561,
+        "title": "Constantine",
+        "original_title": "Constantine",
+        "media_type": "movie",
+        "character": "John Constantine",
+        "release_date": "2005-02-08",
+        "poster_path": "/vPYgvd2MwHlxTamAOjwVQp4qs1W.jpg",
+        "vote_count": 8786,
+        "overview": "John Constantine has literally been to Hell and back. When he teams up with a policewoman to solve the mysterious suicide of her twin sister, their investigation takes them through the world of demons and angels that exists beneath the landscape of contemporary Los Angeles."
+      },
+      {
+        "id": 603692,
+        "title": "John Wick: Chapter 4",
+        "original_title": "John Wick: Chapter 4",
+        "media_type": "movie",
+        "character": "John Wick",
+        "release_date": "2023-03-21",
+        "poster_path": "/vZloFAK7NmvMGKE7VkF5UHaz0I.jpg",
+        "vote_count": 8596,
+        "overview": "With the price on his head ever increasing, John Wick uncovers a path to defeating The High Table. But before he can earn his freedom, Wick must face off against a new enemy with powerful alliances across the globe and forces that turn old friends into foes."
+      },
+      {
+        "id": 1813,
+        "title": "The Devil's Advocate",
+        "original_title": "The Devil's Advocate",
+        "media_type": "movie",
+        "character": "Kevin Lomax",
+        "release_date": "1997-10-17",
+        "poster_path": "/5ZzBGpxy55OQzHxKVY11IpY6a0o.jpg",
+        "vote_count": 7240,
+        "overview": "Aspiring Florida defense lawyer Kevin Lomax accepts a job at a New York law firm. With the stakes getting higher every case, Kevin quickly learns that his boss has something far more evil planned."
+      },
+      {
+        "id": 1637,
+        "title": "Speed",
+        "original_title": "Speed",
+        "media_type": "movie",
+        "character": "Jack Traven",
+        "release_date": "1994-06-09",
+        "poster_path": "/82PkCE4R95KhHICUDF7G4Ly2z3l.jpg",
+        "vote_count": 7221,
+        "overview": "Tensions run high when a crazed bomber rigs a Los Angeles bus with a device that will kill everyone on board if the vehicle's speed dips below fifty miles per hour."
+      },
+      {
+        "id": 624860,
+        "title": "The Matrix Resurrections",
+        "original_title": "The Matrix Resurrections",
+        "media_type": "movie",
+        "character": "Neo / Thomas Anderson",
+        "release_date": "2021-12-16",
+        "poster_path": "/8c4a8kE7PizaGQQnditMmI1xbRp.jpg",
+        "vote_count": 6918,
+        "overview": "Plagued by strange memories, Neo's life takes an unexpected turn when he finds himself back inside the Matrix."
+      },
+      {
+        "id": 6114,
+        "title": "Bram Stoker's Dracula",
+        "original_title": "Bram Stoker's Dracula",
+        "media_type": "movie",
+        "character": "Jonathan Harker",
+        "release_date": "1992-11-13",
+        "poster_path": "/wpRrdm6g8zWtJnzVqME5QwSKkn7.jpg",
+        "vote_count": 6085,
+        "overview": "Count Dracula, a 15th-century prince, is condemned to live off the blood of the living for eternity. Young lawyer Jonathan Harker is sent to Dracula's castle to finalise a land deal, but when the Count sees a photo of Harker's fianc\u00e9e, Mina, the spitting image of his dead wife, he imprisons him and sets off for London to track her down."
+      },
+      {
+        "id": 64686,
+        "title": "47 Ronin",
+        "original_title": "47 Ronin",
+        "media_type": "movie",
+        "character": "Kai",
+        "release_date": "2013-12-06",
+        "poster_path": "/xDHnmcroujCRG0ysYQaiswjbyHd.jpg",
+        "vote_count": 4338,
+        "overview": "Kai\u2014an outcast\u2014joins Oishi, the leader of 47 outcast samurai.  Together they seek vengeance upon the treacherous overlord who killed their master and banished their kind.  To restore honour to their homeland, the warriors embark upon a quest that challenges them with a series of trials that would destroy ordinary warriors."
+      },
+      {
+        "id": 1089,
+        "title": "Point Break",
+        "original_title": "Point Break",
+        "media_type": "movie",
+        "character": "Agent Johnny Utah",
+        "release_date": "1991-07-12",
+        "poster_path": "/tlbERIghrQ4oofqlbF7H0K0EYnx.jpg",
+        "vote_count": 4259,
+        "overview": "In Los Angeles, a gang of bank robbers who call themselves The Ex-Presidents commit their crimes while wearing masks of Reagan, Carter, Nixon and Johnson. Believing that the members of the gang could be surfers, the F.B.I. sends young agent Johnny Utah to the beach undercover to mix with the surfers and gather information."
+      },
+      {
+        "id": 301365,
+        "title": "The Neon Demon",
+        "original_title": "The Neon Demon",
+        "media_type": "movie",
+        "character": "Hank",
+        "release_date": "2016-06-08",
+        "poster_path": "/d93h9dHIez9zRg4ooG6o1ZiQ776.jpg",
+        "vote_count": 4095,
+        "overview": "When aspiring model Jesse moves to Los Angeles, her youth and vitality are devoured by a group of beauty-obsessed women who will take any means necessary to get what she has."
+      },
+      {
+        "id": 10200,
+        "title": "The Day the Earth Stood Still",
+        "original_title": "The Day the Earth Stood Still",
+        "media_type": "movie",
+        "character": "Klaatu",
+        "release_date": "2008-12-10",
+        "poster_path": "/vBgFSYmG5tb7GsZ3tHR0WNaWaxA.jpg",
+        "vote_count": 3956,
+        "overview": "A representative of an alien race that went through drastic evolution to survive its own climate change, Klaatu comes to Earth to assess whether humanity can prevent the environmental damage they have inflicted on their own planet. When barred from speaking to the United Nations, he decides humankind shall be exterminated so the planet can survive."
+      },
+      {
+        "id": 263472,
+        "title": "Knock Knock",
+        "original_title": "Knock Knock",
+        "media_type": "movie",
+        "character": "Evan Webber",
+        "release_date": "2015-06-26",
+        "poster_path": "/cUC4rUb1Cs2KMaZ6RD4uYUEEwls.jpg",
+        "vote_count": 3647,
+        "overview": "When a devoted husband and father is left home alone for the weekend, two stranded young women unexpectedly knock on his door for help. What starts out as a kind gesture results in a dangerous seduction and a deadly game of cat and mouse."
+      },
+      {
+        "id": 401104,
+        "title": "To the Bone",
+        "original_title": "To the Bone",
+        "media_type": "movie",
+        "character": "Dr. William Beckham",
+        "release_date": "2017-01-22",
+        "poster_path": "/pkdxhdB3dRUqazqoy9lzUvhayjc.jpg",
+        "vote_count": 3640,
+        "overview": "A young woman dealing with anorexia meets an unconventional doctor who challenges her to face her condition and embrace life."
+      },
+      {
+        "id": 939243,
+        "title": "Sonic the Hedgehog 3",
+        "original_title": "Sonic the Hedgehog 3",
+        "media_type": "movie",
+        "character": "Shadow (voice)",
+        "release_date": "2024-12-19",
+        "poster_path": "/d8Ryb8AunYAuycVKDp5HpdWPKgC.jpg",
+        "vote_count": 3566,
+        "overview": "Sonic, Knuckles, and Tails reunite against a powerful new adversary, Shadow, a mysterious villain with powers unlike anything they have faced before. With their abilities outmatched in every way, Team Sonic must seek out an unlikely alliance in hopes of stopping Shadow and protecting the planet."
+      },
+      {
+        "id": 95396,
+        "name": "Severance",
+        "original_name": "Severance",
+        "media_type": "tv",
+        "character": "Animated Lumon Administrative Building (voice) (uncredited)",
+        "first_air_date": "2022-02-17",
+        "poster_path": "/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+        "vote_count": 3183,
+        "overview": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs."
+      },
+      {
+        "id": 541671,
+        "title": "Ballerina",
+        "original_title": "Ballerina",
+        "media_type": "movie",
+        "character": "John Wick",
+        "release_date": "2025-06-04",
+        "poster_path": "/2VUmvqsHb6cEtdfscEA6fqqVzLg.jpg",
+        "vote_count": 3168,
+        "overview": "Taking place during the events of John Wick: Chapter 3 \u2013 Parabellum, Eve Macarro begins her training in the assassin traditions of the Ruska Roma."
+      },
+      {
+        "id": 2044,
+        "title": "The Lake House",
+        "original_title": "The Lake House",
+        "media_type": "movie",
+        "character": "Alex Wyler",
+        "release_date": "2006-06-16",
+        "poster_path": "/tHpc1118dYWLnHZleGhwZxRbpae.jpg",
+        "vote_count": 3131,
+        "overview": "When architect Alex Wyler moves into an unusual glass house on stilts over a lake, he discovers a note from the previous tenant in the mailbox--but no one's lived in the house for years. He replies and soon discovers that he's corresponding with a doctor named Kate Forster. Their correspondence, only through the 'magical' mailbox, turns romantic and their paths cross in unexpected ways, but when they try to truly connect, danger looms.\u00a0They must try to unravel the mystery behind their extraordinary romance before it's too late."
+      },
+      {
+        "id": 400160,
+        "title": "The SpongeBob Movie: Sponge on the Run",
+        "original_title": "The SpongeBob Movie: Sponge on the Run",
+        "media_type": "movie",
+        "character": "Sage",
+        "release_date": "2020-08-14",
+        "poster_path": "/jlJ8nDhMhCYJuzOw3f52CP1W8MW.jpg",
+        "vote_count": 3059,
+        "overview": "When his best friend Gary is suddenly snatched away, SpongeBob takes Patrick on a madcap mission far beyond Bikini Bottom to save their pink-shelled pal."
+      },
+      {
+        "id": 1084244,
+        "title": "Toy Story 5",
+        "original_title": "Toy Story 5",
+        "media_type": "movie",
+        "character": "Duke Caboom (voice)",
+        "release_date": "2026-06-17",
+        "poster_path": "/sfQtVlIHljToOwYjhe21KPGzZWK.jpg",
+        "vote_count": 2950,
+        "overview": "When Bonnie receives a Lilypad tablet as a gift and becomes obsessed, Buzz, Woody, Jessie and the rest of the gang's jobs become exponentially harder when they have to go head to head with the all-new threat to playtime."
+      },
+      {
+        "id": 1648,
+        "title": "Bill & Ted's Excellent Adventure",
+        "original_title": "Bill & Ted's Excellent Adventure",
+        "media_type": "movie",
+        "character": "Ted 'Theodore' Logan",
+        "release_date": "1989-02-17",
+        "poster_path": "/tV25lGWGWGEqUe3U0xjQTBgilSx.jpg",
+        "vote_count": 2232,
+        "overview": "Two rock-'n-rolling teens, on the verge of failing their class, set out on a quest to make the ultimate school history report after being presented with a time machine."
+      },
+      {
+        "id": 3509,
+        "title": "A Scanner Darkly",
+        "original_title": "A Scanner Darkly",
+        "media_type": "movie",
+        "character": "Bob Arctor",
+        "release_date": "2006-07-07",
+        "poster_path": "/lUKudOpHICDj6A6SO7DdaZM4W48.jpg",
+        "vote_count": 2072,
+        "overview": "An undercover cop in a not-too-distant future becomes involved with a dangerous new drug and begins to lose his own identity as a result."
+      },
+      {
+        "id": 55931,
+        "title": "The Animatrix",
+        "original_title": "The Animatrix",
+        "media_type": "movie",
+        "character": "Neo (\"Kid's Story\") (voice)",
+        "release_date": "2003-05-09",
+        "poster_path": "/eDjIG2hAeMU5cxLrd6oiQqdqoZt.jpg",
+        "vote_count": 1895,
+        "overview": "Straight from the creators of the groundbreaking Matrix trilogy, this collection of short animated films from the world's leading anime directors fuses computer graphics and Japanese anime to provide the background of the Matrix universe and the conflict between man and machines. The shorts include Final Flight of the Osiris, The Second Renaissance, Kid's Story, Program, World Record, Beyond, A Detective Story and Matriculated."
+      },
+      {
+        "id": 6964,
+        "title": "Something's Gotta Give",
+        "original_title": "Something's Gotta Give",
+        "media_type": "movie",
+        "character": "Julian Mercer",
+        "release_date": "2003-12-12",
+        "poster_path": "/1cpdqe0SpiHzzbOLq9GDUUlZdSl.jpg",
+        "vote_count": 1873,
+        "overview": "When perpetually single, aging music industry exec Harry Sanborn, and his latest trophy girlfriend, Marin, arrive at her mother's beach house in the Hamptons, they find that her mother, playwright Erica Barry, also plans to stay for the weekend. Erica is scandalized by the relationship and Harry's sexist ways. But when Harry has a heart attack while there, and the doctor prescribes bedrest, his only option is to stay at the Barry home. Left in the care of Erica and his doctor, a love triangle starts to take shape."
+      },
+      {
+        "id": 1266,
+        "title": "Street Kings",
+        "original_title": "Street Kings",
+        "media_type": "movie",
+        "character": "Detective Tom Ludlow",
+        "release_date": "2008-04-10",
+        "poster_path": "/iTO7sBfVTr7LUqiFtGeFW7g2Ncf.jpg",
+        "vote_count": 1872,
+        "overview": "Tom Ludlow is a disillusioned L.A. Police Officer, rarely playing by the rules and haunted by the death of his wife. When evidence implicates him in the execution of a fellow officer, he is forced to go up against the cop culture he's been a part of his entire career, ultimately leading him to question the loyalties of everyone around him."
+      }
+    ],
+    "crew": [
+      {
+        "id": 245891,
+        "title": "John Wick",
+        "original_title": "John Wick",
+        "media_type": "movie",
+        "job": "Executive Producer",
+        "release_date": "2014-10-16",
+        "poster_path": "/wXqWR7dHncNRbxoEGybEy7QTe9h.jpg",
+        "vote_count": 21710,
+        "overview": "Ex-hitman John Wick comes out of retirement to track down the gangsters that took everything from him."
+      },
+      {
+        "id": 603692,
+        "title": "John Wick: Chapter 4",
+        "original_title": "John Wick: Chapter 4",
+        "media_type": "movie",
+        "job": "Executive Producer",
+        "release_date": "2023-03-21",
+        "poster_path": "/vZloFAK7NmvMGKE7VkF5UHaz0I.jpg",
+        "vote_count": 8596,
+        "overview": "With the price on his head ever increasing, John Wick uncovers a path to defeating The High Table. But before he can earn his freedom, Wick must face off against a new enemy with powerful alliances across the globe and forces that turn old friends into foes."
+      },
+      {
+        "id": 263472,
+        "title": "Knock Knock",
+        "original_title": "Knock Knock",
+        "media_type": "movie",
+        "job": "Executive Producer",
+        "release_date": "2015-06-26",
+        "poster_path": "/cUC4rUb1Cs2KMaZ6RD4uYUEEwls.jpg",
+        "vote_count": 3647,
+        "overview": "When a devoted husband and father is left home alone for the weekend, two stranded young women unexpectedly knock on his door for help. What starts out as a kind gesture results in a dangerous seduction and a deadly game of cat and mouse."
+      },
+      {
+        "id": 541671,
+        "title": "Ballerina",
+        "original_title": "Ballerina",
+        "media_type": "movie",
+        "job": "Executive Producer",
+        "release_date": "2025-06-04",
+        "poster_path": "/2VUmvqsHb6cEtdfscEA6fqqVzLg.jpg",
+        "vote_count": 3168,
+        "overview": "Taking place during the events of John Wick: Chapter 3 \u2013 Parabellum, Eve Macarro begins her training in the assassin traditions of the Ruska Roma."
+      },
+      {
+        "id": 300681,
+        "title": "Replicas",
+        "original_title": "Replicas",
+        "media_type": "movie",
+        "job": "Producer",
+        "release_date": "2018-10-25",
+        "poster_path": "/hhPBTAn9b4TYOxc1JYNsX4BFAlW.jpg",
+        "vote_count": 1574,
+        "overview": "A scientist becomes obsessed with returning his family to normalcy after a terrible accident."
+      },
+      {
+        "id": 501979,
+        "title": "Bill & Ted Face the Music",
+        "original_title": "Bill & Ted Face the Music",
+        "media_type": "movie",
+        "job": "Executive Producer",
+        "release_date": "2020-08-27",
+        "poster_path": "/4V2nTPfeB59TcqJcUfQ9ziTi7VN.jpg",
+        "vote_count": 1158,
+        "overview": "Yet to fulfill their rock and roll destiny, the stakes are higher than ever for the now middle-aged Bill and Ted who set out on a new adventure when a visitor from the future warns them that only their song can save life as we know it."
+      },
+      {
+        "id": 76544,
+        "title": "Man of Tai Chi",
+        "original_title": "Man of Tai Chi",
+        "media_type": "movie",
+        "job": "Director",
+        "release_date": "2013-07-04",
+        "poster_path": "/wnuT1D0fsFu7chFLtcQqwPBaBVg.jpg",
+        "vote_count": 1048,
+        "overview": "In Beijing, a young martial artist's skill places him in position to experience opportunities and sacrifices."
+      },
+      {
+        "id": 438689,
+        "title": "Siberia",
+        "original_title": "Siberia",
+        "media_type": "movie",
+        "job": "Producer",
+        "release_date": "2018-07-13",
+        "poster_path": "/eGfIsvdrUhTlQOkxQIELU7obDYj.jpg",
+        "vote_count": 638,
+        "overview": "Lucas, a diamond trader who travels to Saint Petersburg to arrange a sale, discovers that his Russian business partner has left his hotel and gone to a small Siberian village, so Lucas also heads there to try find him."
+      }
+    ]
+  },
+  "external_ids": {
+    "imdb_id": "nm0000206",
+    "wikidata_id": "Q43416"
+  }
+}

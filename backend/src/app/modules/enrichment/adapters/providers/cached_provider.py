@@ -28,6 +28,8 @@ from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
     ProviderImage,
+    RelatedRecords,
+    SourceRecord,
 )
 from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
@@ -109,21 +111,7 @@ class CachedProvider:
         candidates = await self._recorded(
             self._provider.search(kind, text, limit=limit, offset=offset)
         )
-        await self._remember(
-            address,
-            [
-                {
-                    "external_id": c.external_id,
-                    "title": c.title,
-                    "details": list(c.details),
-                    "image": c.image,
-                    "url": c.url,
-                    "identifiers": list(c.identifiers),
-                }
-                for c in candidates
-            ],
-            policy,
-        )
+        await self._remember(address, [_stored(c) for c in candidates], policy)
         return candidates
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
@@ -146,6 +134,34 @@ class CachedProvider:
             policy,
         )
         return record
+
+    async def record(self, kind: str, external_id: str) -> SourceRecord:
+        """Return the cached page, or ask the source (within its rate) and keep it."""
+        policy = await self._settings.policy(self.info.key)
+        address = _address("record", kind, external_id, None)
+        page = _page(await self._remembered(address))
+        if page is not None:
+            return page
+        await self._admit(policy)
+        page = await self._recorded(self._provider.record(kind, external_id))
+        await self._remember(
+            address,
+            {
+                "record": _stored(page.record),
+                "summary": page.summary,
+                "related": [
+                    {
+                        "key": group.key,
+                        "label": group.label,
+                        "kind": group.kind,
+                        "records": [_stored(r) for r in group.records],
+                    }
+                    for group in page.related
+                ],
+            },
+            policy,
+        )
+        return page
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the picture as the source gives it.
@@ -213,43 +229,88 @@ def _address(
     return hashlib.sha256(question.encode()).hexdigest()
 
 
+def _stored(candidate: Candidate) -> JsonValue:
+    """A result as it is kept."""
+    return {
+        "external_id": candidate.external_id,
+        "title": candidate.title,
+        "details": list(candidate.details),
+        "image": candidate.image,
+        "url": candidate.url,
+        "identifiers": list(candidate.identifiers),
+    }
+
+
+def _candidate(entry: JsonValue) -> Candidate | None:
+    """Read one stored result, or `None` if it is not what was stored."""
+    if not isinstance(entry, dict):
+        return None
+    external_id, title, details, image = (
+        entry.get("external_id"),
+        entry.get("title"),
+        entry.get("details"),
+        entry.get("image"),
+    )
+    url = entry.get("url")
+    if (
+        not isinstance(external_id, str)
+        or not isinstance(title, str)
+        or not isinstance(details, list)
+        or not (image is None or isinstance(image, str))
+        or not (url is None or isinstance(url, str))
+    ):
+        return None
+    lines = tuple(line for line in details if isinstance(line, str))
+    if len(lines) != len(details):
+        return None
+    return Candidate(
+        external_id=external_id,
+        title=title,
+        details=lines,
+        image=image,
+        url=url,
+        identifiers=_strings(entry.get("identifiers")),
+    )
+
+
 def _candidates(value: JsonValue) -> list[Candidate] | None:
     """Read a stored search, or `None` if it is missing or not what was stored."""
     if not isinstance(value, list):
         return None
-    found: list[Candidate] = []
-    for entry in value:
-        if not isinstance(entry, dict):
+    found = [_candidate(entry) for entry in value]
+    return None if any(c is None for c in found) else [c for c in found if c]
+
+
+def _page(value: JsonValue) -> SourceRecord | None:
+    """Read a stored record's page, or `None` if missing or not what was stored."""
+    if not isinstance(value, dict):
+        return None
+    record = _candidate(value.get("record"))
+    summary = value.get("summary")
+    groups = value.get("related")
+    if record is None or not (summary is None or isinstance(summary, str)):
+        return None
+    if not isinstance(groups, list):
+        return None
+    related: list[RelatedRecords] = []
+    for group in groups:
+        if not isinstance(group, dict):
             return None
-        external_id, title, details, image = (
-            entry.get("external_id"),
-            entry.get("title"),
-            entry.get("details"),
-            entry.get("image"),
-        )
-        url = entry.get("url")
+        key, label, kind = group.get("key"), group.get("label"), group.get("kind")
+        records = _candidates(group.get("records"))
         if (
-            not isinstance(external_id, str)
-            or not isinstance(title, str)
-            or not isinstance(details, list)
-            or not (image is None or isinstance(image, str))
-            or not (url is None or isinstance(url, str))
+            not (
+                isinstance(key, str)
+                and isinstance(label, str)
+                and isinstance(kind, str)
+            )
+            or records is None
         ):
             return None
-        lines = tuple(line for line in details if isinstance(line, str))
-        if len(lines) != len(details):
-            return None
-        found.append(
-            Candidate(
-                external_id=external_id,
-                title=title,
-                details=lines,
-                image=image,
-                url=url,
-                identifiers=_strings(entry.get("identifiers")),
-            )
+        related.append(
+            RelatedRecords(key=key, label=label, kind=kind, records=tuple(records))
         )
-    return found
+    return SourceRecord(record=record, summary=summary, related=tuple(related))
 
 
 def _strings(value: JsonValue) -> tuple[str, ...]:

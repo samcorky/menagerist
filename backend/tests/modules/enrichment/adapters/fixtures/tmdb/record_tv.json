@@ -1,0 +1,88 @@
+{
+  "id": 1396,
+  "name": "Breaking Bad",
+  "original_name": "Breaking Bad",
+  "overview": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+  "first_air_date": "2008-01-20",
+  "poster_path": "/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+  "created_by": [
+    {
+      "id": 66633,
+      "name": "Vince Gilligan",
+      "profile_path": "/wJIxATESjzsjSgvRhVavOmdamXc.jpg"
+    }
+  ],
+  "credits": {
+    "cast": [
+      {
+        "id": 17419,
+        "name": "Bryan Cranston",
+        "character": "Walter White",
+        "order": 0,
+        "known_for_department": "Acting",
+        "profile_path": "/kNyTXGkiSP8W4Gs60hF7UoxZnWN.jpg"
+      },
+      {
+        "id": 84497,
+        "name": "Aaron Paul",
+        "character": "Jesse Pinkman",
+        "order": 1,
+        "known_for_department": "Acting",
+        "profile_path": "/8Ac9uuoYwZoYVAIJfRLzzLsGGJn.jpg"
+      },
+      {
+        "id": 134531,
+        "name": "Anna Gunn",
+        "character": "Skyler White",
+        "order": 2,
+        "known_for_department": "Acting",
+        "profile_path": "/adppyeu1a4REN3khtgmXusrapFi.jpg"
+      },
+      {
+        "id": 209674,
+        "name": "RJ Mitte",
+        "character": "Walter White Jr.",
+        "order": 3,
+        "known_for_department": "Acting",
+        "profile_path": "/sNPA92ZrssYhlaB1UA2pWcLD9db.jpg"
+      },
+      {
+        "id": 14329,
+        "name": "Dean Norris",
+        "character": "Hank Schrader",
+        "order": 4,
+        "known_for_department": "Acting",
+        "profile_path": "/mKRrEbsxAX3ro700HsViFArRM7l.jpg"
+      },
+      {
+        "id": 1217934,
+        "name": "Betsy Brandt",
+        "character": "Marie Schrader",
+        "order": 5,
+        "known_for_department": "Acting",
+        "profile_path": "/xAnuzyjdMbQq9L1c4JNwXL52Wm4.jpg"
+      },
+      {
+        "id": 59410,
+        "name": "Bob Odenkirk",
+        "character": "Saul Goodman",
+        "order": 7,
+        "known_for_department": "Acting",
+        "profile_path": "/rF0Lb6SBhGSTvjRffmlKRSeI3jE.jpg"
+      },
+      {
+        "id": 783,
+        "name": "Jonathan Banks",
+        "character": "Mike Ehrmantraut",
+        "order": 9,
+        "known_for_department": "Acting",
+        "profile_path": "/lIZZPQLEstz7DkETN4Q9fHp7jjV.jpg"
+      }
+    ],
+    "crew": []
+  },
+  "external_ids": {
+    "imdb_id": "tt0903747",
+    "wikidata_id": "Q1079"
+  }
+}

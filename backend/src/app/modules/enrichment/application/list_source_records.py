@@ -93,7 +93,9 @@ class ListSourceRecords(
         found = await provider.search(query.kind, text, limit=size + 1, offset=position)
         shown = found[:size]
         scope = self.scope(actor)
-        matched = await matched_items(self._repos, provider.info.key, shown, scope)
+        matched = await matched_items(
+            self._repos, provider.info.key, query.kind, shown, scope
+        )
         type_ids = tuple(
             source.type_id
             for source in await self._repos.type_sources.list_all(scope=scope)

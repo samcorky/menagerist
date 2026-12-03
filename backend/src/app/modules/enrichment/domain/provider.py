@@ -67,6 +67,34 @@ class Candidate:
 
 
 @dataclass(frozen=True, kw_only=True)
+class RelatedRecords:
+    """Records a source states are linked to another, as one group.
+
+    `label` is the source's relation in collector's words ("Cast", "Part of"), and
+    every record in `records` is of `kind` at the same source, best first. Only links
+    the source states as facts belong here, never its recommendations.
+    """
+
+    key: str
+    label: str
+    kind: str
+    records: tuple[Candidate, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceRecord:
+    """One record as its own page shows it, with what the source links to it.
+
+    `record` is the record as a result shows it; `summary` is the source's longer
+    description, if it has one (a film's overview, an author's biography).
+    """
+
+    record: Candidate
+    summary: str | None = None
+    related: tuple[RelatedRecords, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class ProviderImage:
     """A picture a source offers for a record, fetched when shown and never stored."""
 

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from app.modules.enrichment.domain.errors import UnknownRecordKindError
+from app.modules.enrichment.domain.provider import Candidate, RelatedRecords
 from app.shared_kernel.errors import NotFoundError
 
 if TYPE_CHECKING:
@@ -70,3 +71,25 @@ async def test_it_counts_how_often_it_was_asked(
     await provider.fetch("movie", "m1")
 
     assert provider.calls == 2
+
+
+async def test_a_record_s_page_carries_what_the_test_links_to_it(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """The page is the record, its summary and its linked groups, as set up."""
+    group = RelatedRecords(
+        key="cast",
+        label="Cast",
+        kind="person",
+        records=(Candidate(external_id="p1", title="Keanu Reeves"),),
+    )
+    films.summaries["m1"] = "A hacker learns the truth."
+    films.related["m1"] = (group,)
+
+    page = await films.record("movie", "m1")
+
+    assert page.record.title == "The Matrix"
+    assert page.summary == "A hacker learns the truth."
+    assert page.related == (group,)
+    with pytest.raises(NotFoundError):
+        await films.record("movie", "nope")
