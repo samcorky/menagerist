@@ -16,6 +16,7 @@
 		source,
 		withPictures = false,
 		href,
+		editionHref,
 		action
 	}: {
 		candidate: CandidateResponse;
@@ -25,6 +26,8 @@
 		withPictures?: boolean;
 		/** The record's own page in Menagerist, which its title links to, when it has one. */
 		href?: string;
+		/** Your item holding another edition of this record, when you have one (#1036). */
+		editionHref?: string;
 		/**
 		 * The control at the end of the row. It gets the id of the detail lines, to describe it by,
 		 * so a screen reader hears the title and the lines with the button.
@@ -98,6 +101,16 @@
 				</span>
 			{/each}
 		</span>
+		{#if editionHref}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
+			<a
+				href={editionHref}
+				class="relative z-10 self-start text-xs font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+			>
+				You have another edition
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		{/if}
 	</span>
 	{@render action?.({ describedby: `${id}-lines` })}
 </div>

@@ -25,6 +25,7 @@
 		requestBody
 	} from '$lib/lookup-view';
 	import { loadItemTypes } from '$lib/palette-sources';
+	import { editionOf } from '$lib/source-record-view';
 	import {
 		AUTO_SEARCH_DELAY_MS,
 		appendRecords,
@@ -199,6 +200,12 @@
 	const recordHref = (provider: string, kind: string, id: string) =>
 		resolve('/sources/[provider]/[kind]/[id]', { provider, kind, id });
 
+	// The item holding another edition of a record, when you have the book but not this one.
+	function editionHref(record: LookupRecordResponse): string | undefined {
+		const item = editionOf(record);
+		return item ? resolve('/items/[id]', { id: item }) : undefined;
+	}
+
 	function open(itemId: string) {
 		void goto(resolve('/items/[id]', { id: itemId }));
 	}
@@ -337,6 +344,7 @@
 									candidate={record}
 									source={chosen.source}
 									href={recordHref(chosen.provider, chosen.kind, record.external_id)}
+									editionHref={editionHref(record)}
 									withPictures
 								>
 									{#snippet action({ describedby })}
@@ -381,6 +389,7 @@
 											candidate={record}
 											source={group.provider_label}
 											href={recordHref(group.provider, group.kind, record.external_id)}
+											editionHref={editionHref(record)}
 											withPictures
 										>
 											{#snippet action({ describedby })}

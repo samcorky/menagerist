@@ -19,6 +19,7 @@
 	import { recordLines } from '$lib/record-lines';
 	import {
 		chosenFilter,
+		editionOf,
 		filterCounts,
 		haveLine,
 		recordQuery,
@@ -120,6 +121,12 @@
 			noScroll: true,
 			replaceState: true
 		});
+	}
+
+	// The item holding another edition of a record, when you have the book but not this one.
+	function editionHref(record: LookupRecordResponse): string | undefined {
+		const item = editionOf(record);
+		return item ? resolve('/items/[id]', { id: item }) : undefined;
 	}
 
 	function open(itemId: string) {
@@ -224,6 +231,16 @@
 						onadd={(type) => view && void add(view.record, type)}
 					/>
 				</span>
+				{#if editionHref(view.record)}
+					<Button
+						href={editionHref(view.record)}
+						variant="ghost"
+						size="sm"
+						class="pointer-coarse:min-h-11"
+					>
+						You have another edition
+					</Button>
+				{/if}
 				{#if view.record.url}
 					<Button
 						href={view.record.url}
@@ -292,6 +309,7 @@
 										candidate={record}
 										source={view.provider_label}
 										href={recordHref(view.provider, group.kind, record.external_id)}
+										editionHref={editionHref(record)}
 										withPictures
 									>
 										{#snippet action({ describedby })}

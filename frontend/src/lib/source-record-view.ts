@@ -17,7 +17,17 @@ export const recordQuery = (filter: RecordFilter) => (filter === 'all' ? '' : `?
 
 type Linked = Pick<RelatedGroupResponse, 'records'>;
 
-const yours = (record: { item_ids: readonly string[] }) => record.item_ids.length > 0;
+type Held = { item_ids: readonly string[]; edition_item_ids: readonly string[] };
+
+// A book you have in another edition is yours for counting: you have the book. It is never
+// matched to this edition, which can still be added as an item of its own (#1036).
+const yours = (record: Held) => record.item_ids.length > 0 || record.edition_item_ids.length > 0;
+
+/** The item holding another edition of a record, when no item holds this one. */
+export function editionOf(record: Held): string | null {
+	if (record.item_ids.length > 0) return null;
+	return record.edition_item_ids[0] ?? null;
+}
 
 /** How many linked records each filter shows, for its chip. */
 export function filterCounts(groups: readonly Linked[]): Record<RecordFilter, number> {

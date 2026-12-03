@@ -47,6 +47,12 @@ describe('SourceRecordCard', () => {
 		expect(html()).not.toContain('href="/sources/');
 	});
 
+	it('says when you have another edition, linking to that item', () => {
+		const out = html({ editionHref: '/items/abc' });
+		expect(out).toMatch(/<a [^>]*href="\/items\/abc"[^>]*>\s*You have another edition\s*<\/a>/);
+		expect(html()).not.toContain('another edition');
+	});
+
 	it('runs short details together on one line, so the card stays short', () => {
 		const out = html({
 			candidate: candidate({ details: ['1985', '116 minutes', 'Robert Zemeckis'] })
