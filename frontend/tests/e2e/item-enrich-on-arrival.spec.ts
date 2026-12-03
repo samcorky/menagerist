@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { ownedData, uniqueName } from './helpers';
+import { ownedData, uniqueName, waitForLayersClosed } from './helpers';
 
 /**
  * An item made from a record at a source arrives with `?enrich=<source>`: its review opens at once
@@ -65,6 +65,9 @@ test('reloading after that does not open the review again', async ({ page, reque
 	await page.goto(`/items/${item.id}?enrich=tmdb`);
 	await expect(page.getByRole('dialog', { name: 'Fill in from TMDB' })).toBeVisible();
 	await page.keyboard.press('Escape');
+	// The closed review steps back through history a moment later; a reload before that lands
+	// is aborted by it.
+	await waitForLayersClosed(page);
 
 	await page.reload();
 
