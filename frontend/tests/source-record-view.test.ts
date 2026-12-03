@@ -14,7 +14,8 @@ const record = (id: string, items: string[] = []) => ({
 	details: [],
 	image_url: null,
 	url: null,
-	item_ids: items
+	item_ids: items,
+	edition_item_ids: []
 });
 
 const group = (key: string, records: ReturnType<typeof record>[]): RelatedGroupResponse => ({
