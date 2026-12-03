@@ -576,36 +576,135 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
           token: ${{ github.token }}
 
-  trivy-image-report:
-    name: Report the image scan to code scanning
-    # build.yml stays read-only, so the Trivy report of the image it built is uploaded
-    # here, where the alerts join CodeQL's in the Security tab. A fork pull request has
-    # no write token for that and is skipped. Not part of ci-passed: build.yml already
-    # fails on a finding that blocks.
-    needs: build
-    if: >-
-      ${{ !cancelled() && needs.build.result != 'skipped'
-      && (github.event_name == 'push'
-      || github.event.pull_request.head.repo.full_name == github.repository) }}
+  trivy-repository:
+    name: "Trivy: lock files and Dockerfile"
+    # uv.lock, the frontend and api-lint package-lock.json files, and the Dockerfile, on
+    # every pull request: part of ci-passed, so a dependency with a fixable HIGH or
+    # CRITICAL vulnerability, or a Dockerfile misconfiguration as serious, blocks the
+    # pull request that brings it in. Leaked secrets are left to the pre-commit hook.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Upload the results to code scanning.
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan the repository
+        uses: ./.github/actions/trivy
+        with:
+          args: >-
+            fs --scanners vuln,misconfig --ignorefile .trivyignore.yaml
+            --format sarif --output trivy-repository.sarif .
+
+      # The HIGH and CRITICAL findings as JSON, for the pull request comment.
+      - name: Summarise the scan
+        uses: ./.github/actions/trivy
+        with:
+          cache: "false"
+          args: >-
+            fs --skip-db-update --scanners vuln,misconfig --severity HIGH,CRITICAL
+            --ignorefile .trivyignore.yaml --format json
+            --output trivy-repository.json .
+
+      - name: Upload the summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-repository
+          path: trivy-repository.json
+          retention-days: 1
+
+      - name: Upload it to code scanning
+        # A fork pull request has no write token for code scanning.
+        if: >-
+          ${{ !cancelled() && (github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.full_name == github.repository) }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-repository.sarif
+          category: trivy-repository
+
+      - name: Check for findings that block
+        uses: ./.github/actions/trivy
+        with:
+          cache: "false"
+          args: >-
+            fs --skip-db-update --scanners vuln,misconfig --ignore-unfixed
+            --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
+
+  trivy-report:
+    name: Report the Trivy scans
+    # Uploads the image's report to code scanning (build.yml stays read-only), and sums
+    # up both scans in one pull request comment that later pushes update. A fork pull
+    # request has no write token: the summary goes to the job summary only. Not part of
+    # ci-passed: the scans themselves fail on what blocks.
+    needs: [build, trivy-repository]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       security-events: write
+      pull-requests: write
     steps:
+      - name: Checkout the comment script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions/pr-comment
+            scripts/trivy_comment.py
+          sparse-checkout-cone-mode: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # Either is missing when its job did not run: the image is built only when the
+      # pull request touches it.
       - name: Download the image scan
-        id: download
+        id: image
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: trivy-image
+          path: trivy-image
 
-      - name: Upload it to code scanning
-        if: ${{ steps.download.outcome == 'success' }}
+      - name: Download the repository scan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trivy-repository
+          path: trivy-repository
+
+      - name: Upload the image scan to code scanning
+        if: >-
+          ${{ steps.image.outcome == 'success' && (github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.full_name == github.repository) }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          sarif_file: trivy-image.sarif
+          sarif_file: trivy-image/trivy-image.sarif
           category: trivy-image
+
+      - name: Build the comment
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          uv run --script scripts/trivy_comment.py \
+            --image trivy-image/trivy-image.json \
+            --repository trivy-repository/trivy-repository.json \
+            --output "$RUNNER_TEMP/trivy-comment.md"
+          cat "$RUNNER_TEMP/trivy-comment.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update the comment
+        if: >-
+          ${{ github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: ./.github/actions/pr-comment
+        with:
+          marker: "<!-- trivy -->"
+          body-file: ${{ runner.temp }}/trivy-comment.md
+          pr-number: ${{ github.event.pull_request.number }}
+          token: ${{ github.token }}
 
   image-size-comment:
     name: Comment the image size on the pull request
@@ -719,7 +818,7 @@ jobs:
     # skipped because nothing it covers changed is fine; one skipped because a job before
     # it failed is not, but that failure is itself in `needs` and fails this check.
     if: always()
-    needs: [changes, typecheck-backend, generated-files, lint-api-schema, typecheck-frontend, frontend-tests, integration, e2e, build]
+    needs: [changes, typecheck-backend, generated-files, lint-api-schema, typecheck-frontend, frontend-tests, integration, e2e, build, trivy-repository]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

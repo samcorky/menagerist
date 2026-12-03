@@ -1,80 +1,24 @@
 name: Trivy
 
-# Known vulnerabilities and misconfigurations, found with Trivy (.github/actions/trivy).
-# The built image is scanned in build.yml; this scans what a pull request changes before
-# an image exists, and the published image on a schedule. Results appear under
-# Security > Code scanning beside CodeQL's.
+# The published edge image, scanned with Trivy (.github/actions/trivy) on a schedule.
+# Pull requests and main are scanned in ci.yml: the image build.yml builds, and the lock
+# files and the Dockerfile. Results appear under Security > Code scanning.
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-  # Every pull request, docs-only ones too: "Trivy: lock files and Dockerfile" is a
-  # required check, and a required check that never runs would block the merge.
-  pull_request:
   schedule:
     # Weekly, like CodeQL: a new CVE can be disclosed against an image that has not
     # changed, and the database is updated daily.
     - cron: "41 4 * * 1"
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 permissions:
   contents: read
 
 jobs:
-  repository:
-    name: "Trivy: lock files and Dockerfile"
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      # Upload the results to code scanning.
-      security-events: write
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # uv.lock, the frontend and api-lint package-lock.json files, and the Dockerfile.
-      # Leaked secrets are left to the pre-commit hook, which stops them before a commit.
-      - name: Scan the repository
-        uses: ./.github/actions/trivy
-        with:
-          args: >-
-            fs --scanners vuln,misconfig --ignorefile .trivyignore.yaml
-            --format sarif --output trivy-repository.sarif .
-
-      - name: Upload it to code scanning
-        # A fork pull request has no write token for code scanning.
-        if: >-
-          ${{ !cancelled() && (github.event_name != 'pull_request'
-          || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          sarif_file: trivy-repository.sarif
-          category: trivy-repository
-
-      # Fails the pull request that brings in a dependency with a HIGH or CRITICAL
-      # vulnerability that has a fix, or a Dockerfile misconfiguration as serious.
-      - name: Check for findings that block
-        uses: ./.github/actions/trivy
-        with:
-          cache: "false"
-          args: >-
-            fs --skip-db-update --scanners vuln,misconfig --ignore-unfixed
-            --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
-
   published-image:
     name: "Trivy: published edge image"
     # The image main last published, base image packages included. Its findings become
     # code scanning alerts, and close once a later image no longer has them; it never
     # fails, since nothing in a pull request can change what is already published.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
