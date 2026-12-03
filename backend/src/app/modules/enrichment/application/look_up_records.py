@@ -9,6 +9,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
 )
 from app.modules.enrichment.domain.provider import Candidate
+from app.modules.enrichment.domain.record_identifiers import same_thing, works
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -54,10 +55,15 @@ class LookUpRecordsQuery:
 
 @dataclass(frozen=True, kw_only=True)
 class LookedUpRecord:
-    """A record a source offered, and the items already matched to it."""
+    """A record a source offered, and the items already matched to it.
+
+    `edition_item_ids` are items holding another edition of the same work: the record
+    is not theirs (each edition is its own copy), but the person has the book.
+    """
 
     candidate: Candidate
     item_ids: tuple[uuid.UUID, ...]
+    edition_item_ids: tuple[uuid.UUID, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -177,13 +183,7 @@ class LookUpRecords(
         found = [] if isinstance(outcome, str) else outcome
         candidates = found[:RESULTS_PER_KIND]
         # Two reads for the whole group, however many records it offers.
-        matched = await matched_items(
-            self._repos, info.key, target.kind, candidates, scope
-        )
-        records = [
-            LookedUpRecord(candidate=candidate, item_ids=matched[candidate.external_id])
-            for candidate in candidates
-        ]
+        records = await looked_up(self._repos, info.key, target.kind, candidates, scope)
         return LookupGroup(
             provider=info.key,
             provider_label=info.label,
@@ -217,7 +217,7 @@ async def matched_items(
         provider, [c.external_id for c in candidates], scope=scope
     )
     shared = await repos.links.list_for_identifiers(
-        [i for c in candidates for i in c.identifiers], scope=scope
+        [i for c in candidates for i in same_thing(c.identifiers)], scope=scope
     )
     found: dict[str, tuple[uuid.UUID, ...]] = {}
     for candidate in candidates:
@@ -228,10 +228,45 @@ async def matched_items(
         ]
         items += [
             link.item_id
-            for identifier in candidate.identifiers
+            for identifier in same_thing(candidate.identifiers)
             for link in shared.get(identifier, [])
         ]
         found[candidate.external_id] = tuple(dict.fromkeys(items))
+    return found
+
+
+async def looked_up(
+    repos: EnrichmentRepos,
+    provider: str,
+    kind: str,
+    candidates: list[Candidate],
+    scope: ContentFilter,
+) -> list[LookedUpRecord]:
+    """Each record with the person's items matched to it and those with other editions.
+
+    One read more than `matched_items`, and only when a record names a work.
+    """
+    matched = await matched_items(repos, provider, kind, candidates, scope)
+    wanted = [w for c in candidates for w in works(c.identifiers)]
+    editions = (
+        await repos.links.list_for_identifiers(wanted, scope=scope) if wanted else {}
+    )
+    found: list[LookedUpRecord] = []
+    for candidate in candidates:
+        mine = matched[candidate.external_id]
+        others = [
+            link.item_id
+            for work in works(candidate.identifiers)
+            for link in editions.get(work, [])
+            if link.item_id not in mine
+        ]
+        found.append(
+            LookedUpRecord(
+                candidate=candidate,
+                item_ids=mine,
+                edition_item_ids=tuple(dict.fromkeys(others)),
+            )
+        )
     return found
 
 

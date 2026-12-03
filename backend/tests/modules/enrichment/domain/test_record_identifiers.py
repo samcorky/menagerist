@@ -2,7 +2,12 @@
 
 import pytest
 
-from app.modules.enrichment.domain.record_identifiers import identifier, identifiers
+from app.modules.enrichment.domain.record_identifiers import (
+    identifier,
+    identifiers,
+    same_thing,
+    works,
+)
 
 
 @pytest.mark.parametrize(
@@ -21,6 +26,9 @@ from app.modules.enrichment.domain.record_identifiers import identifier, identif
         ("isbn", None, None),
         ("imdb", 1160419, None),
         ("doi", "10.1000/182", None),
+        ("olwork", "OL45804W", "olwork:OL45804W"),
+        ("olwork", "/works/OL45804W", "olwork:OL45804W"),
+        ("olwork", "OL7353617M", None),
     ],
 )
 def test_an_identifier_is_kept_in_one_form_or_not_at_all(
@@ -40,3 +48,11 @@ def test_a_records_identifiers_are_each_kept_once_in_order() -> None:
             ("wikidata", "nonsense"),
         ]
     ) == ("imdb:tt1160419", "isbn:9780441172719")
+
+
+def test_a_work_is_kept_apart_from_what_names_the_same_thing() -> None:
+    """Two editions of one work are two things: the work only finds the other."""
+    found = ("imdb:tt1160419", "isbn:9780441172719", "olwork:OL45804W")
+
+    assert same_thing(found) == ("imdb:tt1160419", "isbn:9780441172719")
+    assert works(found) == ("olwork:OL45804W",)

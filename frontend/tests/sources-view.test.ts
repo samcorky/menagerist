@@ -36,7 +36,8 @@ const record = (id: string) =>
 		details: [],
 		image_url: null,
 		url: null,
-		item_ids: []
+		item_ids: [],
+		edition_item_ids: []
 	}) as LookupRecordResponse;
 
 describe('the kind in the address', () => {

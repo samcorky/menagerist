@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
@@ -42,6 +43,7 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.provider import (
     Candidate,
     ProviderImage,
@@ -984,3 +986,33 @@ def test_a_record_s_page_is_not_a_get(
 
     assert response.status_code == 405
     assert films.calls == 0
+
+
+def test_a_record_names_the_items_holding_another_edition_of_it(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Another edition of the same work is listed apart from the items matched."""
+    films.identifiers["m2"] = ("olwork:OL1W",)
+    repos = EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+    )
+    other = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
+    other.know(["olwork:OL1W"])
+    asyncio.run(repos.links.add(other))
+    client = _sources_client(["films"], films, books)
+    cast("FastAPI", client.app).dependency_overrides[get_enrichment_repos] = lambda: (
+        repos
+    )
+
+    body = _source_search(client, {"text": "matrix"}).json()
+
+    by_id = {r["external_id"]: r for r in body["items"]}
+    assert (by_id["m1"]["item_ids"], by_id["m1"]["edition_item_ids"]) == (
+        [str(ITEM)],
+        [],
+    )
+    assert (by_id["m2"]["item_ids"], by_id["m2"]["edition_item_ids"]) == (
+        [],
+        [str(ITEM)],
+    )

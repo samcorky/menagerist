@@ -51,7 +51,7 @@ logger = structlog.get_logger()
 
 # Bumped when a source's fields are mapped differently or a stored result changes
 # shape, so older entries are never read.
-CACHE_VERSION: Final = 4
+CACHE_VERSION: Final = 5
 # The longest a lookup waits for the next second before it asks the caller to retry.
 MAX_WAIT_SECONDS: Final = 1.5
 _ONE_SECOND: Final = timedelta(seconds=1)

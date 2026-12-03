@@ -4,10 +4,7 @@ import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Final
 
-from app.modules.enrichment.application.look_up_records import (
-    LookedUpRecord,
-    matched_items,
-)
+from app.modules.enrichment.application.look_up_records import LookedUpRecord, looked_up
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
@@ -122,8 +119,8 @@ class LookUpSourceRecord(
         for source in await self._repos.type_sources.list_all(scope=scope):
             if source.provider == key:
                 types[source.kind] = (*types.get(source.kind, ()), source.type_id)
-        own = await matched_items(self._repos, key, query.kind, [page.record], scope)
-        items = own[page.record.external_id]
+        [own] = await looked_up(self._repos, key, query.kind, [page.record], scope)
+        items = own.item_ids
         groups = [await self._group(provider, g, types, scope) for g in page.related]
         pictures = []
         if page.record.image:
@@ -143,7 +140,7 @@ class LookUpSourceRecord(
             provider_label=provider.info.label,
             kind=query.kind,
             kind_label=kind.label,
-            record=LookedUpRecord(candidate=page.record, item_ids=items),
+            record=own,
             summary=page.summary,
             type_ids=types.get(query.kind, ()),
             groups=groups,
@@ -158,9 +155,8 @@ class LookUpSourceRecord(
         scope: ContentFilter,
     ) -> RelatedGroup:
         """A linked group, each record with the items matched to it."""
-        records = list(group.records)
-        matched = await matched_items(
-            self._repos, provider.info.key, group.kind, records, scope
+        records = await looked_up(
+            self._repos, provider.info.key, group.kind, list(group.records), scope
         )
         kind = provider.info.kind(group.kind)
         return RelatedGroup(
@@ -168,10 +164,7 @@ class LookUpSourceRecord(
             label=group.label,
             kind=group.kind,
             kind_label=kind.label if kind else group.kind,
-            records=[
-                LookedUpRecord(candidate=r, item_ids=matched[r.external_id])
-                for r in records
-            ],
+            records=records,
             type_ids=types.get(group.kind, ()),
         )
 

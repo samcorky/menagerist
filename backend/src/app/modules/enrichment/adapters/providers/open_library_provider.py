@@ -186,9 +186,7 @@ class OpenLibraryProvider:
             external_id=olid,
             kind="book",
             fields=fields,
-            identifiers=identifiers(
-                [("isbn", fields.get("isbn_13")), ("isbn", fields.get("isbn_10"))]
-            ),
+            identifiers=_book_identifiers(fields, work),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
@@ -237,9 +235,7 @@ class OpenLibraryProvider:
             details=_book_lines(fields),
             image=_cover_ref(edition.get("covers")),
             url=f"{BASE_URL}/books/{olid}",
-            identifiers=identifiers(
-                [("isbn", fields.get("isbn_13")), ("isbn", fields.get("isbn_10"))]
-            ),
+            identifiers=_book_identifiers(fields, work),
         )
         return SourceRecord(
             record=record,
@@ -378,9 +374,9 @@ class OpenLibraryProvider:
         return body, olid
 
     async def _work(
-        self, olid: str, *, fields: str = "author_name,subject"
+        self, olid: str, *, fields: str = "key,author_name,subject"
     ) -> dict[str, object]:
-        """Read the work behind an edition: its authors' names and its subjects."""
+        """Read the work behind an edition: its key, authors' names and subjects."""
         response = await self._request(
             "/search.json",
             {"q": f"edition_key:{olid}", "fields": fields, "limit": 1},
@@ -514,7 +510,10 @@ def _candidate(doc: object) -> Candidate | None:
         image=str(cover) if cover is not None and cover > 0 else None,
         url=f"{BASE_URL}/books/{found.group(0)}",
         identifiers=identifiers(
-            ("isbn", isbn) for isbn in strings(edition.get("isbn"))
+            [
+                *(("isbn", isbn) for isbn in strings(edition.get("isbn"))),
+                ("olwork", doc.get("key")),
+            ]
         ),
     )
 
@@ -656,3 +655,16 @@ def _cover_ref(covers: object) -> str | None:
         if identifier is not None and identifier > 0:
             return str(identifier)
     return None
+
+
+def _book_identifiers(
+    fields: dict[str, object], work: dict[str, object]
+) -> tuple[str, ...]:
+    """An edition's ISBN, and the work it is an edition of."""
+    return identifiers(
+        [
+            ("isbn", fields.get("isbn_13")),
+            ("isbn", fields.get("isbn_10")),
+            ("olwork", work.get("key")),
+        ]
+    )
