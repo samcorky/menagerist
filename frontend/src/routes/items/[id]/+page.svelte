@@ -66,6 +66,9 @@
 	import ItemPath from '$lib/components/item-path.svelte';
 	import { reachChoices } from '$lib/item-reach';
 	import { allowsItemType, fitsLimits, parentsByType } from '$lib/connection-limits';
+	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
+	import TypeIcon from '$lib/components/type-icon.svelte';
+	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import { appearanceOf, inheritedFromParent } from '$lib/type-inheritance';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
@@ -1033,7 +1036,12 @@
 				class="min-w-0 space-y-4 lg:col-start-2 lg:row-start-2 2xl:col-start-3 2xl:row-start-1"
 			>
 				{#if node && reach.contents.length > 0}
-					<ItemContents nodeId={node.id} choices={reach.contents} refreshKey={reachKey} />
+					<ItemContents
+						nodeId={node.id}
+						choices={reach.contents}
+						refreshKey={reachKey}
+						itemTypes={nodeTypes}
+					/>
 				{/if}
 				{#if node}
 					<ItemSources
@@ -1099,6 +1107,7 @@
 													>
 														{other?.name ?? 'View item'}
 													</a>
+													<ItemTypeBadge look={itemTypeLook(other?.type, nodeTypes)} compact />
 													{#if other}
 														<NodeSummary
 															attributes={other.attributes}
@@ -1211,9 +1220,16 @@
 								{#if selectedTargets.length > 0}
 									<ul class="flex flex-wrap gap-1.5">
 										{#each selectedTargets as target (target.id)}
+											{@const look = itemTypeLook(target.type, nodeTypes)}
 											<li>
 												<Badge variant="secondary" class="pr-1">
+													{#if look}
+														<TypeIcon icon={look.icon} colour={look.colour} class="text-sm" />
+													{/if}
 													<span class="max-w-40 truncate" title={target.name}>{target.name}</span>
+													{#if look}
+														<span class="sr-only">({look.label})</span>
+													{/if}
 													<button
 														type="button"
 														onclick={() => removeSelectedTarget(target.id)}
@@ -1265,9 +1281,11 @@
 																size="sm"
 															/>
 														</span>
-														<span class="ml-2 shrink-0 text-xs text-muted-foreground">
-															{candidate.type ?? ''}
-														</span>
+														<ItemTypeBadge
+															look={itemTypeLook(candidate.type, nodeTypes)}
+															class="ml-2"
+															compact
+														/>
 													</button>
 												</li>
 											{/each}

@@ -1653,7 +1653,7 @@
 	<AddItemsDialog
 		open={addOpen}
 		collectionId={canonicalId}
-		{typeLabels}
+		{itemTypes}
 		onOpenChange={handleAddOpenChange}
 		onAdded={refreshAfterChange}
 	/>

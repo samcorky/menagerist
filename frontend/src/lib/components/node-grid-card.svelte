@@ -119,12 +119,15 @@
 			</div>
 			{#if categoryLabel}
 				<p
-					class="mt-0.5 truncate text-xs text-muted-foreground"
+					class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
 					title={categoryParent ? `${categoryParent} › ${categoryLabel}` : undefined}
 				>
-					{categoryLabel}{#if categoryParent}<span class="sr-only">
-							, a subtype of {categoryParent}
-						</span>{/if}
+					<TypeIcon icon={typeIcon} colour={typeColour} class="text-sm" />
+					<span class="truncate">
+						{categoryLabel}{#if categoryParent}<span class="sr-only">
+								, a subtype of {categoryParent}
+							</span>{/if}
+					</span>
 				</p>
 			{/if}
 			{#if item.tags.length > 0}

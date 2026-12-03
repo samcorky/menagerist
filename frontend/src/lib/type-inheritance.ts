@@ -1,6 +1,6 @@
 import { archivedKeys } from '$lib/schema-meta';
 
-type AppearanceType = {
+export type AppearanceType = {
 	slug: string;
 	parent?: string | null;
 	icon?: string | null;

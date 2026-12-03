@@ -5,18 +5,23 @@
 	import * as Item from '$lib/components/ui/item/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import { fetchContents, mayHaveMore, pickChoice, type ReachChoice } from '$lib/item-reach';
-	import type { NodeContentsEntryResponse } from '$lib/api/client';
+	import type { NodeContentsEntryResponse, NodeTypeResponse } from '$lib/api/client';
+	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
+	import { typeLook } from '$lib/item-type-look';
 
 	let {
 		nodeId,
 		choices,
-		refreshKey
+		refreshKey,
+		itemTypes = []
 	}: {
 		nodeId: string;
 		/** The relationships through which this item holds others, worded as "Contains". */
 		choices: ReachChoice[];
 		/** Changes when the item's connections do, to fetch again. */
 		refreshKey: unknown;
+		/** The item types, to show each item's name, icon and colour. */
+		itemTypes?: readonly NodeTypeResponse[];
 	} = $props();
 
 	let picked = $state('');
@@ -91,6 +96,7 @@
 									>
 										{entry.item.name}
 									</a>
+									<ItemTypeBadge look={typeLook(entry.item.type, itemTypes)} compact />
 									{#if entry.depth > 1}
 										<span class="text-xs text-muted-foreground">{entry.depth} levels in</span>
 									{/if}
