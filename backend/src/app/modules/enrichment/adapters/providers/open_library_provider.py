@@ -9,6 +9,7 @@ returned, and a person's item type decides which they fill (#358). See
 """
 
 import re
+from dataclasses import replace
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 from urllib.parse import urlsplit
@@ -35,6 +36,8 @@ from app.modules.enrichment.domain.provider import (
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    RelatedRecords,
+    SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
@@ -60,6 +63,8 @@ MAX_TEXT: Final = 200
 # A lookup asks one record more than it shows, to know whether there are more.
 _MAX_LIMIT: Final = 40
 _MAX_SUBJECTS: Final = 20
+# How many records a group on a record's page shows.
+_RELATED_LENGTH: Final = 20
 _SEARCH_FIELDS: Final = ",".join(
     (
         "key",
@@ -186,6 +191,118 @@ class OpenLibraryProvider:
             ),
         )
 
+    async def record(self, kind: str, external_id: str) -> SourceRecord:
+        """Return a book with its authors and more by them, or an author's books.
+
+        A book takes three requests: the edition, its work (for the authors), and the
+        first author's best-known books. An author takes two: the record and its books.
+
+        Raises:
+            NotFoundError: If the id is not one of the kind's ids, or there is no such
+                record.
+            ProviderUnavailableError: If a request fails.
+        """
+        _require_kind(kind)
+        if kind == "author":
+            return await self._author_record(external_id)
+        if not _EDITION_ID.fullmatch(external_id):
+            msg = f"Open Library has no book '{external_id}'."
+            raise NotFoundError(msg)
+        edition, olid = await self._edition(external_id, followed=False)
+        work = await self._work(olid, fields="key,author_name,author_key,subject")
+        fields = _fields(edition, work, olid)
+        authors = _work_authors(work)
+        related = [
+            RelatedRecords(
+                key="authors", label="Written by", kind="author", records=authors
+            )
+        ]
+        if authors:
+            first = authors[0]
+            books = await self._books_by(first.external_id)
+            this_work = string_or_none(work.get("key"))
+            related.append(
+                RelatedRecords(
+                    key="more_by",
+                    label=f"More by {first.title}",
+                    kind="book",
+                    records=tuple(
+                        book for key, book in books if key is None or key != this_work
+                    ),
+                )
+            )
+        record = Candidate(
+            external_id=olid,
+            title=str(fields["title"]),
+            details=_book_lines(fields),
+            image=_cover_ref(edition.get("covers")),
+            url=f"{BASE_URL}/books/{olid}",
+            identifiers=identifiers(
+                [("isbn", fields.get("isbn_13")), ("isbn", fields.get("isbn_10"))]
+            ),
+        )
+        return SourceRecord(
+            record=record,
+            summary=_bio(edition.get("description")),
+            related=tuple(group for group in related if group.records),
+        )
+
+    async def _author_record(self, olid: str) -> SourceRecord:
+        """An author with their biography and their best-known books."""
+        if not _AUTHOR_ID.fullmatch(olid):
+            msg = f"Open Library has no author '{olid}'."
+            raise NotFoundError(msg)
+        response = await self._request(f"/authors/{olid}.json", missing_ok=True)
+        body = _body(response) if response.status != HTTPStatus.NOT_FOUND else {}
+        if _type_key(body) in (None, "/type/delete", "/type/redirect"):
+            msg = f"Open Library has no author '{olid}'."
+            raise NotFoundError(msg)
+        found = _author_candidate({**body, "key": f"/authors/{olid}"})
+        if found is None:
+            raise _unreadable("author has no name")
+        books = tuple(book for _key, book in await self._books_by(olid))
+        fields = _author_fields(body, olid)
+        return SourceRecord(
+            record=replace(
+                found,
+                identifiers=identifiers(
+                    [
+                        ("imdb", fields.get("imdb_id")),
+                        ("wikidata", fields.get("wikidata_id")),
+                    ]
+                ),
+            ),
+            summary=_bio(body.get("bio")),
+            related=(
+                (
+                    RelatedRecords(
+                        key="books", label="Books", kind="book", records=books
+                    ),
+                )
+                if books
+                else ()
+            ),
+        )
+
+    async def _books_by(self, author: str) -> list[tuple[str | None, Candidate]]:
+        """An author's books with the most editions first, each with its work's key."""
+        response = await self._request(
+            "/search.json",
+            {
+                "q": f"author_key:{author}",
+                "sort": "editions",
+                "limit": _RELATED_LENGTH,
+                "fields": _SEARCH_FIELDS,
+            },
+        )
+        docs = _body(response).get("docs")
+        listed = docs if isinstance(docs, list) else []
+        return [
+            (string_or_none(doc.get("key")), found)
+            for doc in listed
+            if isinstance(doc, dict) and (found := _candidate(doc)) is not None
+        ]
+
     async def _find_authors(
         self, query: str, limit: int, offset: int
     ) -> list[Candidate]:
@@ -260,11 +377,13 @@ class OpenLibraryProvider:
             return await self._edition(target.group(1), followed=True)
         return body, olid
 
-    async def _work(self, olid: str) -> dict[str, object]:
+    async def _work(
+        self, olid: str, *, fields: str = "author_name,subject"
+    ) -> dict[str, object]:
         """Read the work behind an edition: its authors' names and its subjects."""
         response = await self._request(
             "/search.json",
-            {"q": f"edition_key:{olid}", "fields": "author_name,subject", "limit": 1},
+            {"q": f"edition_key:{olid}", "fields": fields, "limit": 1},
         )
         docs = _body(response).get("docs")
         first = docs[0] if isinstance(docs, list) and docs else None
@@ -504,3 +623,36 @@ def _fields(
         "cover_url": _cover_url(edition.get("covers")),
         "url": f"{BASE_URL}/books/{olid}",
     }
+
+
+def _work_authors(work: dict[str, object]) -> tuple[Candidate, ...]:
+    """The work's authors, by the names and ids its search result lists side by side."""
+    names = strings(work.get("author_name"))
+    keys = strings(work.get("author_key"))
+    found = (
+        _author_candidate({"key": f"/authors/{key}", "name": name})
+        for key, name in zip(keys, names, strict=False)
+    )
+    return tuple(author for author in found if author is not None)
+
+
+def _book_lines(fields: dict[str, object]) -> tuple[str, ...]:
+    """A book's lines, as a search result words them: who and when, publisher, ISBN."""
+    authors = ", ".join(strings(fields.get("authors"))[:2])
+    year = fields.get("publish_year")
+    who = " · ".join(part for part in (authors, str(year) if year else "") if part)
+    publisher = first_string(fields.get("publishers"))
+    isbn = fields.get("isbn_13") or fields.get("isbn_10")
+    lines = (who, publisher, f"ISBN {isbn}" if isbn else None)
+    return tuple(line for line in lines if line)
+
+
+def _cover_ref(covers: object) -> str | None:
+    """The first real cover id, as the reference `image` reads."""
+    if not isinstance(covers, list):
+        return None
+    for cover in covers:
+        identifier = whole_number(cover)
+        if identifier is not None and identifier > 0:
+            return str(identifier)
+    return None

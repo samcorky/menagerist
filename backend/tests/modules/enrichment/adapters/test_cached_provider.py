@@ -34,6 +34,8 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     ProviderPolicy,
     RecordKind,
+    RelatedRecords,
+    SourceRecord,
 )
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
@@ -451,3 +453,68 @@ async def test_a_cached_search_keeps_each_results_shared_identifiers() -> None:
     assert {c.external_id: c.identifiers for c in again}["B1"] == (
         "isbn:9780441172719",
     )
+
+
+def with_page(inner: InMemoryEnrichmentProvider) -> SourceRecord:
+    """Give B1 a summary and a group of linked records; return the page it makes."""
+    inner.summaries["B1"] = "A desert planet."
+    inner.related["B1"] = (
+        RelatedRecords(
+            key="more_by",
+            label="More by Frank Herbert",
+            kind="book",
+            records=(
+                Candidate(
+                    external_id="B2",
+                    title="Dune Messiah",
+                    details=("1969",),
+                    image="b2",
+                    url="https://example.org/B2",
+                    identifiers=("isbn:9780441172696",),
+                ),
+            ),
+        ),
+    )
+    return SourceRecord(
+        record=Candidate(external_id="B1", title="Dune"),
+        summary="A desert planet.",
+        related=inner.related["B1"],
+    )
+
+
+async def test_a_record_s_page_is_cached_with_what_is_linked_to_it() -> None:
+    """The page comes back whole from the cache, its linked groups included."""
+    cached, inner = build()
+    expected = with_page(inner)
+
+    first = await cached.record("book", "B1")
+    second = await cached.record("book", "B1")
+
+    assert first == second == expected
+    assert inner.calls == 1
+
+
+async def test_a_record_s_page_stored_in_another_shape_is_asked_again() -> None:
+    """An entry that is not a page is not trusted: the source is asked."""
+    store = InMemoryShortLivedStore()
+    cached, inner = build(store)
+    expected = with_page(inner)
+    await store.put(
+        cache_namespace("demo"),
+        _address("record", "book", "B1", None),
+        {"record": {"title": 5}},
+        ttl=timedelta(hours=1),
+    )
+
+    assert await cached.record("book", "B1") == expected
+    assert inner.calls == 1
+
+
+async def test_a_record_s_page_that_is_missing_is_not_cached() -> None:
+    """A record the source does not have stays not found, and is asked again."""
+    cached, inner = build()
+
+    for _ in range(2):
+        with pytest.raises(NotFoundError):
+            await cached.record("book", "B9")
+    assert inner.calls == 2

@@ -195,3 +195,17 @@ async def test_a_cursor_from_another_list_is_refused() -> None:
     """A cursor that is not a source position cannot be resumed from."""
     with pytest.raises(InvalidCursorError):
         await _World(3).page(after=Cursor.after_id(uuid.uuid7()))
+
+
+async def test_a_match_to_another_kind_with_the_same_number_is_not_this_record() -> (
+    None
+):
+    """A source may number each kind on its own (TMDB's film 1 is not person 1)."""
+    world = _World(3)
+    await world.repos.links.add(
+        EnrichmentLink.create(ALICE.id, ITEM, "many", "other", "1", {})
+    )
+
+    page = await world.page()
+
+    assert {r.candidate.external_id: r.item_ids for r in page.items}["1"] == ()

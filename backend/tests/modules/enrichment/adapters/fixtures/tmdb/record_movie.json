@@ -1,0 +1,196 @@
+{
+  "id": 438631,
+  "title": "Dune",
+  "original_title": "Dune",
+  "overview": "Paul Atreides, a brilliant and gifted young man born into a great destiny beyond his understanding, must travel to the most dangerous planet in the universe to ensure the future of his family and his people. As malevolent forces explode into conflict over the planet's exclusive supply of the most precious resource in existence - a commodity capable of unlocking humanity's greatest potential - only those who can conquer their fear will survive.",
+  "release_date": "2021-09-15",
+  "runtime": 155,
+  "poster_path": "/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg",
+  "imdb_id": "tt1160419",
+  "belongs_to_collection": {
+    "id": 726871,
+    "name": "Dune Collection",
+    "poster_path": "/lxIGYkpvYjLtYtZH684AQft0FhD.jpg",
+    "backdrop_path": "/ygVSGv86R0BTOKJIb8RQ1sFxs4q.jpg"
+  },
+  "genres": [
+    {
+      "id": 878,
+      "name": "Science Fiction"
+    },
+    {
+      "id": 12,
+      "name": "Adventure"
+    }
+  ],
+  "credits": {
+    "cast": [
+      {
+        "id": 1190668,
+        "name": "Timoth\u00e9e Chalamet",
+        "character": "Paul Atreides",
+        "order": 0,
+        "known_for_department": "Acting",
+        "profile_path": "/dFxpwRpmzpVfP1zjluH68DeQhyj.jpg"
+      },
+      {
+        "id": 933238,
+        "name": "Rebecca Ferguson",
+        "character": "Lady Jessica Atreides",
+        "order": 1,
+        "known_for_department": "Acting",
+        "profile_path": "/lJloTOheuQSirSLXNA3JHsrMNfH.jpg"
+      },
+      {
+        "id": 25072,
+        "name": "Oscar Isaac",
+        "character": "Duke Leto Atreides",
+        "order": 2,
+        "known_for_department": "Acting",
+        "profile_path": "/dW5U5yrIIPmMjRThR9KT2xH6nTz.jpg"
+      },
+      {
+        "id": 117642,
+        "name": "Jason Momoa",
+        "character": "Duncan Idaho",
+        "order": 3,
+        "known_for_department": "Acting",
+        "profile_path": "/rsdpJXHtKDq4oAlWQyF01N4neBV.jpg"
+      },
+      {
+        "id": 1640,
+        "name": "Stellan Skarsg\u00e5rd",
+        "character": "Baron Vladimir Harkonnen",
+        "order": 4,
+        "known_for_department": "Acting",
+        "profile_path": "/mW7xmtGV4y79kQGn0zkKVGDMAmw.jpg"
+      },
+      {
+        "id": 196179,
+        "name": "Stephen McKinley Henderson",
+        "character": "Thufir Hawat",
+        "order": 5,
+        "known_for_department": "Acting",
+        "profile_path": "/z2weSPo4sdMNj47tP5o0me41r2z.jpg"
+      },
+      {
+        "id": 16851,
+        "name": "Josh Brolin",
+        "character": "Gurney Halleck",
+        "order": 6,
+        "known_for_department": "Acting",
+        "profile_path": "/7QpneI3HoZCCDVPyWx3p3t7yeo7.jpg"
+      },
+      {
+        "id": 3810,
+        "name": "Javier Bardem",
+        "character": "Stilgar",
+        "order": 7,
+        "known_for_department": "Acting",
+        "profile_path": "/zfRID0jx8DKBluPGU9xtk9sZWUt.jpg"
+      },
+      {
+        "id": 195666,
+        "name": "Sharon Duncan-Brewster",
+        "character": "Dr. Liet Kynes",
+        "order": 8,
+        "known_for_department": "Acting",
+        "profile_path": "/gp5h6rOrqBrIGgID4AMd58O6Ow6.jpg"
+      },
+      {
+        "id": 1622,
+        "name": "Chang Chen",
+        "character": "Dr. Wellington Yueh",
+        "order": 9,
+        "known_for_department": "Acting",
+        "profile_path": "/tkROVkn6yoqF3AcQ4hneOursHXR.jpg"
+      },
+      {
+        "id": 543530,
+        "name": "Dave Bautista",
+        "character": "Beast Rabban Harkonnen",
+        "order": 10,
+        "known_for_department": "Acting",
+        "profile_path": "/snk6JiXOOoRjPtHU5VMoy6qbd32.jpg"
+      },
+      {
+        "id": 83854,
+        "name": "David Dastmalchian",
+        "character": "Piter de Vries",
+        "order": 11,
+        "known_for_department": "Acting",
+        "profile_path": "/eLafwcpL64CqzwjjSgKpO7Rv4ae.jpg"
+      },
+      {
+        "id": 505710,
+        "name": "Zendaya",
+        "character": "Chani",
+        "order": 12,
+        "known_for_department": "Acting",
+        "profile_path": "/1qup8tSt95HLbcy2c2xrx4iJNxv.jpg"
+      },
+      {
+        "id": 44079,
+        "name": "Charlotte Rampling",
+        "character": "Reverend Mother Mohiam",
+        "order": 13,
+        "known_for_department": "Acting",
+        "profile_path": "/7fhg5FCcl0VfYERP5D0unpybqgx.jpg"
+      },
+      {
+        "id": 205923,
+        "name": "Babs Olusanmokun",
+        "character": "Jamis",
+        "order": 14,
+        "known_for_department": "Acting",
+        "profile_path": "/bqycmpUrpISeLzQniiYwAZ5X1RN.jpg"
+      }
+    ],
+    "crew": [
+      {
+        "id": 137427,
+        "name": "Denis Villeneuve",
+        "job": "Director",
+        "department": "Directing",
+        "known_for_department": "Directing",
+        "profile_path": "/xzQYqb4nR8xT7Zdw5itbEL9K3fd.jpg"
+      },
+      {
+        "id": 12506,
+        "name": "Frank Herbert",
+        "job": "Novel",
+        "department": "Writing",
+        "known_for_department": "Writing",
+        "profile_path": "/1uE09gzcwXMjCfXZfXXwNDIHaXG.jpg"
+      },
+      {
+        "id": 27,
+        "name": "Eric Roth",
+        "job": "Screenplay",
+        "department": "Writing",
+        "known_for_department": "Writing",
+        "profile_path": "/vHWaxFjztf880pXp1PJwyI26oeB.jpg"
+      },
+      {
+        "id": 137427,
+        "name": "Denis Villeneuve",
+        "job": "Screenplay",
+        "department": "Writing",
+        "known_for_department": "Directing",
+        "profile_path": "/xzQYqb4nR8xT7Zdw5itbEL9K3fd.jpg"
+      },
+      {
+        "id": 564940,
+        "name": "Jon Spaihts",
+        "job": "Screenplay",
+        "department": "Writing",
+        "known_for_department": "Writing",
+        "profile_path": "/n5JF0cYCWe8AUqb4Sto042rnG4e.jpg"
+      }
+    ]
+  },
+  "external_ids": {
+    "imdb_id": "tt1160419",
+    "wikidata_id": "Q60834962"
+  }
+}

@@ -22,7 +22,11 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     UnknownRecordKindError,
 )
-from app.modules.enrichment.domain.provider import ProviderImage
+from app.modules.enrichment.domain.provider import (
+    ProviderImage,
+    RelatedRecords,
+    SourceRecord,
+)
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_http import (
@@ -682,3 +686,122 @@ async def test_a_fetched_record_carries_the_ids_other_sources_share(
 
     assert record.identifiers == expected
     assert len(http.requests) == 1
+
+
+# A record's page (#1009). The `record_*` fixtures were taken from the live API on
+# 2026-12-03 with `append_to_response`, and trimmed: Dune (2021, `/movie/438631`) and
+# its collection (`/collection/726871`), Breaking Bad (`/tv/1396`) and Keanu Reeves
+# (`/person/6384`, his 30 most voted-for roles and 8 crew credits).
+
+
+def groups(record: SourceRecord) -> dict[str, RelatedRecords]:
+    """The record's linked groups by key."""
+    return {group.key: group for group in record.related}
+
+
+async def test_a_film_s_page_lists_its_people_and_its_collection() -> None:
+    """Directed by, Written by, Cast and Part of, from one request."""
+    http = world(movie__438631=fixture("record_movie"))
+
+    page = await provider(http).record("movie", "438631")
+
+    assert page.record.title == "Dune"
+    assert page.record.external_id == "438631"
+    assert page.record.url == "https://www.themoviedb.org/movie/438631"
+    assert page.record.image == "v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg"
+    assert page.record.identifiers == ("imdb:tt1160419", "wikidata:Q60834962")
+    assert page.summary is not None
+    assert page.summary.startswith("Paul Atreides")
+    assert [(g.key, g.label, g.kind) for g in page.related] == [
+        ("directors", "Directed by", "person"),
+        ("writers", "Written by", "person"),
+        ("cast", "Cast", "person"),
+        ("collection", "Part of", "collection"),
+    ]
+    found = groups(page)
+    assert [r.title for r in found["directors"].records] == ["Denis Villeneuve"]
+    # One entry a person, with every writing job they had.
+    writers = {r.title: r.details for r in found["writers"].records}
+    assert writers["Frank Herbert"] == ("Novel",)
+    assert writers["Denis Villeneuve"] == ("Screenplay",)
+    assert len(writers) == len(set(writers))
+    first = found["cast"].records[0]
+    assert (first.title, first.details, first.external_id) == (
+        "Timothée Chalamet",
+        ("Paul Atreides",),
+        "1190668",
+    )
+    assert first.url == "https://www.themoviedb.org/person/1190668"
+    assert first.image == "dFxpwRpmzpVfP1zjluH68DeQhyj.jpg"
+    [collection] = found["collection"].records
+    assert (collection.title, collection.external_id) == ("Dune Collection", "726871")
+    assert paths(http) == ["/movie/438631"]
+
+
+async def test_a_collection_s_page_lists_its_films_in_the_order_they_came_out() -> None:
+    """The films in a collection, with their years, as films."""
+    http = world(collection__726871=fixture("record_collection"))
+
+    page = await provider(http).record("collection", "726871")
+
+    assert page.record.title == "Dune Collection"
+    [films] = page.related
+    assert (films.key, films.label, films.kind) == ("films", "Films", "movie")
+    assert [(r.title, r.details[0]) for r in films.records] == [
+        ("Dune", "2021"),
+        ("Dune: Part Two", "2024"),
+        ("Dune: Part Three", "2026"),
+    ]
+
+
+async def test_a_person_s_page_lists_their_films_and_series_most_known_first() -> None:
+    """Roles and crew jobs, one entry a title, and no appearances as themselves."""
+    http = world(person__6384=fixture("record_person"))
+
+    page = await provider(http).record("person", "6384")
+
+    assert page.record.title == "Keanu Reeves"
+    assert page.summary is not None
+    found = groups(page)
+    assert [(g.key, g.label, g.kind) for g in page.related] == [
+        ("films", "Films", "movie"),
+        ("series", "TV series", "tv"),
+    ]
+    films = found["films"].records
+    assert (films[0].title, films[0].details) == ("The Matrix", ("1999 · Neo",))
+    wick = [r for r in films if r.title == "John Wick"]
+    assert len(wick) == 1
+    assert wick[0].details == ("2014 · John Wick, Executive Producer",)
+    shows = [r.title for r in found["series"].records]
+    assert "The Tonight Show Starring Jimmy Fallon" not in shows
+
+
+async def test_a_series_page_lists_who_created_it_and_its_cast() -> None:
+    """Created by, then the cast with the parts they play."""
+    http = world(tv__1396=fixture("record_tv"))
+
+    page = await provider(http).record("tv", "1396")
+
+    assert page.record.title == "Breaking Bad"
+    assert [g.key for g in page.related] == ["creators", "cast"]
+    assert [r.title for r in groups(page)["creators"].records] == ["Vince Gilligan"]
+    assert groups(page)["cast"].records[0].details == ("Walter White",)
+
+
+async def test_a_record_s_page_for_a_missing_record_is_not_found() -> None:
+    """A number TMDB does not know is not found, as with fetch."""
+    http = InMemoryOutboundHttp()
+    url = f"{API}/movie/9"
+    http.reply(url, served(url, fixture("missing"), status=404))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).record("movie", "9")
+
+
+async def test_a_record_s_page_refuses_an_id_that_is_not_a_number() -> None:
+    """Nothing is asked for an id that cannot be a TMDB number."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).record("movie", "../603")
+    assert http.requests == []

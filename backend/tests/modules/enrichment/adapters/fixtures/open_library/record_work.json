@@ -1,0 +1,27 @@
+{
+  "numFound": 1,
+  "start": 0,
+  "numFoundExact": true,
+  "num_found": 1,
+  "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+  "q": "edition_key:OL7353617M",
+  "offset": null,
+  "docs": [
+    {
+      "author_key": [
+        "OL34184A"
+      ],
+      "author_name": [
+        "Roald Dahl"
+      ],
+      "key": "/works/OL45804W",
+      "subject": [
+        "Animals",
+        "Hunger",
+        "Open Library Staff Picks",
+        "Juvenile fiction",
+        "Children's stories, English"
+      ]
+    }
+  ]
+}

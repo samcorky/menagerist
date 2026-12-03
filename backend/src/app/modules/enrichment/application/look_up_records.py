@@ -177,7 +177,9 @@ class LookUpRecords(
         found = [] if isinstance(outcome, str) else outcome
         candidates = found[:RESULTS_PER_KIND]
         # Two reads for the whole group, however many records it offers.
-        matched = await matched_items(self._repos, info.key, candidates, scope)
+        matched = await matched_items(
+            self._repos, info.key, target.kind, candidates, scope
+        )
         records = [
             LookedUpRecord(candidate=candidate, item_ids=matched[candidate.external_id])
             for candidate in candidates
@@ -197,10 +199,14 @@ class LookUpRecords(
 async def matched_items(
     repos: EnrichmentRepos,
     provider: str,
+    kind: str,
     candidates: list[Candidate],
     scope: ContentFilter,
 ) -> dict[str, tuple[uuid.UUID, ...]]:
     """The person's items for each record: matched to it, then sharing an id with it.
+
+    Records are all of `kind`: a source may number each kind on its own, so a match to
+    another kind's record of the same number is not a match to this one.
 
     Two reads whatever the number of records: the matches to these records at their
     own source, then the matches anywhere that share an identifier with one (an
@@ -215,7 +221,11 @@ async def matched_items(
     )
     found: dict[str, tuple[uuid.UUID, ...]] = {}
     for candidate in candidates:
-        items = [link.item_id for link in same.get(candidate.external_id, [])]
+        items = [
+            link.item_id
+            for link in same.get(candidate.external_id, [])
+            if link.kind == kind
+        ]
         items += [
             link.item_id
             for identifier in candidate.identifiers
