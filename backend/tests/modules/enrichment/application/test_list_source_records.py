@@ -209,3 +209,23 @@ async def test_a_match_to_another_kind_with_the_same_number_is_not_this_record()
     page = await world.page()
 
     assert {r.candidate.external_id: r.item_ids for r in page.items}["1"] == ()
+
+
+async def test_an_item_holding_another_edition_is_named_apart_from_a_match() -> None:
+    """Two editions of a work stay two records: the other is noted, never matched."""
+    world = _World(3)
+    world.source.identifiers["1"] = ("isbn:9780000000001", "olwork:OL1W")
+    world.source.identifiers["2"] = ("isbn:9780000000002", "olwork:OL1W")
+    exact = EnrichmentLink.create(ALICE.id, ITEM, "many", "thing", "1", {})
+    exact.know(["isbn:9780000000001", "olwork:OL1W"])
+    await world.repos.links.add(exact)
+    bobs = EnrichmentLink.create(BOB.id, uuid.uuid4(), "many", "thing", "9", {})
+    bobs.know(["olwork:OL1W"])
+    await world.repos.links.add(bobs)
+
+    page = await world.page()
+
+    by_id = {r.candidate.external_id: r for r in page.items}
+    assert (by_id["1"].item_ids, by_id["1"].edition_item_ids) == ((ITEM,), ())
+    assert (by_id["2"].item_ids, by_id["2"].edition_item_ids) == ((), (ITEM,))
+    assert (by_id["0"].item_ids, by_id["0"].edition_item_ids) == ((), ())

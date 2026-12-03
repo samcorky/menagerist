@@ -2520,3 +2520,12 @@ Opening a result on the Sources page showed the record alone. A record's page (#
 - **Pictures come from every source the person's matching items are linked at:** the record's own first, then the same thing's at up to three other turned-on sources. One that cannot be had (a source down, busy or without it) is left out; it never fails the page.
 - **`POST /enrichment/sources/{provider}/kinds/{kind}/records/{external_id}/lookup`.** A `POST` action because it asks outside services. The rule is now in API_STYLE as well.
 - **Not yet:** Connect, which joins a record you have to this one with the right relationship, comes with #368. The Open Library series a book belongs to is not offered, since Open Library has no dependable series data.
+
+## Another edition of a book is shown, not matched (2026-12-03)
+
+A book matched to one Open Library edition showed as missing wherever a source listed another edition of it (#1036), since editions have their own ids and ISBNs.
+
+- **Editions stay distinct.** Each edition is its own copy and can be its own item, so another edition never makes a record yours, and two editions are never merged.
+- **Open Library's work is kept with the shared identifiers,** as `olwork:OL45804W`, on search results, fetched books and matches. Its search and the work lookup already return it, so it costs no request. It lives in the identifiers a match already keeps (with undo and the cache), but `record_identifiers.works` and `same_thing` keep it apart: "is this yours?" reads only `same_thing`.
+- **Each looked-up record also lists `edition_item_ids`:** the person's items holding another edition of its work, one read more and only when a record names a work. The search popup, the Sources page and a record's page all read it through `looked_up`.
+- **A match learns its work the next time it is fetched or reviewed.** The cache version was bumped so cached results gain theirs at once.

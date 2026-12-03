@@ -363,6 +363,7 @@ LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
             "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
             "url": "https://www.themoviedb.org/movie/105",
             "item_ids": [],
+            "edition_item_ids": [],
         }
     ],
     "failure": None,
@@ -426,11 +427,18 @@ class LookupRecordResponse(CandidateResponse):
     """A record a source offered, and the items already matched to it."""
 
     model_config = ConfigDict(
-        json_schema_extra={"examples": [{**CANDIDATE_EXAMPLE, "item_ids": []}]}
+        json_schema_extra={
+            "examples": [{**CANDIDATE_EXAMPLE, "item_ids": [], "edition_item_ids": []}]
+        }
     )
 
     item_ids: list[uuid.UUID] = Field(
         description="Items the person already has matched to this record."
+    )
+    edition_item_ids: list[uuid.UUID] = Field(
+        description="Items holding another edition of the same work (a book matched "
+        + "to another of its editions). The record is not theirs, but the person has "
+        + "the book; it can still be added as an edition of its own.",
     )
 
 
@@ -473,6 +481,7 @@ class LookupGroupResponse(BaseModel):
                         record.candidate, group.provider
                     ).model_dump(),
                     item_ids=list(record.item_ids),
+                    edition_item_ids=list(record.edition_item_ids),
                 )
                 for record in group.records
             ],
@@ -833,6 +842,7 @@ class SourceRecordsPageResponse(BaseModel):
                         record.candidate, provider
                     ).model_dump(),
                     item_ids=list(record.item_ids),
+                    edition_item_ids=list(record.edition_item_ids),
                 )
                 for record in page.items
             ],
@@ -845,6 +855,7 @@ def _looked_up(record: LookedUpRecord, provider: str) -> LookupRecordResponse:
     return LookupRecordResponse(
         **CandidateResponse.from_domain(record.candidate, provider).model_dump(),
         item_ids=list(record.item_ids),
+        edition_item_ids=list(record.edition_item_ids),
     )
 
 
@@ -862,6 +873,7 @@ RELATED_GROUP_EXAMPLE: dict[str, Any] = {
             "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
             "url": "https://www.themoviedb.org/person/9340",
             "item_ids": [],
+            "edition_item_ids": [],
         }
     ],
 }
@@ -917,7 +929,11 @@ class SourceRecordResponse(BaseModel):
                     "provider_label": "TMDB",
                     "kind": "movie",
                     "kind_label": "Films",
-                    "record": {**CANDIDATE_EXAMPLE, "item_ids": []},
+                    "record": {
+                        **CANDIDATE_EXAMPLE,
+                        "item_ids": [],
+                        "edition_item_ids": [],
+                    },
                     "summary": "Set in the 22nd century, The Matrix tells the story "
                     + "of a computer hacker.",
                     "type_ids": LOOKUP_GROUP_EXAMPLE["type_ids"],

@@ -4,6 +4,10 @@ A match keeps the identifiers its record has, as `scheme:value` text in one form
 scheme, so the same film at TMDB and the book it is based on at Open Library meet on a
 shared Wikidata or IMDb id, and two editions of a book on their ISBN-13. Plain functions
 with no I/O.
+
+One scheme is kept apart: `olwork`, the Open Library work an edition belongs to. Two
+editions of a work are not the same thing (each is its own copy, and can be its own
+item), so a work never makes a record yours; it only finds the other editions you have.
 """
 
 import re
@@ -16,6 +20,9 @@ if TYPE_CHECKING:
 
 _IMDB: Final = re.compile(r"(?:tt|nm)[0-9]{7,10}")
 _WIKIDATA: Final = re.compile(r"Q[1-9][0-9]{0,11}")
+_OPEN_LIBRARY_WORK: Final = re.compile(r"(?:/works/)?(OL[0-9]{1,12}W)")
+# Schemes naming what a record is an edition of, rather than the record itself.
+_WORK_SCHEMES: Final = ("olwork:",)
 
 
 def _isbn_13(isbn: str) -> str:
@@ -37,6 +44,9 @@ def identifier(scheme: str, raw: object) -> str | None:
     if scheme == "wikidata":
         upper = text.upper()
         return f"wikidata:{upper}" if _WIKIDATA.fullmatch(upper) else None
+    if scheme == "olwork":
+        found = _OPEN_LIBRARY_WORK.fullmatch(text)
+        return f"olwork:{found.group(1)}" if found else None
     if scheme == "isbn":
         isbn = normalise_isbn(text)
         return f"isbn:{_isbn_13(isbn)}" if isbn else None
@@ -47,3 +57,13 @@ def identifiers(pairs: Iterable[tuple[str, object]]) -> tuple[str, ...]:
     """Each usable identifier once, in order, from `(scheme, value)` pairs."""
     found = {identifier(scheme, raw) for scheme, raw in pairs}
     return tuple(sorted(found - {None}))  # type: ignore[arg-type]
+
+
+def works(found: Iterable[str]) -> tuple[str, ...]:
+    """The identifiers that name what a record is an edition of."""
+    return tuple(i for i in found if i.startswith(_WORK_SCHEMES))
+
+
+def same_thing(found: Iterable[str]) -> tuple[str, ...]:
+    """The identifiers that name the record itself, so a match on one is the same."""
+    return tuple(i for i in found if not i.startswith(_WORK_SCHEMES))

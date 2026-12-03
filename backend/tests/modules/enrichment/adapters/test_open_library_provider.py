@@ -118,7 +118,7 @@ async def test_an_isbn_with_hyphens_searches_by_isbn_in_one_request() -> None:
             ("Roald Dahl · 1988", "Puffin", "ISBN 9780140328721"),
         )
     ]
-    assert found[0].identifiers == ("isbn:9780140328721",)
+    assert found[0].identifiers == ("isbn:9780140328721", "olwork:OL45804W")
 
 
 async def test_a_lower_case_x_isbn_10_is_normalised() -> None:
@@ -156,7 +156,10 @@ async def test_a_title_search_lists_candidates_with_the_best_edition() -> None:
         ("OL26961586M", ("Wes Anderson · 2016",)),
     ]
     # Each edition's ISBN-10 and ISBN-13 are one identifier; one with none has none.
-    assert [c.identifiers for c in found] == [("isbn:9780141327761",), ()]
+    assert [c.identifiers for c in found] == [
+        ("isbn:9780141327761", "olwork:OL45804W"),
+        ("olwork:OL19748534W",),
+    ]
 
 
 async def test_a_candidate_lists_its_author_publisher_and_isbn_as_separate_lines() -> (
@@ -851,6 +854,19 @@ async def test_a_fetched_edition_carries_its_isbn_as_one_identifier() -> None:
     assert record.identifiers == ("isbn:9780140328721",)
 
 
+async def test_a_fetched_edition_carries_the_work_it_is_an_edition_of() -> None:
+    """A match keeps its work, so another edition of it is known as one you have."""
+    http = InMemoryOutboundHttp()
+    http.reply(edition_url(FOX), served(edition_url(FOX), fixture("edition_full.json")))
+    work = {"docs": [{"key": "/works/OL45804W", "author_name": ["Roald Dahl"]}]}
+    http.reply(SEARCH_URL, served(SEARCH_URL, work))
+
+    record = await provider(http).fetch("book", FOX)
+
+    assert record.identifiers == ("isbn:9780140328721", "olwork:OL45804W")
+    assert "key" in str(http.requests[-1].params["fields"]).split(",")
+
+
 async def test_a_fetched_author_carries_the_ids_other_sources_share() -> None:
     """An author's IMDb and Wikidata ids meet the same person at TMDB."""
     http = InMemoryOutboundHttp()
@@ -864,6 +880,7 @@ async def test_a_fetched_author_carries_the_ids_other_sources_share() -> None:
 async def test_a_book_found_by_search_carries_its_isbn_as_an_identifier() -> None:
     """So a search result is known as an item matched to the book at any source."""
     doc = {
+        "key": "/works/OL893415W",
         "title": "Dune",
         "author_name": ["Frank Herbert"],
         "editions": {
@@ -881,7 +898,8 @@ async def test_a_book_found_by_search_carries_its_isbn_as_an_identifier() -> Non
 
     [found] = await provider(http).search("book", "dune")
 
-    assert found.identifiers == ("isbn:9780441172719",)
+    # The work is kept too, to find the other editions you have.
+    assert found.identifiers == ("isbn:9780441172719", "olwork:OL893415W")
 
 
 # A record's page (#1009). Recorded from the live API on 2026-12-03:
@@ -947,6 +965,7 @@ async def test_a_book_s_page_lists_its_author_and_more_by_them() -> None:
     assert page.record.external_id == FOX
     assert page.record.url == f"https://openlibrary.org/books/{FOX}"
     assert "isbn:9780140328721" in page.record.identifiers
+    assert "olwork:OL45804W" in page.record.identifiers
     assert [(g.key, g.label, g.kind) for g in page.related] == [
         ("authors", "Written by", "author"),
         ("more_by", "More by Roald Dahl", "book"),

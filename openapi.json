@@ -24051,7 +24051,8 @@
                         ],
                         "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
                         "url": "https://www.themoviedb.org/movie/105",
-                        "item_ids": []
+                        "item_ids": [],
+                        "edition_item_ids": []
                       }
                     ],
                     "has_more": false
@@ -24287,6 +24288,7 @@
                         "1985",
                         "Marty McFly is sent back in time."
                       ],
+                      "edition_item_ids": [],
                       "external_id": "105",
                       "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
                       "item_ids": [],
@@ -24543,6 +24545,7 @@
                       "records": [
                         {
                           "details": [],
+                          "edition_item_ids": [],
                           "external_id": "9340",
                           "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
                           "item_ids": [],
@@ -24572,6 +24575,7 @@
                       "1999",
                       "Warner Bros."
                     ],
+                    "edition_item_ids": [],
                     "external_id": "603",
                     "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
                     "item_ids": [],
@@ -44681,6 +44685,7 @@
                   "1985",
                   "Marty McFly is sent back in time."
                 ],
+                "edition_item_ids": [],
                 "external_id": "105",
                 "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
                 "item_ids": [],
@@ -44746,6 +44751,15 @@
             "type": "array",
             "title": "Item Ids",
             "description": "Items the person already has matched to this record."
+          },
+          "edition_item_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Edition Item Ids",
+            "description": "Items holding another edition of the same work (a book matched to another of its editions). The record is not theirs, but the person has the book; it can still be added as an edition of its own."
           }
         },
         "type": "object",
@@ -44754,7 +44768,8 @@
           "title",
           "details",
           "image_url",
-          "item_ids"
+          "item_ids",
+          "edition_item_ids"
         ],
         "title": "LookupRecordResponse",
         "description": "A record a source offered, and the items already matched to it.",
@@ -44764,6 +44779,7 @@
               "1999",
               "Warner Bros."
             ],
+            "edition_item_ids": [],
             "external_id": "603",
             "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
             "item_ids": [],
@@ -47885,6 +47901,7 @@
             "records": [
               {
                 "details": [],
+                "edition_item_ids": [],
                 "external_id": "9340",
                 "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
                 "item_ids": [],
@@ -49465,6 +49482,7 @@
                 "records": [
                   {
                     "details": [],
+                    "edition_item_ids": [],
                     "external_id": "9340",
                     "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
                     "item_ids": [],
@@ -49494,6 +49512,7 @@
                 "1999",
                 "Warner Bros."
               ],
+              "edition_item_ids": [],
               "external_id": "603",
               "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
               "item_ids": [],
@@ -49555,6 +49574,7 @@
                   "1985",
                   "Marty McFly is sent back in time."
                 ],
+                "edition_item_ids": [],
                 "external_id": "105",
                 "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
                 "item_ids": [],
