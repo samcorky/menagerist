@@ -41,17 +41,26 @@ export type KindTab = {
 	current: boolean;
 };
 
-/** All, then each kind of each turned-on source; the chosen one is current. */
+/**
+ * All, then each kind of each turned-on source; the chosen one is current. A kind names its
+ * source only when more than one is on: with one, "Films TMDB" says nothing "Films" doesn't.
+ */
 export function kindTabs(
 	providers: readonly EnrichmentProviderResponse[],
 	chosen: string | null
 ): KindTab[] {
+	const named = providers.length > 1;
 	return [
 		{ key: null, label: 'All', source: null, current: chosen === null },
 		...providers.flatMap((provider) =>
 			provider.kinds.map((kind) => {
 				const key = kindKey(provider.key, kind.key);
-				return { key, label: kind.label, source: provider.label, current: key === chosen };
+				return {
+					key,
+					label: kind.label,
+					source: named ? provider.label : null,
+					current: key === chosen
+				};
 			})
 		)
 	];

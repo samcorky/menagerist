@@ -73,6 +73,20 @@ describe('the kind tabs', () => {
 	it('marks All when no kind is chosen', () => {
 		expect(kindTabs(providers, null)[0].current).toBe(true);
 	});
+
+	it('names the source beside each kind only when more than one source is on', () => {
+		expect(kindTabs(providers, null).map((tab) => tab.source)).toEqual([
+			null,
+			'TMDB',
+			'TMDB',
+			'Open Library'
+		]);
+		expect(kindTabs(providers.slice(0, 1), null).map((tab) => tab.source)).toEqual([
+			null,
+			null,
+			null
+		]);
+	});
 });
 
 describe('what is asked', () => {

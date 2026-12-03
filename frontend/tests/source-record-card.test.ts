@@ -39,6 +39,13 @@ describe('SourceRecordCard', () => {
 		expect(out).toContain('Marty McFly is sent back in time.');
 	});
 
+	it('runs short details together on one line, so the card stays short', () => {
+		const out = html({
+			candidate: candidate({ details: ['1985', '116 minutes', 'Robert Zemeckis'] })
+		});
+		expect(out).toContain('1985 · 116 minutes · Robert Zemeckis');
+	});
+
 	it('makes the source name the link to the record, in a new tab, named for both', () => {
 		const out = html();
 		expect(out).toMatch(/<a [^>]*>\s*TMDB\s*(?:<!---->)?\s*<\/a>/);
