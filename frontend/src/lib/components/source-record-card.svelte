@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ExternalLink } from '@lucide/svelte';
+	import { ArrowRight, ExternalLink } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 	import type { CandidateResponse } from '$lib/api/client';
 	import { recordLines } from '$lib/record-lines';
@@ -105,9 +105,10 @@
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
 			<a
 				href={editionHref}
-				class="relative z-10 self-start text-xs font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+				class="relative z-10 inline-flex items-center gap-1 self-start text-xs font-medium underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-foreground pointer-coarse:min-h-11"
 			>
 				You have another edition
+				<ArrowRight class="size-3" aria-hidden="true" />
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/if}
