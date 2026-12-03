@@ -220,9 +220,16 @@ class TmdbProvider:
             ]
         )
         summary_key = "biography" if kind == "person" else "overview"
+        summary = string_or_none(body.get(summary_key))
+        # A result shows the overview cut short as a line; the page shows it whole.
+        shortened = _shorten(summary)
         return SourceRecord(
-            record=replace(found, identifiers=shared),
-            summary=string_or_none(body.get(summary_key)),
+            record=replace(
+                found,
+                details=tuple(d for d in found.details if d != shortened),
+                identifiers=shared,
+            ),
+            summary=summary,
             related=tuple(group for group in _related(kind, body) if group.records),
         )
 

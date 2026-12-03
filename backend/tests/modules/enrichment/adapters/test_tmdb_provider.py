@@ -712,6 +712,8 @@ async def test_a_film_s_page_lists_its_people_and_its_collection() -> None:
     assert page.record.identifiers == ("imdb:tt1160419", "wikidata:Q60834962")
     assert page.summary is not None
     assert page.summary.startswith("Paul Atreides")
+    # The overview is the summary, so it is not repeated, cut short, as a detail line.
+    assert page.record.details == ("2021",)
     assert [(g.key, g.label, g.kind) for g in page.related] == [
         ("directors", "Directed by", "person"),
         ("writers", "Written by", "person"),
