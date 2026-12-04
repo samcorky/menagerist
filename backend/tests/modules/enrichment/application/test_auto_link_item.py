@@ -1,0 +1,225 @@
+"""Linking one item on its own wherever a shared id leaves no doubt."""
+
+import uuid
+from typing import NoReturn
+
+import pytest
+
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.auto_link_item import (
+    AutoLinkItem,
+    AutoLinkItemCommand,
+    ItemLinkOutcome,
+)
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    ProviderUnavailableError,
+)
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access import Content
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import Actor
+from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.errors import NotFoundError
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+PERSON = TypeRef(id=uuid.uuid4(), slug="person", parent_id=None, field_keys=frozenset())
+ITEM = uuid.uuid4()
+
+
+def source(key: str, records: dict[str, tuple[str, ...]]) -> InMemoryEnrichmentProvider:
+    """A people source holding records, each known by its ids."""
+    info = ProviderInfo(
+        key=key, label=key.title(), kinds=(RecordKind(key="person", label="People"),)
+    )
+    provider = InMemoryEnrichmentProvider(
+        info, {"person": {record: (f"{record} name", {}) for record in records}}
+    )
+    provider.identifiers.update(records)
+    return provider
+
+
+class _World:
+    """Alice's person item, whose type uses every source given."""
+
+    def __init__(self, *providers: InMemoryEnrichmentProvider) -> None:
+        self.providers = providers
+        self.repos = EnrichmentRepos(
+            links=InMemoryEnrichmentLinkRepository(),
+            type_sources=InMemoryTypeSourceRepository(),
+        )
+        item_types = InMemoryItemTypes()
+        item_types.add_type(ALICE.id, PERSON)
+        item_types.add_item(ALICE.id, ITEM, ItemType(type=PERSON))
+        self.use_case = AutoLinkItem(
+            create_in_memory_enrichment_uow(self.repos),
+            InMemoryAccessGuard(),
+            ProviderRegistry(list(providers)),
+            InMemoryProviderSettings([p.info.key for p in providers]),
+            item_types,
+        )
+
+    async def match(self, provider: str, record: str, *ids: str) -> None:
+        link = EnrichmentLink.create(ALICE.id, ITEM, provider, "person", record, {})
+        link.know(ids)
+        await self.repos.links.add(link)
+
+    async def run(self, actor: Actor = ALICE) -> ItemLinkOutcome:
+        await self.repos.type_sources.replace_for_type(
+            PERSON.id,
+            [
+                TypeSource.create(ALICE.id, PERSON.id, p.info.key, "person", {})
+                for p in self.providers
+            ],
+            owner_id=ALICE.id,
+        )
+        return await self.use_case.handle(AutoLinkItemCommand(item_id=ITEM), actor)
+
+    async def links(self) -> dict[str, EnrichmentLink]:
+        found = await self.repos.links.list_for_item(
+            ITEM, scope=ContentFilter.of(ALICE.id)
+        )
+        return {link.provider: link for link in found}
+
+
+def test_linking_needs_permission_to_write_sources() -> None:
+    """It saves links."""
+    assert AutoLinkItem.access == Content(EnrichmentPermission.SOURCE_WRITE)
+
+
+async def test_the_one_record_a_shared_id_gives_is_linked_with_its_ids() -> None:
+    """Its ids are kept, so it is recognised elsewhere in turn."""
+    world = _World(
+        source("films", {"p1": ("imdb:nm1",)}),
+        source("books", {"A1": ("imdb:nm1", "wikidata:Q1")}),
+    )
+    await world.match("films", "p1", "imdb:nm1")
+
+    outcome = await world.run()
+
+    [linked] = outcome.linked
+    assert (linked.provider, linked.external_id, linked.title) == (
+        "books",
+        "A1",
+        "A1 name",
+    )
+    links = await world.links()
+    assert links["books"].id == linked.link_id
+    assert links["books"].identifiers == ("imdb:nm1", "wikidata:Q1")
+    assert links["books"].fields == {}
+    assert (outcome.choose, outcome.failed) == ((), ())
+
+
+async def test_several_records_are_left_for_the_person_to_pick() -> None:
+    """Nothing is guessed."""
+    world = _World(
+        source("films", {"p1": ("imdb:nm1",)}),
+        source("books", {"A1": ("imdb:nm1",), "A2": ("imdb:nm1",)}),
+    )
+    await world.match("films", "p1", "imdb:nm1")
+
+    outcome = await world.run()
+
+    assert outcome.choose == ("books",)
+    assert outcome.linked == ()
+    assert list(await world.links()) == ["films"]
+
+
+async def test_a_source_that_cannot_be_asked_or_read_is_reported() -> None:
+    """The others are still linked."""
+    books = source("books", {})
+    games = source("games", {"G1": ("imdb:nm1",)})
+    music = source("music", {"M1": ("imdb:nm1",)})
+    world = _World(source("films", {"p1": ("imdb:nm1",)}), books, games, music)
+    await world.match("films", "p1", "imdb:nm1")
+
+    async def down(*_: object) -> NoReturn:
+        raise ProviderUnavailableError("Books could not be reached.")
+
+    async def gone(*_: object) -> NoReturn:
+        raise NotFoundError("Games has no such record.")
+
+    books.find = down  # type: ignore[method-assign, assignment]
+    games.fetch = gone  # type: ignore[method-assign, assignment]
+
+    outcome = await world.run()
+
+    assert [r.provider for r in outcome.linked] == ["music"]
+    assert outcome.failed == (
+        ("books", "Books could not be reached."),
+        ("games", "Games has no such record."),
+    )
+
+
+async def test_a_link_made_meanwhile_is_never_replaced() -> None:
+    """The person's own pick during the run stands."""
+    books = source("books", {"A1": ("imdb:nm1",)})
+    world = _World(source("films", {"p1": ("imdb:nm1",)}), books)
+    await world.match("films", "p1", "imdb:nm1")
+    fetch = books.fetch
+
+    async def linked_by_hand(kind: str, external_id: str) -> object:
+        await world.match("books", "mine")
+        return await fetch(kind, external_id)
+
+    books.fetch = linked_by_hand  # type: ignore[method-assign, assignment]
+
+    outcome = await world.run()
+
+    assert outcome.linked == ()
+    assert (await world.links())["books"].external_id == "mine"
+
+
+async def test_an_item_linked_nowhere_has_nothing_to_go_on() -> None:
+    """No source is asked."""
+    films = source("films", {"p1": ("imdb:nm1",)})
+
+    outcome = await _World(films).run()
+
+    assert (outcome.linked, outcome.choose, outcome.failed) == ((), (), ())
+    assert films.calls == 0
+
+
+async def test_another_persons_item_is_not_found() -> None:
+    """The same answer as for one that does not exist."""
+    with pytest.raises(ItemNotFoundError):
+        await _World(source("films", {})).run(BOB)
+
+
+async def test_a_source_that_finds_nothing_is_neither_linked_nor_reported() -> None:
+    """Nothing there is an answer, not a failure."""
+    world = _World(
+        source("films", {"p1": ("imdb:nm1",)}),
+        source("books", {}),
+        source("music", {"M1": ("imdb:nm1",)}),
+    )
+    await world.match("films", "p1", "imdb:nm1")
+
+    outcome = await world.run()
+
+    assert [r.provider for r in outcome.linked] == ["music"]
+    assert (outcome.choose, outcome.failed) == ((), ())
