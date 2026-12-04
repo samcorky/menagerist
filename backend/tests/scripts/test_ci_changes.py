@@ -294,3 +294,10 @@ def test_changed_files_reports_a_failed_call(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(ci_changes.subprocess, "run", lambda *_a, **_k: Result())
     assert ci_changes.changed_files("o/r", "7") is None
+
+
+def test_the_coverage_floors_run_the_jobs_that_enforce_them() -> None:
+    """`codecov.yml` holds the floors both coverage checks read."""
+    flags = ci_changes.classify(["codecov.yml"])
+
+    assert (flags["backend"], flags["frontend"]) == (True, True)
