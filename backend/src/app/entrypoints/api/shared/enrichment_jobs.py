@@ -8,6 +8,7 @@ import asyncio
 from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.enrichment_item_fields import SessionItemValues
 from app.entrypoints.api.shared.bridges.enrichment_item_types import SessionItemTypes
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
 from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
@@ -66,6 +67,7 @@ async def work_enrichment_queue(
     factory = get_session_factory()
     guard = get_access_guard()
     item_types = SessionItemTypes(factory)
+    item_values = SessionItemValues(factory)
 
     async def link(item_id: uuid.UUID, owner: Actor) -> ItemLinkOutcome:
         return await AutoLinkItem(
@@ -74,6 +76,7 @@ async def work_enrichment_queue(
             get_provider_registry(),
             get_provider_settings(),
             item_types,
+            item_values,
         ).handle(AutoLinkItemCommand(item_id=item_id), owner)
 
     await RunEnrichmentQueue(

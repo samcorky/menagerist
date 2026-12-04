@@ -9,14 +9,18 @@ if TYPE_CHECKING:
     from app.shared_kernel.content_filter import ContentFilter
 
 
-class ItemFields(Protocol):
-    """Enrichment's view of an item's values and of the fields it can fill."""
+class ItemValues(Protocol):
+    """Enrichment's read-only view of an item's values and fields."""
 
     async def get(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> ItemSnapshot | None:
         """Return the item, or `None` if it is missing, deleted or not in `scope`."""
         ...
+
+
+class ItemFields(ItemValues, Protocol):
+    """`ItemValues`, and writing the values enrichment fills."""
 
     async def write(
         self,

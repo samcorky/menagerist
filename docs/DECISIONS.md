@@ -2597,6 +2597,11 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## An id kept in an item's fields counts as a shared id (2026-12-04)
+
+- **So an item linked nowhere can still be linked** (#1108), by a value in a field whose key or name says ISBN, IMDb or Wikidata, or a link to its page at IMDb or Wikidata in any field. Each is checked as a source's would be (an ISBN by its check digit).
+- **Nothing else is read as an id:** a number in some other field is not trusted.
+
 ## An enrichment queue runs work over many items (2026-12-04)
 
 - **A run is a row** (`enrichment_runs`) with its items and a result for each one done; linking is its first kind, bulk enriching a later one (#1108, #362).

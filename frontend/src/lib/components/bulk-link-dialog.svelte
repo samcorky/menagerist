@@ -77,7 +77,7 @@
 			</p>
 			<p class="text-muted-foreground">
 				It works in the background, changes no values on your items, never replaces a link, and can
-				be undone. An item needs one link already to go on.
+				be undone. An item needs a link already, or an ISBN, IMDb or Wikidata id in its fields.
 			</p>
 			<div aria-live="polite" class="empty:hidden">
 				{#if unreadable}
