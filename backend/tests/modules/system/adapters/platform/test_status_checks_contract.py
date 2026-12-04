@@ -14,6 +14,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from pydantic import SecretStr
 
+from app.entrypoints.api.shared.bridges.enrichment_queue_check import (
+    EnrichmentQueueCheck,
+)
 from app.entrypoints.api.shared.bridges.enrichment_sources_check import (
     EnrichmentSourcesCheck,
 )
@@ -26,6 +29,7 @@ from app.entrypoints.api.shared.bridges.sign_in_protection_check import (
     SignInProtectionCheck,
 )
 from app.modules.enrichment.adapters.api.dependencies import get_provider_registry
+from app.modules.enrichment.application.assess_enrichment_queue import QueueHealth
 from app.modules.enrichment.application.assess_source_health import SourceStatus
 from app.modules.enrichment.domain.source_health import SourceFailure, SourceHealth
 from app.modules.identity.application.assess_sign_in_protection import (
@@ -256,5 +260,18 @@ async def test_live_sources_check_reports_listed_keys_and_units() -> None:
     }
 
     assert len(result) == len(registry.all()) + 1
+    for key, observed in result.items():
+        assert listed.get(key) == observed.observed_unit, key
+
+
+async def test_live_enrichment_queue_check_reports_its_listed_key_and_unit() -> None:
+    """The queue's line is built from a module constant, so run the check for real."""
+    listed = {c["key"]: c["unit"] for c in _contract()["checks"]}
+
+    result = await EnrichmentQueueCheck(
+        AsyncMock(return_value=QueueHealth()), AsyncMock(return_value=True)
+    ).run()
+
+    assert result
     for key, observed in result.items():
         assert listed.get(key) == observed.observed_unit, key
