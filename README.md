@@ -74,11 +74,14 @@ Updating, rolling back, choosing an image tag, tuning the database and keeping y
 
 ## What you can do
 
-- **Describe anything.** An item type for each kind of thing you collect, with the fields it needs - text, numbers, dates, choices, ratings, money, quantities, links, checklists, repeating tables and more. Photos, scans and documents attach to any item.
-- **Connect it.** Link items with relationships that have their own names and fields, such as who signed a poster and where. Explore draws the connections map.
-- **Find it.** Search names, descriptions and field values; filter by type or any field; save a search as a smart collection that updates itself.
-- **Make it yours.** Dark mode, a layout that works on a phone, and a quick-capture sheet (`Cmd/Ctrl+K`) to add an item from anywhere. Example packs (music, recipes, movies, comic-con posters, electronic parts, games) show how it fits together.
-- **Run it yourself.** One container plus Postgres. Local accounts, each seeing only their own items. Back up and restore from the command line or the admin page, with an automatic backup before each upgrade.
+- **Describe anything.** An item type for each kind of thing you collect, with its own icon and colour and the fields it needs - text, numbers, whole or partial dates, choices, ratings, money, quantities, links, checklists, repeating tables and more. Photos, scans and documents attach to any item.
+- **Connect it.** Link items with relationships that have their own names and fields, read from either end ("Signed", "Signed by"). Connected items show as picture cards, and one that doesn't exist yet can be created while you connect it.
+- **Find it.** Search names, descriptions and field values; filter by type or any field; sort by several things at once; save a search as a smart collection that updates itself.
+- **See the whole.** Home shows what you added and last worked on, what needs tidying and how much is in collections. Totals, averages and more over money and number fields, on Home or a collection, can be split by type or tag.
+- **Fill it in.** With a source turned on, search Open Library (books and authors) or TMDB (films, TV and people), match an item to a record and choose which details to take. Nothing is contacted until an administrator [turns a source on](docs/DEPLOYING.md#enrichment-sources).
+- **Bring it in.** Import a CSV file into an item type, with a preview before anything is written.
+- **Make it yours.** Dark mode, a layout that works on a phone, and a quick-capture sheet (`Cmd/Ctrl+K`) to add an item from anywhere. Example packs (music, recipes, movies, comic-con posters, electronic parts, games, coins and notes, and more) show how it fits together.
+- **Run it yourself.** One container plus Postgres and a background worker. Local accounts, each seeing only their own items. Back up and restore from the command line or the admin page, with an automatic backup before each upgrade.
 
 The full list of field kinds is in [docs/field-types.md](docs/field-types.md#built-in-field-types-and-their-json-schema-shapes). Grouping related types under a parent type (Memorabilia with Poster and Photo print), and when to use one instead of a choice field or a smart collection, is in [docs/item-types.md](docs/item-types.md).
 
