@@ -12,7 +12,7 @@ export function linkedTo(source: ItemSourceResponse): boolean {
 function linkStatus(label: string, link: ItemSourceLinkResponse): string {
 	return link.applied_at
 		? `Applied from ${label} on ${formatDay(link.applied_at)}`
-		: `Matched to a record at ${label}, fetched ${formatDay(link.fetched_at)}`;
+		: `Linked to a record at ${label}, fetched ${formatDay(link.fetched_at)}`;
 }
 
 /** The status line and the name of the one action a source offers (also its accessible name). */
@@ -23,9 +23,14 @@ export function wordsFor(source: ItemSourceResponse): { status: string; action: 
 				action: `Unlink from ${source.provider_label}`
 			}
 		: {
-				status: 'Not matched to a record yet',
+				status: 'Not linked to a record yet',
 				action: `Link to a record at ${source.provider_label}`
 			};
+}
+
+/** Whether other records can be looked for: a link to go on, and a source still without one. */
+export function canSuggest(sources: ItemSourceResponse[]): boolean {
+	return sources.some(linkedTo) && !sources.every(linkedTo);
 }
 
 export function withLink(

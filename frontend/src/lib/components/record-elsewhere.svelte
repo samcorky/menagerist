@@ -10,6 +10,7 @@
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { recordAction } from '$lib/lookup-view';
 	import { editionOf, haveLine } from '$lib/source-record-view';
+	import LinkYours from '$lib/components/link-yours.svelte';
 	import RecordAction from '$lib/components/record-action.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -122,6 +123,14 @@
 									{busy}
 									{onopen}
 									onadd={(type) => onadd(record, group.provider, type)}
+								/>
+								<LinkYours
+									itemIds={record.item_ids}
+									provider={group.provider}
+									providerLabel={group.provider_label}
+									kind={group.kind}
+									externalId={record.external_id}
+									title={record.title}
 								/>
 							{/snippet}
 						</SourceRecordCard>

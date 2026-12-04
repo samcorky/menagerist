@@ -101,7 +101,7 @@ test("an item's sources say when values were applied, or only fetched", async ({
 	await page.goto(`/items/${item.id}`);
 	const sources = page.getByTestId('item-sources');
 	await expect(sources).toContainText(
-		/Matched to a record at TMDB, fetched (1 December|December 1,) 2026/
+		/Linked to a record at TMDB, fetched (1 December|December 1,) 2026/
 	);
 
 	await page.unroute('**/enrichment/items/*/sources');
