@@ -9,6 +9,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from app.entrypoints.api.shared.data_jobs import data_job_contribution
+from app.entrypoints.api.shared.enrichment_jobs import enrichment_job_contribution
 from app.entrypoints.api.shared.import_jobs import import_job_contribution
 from app.entrypoints.api.shared.settings_reader import (
     get_settings_catalogue,
@@ -38,6 +39,7 @@ CONTRIBUTIONS: tuple[JobContribution, ...] = (
     system_job_contribution(),
     transfer_job_contribution(),
     import_job_contribution(),
+    enrichment_job_contribution(),
 )
 
 

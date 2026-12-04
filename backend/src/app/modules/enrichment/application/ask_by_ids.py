@@ -25,6 +25,20 @@ _ROUNDS: Final = 2
 type Answer = list[Candidate] | str
 
 
+class Busy(str):
+    """The sentence of a source that could not be asked yet, and for how long."""
+
+    __slots__ = ("retry_after",)
+
+    retry_after: int | None
+
+    def __new__(cls, message: str, retry_after: int | None) -> Busy:
+        """Word the refusal, keeping the wait beside it."""
+        made = super().__new__(cls, message)
+        made.retry_after = retry_after
+        return made
+
+
 @dataclass(frozen=True, kw_only=True)
 class Target:
     """A source to ask, and what it calls the kind of record wanted."""
@@ -94,5 +108,7 @@ async def _ask(target: Target, identifiers: list[str]) -> Answer:
     """The records a source knows by the ids, or why it could not be asked."""
     try:
         return await target.provider.find(target.kind, identifiers)
-    except (ProviderUnavailableError, ProviderBusyError) as exc:
+    except ProviderBusyError as exc:
+        return Busy(str(exc), exc.retry_after)
+    except ProviderUnavailableError as exc:
         return str(exc)

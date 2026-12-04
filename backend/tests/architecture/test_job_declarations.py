@@ -18,6 +18,7 @@ CATALOGUE = SRC / "entrypoints" / "api" / "shared" / "job_catalogue.py"
 CROSS_MODULE_JOB_FILES = frozenset(
     {
         SRC / "entrypoints" / "api" / "shared" / "data_jobs.py",
+        SRC / "entrypoints" / "api" / "shared" / "enrichment_jobs.py",
         SRC / "entrypoints" / "api" / "shared" / "import_jobs.py",
     }
 )

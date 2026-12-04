@@ -43,6 +43,8 @@ TABLE_RULES = {
     "job_runs": TableRule.SKIP,
     # Uploads waiting to import: their files are not in a backup either.
     "item_imports": TableRule.SKIP,
+    # Queued enrichment work: the links it made are kept with the content.
+    "enrichment_runs": TableRule.SKIP,
     "schedule_cursors": TableRule.SKIP,
     # Cached replies and counters: rebuilt on use, and unlogged.
     "short_lived_entries": TableRule.SKIP,

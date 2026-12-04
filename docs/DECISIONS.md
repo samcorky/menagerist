@@ -2597,6 +2597,15 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## An enrichment queue runs work over many items (2026-12-04)
+
+- **A run is a row** (`enrichment_runs`) with its items and a result for each one done; linking is its first kind, bulk enriching a later one (#1108, #362).
+- **One heavy-lane job** works it a minute at a time, taking the run left longest, then asks for itself again, so people take turns and imports and backups are not held up. It is also scheduled every 15 minutes, in case a request for it was lost.
+- **Pause and cancel take effect after the item in hand.** A run left running by a restart carries on. The worker and the person both change the row under a lock.
+- **A busy source is waited for** up to a minute, three tries; longer goes to the item's review. Any other failure is recorded against the item and the run goes on.
+- **Undo removes only links still as the run made them:** not re-pointed, nor filled from.
+- **Runs are not backed up,** like waiting imports; the links they made are.
+
 ## Bulk linking makes only the links that are certain (2026-12-04)
 
 - **One record by shared id, or no link** (#1108): the same asking as suggestions. Several candidates are left to pick, and a source that cannot be asked or read is reported.

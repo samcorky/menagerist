@@ -1,0 +1,187 @@
+"""Work the enrichment queue: each waiting run in turn, a short slice at a time."""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from functools import partial
+from typing import TYPE_CHECKING, ClassVar, Final
+
+import structlog
+
+from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
+from app.modules.enrichment.domain.enrichment_run import (
+    EnrichmentRun,
+    ItemResult,
+    MadeLink,
+    RunStatus,
+)
+from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.shared_kernel.access import Access, System
+from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.cqrs import UseCase
+from app.shared_kernel.progress import failure_reason
+
+if TYPE_CHECKING:
+    import uuid
+    from collections.abc import Awaitable, Callable
+
+    from app.modules.enrichment.application.auto_link_item import ItemLinkOutcome
+    from app.modules.enrichment.ports.run_actors import RunActors
+    from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
+    from app.shared_kernel.access_guard import AccessGuard
+    from app.shared_kernel.actor import Actor
+    from app.shared_kernel.job_queue import JobQueue
+
+logger = structlog.get_logger()
+
+# How long one run is worked before the others get a turn, and the job ends so that
+# other work sharing the worker is not held up.
+SLICE: Final = timedelta(minutes=1)
+# A source asking for longer than this is not sat out: the item goes to review.
+MAX_ITEM_WAIT: Final = 60
+_TRIES: Final = 3
+_OWNER_GONE: Final = "The account that started this run can no longer link items."
+_ITEM_GONE: Final = "This item is no longer there."
+
+
+@dataclass(kw_only=True)
+class RunEnrichmentQueueCommand:
+    """Request to work the queue for one slice."""
+
+
+class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
+    """Work waiting runs for one slice, then ask for the job again if any wait.
+
+    The run waiting longest goes first and rejoins the back of the queue, so people
+    take turns. Each item is linked as the run's owner, capped as the token that
+    started it, in transactions of its own. A run left running by a restart is taken
+    up from the item it had reached. Returns how many items were worked.
+    """
+
+    access: ClassVar[Access] = System()
+
+    def __init__(
+        self,
+        uow: Callable[[], EnrichmentUnitOfWork],
+        guard: AccessGuard,
+        actors: RunActors,
+        link: Callable[[uuid.UUID, Actor], Awaitable[ItemLinkOutcome]],
+        jobs: JobQueue,
+        *,
+        pause: Callable[[float], Awaitable[None]],
+    ) -> None:
+        """Initialise with fresh units of work, how to link an item and to wait."""
+        self._uow = uow
+        self._guard = guard
+        self._actors = actors
+        self._link = link
+        self._jobs = jobs
+        self._pause = pause
+
+    async def _handle(self, request: RunEnrichmentQueueCommand, actor: Actor) -> int:
+        """Work until the slice is spent or nothing waits."""
+        until = datetime.now(UTC) + SLICE
+        worked = 0
+        while (run := await self._take_next()) is not None:
+            worked += await self._work(run, until)
+            if datetime.now(UTC) >= until:
+                break
+        if waiting := await self._waiting():
+            await self._jobs.request(
+                ENRICHMENT_QUEUE_JOB, requested_by=waiting[0].owner_id or actor.id
+            )
+        return worked
+
+    async def _waiting(self) -> list[EnrichmentRun]:
+        uow = self._uow()
+        async with uow as repos:
+            return await repos.runs.list_waiting()
+
+    async def _take_next(self) -> EnrichmentRun | None:
+        waiting = await self._waiting()
+        if not waiting:
+            return None
+        return await self._change(waiting[0].id, lambda r: r.start(datetime.now(UTC)))
+
+    async def _change(
+        self, run_id: uuid.UUID, change: Callable[[EnrichmentRun], None]
+    ) -> EnrichmentRun | None:
+        """Read the run afresh, change it and commit: the person may have too."""
+        uow = self._uow()
+        async with uow as repos:
+            run = await repos.runs.get(
+                run_id, scope=ContentFilter.everyone(), for_update=True
+            )
+            if run is None:
+                return None
+            change(run)
+            await repos.runs.save(run)
+            await uow.commit()
+        return run
+
+    async def _work(self, run: EnrichmentRun, until: datetime) -> int:
+        """Work items until the run ends, is stopped or has had its slice."""
+        owner = (
+            None
+            if run.owner_id is None
+            else await self._actors.actor_for(run.owner_id, run.grants)
+        )
+        if owner is None:
+            await self._change(run.id, lambda r: r.fail(_OWNER_GONE, datetime.now(UTC)))
+            return 0
+        worked = 0
+        current: EnrichmentRun | None = run
+        while current and current.status is RunStatus.RUNNING:
+            item = current.next_item
+            if item is None:
+                await self._change(run.id, lambda r: r.finish(datetime.now(UTC)))
+                break
+            if worked and datetime.now(UTC) >= until:
+                await self._change(run.id, lambda r: r.yield_turn())
+                break
+            result = await self._item(item, owner)
+            worked += 1
+            current = await self._change(
+                run.id, partial(EnrichmentRun.record, result=result)
+            )
+        return worked
+
+    async def _item(self, item_id: uuid.UUID, owner: Actor) -> ItemResult:
+        """Link one item, waiting briefly for a busy source and trying again."""
+        linked: list[MadeLink] = []
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                outcome = await self._link(item_id, owner)
+            except ItemNotFoundError:
+                return _unworked(item_id, linked, _ITEM_GONE)
+            except Exception as error:
+                logger.warning(
+                    "enrichment item failed",
+                    item_id=item_id,
+                    error=type(error).__name__,
+                )
+                return _unworked(item_id, linked, failure_reason(error))
+            linked.extend(
+                MadeLink(
+                    link_id=made.link_id,
+                    provider=made.provider,
+                    external_id=made.external_id,
+                    title=made.title,
+                )
+                for made in outcome.linked
+            )
+            wait = outcome.wait
+            if wait is None or wait > MAX_ITEM_WAIT or attempt == _TRIES:
+                break
+            await self._pause(wait)
+        return ItemResult(
+            item_id=item_id,
+            linked=tuple(linked),
+            choose=outcome.choose,
+            failed=outcome.failed,
+        )
+
+
+def _unworked(item_id: uuid.UUID, linked: list[MadeLink], reason: str) -> ItemResult:
+    return ItemResult(item_id=item_id, linked=tuple(linked), failed=(("", reason),))

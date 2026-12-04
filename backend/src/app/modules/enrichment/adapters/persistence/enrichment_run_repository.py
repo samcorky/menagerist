@@ -1,0 +1,138 @@
+"""Runs in Postgres."""
+
+import uuid
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import select
+
+from app.modules.enrichment.adapters.persistence.models import EnrichmentRunModel
+from app.modules.enrichment.domain.enrichment_run import (
+    EnrichmentRun,
+    ItemResult,
+    MadeLink,
+    RunKind,
+    RunStatus,
+)
+from app.platform.orm_mixins import owned_by
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.shared_kernel.content_filter import ContentFilter
+
+_WAITING = (RunStatus.QUEUED.value, RunStatus.RUNNING.value)
+
+
+class SqlAlchemyEnrichmentRunRepository:
+    """Postgres-backed `EnrichmentRunRepository`, scoped to one session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, run: EnrichmentRun) -> None:
+        """Keep a new run."""
+        self._session.add(EnrichmentRunModel(**_values(run)))
+        await self._session.flush()
+
+    async def get(
+        self, run_id: uuid.UUID, *, scope: ContentFilter, for_update: bool = False
+    ) -> EnrichmentRun | None:
+        """Return the run if in `scope`, locking its row when asked."""
+        statement = (
+            select(EnrichmentRunModel)
+            .where(
+                EnrichmentRunModel.id == run_id,
+                owned_by(EnrichmentRunModel, scope.user_id),
+            )
+            .execution_options(populate_existing=True)
+        )
+        if for_update:
+            statement = statement.with_for_update()
+        model = (await self._session.execute(statement)).scalar_one_or_none()
+        return None if model is None else _to_domain(model)
+
+    async def save(self, run: EnrichmentRun) -> None:
+        """Store a changed run."""
+        await self._session.merge(EnrichmentRunModel(**_values(run)))
+        await self._session.flush()
+
+    async def list_waiting(self) -> list[EnrichmentRun]:
+        """Queued and running runs, the longest untouched first."""
+        statement = (
+            select(EnrichmentRunModel)
+            .where(EnrichmentRunModel.status.in_(_WAITING))
+            .order_by(EnrichmentRunModel.updated_at, EnrichmentRunModel.id)
+        )
+        found = (await self._session.execute(statement)).scalars()
+        return [_to_domain(model) for model in found]
+
+
+def _values(run: EnrichmentRun) -> dict[str, Any]:
+    return {
+        "id": run.id,
+        "owner_id": run.owner_id,
+        "created_at": run.created_at,
+        "updated_at": run.updated_at,
+        "kind": run.kind.value,
+        "status": run.status.value,
+        "item_ids": [str(item) for item in run.item_ids],
+        "results": [_result(result) for result in run.results],
+        "grants": None if run.grants is None else sorted(run.grants),
+        "started_at": run.started_at,
+        "finished_at": run.finished_at,
+        "undone_at": run.undone_at,
+        "failure": run.failure,
+    }
+
+
+def _result(result: ItemResult) -> dict[str, Any]:
+    return {
+        "item_id": str(result.item_id),
+        "linked": [
+            {
+                "link_id": str(made.link_id),
+                "provider": made.provider,
+                "external_id": made.external_id,
+                "title": made.title,
+            }
+            for made in result.linked
+        ],
+        "choose": list(result.choose),
+        "failed": [list(pair) for pair in result.failed],
+        "reviewed": result.reviewed,
+    }
+
+
+def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
+    return EnrichmentRun(
+        id=model.id,
+        owner_id=model.owner_id,
+        created_at=model.created_at,
+        updated_at=model.updated_at,
+        kind=RunKind(model.kind),
+        status=RunStatus(model.status),
+        item_ids=tuple(uuid.UUID(item) for item in model.item_ids),
+        results=tuple(
+            ItemResult(
+                item_id=uuid.UUID(r["item_id"]),
+                linked=tuple(
+                    MadeLink(
+                        link_id=uuid.UUID(made["link_id"]),
+                        provider=made["provider"],
+                        external_id=made["external_id"],
+                        title=made["title"],
+                    )
+                    for made in r["linked"]
+                ),
+                choose=tuple(r["choose"]),
+                failed=tuple((source, why) for source, why in r["failed"]),
+                reviewed=r["reviewed"],
+            )
+            for r in model.results
+        ),
+        grants=None if model.grants is None else frozenset(model.grants),
+        started_at=model.started_at,
+        finished_at=model.finished_at,
+        undone_at=model.undone_at,
+        failure=model.failure,
+    )

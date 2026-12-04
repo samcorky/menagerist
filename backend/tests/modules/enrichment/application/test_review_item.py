@@ -9,6 +9,9 @@ import pytest
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -101,6 +104,7 @@ class _World:
         self.repos = EnrichmentRepos(
             links=InMemoryEnrichmentLinkRepository(),
             type_sources=InMemoryTypeSourceRepository(),
+            runs=InMemoryEnrichmentRunRepository(),
         )
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, FILM)
