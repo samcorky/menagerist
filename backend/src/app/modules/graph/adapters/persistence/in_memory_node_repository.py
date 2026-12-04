@@ -109,7 +109,7 @@ class InMemoryNodeRepository:
         self,
         node_id: uuid.UUID,
         *,
-        relationship: str,
+        relationship: str | tuple[str, ...],
         direction: ReachDirection,
         max_depth: int,
         scope: ContentFilter,
@@ -148,7 +148,7 @@ class InMemoryNodeRepository:
         self,
         start_id: uuid.UUID,
         *,
-        relationship: str,
+        relationship: str | tuple[str, ...],
         direction: ReachDirection,
         max_depth: int,
         scope: ContentFilter,
@@ -158,6 +158,7 @@ class InMemoryNodeRepository:
         A visited set stops loops, so each item is reported once at its
         shallowest depth.
         """
+        slugs = (relationship,) if isinstance(relationship, str) else relationship
         seen = {start_id}
         frontier = [start_id]
         found: builtins.list[Reached] = []
@@ -166,7 +167,7 @@ class InMemoryNodeRepository:
             for edge in self._edges.values():
                 if (
                     edge.is_deleted
-                    or edge.type != relationship
+                    or edge.type not in slugs
                     or not scope.covers(edge.owner_id)
                 ):
                     continue

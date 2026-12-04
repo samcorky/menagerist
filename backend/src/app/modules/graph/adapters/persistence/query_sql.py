@@ -457,6 +457,7 @@ def _collection(
 def _linked(
     condition: ConnectionCondition,
     side: Literal["out", "in"],
+    types: tuple[str, ...] | None,
     ctx: ResolvedQuery,
     env: QueryEnv,
 ) -> _Bool:
@@ -477,8 +478,8 @@ def _linked(
         EdgeModel.deleted_at.is_(None),
         owned_by(EdgeModel, scope.user_id),
     ]
-    if condition.relationship is not None:
-        tests.append(EdgeModel.type == condition.relationship)
+    if types is not None:
+        tests.append(EdgeModel.type.in_(types))
     if condition.mode == "to":
         tests.append(far_id == condition.item)
         return exists(select(literal(1)).select_from(EdgeModel).where(*tests))
@@ -500,12 +501,14 @@ def _linked(
 def _deep(condition: ConnectionCondition, ctx: ResolvedQuery, env: QueryEnv) -> _Bool:
     """The item has (a matching) far item within `depth` hops of one relationship.
 
+    A parent's walk follows whichever of its family has a direction.
+
     `to` is answered from the other end: the items that reach `item` by `out`
     are the ones `item` reaches by `in`, so one uncorrelated walk from `item`
     replaces a walk per row. A far-end filter needs the walk per row, written as
     a nested recursive CTE correlated to the row.
     """
-    relationship = type_cast("str", condition.relationship)
+    relationship = ctx.relationships[type_cast("str", condition.relationship)].followed
     direction = type_cast("ReachDirection", condition.direction)
     if condition.mode == "to":
         steps = walk(
@@ -551,11 +554,16 @@ def _connection(
     if condition.depth > 1:
         found_deep = _deep(condition, ctx, env)
         return not_(found_deep) if condition.mode == "none" else found_deep
-    either = condition.direction == "any" or (info is not None and not info.directional)
-    sides: tuple[Literal["out", "in"], ...] = ("out", "in")
-    if not either:
-        sides = ("out",) if condition.direction == "out" else ("in",)
-    found = [_linked(condition, side, ctx, env) for side in sides]
+    ends: tuple[Literal["out", "in"], ...] = ("out", "in")
+    if info is None:
+        sides = ends if condition.direction == "any" else (condition.direction,)
+        found = [_linked(condition, side, None, ctx, env) for side in sides]
+    else:
+        found = [
+            _linked(condition, side, types, ctx, env)
+            for side in ends
+            if (types := info.ends_at(side, condition.direction))
+        ]
     if condition.mode == "none":
         return and_(*(not_(each) for each in found))
     return or_(*found)

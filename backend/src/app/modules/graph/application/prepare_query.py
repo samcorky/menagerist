@@ -17,7 +17,11 @@ from app.modules.graph.application.type_catalogue import (
     load_edge_types,
     load_node_types,
 )
-from app.modules.graph.application.type_families import expand_type_families, type_views
+from app.modules.graph.application.type_families import (
+    expand_type_families,
+    relationship_infos,
+    type_views,
+)
 from app.modules.graph.domain.query import (
     CollectionCondition,
     EveryManualTarget,
@@ -26,6 +30,7 @@ from app.modules.graph.domain.query import (
     MediaCondition,
     Query,
     QueryWarning,
+    RelationshipInfo,
     ResolvedQuery,
     parse_query,
     walk_conditions,
@@ -49,20 +54,17 @@ async def _resolve_connections(
 ) -> ConnectionResolution:
     """Resolve connection conditions with one read per kind of lookup."""
     named = connection_references(where)
-    directional: dict[str, bool] = {}
+    live: dict[str, RelationshipInfo] = {}
     if named.slugs:
-        directional = {
-            str(t.slug): t.directional
-            for t in await load_edge_types(repos, scope)
-            if str(t.slug) in named.slugs
-        }
+        found_types = relationship_infos(await load_edge_types(repos, scope))
+        live = {s: info for s, info in found_types.items() if s in named.slugs}
     visible: set[uuid.UUID] = set()
     if named.items:
         found = await repos.nodes.list(
             scope=scope, after=None, limit=len(named.items), ids=named.items
         )
         visible = {node.id for node in found}
-    return resolve_connections(where, directional=directional, visible=visible)
+    return resolve_connections(where, live=live, visible=visible)
 
 
 async def prepare_query(

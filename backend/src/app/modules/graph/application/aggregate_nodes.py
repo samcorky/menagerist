@@ -17,7 +17,7 @@ from app.modules.graph.application.type_catalogue import (
     load_edge_types,
     load_node_types,
 )
-from app.modules.graph.application.type_families import type_views
+from app.modules.graph.application.type_families import relationship_infos, type_views
 from app.modules.graph.domain.aggregate import (
     GROUPABLE_KINDS,
     KINDS_BY_FUNCTION,
@@ -41,6 +41,7 @@ from app.shared_kernel.actor import Actor  # noqa: TC001
 from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
+    from app.modules.graph.domain.query import RelationshipInfo
     from app.shared_kernel.access_guard import AccessGuard
 
 logger = structlog.get_logger()
@@ -157,15 +158,12 @@ class AggregateNodes(
         group = None
         if grouping is not None:
             _check_order(grouping, ready)
-            directional = (
-                {
-                    str(t.slug): t.directional
-                    for t in await load_edge_types(self._repos, scope)
-                }
+            relationships = (
+                relationship_infos(await load_edge_types(self._repos, scope))
                 if grouping.by == "related"
                 else {}
             )
-            group = _resolve_group(grouping, schemas, families, directional)
+            group = _resolve_group(grouping, schemas, families, relationships)
             if group is None:
                 lost = "relationship" if grouping.by == "related" else "field"
                 warnings.append(
@@ -291,12 +289,12 @@ def _resolve_group(
     grouping: GroupBy,
     schemas: Mapping[str, Mapping[str, Any]],
     families: Mapping[str, tuple[str, ...]],
-    directional: Mapping[str, bool],
+    relationships: Mapping[str, RelationshipInfo],
 ) -> ResolvedGroup | None:
     """Check the grouping against the item types; None when its field is gone.
 
-    A related grouping is checked against the live relationships instead, with
-    whether each has a direction.
+    A related grouping is checked against the live relationships instead, each
+    with its subtypes.
 
     Raises:
         InvalidQueryError: If the field is of a kind that cannot name a group, or
@@ -304,10 +302,10 @@ def _resolve_group(
     """
     if grouping.by == "related":
         slug = grouping.relationship or ""
-        if slug not in directional:
+        if slug not in relationships:
             return None
         return ResolvedGroup(
-            group=grouping, kind=None, sources=(), directional=directional[slug]
+            group=grouping, kind=None, sources=(), related=relationships[slug]
         )
     if grouping.by != "field":
         return ResolvedGroup(group=grouping, kind=None, sources=())

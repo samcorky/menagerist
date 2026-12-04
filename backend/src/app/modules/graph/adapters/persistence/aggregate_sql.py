@@ -27,7 +27,6 @@ from sqlalchemy import (
     or_,
     select,
     true,
-    type_coerce,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql.elements import ColumnElement
@@ -166,23 +165,29 @@ def _related_rows(group: ResolvedGroup, scope: ContentFilter) -> Any:  # noqa: A
     relationship at the end `direction` asks for (either end for `any`, or for a
     relationship with no direction), to a live item in `scope`.
     """
-    chosen = group.group
+    chosen, info = group.group, group.related
+    assert info is not None
+    assert chosen.direction is not None
     far = NodeModel.__table__.alias()
-    out_ok: _Expr = EdgeModel.source_id == NodeModel.id
-    in_ok: _Expr = EdgeModel.target_id == NodeModel.id
+    out_ok: _Expr = and_(
+        EdgeModel.source_id == NodeModel.id,
+        EdgeModel.type.in_(info.ends_at("out", chosen.direction)),
+    )
+    in_ok: _Expr = and_(
+        EdgeModel.target_id == NodeModel.id,
+        EdgeModel.type.in_(info.ends_at("in", chosen.direction)),
+    )
     far_id: _Expr = case((out_ok, EdgeModel.target_id), else_=EdgeModel.source_id)
-    near: _Expr = or_(out_ok, in_ok)
-    if group.directional and chosen.direction == "out":
-        near, far_id = out_ok, type_coerce(EdgeModel.target_id, far_id.type)
-    elif group.directional and chosen.direction == "in":
-        near, far_id = in_ok, type_coerce(EdgeModel.source_id, far_id.type)
     return (
         select(cast(far.c.id, String).label("gkey"), far.c.name.label("glabel"))
         .select_from(EdgeModel)
         .join(far, far.c.id == far_id)
         .where(
-            near,
-            EdgeModel.type == chosen.relationship,
+            or_(out_ok, in_ok),
+            or_(
+                EdgeModel.source_id == NodeModel.id,
+                EdgeModel.target_id == NodeModel.id,
+            ),
             EdgeModel.deleted_at.is_(None),
             owned_by(EdgeModel, scope.user_id),
             far.c.deleted_at.is_(None),

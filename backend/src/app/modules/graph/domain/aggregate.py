@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
-from app.modules.graph.domain.query import InvalidQueryError
+from app.modules.graph.domain.query import InvalidQueryError, RelationshipInfo
 from app.shared_kernel.measure_shape import field_problem, measure_shape_problem
 
 MAX_MEASURES: Final = 10
@@ -209,14 +209,14 @@ class ResolvedGroup:
     """A grouping checked against the item types, ready for a repository.
 
     `sources` is empty unless grouping by a field. `kind` is the one kind every
-    source holds. `directional` is whether a related grouping's relationship has a
-    direction; one that has none is read from either end.
+    source holds. `related` is the relationship a related grouping follows, with
+    its subtypes; one with no direction is read from either end.
     """
 
     group: GroupBy
     kind: str | None
     sources: tuple[MeasureSource, ...]
-    directional: bool = True
+    related: RelationshipInfo | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
