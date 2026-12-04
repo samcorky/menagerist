@@ -12,11 +12,12 @@ import re
 from collections.abc import Callable
 from typing import Final
 
+from app.shared_kernel.dates import read_date
+
 MAX_TAGS: Final = 50
 MAX_TAG_LENGTH: Final = 64
 MAX_ORDERED_ITEMS: Final = 200
 
-_YEAR = re.compile(r"[0-9]{4}")
 _WEB_ADDRESS = re.compile(r"https?://[^\s]+")
 
 type Converter = Callable[[object], object | None]
@@ -87,10 +88,18 @@ def to_text(value: object) -> str | None:
     return _words(value)
 
 
-def to_year(value: object) -> str | None:
-    """A four-digit year, as a string, else `None`."""
-    year = _words(value)
-    return year if year and _YEAR.fullmatch(year) else None
+def to_partial_date(value: object) -> str | None:
+    """As much of a date as is written (`1964`, `1964-09`, `1964-09-02`), or `None`."""
+    text = _words(value)
+    parts = None if text is None else read_date(text)
+    return None if parts is None else parts.iso()
+
+
+def to_date(value: object) -> str | None:
+    """A whole date as `YYYY-MM-DD`, else `None`; a missing day is never made up."""
+    text = _words(value)
+    parts = None if text is None else read_date(text)
+    return None if parts is None or parts.day is None else parts.iso()
 
 
 def to_web_address(value: object) -> str | None:
@@ -128,7 +137,8 @@ def default_converters() -> ConverterRegistry:
     registry.register("text", to_text)
     registry.register("longtext", to_text)
     registry.register("number", to_number)
-    registry.register("partialdate", to_year)
+    registry.register("date", to_date)
+    registry.register("partialdate", to_partial_date)
     registry.register("url", to_web_address)
     registry.register("tags", to_tags)
     registry.register("list", to_ordered_list)

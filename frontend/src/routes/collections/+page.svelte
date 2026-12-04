@@ -27,6 +27,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import ListFoot from '$lib/components/list-foot.svelte';
+	import CollectionSplit from '$lib/components/collection-split.svelte';
+	import { loadCollectionSplit, type CollectionSplit as Split } from '$lib/dashboard-sources';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { offlineController } from '$lib/offline.svelte.js';
 	import * as Card from '$lib/components/ui/card/index.js';
@@ -224,6 +226,14 @@
 		void loadExampleIds().then((ids) => (exampleCollectionIds = ids.collections));
 	});
 
+	// How many items are in a collection and how many in none; left out if it cannot be counted.
+	let split = $state<Split | null>(null);
+	$effect(() => {
+		void loadCollectionSplit().then((result) => {
+			split = result.status === 'ok' ? result.data : null;
+		});
+	});
+
 	function resetDialog() {
 		name = '';
 		description = '';
@@ -323,6 +333,9 @@
 		<div>
 			<h1 class="font-heading text-3xl font-semibold tracking-tight">Collections</h1>
 			<p class="mt-1 text-muted-foreground">Group your items into named collections.</p>
+			{#if split && collections.length > 0}
+				<CollectionSplit {split} class="mt-0.5" />
+			{/if}
 		</div>
 		{#if showControls}
 			<IconButton

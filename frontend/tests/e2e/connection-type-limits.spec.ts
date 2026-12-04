@@ -74,7 +74,7 @@ test('limits a connection type in the editor and offers only fitting items', asy
 	edgeTypeIds.push(created.id);
 
 	await page.goto(`/items/${book.id}`);
-	await page.getByLabel('Connection').fill(label);
+	await page.getByLabel('Connection', { exact: true }).fill(label);
 	await page.getByRole('button', { name: label }).click();
 	const search = page.getByPlaceholder('Search items…');
 	await search.fill(stamp);
@@ -116,7 +116,7 @@ test('a limit on a parent type covers its subtypes, and one on a subtype only th
 
 	// The picker offers items of the parent's subtypes, and not the box.
 	await page.goto(`/items/${crate.id}`);
-	await page.getByLabel('Connection').fill(storedIn.label);
+	await page.getByLabel('Connection', { exact: true }).fill(storedIn.label);
 	await page.getByRole('button', { name: storedIn.label }).click();
 	await page.getByPlaceholder('Search items…').fill(stamp);
 	await expect(page.getByRole('button', { name: new RegExp(alien.name) })).toBeVisible();

@@ -32,6 +32,9 @@ export const noPhotoQuery = (): Query => where({ kind: 'media', mode: 'none' });
 export const noDescriptionQuery = (): Query => where({ kind: 'description', op: 'empty' });
 
 /** Items in no collection of the person's own, however many collections there are. */
+/** Items in at least one collection, a smart collection's matches included. */
+export const inCollectionQuery = (): Query => where({ kind: 'collection', mode: 'any' });
+
 export const notInCollectionQuery = (): Query => where({ kind: 'collection', mode: 'none' });
 
 /** Items with no item type at all. */

@@ -43,7 +43,11 @@ test('a film example shows a loaded cover and a person example shows none', asyn
 
 	await page.goto(`/items/${person.id}`);
 	await expect(page.getByText(person.name, { exact: true }).first()).toBeVisible();
-	await expect(page.locator('img[src*="/media/"]')).toHaveCount(0);
+	// The films it is connected to show their own covers on its connection cards.
+	await expect(page.getByTestId('connection-card').first()).toBeVisible();
+	await expect(
+		page.locator('img[src*="/media/"]:not([data-testid="connection-card"] img)')
+	).toHaveCount(0);
 	expect(await mediaOf(request, person.id)).toHaveLength(0);
 });
 

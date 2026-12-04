@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, type Page } from './fixtures';
 import {
 	MOVIES,
 	MUSIC,
@@ -20,6 +20,10 @@ const { cleanUp } = exampleData();
 test.beforeEach(({ request }) => cleanUp(request));
 test.afterEach(({ request }) => cleanUp(request));
 
+/** The heading of one relationship's group of connection cards, which ends with its count. */
+const group = (page: Page, label: string) =>
+	page.getByRole('heading', { name: new RegExp(`^${label} \\d+$`) });
+
 test('music and movies connect themselves and removal is never blocked', async ({
 	page,
 	request
@@ -34,24 +38,20 @@ test('music and movies connect themselves and removal is never blocked', async (
 
 	const film = await nodeNamed(request, 'Cold Harbour');
 	await page.goto(`/items/${film.id}`);
-	await expect(page.getByText('Soundtrack', { exact: true }).first()).toBeVisible();
+	await expect(group(page, 'Soundtrack')).toBeVisible();
 	await page.getByRole('link', { name: 'Night Drive' }).first().click();
-	await expect(
-		page.getByText('Soundtrack of', { exact: true }).filter({ visible: true }).first()
-	).toBeVisible();
+	await expect(group(page, 'Soundtrack of')).toBeVisible();
 
 	await page.goto('/library/examples');
 	await remove(page, MOVIES);
 	const record = await nodeNamed(request, 'Night Drive');
 	await page.goto(`/items/${record.id}`);
-	await expect(page.getByText('Soundtrack of', { exact: true })).toHaveCount(0);
+	await expect(group(page, 'Soundtrack of')).toHaveCount(0);
 
 	await page.goto('/library/examples');
 	await install(page, MOVIES);
 	await page.goto(`/items/${record.id}`);
-	await expect(
-		page.getByText('Soundtrack of', { exact: true }).filter({ visible: true }).first()
-	).toBeVisible();
+	await expect(group(page, 'Soundtrack of')).toBeVisible();
 });
 
 test('adding movies first gives the same connections', async ({ page, request }) => {
@@ -60,8 +60,6 @@ test('adding movies first gives the same connections', async ({ page, request })
 
 	const record = await nodeNamed(request, 'Thirteen Bells');
 	await page.goto(`/items/${record.id}`);
-	await expect(
-		page.getByText('Soundtrack of', { exact: true }).filter({ visible: true }).first()
-	).toBeVisible();
+	await expect(group(page, 'Soundtrack of')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Marmalade' }).first()).toBeVisible();
 });

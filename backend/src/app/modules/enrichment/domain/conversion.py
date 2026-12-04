@@ -17,6 +17,7 @@ class TargetKind(StrEnum):
     TEXT = "text"
     LONGTEXT = "longtext"
     NUMBER = "number"
+    DATE = "date"
     PARTIAL_DATE = "partialdate"
     URL = "url"
     TAGS = "tags"

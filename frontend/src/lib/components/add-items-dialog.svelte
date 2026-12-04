@@ -2,12 +2,19 @@
 	import { untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import { addItemsToCollection, listNodes, type NodeResponse } from '$lib/api/client';
+	import {
+		addItemsToCollection,
+		listNodes,
+		type NodeResponse,
+		type NodeTypeResponse
+	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { addItemsErrorMessage, describeAddResult } from '$lib/collections';
 	import { nextCursor, PAGE_LIMIT } from '$lib/paging';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
+	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
+	import { typeLook } from '$lib/item-type-look';
 
 	const PAGE_SIZE = 50;
 	const MEMBER_PAGE_SIZE = PAGE_LIMIT;
@@ -17,14 +24,14 @@
 	let {
 		open,
 		collectionId,
-		typeLabels = {},
+		itemTypes = [],
 		onOpenChange,
 		onAdded
 	}: {
 		open: boolean;
 		collectionId: string;
-		/** Item type slug to display label. */
-		typeLabels?: Record<string, string>;
+		/** The item types, to show each item's name, icon and colour. */
+		itemTypes?: readonly NodeTypeResponse[];
 		onOpenChange: (open: boolean) => void;
 		onAdded: () => void;
 	} = $props();
@@ -207,11 +214,11 @@
 										aria-label={already ? `${item.name} (already added)` : `Select ${item.name}`}
 									/>
 									<span class="min-w-0 flex-1 truncate">{item.name}</span>
-									<span class="shrink-0 text-xs text-muted-foreground">
-										{already
-											? 'Already added'
-											: ((item.type && typeLabels[item.type]) ?? item.type ?? '')}
-									</span>
+									{#if already}
+										<span class="shrink-0 text-xs text-muted-foreground">Already added</span>
+									{:else}
+										<ItemTypeBadge look={typeLook(item.type, itemTypes)} compact />
+									{/if}
 								</label>
 							</li>
 						{/each}
