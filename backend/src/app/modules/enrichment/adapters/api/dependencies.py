@@ -47,6 +47,7 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
+from app.modules.enrichment.application.suggest_item_matches import SuggestItemMatches
 from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
@@ -211,6 +212,16 @@ def get_find_elsewhere_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> FindElsewhere:
     return FindElsewhere(repos, guard, registry, settings)
+
+
+def get_suggest_item_matches_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> SuggestItemMatches:
+    return SuggestItemMatches(repos, guard, registry, settings, item_types)
 
 
 def get_link_item_use_case(

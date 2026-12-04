@@ -25,6 +25,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_review_item_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
+    get_suggest_item_matches_use_case,
     get_undo_review_use_case,
     get_unlink_item_use_case,
 )
@@ -90,6 +91,10 @@ from app.modules.enrichment.application.look_up_source_record import (
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
+from app.modules.enrichment.application.suggest_item_matches import (
+    SuggestItemMatches,
+    SuggestItemMatchesQuery,
+)
 from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.errors import (
@@ -453,6 +458,32 @@ async def find_source_record_elsewhere(
     """
     query = FindElsewhereQuery(provider=provider, kind=kind, external_id=external_id)
     groups = await use_case.handle(query, actor)
+    return [LookupGroupResponse.from_domain(group) for group in groups]
+
+
+@router.post(
+    "/items/{node_id}/suggestions",
+    response_model=list[LookupGroupResponse],
+    operation_id="suggest_item_matches",
+    responses={
+        200: {"content": {"application/json": {"example": [LOOKUP_GROUP_EXAMPLE]}}},
+        **error_response(ItemNotFoundError, detail="Item not found."),
+    },
+)
+async def suggest_item_matches(
+    node_id: NodeId,
+    use_case: Annotated[SuggestItemMatches, Depends(get_suggest_item_matches_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[LookupGroupResponse]:
+    """The records an item could also be matched to, found by shared ids.
+
+    For each of the item type's turned-on sources the item is not matched at, the one
+    record that shares an id with those it is matched to; a source answering with
+    several suggests none, and one that cannot be reached gives a `failure`. Nothing
+    is matched: use the item's link route for that. It is a `POST` because it asks
+    outside services, which a `GET` must not do.
+    """
+    groups = await use_case.handle(SuggestItemMatchesQuery(item_id=node_id), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
 
 
