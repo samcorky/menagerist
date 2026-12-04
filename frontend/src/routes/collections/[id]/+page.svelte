@@ -118,7 +118,11 @@
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import NodeCard from '$lib/components/node-card.svelte';
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
+	import BulkLinkDialog from '$lib/components/bulk-link-dialog.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import { listedIds, smartIds } from '$lib/gather-ids';
+	import { WandSparkles } from '@lucide/svelte';
 	import { auth } from '$lib/auth.svelte.js';
 	import { itemCount } from '$lib/bulk-actions';
 	import { PendingDeletes } from '$lib/pending-deletes.svelte';
@@ -246,6 +250,7 @@
 	// Smart collections: the kind decides how results load, so nothing loads until it is known.
 	const collectionKind = $derived(collection ? collection.kind : null);
 	const smart = $derived(collection ? isSmart(collection) : false);
+	let linkingAll = $state(false);
 	// The order for this view only (`?sort=`). A manual collection's route sorts it; a smart one is
 	// searched in that order in place of the one it saved. It is never saved with the collection.
 	const sortChoice = $derived(sortChoiceByValue(page.url.searchParams.get('sort')));
@@ -1199,6 +1204,15 @@
 					>
 						<HousePlus />
 					</IconButton>
+					{#if enrichmentSources.on && auth.can('enrichment:source:write')}
+						<IconButton
+							label="Link whole collection to sources"
+							variant="outline"
+							onclick={() => (linkingAll = true)}
+						>
+							<WandSparkles />
+						</IconButton>
+					{/if}
 					<IconButton label="Share" variant="outline" onclick={handleShare}>
 						<ShareIcon />
 					</IconButton>
@@ -1418,6 +1432,7 @@
 
 		{#if selection.active}
 			<BulkToolbar
+				canLink={enrichmentSources.on && auth.can('enrichment:source:write')}
 				{selection}
 				pending={pendingDeletes}
 				visibleIds={rowIds}
@@ -1595,6 +1610,13 @@
 			noun="item"
 			onload={() => void list.loadMore()}
 			onretry={() => void list.retry()}
+		/>
+	{/if}
+	{#if collection}
+		<BulkLinkDialog
+			open={linkingAll}
+			gather={smart ? smartIds(collection) : listedIds({ collection: collection.id })}
+			onOpenChange={(open) => (linkingAll = open)}
 		/>
 	{/if}
 </Page>

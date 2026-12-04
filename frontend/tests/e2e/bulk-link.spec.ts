@@ -5,7 +5,7 @@ import { ownedData, uniqueName } from './helpers';
  * Linking several items in one background run (#1108). The sources and the run are answered by
  * the page, so the test needs no outside service or worker.
  */
-const { makeItemType, makeItem, cleanUp } = ownedData();
+const { makeItemType, makeItem, makeCollection, addToCollection, cleanUp } = ownedData();
 test.afterEach(({ request }) => cleanUp(request));
 
 const RUN_ID = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20';
@@ -163,4 +163,57 @@ test('recent runs are listed on the Sources page', async ({ page }) => {
 		'href',
 		`/sources/runs/${RUN_ID}`
 	);
+});
+
+const makesRun = async (page: Page) => {
+	const sent: { item_ids: string[] }[] = [];
+	await page.route('**/api/v1/enrichment/runs', (route) => {
+		sent.push(route.request().postDataJSON());
+		return route.fulfill({ status: 202, json: run({ status: 'queued', done: 0, linked: 0 }) });
+	});
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: run({}) })
+	);
+	return sent;
+};
+
+test('every item of a type can be linked without selecting them', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const one = await makeItem(request, 'Val Kilmer', type.slug);
+	const two = await makeItem(request, 'Frank Herbert', type.slug);
+	await sourcesOn(page);
+	const sent = await makesRun(page);
+	await page.goto(`/items?type=${type.slug}`);
+
+	await page.getByRole('button', { name: `Link all ${type.label} items` }).click();
+	const dialog = page.getByRole('dialog', { name: 'Link 2 items to sources' });
+	expect(sent).toEqual([]);
+	await dialog.getByRole('button', { name: 'Start linking' }).click();
+
+	await expect(page).toHaveURL(new RegExp(`/sources/runs/${RUN_ID}$`));
+	expect([...sent[0].item_ids].sort()).toEqual([one.id, two.id].sort());
+});
+
+test('a whole collection can be linked, and an empty one says so', async ({ page, request }) => {
+	const full = await makeCollection(request, uniqueName('Signers'));
+	const empty = await makeCollection(request, uniqueName('Nothing'));
+	const item = await makeItem(request, 'Val Kilmer');
+	await addToCollection(request, full.id, [item.id]);
+	await sourcesOn(page);
+	const sent = await makesRun(page);
+
+	await page.goto(`/collections/${empty.id}`);
+	await page.getByRole('button', { name: 'Link whole collection to sources' }).click();
+	await expect(page.getByText('There are no items here to link.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start linking' })).toBeDisabled();
+
+	await page.goto(`/collections/${full.id}`);
+	await page.getByRole('button', { name: 'Link whole collection to sources' }).click();
+	await page
+		.getByRole('dialog', { name: 'Link 1 item to sources' })
+		.getByRole('button', { name: 'Start linking' })
+		.click();
+
+	await expect(page).toHaveURL(new RegExp(`/sources/runs/${RUN_ID}$`));
+	expect(sent).toEqual([{ kind: 'link', item_ids: [item.id] }]);
 });

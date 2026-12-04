@@ -75,7 +75,10 @@
 	import * as Item from '$lib/components/ui/item/index.js';
 	import NodeCard from '$lib/components/node-card.svelte';
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
+	import BulkLinkDialog from '$lib/components/bulk-link-dialog.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
+	import { listedIds } from '$lib/gather-ids';
+	import { WandSparkles } from '@lucide/svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { auth } from '$lib/auth.svelte.js';
 	import { PendingDeletes } from '$lib/pending-deletes.svelte';
@@ -209,6 +212,7 @@
 	const filter = $derived(filterState.query);
 	const filterKey = $derived(queryKey(filter));
 	const searching = $derived(usesSearch(filter));
+	let linkingType = $state(false);
 	const conditionCount = $derived(countConditions(filter));
 	// What is on screen (filter, search box and type select) is what a smart collection saves
 	const saveBasics = $derived({ q, type: selectedType });
@@ -662,6 +666,23 @@
 				</Badge>
 			{/each}
 		</div>
+	{/if}
+
+	{#if selectedType && !q && conditionCount === 0 && !selection.active && enrichmentSources.on && auth.can('enrichment:source:write')}
+		<Button
+			variant="outline"
+			size="sm"
+			class="self-start pointer-coarse:min-h-11"
+			onclick={() => (linkingType = true)}
+		>
+			<WandSparkles class="size-4" aria-hidden="true" />
+			Link all {selectedTypeLabel} items
+		</Button>
+		<BulkLinkDialog
+			open={linkingType}
+			gather={listedIds({ type: selectedType })}
+			onOpenChange={(open) => (linkingType = open)}
+		/>
 	{/if}
 
 	{#if conditionCount > 0 || searching}
