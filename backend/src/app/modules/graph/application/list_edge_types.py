@@ -1,10 +1,10 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
-from app.modules.graph.application.choice_lists import resolve_choice_lists
+from app.modules.graph.application.edge_type_view import shown
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.domain.edge_type import EdgeType
 
@@ -59,16 +59,12 @@ class ListEdgeTypes(QueryHandler[GraphRepos, ListEdgeTypesQuery, Page[EdgeType]]
         )
         logger.debug("edge types listed", count=len(page.items))
         return Page(
-            items=[await self._resolved(edge_type) for edge_type in page.items],
+            items=[
+                await shown(
+                    self._repos, edge_type, self._choice_lists, scope=self.scope(actor)
+                )
+                for edge_type in page.items
+            ],
             next=page.next,
             total=page.total,
         )
-
-    async def _resolved(self, edge_type: EdgeType) -> EdgeType:
-        """Fill in linked options, returning the same object if nothing changed."""
-        schema = await resolve_choice_lists(
-            edge_type.attributes_schema, self._choice_lists
-        )
-        if schema is edge_type.attributes_schema:
-            return edge_type
-        return replace(edge_type, attributes_schema=schema)

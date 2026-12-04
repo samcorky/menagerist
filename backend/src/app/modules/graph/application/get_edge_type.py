@@ -1,10 +1,10 @@
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
-from app.modules.graph.application.choice_lists import resolve_choice_lists
+from app.modules.graph.application.edge_type_view import shown
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.errors import EdgeTypeNotFoundError
@@ -51,9 +51,6 @@ class GetEdgeType(QueryHandler[GraphRepos, GetEdgeTypeQuery, EdgeType]):
         if edge_type is None:
             raise EdgeTypeNotFoundError(f"Edge type {query.edge_type_id} not found")
         logger.debug("edge type fetched", edge_type_id=query.edge_type_id)
-        resolved = await resolve_choice_lists(
-            edge_type.attributes_schema, self._choice_lists
+        return await shown(
+            self._repos, edge_type, self._choice_lists, scope=self.scope(actor)
         )
-        if resolved is edge_type.attributes_schema:
-            return edge_type
-        return replace(edge_type, attributes_schema=resolved)

@@ -10,6 +10,7 @@ from app.modules.graph.application._check_item_types import (
 )
 from app.modules.graph.application._validate_attributes import validate_attributes
 from app.modules.graph.application.choice_lists import resolve_choice_lists
+from app.modules.graph.application.edge_type_parent import as_applied
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.record_history import record_connected
 from app.modules.graph.domain.edge import Edge
@@ -84,6 +85,7 @@ class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
                     )
                 )
             else:
+                edge_type = await as_applied(repos, edge_type, scope=scope)
                 parents = await load_type_parents(repos, edge_type, scope)
                 check_item_types_fit(edge_type, source, target, parents)
                 if edge_type.attributes_schema is not None:

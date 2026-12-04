@@ -73,6 +73,11 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
     source_types: tuple[str, ...] = ()
     target_types: tuple[str, ...] = ()
     parent: str | None = None
+    # What a subtype uses once its parent is taken into account; filled in for reads
+    # and never stored. `None` means the same as its own.
+    effective_schema: dict[str, Any] | None = None
+    effective_source_types: tuple[str, ...] | None = None
+    effective_target_types: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         """Validate required fields after dataclass initialisation."""

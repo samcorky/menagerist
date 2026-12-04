@@ -171,6 +171,9 @@ class EdgeTypeResponse(BaseModel):
                     "source_types": ["film"],
                     "target_types": ["person"],
                     "attributes_schema": {"type": "object"},
+                    "effective_schema": {"type": "object"},
+                    "effective_source_types": ["film"],
+                    "effective_target_types": ["person"],
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "updated_at": "2026-08-23T10:14:44.465954Z",
                 }
@@ -193,6 +196,16 @@ class EdgeTypeResponse(BaseModel):
         description="Its fields, as a JSON Schema."
     )
     parent: str | None = Field(default=None, description=PARENT_DESCRIPTION)
+    effective_schema: dict[str, Any] | None = Field(
+        default=None,
+        description="The fields a connection of it has: its parent's, then its own.",
+    )
+    effective_source_types: list[str] = Field(
+        description="The limit at the source end: its own, or else its parent's.",
+    )
+    effective_target_types: list[str] = Field(
+        description="The limit at the target end: its own, or else its parent's.",
+    )
     created_at: datetime = Field(description="When it was created.")
     updated_at: datetime = Field(description="When it last changed.")
 
@@ -211,6 +224,19 @@ class EdgeTypeResponse(BaseModel):
             target_types=list(edge_type.target_types),
             attributes_schema=edge_type.attributes_schema,
             parent=edge_type.parent,
+            effective_schema=edge_type.attributes_schema
+            if edge_type.effective_schema is None
+            else edge_type.effective_schema,
+            effective_source_types=list(
+                edge_type.source_types
+                if edge_type.effective_source_types is None
+                else edge_type.effective_source_types
+            ),
+            effective_target_types=list(
+                edge_type.target_types
+                if edge_type.effective_target_types is None
+                else edge_type.effective_target_types
+            ),
             created_at=edge_type.created_at,
             updated_at=edge_type.updated_at,
         )

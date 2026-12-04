@@ -4,9 +4,11 @@ A connection type may be a subtype of one top-level connection type, named by sl
 these checks need the other types and live here rather than in the domain.
 """
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from app.modules.graph.application.parent_type import field_keys
+from app.modules.graph.application.schema_meta import effective_schema
 from app.modules.graph.domain.errors import (
     EdgeTypeHasSubtypesError,
     InvalidParentTypeError,
@@ -80,3 +82,47 @@ async def check_edge_type_has_no_subtypes(
         raise EdgeTypeHasSubtypesError(
             f"Connection type '{edge_type.slug}' still has subtypes: {names}"
         )
+
+
+async def _parent_of(
+    repos: GraphRepos, edge_type: EdgeType, scope: ContentFilter
+) -> EdgeType | None:
+    if edge_type.parent is None:
+        return None
+    return await repos.edge_types.get_by_slug(edge_type.parent, scope=scope)
+
+
+async def as_applied(
+    repos: GraphRepos, edge_type: EdgeType, *, scope: ContentFilter
+) -> EdgeType:
+    """`edge_type` as a connection of it is checked: for validation, never for saving.
+
+    A subtype's fields follow its parent's, and an end it does not limit takes the
+    parent's limit. A parent that is gone gives nothing.
+    """
+    parent = await _parent_of(repos, edge_type, scope)
+    if parent is None:
+        return edge_type
+    return replace(
+        edge_type,
+        attributes_schema=effective_schema(
+            parent.attributes_schema, edge_type.attributes_schema
+        ),
+        source_types=edge_type.source_types or parent.source_types,
+        target_types=edge_type.target_types or parent.target_types,
+    )
+
+
+async def with_effective(
+    repos: GraphRepos, edge_type: EdgeType, *, scope: ContentFilter
+) -> EdgeType:
+    """`edge_type` as the API shows it: what it defines, beside what it uses."""
+    used = await as_applied(repos, edge_type, scope=scope)
+    if used is edge_type:
+        return edge_type
+    return replace(
+        edge_type,
+        effective_schema=used.attributes_schema,
+        effective_source_types=used.source_types,
+        effective_target_types=used.target_types,
+    )

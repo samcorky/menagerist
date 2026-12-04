@@ -12521,6 +12521,15 @@
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Links a film to its director.",
                   "directional": true,
+                  "effective_schema": {
+                    "type": "object"
+                  },
+                  "effective_source_types": [
+                    "film"
+                  ],
+                  "effective_target_types": [
+                    "person"
+                  ],
                   "holder": "none",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
                   "label": "Directed by",
@@ -12833,6 +12842,15 @@
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "Links a film to its director.",
                     "directional": true,
+                    "effective_schema": {
+                      "type": "object"
+                    },
+                    "effective_source_types": [
+                      "film"
+                    ],
+                    "effective_target_types": [
+                      "person"
+                    ],
                     "holder": "none",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
                     "label": "Directed by",
@@ -13077,6 +13095,15 @@
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Links a film to its director.",
                   "directional": true,
+                  "effective_schema": {
+                    "type": "object"
+                  },
+                  "effective_source_types": [
+                    "film"
+                  ],
+                  "effective_target_types": [
+                    "person"
+                  ],
                   "holder": "none",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
                   "label": "Directed by",
@@ -13346,6 +13373,15 @@
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Links a film to its director.",
                   "directional": true,
+                  "effective_schema": {
+                    "type": "object"
+                  },
+                  "effective_source_types": [
+                    "film"
+                  ],
+                  "effective_target_types": [
+                    "person"
+                  ],
                   "holder": "none",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
                   "label": "Directed by",
@@ -45316,6 +45352,35 @@
             "title": "Parent",
             "description": "The slug of the connection type this one is a subtype of; one level only."
           },
+          "effective_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Schema",
+            "description": "The fields a connection of it has: its parent's, then its own."
+          },
+          "effective_source_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Effective Source Types",
+            "description": "The limit at the source end: its own, or else its parent's."
+          },
+          "effective_target_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Effective Target Types",
+            "description": "The limit at the target end: its own, or else its parent's."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -45341,6 +45406,8 @@
           "source_types",
           "target_types",
           "attributes_schema",
+          "effective_source_types",
+          "effective_target_types",
           "created_at",
           "updated_at"
         ],
@@ -45354,6 +45421,15 @@
             "created_at": "2026-08-23T10:14:44.465954Z",
             "description": "Links a film to its director.",
             "directional": true,
+            "effective_schema": {
+              "type": "object"
+            },
+            "effective_source_types": [
+              "film"
+            ],
+            "effective_target_types": [
+              "person"
+            ],
             "holder": "none",
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
             "label": "Directed by",
