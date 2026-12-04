@@ -2597,6 +2597,13 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## An item's other matches are suggested, never made (2026-12-04)
+
+- **From the ids kept with the item's matches** (#1103), so a matched source is not asked again. Only the item type's sources are suggested; other turned-on sources may be asked, to supply an id two of them need to meet.
+- **One record or nothing:** several answers suggest none, and names are never guessed from.
+- **The person confirms** through the ordinary link route, which refuses to replace a match. Matching changes no values.
+- **Asked for, not on opening the item:** the request is a `POST` the interface sends after a match or on a button.
+
 ## A record is found at other sources by shared ids alone (2026-12-04)
 
 - **Each source answers `find(kind, ids)`** and no source names another (#1043). "Find at your other sources" asks every other turned-on source about the record's ids; nothing is guessed from names, and nothing is created or linked.

@@ -1059,3 +1059,18 @@ def test_a_record_is_found_at_the_other_sources_by_shared_id(
     assert (group["provider"], group["provider_label"]) == ("books", "Other database")
     assert [r["external_id"] for r in group["records"]] == ["o9"]
     assert group["failure"] is None
+
+
+def test_an_items_suggested_matches_are_asked_for_by_post(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """An item with no match yet has nothing to go on, and nothing is asked."""
+    client = _sources_client(["films", "books"], films, books)
+    address = f"/api/v1/enrichment/items/{ITEM}/suggestions"
+
+    assert client.get(address).status_code == 405
+    response = client.post(address)
+
+    assert response.status_code == 200
+    assert response.json() == []
+    assert (films.calls, books.calls) == (0, 0)
