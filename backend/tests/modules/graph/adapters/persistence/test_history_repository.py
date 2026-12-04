@@ -1,0 +1,118 @@
+"""What every `HistoryRepository` must do, run against each implementation."""
+
+import uuid
+from typing import TYPE_CHECKING
+
+import pytest
+
+from app.modules.graph.adapters.persistence.history_repository import (
+    SqlAlchemyHistoryRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_history_repository import (
+    InMemoryHistoryRepository,
+)
+from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.history import HistoryEntry, HistoryKind
+from app.modules.graph.domain.node import Node
+from app.shared_kernel.actor import Actor
+from app.shared_kernel.content_filter import ContentFilter
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.modules.graph.ports.history_repository import HistoryRepository
+
+OWNER = uuid.UUID(int=1)
+ACTOR = Actor(id=OWNER)
+EVERYONE = ContentFilter.everyone()
+
+
+def _item(owner: uuid.UUID = OWNER) -> Node:
+    return Node.create(owner_id=owner, name="Alien")
+
+
+async def lists_an_items_entries_newest_first(repo: HistoryRepository) -> None:
+    """Its own changes and its connections', and nobody else's."""
+    item, other, unrelated = _item(), _item(), _item()
+    edge = Edge.create(
+        owner_id=OWNER, source_id=other.id, target_id=item.id, type="signed-by"
+    )
+    created = HistoryEntry.for_item(
+        item, HistoryKind.ITEM_CREATED, ACTOR, {"name": {"new": "Alien"}}
+    )
+    connected = HistoryEntry.for_connection(edge, HistoryKind.CONNECTION_ADDED, ACTOR)
+    elsewhere = HistoryEntry.for_item(unrelated, HistoryKind.ITEM_CREATED, ACTOR)
+    for entry in (created, connected, elsewhere):
+        await repo.add(entry)
+
+    found = await repo.list_for_item(item.id, scope=EVERYONE)
+
+    assert [entry.id for entry in found] == [connected.id, created.id]
+    assert found[1].changes == {"name": {"new": "Alien"}}
+    assert found[1].item_ids == (item.id,)
+    assert found[0].item_ids == (other.id, item.id)
+    assert (found[1].kind, found[1].cause, found[1].actor_id) == (
+        created.kind,
+        created.cause,
+        OWNER,
+    )
+
+
+async def keeps_to_the_scope(repo: HistoryRepository) -> None:
+    """Another person's entries are not returned."""
+    theirs = _item(owner=uuid.UUID(int=9))
+    await repo.add(HistoryEntry.for_item(theirs, HistoryKind.ITEM_CREATED, ACTOR))
+
+    mine = await repo.list_for_item(theirs.id, scope=ContentFilter(user_id=OWNER))
+    all_of_it = await repo.list_for_item(theirs.id, scope=EVERYONE)
+
+    assert (len(mine), len(all_of_it)) == (0, 1)
+
+
+async def purging_an_item_removes_all_that_concerns_it(
+    repo: HistoryRepository,
+) -> None:
+    """Its connections' entries go too; the other item keeps its own."""
+    gone, kept = _item(), _item()
+    edge = Edge.create(
+        owner_id=OWNER, source_id=kept.id, target_id=gone.id, type="signed-by"
+    )
+    own = HistoryEntry.for_item(kept, HistoryKind.ITEM_CREATED, ACTOR)
+    for entry in (
+        own,
+        HistoryEntry.for_item(gone, HistoryKind.ITEM_CREATED, ACTOR),
+        HistoryEntry.for_connection(edge, HistoryKind.CONNECTION_ADDED, ACTOR),
+    ):
+        await repo.add(entry)
+
+    await repo.purge_for_item(gone.id)
+
+    assert await repo.list_for_item(gone.id, scope=EVERYONE) == []
+    assert [e.id for e in await repo.list_for_item(kept.id, scope=EVERYONE)] == [own.id]
+
+
+SCENARIOS = (
+    lists_an_items_entries_newest_first,
+    keeps_to_the_scope,
+    purging_an_item_removes_all_that_concerns_it,
+)
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS)
+async def test_in_memory_history(
+    scenario: Callable[[HistoryRepository], Awaitable[None]],
+) -> None:
+    """The in-memory implementation, every scenario."""
+    await scenario(InMemoryHistoryRepository())
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("scenario", SCENARIOS)
+async def test_postgres_history(
+    scenario: Callable[[HistoryRepository], Awaitable[None]],
+    db_session: AsyncSession,
+) -> None:
+    """The Postgres implementation, the same scenarios."""
+    await scenario(SqlAlchemyHistoryRepository(db_session))

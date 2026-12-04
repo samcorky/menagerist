@@ -6,11 +6,17 @@ from app.modules.graph.adapters.persistence.edge_repository import (
 from app.modules.graph.adapters.persistence.edge_type_repository import (
     SqlAlchemyEdgeTypeRepository,
 )
+from app.modules.graph.adapters.persistence.history_repository import (
+    SqlAlchemyHistoryRepository,
+)
 from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
     InMemoryEdgeRepository,
 )
 from app.modules.graph.adapters.persistence.in_memory_edge_type_repository import (
     InMemoryEdgeTypeRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_history_repository import (
+    InMemoryHistoryRepository,
 )
 from app.modules.graph.adapters.persistence.in_memory_node_repository import (
     InMemoryNodeRepository,
@@ -56,6 +62,7 @@ def build_graph_repos(
         edges=SqlAlchemyEdgeRepository(session),
         node_types=SqlAlchemyNodeTypeRepository(session),
         edge_types=SqlAlchemyEdgeTypeRepository(session),
+        history=SqlAlchemyHistoryRepository(session),
         external=external,
         definitions=definitions,
     )
@@ -77,6 +84,7 @@ def build_in_memory_graph_repos(
         edges=InMemoryEdgeRepository(store),
         node_types=InMemoryNodeTypeRepository(),
         edge_types=InMemoryEdgeTypeRepository(),
+        history=InMemoryHistoryRepository(),
         external=external,
         definitions=definitions,
     )
