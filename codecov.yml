@@ -52,14 +52,14 @@ component_management:
         - backend/src/app/modules/*/adapters/**
       statuses:
         - type: project
-          target: 80%
+          target: 95%
     - component_id: platform
       name: Platform
       paths:
         - backend/src/app/platform/**
       statuses:
         - type: project
-          target: 70%
+          target: 95%
     # Line coverage of the plain TypeScript the unit tests reach; `poe coverage-frontend`
     # enforces this target from the lcov report.
     - component_id: frontend

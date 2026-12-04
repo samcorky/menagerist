@@ -70,8 +70,8 @@ Read [backend/README.md](backend/README.md) in full before writing backend code.
 | ports         | tracked, no fixed floor |
 | application   | 100%                    |
 | shared_kernel | 100%                    |
-| adapters      | 80%                     |
-| platform      | 70%                     |
+| adapters      | 95%                     |
+| platform      | 95%                     |
 
 `poe coverage` is a full verification step, not a quick iteration command: it runs the full backend test suite and fails if any layer drops below the thresholds above. Use targeted backend tests while developing, then run `poe coverage` before considering backend work complete. It is intentionally heavier than `poe test-backend` and is the source of truth for the repository's coverage gate.
 

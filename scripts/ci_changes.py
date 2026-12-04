@@ -60,7 +60,6 @@ META_FILES = frozenset(
         ".pre-commit-config.yaml",
         "LICENSE",
         "backend/.pre-commit-config.yaml",
-        "codecov.yml",
         "frontend/.pre-commit-config.yaml",
     }
 )
@@ -74,11 +73,12 @@ BACKEND_PREFIXES = ("backend/", "shared/", "scripts/")
 # openapi.json is the API contract: the backend produces it and the frontend client is
 # generated from it, so a change to it needs both.
 BACKEND_FILES = frozenset(
-    {"uv.lock", "pyproject.toml", ".python-version", "openapi.json"}
+    # codecov.yml holds the coverage floors both test suites are checked against.
+    {"uv.lock", "pyproject.toml", ".python-version", "openapi.json", "codecov.yml"}
 )
 FRONTEND_PREFIXES = ("frontend/", "shared/")
 # The Node version is read by the frontend jobs and the image's Node stage only.
-FRONTEND_FILES = frozenset({".node-version", "openapi.json"})
+FRONTEND_FILES = frozenset({".node-version", "openapi.json", "codecov.yml"})
 # The image build and its smoke test. Only the image job reads them, so they are matched
 # before BACKEND_PREFIXES, which would otherwise claim scripts/smoke_test.py.
 IMAGE_FILES = frozenset(
