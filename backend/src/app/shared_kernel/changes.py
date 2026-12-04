@@ -48,7 +48,7 @@ def snapshot(fields: Values, **maps: Values) -> dict[str, Any]:
     }
     for name, entries in maps.items():
         values.update({f"{name}.{key}": value for key, value in entries.items()})
-    return copy.deepcopy(values)
+    return {key: _copy(value) for key, value in values.items()}
 
 
 def changes_between(old: Values, new: Values) -> Changes:
@@ -69,12 +69,42 @@ def changes_between(old: Values, new: Values) -> Changes:
     return changes
 
 
+def _copy(value: Any) -> Any:  # noqa: ANN401 - whatever a field holds
+    """A deep copy that walks objects and lists without recursing.
+
+    Stored data can be nested deeper than Python's recursion allows.
+    """
+    holder: list[Any] = [None]
+    pending: list[tuple[Any, Any, Any]] = [(value, holder, 0)]
+    while pending:
+        source, into, key = pending.pop()
+        if isinstance(source, dict):
+            made: Any = dict.fromkeys(source)
+            pending.extend((item, made, name) for name, item in source.items())
+        elif isinstance(source, list):
+            made = [None] * len(source)
+            pending.extend((item, made, index) for index, item in enumerate(source))
+        else:
+            made = copy.deepcopy(source)
+        into[key] = made
+    return holder[0]
+
+
 def _same(old: object, new: object) -> bool:
     """Equal and of one type all the way down, so `True` and `1` differ."""
-    if type(old) is not type(new):
-        return False
-    if isinstance(old, dict) and isinstance(new, dict):
-        return old.keys() == new.keys() and all(_same(old[k], new[k]) for k in old)
-    if isinstance(old, list | tuple) and isinstance(new, list | tuple):
-        return len(old) == len(new) and all(map(_same, old, new, strict=True))
-    return old == new
+    pending = [(old, new)]
+    while pending:
+        before, after = pending.pop()
+        if type(before) is not type(after):
+            return False
+        if isinstance(before, dict) and isinstance(after, dict):
+            if before.keys() != after.keys():
+                return False
+            pending.extend((item, after[name]) for name, item in before.items())
+        elif isinstance(before, list | tuple) and isinstance(after, list | tuple):
+            if len(before) != len(after):
+                return False
+            pending.extend(zip(before, after, strict=True))
+        elif before != after:
+            return False
+    return True

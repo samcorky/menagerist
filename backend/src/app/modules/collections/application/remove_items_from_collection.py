@@ -59,9 +59,13 @@ class RemoveItemsFromCollection(
                 )
             self._guard.assert_can_modify(actor, collection.owner_id)
             collection.ensure_manual_membership()
+            present = await repos.memberships.item_ids(
+                collection.id, scope=self.scope(actor)
+            )
             for item_id in dict.fromkeys(command.item_ids):
                 await repos.memberships.remove(collection.id, item_id)
-            collection.touch()
+            if present.intersection(command.item_ids):
+                collection.touch()
             await repos.collections.save(collection)
             await self._uow.commit()
         logger.info(

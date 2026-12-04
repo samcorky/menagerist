@@ -86,8 +86,8 @@ class Node(Identifiable, Owned, SoftDeletable):
 
     def clear_type(self) -> None:
         """Remove the type. The attribute values are kept."""
-        self.type = None
-        self.touch()
+        with self.changing():
+            self.type = None
 
     def update(
         self,
@@ -107,19 +107,19 @@ class Node(Identifiable, Owned, SoftDeletable):
         `clear_type` to remove it. The attributes are never touched by a type
         change.
         """
-        if name is not None:
-            if name.strip() == "":
-                raise ValidationError("name must be provided")
-            self.name = name
+        with self.changing():
+            if name is not None:
+                if name.strip() == "":
+                    raise ValidationError("name must be provided")
+                self.name = name
 
-        if type is not None:
-            self._apply_type(type)
+            if type is not None:
+                self._apply_type(type)
 
-        self._set_if_given(
-            description=description,
-            attributes=attributes,
-            extra_schema=extra_schema,
-        )
-        if tags is not None:
-            self.tags = _normalise_tags(tags)
-        self.touch()
+            self._set_if_given(
+                description=description,
+                attributes=attributes,
+                extra_schema=extra_schema,
+            )
+            if tags is not None:
+                self.tags = _normalise_tags(tags)

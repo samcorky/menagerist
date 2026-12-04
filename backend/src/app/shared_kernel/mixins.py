@@ -1,6 +1,11 @@
 import uuid
-from dataclasses import dataclass
+from collections.abc import Iterator  # noqa: TC003
+from contextlib import contextmanager
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime
+from typing import Any
+
+from app.shared_kernel.changes import snapshot, tracking
 
 
 @dataclass(kw_only=True, eq=False)
@@ -31,6 +36,29 @@ class Timestamped:
     def touch(self) -> None:
         """Update `updated_at` to the current time."""
         self.updated_at = datetime.now(UTC)
+
+    @contextmanager
+    def changing(self) -> Iterator[None]:
+        """Move `updated_at` only if the block really changes the entity.
+
+        For edits that may write back what is already there. A change the entity's
+        own fields do not show, such as to what it holds elsewhere, calls `touch`.
+        """
+        with tracking(self._state) as tracked:
+            yield
+        if tracked.changes:
+            self.touch()
+
+    def _state(self) -> dict[str, Any]:
+        """A copy of every field but the times, to compare before and after."""
+        return snapshot(
+            {},
+            field={
+                f.name: getattr(self, f.name)
+                for f in fields(self)
+                if f.name not in ("created_at", "updated_at")
+            },
+        )
 
 
 @dataclass(kw_only=True, eq=False)

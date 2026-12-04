@@ -113,13 +113,13 @@ class User(Identifiable, Timestamped):
         Raises:
             InvalidUserError: If the display name breaks the rules.
         """
-        self.display_name = _clean_display_name(display_name)
-        self.touch()
+        with self.changing():
+            self.display_name = _clean_display_name(display_name)
 
     def set_role(self, role: Role) -> None:
         """Change what this account may do."""
-        self.role = role
-        self.touch()
+        with self.changing():
+            self.role = role
 
     def rehash(self, password_hash: str) -> None:
         """Rewrite the stored hash of the same password (scheme or cost upgrade)."""
@@ -128,23 +128,23 @@ class User(Identifiable, Timestamped):
 
     def disable(self) -> None:
         """Stop this account from signing in."""
-        self.disabled = True
-        self.touch()
+        with self.changing():
+            self.disabled = True
 
     def enable(self) -> None:
         """Let this account sign in again."""
-        self.disabled = False
-        self.touch()
+        with self.changing():
+            self.disabled = False
 
     def set_avatar(self, avatar: Avatar) -> None:
         """Show `avatar` as this account's picture."""
-        self.avatar = avatar
-        self.touch()
+        with self.changing():
+            self.avatar = avatar
 
     def clear_avatar(self) -> None:
         """Go back to the initials default."""
-        self.avatar = None
-        self.touch()
+        with self.changing():
+            self.avatar = None
 
     def record_sign_in(self, now: datetime) -> None:
         """Note a successful sign-in at `now`."""

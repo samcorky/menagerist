@@ -136,26 +136,26 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
             ValidationError: For a blank label, a holder on a connection
                 with no direction, or a blank or too long list of item types.
         """
-        new_source = _clean_optional(source_types)
-        new_target = _clean_optional(target_types)
-        _check_holder(
-            self.holder if holder is None else holder,
-            directional=self.directional if directional is None else directional,
-        )
-        if label is not None:
-            if not label.strip():
-                raise ValidationError("label must be provided")
-            self.label = label
-        if reverse_label is not None:
-            self.reverse_label = reverse_label
-        if description is not None:
-            self.description = description
-        if directional is not None:
-            self.directional = directional
-        if attributes_schema is not None:
-            self.attributes_schema = attributes_schema
-        if holder is not None:
-            self.holder = holder
-        self.source_types = self.source_types if new_source is None else new_source
-        self.target_types = self.target_types if new_target is None else new_target
-        self.touch()
+        with self.changing():
+            new_source = _clean_optional(source_types)
+            new_target = _clean_optional(target_types)
+            _check_holder(
+                self.holder if holder is None else holder,
+                directional=self.directional if directional is None else directional,
+            )
+            if label is not None:
+                if not label.strip():
+                    raise ValidationError("label must be provided")
+                self.label = label
+            if reverse_label is not None:
+                self.reverse_label = reverse_label
+            if description is not None:
+                self.description = description
+            if directional is not None:
+                self.directional = directional
+            if attributes_schema is not None:
+                self.attributes_schema = attributes_schema
+            if holder is not None:
+                self.holder = holder
+            self.source_types = self.source_types if new_source is None else new_source
+            self.target_types = self.target_types if new_target is None else new_target

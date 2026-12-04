@@ -109,17 +109,17 @@ class UpdateCollection(
                 await self._checker.check(
                     command.definition, scope, self_id=collection.id
                 )
-            if command.name is not None:
-                collection.rename(command.name)
-            if command.description is not None:
-                collection.description = command.description.strip() or None
-            if command.definition is not None:
-                collection.replace_definition(command.definition)
-            self._apply_summary(collection, command)
-            await self._apply_slug(
-                repos.collections, collection, command, wanted, scope
-            )
-            collection.touch()
+            with collection.changing():
+                if command.name is not None:
+                    collection.rename(command.name)
+                if command.description is not None:
+                    collection.description = command.description.strip() or None
+                if command.definition is not None:
+                    collection.replace_definition(command.definition)
+                self._apply_summary(collection, command)
+                await self._apply_slug(
+                    repos.collections, collection, command, wanted, scope
+                )
             await repos.collections.save(collection)
             await self._uow.commit()
         logger.info("collection updated", collection_id=command.collection_id)

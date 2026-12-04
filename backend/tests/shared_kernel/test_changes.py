@@ -92,3 +92,23 @@ def test_tracking_a_block_that_fails_reports_nothing_and_lets_the_error_out() ->
         refused()
 
     assert seen[0].changes == {}
+
+
+def test_a_very_deep_value_is_copied_and_compared() -> None:
+    """Stored data can be deeper than Python's recursion allows (#1069)."""
+
+    def deep(leaf: int) -> dict[str, object]:
+        value: dict[str, object] = {"leaf": leaf}
+        for _ in range(20_000):
+            value = {"and": [value]}
+        return value
+
+    held = {"definition": deep(1)}
+
+    with tracking(lambda: snapshot(held)) as unchanged:
+        held["definition"] = deep(1)
+    with tracking(lambda: snapshot(held)) as changed:
+        held["definition"] = deep(2)
+
+    assert unchanged.changes == {}
+    assert list(changed.changes) == ["definition"]

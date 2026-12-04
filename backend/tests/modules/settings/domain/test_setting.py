@@ -139,6 +139,19 @@ def test_change_records_who_and_when(make_descriptor: DescriptorFactory) -> None
     assert row.updated_at >= before
 
 
+def test_saving_the_value_already_there_changes_nothing() -> None:
+    """Neither the time nor who last changed it moves (#1069)."""
+    first = uuid7()
+    row = StoredSetting.create(
+        scope=SettingScope.INSTANCE, owner_id=None, key="a.b", value=1, updated_by=first
+    )
+    before = row.updated_at
+
+    row.change(1, uuid7())
+
+    assert (row.value, row.updated_by, row.updated_at) == (1, first, before)
+
+
 def test_errors_carry_their_key_and_map_to_http_base_types(
     make_descriptor: DescriptorFactory,
 ) -> None:

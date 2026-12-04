@@ -6,6 +6,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
+from app.shared_kernel.changes import changes_between
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -103,7 +105,9 @@ class StoredSetting:
         )
 
     def change(self, value: SettingValue, updated_by: UUID | None) -> None:
-        """Replace the value and record who and when."""
+        """Replace the value and record who and when; the same value changes nothing."""
+        if not changes_between({"value": self.value}, {"value": value}):
+            return
         self.value = value
         self.updated_by = updated_by
         self.updated_at = datetime.now(UTC)

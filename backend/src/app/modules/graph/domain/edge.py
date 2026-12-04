@@ -56,7 +56,6 @@ class Edge(Identifiable, Owned, SoftDeletable):
 
     def update(self, *, attributes: dict[str, Any] | None = None) -> None:
         """Apply partial changes to editable fields and touch updated_at."""
-        if attributes is not None:
-            self.attributes = attributes
-
-        self.touch()
+        with self.changing():
+            if attributes is not None:
+                self.attributes = attributes
