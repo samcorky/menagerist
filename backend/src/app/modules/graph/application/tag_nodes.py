@@ -6,6 +6,8 @@ import structlog
 
 from app.modules.graph.application.batch_ids import check_batch_ids, unknown_items_error
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_item
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -53,13 +55,17 @@ class TagNodes(CommandHandler[GraphUnitOfWork, TagNodesCommand, int]):
             for node in found:
                 self._guard.assert_can_modify(actor, node.owner_id)
             updated = 0
+            run_id = uuid.uuid7()
             for node in found:
                 tags = [tag for tag in node.tags if tag not in remove]
                 tags.extend(tag for tag in add if tag not in tags)
                 if tags == node.tags:
                     continue
-                node.update(tags=tags)
-                await repos.nodes.save(node)
+                async with recording_item(
+                    repos, node, actor, cause=ChangeCause.BULK, run_id=run_id
+                ):
+                    node.update(tags=tags)
+                    await repos.nodes.save(node)
                 updated += 1
             await self._uow.commit()
         logger.info("nodes tagged", count=updated)

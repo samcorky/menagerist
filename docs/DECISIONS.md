@@ -2560,7 +2560,8 @@ A change overwrote the row and the old value was gone, and nothing told a person
 - **An entry says who and why.** The actor (and whether through a token) and a `cause` (`edit`, `enrichment`, `import`, `bulk`, `system`), since a bulk run acts as the person; a `run_id` groups one run. It belongs to the owner of what changed. `item_ids` holds both ends of a connection, so it shows in each item's history.
 - **Changes are per field, old and new** (`shared_kernel/changes.py`: `snapshot`, `changes_between`, `tracking`). A missing `old` is an addition and a missing `new` a removal, apart from a null; lists and objects are kept whole. JSON Patch was rejected for keeping no old values, and merge patch for not telling removal from null. Keeping both is what lets a later undo restore a value only where it has not changed since.
 - **`at` is the subject's own `updated_at`,** copied rather than read from the clock again.
-- **Full backups keep it;** deleting an item for good will remove its entries.
+- **Full backups keep it;** deleting an item for good removes its entries.
+- **Use cases record it** (`record_history.py`: `record_created`, `record_item`, and `recording_item` around a change). Causes: enrichment and import set their own through the item commands, which the API leaves as `edit`; bulk delete and tagging share a run id; removing or promoting a field on a type is `system`. Deleting an item type clears it from its items in one statement and is not recorded yet; it belongs with item type history (#832).
 
 ## A save that changes nothing keeps the time (2026-12-04)
 

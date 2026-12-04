@@ -5,8 +5,10 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_item
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import NodeNotFoundError, NodeTypeDeletedError
+from app.modules.graph.domain.history import HistoryKind
 from app.modules.graph.domain.node import Node
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -61,6 +63,7 @@ class RestoreNode(CommandHandler[GraphUnitOfWork, RestoreNodeCommand, Node]):
                 )
             node.restore()
             await repos.nodes.save(node)
+            await record_item(repos, node, HistoryKind.ITEM_RESTORED, actor)
             await self._uow.commit()
         logger.info("node restored", node_id=command.node_id)
         return node

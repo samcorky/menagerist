@@ -10,12 +10,14 @@ from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.extra_schema_limits import check_extra_schema_limits
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_item
 from app.modules.graph.application.schema_meta import (
     check_schema_definition,
     merge_attribute_schemas,
 )
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import NodeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 
@@ -57,6 +59,8 @@ class UpdateNodeCommand:
     # The item's `updated_at` as the caller read it: if the item has moved on, the
     # update is refused, checked in the same transaction as the write.
     expected_version: datetime | None = field(default=None)
+    # Why, for the history; the API leaves it as the person's own edit.
+    cause: ChangeCause = ChangeCause.EDIT
 
 
 class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
@@ -103,7 +107,8 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
             # A favourite is the caller's own, so changing only that leaves the item,
             # its timestamp and everyone else's view of it alone.
             if self._edits_item(command):
-                await self._apply_edits(repos, node, command, new_type, actor.id)
+                async with recording_item(repos, node, actor, cause=command.cause):
+                    await self._apply_edits(repos, node, command, new_type, actor.id)
             if command.favourite is not None:
                 await repos.nodes.set_favourite(
                     node.id, command.favourite, scope=self.scope(actor)

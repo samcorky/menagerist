@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_created
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.node import Node
@@ -84,6 +85,7 @@ class DuplicateNode(CommandHandler[GraphUnitOfWork, DuplicateNodeCommand, Node])
                 extra_schema=copy.deepcopy(source.extra_schema),
             )
             await repos.nodes.add(node)
+            await record_created(repos, node, actor)
             if command.copy_relationships:
                 await self._copy_edges(repos.edges, source.id, node.id, actor)
             await self._uow.commit()

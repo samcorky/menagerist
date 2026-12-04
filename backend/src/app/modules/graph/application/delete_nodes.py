@@ -6,6 +6,8 @@ import structlog
 
 from app.modules.graph.application.batch_ids import check_batch_ids, unknown_items_error
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_item
+from app.modules.graph.domain.history import ChangeCause, HistoryKind
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -45,8 +47,17 @@ class DeleteNodes(CommandHandler[GraphUnitOfWork, DeleteNodesCommand, None]):
                 raise unknown_items_error(missing)
             for node in found:
                 self._guard.assert_can_delete(actor, node.owner_id)
+            run_id = uuid.uuid7()
             for node in found:
                 node.soft_delete()
                 await repos.nodes.save(node)
+                await record_item(
+                    repos,
+                    node,
+                    HistoryKind.ITEM_DELETED,
+                    actor,
+                    cause=ChangeCause.BULK,
+                    run_id=run_id,
+                )
             await self._uow.commit()
         logger.info("nodes deleted", count=len(found))

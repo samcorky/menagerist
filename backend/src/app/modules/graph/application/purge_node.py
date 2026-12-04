@@ -37,5 +37,7 @@ class PurgeNode(CommandHandler[GraphUnitOfWork, PurgeNodeCommand, None]):
         async with self._uow as repos:
             await repos.edges.purge_for_node(command.node_id)
             await repos.nodes.purge(command.node_id)
+            if repos.history is not None:
+                await repos.history.purge_for_item(command.node_id)
             await self._uow.commit()
         logger.info("node purged", node_id=command.node_id)
