@@ -99,3 +99,15 @@ def test_restoring_a_link_puts_its_identifiers_back() -> None:
     link.restore(state)
 
     assert link.identifiers == ("isbn:9780441172719",)
+
+
+def test_values_are_applied_when_the_link_holds_their_digests() -> None:
+    """The fetch that wrote them says when."""
+    link = _link()
+
+    assert link.applied_at == link.fetched_at
+
+
+def test_a_match_with_nothing_applied_has_no_applied_time() -> None:
+    """Linking alone writes no values into the item."""
+    assert _link(fields={}).applied_at is None

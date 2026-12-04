@@ -9,7 +9,12 @@ import { ownedData, uniqueName, waitForLayersClosed } from './helpers';
 const { makeItemType, makeItem, cleanUp } = ownedData();
 test.afterEach(({ request }) => cleanUp(request));
 
-const LINK = { external_id: '603', kind: 'movie', fetched_at: '2026-12-01T12:00:00Z' };
+const LINK = {
+	external_id: '603',
+	kind: 'movie',
+	fetched_at: '2026-12-01T12:00:00Z',
+	applied_at: null as string | null
+};
 
 async function itemWith(page: import('./fixtures').Page, link: typeof LINK | null) {
 	await page.route('**/enrichment/items/*/sources', (route) =>
@@ -84,4 +89,23 @@ test('a source the item has no link to opens nothing', async ({ page, request })
 
 	await expect(page.getByTestId('item-sources')).toBeVisible();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test("an item's sources say when values were applied, or only fetched", async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await itemWith(page, LINK);
+	await page.goto(`/items/${item.id}`);
+	const sources = page.getByTestId('item-sources');
+	await expect(sources).toContainText(
+		/Matched to a record at TMDB, fetched (1 December|December 1,) 2026/
+	);
+
+	await page.unroute('**/enrichment/items/*/sources');
+	await itemWith(page, { ...LINK, applied_at: '2026-12-03T12:00:00Z' });
+	await page.reload();
+	await expect(sources).toContainText(/Applied from TMDB on (3 December|December 3,) 2026/);
 });

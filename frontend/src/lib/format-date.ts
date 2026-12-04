@@ -175,6 +175,13 @@ export function formatDateTime(
 	};
 }
 
+/** The day a UTC timestamp falls on ("3 December 2026"), in the chosen zone and order. */
+export function formatDay(value: string, prefs: DateTimePrefs = currentPrefs()): string {
+	const date = new Date(value);
+	if (isNaN(date.getTime())) return value;
+	return dateText(date, 'long', prefs, resolvedZone(prefs));
+}
+
 /** A time of day alone ("14:05", or "2:05 pm"), in the chosen zone and clock. */
 export function formatTime(value: string | Date, prefs: DateTimePrefs = currentPrefs()): string {
 	const date = value instanceof Date ? value : new Date(value);

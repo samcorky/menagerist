@@ -10,6 +10,7 @@ import {
 	withoutLink,
 	wordsFor
 } from '$lib/item-sources';
+import { formatDay } from '$lib/format-date';
 
 const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => ({
 	provider: 'films',
@@ -22,7 +23,12 @@ const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => (
 	...over
 });
 
-const link = { external_id: 'm1', kind: 'movie', fetched_at: '2026-11-30T12:00:00Z' };
+const link = {
+	external_id: 'm1',
+	kind: 'movie',
+	fetched_at: '2026-11-30T12:00:00Z',
+	applied_at: null
+};
 
 describe('wordsFor', () => {
 	it('names what the person can do for a source that is not linked', () => {
@@ -34,9 +40,16 @@ describe('wordsFor', () => {
 
 	it('says an item is matched, and offers to let go of the match', () => {
 		expect(wordsFor(source({ link }))).toEqual({
-			status: 'Matched to a record at Film database',
+			status: `Matched to a record at Film database, fetched ${formatDay(link.fetched_at)}`,
 			action: 'Unlink from Film database'
 		});
+	});
+
+	it('says when its values were applied', () => {
+		const applied = { ...link, applied_at: '2026-12-03T09:30:00Z' };
+		expect(wordsFor(source({ link: applied })).status).toBe(
+			`Applied from Film database on ${formatDay(applied.applied_at)}`
+		);
 	});
 });
 
@@ -96,5 +109,17 @@ describe('searchLabel', () => {
 
 	it('keeps a name that starts with an acronym as it is', () => {
 		expect(searchLabel('TV series')).toBe('Search TV series');
+	});
+});
+
+describe('formatDay', () => {
+	const prefs = { locale: 'en-GB', order: 'dmy', clock: '24h', zone: 'UTC' } as const;
+
+	it('gives the day alone, with the month in words', () => {
+		expect(formatDay('2026-12-03T23:30:00Z', prefs)).toBe('3 December 2026');
+	});
+
+	it('returns what it cannot read', () => {
+		expect(formatDay('soon')).toBe('soon');
 	});
 });
