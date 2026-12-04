@@ -7,7 +7,7 @@
 
 	// The one action a record from a source gets, drawn at the end of its card: open the item that
 	// already matches it, add it as an item of a type, or nothing when no type can take it. When
-	// several types can take it, the person picks which. The button stretches over the whole card
+	// several types can take it, the person picks which. Unless told not to, the button stretches over the whole card
 	// (`after:absolute after:inset-0`), so the card is the click target while the link to the
 	// source stays a link of its own.
 	let {
@@ -15,6 +15,7 @@
 		title,
 		types,
 		describedby,
+		stretch = true,
 		busy = false,
 		onopen,
 		onadd
@@ -25,6 +26,8 @@
 		/** The person's item types, to name the ones that can take the record. */
 		types: readonly NodeTypeResponse[];
 		describedby: string;
+		/** Whether the button covers the whole card; not where the card opens a page. */
+		stretch?: boolean;
 		busy?: boolean;
 		onopen: (itemId: string) => void;
 		onadd: (type: NodeTypeResponse) => void;
@@ -35,7 +38,9 @@
 			? action.typeIds.flatMap((id) => types.find((type) => type.id === id) ?? [])
 			: []
 	);
-	const stretched = 'after:absolute after:inset-0 pointer-coarse:min-h-11';
+	const stretched = $derived(
+		stretch ? 'after:absolute after:inset-0 pointer-coarse:min-h-11' : 'pointer-coarse:min-h-11'
+	);
 </script>
 
 {#if action.kind === 'open'}

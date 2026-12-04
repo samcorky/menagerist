@@ -109,3 +109,16 @@ test("an item's sources say when values were applied, or only fetched", async ({
 	await page.reload();
 	await expect(sources).toContainText(/Applied from TMDB on (3 December|December 3,) 2026/);
 });
+
+test('a matched source on an item links to its record', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await itemWith(page, LINK);
+
+	await page.goto(`/items/${item.id}`);
+
+	await expect(page.getByRole('link', { name: 'View the record at TMDB' })).toHaveAttribute(
+		'href',
+		'/sources/tmdb/movie/603'
+	);
+});

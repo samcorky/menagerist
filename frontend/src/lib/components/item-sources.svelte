@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Link as LinkIcon, Unlink, WandSparkles } from '@lucide/svelte';
+	import { resolve } from '$app/paths';
+	import { ArrowRight, Link as LinkIcon, Unlink, WandSparkles } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		listItemSources,
@@ -128,6 +129,20 @@
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium">{source.provider_label}</p>
 							<p class="text-xs text-muted-foreground">{words.status}</p>
+							{#if source.link}
+								<a
+									href={resolve('/sources/[provider]/[kind]/[id]', {
+										provider: source.provider,
+										kind: source.link.kind,
+										id: source.link.external_id
+									})}
+									class="inline-flex items-center gap-1 text-xs font-medium underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-foreground pointer-coarse:min-h-11"
+									aria-label="View the record at {source.provider_label}"
+								>
+									View record
+									<ArrowRight class="size-3" aria-hidden="true" />
+								</a>
+							{/if}
 						</div>
 						{#each actionsFor(source) as action (action)}
 							{#if action === 'link'}
