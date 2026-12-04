@@ -1,6 +1,7 @@
 """Where else an item can be matched, going by the ids of the records it already is."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NoReturn
 
 import pytest
@@ -13,6 +14,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_reposi
 )
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
 )
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
@@ -29,12 +33,14 @@ from app.modules.enrichment.application.suggest_item_matches import (
     SuggestItemMatches,
     SuggestItemMatchesQuery,
 )
+from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     ProviderUnavailableError,
 )
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -67,6 +73,18 @@ def source(
     return provider
 
 
+def snapshot(**attributes: str) -> ItemSnapshot:
+    """The item's values, with a text field for each given."""
+    return ItemSnapshot(
+        name="Frank",
+        description=None,
+        tags=[],
+        attributes=dict(attributes),
+        version=datetime(2026, 12, 4, tzinfo=UTC),
+        fields={key: FieldInfo(kind=TargetKind.TEXT, label=key) for key in attributes},
+    )
+
+
 class _World:
     """Alice's person item, whose type uses the sources named in `uses`."""
 
@@ -83,6 +101,8 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
         )
+        self.values = InMemoryItemFields()
+        self.values.add(ALICE.id, ITEM, snapshot())
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, PERSON)
         item_types.add_item(ALICE.id, ITEM, ItemType(type=PERSON))
@@ -93,6 +113,7 @@ class _World:
             ProviderRegistry(list(providers)),
             InMemoryProviderSettings([k for k in self.providers if k not in off]),
             item_types,
+            self.values,
         )
 
     async def match(self, provider: str, record: str, *ids: str) -> None:

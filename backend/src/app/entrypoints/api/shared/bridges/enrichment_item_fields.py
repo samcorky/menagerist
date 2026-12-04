@@ -4,11 +4,16 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends
 
+from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.graph.adapters.api.dependencies import (
     get_graph_repos,
     get_update_node_use_case,
+)
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_graph_repos,
+    create_graph_uow,
 )
 from app.modules.graph.application.field_definitions import field_kind
 from app.modules.graph.application.parent_type import with_inherited
@@ -21,6 +26,8 @@ from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
 if TYPE_CHECKING:
     import uuid
     from datetime import datetime
+
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.modules.enrichment.domain.review import ItemChanges
     from app.modules.graph.domain.node import Node
@@ -103,6 +110,22 @@ class GraphItemFields:
             actor,
         )
         return await self._snapshot(node, owner_scope(node.owner_id))
+
+
+class SessionItemValues:
+    """An item's values over a session of its own for each read, for the worker."""
+
+    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+        self._factory = factory
+
+    async def get(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> ItemSnapshot | None:
+        """Return the item, or `None` if it cannot be seen."""
+        async with self._factory() as session:
+            update = UpdateNode(create_graph_uow(self._factory), get_access_guard())
+            fields = GraphItemFields(build_graph_repos(session), update)
+            return await fields.get(item_id, scope=scope)
 
 
 def get_enrichment_item_fields(

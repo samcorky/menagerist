@@ -1,4 +1,4 @@
-"""Where else an item can be matched, going by the ids of the records it already is."""
+"""Where else an item can be matched, going by the ids it holds."""
 
 import uuid
 from dataclasses import dataclass
@@ -9,9 +9,11 @@ from app.modules.enrichment.application.look_up_records import LookupGroup
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import own_or_inherited
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.item_identifiers import identifiers_in
 from app.modules.enrichment.domain.record_identifiers import same_kinds
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_fields import ItemValues  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -21,7 +23,6 @@ from app.shared_kernel.cqrs import QueryHandler
 if TYPE_CHECKING:
     from app.modules.enrichment.application.ask_by_ids import Answer
     from app.modules.enrichment.application.registry import ProviderRegistry
-    from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -40,11 +41,12 @@ class SuggestItemMatches(
 ):
     """Suggest a record at each of the item type's sources the item is not matched at.
 
-    It goes by the shared ids kept with the item's matches, so the sources it is
-    already matched at are not asked again. Every other turned-on source may be asked,
-    as one outside the type can supply the id two of its sources need to meet, but
-    only the type's sources are suggested. A source answering with several records
-    suggests none: which is meant is for the person. Nothing is matched here.
+    It goes by the shared ids kept with the item's matches and any in its own
+    fields, so the sources it is already matched at are not asked again. Every other
+    turned-on source may be asked, as one outside the type can supply the id two of
+    its sources need to meet, but only the type's sources are suggested. A source
+    answering with several records suggests none: which is meant is for the person.
+    Nothing is matched here.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
@@ -56,11 +58,13 @@ class SuggestItemMatches(
         registry: ProviderRegistry,
         settings: ProviderSettings,
         item_types: ItemTypes,
+        item_values: ItemValues,
     ) -> None:
         super().__init__(repos, guard)
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
+        self._item_values = item_values
 
     async def _handle(
         self, query: SuggestItemMatchesQuery, actor: Actor
@@ -72,6 +76,7 @@ class SuggestItemMatches(
             self._registry,
             self._settings,
             self._item_types,
+            self._item_values,
             query.item_id,
             scope,
         )
@@ -84,12 +89,14 @@ async def ask_for_item(
     registry: ProviderRegistry,
     settings: ProviderSettings,
     item_types: ItemTypes,
+    item_values: ItemValues,
     item_id: uuid.UUID,
     scope: ContentFilter,
 ) -> tuple[list[Target], dict[str, Answer]]:
     """The item type's sources the item is not linked at, and what each answered.
 
-    Nothing is asked when there is no such source or no shared id to ask by.
+    The ids are those kept with the item's links and any its own fields hold.
+    Nothing is asked when there is no such source or no id to ask by.
 
     Raises:
         ItemNotFoundError: If the item cannot be seen.
@@ -110,20 +117,23 @@ async def ask_for_item(
         and enabled[source.provider].info.kind(source.kind)
     ]
     known = {identifier for link in links for identifier in link.identifiers}
+    if wanted and (values := await item_values.get(item_id, scope=scope)):
+        known.update(identifiers_in(values))
     if not wanted or not known:
         return [], {}
     taken = linked | {target.provider.info.key for target in wanted}
-    answers = await ask_all([*wanted, *_bridges(enabled, taken, links)], known)
+    kinds = [link.kind for link in links] + [target.kind for target in wanted]
+    answers = await ask_all([*wanted, *_bridges(enabled, taken, kinds)], known)
     return wanted, answers
 
 
 def _bridges(
     enabled: dict[str, EnrichmentProvider],
     taken: set[str],
-    links: list[EnrichmentLink],
+    of: list[str],
 ) -> list[Target]:
     """The other sources of the same sort of record, asked only for their ids."""
-    kinds = [name for link in links for name in same_kinds(link.kind)]
+    kinds = [name for kind in of for name in same_kinds(kind)]
     return [
         Target(provider=provider, kind=kind)
         for key, provider in enabled.items()

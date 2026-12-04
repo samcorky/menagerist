@@ -17,6 +17,7 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.provider import EnrichedRecord
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_fields import ItemValues  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
@@ -93,11 +94,13 @@ class AutoLinkItem(
         registry: ProviderRegistry,
         settings: ProviderSettings,
         item_types: ItemTypes,
+        item_values: ItemValues,
     ) -> None:
         super().__init__(uow, guard)
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
+        self._item_values = item_values
 
     async def _handle(
         self, command: AutoLinkItemCommand, actor: Actor
@@ -110,6 +113,7 @@ class AutoLinkItem(
                 self._registry,
                 self._settings,
                 self._item_types,
+                self._item_values,
                 command.item_id,
                 scope,
             )

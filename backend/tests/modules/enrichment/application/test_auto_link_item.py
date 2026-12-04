@@ -1,6 +1,7 @@
 """Linking one item on its own wherever a shared id leaves no doubt."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import NoReturn
 
 import pytest
@@ -16,6 +17,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 )
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
 )
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
@@ -33,6 +37,7 @@ from app.modules.enrichment.application.auto_link_item import (
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
@@ -40,6 +45,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
 )
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -67,6 +73,18 @@ def source(key: str, records: dict[str, tuple[str, ...]]) -> InMemoryEnrichmentP
     return provider
 
 
+def snapshot(**attributes: str) -> ItemSnapshot:
+    """The item's values, with a text field for each given."""
+    return ItemSnapshot(
+        name="Frank",
+        description=None,
+        tags=[],
+        attributes=dict(attributes),
+        version=datetime(2026, 12, 4, tzinfo=UTC),
+        fields={key: FieldInfo(kind=TargetKind.TEXT, label=key) for key in attributes},
+    )
+
+
 class _World:
     """Alice's person item, whose type uses every source given."""
 
@@ -77,6 +95,8 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
         )
+        self.values = InMemoryItemFields()
+        self.values.add(ALICE.id, ITEM, snapshot())
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, PERSON)
         item_types.add_item(ALICE.id, ITEM, ItemType(type=PERSON))
@@ -86,6 +106,7 @@ class _World:
             ProviderRegistry(list(providers)),
             InMemoryProviderSettings([p.info.key for p in providers]),
             item_types,
+            self.values,
         )
 
     async def match(self, provider: str, record: str, *ids: str) -> None:
@@ -197,6 +218,16 @@ async def test_a_link_made_meanwhile_is_never_replaced() -> None:
 
     assert outcome.linked == ()
     assert (await world.links())["books"].external_id == "mine"
+
+
+async def test_an_item_linked_nowhere_is_found_by_an_id_in_its_fields() -> None:
+    """An ISBN or IMDb id the person typed is as good as a link's."""
+    world = _World(source("films", {"p1": ("imdb:nm1000000",)}))
+    world.values.add(ALICE.id, ITEM, snapshot(imdb="nm1000000"))
+
+    outcome = await world.run()
+
+    assert [r.external_id for r in outcome.linked] == ["p1"]
 
 
 async def test_an_item_linked_nowhere_has_nothing_to_go_on() -> None:

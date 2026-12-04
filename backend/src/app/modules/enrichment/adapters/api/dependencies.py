@@ -220,8 +220,9 @@ def get_suggest_item_matches_use_case(
     registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
 ) -> SuggestItemMatches:
-    return SuggestItemMatches(repos, guard, registry, settings, item_types)
+    return SuggestItemMatches(repos, guard, registry, settings, item_types, item_fields)
 
 
 def get_link_item_use_case(
