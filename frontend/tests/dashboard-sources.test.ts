@@ -19,12 +19,21 @@ import {
 	loadCollections,
 	loadEdited,
 	loadCollectionItems,
+	loadCollectionSplit,
 	loadNewest,
 	loadStats,
 	loadTidy,
 	loadTypeBreakdown
 } from '$lib/dashboard-sources';
-import { favouriteQuery, monthQuery, newestQuery, noPhotoQuery, photoQuery } from '$lib/dashboard';
+import {
+	favouriteQuery,
+	inCollectionQuery,
+	monthQuery,
+	newestQuery,
+	noPhotoQuery,
+	notInCollectionQuery,
+	photoQuery
+} from '$lib/dashboard';
 import { HOME_COLLECTION_ITEMS, homeCollectionQuery } from '$lib/home-collections';
 
 const page = (items: unknown[]) => ({
@@ -104,10 +113,40 @@ describe('loadCollections', () => {
 	});
 });
 
+describe('loadCollectionSplit', () => {
+	it('counts the items in a collection and in none, in one request', async () => {
+		countNodeSearches.mockResolvedValue(counted({ inCollections: 974, inNone: 310 }));
+
+		const result = await loadCollectionSplit();
+
+		expect(countNodeSearches).toHaveBeenCalledTimes(1);
+		const queries = countNodeSearches.mock.calls[0][0].body.queries;
+		expect(queries).toEqual({
+			inCollections: inCollectionQuery(),
+			inNone: notInCollectionQuery()
+		});
+		expect(result).toEqual({
+			status: 'ok',
+			data: {
+				inCollections: { total: 974, capped: false },
+				inNone: { total: 310, capped: false }
+			}
+		});
+	});
+
+	it('reports an error when the request fails', async () => {
+		countNodeSearches.mockResolvedValue({ error: { detail: 'x' } });
+		expect(await loadCollectionSplit()).toEqual({ status: 'error' });
+	});
+});
+
 describe('loadStats', () => {
 	it('asks for every total in one request and reads exact counts back', async () => {
 		countNodeSearches.mockResolvedValue(
-			counted({ items: 1284, favourites: 76, month: 18, photo: 1000 }, ['photo'])
+			counted(
+				{ items: 1284, favourites: 76, month: 18, photo: 1000, inCollections: 974, inNone: 310 },
+				['photo']
+			)
 		);
 
 		const result = await loadStats();
@@ -117,13 +156,17 @@ describe('loadStats', () => {
 		expect(queries.favourites).toEqual(favouriteQuery());
 		expect(queries.month).toEqual(monthQuery());
 		expect(queries.photo).toEqual(photoQuery());
+		expect(queries.inCollections).toEqual(inCollectionQuery());
+		expect(queries.inNone).toEqual(notInCollectionQuery());
 		expect(result).toEqual({
 			status: 'ok',
 			data: {
 				items: 1284,
 				favourites: 76,
 				month: { total: 18, capped: false },
-				withPhoto: { total: 1000, capped: true }
+				withPhoto: { total: 1000, capped: true },
+				inCollections: { total: 974, capped: false },
+				inNone: { total: 310, capped: false }
 			}
 		});
 	});
