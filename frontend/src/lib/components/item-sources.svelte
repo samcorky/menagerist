@@ -3,20 +3,32 @@
 	import { ArrowRight, Link as LinkIcon, Unlink, WandSparkles } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import {
+		linkItemToRecord,
 		listItemSources,
+		suggestItemMatches,
 		unlinkItemFromRecord,
 		type ItemSourceLinkResponse,
-		type ItemSourceResponse
+		type ItemSourceResponse,
+		type LookupGroupResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { actionsFor, enrichLabel, withLink, withoutLink, wordsFor } from '$lib/item-sources';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import {
+		actionsFor,
+		canSuggest,
+		enrichLabel,
+		linkedTo,
+		withLink,
+		withoutLink,
+		wordsFor
+	} from '$lib/item-sources';
 
-	// The outside sources the item's type is enriched from, and whether the item is matched to a
-	// record at each. It draws nothing until it knows there is a source to offer, so an item whose
+	// The outside sources the item's type is enriched from, and whether the item is linked to a
+	// record at each, with the records the other sources are known to hold for it (#1103). It draws nothing until it knows there is a source to offer, so an item whose
 	// type has none looks exactly as it did.
 	let {
 		nodeId,
@@ -51,12 +63,25 @@
 	let reviewRecord = $state<string | null>(null);
 	let reviewOpen = $state(false);
 	let unlinking = $state<string | null>(null);
+	// What the sources without a link answered, once asked; asking sends them a request each, so
+	// it happens only after the person links one, or on the button.
+	let suggestions = $state<LookupGroupResponse[] | null>(null);
+	let asking = $state(false);
+	let linking = $state(false);
+	const offered = $derived(
+		(suggestions ?? []).filter((group) =>
+			sources.some((source) => source.provider === group.provider && !linkedTo(source))
+		)
+	);
+	const linkable = $derived(offered.filter((group) => group.records.length === 1));
 
 	// Only the latest read may land, so changing the type quickly cannot show an old type's sources.
 	let requestId = 0;
 
 	$effect(() => {
 		void typeSlug;
+		suggestions = null;
+		asking = false;
 		void load(nodeId);
 	});
 
@@ -93,6 +118,43 @@
 
 	function handleLinked(provider: string, link: ItemSourceLinkResponse) {
 		sources = withLink(sources, provider, link);
+		if (canSuggest(sources)) void suggest();
+	}
+
+	async function suggest() {
+		const id = nodeId;
+		asking = true;
+		const result = await suggestItemMatches({ path: { node_id: id } });
+		if (id !== nodeId) return;
+		asking = false;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		suggestions = result.data;
+	}
+
+	/** Link each in turn; one that fails stays suggested, and the rest still go through. */
+	async function link(groups: LookupGroupResponse[]) {
+		const id = nodeId;
+		linking = true;
+		for (const group of groups) {
+			const [record] = group.records;
+			const result = await linkItemToRecord({
+				path: { node_id: id, provider: group.provider },
+				body: { external_id: record.external_id }
+			});
+			if (id !== nodeId) break;
+			if (result.error || !result.data) {
+				const { title, description } = networkAwareError(result);
+				toast.error(title, { description });
+				continue;
+			}
+			sources = withLink(sources, group.provider, result.data);
+			toast.success(`Linked to ${record.title} at ${group.provider_label}`);
+		}
+		linking = false;
 	}
 
 	function handleChanged() {
@@ -112,6 +174,7 @@
 			return;
 		}
 		sources = withoutLink(sources, source.provider);
+		suggestions = null;
 		toast.success(`Unlinked from ${source.provider_label}`);
 	}
 </script>
@@ -125,7 +188,8 @@
 			<ul class="divide-y">
 				{#each sources as source (source.provider)}
 					{@const words = wordsFor(source)}
-					<li class="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+					{@const found = offered.find((group) => group.provider === source.provider)}
+					<li class="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0">
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium">{source.provider_label}</p>
 							<p class="text-xs text-muted-foreground">{words.status}</p>
@@ -172,9 +236,63 @@
 								</IconButton>
 							{/if}
 						{/each}
+						{#if found?.failure}
+							<p class="basis-full text-xs text-muted-foreground">{found.failure}</p>
+						{:else if found}
+							<div
+								class="flex basis-full flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2"
+							>
+								<p class="min-w-0 flex-1 basis-40 text-sm break-words">
+									Also found at {source.provider_label}: {found.records[0].title}
+								</p>
+								<Button
+									variant="outline"
+									size="sm"
+									class="pointer-coarse:min-h-11"
+									aria-label="Link {found.records[0].title} at {source.provider_label}"
+									aria-disabled={linking}
+									onclick={() => !linking && void link([found])}
+								>
+									<LinkIcon class="size-4" aria-hidden="true" />
+									Link
+								</Button>
+							</div>
+						{/if}
 					</li>
 				{/each}
 			</ul>
+			{#if canSuggest(sources)}
+				<div class="mt-3 flex flex-wrap items-center gap-2">
+					{#if suggestions === null || offered.some((group) => group.failure)}
+						<Button
+							variant="outline"
+							size="sm"
+							class="pointer-coarse:min-h-11"
+							aria-disabled={asking}
+							onclick={() => !asking && void suggest()}
+						>
+							Find at your other sources
+						</Button>
+					{/if}
+					{#if linkable.length > 1}
+						<Button
+							size="sm"
+							class="pointer-coarse:min-h-11"
+							aria-disabled={linking}
+							onclick={() => !linking && void link(linkable)}
+						>
+							Link all
+						</Button>
+					{/if}
+					<p aria-live="polite" class="text-xs text-muted-foreground empty:hidden">
+						{#if asking}
+							Asking your other sources…
+						{:else if suggestions !== null && offered.length === 0}
+							Your other sources don't know this one.
+						{/if}
+					</p>
+				</div>
+			{/if}
 		</Card.Content>
 	</Card.Root>
 {/if}

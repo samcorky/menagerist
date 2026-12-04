@@ -4,6 +4,7 @@ import {
 	actionsFor,
 	enrichLabel,
 	linkedTo,
+	canSuggest,
 	searchLabel,
 	searchStart,
 	withLink,
@@ -33,14 +34,14 @@ const link = {
 describe('wordsFor', () => {
 	it('names what the person can do for a source that is not linked', () => {
 		expect(wordsFor(source())).toEqual({
-			status: 'Not matched to a record yet',
+			status: 'Not linked to a record yet',
 			action: 'Link to a record at Film database'
 		});
 	});
 
-	it('says an item is matched, and offers to let go of the match', () => {
+	it('says an item is linked, and offers to unlink it', () => {
 		expect(wordsFor(source({ link }))).toEqual({
-			status: `Matched to a record at Film database, fetched ${formatDay(link.fetched_at)}`,
+			status: `Linked to a record at Film database, fetched ${formatDay(link.fetched_at)}`,
 			action: 'Unlink from Film database'
 		});
 	});
@@ -50,6 +51,16 @@ describe('wordsFor', () => {
 		expect(wordsFor(source({ link: applied })).status).toBe(
 			`Applied from Film database on ${formatDay(applied.applied_at)}`
 		);
+	});
+});
+
+describe('canSuggest', () => {
+	it('needs a link to go on and a source still without one', () => {
+		const books = source({ provider: 'books' });
+		expect(canSuggest([source({ link }), books])).toBe(true);
+		expect(canSuggest([source(), books])).toBe(false);
+		expect(canSuggest([source({ link }), { ...books, link }])).toBe(false);
+		expect(canSuggest([])).toBe(false);
 	});
 });
 

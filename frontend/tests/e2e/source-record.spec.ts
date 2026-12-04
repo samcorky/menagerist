@@ -56,7 +56,7 @@ function dune(personTypes: string[], filmTypes: string[]) {
 			details: ['2021'],
 			image_url: '/api/v1/enrichment/providers/tmdb/images/dune.jpg',
 			url: 'https://www.themoviedb.org/movie/438631',
-			item_ids: [],
+			item_ids: [] as string[],
 			edition_item_ids: [] as string[]
 		},
 		summary: 'Paul Atreides travels to the most dangerous planet in the universe.',
@@ -333,4 +333,64 @@ test('with one source there is nowhere else to look', async ({ page }) => {
 
 	await expect(page.getByRole('heading', { name: 'Dune', level: 1 })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Find at your other sources' })).toHaveCount(0);
+});
+
+const dunesSources = (linked: boolean) => [
+	{
+		provider: 'tmdb',
+		provider_label: 'TMDB',
+		kind: 'movie',
+		kind_label: 'Films',
+		link: linked
+			? { external_id: '438631', kind: 'movie', fetched_at: '2026-12-01T12:00:00Z' }
+			: null,
+		attribution: null,
+		search_hint: null
+	}
+];
+
+test('a record known to be yours by a shared id can be linked from its page', async ({ page }) => {
+	await mock(page);
+	const record = dune([], []);
+	record.record.item_ids = [OWNED];
+	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/438631/lookup', (route) =>
+		route.fulfill({ json: record })
+	);
+	await page.route(`**/api/v1/enrichment/items/${OWNED}/sources`, (route) =>
+		route.fulfill({ json: dunesSources(false) })
+	);
+	let sent: unknown = null;
+	await page.route(`**/api/v1/enrichment/items/${OWNED}/links/tmdb`, (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({
+			json: { external_id: '438631', kind: 'movie', fetched_at: '2026-12-01T12:00:00Z' }
+		});
+	});
+	await page.goto('/sources/tmdb/movie/438631');
+
+	await expect(page.getByRole('button', { name: 'Open Dune' })).toBeVisible();
+	const link = page.getByRole('button', { name: 'Link your item to Dune at TMDB' });
+	await link.click();
+
+	await expect(link).toHaveCount(0);
+	expect(sent).toEqual({ external_id: '438631' });
+});
+
+test('a record your item is already linked to offers no link', async ({ page }) => {
+	await mock(page);
+	const record = dune([], []);
+	record.record.item_ids = [OWNED];
+	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/438631/lookup', (route) =>
+		route.fulfill({ json: record })
+	);
+	let read = false;
+	await page.route(`**/api/v1/enrichment/items/${OWNED}/sources`, (route) => {
+		read = true;
+		return route.fulfill({ json: dunesSources(true) });
+	});
+	await page.goto('/sources/tmdb/movie/438631');
+
+	await expect.poll(() => read).toBe(true);
+	await expect(page.getByRole('button', { name: 'Open Dune' })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Link your item/ })).toHaveCount(0);
 });

@@ -27,6 +27,7 @@
 		shownGroups,
 		type RecordFilter
 	} from '$lib/source-record-view';
+	import LinkYours from '$lib/components/link-yours.svelte';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import Page from '$lib/components/page.svelte';
@@ -239,6 +240,14 @@
 						onadd={(type) => view && void add(view.record, view.provider, type)}
 					/>
 				</span>
+				<LinkYours
+					itemIds={view.record.item_ids}
+					provider={view.provider}
+					providerLabel={view.provider_label}
+					kind={view.kind}
+					externalId={view.record.external_id}
+					title={view.record.title}
+				/>
 				{#if editionHref(view.record)}
 					<Button
 						href={editionHref(view.record)}
