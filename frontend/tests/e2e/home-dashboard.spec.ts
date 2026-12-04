@@ -113,6 +113,11 @@ test('a recently edited item names its type', async ({ page, request }) => {
 	await page.goto('/');
 	const row = page.locator('main').getByRole('listitem').filter({ hasText: item.name });
 	await expect(row.getByTestId('item-type-badge')).toContainText(type.label);
+	// Untouched since it was made, so it says added; a change makes it updated (#1062).
+	await expect(row).toContainText('Added just now');
+	await request.patch(`/api/v1/nodes/${item.id}`, { data: { description: 'Changed' } });
+	await page.reload();
+	await expect(row).toContainText('Updated just now');
 });
 
 test('the By item type block shows each type with its icon and colour', async ({
