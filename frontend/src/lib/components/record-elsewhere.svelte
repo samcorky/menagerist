@@ -1,0 +1,133 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { Search } from '@lucide/svelte';
+	import {
+		findSourceRecordElsewhere,
+		type LookupGroupResponse,
+		type LookupRecordResponse,
+		type NodeTypeResponse
+	} from '$lib/api/client';
+	import { errorMessage, networkAwareError } from '$lib/api/errors';
+	import { recordAction } from '$lib/lookup-view';
+	import { editionOf, haveLine } from '$lib/source-record-view';
+	import RecordAction from '$lib/components/record-action.svelte';
+	import SourceRecordCard from '$lib/components/source-record-card.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+
+	// The same record at the person's other sources (#1043). Asked for with a button, never on
+	// opening the page, as it sends a request to each of them. Draw it keyed by the record, so
+	// another record starts afresh.
+	let {
+		provider,
+		kind,
+		id,
+		types,
+		busy = false,
+		groups = $bindable(null),
+		onopen,
+		onadd
+	}: {
+		provider: string;
+		kind: string;
+		id: string;
+		/** The person's item types, to name the ones that can take a record. */
+		types: readonly NodeTypeResponse[];
+		busy?: boolean;
+		/** What the other sources answered; null until asked. */
+		groups?: LookupGroupResponse[] | null;
+		onopen: (itemId: string) => void;
+		onadd: (record: LookupRecordResponse, source: string, type: NodeTypeResponse) => void;
+	} = $props();
+
+	let asking = $state(false);
+	let failure = $state<string | null>(null);
+	// A source that could not be asked is worth another try.
+	const retry = $derived(groups === null || groups.some((group) => group.failure));
+
+	async function find() {
+		if (asking) return;
+		asking = true;
+		failure = null;
+		const result = await findSourceRecordElsewhere({
+			path: { provider, kind, external_id: id }
+		});
+		asking = false;
+		if (result.error || !result.data) {
+			failure = result.response ? errorMessage(result.error) : networkAwareError(result).title;
+			return;
+		}
+		groups = result.data;
+	}
+
+	function editionHref(record: LookupRecordResponse): string | undefined {
+		const item = editionOf(record);
+		return item ? resolve('/items/[id]', { id: item }) : undefined;
+	}
+</script>
+
+<div class="flex flex-col gap-4">
+	{#if retry}
+		<Button
+			variant="outline"
+			size="sm"
+			class="self-start pointer-coarse:min-h-11"
+			aria-disabled={asking}
+			onclick={find}
+		>
+			<Search class="size-4" aria-hidden="true" />
+			Find at your other sources
+		</Button>
+	{/if}
+	<div aria-live="polite" class="text-sm text-muted-foreground empty:hidden">
+		{#if asking}
+			Asking your other sources…
+		{:else if failure}
+			{failure}
+		{:else if groups?.length === 0}
+			Your other sources don't know this one.
+		{/if}
+	</div>
+	{#each groups ?? [] as group (group.provider)}
+		<section aria-label="Also at {group.provider_label}" class="flex flex-col gap-2">
+			<div class="flex flex-wrap items-baseline justify-between gap-x-3">
+				<h2 class="font-medium">Also at {group.provider_label}</h2>
+				{#if group.records.length > 0}
+					<p class="text-sm text-muted-foreground">{haveLine(group)}</p>
+				{/if}
+			</div>
+			{#if group.failure}
+				<p class="text-sm text-muted-foreground">{group.failure}</p>
+			{/if}
+			<ul class="grid gap-2 sm:grid-cols-2">
+				{#each group.records as record (record.external_id)}
+					<li class="min-w-0 overflow-hidden rounded-xl border bg-card">
+						<SourceRecordCard
+							candidate={record}
+							source={group.provider_label}
+							href={resolve('/sources/[provider]/[kind]/[id]', {
+								provider: group.provider,
+								kind: group.kind,
+								id: record.external_id
+							})}
+							editionHref={editionHref(record)}
+							withPictures
+						>
+							{#snippet action({ describedby, stretch })}
+								<RecordAction
+									action={recordAction(group, record)}
+									title={record.title}
+									{types}
+									{describedby}
+									{stretch}
+									{busy}
+									{onopen}
+									onadd={(type) => onadd(record, group.provider, type)}
+								/>
+							{/snippet}
+						</SourceRecordCard>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+</div>

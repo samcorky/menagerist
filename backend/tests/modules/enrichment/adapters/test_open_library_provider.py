@@ -1056,7 +1056,7 @@ async def test_a_book_is_found_by_its_isbn_or_else_its_work(
 
 
 async def test_an_author_is_found_by_their_own_id_alone() -> None:
-    """Open Library cannot search authors by another database's id."""
+    """No other database's id is asked of its author search."""
     url = "https://openlibrary.org/authors/OL79034A.json"
     http = InMemoryOutboundHttp()
     http.reply(url, served(url, {"key": "/authors/OL79034A", "name": "Frank Herbert"}))

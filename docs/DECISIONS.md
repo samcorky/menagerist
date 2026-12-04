@@ -2604,7 +2604,7 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **One more round bridges:** a source that found nothing is asked again if the others gave ids not yet heard. Only a single answer teaches ids, since several are not surely the same thing. Two rounds at most.
 - **Authors and people are the same sort of thing**; films, series and books match only their own kind.
 - **It is a button, not part of opening a page,** and a `POST`, so no requests go out unasked. A source that cannot be asked says so beside the others' answers.
-- **Open Library finds an author only by their own id,** and a book by ISBN, or by its work, which gives one edition of it.
+- **Open Library is asked for an author only by their own id** (whether its author search takes another database's id is not yet confirmed), and for a book by ISBN, or by its work, which gives one edition of it.
 
 ## Wikidata gives films, series and books too (2026-12-04)
 
