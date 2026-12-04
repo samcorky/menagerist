@@ -10,6 +10,10 @@ from app.platform.config.enrichment_open_library import (
     get_open_library_settings,
 )
 from app.platform.config.enrichment_tmdb import TmdbSettings, get_tmdb_settings
+from app.platform.config.enrichment_wikidata import (
+    WikidataSettings,
+    get_wikidata_settings,
+)
 from app.platform.config.home import HomeSettings, get_home_settings
 from app.platform.config.identity import IdentitySettings, get_identity_settings
 from app.platform.config.identity_cli import (
@@ -54,6 +58,7 @@ INSTANCE_SETTINGS = (
     get_server_settings,
     get_tmdb_settings,
     get_transfer_settings,
+    get_wikidata_settings,
 )
 
 # Every deployment settings class, including the CLI-only ones. The generated
@@ -81,6 +86,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     TerminalSettings,
     TmdbSettings,
     TransferSettings,
+    WikidataSettings,
 )
 
 __all__ = [
@@ -110,6 +116,7 @@ __all__ = [
     "TerminalSettings",
     "TmdbSettings",
     "TransferSettings",
+    "WikidataSettings",
     "get_api_settings",
     "get_avatar_settings",
     "get_backup_settings",
@@ -132,4 +139,5 @@ __all__ = [
     "get_terminal_settings",
     "get_tmdb_settings",
     "get_transfer_settings",
+    "get_wikidata_settings",
 ]

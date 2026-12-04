@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "Q191084": {
+      "type": "item",
+      "id": "Q191084",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Val Kilmer"
+        }
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actor (1959\u20132025)"
+        }
+      },
+      "aliases": {
+        "en": [
+          {
+            "language": "en",
+            "value": "Val Edward Kilmer"
+          }
+        ]
+      },
+      "claims": {
+        "P31": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 5,
+                  "id": "Q5"
+                }
+              }
+            }
+          }
+        ],
+        "P569": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": {
+                  "time": "+1959-12-31T00:00:00Z",
+                  "timezone": 0,
+                  "before": 0,
+                  "after": 0,
+                  "precision": 11,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                }
+              }
+            }
+          }
+        ],
+        "P570": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": {
+                  "time": "+2025-04-01T00:00:00Z",
+                  "timezone": 0,
+                  "before": 0,
+                  "after": 0,
+                  "precision": 11,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                }
+              }
+            }
+          }
+        ],
+        "P19": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 65,
+                  "id": "Q65"
+                }
+              }
+            }
+          }
+        ],
+        "P106": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 10800557,
+                  "id": "Q10800557"
+                }
+              }
+            }
+          },
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 2405480,
+                  "id": "Q2405480"
+                }
+              }
+            }
+          }
+        ],
+        "P345": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": "nm0000174"
+              }
+            }
+          }
+        ],
+        "P4985": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": "5576"
+              }
+            }
+          }
+        ],
+        "P648": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": "OL3643492A"
+              }
+            }
+          },
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": "OL12265161A"
+              }
+            }
+          }
+        ],
+        "P18": [
+          {
+            "rank": "normal",
+            "mainsnak": {
+              "snaktype": "value",
+              "datavalue": {
+                "value": "Val Kilmer Cannes.jpg"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "success": 1
+}

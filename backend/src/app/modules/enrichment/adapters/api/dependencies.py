@@ -30,6 +30,7 @@ from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
 from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
+from app.modules.enrichment.adapters.providers.wikidata_provider import WikidataProvider
 from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
 from app.modules.enrichment.application.get_type_sources import GetTypeSources
@@ -79,6 +80,7 @@ def get_provider_registry() -> ProviderRegistry:
     return ProviderRegistry(
         [
             CachedProvider(OpenLibraryProvider(http), store, settings, health),
+            CachedProvider(WikidataProvider(http), store, settings, health),
             CachedProvider(
                 TmdbProvider(http, token.get_secret_value() if token else None),
                 store,

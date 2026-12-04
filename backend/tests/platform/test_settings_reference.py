@@ -302,4 +302,5 @@ def test_both_enrichment_sources_are_in_the_enrichment_sources_section() -> None
     assert parents == {
         "enrichment_tmdb": "Enrichment sources",
         "enrichment_open_library": "Enrichment sources",
+        "enrichment_wikidata": "Enrichment sources",
     }

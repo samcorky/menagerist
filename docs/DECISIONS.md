@@ -2590,3 +2590,12 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 
 - **Values are stored raw and worded on the screen** with each field's current definition: its title and its type's formatter (stars for a rating, money with its symbol), lists and checklists as what was added, removed or ticked.
 - **A field's type may have changed since.** The editor only allows safe switches (anything else is a new field, the old one archived), and a value of another shape than the field now holds is shown as stored, never read as the new type. The kind at the time is not recorded; that belongs with item type history (#832).
+
+## Wikidata is a source of people first (2026-12-04)
+
+A person's birth date, places and ids are best held by Wikidata, which also names the ids other databases use for them (#1091).
+
+- **The action API only** (`www.wikidata.org/w/api.php`): a search filtered to humans (`haswbstatement:P31=Q5`, so an episode about someone is never offered) and `wbgetentities`. An IMDb person id is looked up as a statement; a Wikidata id is read directly. What a person types has the search engine's own syntax taken out.
+- **Dates keep their precision** (day, month or year); anything coarser or before the common era is left out. A preferred statement wins and a deprecated one is never used. Places and occupations take a second request for their names, in English.
+- **No pictures:** they are on Wikimedia Commons under licences of their own (#364). Films, series and books follow.
+- **Its logo sits beside its credit** (`credit-logos/wikidata.svg`, the file from Wikimedia Commons, unaltered), linking only to Wikidata, with a trademark notice, as the Wikimedia trademark policy allows for referring to and linking to its sites. The Status page gives the source a globe.

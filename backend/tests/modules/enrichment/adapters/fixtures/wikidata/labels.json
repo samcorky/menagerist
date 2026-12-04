@@ -1,0 +1,32 @@
+{
+  "entities": {
+    "Q65": {
+      "id": "Q65",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Los Angeles"
+        }
+      }
+    },
+    "Q10800557": {
+      "id": "Q10800557",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "film actor"
+        }
+      }
+    },
+    "Q2405480": {
+      "id": "Q2405480",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "voice actor"
+        }
+      }
+    }
+  },
+  "success": 1
+}
