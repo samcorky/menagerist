@@ -165,7 +165,7 @@ export async function connectToItem(
 	page: Page,
 	options: { connection: string; targetName: string }
 ): Promise<void> {
-	await page.getByLabel('Connection').fill(options.connection);
+	await page.getByLabel('Connection', { exact: true }).fill(options.connection);
 
 	const targetSearch = page.getByPlaceholder('Search items…');
 	await targetSearch.fill(options.targetName);

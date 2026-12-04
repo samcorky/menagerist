@@ -105,13 +105,13 @@ A collection with items shows a quiet row of totals under its count: label above
 
 ### 7c. Truncation Rules
 
-| Content                                         | Treatment                                                |
-| ----------------------------------------------- | -------------------------------------------------------- |
-| Card/list titles, card secondary information    | One line with end ellipsis                               |
-| Detail titles, connection rows on the item page | Wrap fully; never truncate                               |
-| Card descriptions/long text                     | Omit                                                     |
-| Detail descriptions/long text                   | Full text, or “Show more” beyond roughly five lines      |
-| Tags/chips                                      | Fixed maximum width, ellipsis, full label on hover/focus |
+| Content                                          | Treatment                                                |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| Card/list titles, card secondary information     | One line with end ellipsis                               |
+| Detail titles, connection cards on the item page | Wrap fully; never truncate                               |
+| Card descriptions/long text                      | Omit                                                     |
+| Detail descriptions/long text                    | Full text, or “Show more” beyond roughly five lines      |
+| Tags/chips                                       | Fixed maximum width, ellipsis, full label on hover/focus |
 
 Break at word boundaries before the ellipsis. Make full truncated content available on hover/focus, tap/long-press, or the detail view.
 
@@ -244,7 +244,7 @@ Generate hidden keys so duplicate labels cannot collide or overwrite category fi
 
 Show connections in natural language: the connected item's name and relationship (“Keanu Reeves — Actor”), not graph structure. Standard UI follows §24. A deliberately advanced Explore experience may use technical framing only where explicitly appropriate; prefer “Connections map” even there.
 
-A relationship type may highlight up to **two fields** on one muted line below the connected name. Its edit button opens an **Edit connection** sheet using the same field widgets as items. Removal uses Undo (§14).
+On an item's page, connections are **cards grouped by relationship**, in the order the connection types are listed: each shows the connected item's picture (or its type's icon), name and type. A group heads itself with its name and count, offers **Add** where the connection runs outwards, scrolls sideways on a phone and is a grid on wider screens, and shows eight until "Show all". A relationship type may highlight up to **two fields** below the connected item. Its edit button opens an **Edit connection** sheet using the same field widgets as items. Removal uses Undo (§14).
 
 ## 18. Smart Groups
 
