@@ -6,6 +6,7 @@
 	import { untrack } from 'svelte';
 	import {
 		lookUpSourceRecord,
+		type LookupGroupResponse,
 		type LookupRecordResponse,
 		type NodeTypeResponse,
 		type SourceRecordResponse
@@ -30,6 +31,7 @@
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import Page from '$lib/components/page.svelte';
 	import RecordAction from '$lib/components/record-action.svelte';
+	import RecordElsewhere from '$lib/components/record-elsewhere.svelte';
 	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -55,6 +57,11 @@
 	let notFound = $state(false);
 	let types = $state<NodeTypeResponse[]>([]);
 	let adding = $state(false);
+	// What the other sources answered, once asked.
+	let elsewhere = $state<LookupGroupResponse[] | null>(null);
+	const otherSources = $derived(
+		enrichmentSources.providers.some((source) => source.key !== view?.provider)
+	);
 	// A source can name a picture it does not have (an author with no photo): it is left out.
 	let broken = $state<string[]>([]);
 	const pictures = $derived(
@@ -72,7 +79,8 @@
 		enrichmentSources.providers.filter(
 			(source) =>
 				source.key === view?.provider ||
-				view?.pictures.some((picture) => picture.provider === source.key)
+				view?.pictures.some((picture) => picture.provider === source.key) ||
+				elsewhere?.some((group) => group.provider === source.key && group.records.length > 0)
 		)
 	);
 
@@ -94,6 +102,7 @@
 		failure = null;
 		notFound = false;
 		view = null;
+		elsewhere = null;
 		const result = await lookUpSourceRecord({
 			path: { provider: address.provider, kind: address.kind, external_id: address.id }
 		});
@@ -133,10 +142,9 @@
 		void goto(resolve('/items/[id]', { id: itemId }));
 	}
 
-	async function add(record: LookupRecordResponse, type: NodeTypeResponse) {
-		if (!view) return;
+	async function add(record: LookupRecordResponse, source: string, type: NodeTypeResponse) {
 		adding = true;
-		const path = await addFromRecord(record, view.provider, type);
+		const path = await addFromRecord(record, source, type);
 		adding = false;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
 		if (path) void goto(path);
@@ -228,7 +236,7 @@
 						describedby=""
 						busy={adding}
 						onopen={open}
-						onadd={(type) => view && void add(view.record, type)}
+						onadd={(type) => view && void add(view.record, view.provider, type)}
 					/>
 				</span>
 				{#if editionHref(view.record)}
@@ -256,6 +264,21 @@
 				{/if}
 			</div>
 		</header>
+
+		{#if otherSources}
+			{#key `${provider}/${kind}/${id}`}
+				<RecordElsewhere
+					{provider}
+					{kind}
+					{id}
+					{types}
+					busy={adding}
+					bind:groups={elsewhere}
+					onopen={open}
+					onadd={(record, source, type) => void add(record, source, type)}
+				/>
+			{/key}
+		{/if}
 
 		{#if view.groups.length === 0}
 			<p class="text-sm text-muted-foreground">
@@ -321,7 +344,7 @@
 												{stretch}
 												busy={adding}
 												onopen={open}
-												onadd={(type) => void add(record, type)}
+												onadd={(type) => view && void add(record, view.provider, type)}
 											/>
 										{/snippet}
 									</SourceRecordCard>

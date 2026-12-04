@@ -174,7 +174,8 @@ class OpenLibraryProvider:
     async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
         """Return an author by their own id, or a book by its ISBN or else its work.
 
-        Open Library cannot search authors by another database's id.
+        Whether its author search takes another database's id has not been confirmed,
+        so none is asked.
 
         Raises:
             ProviderUnavailableError: If a request fails.
