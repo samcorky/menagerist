@@ -1031,3 +1031,31 @@ def test_an_items_sources_say_when_values_were_applied(
     offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
 
     assert offered[0]["link"]["applied_at"] is None
+
+
+def test_a_record_is_found_at_the_other_sources_by_shared_id(
+    films: InMemoryEnrichmentProvider,
+) -> None:
+    """One group for each other source that has it, by POST."""
+    other = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="books",
+            label="Other database",
+            kinds=(RecordKind(key="movie", label="Movies"),),
+        ),
+        {"movie": {"o9": ("Matrix", {})}},
+    )
+    films.identifiers["m1"] = ("imdb:tt0133093",)
+    other.identifiers["o9"] = ("imdb:tt0133093",)
+    client = _sources_client(["films", "books"], films, other)
+    address = "/api/v1/enrichment/sources/films/kinds/movie/records/m1/elsewhere"
+
+    assert client.get(address).status_code == 405
+    assert other.calls == 0
+    response = client.post(address)
+
+    assert response.status_code == 200
+    [group] = response.json()
+    assert (group["provider"], group["provider_label"]) == ("books", "Other database")
+    assert [r["external_id"] for r in group["records"]] == ["o9"]
+    assert group["failure"] is None

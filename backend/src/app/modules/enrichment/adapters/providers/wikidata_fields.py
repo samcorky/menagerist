@@ -133,11 +133,20 @@ def fields_of(
 
 
 def shared_ids(kind: str, record: Entity) -> tuple[str, ...]:
-    """The ids other sources know the record by."""
+    """The ids other sources know the record by, their own numbers for it included."""
     own = ("wikidata", record.get("id"))
     if kind == "book":
         return identifiers([own, ("olwork", _work_id(record))])
-    return identifiers([own, ("imdb", _first(record, "P345"))])
+    tmdb = {"movie": "P4947", "tv": "P4983", "person": "P4985"}[kind]
+    author = _open_library(record, "A") if kind == "person" else None
+    return identifiers(
+        [
+            own,
+            ("imdb", _first(record, "P345")),
+            (f"tmdb{kind}", _first(record, tmdb)),
+            ("olauthor", author),
+        ]
+    )
 
 
 def year_line(kind: str, record: Entity) -> str | None:
@@ -170,4 +179,10 @@ def _year(date: str | None) -> int | None:
 
 def _work_id(record: Entity) -> str | None:
     """The Open Library work; its other ids there name authors or editions."""
-    return next((i for i in claims.strings(record, "P648") if i.endswith("W")), None)
+    return _open_library(record, "W")
+
+
+def _open_library(record: Entity, letter: str) -> str | None:
+    """The first Open Library id of the sort `letter` ends (a work, an author)."""
+    found = claims.strings(record, "P648")
+    return next((i for i in found if i.endswith(letter)), None)

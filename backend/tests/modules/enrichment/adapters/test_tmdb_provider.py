@@ -671,9 +671,19 @@ async def test_each_result_names_its_own_page_at_tmdb(
 @pytest.mark.parametrize(
     ("kind", "number", "name", "expected"),
     [
-        ("movie", "603", "movie", ("imdb:tt0133093", "wikidata:Q83495")),
-        ("tv", "1396", "tv", ("imdb:tt0903747", "wikidata:Q1079")),
-        ("person", "6384", "person", ("imdb:nm0000206", "wikidata:Q43416")),
+        (
+            "movie",
+            "603",
+            "movie",
+            ("imdb:tt0133093", "tmdbmovie:603", "wikidata:Q83495"),
+        ),
+        ("tv", "1396", "tv", ("imdb:tt0903747", "tmdbtv:1396", "wikidata:Q1079")),
+        (
+            "person",
+            "6384",
+            "person",
+            ("imdb:nm0000206", "tmdbperson:6384", "wikidata:Q43416"),
+        ),
     ],
 )
 async def test_a_fetched_record_carries_the_ids_other_sources_share(
@@ -709,7 +719,11 @@ async def test_a_film_s_page_lists_its_people_and_its_collection() -> None:
     assert page.record.external_id == "438631"
     assert page.record.url == "https://www.themoviedb.org/movie/438631"
     assert page.record.image == "v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg"
-    assert page.record.identifiers == ("imdb:tt1160419", "wikidata:Q60834962")
+    assert page.record.identifiers == (
+        "imdb:tt1160419",
+        "tmdbmovie:438631",
+        "wikidata:Q60834962",
+    )
     assert page.summary is not None
     assert page.summary.startswith("Paul Atreides")
     # The overview is the summary, so it is not repeated, cut short, as a detail line.
@@ -821,3 +835,57 @@ async def test_a_refusal_carries_how_long_to_wait() -> None:
         await provider(http).search("movie", "dune")
 
     assert caught.value.retry_after == 30
+
+
+async def test_an_imdb_id_finds_the_record_of_the_kind() -> None:
+    """TMDB's own lookup by another site's id."""
+    url = f"{API}/find/nm0000174"
+    http = InMemoryOutboundHttp()
+    http.reply(url, served(url, fixture("find_person")))
+
+    [found] = await provider(http).find("person", ("imdb:nm0000174",))
+
+    assert (found.external_id, found.title) == ("5576", "Val Kilmer")
+    assert found.identifiers == ("imdb:nm0000174", "tmdbperson:5576")
+    assert http.requests[0].params["external_source"] == "imdb_id"
+
+
+async def test_its_own_number_is_read_directly() -> None:
+    """No lookup by another id is needed."""
+    url = f"{API}/movie/744"
+    http = InMemoryOutboundHttp()
+    http.reply(url, served(url, {"id": 744, "title": "Top Gun"}))
+
+    [found] = await provider(http).find("movie", ("imdb:tt0092099", "tmdbmovie:744"))
+
+    assert found.identifiers == ("tmdbmovie:744",)
+    assert paths(http) == ["/movie/744"]
+
+
+async def test_a_number_tmdb_no_longer_has_falls_back_to_the_imdb_id() -> None:
+    """A bridge can be out of date."""
+    http = InMemoryOutboundHttp()
+    gone, by_id = f"{API}/movie/1", f"{API}/find/tt0092099"
+    http.reply(gone, served(gone, b"", status=404))
+    http.reply(by_id, served(by_id, {"movie_results": [{"id": 744, "title": "T"}]}))
+
+    [found] = await provider(http).find("movie", ("imdb:tt0092099", "tmdbmovie:1"))
+
+    assert found.external_id == "744"
+
+
+@pytest.mark.parametrize(
+    ("kind", "ids"),
+    [
+        ("collection", ("imdb:tt0092099",)),
+        ("movie", ("imdb:nm0000174", "tmdbtv:1396", "isbn:9780441172719")),
+    ],
+)
+async def test_ids_tmdb_cannot_look_up_ask_nothing(
+    kind: str, ids: tuple[str, ...]
+) -> None:
+    """Not even a missing token is complained about."""
+    http = InMemoryOutboundHttp()
+
+    assert await provider(http, token=None).find(kind, ids) == []
+    assert http.requests == []

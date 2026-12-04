@@ -1,0 +1,20 @@
+{
+  "movie_results": [],
+  "person_results": [
+    {
+      "adult": false,
+      "gender": 2,
+      "id": 5576,
+      "known_for": [],
+      "known_for_department": "Acting",
+      "media_type": "person",
+      "name": "Val Kilmer",
+      "original_name": "Val Kilmer",
+      "popularity": 2.3976,
+      "profile_path": "/j2bJH6rxZkJJt8tHsBFMOxIVZdE.jpg"
+    }
+  ],
+  "tv_episode_results": [],
+  "tv_results": [],
+  "tv_season_results": []
+}

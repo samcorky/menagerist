@@ -40,7 +40,7 @@ from app.shared_kernel.short_lived_store import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable
+    from collections.abc import Awaitable, Sequence
 
     from app.modules.enrichment.domain.provider import ProviderInfo, ProviderPolicy
     from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
@@ -165,6 +165,18 @@ class CachedProvider:
             policy,
         )
         return page
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        """Return the cached answer, or ask the source (within its rate) and keep it."""
+        policy = await self._settings.policy(self.info.key)
+        address = _address("find", kind, " ".join(sorted(identifiers)), None)
+        found = _candidates(await self._remembered(address))
+        if found is not None:
+            return found
+        await self._admit(policy)
+        candidates = await self._recorded(self._provider.find(kind, identifiers))
+        await self._remember(address, [_stored(c) for c in candidates], policy)
+        return candidates
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the picture as the source gives it.

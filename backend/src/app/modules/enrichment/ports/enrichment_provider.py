@@ -1,6 +1,8 @@
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from app.modules.enrichment.domain.provider import (
         Candidate,
         EnrichedRecord,
@@ -46,6 +48,14 @@ class EnrichmentProvider(Protocol):
 
         Raises:
             NotFoundError: If there is no such record.
+        """
+        ...
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        """Return the records of `kind` known here by any of the shared `identifiers`.
+
+        None when this source can look a record up by none of them, in which case it
+        is not asked anything.
         """
         ...
 

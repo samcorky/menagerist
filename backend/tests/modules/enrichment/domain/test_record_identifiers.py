@@ -5,6 +5,7 @@ import pytest
 from app.modules.enrichment.domain.record_identifiers import (
     identifier,
     identifiers,
+    same_kinds,
     same_thing,
     works,
 )
@@ -56,3 +57,37 @@ def test_a_work_is_kept_apart_from_what_names_the_same_thing() -> None:
 
     assert same_thing(found) == ("imdb:tt1160419", "isbn:9780441172719")
     assert works(found) == ("olwork:OL45804W",)
+
+
+@pytest.mark.parametrize(
+    ("scheme", "raw", "expected"),
+    [
+        ("tmdbmovie", "603", "tmdbmovie:603"),
+        ("tmdbtv", "1396", "tmdbtv:1396"),
+        ("tmdbperson", " 5576 ", "tmdbperson:5576"),
+        ("tmdbmovie", "0603", None),
+        ("tmdbmovie", "tt0133093", None),
+        ("olauthor", "/authors/OL79034A", "olauthor:OL79034A"),
+        ("olauthor", "OL45804W", None),
+    ],
+)
+def test_one_sources_own_numbers_are_ids_others_can_pass_on(
+    scheme: str, raw: str, expected: str | None
+) -> None:
+    """A bridge such as Wikidata states them, so they match and look records up."""
+    assert identifier(scheme, raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        ("person", ("person", "author")),
+        ("author", ("author", "person")),
+        ("movie", ("movie",)),
+    ],
+)
+def test_sources_that_name_a_kind_differently_still_meet(
+    kind: str, expected: tuple[str, ...]
+) -> None:
+    """An author at one source is a person at another."""
+    assert same_kinds(kind) == expected

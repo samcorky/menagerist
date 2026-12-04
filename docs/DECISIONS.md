@@ -2597,6 +2597,15 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## A record is found at other sources by shared ids alone (2026-12-04)
+
+- **Each source answers `find(kind, ids)`** and no source names another (#1043). "Find at your other sources" asks every other turned-on source about the record's ids; nothing is guessed from names, and nothing is created or linked.
+- **A source's own record numbers are shared ids** (`tmdbmovie`, `tmdbtv`, `tmdbperson`, `olauthor`), stated by the source itself and by Wikidata.
+- **One more round bridges:** a source that found nothing is asked again if the others gave ids not yet heard. Only a single answer teaches ids, since several are not surely the same thing. Two rounds at most.
+- **Authors and people are the same sort of thing**; films, series and books match only their own kind.
+- **It is a button, not part of opening a page,** and a `POST`, so no requests go out unasked. A source that cannot be asked says so beside the others' answers.
+- **Open Library finds an author only by their own id,** and a book by ISBN, or by its work, which gives one edition of it.
+
 ## Wikidata gives films, series and books too (2026-12-04)
 
 - **Kinds are named as TMDB and Open Library name theirs** (`movie`, `tv`, `book`, `person`), and so are fields that mean the same thing, so sources can be combined (#965).

@@ -51,7 +51,7 @@ from app.shared_kernel.outbound_reply import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from app.shared_kernel.outbound_http import OutboundHttp, OutboundResponse
 
@@ -193,6 +193,7 @@ class TmdbProvider:
                 [
                     ("imdb", fields.get("imdb_id")),
                     ("wikidata", _external_id(body, "wikidata_id")),
+                    (f"tmdb{kind}", external_id),
                 ]
             ),
         )
@@ -217,6 +218,7 @@ class TmdbProvider:
                 ("imdb", string_or_none(body.get("imdb_id"))),
                 ("imdb", _external_id(body, "imdb_id")),
                 ("wikidata", _external_id(body, "wikidata_id")),
+                (f"tmdb{kind}", found.external_id),
             ]
         )
         summary_key = "biography" if kind == "person" else "overview"
@@ -245,6 +247,36 @@ class TmdbProvider:
             msg = f"TMDB has no {kind} '{external_id}'."
             raise NotFoundError(msg)
         return _body(response)
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        """Return the record of `kind` TMDB knows by its own number, or by IMDb id.
+
+        Raises:
+            ProviderUnavailableError: If TMDB cannot be reached or read.
+        """
+        _require_kind(kind)
+        if kind == "collection":
+            return []
+        known = dict(identifier.partition(":")[::2] for identifier in identifiers)
+        number = known.get(f"tmdb{kind}", "")
+        if _RECORD_ID.fullmatch(number) and (
+            own := await self._by_number(kind, number)
+        ):
+            return own
+        imdb = known.get("imdb", "")
+        if not imdb.startswith("nm" if kind == "person" else "tt"):
+            return []
+        response = await self._get(
+            f"/find/{imdb}", {"external_source": "imdb_id", "language": _LANGUAGE}
+        )
+        results = _body(response).get(f"{kind}_results")
+        docs = results if isinstance(results, list) else []
+        found = (_candidate(kind, doc) for doc in docs)
+        return [
+            replace(c, identifiers=(f"imdb:{imdb}", *c.identifiers))
+            for c in found
+            if c is not None
+        ]
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the poster or photo whose file name is `ref`.
@@ -440,6 +472,7 @@ def _candidate(kind: str, doc: object) -> Candidate | None:
         details=tuple(line for line in lines if line),
         image=_picture_ref(doc.get(_PICTURE_KEYS[kind])),
         url=f"{_SITE}/{kind}/{number}",
+        identifiers=identifiers([(f"tmdb{kind}", str(number))]),
     )
 
 
@@ -675,6 +708,7 @@ def _person(entry: dict[str, object], roles: list[str]) -> Candidate | None:
         details=(role,) if role else (),
         image=_picture_ref(entry.get("profile_path")),
         url=f"{_SITE}/person/{number}",
+        identifiers=identifiers([("tmdbperson", str(number))]),
     )
 
 
