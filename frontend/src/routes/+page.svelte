@@ -27,7 +27,7 @@
 		tidyRows
 	} from '$lib/dashboard';
 	import { pickEmptyLine } from '$lib/empty-lines';
-	import { formatRelativeTime } from '$lib/format-date';
+	import { itemActivity } from '$lib/item-activity';
 	import {
 		chosenCollections,
 		homeCollectionIds,
@@ -615,7 +615,7 @@
 										<ItemTypeBadge look={typeLook(item.type, types)} compact class="max-w-1/2" />
 									</span>
 									<span class="shrink-0 text-xs text-muted-foreground">
-										{formatRelativeTime(item.updated_at)}
+										{itemActivity(item)}
 									</span>
 								</a>
 							</li>
