@@ -8,10 +8,12 @@ from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.extra_schema_limits import check_extra_schema_limits
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_created
 from app.modules.graph.application.schema_meta import (
     check_schema_definition,
     merge_attribute_schemas,
 )
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 
@@ -42,6 +44,7 @@ class CreateNodeCommand:
     favourite: bool = field(default=False)
     tags: list[str] = field(default_factory=list)
     extra_schema: dict[str, Any] | None = field(default=None)
+    cause: ChangeCause = ChangeCause.EDIT
 
 
 class CreateNode(CommandHandler[GraphUnitOfWork, CreateNodeCommand, Node]):
@@ -101,6 +104,7 @@ class CreateNode(CommandHandler[GraphUnitOfWork, CreateNodeCommand, Node]):
             if schema is not None:
                 validate_attributes(schema, command.attributes)
             await repos.nodes.add(node)
+            await record_created(repos, node, actor, cause=command.cause)
             await self._uow.commit()
         logger.info("node created", node_id=node.id, node_type=node.type)
         return node

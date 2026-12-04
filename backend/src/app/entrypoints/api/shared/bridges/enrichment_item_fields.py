@@ -15,6 +15,7 @@ from app.modules.graph.application.parent_type import with_inherited
 from app.modules.graph.application.schema_meta import archived_keys
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
 
 if TYPE_CHECKING:
@@ -97,6 +98,7 @@ class GraphItemFields:
                 tags=changes.tags,
                 attributes=changes.attributes,
                 expected_version=expected_version,
+                cause=ChangeCause.ENRICHMENT,
             ),
             actor,
         )

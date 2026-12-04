@@ -11,6 +11,7 @@ from app.modules.graph.application.field_definitions import (
     with_every_option,
 )
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_item
 from app.modules.graph.application.schema_meta import NAMESPACE, archived_keys
 from app.modules.graph.application.update_node_type import (
     UpdateNodeType,
@@ -21,6 +22,7 @@ from app.modules.graph.domain.errors import (
     NodeNotFoundError,
     NodeTypeNotFoundError,
 )
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
@@ -135,10 +137,14 @@ class PromoteExtraSchemaField(
                 ),
                 actor,
             )
+            run_id = uuid.uuid7()
             for node in nodes:
                 self._guard.assert_can_modify(actor, node.owner_id)
-                node.update(extra_schema=_without(node.extra_schema, command.key))
-                await repos.nodes.save(node)
+                async with recording_item(
+                    repos, node, actor, cause=ChangeCause.SYSTEM, run_id=run_id
+                ):
+                    node.update(extra_schema=_without(node.extra_schema, command.key))
+                    await repos.nodes.save(node)
 
             await self._uow.commit()
         logger.info(

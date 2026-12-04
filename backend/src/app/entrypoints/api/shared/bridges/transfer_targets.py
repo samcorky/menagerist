@@ -121,6 +121,7 @@ from app.modules.graph.domain.errors import (
     NodeTypeInUseError,
     NodeTypeNotFoundError,
 )
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node import Node  # noqa: TC001
 from app.modules.graph.domain.node_type import NodeType  # noqa: TC001
 from app.modules.graph.ports.choice_list_source import ChoiceListSource
@@ -920,6 +921,7 @@ class GraphPackTarget:
             attributes=spec.attributes,
             tags=list(spec.tags),
             extra_schema=spec.extra_schema,
+            cause=ChangeCause.IMPORT,
         )
         async with self._stores.choice_lists(self._scope) as source:
             node = await CreateNode(self._stores.uow(), self._access, source).handle(

@@ -56,5 +56,7 @@ class PurgeDeletedNode(CommandHandler[GraphUnitOfWork, PurgeDeletedNodeCommand, 
             await self._dependents.purge_for_item(node.id)
             await repos.edges.purge_for_node(node.id)
             await repos.nodes.purge(node.id)
+            if repos.history is not None:
+                await repos.history.purge_for_item(node.id)
             await self._uow.commit()
         logger.info("deleted node purged", node_id=command.node_id)
