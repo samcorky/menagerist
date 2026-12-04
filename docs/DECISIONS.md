@@ -2591,6 +2591,12 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **Values are stored raw and worded on the screen** with each field's current definition: its title and its type's formatter (stars for a rating, money with its symbol), lists and checklists as what was added, removed or ticked.
 - **A field's type may have changed since.** The editor only allows safe switches (anything else is a new field, the old one archived), and a value of another shape than the field now holds is shown as stored, never read as the new type. The kind at the time is not recorded; that belongs with item type history (#832).
 
+## A source that asks for time is left alone (2026-12-04)
+
+- **`Retry-After` on a 429 or 503 pauses the whole source** (and Wikidata's lag reply), in every worker: searches, records and pictures are answered "try again" without a request, while remembered answers are still given. Without the header, nothing changes.
+- **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
+- **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
+
 ## Wikidata is a source of people first (2026-12-04)
 
 A person's birth date, places and ids are best held by Wikidata, which also names the ids other databases use for them (#1091).

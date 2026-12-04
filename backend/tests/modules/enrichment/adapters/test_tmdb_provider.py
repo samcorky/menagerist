@@ -807,3 +807,17 @@ async def test_a_record_s_page_refuses_an_id_that_is_not_a_number() -> None:
     with pytest.raises(NotFoundError):
         await provider(http).record("movie", "../603")
     assert http.requests == []
+
+
+async def test_a_refusal_carries_how_long_to_wait() -> None:
+    """The wait the source asked for reaches the cache that honours it."""
+    http = InMemoryOutboundHttp()
+    url = f"{API}/search/movie"
+    http.reply(
+        url, OutboundResponse(url=url, status=429, headers={"retry-after": "30"})
+    )
+
+    with pytest.raises(ProviderUnavailableError) as caught:
+        await provider(http).search("movie", "dune")
+
+    assert caught.value.retry_after == 30

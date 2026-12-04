@@ -315,3 +315,24 @@ async def test_an_error_inside_a_good_reply_is_not_a_missing_person(
         await WikidataProvider(http).fetch("person", KILMER)
 
     assert raised.value.failure is failure
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(429, b""), (200, b'{"error": {"code": "maxlag"}}')],
+    ids=["refused", "lagging"],
+)
+async def test_a_refusal_carries_how_long_to_wait(status: int, body: bytes) -> None:
+    """Whether the status says so or the reply does."""
+    http = InMemoryOutboundHttp()
+    http.reply(
+        API,
+        OutboundResponse(
+            url=API, status=status, headers={"retry-after": "5"}, body=body
+        ),
+    )
+
+    with pytest.raises(ProviderUnavailableError) as caught:
+        await WikidataProvider(http).fetch("person", KILMER)
+
+    assert caught.value.retry_after == 5

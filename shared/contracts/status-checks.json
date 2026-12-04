@@ -156,6 +156,7 @@
     "unreachable",
     "timeout",
     "rate-limited",
+    "paused",
     "unreadable",
     "key-missing",
     "key-rejected"

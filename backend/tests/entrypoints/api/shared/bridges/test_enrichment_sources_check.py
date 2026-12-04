@@ -144,3 +144,22 @@ async def test_a_check_that_cannot_run_only_warns() -> None:
 
     assert rows[CHECK_FAILED_KEY].status is CheckStatus.WARN
     assert rows[CHECK_FAILED_KEY].observed_value == "unknown"
+
+
+def test_a_source_that_asked_for_time_says_until_when() -> None:
+    """One refusal with a wait is shown at once, not after several failures."""
+    health = failing(1).paused(NOW + timedelta(minutes=5))
+
+    row = observe(status(health=health), NOW)
+
+    assert (row.observed_value, row.status) == ("paused", CheckStatus.WARN)
+    assert row.output == (
+        "TMDB asked Menagerist to wait. No lookups are sent until 2026-12-01 12:05 UTC."
+    )
+
+
+def test_a_pause_that_is_up_is_not_shown() -> None:
+    """The row goes back to the last outcome."""
+    health = failing(1).paused(NOW - timedelta(seconds=1))
+
+    assert observe(status(health=health), NOW).observed_value == "rate-limited"

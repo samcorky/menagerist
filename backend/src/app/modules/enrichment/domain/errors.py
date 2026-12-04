@@ -12,7 +12,8 @@ class ProviderUnavailableError(UnavailableError):
     """Raised when a source could not be reached or sent a reply that cannot be read.
 
     `failure` says why, for the source's health on the Status page; the message is
-    what the person sees.
+    what the person sees. `retry_after` is the seconds the source asked for before
+    it is sent anything again.
     """
 
     def __init__(
@@ -20,10 +21,12 @@ class ProviderUnavailableError(UnavailableError):
         message: str = "",
         *,
         failure: SourceFailure = SourceFailure.UNREACHABLE,
+        retry_after: int | None = None,
     ) -> None:
         """Initialise with the message shown and the kind of failure."""
         super().__init__(*([message] if message else []))
         self.failure = failure
+        self.retry_after = retry_after
 
 
 class ProviderBusyError(TooManyRequestsError):

@@ -11,6 +11,9 @@ import time_machine
 from app.modules.enrichment.adapters.persistence.in_memory_source_health_log import (
     InMemorySourceHealthLog,
 )
+from app.modules.enrichment.adapters.persistence.short_lived_source_health_log import (
+    ShortLivedSourceHealthLog,
+)
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
@@ -47,7 +50,9 @@ from app.shared_kernel.short_lived_store import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Awaitable, Callable, Mapping
+
+    from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 INFO = ProviderInfo(
@@ -119,7 +124,7 @@ def build(
     store: Any = None,  # noqa: ANN401
     *,
     the_policy: ProviderPolicy | None = None,
-    health: InMemorySourceHealthLog | None = None,
+    health: SourceHealthLog | None = None,
 ) -> tuple[CachedProvider, InMemoryEnrichmentProvider]:
     """A cached provider over an in-memory source."""
     inner = InMemoryEnrichmentProvider(INFO, RECORDS)
@@ -518,3 +523,119 @@ async def test_a_record_s_page_that_is_missing_is_not_cached() -> None:
         with pytest.raises(NotFoundError):
             await cached.record("book", "B9")
     assert inner.calls == 2
+
+
+def refuse(inner: InMemoryEnrichmentProvider, seconds: int | None) -> list[str]:
+    """Make the source refuse every call, asking for `seconds`; list what reached it."""
+    asked: list[str] = []
+
+    async def refused(name: str) -> NoReturn:
+        asked.append(name)
+        raise ProviderUnavailableError(
+            failure=SourceFailure.RATE_LIMITED, retry_after=seconds
+        )
+
+    inner.search = lambda *a, **k: refused("search")  # type: ignore[method-assign]
+    inner.fetch = lambda *a, **k: refused("fetch")  # type: ignore[method-assign]
+    inner.record = lambda *a, **k: refused("record")  # type: ignore[method-assign]
+    inner.image = lambda *a, **k: refused("image")  # type: ignore[method-assign]
+    return asked
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.search("book", "dune"),
+        lambda c: c.fetch("book", "B1"),
+        lambda c: c.record("book", "B1"),
+        lambda c: c.image("cover"),
+    ],
+    ids=["search", "fetch", "record", "image"],
+)
+async def test_a_source_that_asked_for_time_is_sent_nothing_until_it_is_up(
+    call: Callable[[CachedProvider], Awaitable[object]],
+) -> None:
+    """Every kind of request waits, and the caller is told for how long."""
+    with time_machine.travel(NOW, tick=False) as clock:
+        cached, inner = build()
+        asked = refuse(inner, 60)
+        with pytest.raises(ProviderUnavailableError):
+            await call(cached)
+
+        clock.shift(timedelta(seconds=20))
+        with pytest.raises(ProviderBusyError) as held:
+            await call(cached)
+
+        assert held.value.retry_after == 40
+        assert len(asked) == 1
+
+        clock.shift(timedelta(seconds=41))
+        with pytest.raises(ProviderUnavailableError):
+            await call(cached)
+        assert len(asked) == 2
+
+
+async def test_another_worker_waits_too() -> None:
+    """The pause is shared, not kept by the process that was refused."""
+    store = InMemoryShortLivedStore()
+    health = ShortLivedSourceHealthLog(store)
+    first, refused = build(store, health=health)
+    second, other = build(store, health=health)
+    refuse(refused, 60)
+    with pytest.raises(ProviderUnavailableError):
+        await first.search("book", "dune")
+
+    with pytest.raises(ProviderBusyError):
+        await second.search("book", "emma")
+
+    assert other.calls == 0
+
+
+async def test_a_pause_is_still_kept_when_the_store_is_down() -> None:
+    """The process that was refused remembers by itself."""
+    down: Any = Down()
+    cached, inner = build(down, health=ShortLivedSourceHealthLog(down))
+    asked = refuse(inner, 60)
+    with pytest.raises(ProviderUnavailableError):
+        await cached.search("book", "dune")
+
+    with pytest.raises(ProviderBusyError):
+        await cached.search("book", "dune")
+
+    assert len(asked) == 1
+
+
+async def test_remembered_answers_are_still_given_during_a_pause() -> None:
+    """Waiting stops requests, not what is already known."""
+    cached, inner = build()
+    first = await cached.search("book", "dune")
+    refuse(inner, 60)
+    with pytest.raises(ProviderUnavailableError):
+        await cached.fetch("book", "B1")
+
+    assert await cached.search("book", "dune") == first
+
+
+async def test_a_source_cannot_ask_for_longer_than_an_hour() -> None:
+    """A very long or mistaken header does not switch a source off for days."""
+    with time_machine.travel(NOW, tick=False):
+        cached, inner = build()
+        refuse(inner, 10**9)
+        with pytest.raises(ProviderUnavailableError):
+            await cached.search("book", "dune")
+
+        with pytest.raises(ProviderBusyError) as held:
+            await cached.search("book", "dune")
+
+    assert held.value.retry_after == 3600
+
+
+async def test_a_refusal_that_names_no_time_holds_nothing_back() -> None:
+    """Without the header the next lookup is sent as before."""
+    cached, inner = build()
+    asked = refuse(inner, None)
+    for _ in range(2):
+        with pytest.raises(ProviderUnavailableError):
+            await cached.search("book", "dune")
+
+    assert len(asked) == 2

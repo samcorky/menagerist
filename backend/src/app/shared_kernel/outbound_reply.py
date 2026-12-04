@@ -9,6 +9,8 @@ helper never logs an address or a query.
 """
 
 import json
+import math
+from datetime import UTC, datetime
 from enum import StrEnum
 from http import HTTPStatus
 from typing import TYPE_CHECKING
@@ -24,6 +26,14 @@ from app.shared_kernel.outbound_http import (
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping
+
+
+# The date a `Retry-After` header may carry, the one format HTTP lets a sender use.
+_HTTP_DATE = "%a, %d %b %Y %H:%M:%S GMT"
+# The statuses `Retry-After` is meant for.
+_ASKS_TO_WAIT = frozenset(
+    {HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.SERVICE_UNAVAILABLE}
+)
 
 
 class ReplyProblem(StrEnum):
@@ -42,6 +52,7 @@ class OutboundReplyError(InfrastructureError):
     """A reply was missing, from the wrong place, an error status or not readable.
 
     `failure` is set only for `FAILED`, and `status` only for the status problems.
+    `retry_after` is the seconds a 429 or 503 asked the caller to wait.
     """
 
     def __init__(
@@ -50,11 +61,13 @@ class OutboundReplyError(InfrastructureError):
         *,
         failure: OutboundFailure | None = None,
         status: int | None = None,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(problem.value)
         self.problem = problem
         self.failure = failure
         self.status = status
+        self.retry_after = retry_after
 
 
 async def checked_get(
@@ -92,7 +105,25 @@ async def checked_get(
     status = response.status
     if status == HTTPStatus.OK or status in also_return:
         return response
-    raise OutboundReplyError(_problem_for(status), status=status)
+    wait = retry_after_of(response) if status in _ASKS_TO_WAIT else None
+    raise OutboundReplyError(_problem_for(status), status=status, retry_after=wait)
+
+
+def retry_after_of(response: OutboundResponse) -> int | None:
+    """The seconds a `Retry-After` header asks for, or `None` when it asks nothing.
+
+    The header is a number of seconds or a date; anything else is ignored.
+    """
+    value = response.headers.get("retry-after", "").strip()
+    try:
+        if value.isascii() and value.isdigit():
+            seconds = int(value)
+        else:
+            until = datetime.strptime(value, _HTTP_DATE).replace(tzinfo=UTC)
+            seconds = math.ceil((until - datetime.now(UTC)).total_seconds())
+    except ValueError:
+        return None
+    return seconds if seconds > 0 else None
 
 
 def json_object(response: OutboundResponse) -> dict[str, object]:

@@ -6,11 +6,14 @@ source only counts as failing after several in a row with no success between.
 """
 
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
 FAILURES_BEFORE_WARNING: Final = 3
+# The longest a source may ask to be left alone, so a mistaken header cannot
+# switch it off for days.
+MAX_PAUSE: Final = timedelta(hours=1)
 
 
 class SourceFailure(StrEnum):
@@ -28,7 +31,8 @@ class SourceFailure(StrEnum):
 class SourceHealth:
     """The latest outcomes of calls to one source.
 
-    `failure_streak` counts failures since the last success. A source with no
+    `failure_streak` counts failures since the last success. `paused_until` is when
+    a source that asked for time may be sent something again. A source with no
     recorded calls has every field empty.
     """
 
@@ -36,6 +40,19 @@ class SourceHealth:
     last_failure_at: datetime | None = None
     last_failure: SourceFailure | None = None
     failure_streak: int = 0
+    paused_until: datetime | None = None
+
+    def paused(self, until: datetime) -> SourceHealth:
+        """Return the record with a pause to `until`; the longer pause stands."""
+        if self.paused_until and self.paused_until >= until:
+            return self
+        return replace(self, paused_until=until)
+
+    def pause_left(self, now: datetime) -> timedelta | None:
+        """How long the source is still to be left alone, or `None` when it is not."""
+        if self.paused_until is None or self.paused_until <= now:
+            return None
+        return self.paused_until - now
 
     def succeeded(self, at: datetime) -> SourceHealth:
         """Return the record after a call that worked."""

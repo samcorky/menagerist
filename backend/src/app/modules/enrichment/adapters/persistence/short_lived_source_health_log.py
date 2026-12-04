@@ -1,11 +1,14 @@
 """Source health kept in the shared short-lived store, next to the throttle rows.
 
 One small entry per source: the times of the last success and failure, the kind of
-the last failure and how many have failed in a row. It holds no query, title or
+the last failure and how many have failed in a row. A pause the source asked for is
+an entry of its own that expires when the pause is up, so recording a call cannot
+lift it. It holds no query, title or
 number that was looked up. Read, change and write is not atomic, so two calls ending
 together can lose one count; the streak only decides when to warn, so that is fine.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final
 
@@ -20,6 +23,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 NAMESPACE: Final = "enrichment_health"
+PAUSE_NAMESPACE: Final = "enrichment_pause"
 # Long enough to show a source nobody has used for a while; it is refreshed by use.
 KEEP_FOR: Final = timedelta(days=30)
 
@@ -41,14 +45,28 @@ class ShortLivedSourceHealthLog:
         health = await self.read(provider_key)
         await self._write(provider_key, health.failed(failure, datetime.now(UTC)))
 
+    async def paused(self, provider_key: str, until: datetime) -> None:
+        """Record a pause, unless a longer one already stands."""
+        health = (await self.read(provider_key)).paused(until)
+        left = health.pause_left(datetime.now(UTC))
+        if left is None:
+            return
+        try:
+            await self._store.put(
+                PAUSE_NAMESPACE, provider_key, _time(health.paused_until), ttl=left
+            )
+        except ShortLivedStoreError:
+            logger.warning("source pause not recorded", provider=provider_key)
+
     async def read(self, provider_key: str) -> SourceHealth:
         """Return the record; an unreadable store or entry reads as empty."""
         try:
             value = await self._store.get(NAMESPACE, provider_key)
+            pause = await self._store.get(PAUSE_NAMESPACE, provider_key)
         except ShortLivedStoreError:
             logger.warning("source health unavailable", provider=provider_key)
             return SourceHealth()
-        return _from_json(value)
+        return replace(_from_json(value), paused_until=_parse(pause))
 
     async def _write(self, provider_key: str, health: SourceHealth) -> None:
         try:
