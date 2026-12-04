@@ -218,6 +218,7 @@ ITEM_SOURCE_LINK_EXAMPLE: dict[str, Any] = {
     "external_id": "603",
     "kind": "movie",
     "fetched_at": "2026-11-30T12:00:00Z",
+    "applied_at": "2026-11-30T12:00:00Z",
 }
 ITEM_SOURCE_EXAMPLE: dict[str, Any] = {
     "provider": "tmdb",
@@ -240,6 +241,12 @@ class ItemSourceLinkResponse(BaseModel):
     external_id: str = Field(description="The source's own id for the record.")
     kind: str = Field(description="Key of the kind of record.")
     fetched_at: datetime = Field(description="When the record was last fetched.")
+    applied_at: datetime | None = Field(
+        description=(
+            "When its values were last applied to the item; null for a match with "
+            + "nothing applied."
+        )
+    )
 
 
 class ItemSourceResponse(BaseModel):
@@ -278,6 +285,7 @@ class ItemSourceResponse(BaseModel):
                 external_id=link.external_id,
                 kind=link.kind,
                 fetched_at=link.fetched_at,
+                applied_at=link.applied_at,
             ),
         )
 
@@ -509,7 +517,10 @@ class LinkItemRequest(RequestModel):
 def link_response(link: EnrichmentLink) -> ItemSourceLinkResponse:
     """Describe an item link."""
     return ItemSourceLinkResponse(
-        external_id=link.external_id, kind=link.kind, fetched_at=link.fetched_at
+        external_id=link.external_id,
+        kind=link.kind,
+        fetched_at=link.fetched_at,
+        applied_at=link.applied_at,
     )
 
 

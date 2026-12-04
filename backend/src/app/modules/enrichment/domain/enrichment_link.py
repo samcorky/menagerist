@@ -57,6 +57,14 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
             updated_at=now,
         )
 
+    @property
+    def applied_at(self) -> datetime | None:
+        """When values were last applied to the item, or `None` for a match alone.
+
+        An apply leaves digests, so a link without them has only matched.
+        """
+        return self.fetched_at if self.fields else None
+
     def record_fetch(self, external_id: str, fields: Mapping[str, str]) -> None:
         """Record a fetch: the id the source resolved to, and what was applied.
 

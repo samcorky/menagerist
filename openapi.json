@@ -23575,7 +23575,8 @@
                     "link": {
                       "external_id": "603",
                       "kind": "movie",
-                      "fetched_at": "2026-11-30T12:00:00Z"
+                      "fetched_at": "2026-11-30T12:00:00Z",
+                      "applied_at": "2026-11-30T12:00:00Z"
                     },
                     "attribution": "This application uses TMDB and the TMDB APIs.",
                     "search_hint": "Or paste a TMDB link, or tmdb: and its number."
@@ -24806,7 +24807,8 @@
                 "example": {
                   "external_id": "603",
                   "kind": "movie",
-                  "fetched_at": "2026-11-30T12:00:00Z"
+                  "fetched_at": "2026-11-30T12:00:00Z",
+                  "applied_at": "2026-11-30T12:00:00Z"
                 }
               }
             }
@@ -44045,18 +44047,33 @@
             "format": "date-time",
             "title": "Fetched At",
             "description": "When the record was last fetched."
+          },
+          "applied_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At",
+            "description": "When its values were last applied to the item; null for a match with nothing applied."
           }
         },
         "type": "object",
         "required": [
           "external_id",
           "kind",
-          "fetched_at"
+          "fetched_at",
+          "applied_at"
         ],
         "title": "ItemSourceLinkResponse",
         "description": "The outside record an item is matched to.",
         "examples": [
           {
+            "applied_at": "2026-11-30T12:00:00Z",
             "external_id": "603",
             "fetched_at": "2026-11-30T12:00:00Z",
             "kind": "movie"
@@ -44139,6 +44156,7 @@
             "kind": "movie",
             "kind_label": "Movies",
             "link": {
+              "applied_at": "2026-11-30T12:00:00Z",
               "external_id": "603",
               "fetched_at": "2026-11-30T12:00:00Z",
               "kind": "movie"

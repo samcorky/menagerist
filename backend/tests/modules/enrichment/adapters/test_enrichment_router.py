@@ -1016,3 +1016,18 @@ def test_a_record_names_the_items_holding_another_edition_of_it(
         [],
         [str(ITEM)],
     )
+
+
+def test_an_items_sources_say_when_values_were_applied(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A match alone has no applied time."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    client.put(
+        f"/api/v1/enrichment/items/{ITEM}/links/films", json={"external_id": "m1"}
+    )
+
+    offered = client.get(f"/api/v1/enrichment/items/{ITEM}/sources").json()
+
+    assert offered[0]["link"]["applied_at"] is None

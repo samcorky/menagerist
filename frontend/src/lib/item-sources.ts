@@ -1,4 +1,5 @@
 import type { ItemSourceLinkResponse, ItemSourceResponse } from '$lib/api/client';
+import { formatDay } from '$lib/format-date';
 
 // What the item page shows for the outside sources its type is enriched from: for each, whether
 // the item is matched to a record there, and the words for the buttons.
@@ -7,11 +8,18 @@ export function linkedTo(source: ItemSourceResponse): boolean {
 	return source.link !== null;
 }
 
+/** When the source's values were applied, or, for a match alone, when its record was fetched. */
+function linkStatus(label: string, link: ItemSourceLinkResponse): string {
+	return link.applied_at
+		? `Applied from ${label} on ${formatDay(link.applied_at)}`
+		: `Matched to a record at ${label}, fetched ${formatDay(link.fetched_at)}`;
+}
+
 /** The status line and the name of the one action a source offers (also its accessible name). */
 export function wordsFor(source: ItemSourceResponse): { status: string; action: string } {
-	return linkedTo(source)
+	return source.link
 		? {
-				status: `Matched to a record at ${source.provider_label}`,
+				status: linkStatus(source.provider_label, source.link),
 				action: `Unlink from ${source.provider_label}`
 			}
 		: {
