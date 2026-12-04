@@ -9,6 +9,7 @@
 	import {
 		createEdge,
 		createEdges,
+		createNode,
 		deleteEdge,
 		deleteNode,
 		getNode,
@@ -66,6 +67,8 @@
 	import ItemPath from '$lib/components/item-path.svelte';
 	import { reachChoices } from '$lib/item-reach';
 	import { allowsItemType, fitsLimits, parentsByType } from '$lib/connection-limits';
+	import ConnectCreateRows from '$lib/components/connect-create-rows.svelte';
+	import { createOffer, type CreateChoice } from '$lib/connect-create';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
 	import ConnectionCard from '$lib/components/connection-card.svelte';
 	import { groupConnections } from '$lib/connection-groups';
@@ -210,6 +213,8 @@
 	// The server matches the text over every item (name, description and field values, ignoring
 	// case and accents), not only the first few hundred this page loaded for naming connections.
 	let targetMatches = $state<NodeResponse[]>([]);
+	// The search text the matches answer; null until the first answer.
+	let matchedText = $state<string | null>(null);
 	let targetSeq = 0;
 	$effect(() => {
 		if (!edgeTargetOpen) return;
@@ -219,6 +224,7 @@
 			const result = await listNodes({ query: { limit: 50, q: text || undefined } });
 			if (mine !== targetSeq || result.error || !result.data) return;
 			targetMatches = result.data;
+			matchedText = text;
 		}, 200);
 		return () => clearTimeout(timer);
 	});
@@ -230,6 +236,37 @@
 				allowsItemType(edgeTypesById.get(newEdgeType)?.target_types, n.type, parentOfType)
 		)
 	);
+
+	// Creating is offered only once the matches for this text are in, so it is never picked for an
+	// item that exists but has not been listed yet.
+	let creatingTarget = $state(false);
+	let targetOffer = $derived(
+		matchedText === edgeTargetSearch.trim()
+			? createOffer(
+					edgeTypesById.get(newEdgeType),
+					nodeTypes,
+					edgeTargetSearch,
+					node?.name ?? '',
+					selectedTargets.map((target) => target.name)
+				)
+			: null
+	);
+
+	// Creates the item with the offered name and picks it, without leaving the page.
+	async function createTarget(choice: CreateChoice) {
+		if (!targetOffer || creatingTarget) return;
+		creatingTarget = true;
+		const result = await createNode({ body: { name: targetOffer.name, type: choice.type } });
+		if (result.error || !result.data) {
+			const { title, description: desc } = networkAwareError(result);
+			toast.error(title, { description: desc });
+		} else {
+			addSelectedTarget(result.data);
+			edgeTargetSearch = '';
+			toast(`“${result.data.name}” created`);
+		}
+		creatingTarget = false;
+	}
 
 	// Autocomplete for relationship types
 	let edgeTypeSearch = $state('');
@@ -1258,7 +1295,7 @@
 										onfocus={() => (edgeTargetOpen = true)}
 										onblur={() => setTimeout(() => (edgeTargetOpen = false), 150)}
 									/>
-									{#if edgeTargetOpen && filteredNodes.length > 0}
+									{#if edgeTargetOpen && (filteredNodes.length > 0 || targetOffer)}
 										<div
 											class="fixed inset-0 z-40 bg-black/40 sm:hidden"
 											onmousedown={() => (edgeTargetOpen = false)}
@@ -1295,6 +1332,15 @@
 													</button>
 												</li>
 											{/each}
+											{#if targetOffer}
+												<ConnectCreateRows
+													offer={targetOffer}
+													types={nodeTypes}
+													divided={filteredNodes.length > 0}
+													disabled={creatingTarget || offlineController.offline}
+													oncreate={(choice) => void createTarget(choice)}
+												/>
+											{/if}
 										</ul>
 									{/if}
 								</div>
