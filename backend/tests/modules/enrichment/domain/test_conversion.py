@@ -15,4 +15,7 @@ def test_converting_uses_the_shared_converters() -> None:
         "Frank Herbert, Brian Herbert"
     )
     assert convert(1990, TargetKind.PARTIAL_DATE) == "1990"
+    assert convert("1964-09-02", TargetKind.PARTIAL_DATE) == "1964-09-02"
+    assert convert("1964-09-02", TargetKind.DATE) == "1964-09-02"
+    assert convert("9 Sept 1964", TargetKind.DATE) == "1964-09-09"
     assert convert("Dune", TargetKind.NUMBER) is None

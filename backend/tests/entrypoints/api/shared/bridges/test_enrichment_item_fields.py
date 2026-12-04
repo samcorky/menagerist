@@ -58,6 +58,7 @@ async def _world() -> tuple[GraphItemFields, uuid.UUID, uuid.UUID]:
                 "type": "string",
                 "x-menagerist": {"kind": "partialdate"},
             },
+            bought={"title": "Bought", "type": "string", "format": "date"},
             rating={
                 "title": "Rating",
                 "type": "number",
@@ -108,6 +109,7 @@ async def test_the_fields_offered_are_the_cores_and_those_a_value_can_fill() -> 
         "tags": (TargetKind.TAGS, "Tags"),
         "pages": (TargetKind.NUMBER, "Pages"),
         "published": (TargetKind.PARTIAL_DATE, "Published"),
+        "bought": (TargetKind.DATE, "Bought"),
     }
 
 

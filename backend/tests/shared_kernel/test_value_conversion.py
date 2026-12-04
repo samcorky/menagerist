@@ -69,11 +69,40 @@ def test_a_partial_date_takes_a_year() -> None:
 
 
 @pytest.mark.parametrize(
-    "value", [None, 90, 19900, "90", "1990-13", "March 1990", True]
+    ("value", "stored"),
+    [
+        ("1964-09-02", "1964-09-02"),
+        ("1964-09", "1964-09"),
+        ("March 1990", "1990-03"),
+        ("9 Sept 1964", "1964-09-09"),
+    ],
 )
-def test_a_partial_date_refuses_what_is_not_a_four_digit_year(value: object) -> None:
-    """Only a plain year is converted."""
+def test_a_partial_date_takes_as_much_of_a_date_as_is_written(
+    value: str, stored: str
+) -> None:
+    """A birthday, a month or a year, written any way, is stored as written."""
+    assert value_converters.convert(value, "partialdate") == stored
+
+
+@pytest.mark.parametrize("value", [None, 90, 19900, "90", "1990-13", True, ["1990"]])
+def test_a_partial_date_refuses_what_is_not_a_date(value: object) -> None:
+    """No year, an impossible month or something that is not text is refused."""
     assert value_converters.convert(value, "partialdate") is None
+
+
+@pytest.mark.parametrize(
+    ("value", "stored"),
+    [("1964-09-02", "1964-09-02"), ("9 Sept 1964", "1964-09-09")],
+)
+def test_a_date_takes_a_whole_date(value: str, stored: str) -> None:
+    """A birthday from a source fills a date field."""
+    assert value_converters.convert(value, "date") == stored
+
+
+@pytest.mark.parametrize("value", ["1964", "March 1990", "1964-02-30", 1964, None])
+def test_a_date_refuses_a_date_with_no_day(value: object) -> None:
+    """A day is never made up to fill a date field."""
+    assert value_converters.convert(value, "date") is None
 
 
 def test_a_web_address_takes_an_http_or_https_string() -> None:
@@ -137,7 +166,16 @@ def test_an_ordered_list_refuses_what_is_not_a_list_of_strings(value: object) ->
 def test_every_built_in_kind_has_a_converter() -> None:
     """The kinds the application converts to are registered by default."""
     assert default_converters().kinds() == frozenset(
-        {"text", "longtext", "number", "partialdate", "url", "tags", "list"}
+        {
+            "text",
+            "longtext",
+            "number",
+            "date",
+            "partialdate",
+            "url",
+            "tags",
+            "list",
+        }
     )
 
 
