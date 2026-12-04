@@ -4,6 +4,9 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.graph.application.edge_type_parent import (
+    check_edge_type_has_no_subtypes,
+)
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import EdgeTypeInUseError, EdgeTypeNotFoundError
@@ -50,6 +53,9 @@ class DeleteEdgeType(CommandHandler[GraphUnitOfWork, DeleteEdgeTypeCommand, None
                     + "is still used by one or more connections"
                 )
 
+            await check_edge_type_has_no_subtypes(
+                repos, edge_type, scope=owner_scope(edge_type.owner_id)
+            )
             edge_type.soft_delete()
             await repos.edge_types.save(edge_type)
             await self._uow.commit()

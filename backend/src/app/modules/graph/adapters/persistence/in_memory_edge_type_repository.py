@@ -76,6 +76,17 @@ class InMemoryEdgeTypeRepository:
             },
         )
 
+    async def list_subtypes(
+        self, parent: str, *, scope: ContentFilter
+    ) -> builtins.list[EdgeType]:
+        """List every non-deleted subtype of the type with slug `parent` in `scope`."""
+        found = [
+            et
+            for et in self._edge_types.values()
+            if et.parent == parent and not et.is_deleted and scope.covers(et.owner_id)
+        ]
+        return sorted(found, key=lambda et: et.id)
+
     async def list_deleted_before(
         self, cutoff: datetime, *, after: uuid.UUID | None, limit: int
     ) -> builtins.list[EdgeType]:

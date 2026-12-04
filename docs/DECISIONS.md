@@ -2597,6 +2597,12 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## A connection type may be a subtype of another (2026-12-04)
+
+- **Like item subtypes** (#1106): `parent` is the slug of a top-level connection type of the same person; one level only, never itself.
+- **Each subtype keeps its own wording and direction** ("Parent of" is directed, "Partner of" is not), which item types have no equivalent of.
+- **A subtype may not reuse a field key of its parent,** and a parent with subtypes cannot be deleted. Changing a parent touches no connection.
+
 ## The enrichment queue has its own Status line (2026-12-04)
 
 - **Counts alone** (`scheduler:enrichmentQueue`, with the other queues): runs waiting, with a warning when one has not moved for an hour or one failed in the last day. No owner, item or record appears.

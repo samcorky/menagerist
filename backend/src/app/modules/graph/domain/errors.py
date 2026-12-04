@@ -59,6 +59,10 @@ class InvalidParentTypeError(ValidationError):
     """Raised when a type cannot be a subtype of the named parent."""
 
 
+class EdgeTypeHasSubtypesError(ConflictError):
+    """Raised when deleting a connection type that still has subtypes."""
+
+
 class NodeTypeHasSubtypesError(ConflictError):
     """Raised when deleting an item type that still has subtypes."""
 
