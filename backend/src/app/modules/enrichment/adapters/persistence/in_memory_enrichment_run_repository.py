@@ -7,6 +7,7 @@ from app.modules.enrichment.domain.enrichment_run import EnrichmentRunStatus
 
 if TYPE_CHECKING:
     import uuid
+    from datetime import datetime
 
     from app.modules.enrichment.domain.enrichment_run import EnrichmentRun
     from app.shared_kernel.content_filter import ContentFilter
@@ -42,6 +43,15 @@ class InMemoryEnrichmentRunRepository:
         """Runs in `scope`, newest first."""
         found = [r for r in self._runs.values() if scope.covers(r.owner_id)]
         return deepcopy(sorted(found, key=lambda r: r.id, reverse=True))
+
+    async def count_failed_since(self, since: datetime) -> int:
+        """Runs that failed at or after `since`."""
+        return sum(
+            run.status is EnrichmentRunStatus.FAILED
+            and run.finished_at is not None
+            and run.finished_at >= since
+            for run in self._runs.values()
+        )
 
     async def list_waiting(self) -> list[EnrichmentRun]:
         """Queued and running runs, the longest untouched first."""

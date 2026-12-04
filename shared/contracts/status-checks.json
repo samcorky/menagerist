@@ -96,6 +96,11 @@
       "sample": 2
     },
     {
+      "key": "scheduler:enrichmentQueue",
+      "unit": "runs",
+      "sample": 2
+    },
+    {
       "key": "scheduler:stuckJobs",
       "unit": "jobs",
       "sample": 2

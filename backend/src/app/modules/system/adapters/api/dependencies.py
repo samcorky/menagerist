@@ -5,6 +5,9 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.enrichment_queue_check import (
+    EnrichmentQueueCheck,
+)
 from app.entrypoints.api.shared.bridges.enrichment_sources_check import (
     EnrichmentSourcesCheck,
 )
@@ -114,6 +117,7 @@ def _readiness_registry(
             SchedulerJobsCheck(session_factory),
             SignInProtectionCheck(session_factory),
             EnrichmentSourcesCheck(),
+            EnrichmentQueueCheck(),
         ]
     )
 

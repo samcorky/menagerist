@@ -124,3 +124,17 @@ async def test_a_persons_runs_are_listed_newest_first(
     listed = await repository.list_for_owner(scope=ContentFilter.of(ME))
 
     assert [run.id for run in listed] == [second.id, first.id]
+
+
+async def test_runs_that_failed_since_a_moment_are_counted(
+    repository: EnrichmentRunRepository,
+) -> None:
+    """Whoever they belong to; other endings are not failures."""
+    old, recent, cancelled = _run(), _run(YOU), _run()
+    old.fail("Then.", NOW - timedelta(days=2))
+    recent.fail("Now.", NOW)
+    cancelled.cancel(NOW)
+    for run in (old, recent, cancelled):
+        await repository.add(run)
+
+    assert await repository.count_failed_since(NOW - timedelta(days=1)) == 1

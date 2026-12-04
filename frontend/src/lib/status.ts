@@ -102,6 +102,7 @@ export function formatObservedValue(value: unknown, unit: string | null | undefi
 		return `${value} ${value === 1 ? 'job' : 'jobs'}`;
 	}
 	if (unit === 'locked') return value === 0 ? 'None locked' : `${value} locked`;
+	if (unit === 'runs') return value === 0 ? 'None waiting' : `${value} waiting`;
 	if (unit === 'exempt hosts') {
 		if (value === 0) return 'No exemptions';
 		return `${value} ${value === 1 ? 'entry skips' : 'entries skip'} the proxy`;

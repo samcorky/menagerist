@@ -3,7 +3,7 @@
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.modules.enrichment.adapters.persistence.models import EnrichmentRunModel
 from app.modules.enrichment.domain.enrichment_run import (
@@ -16,6 +16,8 @@ from app.modules.enrichment.domain.enrichment_run import (
 from app.platform.orm_mixins import owned_by
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.shared_kernel.content_filter import ContentFilter
@@ -65,6 +67,14 @@ class SqlAlchemyEnrichmentRunRepository:
         )
         found = (await self._session.execute(statement)).scalars()
         return [_to_domain(model) for model in found]
+
+    async def count_failed_since(self, since: datetime) -> int:
+        """Runs that failed at or after `since`."""
+        statement = select(func.count()).where(
+            EnrichmentRunModel.status == EnrichmentRunStatus.FAILED.value,
+            EnrichmentRunModel.finished_at >= since,
+        )
+        return (await self._session.execute(statement)).scalar_one()
 
     async def list_waiting(self) -> list[EnrichmentRun]:
         """Queued and running runs, the longest untouched first."""
