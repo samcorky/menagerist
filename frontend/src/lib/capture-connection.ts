@@ -44,20 +44,34 @@ export function connectionChoices(
 				pickedTypes: type.target_types ?? []
 			});
 		}
-		if (
-			type.reverse_label &&
-			(!filter || allowsItemType(type.target_types, newItemType, parents))
-		) {
+		// A relationship with no direction reads the same from both ends, so it is listed once,
+		// running from the far end only where its limits do not let it start here.
+		const named = reverseName(type);
+		const label = named ?? (choices.length === 0 ? type.label : null);
+		if (label && (!filter || allowsItemType(type.target_types, newItemType, parents))) {
 			choices.push({
 				key: `${type.slug}:reverse`,
 				typeSlug: type.slug,
 				reverse: true,
-				label: type.reverse_label,
+				label,
 				pickedTypes: type.source_types ?? []
 			});
 		}
 		return choices;
 	});
+}
+
+/**
+ * What a relationship is called from its target end: its reverse name, or for a directed one
+ * without, its name marked as read the other way. Null where both ends read the same.
+ */
+export function reverseName(type: {
+	label: string;
+	reverse_label?: string | null;
+	directional?: boolean;
+}): string | null {
+	if (type.reverse_label) return type.reverse_label;
+	return type.directional ? `${type.label} (other way round)` : null;
 }
 
 /**

@@ -1,5 +1,12 @@
+import { reverseName } from '$lib/capture-connection';
+
 type GroupedEdge = { id: string; type: string; source_id: string; target_id: string };
-type RelationshipType = { slug: string; label: string; reverse_label?: string | null };
+type RelationshipType = {
+	slug: string;
+	label: string;
+	reverse_label?: string | null;
+	directional?: boolean;
+};
 
 /** An item's connections of one relationship read one way, as its page shows them. */
 export type ConnectionGroup<E extends GroupedEdge> = {
@@ -9,6 +16,8 @@ export type ConnectionGroup<E extends GroupedEdge> = {
 	label: string;
 	/** Whether this item is where the connections start, so more can be added from here. */
 	outgoing: boolean;
+	/** False where both ends read the same, so connections either way share the group. */
+	directed: boolean;
 	edges: E[];
 };
 
@@ -26,13 +35,15 @@ export function groupConnections<E extends GroupedEdge>(
 	const bySlug = new Map(types.map((type) => [type.slug, type]));
 	const groups = new Map<string, ConnectionGroup<E>>();
 	for (const edge of edges) {
-		const outgoing = edge.source_id === itemId;
+		const type = bySlug.get(edge.type);
+		const reversed = type ? reverseName(type) : null;
+		const directed = !type || reversed !== null;
+		const outgoing = !directed || edge.source_id === itemId;
 		const key = `${edge.type}:${outgoing ? 'out' : 'in'}`;
 		let group = groups.get(key);
 		if (!group) {
-			const type = bySlug.get(edge.type);
-			const label = type ? (outgoing ? type.label : (type.reverse_label ?? type.label)) : edge.type;
-			group = { key, slug: edge.type, label, outgoing, edges: [] };
+			const label = type ? (outgoing ? type.label : (reversed ?? type.label)) : edge.type;
+			group = { key, slug: edge.type, label, outgoing, directed, edges: [] };
 			groups.set(key, group);
 		}
 		group.edges.push(edge);

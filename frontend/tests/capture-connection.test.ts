@@ -83,3 +83,43 @@ describe('connectionBody', () => {
 		expect(connectionBody(reverse, 'new', 'box').reverse).toBe(true);
 	});
 });
+
+describe('connection types without a reverse name', () => {
+	const kind = (directional: boolean, source: string[] = [], target: string[] = []) =>
+		({
+			slug: 'signed',
+			label: 'Signed',
+			reverse_label: null,
+			directional,
+			source_types: source,
+			target_types: target
+		}) as unknown as EdgeTypeResponse;
+
+	it('still reads a directed one from the other end, saying so', () => {
+		expect(connectionChoices([kind(true)]).map((c) => [c.label, c.reverse])).toEqual([
+			['Signed', false],
+			['Signed (other way round)', true]
+		]);
+	});
+
+	it('offers an item at the far end of a limited one the reverse reading', () => {
+		const choices = connectionChoices([kind(true, ['person'], ['signature'])], 'signature');
+
+		expect(choices.map((c) => [c.label, c.reverse, c.pickedTypes])).toEqual([
+			['Signed (other way round)', true, ['person']]
+		]);
+	});
+
+	it('lists one with no direction once, running whichever way its limits allow', () => {
+		const paired = kind(false, ['disc'], ['sleeve']);
+
+		expect(connectionChoices([kind(false)]).map((c) => c.reverse)).toEqual([false]);
+		expect(connectionChoices([paired], 'disc').map((c) => [c.label, c.reverse])).toEqual([
+			['Signed', false]
+		]);
+		expect(connectionChoices([paired], 'sleeve').map((c) => [c.label, c.reverse])).toEqual([
+			['Signed', true]
+		]);
+		expect(connectionChoices([paired], 'poster')).toEqual([]);
+	});
+});

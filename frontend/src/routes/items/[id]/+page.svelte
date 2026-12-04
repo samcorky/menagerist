@@ -1157,6 +1157,10 @@
 							<p class="text-sm text-muted-foreground">No connections yet.</p>
 						{:else}
 							{#each connectionGroups as group (group.key)}
+								{@const addable = edgeChoices.find(
+									(c) =>
+										c.typeSlug === group.slug && (!group.directed || c.reverse !== group.outgoing)
+								)}
 								{@const shown = expandedGroups.has(group.key)
 									? group.edges
 									: group.edges.slice(0, GROUP_PREVIEW)}
@@ -1166,12 +1170,12 @@
 											{group.label}
 											<span class="font-normal text-muted-foreground">{group.edges.length}</span>
 										</h3>
-										{#if edgeChoices.some((c) => c.typeSlug === group.slug && c.reverse !== group.outgoing)}
+										{#if addable}
 											<Button
 												type="button"
 												variant="ghost"
 												size="sm"
-												onclick={() => startConnecting(group.slug, !group.outgoing)}
+												onclick={() => startConnecting(group.slug, addable.reverse)}
 											>
 												<Plus class="size-4" />
 												Add<span class="sr-only">: {group.label}</span>
@@ -1193,8 +1197,8 @@
 													doesNotFit={other !== undefined &&
 														!fitsLimits(
 															et,
-															group.outgoing ? node?.type : other.type,
-															group.outgoing ? other.type : node?.type,
+															edge.source_id === nodeId ? node?.type : other.type,
+															edge.source_id === nodeId ? other.type : node?.type,
 															parentOfType
 														)}
 													attributes={edge.attributes ?? {}}

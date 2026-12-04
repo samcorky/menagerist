@@ -50,3 +50,23 @@ describe('groupConnections', () => {
 		expect(groups.map((g) => g.label)).toEqual(['On', 'mystery']);
 	});
 });
+
+describe('groupConnections without a reverse name', () => {
+	const edges = [edge('e1', 'on', ME, 'a'), edge('e2', 'on', 'b', ME)];
+
+	it('tells the two ways of a directed relationship apart', () => {
+		const groups = groupConnections(edges, ME, [
+			{ slug: 'on', label: 'On', reverse_label: null, directional: true }
+		]);
+
+		expect(groups.map((g) => g.label)).toEqual(['On', 'On (other way round)']);
+	});
+
+	it('keeps a relationship with no direction in one group, whoever it started from', () => {
+		const groups = groupConnections(edges, ME, [
+			{ slug: 'on', label: 'On', reverse_label: null, directional: false }
+		]);
+
+		expect(groups.map((g) => [g.label, g.directed, g.edges.length])).toEqual([['On', false, 2]]);
+	});
+});
