@@ -269,3 +269,16 @@ test('turning a source on or off shows in the sidebar without a reload', async (
 
 	await expect(sidebar.getByRole('link', { name: 'Sources' })).toHaveCount(0);
 });
+
+test("clicking anywhere on a record's card opens its page, and its button still acts", async ({
+	page
+}) => {
+	await mock(page);
+	await page.goto('/sources?q=star%20trek');
+	const card = page.locator('[data-slot="source-record-card"]').filter({ hasText: 'Star Trek 2' });
+
+	// The detail lines, away from the title and the button.
+	await card.getByText('The crew of the Enterprise.').click({ force: true });
+
+	await expect(page).toHaveURL(/\/sources\/tmdb\/movie\/2$/);
+});

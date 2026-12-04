@@ -312,12 +312,13 @@
 										editionHref={editionHref(record)}
 										withPictures
 									>
-										{#snippet action({ describedby })}
+										{#snippet action({ describedby, stretch })}
 											<RecordAction
 												action={recordAction(group, record)}
 												title={record.title}
 												{types}
 												{describedby}
+												{stretch}
 												busy={adding}
 												onopen={open}
 												onadd={(type) => void add(record, type)}

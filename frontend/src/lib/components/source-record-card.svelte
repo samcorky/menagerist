@@ -8,9 +8,10 @@
 	// then the lines the source gave to tell it apart from the others (a book's author and year,
 	// publisher, ISBN), short ones run together on one line, and a picture when it has one. The source's name is a link to the record at
 	// the source, when the source gave its address.
-	// The card draws no action of its own: the one passed in sits at the end of the row, and a
-	// button in it can stretch over the whole card (`after:absolute after:inset-0`) so the card
-	// is the click target while the link to the source stays a link of its own.
+	// A record with a page of its own is opened from anywhere on the card: its title link stretches
+	// over it, and the action passed in, at the end of the row, sits above as a button of its own.
+	// Without one the action can stretch over the card instead (`after:absolute after:inset-0`).
+	// Either way the link to the source stays a link of its own.
 	let {
 		candidate,
 		source,
@@ -30,9 +31,10 @@
 		editionHref?: string;
 		/**
 		 * The control at the end of the row. It gets the id of the detail lines, to describe it by,
-		 * so a screen reader hears the title and the lines with the button.
+		 * so a screen reader hears the title and the lines with the button, and whether its button
+		 * may stretch over the card, which it may not where the title does.
 		 */
-		action?: Snippet<[{ describedby: string }]>;
+		action?: Snippet<[{ describedby: string; stretch: boolean }]>;
 	} = $props();
 
 	const id = $props.id();
@@ -61,11 +63,11 @@
 	<span class="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
 		<span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
 			{#if href}
-				<!-- Above the stretched action, like the source's link, so it stays a link of its own -->
+				<!-- Stretched over the card, so a click anywhere on it opens the record -->
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
 				<a
 					{href}
-					class="relative z-10 text-sm font-medium break-words underline-offset-4 hover:underline"
+					class="text-sm font-medium break-words underline-offset-4 after:absolute after:inset-0 hover:underline"
 				>
 					{candidate.title}
 				</a>
@@ -113,5 +115,11 @@
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/if}
 	</span>
-	{@render action?.({ describedby: `${id}-lines` })}
+	{#if href}
+		<span class="relative z-10 flex">
+			{@render action?.({ describedby: `${id}-lines`, stretch: false })}
+		</span>
+	{:else}
+		{@render action?.({ describedby: `${id}-lines`, stretch: true })}
+	{/if}
 </div>
