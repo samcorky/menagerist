@@ -1,7 +1,7 @@
 """What a bundle is made of: the vocabulary targets create, inspect and remove."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Final
@@ -128,7 +128,8 @@ class BundleRelationshipType:
     `holder` is which end holds the other (`source`, `target` or `none`), as on
     the graph's relationship types; the graph checks it again on creation.
     `source_types` and `target_types` list the item type slugs allowed at each
-    end; empty means no limit.
+    end; empty means no limit. `parent` is the ref of the relationship type this is
+    a subtype of, in the same bundle.
     """
 
     ref: str
@@ -141,6 +142,7 @@ class BundleRelationshipType:
     holder: str = "none"
     source_types: tuple[str, ...] = ()
     target_types: tuple[str, ...] = ()
+    parent: str | None = None
 
     def __post_init__(self) -> None:
         """Reject a holder outside the closed set."""
@@ -255,10 +257,40 @@ class BundleSource:
     require_keys: bool = False
 
 
-def _field_keys(item_type: BundleItemType) -> set[str]:
+def _field_keys(item_type: BundleItemType | BundleRelationshipType) -> set[str]:
     """The keys of the fields an item type's schema defines."""
     properties = (item_type.attributes_schema or {}).get("properties")
     return set(properties) if isinstance(properties, dict) else set()
+
+
+def _check_family(
+    noun: str, types: Sequence[BundleItemType | BundleRelationshipType]
+) -> None:
+    """`_check_parents` for one kind of type."""
+    by_ref = {t.ref: t for t in types}
+    for subtype in types:
+        if subtype.parent is None:
+            continue
+        parent = by_ref.get(subtype.parent)
+        where = f"{noun} '{subtype.ref}'"
+        if subtype.parent == subtype.ref:
+            raise InvalidBundleError(f"{where} cannot be its own parent")
+        if parent is None:
+            raise InvalidBundleError(
+                f"{where} names the parent '{subtype.parent}', "
+                + "which is not in the file"
+            )
+        if parent.parent is not None:
+            raise InvalidBundleError(
+                f"{where} has the parent '{parent.ref}', which is itself a "
+                + "subtype; only one level of parent types is supported"
+            )
+        shared = _field_keys(subtype) & _field_keys(parent)
+        if shared:
+            raise InvalidBundleError(
+                f"{where} has fields its parent '{parent.ref}' already has: "
+                + ", ".join(sorted(shared))
+            )
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)
@@ -307,30 +339,8 @@ class Bundle:
 
     def _check_parents(self) -> None:
         """Each parent is another type here, one level deep, sharing no field key."""
-        by_ref = {t.ref: t for t in self.item_types}
-        for subtype in self.item_types:
-            if subtype.parent is None:
-                continue
-            parent = by_ref.get(subtype.parent)
-            where = f"item type '{subtype.ref}'"
-            if subtype.parent == subtype.ref:
-                raise InvalidBundleError(f"{where} cannot be its own parent")
-            if parent is None:
-                raise InvalidBundleError(
-                    f"{where} names the parent '{subtype.parent}', "
-                    + "which is not in the file"
-                )
-            if parent.parent is not None:
-                raise InvalidBundleError(
-                    f"{where} has the parent '{parent.ref}', which is itself a "
-                    + "subtype; only one level of parent types is supported"
-                )
-            shared = _field_keys(subtype) & _field_keys(parent)
-            if shared:
-                raise InvalidBundleError(
-                    f"{where} has fields its parent '{parent.ref}' already has: "
-                    + ", ".join(sorted(shared))
-                )
+        _check_family("item type", self.item_types)
+        _check_family("relationship type", self.relationship_types)
 
     def _check_lookups(self) -> None:
         for item in self.items:

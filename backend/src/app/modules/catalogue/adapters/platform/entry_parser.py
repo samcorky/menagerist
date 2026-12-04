@@ -122,6 +122,7 @@ def _relationship_types(
                 holder=str(item.get("holder") or "none"),
                 source_types=_slugs(item, "sourceTypes", where),
                 target_types=_slugs(item, "targetTypes", where),
+                parent=item.get("parent"),
             )
         )
     return tuple(result)

@@ -94,7 +94,11 @@ def _validate_type(table: str, row: Mapping[str, object]) -> None:
             holder=cast("Holder", row.get("holder", "none")),
             source_types=_text_list(row, "source_types"),
             target_types=_text_list(row, "target_types"),
+            # Likewise a connection type's parent.
+            parent=_optional_text(row, "parent"),
         )
+        if entity.parent != _optional_text(row, "parent"):
+            raise ValueError("parent must be normalised")
     if str(entity.slug) != slug:
         raise ValueError("slug must be normalised")
 

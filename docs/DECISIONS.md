@@ -2603,6 +2603,7 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **Each subtype keeps its own wording and direction** ("Parent of" is directed, "Partner of" is not), which item types have no equivalent of.
 - **A subtype uses its parent's fields, then its own,** and an end it does not limit takes its parent's limit. Responses give what it defines and, as `effective_*`, what it uses; connections are checked against the latter.
 - **Naming a parent in a connection condition or a related grouping covers its subtypes,** each read with its own direction. Several hops follow whichever of the family has a direction. A holding relationship's contents and path follow only the type named.
+- **The parent travels with the type,** in bundles, example packs, catalogue entries and backups, as an item type's does. Exporting a subtype brings its parent, and an import creates parents first.
 - **A subtype may not reuse a field key of its parent,** and a parent with subtypes cannot be deleted. Changing a parent touches no connection.
 
 ## The enrichment queue has its own Status line (2026-12-04)

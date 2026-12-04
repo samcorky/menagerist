@@ -65,6 +65,7 @@ _RELATIONSHIP_TYPE_KEYS = _TYPE_REQUIRED | {
     "holder",
     "source_types",
     "target_types",
+    "parent",
 }
 
 
@@ -159,6 +160,9 @@ def _relationship_type(raw: object, n: int) -> BundleRelationshipType:
         holder=_optional_text(entry, "holder", where) or "none",
         source_types=_text_list(entry, "source_types", where),
         target_types=_text_list(entry, "target_types", where),
+        parent=(
+            None if entry.get("parent") is None else _ref_text(entry, "parent", where)
+        ),
     )
 
 
@@ -386,6 +390,7 @@ class MenageristBundleCodec:
                     "source_types": list(r.source_types),
                     "target_types": list(r.target_types),
                     "attributes_schema": r.attributes_schema,
+                    "parent": r.parent,
                 }
                 for r in bundle.relationship_types
             ],

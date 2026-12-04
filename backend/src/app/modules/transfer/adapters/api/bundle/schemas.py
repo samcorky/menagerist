@@ -39,6 +39,7 @@ BUNDLE_EXAMPLE: dict[str, Any] = {
             "source_types": [],
             "target_types": [],
             "attributes_schema": None,
+            "parent": None,
         }
     ],
     "item_types": [
@@ -184,6 +185,10 @@ class BundleRelationshipTypeEntry(BaseModel):
     )
     attributes_schema: dict[str, Any] | None = Field(
         default=None, description="Its fields, as an item type's are."
+    )
+    parent: str | None = Field(
+        default=None,
+        description="The `ref` of its parent connection type, in this file.",
     )
 
 

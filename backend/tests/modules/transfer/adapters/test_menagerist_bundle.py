@@ -201,7 +201,8 @@ def test_a_version_two_file_carries_types() -> None:
         **data,
         "version": 3,
         "relationship_types": [
-            r | {"holder": "none", "source_types": [], "target_types": []}
+            r
+            | {"holder": "none", "source_types": [], "target_types": [], "parent": None}
             for r in data["relationship_types"]
         ],
         "item_types": [t | {"parent": None} for t in data["item_types"]],

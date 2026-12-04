@@ -145,9 +145,16 @@ class GraphTarget(Protocol):
         ...
 
     async def create_relationship_type(
-        self, spec: BundleRelationshipType, presets: Mapping[str, uuid.UUID]
+        self,
+        spec: BundleRelationshipType,
+        presets: Mapping[str, uuid.UUID],
+        *,
+        parent_slug: str | None = None,
     ) -> Created:
-        """Create the relationship type, resolving `$preset` markers with `presets`."""
+        """Create the relationship type, resolving `$preset` markers with `presets`.
+
+        `parent_slug` is as `create_item_type`'s.
+        """
         ...
 
     async def create_item_type(
@@ -184,6 +191,8 @@ class GraphTarget(Protocol):
         self, type_ids: Sequence[uuid.UUID]
     ) -> list[BundleRelationshipType]:
         """Return the person's relationship types with `type_ids`, as item types are.
+
+        A subtype's parent comes too, after those asked for, as with item types.
 
         Raises:
             NotFoundError: an id is not one of the person's live relationship types.
