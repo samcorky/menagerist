@@ -63,13 +63,13 @@ class Preset(Identifiable, Owned, SoftDeletable):
         definition: dict[str, Any] | None = None,
     ) -> None:
         """Apply partial changes, bumping `version` when the definition changes."""
-        if label is not None:
-            if label.strip() == "":
-                raise ValidationError("label must be provided")
-            self.label = label
-        if description is not None:
-            self.description = description
-        if definition is not None:
-            self.definition = definition
-            self.version += 1
-        self.touch()
+        with self.changing():
+            if label is not None:
+                if label.strip() == "":
+                    raise ValidationError("label must be provided")
+                self.label = label
+            if description is not None:
+                self.description = description
+            if definition is not None and definition != self.definition:
+                self.definition = definition
+                self.version += 1

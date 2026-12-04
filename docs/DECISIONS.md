@@ -2561,3 +2561,11 @@ A change overwrote the row and the old value was gone, and nothing told a person
 - **Changes are per field, old and new** (`shared_kernel/changes.py`: `snapshot`, `changes_between`, `tracking`). A missing `old` is an addition and a missing `new` a removal, apart from a null; lists and objects are kept whole. JSON Patch was rejected for keeping no old values, and merge patch for not telling removal from null. Keeping both is what lets a later undo restore a value only where it has not changed since.
 - **`at` is the subject's own `updated_at`,** copied rather than read from the clock again.
 - **Full backups keep it;** deleting an item for good will remove its entries.
+
+## A save that changes nothing keeps the time (2026-12-04)
+
+Every edit method called `touch()`, so writing back what was there moved `updated_at`: Home said the item was just updated, other open copies went stale, and no history entry could match the time (#1069).
+
+- **One rule on the mixin:** `with entity.changing():` compares every field but the times before and after, and stamps only a difference. Edits use it.
+- **Events still stamp:** a sign-in, a fetch, a re-hash and a run or import changing state happened, whatever the fields say.
+- **Changes held elsewhere call `touch()` themselves,** and only when real: a collection is stamped when its membership actually changes. A preset's version moves only for a different definition.

@@ -103,8 +103,8 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
 
     def know(self, identifiers: Iterable[str]) -> None:
         """Keep the record's shared identifiers, each once, in order."""
-        self.identifiers = tuple(sorted(set(identifiers)))
-        self.touch()
+        with self.changing():
+            self.identifiers = tuple(sorted(set(identifiers)))
 
     def restore(self, state: LinkState) -> None:
         """Put the link back as it stood before an apply."""

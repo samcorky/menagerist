@@ -108,3 +108,22 @@ async def test_a_target_that_is_not_a_live_item_is_refused(
         )
 
     assert await _members(world, shelf) == {source}
+
+
+async def test_a_collection_the_target_is_already_in_is_left_alone(
+    world: World, make_collection: MakeCollection
+) -> None:
+    """Nothing joined, so its time stays (#1069)."""
+    source, target = uuid.uuid7(), uuid.uuid7()
+    world.items.live = {source, target}
+    shelf = make_collection("Shelf")
+    await _put(world, shelf, source)
+    await _put(world, shelf, target)
+    before = shelf.updated_at
+
+    joined = await _handler(world).handle(
+        CopyItemMembershipsCommand(source_id=source, target_id=target), SYSTEM_ACTOR
+    )
+
+    assert joined == 0
+    assert shelf.updated_at == before

@@ -71,6 +71,10 @@ class CopyItemMemberships(
                 if collection is None or collection.kind is not CollectionKind.MANUAL:
                     continue
                 self._guard.assert_can_modify(actor, collection.owner_id)
+                if command.target_id in await repos.memberships.item_ids(
+                    collection.id, scope=scope
+                ):
+                    continue
                 await repos.memberships.add(
                     Membership(
                         collection_id=collection.id,

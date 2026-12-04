@@ -109,3 +109,39 @@ async def test_remove_refuses_an_oversized_batch(
             ),
             SYSTEM_ACTOR,
         )
+
+
+async def test_removing_nothing_that_is_there_keeps_the_collections_time(
+    world: World, make_collection: MakeCollection
+) -> None:
+    """No membership changed, so the collection was not updated (#1069)."""
+    shelf = make_collection()
+    await world.collections.add(shelf)
+    await _shelve(world, shelf.id, 1)
+    before = shelf.updated_at
+
+    await _remove(world).handle(
+        RemoveItemsFromCollectionCommand(
+            collection_id=shelf.id, item_ids=[uuid.uuid7()]
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert shelf.updated_at == before
+
+
+async def test_removing_a_member_moves_the_collections_time(
+    world: World, make_collection: MakeCollection
+) -> None:
+    """A membership really changed."""
+    shelf = make_collection()
+    await world.collections.add(shelf)
+    (item,) = await _shelve(world, shelf.id, 1)
+    before = shelf.updated_at
+
+    await _remove(world).handle(
+        RemoveItemsFromCollectionCommand(collection_id=shelf.id, item_ids=[item]),
+        SYSTEM_ACTOR,
+    )
+
+    assert shelf.updated_at > before

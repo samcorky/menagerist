@@ -93,13 +93,13 @@ class Collection(Identifiable, SoftDeletable):
         Raises:
             InvalidCollectionError: If the trimmed name is not 1 to 120 characters.
         """
-        self.name = _clean_name(name)
-        self.touch()
+        with self.changing():
+            self.name = _clean_name(name)
 
     def rename_slug(self, slug: Slug) -> None:
         """Change the slug, and with it the collection's link."""
-        self.slug = slug
-        self.touch()
+        with self.changing():
+            self.slug = slug
 
     def ensure_dynamic(self) -> None:
         """Guard a change to the definition.
@@ -116,9 +116,9 @@ class Collection(Identifiable, SoftDeletable):
         Raises:
             CollectionKindError: If the collection is manual.
         """
-        self.ensure_dynamic()
-        self.definition = definition
-        self.touch()
+        with self.changing():
+            self.ensure_dynamic()
+            self.definition = definition
 
     def replace_summary(self, summary: list[dict[str, Any]] | None) -> None:
         """Set the totals shown on the collection; None goes back to automatic.
@@ -126,10 +126,10 @@ class Collection(Identifiable, SoftDeletable):
         Raises:
             InvalidCollectionError: If it is not a short list of small objects.
         """
-        if summary is not None:
-            _check_summary(summary)
-        self.summary = summary
-        self.touch()
+        with self.changing():
+            if summary is not None:
+                _check_summary(summary)
+            self.summary = summary
 
     def ensure_manual_membership(self) -> None:
         """Guard a change to the collection's items.

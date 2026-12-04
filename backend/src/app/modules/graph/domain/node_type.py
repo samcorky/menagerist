@@ -139,21 +139,23 @@ class NodeType(Identifiable, Owned, SoftDeletable):
         valid value; a blank one is an error, and `clear_icon` / `clear_colour`
         remove them. A `parent` replaces the parent (`clear_parent` removes it).
         """
-        new_parent = (
-            None if parent is None else _clean_parent(parent, own_slug=str(self.slug))
-        )
-        if label is not None:
-            if not label.strip():
-                raise ValidationError("label must be provided")
-            self.label = label
-        if description is not None:
-            self.description = description
-        if attributes_schema is not None:
-            self.attributes_schema = attributes_schema
-        self._set_appearance(icon=icon, colour=colour)
-        if new_parent is not None:
-            self.parent = new_parent
-        self.touch()
+        with self.changing():
+            new_parent = (
+                None
+                if parent is None
+                else _clean_parent(parent, own_slug=str(self.slug))
+            )
+            if label is not None:
+                if not label.strip():
+                    raise ValidationError("label must be provided")
+                self.label = label
+            if description is not None:
+                self.description = description
+            if attributes_schema is not None:
+                self.attributes_schema = attributes_schema
+            self._set_appearance(icon=icon, colour=colour)
+            if new_parent is not None:
+                self.parent = new_parent
 
     def _set_appearance(self, *, icon: str | None, colour: str | None) -> None:
         """Replace the icon and colour that are given; a blank one is an error.
@@ -173,15 +175,15 @@ class NodeType(Identifiable, Owned, SoftDeletable):
 
     def clear_icon(self) -> None:
         """Remove the icon."""
-        self.icon = None
-        self.touch()
+        with self.changing():
+            self.icon = None
 
     def clear_colour(self) -> None:
         """Remove the colour."""
-        self.colour = None
-        self.touch()
+        with self.changing():
+            self.colour = None
 
     def clear_parent(self) -> None:
         """Make the type top-level again."""
-        self.parent = None
-        self.touch()
+        with self.changing():
+            self.parent = None

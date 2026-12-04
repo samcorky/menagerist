@@ -30,13 +30,13 @@ class MediaAttachment(Identifiable, Timestamped):
 
     def mark_as_cover(self) -> None:
         """Flag this attachment as the target's cover."""
-        self.attribute_key = AttachmentKey.COVER
-        self.touch()
+        with self.changing():
+            self.attribute_key = AttachmentKey.COVER
 
     def clear_attribute_key(self) -> None:
         """Clear this attachment's slot label without detaching it."""
-        self.attribute_key = None
-        self.touch()
+        with self.changing():
+            self.attribute_key = None
 
     @classmethod
     def for_target(
