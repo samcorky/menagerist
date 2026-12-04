@@ -59,6 +59,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "enrichment.ReviewItem": "enrichment:source:read",
     "enrichment.ListSourceRecords": "enrichment:source:read",
     "enrichment.LookUpSourceRecord": "enrichment:source:read",
+    "enrichment.FindElsewhere": "enrichment:source:read",
     "enrichment.LookUpRecords": "enrichment:source:read",
     "enrichment.SearchCandidates": "enrichment:source:read",
     "enrichment.SetTypeSources": "enrichment:source:write",

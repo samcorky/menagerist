@@ -13,6 +13,7 @@ from app.entrypoints.api.shared.http.rate_limit import (
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.enrichment.adapters.api.dependencies import (
     get_apply_review_use_case,
+    get_find_elsewhere_use_case,
     get_get_candidate_image_use_case,
     get_get_type_sources_use_case,
     get_link_item_use_case,
@@ -59,6 +60,10 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     link_response,
 )
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.find_elsewhere import (
+    FindElsewhere,
+    FindElsewhereQuery,
+)
 from app.modules.enrichment.application.get_candidate_image import (
     GetCandidateImage,
     GetCandidateImageQuery,
@@ -416,6 +421,39 @@ async def look_up_source_record(
         actor,
     )
     return SourceRecordResponse.from_view(view)
+
+
+@router.post(
+    "/sources/{provider}/kinds/{kind}/records/{external_id}/elsewhere",
+    response_model=list[LookupGroupResponse],
+    operation_id="find_source_record_elsewhere",
+    responses={
+        200: {"content": {"application/json": {"example": [LOOKUP_GROUP_EXAMPLE]}}},
+        **error_response(
+            NotFoundError, detail="No turned-on source offers 'movie' at 'tmdb'."
+        ),
+    },
+)
+async def find_source_record_elsewhere(
+    provider: Annotated[str, Path(description="Key of the source.")],
+    kind: Annotated[str, Path(description="Key of the kind of record.")],
+    external_id: Annotated[
+        str, Path(max_length=64, description="The source's own id for the record.")
+    ],
+    use_case: Annotated[FindElsewhere, Depends(get_find_elsewhere_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[LookupGroupResponse]:
+    """The same record at each other turned-on source, met through shared ids.
+
+    One group for each other source that knows one of the record's shared ids (IMDb,
+    Wikidata, ISBN, or a source's own number as another states it), with the items
+    already matched to it. A source that cannot be reached gives a group with a
+    `failure`. Nothing is guessed from names, created or linked. It is a `POST`
+    because it asks outside services, which a `GET` must not do.
+    """
+    query = FindElsewhereQuery(provider=provider, kind=kind, external_id=external_id)
+    groups = await use_case.handle(query, actor)
+    return [LookupGroupResponse.from_domain(group) for group in groups]
 
 
 @router.put(

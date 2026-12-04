@@ -46,7 +46,7 @@ from app.shared_kernel.outbound_reply import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from app.modules.enrichment.adapters.providers.wikidata_claims import Entity
     from app.shared_kernel.outbound_http import OutboundHttp
@@ -56,6 +56,8 @@ _HOST: Final = "www.wikidata.org"
 MAX_BODY_BYTES: Final = 4_194_304
 MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 40
+# A shared id names one record; a few allow for a source that files it twice.
+_MAX_FOUND: Final = 3
 # Wikimedia asks clients to be refused while its database copies lag by more seconds.
 _MAXLAG: Final = 5
 _BUSY: Final = frozenset({"maxlag", "ratelimited"})
@@ -217,19 +219,36 @@ class WikidataProvider:
                 if statement
                 else " ".join(_OPERATORS.sub(" ", query).split())
             )
-            classes = "|".join(f"P31={item}" for item in wanted.classes)
             found = await self._find(
-                f"{words} haswbstatement:{classes}",
+                _search_words(wanted, words),
                 min(max(limit, 1), _MAX_LIMIT),
                 max(offset, 0),
             )
-        entities = await self._entities(found, "labels|descriptions|claims")
-        records = (entities.get(item) for item in found)
-        return [
-            _candidate(kind, record)
-            for record in records
-            if record is not None and _is_a(record, wanted)
+        return await self._candidates(kind, wanted, found)
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        """Return the records of `kind` holding any of the ids.
+
+        A Wikidata id is read directly; other databases' ids are searched for as
+        statements, all at once.
+
+        Raises:
+            ProviderUnavailableError: If a request fails.
+        """
+        wanted = _require_kind(kind)
+        known = [identifier.partition(":")[::2] for identifier in identifiers]
+        if own := [value for scheme, value in known if scheme == "wikidata"]:
+            return await self._candidates(kind, wanted, own[:1])
+        statements = [
+            statement
+            for scheme, value in known
+            if (statement := _shared_statement(kind, wanted, scheme, value))
         ]
+        if not statements:
+            return []
+        words = f"haswbstatement:{'|'.join(statements)}"
+        found = await self._find(_search_words(wanted, words), _MAX_FOUND, 0)
+        return await self._candidates(kind, wanted, found)
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the record `external_id`, with what it refers to named.
@@ -286,6 +305,18 @@ class WikidataProvider:
         """
         msg = f"Wikidata offers no picture '{ref}'."
         raise NotFoundError(msg)
+
+    async def _candidates(
+        self, kind: str, wanted: _Kind, ids: list[str]
+    ) -> list[Candidate]:
+        """Those of the records `ids` name that are of the kind, as results."""
+        entities = await self._entities(ids, "labels|descriptions|claims")
+        records = (entities.get(item) for item in ids)
+        return [
+            _candidate(kind, record)
+            for record in records
+            if record is not None and _is_a(record, wanted)
+        ]
 
     async def _record(self, kind: str, external_id: str) -> Entity:
         wanted = _require_kind(kind)
@@ -383,6 +414,22 @@ def _statement(kind: _Kind, query: str) -> str | None:
     if kind.tmdb and tmdb and tmdb.exact:
         return f"{kind.tmdb}={tmdb.id}"
     return None
+
+
+def _search_words(kind: _Kind, words: str) -> str:
+    """`words` searched among the records of the kind only."""
+    classes = "|".join(f"P31={item}" for item in kind.classes)
+    return f"{words} haswbstatement:{classes}"
+
+
+def _shared_statement(kind: str, wanted: _Kind, scheme: str, value: str) -> str | None:
+    """The statement a shared id is held as, or None when it cannot name the kind."""
+    if scheme == "imdb" and wanted.imdb and wanted.imdb.fullmatch(value):
+        return f"P345={value}"
+    if wanted.tmdb and scheme == f"tmdb{kind}":
+        return f"{wanted.tmdb}={value}"
+    open_library = {"book": "olwork", "person": "olauthor"}.get(kind)
+    return f"P648={value}" if scheme == open_library else None
 
 
 def _is_a(record: Entity, kind: _Kind) -> bool:

@@ -25072,6 +25072,254 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
+    "/api/v1/enrichment/sources/{provider}/kinds/{kind}/records/{external_id}/elsewhere": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Find Source Record Elsewhere",
+        "description": "The same record at each other turned-on source, met through shared ids.\n\nOne group for each other source that knows one of the record's shared ids (IMDb,\nWikidata, ISBN, or a source's own number as another states it), with the items\nalready matched to it. A source that cannot be reached gives a group with a\n`failure`. Nothing is guessed from names, created or linked. It is a `POST`\nbecause it asks outside services, which a `GET` must not do.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "find_source_record_elsewhere",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Key of the source.",
+              "title": "Provider"
+            },
+            "description": "Key of the source."
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Key of the kind of record.",
+              "title": "Kind"
+            },
+            "description": "Key of the kind of record."
+          },
+          {
+            "name": "external_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The source's own id for the record.",
+              "title": "External Id"
+            },
+            "description": "The source's own id for the record."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupGroupResponse"
+                  },
+                  "title": "Response Find Source Record Elsewhere",
+                  "description": "Each entry is a `LookupGroupResponse`."
+                },
+                "example": [
+                  {
+                    "provider": "tmdb",
+                    "provider_label": "TMDB",
+                    "kind": "movie",
+                    "kind_label": "Films",
+                    "type_ids": [
+                      "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                    ],
+                    "records": [
+                      {
+                        "external_id": "105",
+                        "title": "Back to the Future",
+                        "details": [
+                          "1985",
+                          "Marty McFly is sent back in time."
+                        ],
+                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "url": "https://www.themoviedb.org/movie/105",
+                        "item_ids": [],
+                        "edition_item_ids": []
+                      }
+                    ],
+                    "has_more": false
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The resource does not exist, or is not yours.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NotFoundError",
+                  "status": 404,
+                  "detail": "No turned-on source offers 'movie' at 'tmdb'.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/kinds/kind/records/external_id/elsewhere"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
     "/api/v1/enrichment/items/{node_id}/links/{provider}": {
       "put": {
         "tags": [

@@ -12,7 +12,7 @@ from app.modules.enrichment.domain.provider import (
 from app.shared_kernel.errors import NotFoundError
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
 
 class InMemoryEnrichmentProvider:
@@ -111,6 +111,20 @@ class InMemoryEnrichmentProvider:
             summary=self.summaries.get(external_id),
             related=self.related.get(external_id, ()),
         )
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        """Return the records of `kind` holding any of `identifiers`."""
+        self.calls += 1
+        wanted = set(identifiers)
+        return [
+            Candidate(
+                external_id=external_id,
+                title=title,
+                identifiers=self.identifiers.get(external_id, ()),
+            )
+            for external_id, (title, _fields) in self._kind(kind).items()
+            if wanted.intersection(self.identifiers.get(external_id, ()))
+        ]
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the picture held under `ref`, or raise `NotFoundError`."""

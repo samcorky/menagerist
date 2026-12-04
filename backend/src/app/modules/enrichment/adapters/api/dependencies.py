@@ -32,6 +32,7 @@ from app.modules.enrichment.adapters.providers.open_library_provider import (
 from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
 from app.modules.enrichment.adapters.providers.wikidata_provider import WikidataProvider
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.find_elsewhere import FindElsewhere
 from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
 from app.modules.enrichment.application.get_type_sources import GetTypeSources
 from app.modules.enrichment.application.link_item import LinkItem
@@ -201,6 +202,15 @@ def get_look_up_source_record_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> LookUpSourceRecord:
     return LookUpSourceRecord(repos, guard, registry, settings)
+
+
+def get_find_elsewhere_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+) -> FindElsewhere:
+    return FindElsewhere(repos, guard, registry, settings)
 
 
 def get_link_item_use_case(

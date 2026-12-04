@@ -639,3 +639,23 @@ async def test_a_refusal_that_names_no_time_holds_nothing_back() -> None:
             await cached.search("book", "dune")
 
     assert len(asked) == 2
+
+
+async def test_a_lookup_by_shared_id_is_cached_and_waits_its_turn() -> None:
+    """The same ids in any order are one lookup, and a pause holds it back."""
+    cached, inner = build()
+    inner.identifiers["B1"] = ("isbn:9780441172719",)
+    ids = ("isbn:9780441172719", "olwork:OL1W")
+
+    first = await cached.find("book", ids)
+    second = await cached.find("book", tuple(reversed(ids)))
+
+    assert [c.external_id for c in first] == ["B1"]
+    assert first == second
+    assert inner.calls == 1
+    refuse(inner, 60)
+    inner.find = inner.search  # type: ignore[assignment]
+    with pytest.raises(ProviderUnavailableError):
+        await cached.search("book", "other")
+    with pytest.raises(ProviderBusyError):
+        await cached.find("book", ("isbn:9780000000002",))

@@ -50,7 +50,7 @@ from app.shared_kernel.outbound_reply import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from app.shared_kernel.outbound_http import OutboundHttp, OutboundResponse
 
@@ -153,10 +153,15 @@ class OpenLibraryProvider:
         if kind == "author":
             return await self._find_authors(query, limit, offset)
         isbn = normalise_isbn(query)
+        words = f"isbn:{isbn}" if isbn else query[:MAX_TEXT]
+        return await self._find_books(words, limit, offset)
+
+    async def _find_books(self, words: str, limit: int, offset: int) -> list[Candidate]:
+        """The best edition of each work the search `words` match."""
         response = await self._request(
             "/search.json",
             {
-                "q": f"isbn:{isbn}" if isbn else query[:MAX_TEXT],
+                "q": words,
                 "limit": min(max(limit, 1), _MAX_LIMIT),
                 "offset": offset,
                 "fields": _SEARCH_FIELDS,
@@ -165,6 +170,27 @@ class OpenLibraryProvider:
         docs = _body(response).get("docs")
         found = (_candidate(doc) for doc in (docs if isinstance(docs, list) else []))
         return [candidate for candidate in found if candidate is not None]
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        """Return an author by their own id, or a book by its ISBN or else its work.
+
+        Open Library cannot search authors by another database's id.
+
+        Raises:
+            ProviderUnavailableError: If a request fails.
+        """
+        _require_kind(kind)
+        known = dict(identifier.partition(":")[::2] for identifier in identifiers)
+        if kind == "author":
+            author = known.get("olauthor", "")
+            if not _AUTHOR_ID.fullmatch(author):
+                return []
+            return await self._find_authors(author, 1, 0)
+        if isbn := normalise_isbn(known.get("isbn", "")):
+            return await self._find_books(f"isbn:{isbn}", 1, 0)
+        if work := known.get("olwork"):
+            return await self._find_books(f"key:/works/{work}", 1, 0)
+        return []
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the edition `external_id`, with its authors and subjects.
@@ -265,6 +291,7 @@ class OpenLibraryProvider:
                     [
                         ("imdb", fields.get("imdb_id")),
                         ("wikidata", fields.get("wikidata_id")),
+                        ("olauthor", olid),
                     ]
                 ),
             ),
@@ -346,6 +373,7 @@ class OpenLibraryProvider:
                 [
                     ("imdb", fields.get("imdb_id")),
                     ("wikidata", fields.get("wikidata_id")),
+                    ("olauthor", olid),
                 ]
             ),
         )
@@ -549,6 +577,7 @@ def _author_candidate(doc: object) -> Candidate | None:
         details=tuple(line for line in (lifespan, known) if line),
         image=found.group(0),
         url=f"{BASE_URL}/authors/{found.group(0)}",
+        identifiers=identifiers([("olauthor", found.group(0))]),
     )
 
 

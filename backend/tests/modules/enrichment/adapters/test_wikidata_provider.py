@@ -180,7 +180,12 @@ async def test_a_person_is_fetched_with_dates_places_and_shared_ids() -> None:
     assert record.fields["imdb_id"] == "nm0000174"
     assert record.fields["tmdb_id"] == "5576"
     assert record.fields["open_library_ids"] == ["OL3643492A", "OL12265161A"]
-    assert set(record.identifiers) == {"imdb:nm0000174", f"wikidata:{KILMER}"}
+    assert set(record.identifiers) == {
+        "imdb:nm0000174",
+        "olauthor:OL3643492A",
+        "tmdbperson:5576",
+        f"wikidata:{KILMER}",
+    }
 
 
 def _dated(
@@ -394,7 +399,11 @@ async def test_a_film_result_says_what_it_is() -> None:
 
     assert found[0].title == "Top Gun"
     assert found[0].details == ("1986 film directed by Tony Scott", "released 1986")
-    assert found[0].identifiers == ("imdb:tt0092099", f"wikidata:{TOP_GUN}")
+    assert found[0].identifiers == (
+        "imdb:tt0092099",
+        "tmdbmovie:744",
+        f"wikidata:{TOP_GUN}",
+    )
 
 
 async def test_a_film_is_fetched_with_its_credits_named() -> None:
@@ -419,7 +428,11 @@ async def test_a_film_is_fetched_with_its_credits_named() -> None:
         "url": f"https://www.wikidata.org/wiki/{TOP_GUN}",
     }
     assert record.kind == "movie"
-    assert record.identifiers == ("imdb:tt0092099", f"wikidata:{TOP_GUN}")
+    assert record.identifiers == (
+        "imdb:tt0092099",
+        "tmdbmovie:744",
+        f"wikidata:{TOP_GUN}",
+    )
 
 
 async def test_a_series_is_fetched_with_its_run_and_makers() -> None:
@@ -438,7 +451,11 @@ async def test_a_series_is_fetched_with_its_run_and_makers() -> None:
     assert fields["networks"] == ["AMC"]
     assert fields["origin_country"] == ["United States"]
     assert fields["tmdb_id"] == "1396"
-    assert record.identifiers == ("imdb:tt0903747", f"wikidata:{BREAKING_BAD}")
+    assert record.identifiers == (
+        "imdb:tt0903747",
+        "tmdbtv:1396",
+        f"wikidata:{BREAKING_BAD}",
+    )
 
 
 async def test_a_book_is_fetched_as_the_work() -> None:
@@ -576,3 +593,62 @@ async def test_text_that_names_no_id_of_the_kind_is_searched_as_words(
 
     assert "P4947" not in str(http.requests[0].params["srsearch"])
     assert "P648" not in str(http.requests[0].params["srsearch"])
+
+
+@pytest.mark.parametrize(
+    ("kind", "ids", "statements"),
+    [
+        ("person", ("imdb:nm0000174", "tmdbperson:5576"), "P345=nm0000174|P4985=5576"),
+        ("movie", ("imdb:tt0092099", "tmdbmovie:744"), "P345=tt0092099|P4947=744"),
+        ("tv", ("tmdbtv:1396",), "P4983=1396"),
+        ("book", ("olwork:OL27482W",), "P648=OL27482W"),
+        ("person", ("olauthor:OL26320A",), "P648=OL26320A"),
+    ],
+)
+async def test_shared_ids_are_looked_up_in_one_search(
+    kind: str, ids: tuple[str, ...], statements: str
+) -> None:
+    """Any of the ids will do."""
+    http = works()
+
+    await WikidataProvider(http).find(kind, ids)
+
+    asked = str(http.requests[0].params["srsearch"])
+    assert asked.startswith(f"haswbstatement:{statements} haswbstatement:P31=")
+
+
+async def test_a_wikidata_id_is_read_without_a_search() -> None:
+    """It names the record outright."""
+    http = works()
+
+    found = await WikidataProvider(http).find(
+        "movie", ("imdb:tt0092099", f"wikidata:{TOP_GUN}")
+    )
+
+    assert [c.external_id for c in found] == [TOP_GUN]
+    assert [r.params["action"] for r in http.requests] == ["wbgetentities"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "ids"),
+    [
+        ("book", ("imdb:tt0092099", "isbn:9780441172719")),
+        ("movie", ("imdb:nm0000174", "tmdbtv:1396", "olauthor:OL1A")),
+        ("person", ()),
+    ],
+)
+async def test_ids_that_cannot_name_a_record_of_the_kind_ask_nothing(
+    kind: str, ids: tuple[str, ...]
+) -> None:
+    """No request goes out for them."""
+    http = works()
+
+    assert await WikidataProvider(http).find(kind, ids) == []
+    assert http.requests == []
+
+
+async def test_a_records_ids_include_the_numbers_other_sources_use() -> None:
+    """This is what lets Wikidata bridge them."""
+    record = await WikidataProvider(works()).fetch("movie", TOP_GUN)
+
+    assert "tmdbmovie:744" in record.identifiers

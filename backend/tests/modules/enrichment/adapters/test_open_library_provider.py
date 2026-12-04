@@ -874,7 +874,11 @@ async def test_a_fetched_author_carries_the_ids_other_sources_share() -> None:
 
     record = await provider(http).fetch("author", DAHL)
 
-    assert record.identifiers == ("imdb:nm0001094", "wikidata:Q25161")
+    assert record.identifiers == (
+        "imdb:nm0001094",
+        "olauthor:OL34184A",
+        "wikidata:Q25161",
+    )
 
 
 async def test_a_book_found_by_search_carries_its_isbn_as_an_identifier() -> None:
@@ -1024,3 +1028,58 @@ async def test_a_refusal_carries_how_long_to_wait() -> None:
         await provider(http).search("book", "dune")
 
     assert caught.value.retry_after == 30
+
+
+@pytest.mark.parametrize(
+    ("ids", "asked"),
+    [
+        (("isbn:9780441172719", "olwork:OL893415W"), "isbn:9780441172719"),
+        (("imdb:tt0087182", "olwork:OL893415W"), "key:/works/OL893415W"),
+    ],
+)
+async def test_a_book_is_found_by_its_isbn_or_else_its_work(
+    ids: tuple[str, ...], asked: str
+) -> None:
+    """An ISBN names the edition; a work finds one of its editions."""
+    http = InMemoryOutboundHttp()
+    doc = {
+        "key": "/works/OL893415W",
+        "title": "Dune",
+        "editions": {"docs": [{"key": "/books/OL1M", "title": "Dune"}]},
+    }
+    http.reply(SEARCH_URL, served(SEARCH_URL, {"docs": [doc]}))
+
+    [found] = await provider(http).find("book", ids)
+
+    assert found.external_id == "OL1M"
+    assert http.requests[0].params["q"] == asked
+
+
+async def test_an_author_is_found_by_their_own_id_alone() -> None:
+    """Open Library cannot search authors by another database's id."""
+    url = "https://openlibrary.org/authors/OL79034A.json"
+    http = InMemoryOutboundHttp()
+    http.reply(url, served(url, {"key": "/authors/OL79034A", "name": "Frank Herbert"}))
+
+    [found] = await provider(http).find(
+        "author", ("wikidata:Q7934", "olauthor:OL79034A")
+    )
+
+    assert (found.title, found.identifiers) == (
+        "Frank Herbert",
+        ("olauthor:OL79034A",),
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "ids"),
+    [("author", ("imdb:nm0378541",)), ("book", ("imdb:tt0087182", "olauthor:OL1A"))],
+)
+async def test_ids_open_library_cannot_look_up_ask_nothing(
+    kind: str, ids: tuple[str, ...]
+) -> None:
+    """No request goes out for them."""
+    http = InMemoryOutboundHttp()
+
+    assert await provider(http).find(kind, ids) == []
+    assert http.requests == []
