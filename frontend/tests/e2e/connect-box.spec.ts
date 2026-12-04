@@ -72,3 +72,48 @@ test('two items with the same name are picked one after the other and connected 
 	await expect(connection).toHaveValue(signed.label);
 	await expect(search).toBeFocused();
 });
+
+test('an item that does not exist yet is created from the connect box and connected', async ({
+	page,
+	request
+}) => {
+	const stamp = uniqueName('Make').replace(/\W+/g, '');
+	const person = await makeItemType(request, `${stamp} Person`);
+	const signature = await makeItem(request, `${stamp} Val Kilmer`);
+	const res = await request.post('/api/v1/edge-types', {
+		data: {
+			slug: `${stamp.toLowerCase()}-by`,
+			label: `${stamp} Signed by`,
+			target_types: [person.slug]
+		}
+	});
+	expect(res.status(), await res.text()).toBe(201);
+	const by = (await res.json()) as { id: string; slug: string; label: string };
+	edgeTypeIds.push(by.id);
+
+	await page.goto(`/items/${signature.id}`);
+	await page.getByLabel('Connection', { exact: true }).fill(by.label);
+	await page.getByRole('button', { name: by.label }).click();
+	// With nothing typed, this item's own name is offered, as the one type the end allows.
+	await page.getByPlaceholder('Search items…').focus();
+	const create = page.getByRole('button', {
+		name: `Create “${signature.name}” as ${person.label}`
+	});
+	await create.click();
+	await expect(page).toHaveURL(new RegExp(signature.id));
+	await expect(page.getByRole('button', { name: `Remove ${signature.name}` })).toBeVisible();
+
+	await page.getByPlaceholder('Search items…').blur();
+	await page.getByRole('button', { name: 'Connect item', exact: true }).click();
+	const group = page.getByRole('region', { name: new RegExp(`^${by.label}`) });
+	await expect(group.getByTestId('item-type-badge')).toContainText(person.label);
+
+	const edges = (await (await request.get(`/api/v1/edges?node_id=${signature.id}`)).json()) as {
+		type: string;
+		target_id: string;
+	}[];
+	const made = edges.find((e) => e.type === by.slug)!.target_id;
+	const item = await (await request.get(`/api/v1/nodes/${made}`)).json();
+	expect(item).toMatchObject({ name: signature.name, type: person.slug });
+	await request.delete(`/api/v1/nodes/${made}`);
+});
