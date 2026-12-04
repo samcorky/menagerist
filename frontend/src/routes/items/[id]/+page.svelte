@@ -67,6 +67,12 @@
 	import ItemPath from '$lib/components/item-path.svelte';
 	import { reachChoices } from '$lib/item-reach';
 	import { allowsItemType, fitsLimits, parentsByType } from '$lib/connection-limits';
+	import {
+		choiceNamed,
+		connectionChoices,
+		matchingChoices,
+		type ConnectionChoice
+	} from '$lib/capture-connection';
 	import ConnectCreateRows from '$lib/components/connect-create-rows.svelte';
 	import { createOffer, type CreateChoice } from '$lib/connect-create';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
@@ -204,11 +210,33 @@
 	let editTrigger: HTMLElement | null = null;
 
 	let newEdgeType = $state('');
+	// Read from the other end: the picked items are where the connections start.
+	let newEdgeReverse = $state(false);
 	let selectedTargets = $state<NodeResponse[]>([]);
 	let newEdgeRows = $state<AttributeRow[]>([]);
 	let creatingEdge = $state(false);
 	let edgeTargetSearch = $state('');
 	let edgeTargetOpen = $state(false);
+	// What is typed in the relationship box.
+	let edgeTypeSearch = $state('');
+	// Each relationship read either way, as far as this item's type fits that end.
+	let edgeChoices = $derived(connectionChoices(edgeTypes, node?.type ?? null, parentOfType));
+	let listedChoices = $derived(
+		matchingChoices(
+			edgeChoices,
+			edgeTypeSearch,
+			selectedTargets.map((t) => t.type),
+			parentOfType
+		)
+	);
+	let chosenReading = $derived(
+		edgeChoices.find((c) => c.typeSlug === newEdgeType && c.reverse === newEdgeReverse)
+	);
+	// The item types allowed at the end the picked items take.
+	let otherEndTypes = $derived(
+		chosenReading?.pickedTypes ?? edgeTypesById.get(newEdgeType)?.target_types ?? []
+	);
+
 	// Once a connection type is chosen, only items its target end allows are offered.
 	// The server matches the text over every item (name, description and field values, ignoring
 	// case and accents), not only the first few hundred this page loaded for naming connections.
@@ -233,7 +261,7 @@
 			(n) =>
 				n.id !== nodeId &&
 				!selectedTargets.some((t) => t.id === n.id) &&
-				allowsItemType(edgeTypesById.get(newEdgeType)?.target_types, n.type, parentOfType)
+				allowsItemType(otherEndTypes, n.type, parentOfType)
 		)
 	);
 
@@ -243,7 +271,7 @@
 	let targetOffer = $derived(
 		matchedText === edgeTargetSearch.trim()
 			? createOffer(
-					edgeTypesById.get(newEdgeType),
+					edgeTypesById.has(newEdgeType) ? { target_types: [...otherEndTypes] } : undefined,
 					nodeTypes,
 					edgeTargetSearch,
 					node?.name ?? '',
@@ -269,17 +297,13 @@
 	}
 
 	// Autocomplete for relationship types
-	let edgeTypeSearch = $state('');
 	let edgeTypeOpen = $state(false);
-	// Only types that fit this item at the source end, and any items already picked at the target.
-	let filteredEdgeTypes = $derived(
-		edgeTypes.filter(
-			(et) =>
-				(et.label.toLowerCase().includes(edgeTypeSearch.toLowerCase()) ||
-					et.slug.includes(edgeTypeSearch.toLowerCase())) &&
-				selectedTargets.every((t) => fitsLimits(et, node?.type, t.type, parentOfType))
-		)
-	);
+	function chooseReading(choice: ConnectionChoice) {
+		newEdgeType = choice.typeSlug;
+		newEdgeReverse = choice.reverse;
+		edgeTypeSearch = choice.label;
+		newEdgeRows = [];
+	}
 
 	// Coming back online, or Retry in the banner, reloads an item that had failed.
 	$effect(() => {
@@ -631,10 +655,15 @@
 	}
 
 	// "Add" under a group starts the connect box with that relationship chosen.
-	async function startConnecting(slug: string) {
-		newEdgeType = slug;
-		edgeTypeSearch = edgeTypesById.get(slug)?.label ?? slug;
-		newEdgeRows = [];
+	async function startConnecting(slug: string, reverse: boolean) {
+		const reading = edgeChoices.find((c) => c.typeSlug === slug && c.reverse === reverse);
+		if (reading) chooseReading(reading);
+		else {
+			newEdgeType = slug;
+			newEdgeReverse = reverse;
+			edgeTypeSearch = slug;
+			newEdgeRows = [];
+		}
 		await tick();
 		const search = document.getElementById('edge-target');
 		search?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -664,6 +693,7 @@
 				source_id: nodeId,
 				target_ids: selectedTargets.map((t) => t.id),
 				type: newEdgeType.trim(),
+				reverse: newEdgeReverse,
 				attributes: rowsToAttributes(
 					newEdgeRows,
 					edgeTypesById.get(newEdgeType)?.attributes_schema as AttributesSchema | null
@@ -689,6 +719,7 @@
 				duration: 5000
 			});
 			newEdgeType = '';
+			newEdgeReverse = false;
 			selectedTargets = [];
 			edgeTargetSearch = '';
 			edgeTypeSearch = '';
@@ -1135,12 +1166,12 @@
 											{group.label}
 											<span class="font-normal text-muted-foreground">{group.edges.length}</span>
 										</h3>
-										{#if group.outgoing}
+										{#if edgeChoices.some((c) => c.typeSlug === group.slug && c.reverse !== group.outgoing)}
 											<Button
 												type="button"
 												variant="ghost"
 												size="sm"
-												onclick={() => startConnecting(group.slug)}
+												onclick={() => startConnecting(group.slug, !group.outgoing)}
 											>
 												<Plus class="size-4" />
 												Add<span class="sr-only">: {group.label}</span>
@@ -1201,14 +1232,15 @@
 								<div class="relative">
 									<Input
 										id="edge-type"
-										value={edgeTypeOpen
-											? edgeTypeSearch
-											: (edgeTypesById.get(newEdgeType)?.label ?? newEdgeType)}
+										value={edgeTypeOpen ? edgeTypeSearch : (chosenReading?.label ?? newEdgeType)}
 										placeholder="e.g. Directed by"
 										autocomplete="off"
 										oninput={(e) => {
 											edgeTypeSearch = (e.target as HTMLInputElement).value;
-											newEdgeType = edgeTypeSearch;
+											// A name typed out in full is that reading; anything else is a new one.
+											const named = choiceNamed(edgeChoices, edgeTypeSearch);
+											newEdgeType = named?.typeSlug ?? edgeTypeSearch;
+											newEdgeReverse = named?.reverse ?? false;
 											newEdgeRows = [];
 											edgeTypeOpen = true;
 										}}
@@ -1218,7 +1250,7 @@
 										}}
 										onblur={() => setTimeout(() => (edgeTypeOpen = false), 150)}
 									/>
-									{#if edgeTypeOpen && filteredEdgeTypes.length > 0}
+									{#if edgeTypeOpen && listedChoices.length > 0}
 										<div
 											class="fixed inset-0 z-40 bg-black/40 sm:hidden"
 											onmousedown={() => (edgeTypeOpen = false)}
@@ -1228,24 +1260,17 @@
 											class="fixed inset-x-0 bottom-0 z-50 max-h-[60dvh] overflow-auto rounded-t-2xl border-t bg-popover p-2 shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:mt-1 sm:max-h-40 sm:w-full sm:rounded-md sm:border sm:p-1 sm:shadow-md"
 										>
 											<li class="mx-auto mb-2 h-1.5 w-12 rounded-full bg-muted sm:hidden"></li>
-											{#each filteredEdgeTypes as et (et.slug)}
+											{#each listedChoices as choice (choice.key)}
 												<li>
 													<button
 														type="button"
-														class="flex w-full items-center justify-between rounded px-2 py-2.5 text-sm hover:bg-accent sm:py-1.5"
+														class="flex w-full items-center rounded px-2 py-2.5 text-left text-sm hover:bg-accent sm:py-1.5"
 														onmousedown={() => {
-															newEdgeType = et.slug;
-															edgeTypeSearch = et.label;
-															newEdgeRows = [];
+															chooseReading(choice);
 															edgeTypeOpen = false;
 														}}
 													>
-														<span>{et.label}</span>
-														{#if et.reverse_label}
-															<span class="text-xs text-muted-foreground">
-																↔ {et.reverse_label}
-															</span>
-														{/if}
+														{choice.label}
 													</button>
 												</li>
 											{/each}

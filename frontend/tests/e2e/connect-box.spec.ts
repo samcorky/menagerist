@@ -117,3 +117,53 @@ test('an item that does not exist yet is created from the connect box and connec
 	expect(item).toMatchObject({ name: signature.name, type: person.slug });
 	await request.delete(`/api/v1/nodes/${made}`);
 });
+
+test('a relationship can be connected from its other end (#1078)', async ({ page, request }) => {
+	const stamp = uniqueName('Rev').replace(/\W+/g, '');
+	const person = await makeItemType(request, `${stamp} Person`);
+	const signature = await makeItemType(request, `${stamp} Signature`);
+	const name = `${stamp} James Tolkan`;
+	const autograph = await makeItem(request, name, signature.slug);
+	const res = await request.post('/api/v1/edge-types', {
+		data: {
+			slug: `${stamp.toLowerCase()}-signed`,
+			label: `${stamp} Signed`,
+			reverse_label: `${stamp} Autographed by`,
+			directional: true,
+			source_types: [person.slug],
+			target_types: [signature.slug]
+		}
+	});
+	expect(res.status(), await res.text()).toBe(201);
+	const signed = (await res.json()) as { id: string; slug: string };
+	edgeTypeIds.push(signed.id);
+
+	await page.goto(`/items/${autograph.id}`);
+	const connection = page.getByLabel('Connection', { exact: true });
+	await connection.fill(stamp);
+	// Only the reading a signature can start is offered.
+	await expect(page.getByRole('button', { name: `${stamp} Signed`, exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: `${stamp} Autographed by` }).click();
+	await expect(connection).toHaveValue(`${stamp} Autographed by`);
+	await page.getByPlaceholder('Search items…').focus();
+	await page.getByRole('button', { name: `Create “${name}” as ${person.label}` }).click();
+	await page.getByPlaceholder('Search items…').blur();
+	await page.getByRole('button', { name: 'Connect item', exact: true }).click();
+
+	const group = page.getByRole('region', { name: new RegExp(`^${stamp} Autographed by`) });
+	await expect(group.getByTestId('item-type-badge')).toContainText(person.label);
+	const edges = (await (await request.get(`/api/v1/edges?node_id=${autograph.id}`)).json()) as {
+		type: string;
+		source_id: string;
+		target_id: string;
+	}[];
+	const edge = edges.find((e) => e.type === signed.slug)!;
+	// The person signed the signature, not the other way round.
+	expect(edge.target_id).toBe(autograph.id);
+
+	// Add on the incoming group starts the same reading again.
+	await connection.fill('');
+	await group.getByRole('button', { name: /^Add/ }).click();
+	await expect(connection).toHaveValue(`${stamp} Autographed by`);
+	await request.delete(`/api/v1/nodes/${edge.source_id}`);
+});

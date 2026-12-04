@@ -72,3 +72,30 @@ export function connectionBody(choice: ConnectionChoice, newItemId: string, targ
 		reverse: choice.reverse
 	};
 }
+
+/**
+ * The readings to list for what is typed (matched against the reading's name or its type's
+ * slug), leaving out any that does not allow one of the items already picked.
+ */
+export function matchingChoices(
+	choices: readonly ConnectionChoice[],
+	search: string,
+	pickedItemTypes: readonly (string | null | undefined)[],
+	parents?: ParentsByType
+): ConnectionChoice[] {
+	const text = search.trim().toLowerCase();
+	return choices.filter(
+		(choice) =>
+			(choice.label.toLowerCase().includes(text) || choice.typeSlug.includes(text)) &&
+			pickedItemTypes.every((type) => allowsItemType(choice.pickedTypes, type, parents))
+	);
+}
+
+/** The reading whose name is typed out in full, whatever its case. */
+export function choiceNamed(
+	choices: readonly ConnectionChoice[],
+	name: string
+): ConnectionChoice | undefined {
+	const text = name.trim().toLowerCase();
+	return choices.find((choice) => choice.label.toLowerCase() === text);
+}
