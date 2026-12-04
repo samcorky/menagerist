@@ -26,6 +26,8 @@ class Node(Identifiable, Owned, SoftDeletable):
     favourite: bool = False
     tags: list[str] = field(default_factory=list)
     extra_schema: dict[str, Any] | None = None
+    # When its owner last worked on it; changes made in bulk or by the system leave it.
+    edited_at: datetime | None = None
 
     def __post_init__(self) -> None:
         """Validate invariants and normalise fields after construction."""

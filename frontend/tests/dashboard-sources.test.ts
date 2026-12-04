@@ -69,10 +69,10 @@ describe('newest and edited lists', () => {
 		expect(body.limit).toBe(NEWEST_LIMIT);
 	});
 
-	it('asks for the recently edited items by update time', async () => {
+	it('asks for the items the person edited most recently', async () => {
 		await loadEdited();
 		const body = searchNodes.mock.calls[0][0].body;
-		expect(body.query.sort).toEqual([{ by: 'updated', dir: 'desc' }]);
+		expect(body.query.sort).toEqual([{ by: 'edited', dir: 'desc' }]);
 		expect(body.limit).toBe(EDITED_LIMIT);
 	});
 

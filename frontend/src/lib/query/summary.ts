@@ -293,12 +293,14 @@ function describeConnection(
 	return c.where ? `${head} where ${describeGroup(c.where, lookup)}` : head;
 }
 
+const DATE_VERBS = { created: 'Added', updated: 'Changed', edited: 'Edited by you' } as const;
+
 function describe(c: Condition, lookup: SummaryLookup): string {
 	switch (c.kind) {
 		case 'field':
 			return describeField(c, lookup);
 		case 'date':
-			return `${c.on === 'updated' ? 'Changed' : 'Added'} ${datePhrase(c.op, c.value)}`;
+			return `${DATE_VERBS[c.on]} ${datePhrase(c.op, c.value)}`;
 		case 'text':
 			return `Contains “${c.q ?? ''}”`;
 		case 'description':

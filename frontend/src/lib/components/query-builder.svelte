@@ -230,7 +230,8 @@
 			{ value: 'default', label: 'Order added (default)' },
 			{ value: 'name', label: 'Name' },
 			{ value: 'created', label: 'Date added' },
-			{ value: 'updated', label: 'Date changed' }
+			{ value: 'updated', label: 'Date changed' },
+			{ value: 'edited', label: 'Date edited by you' }
 		];
 		if (staleSort) {
 			const archived = findField(catalogue, staleSort.type, staleSort.key)?.archived;

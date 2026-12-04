@@ -44,6 +44,12 @@ class NodeRepository(Protocol):
         """Persist changes to an existing node."""
         ...
 
+    async def mark_edited(
+        self, node_id: uuid.UUID, at: datetime, *, scope: ContentFilter
+    ) -> None:
+        """Note when the owner last worked on an item, changing nothing else."""
+        ...
+
     async def get(self, node_id: uuid.UUID, *, scope: ContentFilter) -> Node | None:
         """Return the node with `node_id`, or `None` if missing, deleted or unseen.
 

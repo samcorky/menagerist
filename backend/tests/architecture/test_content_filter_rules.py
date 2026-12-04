@@ -39,11 +39,17 @@ from app.modules.graph.adapters.persistence.edge_repository import (
 from app.modules.graph.adapters.persistence.edge_type_repository import (
     SqlAlchemyEdgeTypeRepository,
 )
+from app.modules.graph.adapters.persistence.history_repository import (
+    SqlAlchemyHistoryRepository,
+)
 from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
     InMemoryEdgeRepository,
 )
 from app.modules.graph.adapters.persistence.in_memory_edge_type_repository import (
     InMemoryEdgeTypeRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_history_repository import (
+    InMemoryHistoryRepository,
 )
 from app.modules.graph.adapters.persistence.in_memory_node_repository import (
     InMemoryNodeRepository,
@@ -51,7 +57,11 @@ from app.modules.graph.adapters.persistence.in_memory_node_repository import (
 from app.modules.graph.adapters.persistence.in_memory_node_type_repository import (
     InMemoryNodeTypeRepository,
 )
-from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
+from app.modules.graph.adapters.persistence.models import (
+    EdgeModel,
+    HistoryEntryModel,
+    NodeModel,
+)
 from app.modules.graph.adapters.persistence.node_repository import (
     SqlAlchemyNodeRepository,
 )
@@ -60,6 +70,7 @@ from app.modules.graph.adapters.persistence.node_type_repository import (
 )
 from app.modules.graph.ports.edge_repository import EdgeRepository
 from app.modules.graph.ports.edge_type_repository import EdgeTypeRepository
+from app.modules.graph.ports.history_repository import HistoryRepository
 from app.modules.graph.ports.node_repository import NodeRepository
 from app.modules.graph.ports.node_type_repository import NodeTypeRepository
 from app.modules.media.adapters.persistence.in_memory_media_asset_repository import (
@@ -155,6 +166,10 @@ NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
         "remove": "unlinks ids the use case already checked in scope",
     },
     ItemLookup: {},
+    HistoryRepository: {
+        "add": "appends the entry for a change the use case has already checked",
+        "purge_for_item": _PURGE,
+    },
     MediaAssetRepository: {
         "add": _ADD,
         "save": _SAVE,
@@ -193,6 +208,7 @@ PORTS: list[tuple[type, tuple[type, ...]]] = [
         (InMemoryMembershipRepository, SqlAlchemyMembershipRepository),
     ),
     (ItemLookup, (InMemoryItemLookup, GraphItemLookup)),
+    (HistoryRepository, (InMemoryHistoryRepository, SqlAlchemyHistoryRepository)),
     (
         MediaAssetRepository,
         (InMemoryMediaAssetRepository, SqlAlchemyMediaAssetRepository),
@@ -352,6 +368,7 @@ def test_exclusions_are_current() -> None:
 OWNED_MODELS = (
     NodeModel,
     EdgeModel,
+    HistoryEntryModel,
     MediaAssetModel,
     RunModel,
     PresetModel,

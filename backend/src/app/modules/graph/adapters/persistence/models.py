@@ -97,6 +97,13 @@ class NodeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
             "id",
             postgresql_where=text("deleted_at IS NULL"),
         ),
+        Index(
+            "ix_nodes_owner_edited_sort",
+            "owner_id",
+            text(_epoch("edited_at")),
+            "id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         # Backs per-item field conditions (query_sql._declares).
         Index(
             "ix_nodes_extra_schema_gin",
@@ -131,6 +138,7 @@ class NodeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     attributes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     tags: Mapped[list[str]] = mapped_column(JSONB, default=list)
     extra_schema: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class NodeFavouriteModel(Base):

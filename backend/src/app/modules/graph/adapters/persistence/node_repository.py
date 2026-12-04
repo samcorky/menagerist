@@ -103,6 +103,7 @@ _SORT_COLUMNS = {
     "type": text_column(NodeModel.type),
     "created_at": timestamp_column(NodeModel.created_at),
     "updated_at": timestamp_column(NodeModel.updated_at),
+    "edited_at": timestamp_column(NodeModel.edited_at),
 }
 
 # What `list_deleted` can sort by; the names are fields of the deleted item response.
@@ -123,6 +124,7 @@ def _to_domain(model: NodeModel) -> Node:
         attributes=model.attributes,
         tags=model.tags,
         extra_schema=model.extra_schema,
+        edited_at=model.edited_at,
         created_at=model.created_at,
         updated_at=model.updated_at,
         deleted_at=model.deleted_at,
@@ -140,6 +142,7 @@ def _to_model(node: Node) -> NodeModel:
         attributes=node.attributes,
         tags=node.tags,
         extra_schema=node.extra_schema,
+        edited_at=node.edited_at,
         created_at=node.created_at,
         updated_at=node.updated_at,
         deleted_at=node.deleted_at,
@@ -273,6 +276,16 @@ class SqlAlchemyNodeRepository:
         logger.debug("saving node", node_id=node.id)
         await self._session.merge(_to_model(node))
         await self._session.flush()
+
+    async def mark_edited(
+        self, node_id: uuid.UUID, at: datetime, *, scope: ContentFilter
+    ) -> None:
+        """Note when the owner last worked on an item."""
+        await self._session.execute(
+            update(NodeModel)
+            .where(owned_by(NodeModel, scope.user_id), NodeModel.id == node_id)
+            .values(edited_at=at)
+        )
 
     async def get(self, node_id: uuid.UUID, *, scope: ContentFilter) -> Node | None:
         """Return the node with `node_id`, or `None` if missing, deleted or unseen."""

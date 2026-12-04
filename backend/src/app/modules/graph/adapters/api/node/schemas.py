@@ -37,6 +37,7 @@ _NODE_EXAMPLE: dict[str, Any] = {
     "extra_schema": None,
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
+    "edited_at": "2026-08-23T10:14:44.465954Z",
 }
 
 _NODE_MINIMAL_EXAMPLE: dict[str, Any] = {
@@ -50,6 +51,7 @@ _NODE_MINIMAL_EXAMPLE: dict[str, Any] = {
     "extra_schema": None,
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
+    "edited_at": "2026-08-23T10:14:44.465954Z",
 }
 
 
@@ -308,6 +310,10 @@ class NodeResponse(BaseModel):
     )
     created_at: datetime = Field(description="When it was created.")
     updated_at: datetime = Field(description="When it last changed.")
+    edited_at: datetime | None = Field(
+        description="When its owner last worked on it; null if they never have, as "
+        + "for an item only imported."
+    )
     cover_thumbnail_url: str | None = Field(
         description="Where to fetch its cover's thumbnail. Only lists, searches and "
         + "the random pick fill it in, so a card can show its picture without a "
@@ -332,6 +338,7 @@ class NodeResponse(BaseModel):
             extra_schema=node.extra_schema,
             created_at=node.created_at,
             updated_at=node.updated_at,
+            edited_at=node.edited_at,
         )
 
 

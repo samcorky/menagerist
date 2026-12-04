@@ -30,8 +30,8 @@ describe('dashboard queries', () => {
 		expect(newestQuery().where).toBeNull();
 	});
 
-	it('sorts the recently edited list by update, latest first', () => {
-		expect(editedQuery().sort).toEqual([{ by: 'updated', dir: 'desc' }]);
+	it("sorts the recently edited list by the person's own work", () => {
+		expect(editedQuery().sort).toEqual([{ by: 'edited', dir: 'desc' }]);
 	});
 
 	it('counts items created in the last 30 days', () => {

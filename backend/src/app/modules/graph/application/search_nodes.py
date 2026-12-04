@@ -47,7 +47,7 @@ def _fits_sort_key(key: SortKey, value: object, kinds: Mapping[FieldKey, str]) -
         return True
     if key.by == "name":
         return isinstance(value, str)
-    if key.by in {"created", "updated"}:
+    if key.by in {"created", "updated", "edited"}:
         return _is_number(value)
     kind = kinds.get((key.type or "", key.key or "", None))
     if kind is None:

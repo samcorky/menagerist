@@ -147,6 +147,17 @@ class HistoryEntry(Identifiable, Owned):
         )
 
 
+def counts_as_own_edit(cause: ChangeCause, run_id: uuid.UUID | None) -> bool:
+    """Whether a change is the person working on the item.
+
+    Their own edits do, however many at once. An enrichment does when it is of one
+    item, which they reviewed; a run over many does not, nor any bulk or system change.
+    """
+    return cause is ChangeCause.EDIT or (
+        cause is ChangeCause.ENRICHMENT and run_id is None
+    )
+
+
 def item_values(item: Node) -> dict[str, Any]:
     """A copy of what an item holds, one key per field."""
     return snapshot(

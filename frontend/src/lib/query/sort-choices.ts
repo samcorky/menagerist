@@ -17,6 +17,7 @@ export const SORT_CHOICES: readonly SortChoice[] = [
 	{ value: 'oldest', label: 'Oldest first', sort: [] },
 	{ value: 'newest', label: 'Newest first', sort: [{ by: 'created', dir: 'desc' }] },
 	{ value: 'updated', label: 'Recently updated', sort: [{ by: 'updated', dir: 'desc' }] },
+	{ value: 'edited', label: 'Recently edited by you', sort: [{ by: 'edited', dir: 'desc' }] },
 	{ value: 'name-asc', label: 'Name A to Z', sort: [{ by: 'name', dir: 'asc' }] },
 	{ value: 'name-desc', label: 'Name Z to A', sort: [{ by: 'name', dir: 'desc' }] }
 ];
@@ -41,7 +42,12 @@ export function withSortChoice(query: Query, value: string): Query {
 /** The value for "as the collection saved it", the first choice on a smart collection's page. */
 export const SAVED_SORT = 'saved';
 
-const NODE_SORT = { name: 'name', created: 'created_at', updated: 'updated_at' } as const;
+const NODE_SORT = {
+	name: 'name',
+	created: 'created_at',
+	updated: 'updated_at',
+	edited: 'edited_at'
+} as const;
 
 /**
  * The `sort` and `order` the item list route takes for `sort`; nothing for no sort, and a key
