@@ -71,8 +71,10 @@
 		choiceNamed,
 		connectionChoices,
 		matchingChoices,
+		reverseName,
 		type ConnectionChoice
 	} from '$lib/capture-connection';
+	import ItemHistory from '$lib/components/item-history.svelte';
 	import ConnectCreateRows from '$lib/components/connect-create-rows.svelte';
 	import { createOffer, type CreateChoice } from '$lib/connect-create';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
@@ -1412,6 +1414,18 @@
 							{/key}
 						</Card.Content>
 					</Card.Root>
+
+					<ItemHistory
+						{nodeId}
+						refreshKey={`${node?.updated_at ?? ''}|${node?.edited_at ?? ''}|${edges.length}`}
+						fieldLabel={labelOf}
+						fieldProp={(key) => mergeAttributeSchemas(nodeSchema, extraSchema)?.properties?.[key]}
+						relationshipLabel={(slug, outgoing) => {
+							const type = edgeTypesById.get(slug);
+							if (!type) return slug;
+							return outgoing ? type.label : (reverseName(type) ?? type.label);
+						}}
+					/>
 				{/if}
 			</div>
 		</div>

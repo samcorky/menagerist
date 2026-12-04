@@ -92,6 +92,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.ListAttributeValues": "graph:item:read",
     "graph.ListEdgeTypes": "graph:type:read",
     "graph.ListEdges": "graph:item:read",
+    "graph.ListNodeHistory": "graph:item:read",
     "graph.ListDeletedNodes": "graph:item:read",
     "graph.ListItemContents": "graph:item:read",
     "graph.ListItemFields": "graph:item:read",

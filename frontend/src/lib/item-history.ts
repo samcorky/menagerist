@@ -1,0 +1,180 @@
+import type { HistoryEntryResponse } from '$lib/api/client';
+import { descriptorForProp } from '$lib/field-types';
+import type { JsonSchemaProperty } from '$lib/schema-types';
+
+// The words an item's history is shown in.
+
+export type HistoryContext = {
+	/** The signed-in account's id, to say "You". */
+	me: string | null;
+	/** The item whose history this is. */
+	itemId: string;
+	fieldLabel: (key: string) => string;
+	/** The field's definition, where it still has one, to word its values as its type does. */
+	fieldProp?: (key: string) => JsonSchemaProperty | undefined;
+	/** How this item reads a relationship: `outgoing` where the connection starts here. */
+	relationshipLabel: (slug: string, outgoing: boolean) => string;
+	itemName: (id: string) => string | undefined;
+};
+
+export type HistoryRow = {
+	label: string;
+	was: string | null;
+	now: string | null;
+	/** The values and their field, for a type that draws its own, such as a rating. */
+	oldValue?: unknown;
+	newValue?: unknown;
+	prop?: JsonSchemaProperty;
+	/** For a list or checklist, what changed in it, in place of the whole of each. */
+	notes?: string[];
+};
+
+export type ToldEntry = { title: string; by: string; rows: HistoryRow[] };
+
+/** A recorded value in words. */
+export function historyValue(value: unknown): string {
+	if (value === null || value === undefined || value === '') return 'empty';
+	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+	if (Array.isArray(value)) {
+		if (value.some((entry) => typeof entry === 'object' && entry !== null)) {
+			return `${value.length} ${value.length === 1 ? 'row' : 'rows'}`;
+		}
+		return value.length ? value.map(historyValue).join(', ') : 'empty';
+	}
+	if (typeof value === 'object') {
+		const { amount, currency } = value as { amount?: unknown; currency?: unknown };
+		if (amount !== undefined && currency !== undefined) return `${amount} ${currency}`;
+		return Object.values(value).map(historyValue).join(' ');
+	}
+	return String(value);
+}
+
+/** The item at the other end of a connection entry. */
+export function otherItem(entry: HistoryEntryResponse, itemId: string): string | undefined {
+	return entry.item_ids.find((id) => id !== itemId) ?? entry.item_ids[0];
+}
+
+const CAUSES: Partial<Record<HistoryEntryResponse['cause'], string>> = {
+	enrichment: 'from a source',
+	import: 'by an import',
+	bulk: 'in a bulk action',
+	system: 'by the system'
+};
+
+function madeBy(entry: HistoryEntryResponse, me: string | null): string {
+	const who = entry.actor_id === me ? 'You' : 'Someone else';
+	const how = [entry.via_token ? 'with an access token' : null, CAUSES[entry.cause]];
+	return [who, ...how.filter(Boolean)].join(', ');
+}
+
+const OWN_FIELDS: Record<string, string> = {
+	name: 'Name',
+	type: 'Item type',
+	description: 'Description',
+	tags: 'Tags',
+	extra_schema: 'Fields of its own'
+};
+
+type Tick = { text: string; done: boolean };
+
+const isTicks = (value: unknown): value is Tick[] =>
+	Array.isArray(value) &&
+	value.every((row) => typeof row === 'object' && row !== null && 'text' in row && 'done' in row);
+
+const isWords = (value: unknown): value is string[] =>
+	Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
+/** What changed within a list or checklist, or undefined for anything else. */
+function listNotes(was: unknown, now: unknown): string[] | undefined {
+	const before = was ?? [];
+	const after = now ?? [];
+	if (isWords(before) && isWords(after)) {
+		return [
+			...after.filter((entry) => !before.includes(entry)).map((entry) => `Added: ${entry}`),
+			...before.filter((entry) => !after.includes(entry)).map((entry) => `Removed: ${entry}`)
+		];
+	}
+	if (!isTicks(before) || !isTicks(after)) return undefined;
+	const old = new Map(before.map((row) => [row.text, row.done]));
+	const kept = new Set(after.map((row) => row.text));
+	return [
+		...after
+			.filter((row) => old.has(row.text) && old.get(row.text) !== row.done)
+			.map((row) => `${row.done ? 'Ticked' : 'Unticked'}: ${row.text}`),
+		...after.filter((row) => !old.has(row.text)).map((row) => `Added: ${row.text}`),
+		...before.filter((row) => !kept.has(row.text)).map((row) => `Removed: ${row.text}`)
+	];
+}
+
+/**
+ * Whether a recorded value has the shape its field holds now. A field's type can change after a
+ * value was recorded, and one of another shape is worded as stored, not read as the new type.
+ */
+export function fitsField(value: unknown, prop: JsonSchemaProperty): boolean {
+	if (value === null || value === undefined || value === '') return false;
+	if (Array.isArray(value)) return prop.type === 'array';
+	return typeof value === prop.type;
+}
+
+function worded(value: unknown, prop: JsonSchemaProperty | undefined): string {
+	const own =
+		prop && fitsField(value, prop)
+			? descriptorForProp(prop)?.formatSummary?.(value, prop)
+			: undefined;
+	return own || historyValue(value);
+}
+
+function rows(entry: HistoryEntryResponse, context: HistoryContext): HistoryRow[] {
+	return Object.entries(entry.changes)
+		.filter(([key]) => !(entry.subject_kind === 'connection' && key === 'type'))
+		.map(([key, change]) => {
+			const field = key.startsWith('attributes.') ? key.slice('attributes.'.length) : null;
+			const label = field === null ? (OWN_FIELDS[key] ?? key) : context.fieldLabel(field);
+			const prop = field === null ? undefined : context.fieldProp?.(field);
+			// A field's definition is not worth spelling out; that it changed is.
+			if (key === 'extra_schema') return { label, was: null, now: null };
+			const either = change.new ?? change.old;
+			const notes = Array.isArray(either) ? listNotes(change.old, change.new) : undefined;
+			if (notes?.length) return { label, was: null, now: null, notes };
+			return {
+				label,
+				was: 'old' in change ? worded(change.old, prop) : null,
+				now: 'new' in change ? worded(change.new, prop) : null,
+				oldValue: change.old,
+				newValue: change.new,
+				prop
+			};
+		});
+}
+
+const ITEM_TITLES: Partial<Record<HistoryEntryResponse['action'], string>> = {
+	created: 'Created',
+	updated: 'Changed',
+	deleted: 'Deleted',
+	restored: 'Restored'
+};
+
+function connectionTitle(entry: HistoryEntryResponse, context: HistoryContext): string {
+	const other = otherItem(entry, context.itemId);
+	const name = (other && context.itemName(other)) || 'another item';
+	const type = entry.changes.type;
+	const slug = (type?.new ?? type?.old) as string | undefined;
+	// The entry lists the start of the connection first.
+	const relationship = slug
+		? context.relationshipLabel(slug, entry.item_ids[0] === context.itemId)
+		: null;
+	if (entry.action === 'updated') return `Connection changed with ${name}`;
+	const verb = entry.action === 'removed' ? 'Disconnected' : 'Connected';
+	return relationship ? `${verb}: ${relationship} ${name}` : `${verb}: ${name}`;
+}
+
+/** One entry as the history lists it. */
+export function describeEntry(entry: HistoryEntryResponse, context: HistoryContext): ToldEntry {
+	const connection = entry.subject_kind === 'connection';
+	return {
+		title: connection ? connectionTitle(entry, context) : (ITEM_TITLES[entry.action] ?? 'Changed'),
+		by: madeBy(entry, context.me),
+		// Everything is new when something is made or removed, so only a change lists values.
+		rows: entry.action === 'updated' ? rows(entry, context) : []
+	};
+}

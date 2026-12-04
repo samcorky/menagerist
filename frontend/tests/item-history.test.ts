@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import type { HistoryEntryResponse } from '../src/lib/api/client';
+import type { JsonSchemaProperty } from '../src/lib/schema-types';
+import { describeEntry, fitsField, historyValue, otherItem } from '../src/lib/item-history';
+
+const ME = 'me';
+const ITEM = 'poster';
+
+const entry = (over: Partial<HistoryEntryResponse> = {}): HistoryEntryResponse => ({
+	id: 'e1',
+	action: 'updated',
+	subject_kind: 'item',
+	subject_id: ITEM,
+	item_ids: [ITEM],
+	actor_id: ME,
+	via_token: false,
+	cause: 'edit',
+	run_id: null,
+	changes: {},
+	created_at: '2026-12-04T10:00:00Z',
+	...over
+});
+
+const context = {
+	me: ME,
+	itemId: ITEM,
+	fieldLabel: (key: string) => (key === 'year' ? 'Year' : key),
+	relationshipLabel: (slug: string, outgoing: boolean) =>
+		slug === 'signed' ? (outgoing ? 'Signed' : 'Signed by') : slug,
+	itemName: (id: string) => (id === 'val' ? 'Val Kilmer' : undefined)
+};
+
+describe('historyValue', () => {
+	it('reads each kind of value in words', () => {
+		expect(historyValue(true)).toBe('Yes');
+		expect(historyValue(null)).toBe('empty');
+		expect(historyValue(['a', 'b'])).toBe('a, b');
+		expect(historyValue({ amount: '5.00', currency: 'GBP' })).toBe('5.00 GBP');
+		expect(historyValue([{ a: 1 }, { a: 2 }])).toBe('2 rows');
+		expect(historyValue('')).toBe('empty');
+	});
+});
+
+describe('describeEntry', () => {
+	it('lists what changed, with what it was and became', () => {
+		const told = describeEntry(
+			entry({
+				changes: { name: { old: 'Alien', new: 'Aliens' }, 'attributes.year': { new: 1986 } }
+			}),
+			context
+		);
+
+		expect(told.title).toBe('Changed');
+		expect(told.by).toBe('You');
+		expect(told.rows).toMatchObject([
+			{ label: 'Name', was: 'Alien', now: 'Aliens' },
+			{ label: 'Year', was: null, now: '1986' }
+		]);
+	});
+
+	it('says why a change was not simply an edit, and who else made one', () => {
+		expect(describeEntry(entry({ cause: 'enrichment' }), context).by).toBe('You, from a source');
+		expect(describeEntry(entry({ actor_id: 'other', via_token: true }), context).by).toBe(
+			'Someone else, with an access token'
+		);
+		expect(describeEntry(entry({ cause: 'bulk' }), context).by).toBe('You, in a bulk action');
+	});
+
+	it('does not list every starting value of a new item', () => {
+		const told = describeEntry(
+			entry({ action: 'created', changes: { name: { new: 'Alien' } } }),
+			context
+		);
+
+		expect([told.title, told.rows]).toEqual(['Created', []]);
+	});
+
+	it('names a connection by how this item reads it, and the other item', () => {
+		const added = entry({
+			action: 'added',
+			subject_kind: 'connection',
+			item_ids: ['val', ITEM],
+			changes: { type: { new: 'signed' } }
+		});
+
+		expect(describeEntry(added, context).title).toBe('Connected: Signed by Val Kilmer');
+		expect(
+			describeEntry({ ...added, action: 'removed', changes: { type: { old: 'signed' } } }, context)
+				.title
+		).toBe('Disconnected: Signed by Val Kilmer');
+		expect(otherItem(added, ITEM)).toBe('val');
+	});
+
+	it('still reads a connection change that names neither type nor a known item', () => {
+		const changed = entry({
+			subject_kind: 'connection',
+			item_ids: [ITEM, 'gone'],
+			changes: { 'attributes.year': { old: 1, new: 2 } }
+		});
+
+		const told = describeEntry(changed, context);
+
+		expect(told.title).toBe('Connection changed with another item');
+		expect(told.rows).toMatchObject([{ label: 'Year', was: '1', now: '2' }]);
+	});
+});
+
+describe('describeEntry with field types', () => {
+	const props = {
+		paid: {
+			title: 'Paid',
+			type: 'object',
+			properties: { value: { type: 'number' }, currency: { type: 'string' } },
+			'x-menagerist': { kind: 'money' }
+		},
+		stars: {
+			title: 'Stars',
+			type: 'number',
+			minimum: 1,
+			maximum: 5,
+			'x-menagerist': { kind: 'rating' }
+		},
+		todo: {
+			title: 'To do',
+			type: 'array',
+			items: {
+				type: 'object',
+				properties: { text: { type: 'string' }, done: { type: 'boolean' } }
+			},
+			'x-menagerist': { kind: 'checklist' }
+		}
+	} as unknown as Record<string, JsonSchemaProperty>;
+	const typed = {
+		...context,
+		fieldLabel: (key: string) => (props[key] as { title: string } | undefined)?.title ?? key,
+		fieldProp: (key: string) => props[key]
+	};
+	const rowsFor = (changes: HistoryEntryResponse['changes']) =>
+		describeEntry(entry({ changes }), typed).rows;
+
+	it("words a value with its field type's own formatter", () => {
+		const [paid] = rowsFor({ 'attributes.paid': { new: { value: 45, currency: 'GBP' } } });
+
+		expect(paid.now).toBe('£45.00');
+	});
+
+	it('keeps the value and its field so a rating can be drawn as stars', () => {
+		const [stars] = rowsFor({ 'attributes.stars': { old: 3, new: 5 } });
+
+		expect([stars.newValue, stars.oldValue, stars.prop]).toEqual([5, 3, props.stars]);
+	});
+
+	it('says what was ticked, added and removed on a checklist', () => {
+		const [todo] = rowsFor({
+			'attributes.todo': {
+				old: [
+					{ text: 'Frame it', done: false },
+					{ text: 'Insure it', done: true }
+				],
+				new: [
+					{ text: 'Frame it', done: true },
+					{ text: 'Photograph it', done: false }
+				]
+			}
+		});
+
+		expect(todo.notes).toEqual(['Ticked: Frame it', 'Added: Photograph it', 'Removed: Insure it']);
+	});
+
+	it('says what joined and left a list such as tags', () => {
+		const [tags] = rowsFor({ tags: { old: ['actor', 'old'], new: ['actor', 'signed'] } });
+
+		expect(tags.notes).toEqual(['Added: signed', 'Removed: old']);
+	});
+});
+
+describe('a field whose type has changed since', () => {
+	const rating = {
+		title: 'Condition',
+		type: 'number',
+		minimum: 1,
+		maximum: 5,
+		'x-menagerist': { kind: 'rating' }
+	} as unknown as JsonSchemaProperty;
+
+	it('words an old value that no longer fits as it was stored, without drawing it', () => {
+		expect(fitsField('good', rating)).toBe(false);
+		expect(fitsField(4, rating)).toBe(true);
+
+		const [row] = describeEntry(
+			entry({ changes: { 'attributes.condition': { old: 'good', new: 4 } } }),
+			{
+				...context,
+				fieldProp: () => rating
+			}
+		).rows;
+
+		expect(row.was).toBe('good');
+	});
+
+	it('knows which stored shapes each type holds', () => {
+		const typed = (type: string) => ({ title: 't', type }) as unknown as JsonSchemaProperty;
+
+		expect(fitsField(true, typed('boolean'))).toBe(true);
+		expect(fitsField(1, typed('number'))).toBe(true);
+		expect(fitsField(['a'], typed('array'))).toBe(true);
+		expect(fitsField({}, typed('object'))).toBe(true);
+		expect(fitsField(['a'], typed('object'))).toBe(false);
+		expect(fitsField(null, typed('string'))).toBe(false);
+		expect(fitsField(3, typed('string'))).toBe(false);
+	});
+});

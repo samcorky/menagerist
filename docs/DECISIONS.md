@@ -2583,3 +2583,10 @@ Every edit method called `touch()`, so writing back what was there moved `update
 ## A media file that cannot be deleted is left, not raised (2026-12-04)
 
 Removing an example pack sometimes answered 500 (#562): another request was reading a cover's thumbnail, and Windows refuses to delete an open file. The row was already deleted and committed, so the error only broke off the rest of the removal. `LocalFilesystemMediaStorage.delete` now tries each file on its own, logs one it cannot remove (`media file left behind`) and leaves it to `media.remove_stray_files`, which already clears files whose row is gone.
+
+## An item's history is read a page at a time, in the words of its fields as they are now (2026-12-04)
+
+`GET /nodes/{id}/history` lists an item's entries and its connections', newest first (`after`, `limit`, `sort=created_at`), for whoever can see the item (#1068). It reports an `action` (`created`, `updated`, `added` and so on) beside `subject_kind`, not the stored dotted kind.
+
+- **Values are stored raw and worded on the screen** with each field's current definition: its title and its type's formatter (stars for a rating, money with its symbol), lists and checklists as what was added, removed or ticked.
+- **A field's type may have changed since.** The editor only allows safe switches (anything else is a new field, the old one archived), and a value of another shape than the field now holds is shown as stored, never read as the new type. The kind at the time is not recorded; that belongs with item type history (#832).

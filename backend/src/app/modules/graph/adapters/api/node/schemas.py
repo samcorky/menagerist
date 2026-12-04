@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -13,6 +14,7 @@ from app.modules.graph.application.delete_nodes import DeleteNodesCommand
 from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.update_node import UpdateNodeCommand
+from app.modules.graph.domain.history import ChangeCause, HistoryEntry, SubjectKind
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
 from app.platform.request_model import RequestModel
 
@@ -1054,3 +1056,77 @@ class ItemFieldResponse(BaseModel):
     def from_domain(cls, use: ItemFieldUse) -> ItemFieldResponse:
         """Build a response from an `ItemFieldUse`."""
         return cls(key=use.key, kind=use.kind, label=use.label, count=use.count)
+
+
+HISTORY_ENTRY_EXAMPLE: dict[str, Any] = {
+    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+    "action": "updated",
+    "subject_kind": "item",
+    "subject_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+    "item_ids": ["01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"],
+    "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+    "via_token": False,
+    "cause": "bulk",
+    "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+    "changes": {"name": {"old": "Alien", "new": "Aliens"}},
+    "created_at": "2026-08-23T10:14:44.465954Z",
+}
+
+
+class HistoryAction(StrEnum):
+    """What a history entry says happened to its subject."""
+
+    CREATED = "created"
+    UPDATED = "updated"
+    DELETED = "deleted"
+    RESTORED = "restored"
+    ADDED = "added"
+    REMOVED = "removed"
+
+
+class HistoryEntryResponse(BaseModel):
+    """One recorded change to an item or to one of its connections."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [HISTORY_ENTRY_EXAMPLE]})
+
+    id: uuid.UUID = Field(description="The entry's id.")
+    action: HistoryAction = Field(
+        description="What happened to it. Items are created, updated, deleted and "
+        + "restored; connections added, updated and removed."
+    )
+    subject_kind: SubjectKind = Field(description="An item or a connection.")
+    subject_id: uuid.UUID = Field(description="The item or connection changed.")
+    item_ids: list[uuid.UUID] = Field(
+        description="The items concerned: the item, or both ends of a connection."
+    )
+    actor_id: uuid.UUID = Field(description="Who made the change.")
+    via_token: bool = Field(description="Whether it was made with an access token.")
+    cause: ChangeCause = Field(
+        description="Why: an edit, an enrichment, an import, a bulk action or the "
+        + "system."
+    )
+    run_id: uuid.UUID | None = Field(
+        description="Shared by the entries of one bulk action; null otherwise."
+    )
+    changes: dict[str, dict[str, Any]] = Field(
+        description="Each changed value with what it was (`old`) and became (`new`); "
+        + "a missing `old` means added and a missing `new` removed."
+    )
+    created_at: datetime = Field(description="When it happened.")
+
+    @classmethod
+    def from_domain(cls, entry: HistoryEntry) -> HistoryEntryResponse:
+        """Build from a history entry."""
+        return cls(
+            id=entry.id,
+            action=HistoryAction(entry.kind.partition(".")[2]),
+            subject_kind=entry.subject_kind,
+            subject_id=entry.subject_id,
+            item_ids=list(entry.item_ids),
+            actor_id=entry.actor_id,
+            via_token=entry.via_token,
+            cause=entry.cause,
+            run_id=entry.run_id,
+            changes=entry.changes,
+            created_at=entry.at,
+        )

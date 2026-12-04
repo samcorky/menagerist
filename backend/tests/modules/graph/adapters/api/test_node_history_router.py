@@ -1,0 +1,73 @@
+"""An item's history over the API (#1068)."""
+
+import uuid
+from typing import TYPE_CHECKING
+
+from starlette.testclient import TestClient
+
+from app.entrypoints.api import create_app
+from app.modules.graph.adapters.api.dependencies import get_graph_repos, get_graph_uow
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
+    create_in_memory_graph_uow,
+)
+
+if TYPE_CHECKING:
+    from app.modules.graph.ports.unit_of_work import GraphRepos
+
+
+def _client(repos: GraphRepos) -> TestClient:
+    app = create_app()
+    app.dependency_overrides[get_graph_uow] = lambda: create_in_memory_graph_uow(repos)
+    app.dependency_overrides[get_graph_repos] = lambda: repos
+    return TestClient(app)
+
+
+def test_an_items_history_is_listed_newest_first_a_page_at_a_time() -> None:
+    """Who changed what, when and why, with a cursor to the older entries."""
+    client = _client(build_in_memory_graph_repos())
+    item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
+    client.patch(f"/api/v1/nodes/{item['id']}", json={"name": "Aliens"})
+
+    first = client.get(f"/api/v1/nodes/{item['id']}/history", params={"limit": 1})
+    second = client.get(first.links["next"]["url"])
+
+    (updated,) = first.json()
+    assert first.status_code == 200, first.text
+    assert (updated["subject_kind"], updated["action"]) == ("item", "updated")
+    assert updated["cause"] == "edit"
+    assert updated["changes"] == {"name": {"old": "Alien", "new": "Aliens"}}
+    assert updated["item_ids"] == [item["id"]]
+    assert first.headers["Total-Count"] == "2"
+    assert [entry["action"] for entry in second.json()] == ["created"]
+    assert "next" not in second.links
+
+
+def test_oldest_first_when_asked() -> None:
+    """The order can be turned round."""
+    client = _client(build_in_memory_graph_repos())
+    item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
+    client.patch(f"/api/v1/nodes/{item['id']}", json={"name": "Aliens"})
+
+    listed = client.get(f"/api/v1/nodes/{item['id']}/history", params={"order": "asc"})
+
+    assert [e["action"] for e in listed.json()] == ["created", "updated"]
+
+
+def test_the_history_of_an_unknown_item_is_a_404() -> None:
+    """Only an item the person can see has a history to read."""
+    client = _client(build_in_memory_graph_repos())
+
+    missing = client.get(f"/api/v1/nodes/{uuid.uuid7()}/history")
+
+    assert missing.status_code == 404
+
+
+def test_repositories_that_keep_no_history_list_nothing() -> None:
+    """The store is optional on the bundle."""
+    repos = build_in_memory_graph_repos()
+    repos.history = None
+    client = _client(repos)
+    item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
+
+    assert client.get(f"/api/v1/nodes/{item['id']}/history").json() == []

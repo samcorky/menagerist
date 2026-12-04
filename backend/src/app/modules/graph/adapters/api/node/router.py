@@ -15,11 +15,13 @@ from app.entrypoints.api.shared.http.http_headers import (
     conditional_get_responses,
     conditional_patch_responses,
     link_next_header,
+    paging_responses,
     set_next_link,
     set_page_headers,
 )
 from app.entrypoints.api.shared.http.parameters import (
     FieldKey,
+    NewestFirstPageParams,
     NewestFirstSearchPageParams,
     NodeId,
     PageAfter,
@@ -46,6 +48,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_deleted_nodes_use_case,
     get_list_item_contents_use_case,
     get_list_item_fields_use_case,
+    get_list_node_history_use_case,
     get_list_nodes_use_case,
     get_promote_extra_schema_field_use_case,
     get_purge_deleted_node_use_case,
@@ -61,6 +64,7 @@ from app.modules.graph.adapters.api.node.schemas import (
     DeletedNodeResponse,
     DeleteNodesRequest,
     DuplicateNodeRequest,
+    HistoryEntryResponse,
     ItemFieldResponse,
     NodeAggregateRequest,
     NodeAggregateResponse,
@@ -106,6 +110,11 @@ from app.modules.graph.application.list_item_contents import (
 from app.modules.graph.application.list_item_fields import (
     ListItemFields,
     ListItemFieldsQuery,
+)
+from app.modules.graph.application.list_node_history import (
+    HistorySort,
+    ListNodeHistory,
+    ListNodeHistoryQuery,
 )
 from app.modules.graph.application.list_nodes import ListNodes, ListNodesQuery, NodeSort
 from app.modules.graph.application.promote_extra_schema_field import (
@@ -590,6 +599,41 @@ async def get_node(
     ):
         return earlier
     return NodeResponse.from_domain(node)
+
+
+@router.get(
+    "/{node_id}/history",
+    response_model=list[HistoryEntryResponse],
+    operation_id="list_node_history",
+    responses={
+        **paging_responses("Changes"),
+        **error_response(
+            NodeNotFoundError,
+            detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+        ),
+    },
+)
+async def list_node_history(
+    node_id: NodeId,
+    use_case: Annotated[ListNodeHistory, Depends(get_list_node_history_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[HistorySort], Query()],
+) -> list[HistoryEntryResponse]:
+    """List an item's changes and its connections', newest first."""
+    result = await use_case.handle(
+        ListNodeHistoryQuery(
+            node_id=node_id,
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [HistoryEntryResponse.from_domain(entry) for entry in result.items]
 
 
 @router.get(

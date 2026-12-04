@@ -11,6 +11,7 @@ from app.modules.graph.domain.history import (
     HistoryKind,
     SubjectKind,
 )
+from app.platform.keyset import keyset_page, timestamp_column
 from app.platform.orm_mixins import owned_by
 
 if TYPE_CHECKING:
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.shared_kernel.content_filter import ContentFilter
+    from app.shared_kernel.paging import Page, PageRequest
 
 
 def _to_domain(model: HistoryEntryModel) -> HistoryEntry:
@@ -79,6 +81,24 @@ class SqlAlchemyHistoryRepository:
         )
         rows = await self._session.scalars(statement)
         return [_to_domain(row) for row in rows]
+
+    async def page_for_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter, page: PageRequest
+    ) -> Page[HistoryEntry]:
+        """One page of the entries concerning the item."""
+        statement = select(HistoryEntryModel).where(
+            HistoryEntryModel.item_ids.contains([item_id]),
+            owned_by(HistoryEntryModel, scope.user_id),
+        )
+        return await keyset_page(
+            self._session,
+            statement,
+            id_column=HistoryEntryModel.id,
+            columns={"created_at": timestamp_column(HistoryEntryModel.at)},
+            request=page,
+            to_domain=_to_domain,
+            with_total=True,
+        )
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Remove every entry concerning the item."""

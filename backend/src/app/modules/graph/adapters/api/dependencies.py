@@ -59,6 +59,7 @@ from app.modules.graph.application.list_edge_types import ListEdgeTypes
 from app.modules.graph.application.list_edges import ListEdges
 from app.modules.graph.application.list_item_contents import ListItemContents
 from app.modules.graph.application.list_item_fields import ListItemFields
+from app.modules.graph.application.list_node_history import ListNodeHistory
 from app.modules.graph.application.list_node_types import ListNodeTypes
 from app.modules.graph.application.list_nodes import ListNodes
 from app.modules.graph.application.list_shared_subtype_fields import (
@@ -300,6 +301,14 @@ def get_get_edge_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetEdge:
     return GetEdge(repos, guard)
+
+
+def get_list_node_history_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> ListNodeHistory:
+    """Provide the item history reader."""
+    return ListNodeHistory(repos, guard)
 
 
 def get_list_edges_use_case(

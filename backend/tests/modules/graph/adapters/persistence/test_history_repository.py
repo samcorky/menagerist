@@ -1,6 +1,7 @@
 """What every `HistoryRepository` must do, run against each implementation."""
 
 import uuid
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,6 +17,7 @@ from app.modules.graph.domain.history import HistoryEntry, HistoryKind
 from app.modules.graph.domain.node import Node
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.paging import PageRequest, SortOrder
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -93,10 +95,31 @@ async def purging_an_item_removes_all_that_concerns_it(
     assert [e.id for e in await repo.list_for_item(kept.id, scope=EVERYONE)] == [own.id]
 
 
+async def pages_an_items_entries_by_time(repo: HistoryRepository) -> None:
+    """One page at a time, newest first, with the number there are."""
+    item = _item()
+    entries = []
+    for kind in (HistoryKind.ITEM_CREATED, HistoryKind.ITEM_DELETED):
+        item.touch()
+        entries.append(HistoryEntry.for_item(item, kind, ACTOR))
+        await repo.add(entries[-1])
+    request = PageRequest(limit=1, sort="created_at", order=SortOrder.DESC)
+
+    first = await repo.page_for_item(item.id, scope=EVERYONE, page=request)
+    second = await repo.page_for_item(
+        item.id, scope=EVERYONE, page=replace(request, after=first.next)
+    )
+
+    assert [e.id for e in first.items] == [entries[1].id]
+    assert [e.id for e in second.items] == [entries[0].id]
+    assert (first.total, second.next) == (2, None)
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
     purging_an_item_removes_all_that_concerns_it,
+    pages_an_items_entries_by_time,
 )
 
 

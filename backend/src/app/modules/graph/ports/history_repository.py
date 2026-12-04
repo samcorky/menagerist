@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
     from app.modules.graph.domain.history import HistoryEntry
     from app.shared_kernel.content_filter import ContentFilter
+    from app.shared_kernel.paging import Page, PageRequest
 
 
 class HistoryRepository(Protocol):
@@ -21,6 +22,12 @@ class HistoryRepository(Protocol):
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:
         """Every entry in `scope` concerning the item, newest first."""
+        ...
+
+    async def page_for_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter, page: PageRequest
+    ) -> Page[HistoryEntry]:
+        """One page of the entries in `scope` concerning the item, by `created_at`."""
         ...
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
