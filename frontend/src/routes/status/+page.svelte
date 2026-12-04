@@ -46,7 +46,7 @@
 		CheckCircle2,
 		ChevronDown,
 		CircleX,
-		Globe,
+		GlobeCheck,
 		LogIn,
 		RefreshCw,
 		TriangleAlert
@@ -678,7 +678,7 @@
 									<div
 										class="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"
 									>
-										<Globe class="size-4" />
+										<GlobeCheck class="size-4" />
 									</div>
 									<Card.Title class="text-base">Browser check</Card.Title>
 								</div>
