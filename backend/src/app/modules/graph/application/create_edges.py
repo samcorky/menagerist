@@ -11,6 +11,7 @@ from app.modules.graph.application._check_item_types import (
 from app.modules.graph.application._validate_attributes import validate_attributes
 from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_connected
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.errors import NodeNotFoundError
@@ -171,6 +172,7 @@ class CreateEdges(
                     validate_attributes(schema, command.attributes)
 
             created: list[Edge] = []
+            run_id = uuid.uuid7()
             skipped: list[uuid.UUID] = []
             for target_id in command.target_ids:
                 if target_id in existing:
@@ -185,6 +187,7 @@ class CreateEdges(
                     attributes=command.attributes,
                 )
                 await repos.edges.add(edge)
+                await record_connected(repos, edge, actor, run_id=run_id)
                 created.append(edge)
                 existing.add(target_id)
 

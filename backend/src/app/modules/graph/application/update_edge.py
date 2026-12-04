@@ -7,6 +7,7 @@ import structlog
 from app.modules.graph.application._validate_attributes import validate_attributes
 from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_connection
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.errors import EdgeNotFoundError
@@ -75,9 +76,9 @@ class UpdateEdge(CommandHandler[GraphUnitOfWork, UpdateEdgeCommand, Edge]):
                         previous=edge.attributes,
                     )
 
-            edge.update(attributes=command.attributes)
-
-            await repos.edges.save(edge)
+            async with recording_connection(repos, edge, actor):
+                edge.update(attributes=command.attributes)
+                await repos.edges.save(edge)
             await self._uow.commit()
         logger.info("edge updated", edge_id=command.edge_id)
         return edge

@@ -2562,6 +2562,7 @@ A change overwrote the row and the old value was gone, and nothing told a person
 - **`at` is the subject's own `updated_at`,** copied rather than read from the clock again.
 - **Full backups keep it;** deleting an item for good removes its entries.
 - **Use cases record it** (`record_history.py`: `record_created`, `record_item`, and `recording_item` around a change). Causes: enrichment and import set their own through the item commands, which the API leaves as `edit`; bulk delete and tagging share a run id; removing or promoting a field on a type is `system`. Deleting an item type clears it from its items in one statement and is not recorded yet; it belongs with item type history (#832).
+- **Connections** are recorded the same way and show in both items' histories. Connecting several at once shares a run id but stays the person's edit; a removal keeps the type and details as `old`, so it still reads. Purging a deleted connection leaves its history, as both items remain.
 
 ## A save that changes nothing keeps the time (2026-12-04)
 

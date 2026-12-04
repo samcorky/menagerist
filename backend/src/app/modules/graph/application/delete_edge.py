@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_disconnected
 from app.modules.graph.domain.errors import EdgeNotFoundError
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -39,5 +40,6 @@ class DeleteEdge(CommandHandler[GraphUnitOfWork, DeleteEdgeCommand, None]):
             edge.soft_delete()
 
             await repos.edges.save(edge)
+            await record_disconnected(repos, edge, actor)
             await self._uow.commit()
         logger.info("edge deleted", edge_id=command.edge_id)

@@ -6,8 +6,10 @@ import structlog
 
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.purged_attributes import purged_attributes
+from app.modules.graph.application.record_history import recording_connection
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import EdgeTypeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -62,6 +64,7 @@ class PurgeEdgeTypeAttribute(
                 )
             slug = str(edge_type.slug)
             after: uuid.UUID | None = None
+            run_id = uuid.uuid7()
             while page := await repos.edges.list_with_attribute(
                 slug,
                 command.key,
@@ -71,12 +74,15 @@ class PurgeEdgeTypeAttribute(
                 limit=_PAGE_SIZE,
             ):
                 for edge in page:
-                    edge.update(
-                        attributes=purged_attributes(
-                            edge.attributes, command.key, command.sub_key
+                    async with recording_connection(
+                        repos, edge, actor, cause=ChangeCause.SYSTEM, run_id=run_id
+                    ):
+                        edge.update(
+                            attributes=purged_attributes(
+                                edge.attributes, command.key, command.sub_key
+                            )
                         )
-                    )
-                    await repos.edges.save(edge)
+                        await repos.edges.save(edge)
                 purged += len(page)
                 after = page[-1].id
             await self._uow.commit()
