@@ -56,7 +56,7 @@ export function searchStart(name: string): string {
 
 /** The buttons a source shows for an item, in order: what it can do now. */
 export function actionsFor(source: ItemSourceResponse): ('link' | 'enrich' | 'unlink')[] {
-	return linkedTo(source) ? ['enrich', 'unlink'] : ['link', 'enrich'];
+	return ['enrich', linkedTo(source) ? 'unlink' : 'link'];
 }
 
 /** The name of the Enrich action for a source, which is also its accessible name. */
