@@ -1,32 +1,61 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
 	import { startEnrichmentRun } from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { itemCount } from '$lib/bulk-actions';
+	import { gatherIds, MOST_IN_A_RUN, type ReadIds } from '$lib/gather-ids';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 
 	// Starting a run is the person's yes to every link it makes (#1108), so say what it will do.
 	let {
 		open,
-		ids,
+		ids = [],
+		gather,
 		onOpenChange,
-		ondone
+		ondone = () => {}
 	}: {
 		open: boolean;
-		ids: string[];
+		/** The items to link, when the caller already knows them. */
+		ids?: string[];
+		/** Reads the items instead, a page at a time, once the dialog opens. */
+		gather?: ReadIds;
 		onOpenChange: (open: boolean) => void;
-		ondone: () => void;
+		ondone?: () => void;
 	} = $props();
 
 	let sending = $state(false);
+	let gathered = $state<{ ids: string[]; more: boolean } | null>(null);
+	let unreadable = $state(false);
+	const chosen = $derived(gather ? (gathered?.ids ?? null) : ids);
+	const title = $derived(
+		chosen === null ? 'Link items to sources' : `Link ${itemCount(chosen.length)} to sources`
+	);
+	let seq = 0;
+
+	$effect(() => {
+		if (open && gather) untrack(() => void collect(gather));
+	});
+
+	async function collect(read: ReadIds) {
+		const mine = ++seq;
+		gathered = null;
+		unreadable = false;
+		try {
+			const found = await gatherIds(read);
+			if (mine === seq) gathered = found;
+		} catch {
+			if (mine === seq) unreadable = true;
+		}
+	}
 
 	async function start() {
-		if (sending) return;
+		if (sending || !chosen?.length) return;
 		sending = true;
-		const result = await startEnrichmentRun({ body: { kind: 'link', item_ids: ids } });
+		const result = await startEnrichmentRun({ body: { kind: 'link', item_ids: chosen } });
 		sending = false;
 		if (result.error || !result.data) {
 			const { title, description } = networkAwareError(result);
@@ -40,7 +69,7 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && onOpenChange(value)}>
-	<ResponsiveDialog.Content title="Link {itemCount(ids.length)} to sources">
+	<ResponsiveDialog.Content {title}>
 		<div class="mt-4 space-y-3 text-sm">
 			<p>
 				Each item is linked to its type's other sources wherever a shared id gives exactly one
@@ -50,9 +79,20 @@
 				It works in the background, changes no values on your items, never replaces a link, and can
 				be undone. An item needs one link already to go on.
 			</p>
+			<div aria-live="polite" class="empty:hidden">
+				{#if unreadable}
+					<p class="text-destructive">The items couldn't be read just now.</p>
+				{:else if chosen === null}
+					<p class="text-muted-foreground">Counting the items…</p>
+				{:else if chosen.length === 0}
+					<p>There are no items here to link.</p>
+				{:else if gathered?.more}
+					<p>Only the first {MOST_IN_A_RUN.toLocaleString('en-GB')} are linked in one run.</p>
+				{/if}
+			</div>
 			<div class="flex justify-end gap-2">
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
-				<Button type="button" disabled={sending} onclick={() => void start()}>
+				<Button type="button" disabled={sending || !chosen?.length} onclick={() => void start()}>
 					{sending ? 'Starting…' : 'Start linking'}
 				</Button>
 			</div>
