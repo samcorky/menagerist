@@ -304,6 +304,7 @@
 		itemName={nodeName}
 		source={dialogSource}
 		mode={dialogMode}
+		linkedElsewhere={sources.some(linkedTo)}
 		onOpenChange={(open) => (dialogOpen = open)}
 		onLinked={handleLinked}
 		onChosen={(candidate) => dialogSource && openReview(dialogSource, candidate.external_id)}

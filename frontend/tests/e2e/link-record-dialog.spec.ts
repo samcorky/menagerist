@@ -19,7 +19,11 @@ const results = Array.from({ length: 15 }, (_, n) => ({
 	url: `https://www.themoviedb.org/movie/${100 + n}`
 }));
 
-async function openDialog(page: Page, request: Parameters<typeof makeItemType>[0]) {
+async function openDialog(
+	page: Page,
+	request: Parameters<typeof makeItemType>[0],
+	linkedElsewhere = true
+) {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'Star Trek', type.slug);
 	await page.route('**/enrichment/items/*/sources', (route) =>
@@ -34,7 +38,24 @@ async function openDialog(page: Page, request: Parameters<typeof makeItemType>[0
 					attribution: CREDIT,
 					website: null,
 					search_hint: null
-				}
+				},
+				...(linkedElsewhere
+					? [
+							{
+								provider: 'wikidata',
+								provider_label: 'Wikidata',
+								kind: 'movie',
+								kind_label: 'Films',
+								link: {
+									external_id: 'Q1',
+									kind: 'movie',
+									fetched_at: '2026-12-01T12:00:00Z'
+								},
+								attribution: null,
+								search_hint: null
+							}
+						]
+					: [])
 			]
 		})
 	);
@@ -124,4 +145,83 @@ test('a long title wraps, so none is cut short', async ({ page, request }) => {
 	);
 
 	expect(cut).toBe(0);
+});
+
+const SAME = 'Same record as your other links';
+
+async function suggest(page: Page, records: object[], failure: string | null = null) {
+	await page.route('**/enrichment/items/*/suggestions', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'tmdb',
+					provider_label: 'TMDB',
+					kind: 'movie',
+					kind_label: 'Films',
+					type_ids: [],
+					failure,
+					has_more: false,
+					records
+				}
+			]
+		})
+	);
+}
+
+const same = { ...results[2], item_ids: [], edition_item_ids: [] };
+
+test('the record a shared id identifies is shown first, once, and can be linked', async ({
+	page,
+	request
+}) => {
+	await suggest(page, [same]);
+	const dialog = await openDialog(page, request);
+	let sent: unknown = null;
+	await page.route('**/enrichment/items/*/links/*', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({
+			json: { external_id: '102', kind: 'movie', fetched_at: '2026-12-01T12:00:00Z' }
+		});
+	});
+
+	const pinned = dialog.getByRole('region', { name: SAME });
+	await expect(pinned.getByText('Star Trek 3', { exact: true })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Link Star Trek 3', exact: true })).toHaveCount(
+		1
+	);
+	await expect(
+		dialog.getByRole('button', { name: /^Link Star Trek/ }).first()
+	).toHaveAccessibleName('Link Star Trek 3');
+	// Nothing is linked until it is picked.
+	expect(sent).toBeNull();
+
+	await pinned.getByRole('button', { name: 'Link Star Trek 3' }).click();
+
+	await expect.poll(() => sent).toEqual({ external_id: '102' });
+});
+
+for (const [name, records, failure] of [
+	['no shared id finds one', [], null],
+	['the source cannot be asked', [], 'TMDB could not be reached.']
+] as const) {
+	test(`nothing is pinned when ${name}`, async ({ page, request }) => {
+		await suggest(page, [...records], failure);
+		const dialog = await openDialog(page, request);
+
+		await expect(dialog.getByRole('button', { name: /^Link Star Trek/ })).toHaveCount(15);
+		await expect(dialog.getByRole('region', { name: SAME })).toHaveCount(0);
+		await expect(dialog.getByText('could not be reached')).toHaveCount(0);
+	});
+}
+
+test('an item linked nowhere has no shared id to ask by', async ({ page, request }) => {
+	let asked = false;
+	await page.route('**/enrichment/items/*/suggestions', (route) => {
+		asked = true;
+		return route.fulfill({ json: [] });
+	});
+	const dialog = await openDialog(page, request, false);
+
+	await expect(dialog.getByRole('button', { name: /^Link Star Trek/ })).toHaveCount(15);
+	expect(asked).toBe(false);
 });
