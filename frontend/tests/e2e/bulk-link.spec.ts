@@ -1,0 +1,166 @@
+import { expect, test, type Page } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/**
+ * Linking several items in one background run (#1108). The sources and the run are answered by
+ * the page, so the test needs no outside service or worker.
+ */
+const { makeItemType, makeItem, cleanUp } = ownedData();
+test.afterEach(({ request }) => cleanUp(request));
+
+const RUN_ID = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20';
+
+const providers = [
+	{
+		key: 'wikidata',
+		label: 'Wikidata',
+		needs_api_key: false,
+		kinds: [{ key: 'person', label: 'People' }],
+		attribution: null,
+		website: null
+	}
+];
+
+function run(over: Record<string, unknown>, results: object[] = []) {
+	return {
+		id: RUN_ID,
+		kind: 'link',
+		status: 'finished',
+		total: 2,
+		done: 2,
+		linked: 1,
+		to_review: results.length,
+		found_nothing: 0,
+		created_at: '2026-12-04T19:00:00Z',
+		started_at: null,
+		finished_at: null,
+		undone_at: null,
+		failure: null,
+		results,
+		...over
+	};
+}
+
+const needsPick = (item: string) => ({
+	item_id: item,
+	linked: [],
+	choose: ['wikidata'],
+	failed: [],
+	needs_review: true
+});
+
+async function sourcesOn(page: Page) {
+	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
+}
+
+test('selected items can be linked in a run, after saying what it does', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const first = await makeItem(request, 'Val Kilmer', type.slug);
+	await makeItem(request, 'Frank Herbert', type.slug);
+	await sourcesOn(page);
+	let sent: { kind: string; item_ids: string[] } | null = null;
+	await page.route('**/api/v1/enrichment/runs', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({ status: 202, json: run({ status: 'queued', done: 0, linked: 0 }) });
+	});
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: run({}) })
+	);
+	await page.goto(`/items?type=${type.slug}`);
+
+	await page.getByRole('button', { name: 'Select', exact: true }).click();
+	await page.getByRole('checkbox', { name: 'Select all' }).click();
+	await page.getByRole('button', { name: 'Link to sources' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByText(/changes no values/)).toBeVisible();
+	expect(sent).toBeNull();
+	await dialog.getByRole('button', { name: 'Start linking' }).click();
+
+	await expect(page).toHaveURL(new RegExp(`/sources/runs/${RUN_ID}$`));
+	await expect(page.getByRole('heading', { name: 'Linking 2 items' })).toBeVisible();
+	expect(sent!.kind).toBe('link');
+	expect(sent!.item_ids).toContain(first.id);
+});
+
+test('a run is watched, paused and resumed', async ({ page }) => {
+	await sourcesOn(page);
+	let status = 'running';
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: run({ status, done: 1 }) })
+	);
+	for (const [step, next] of [
+		['pause', 'paused'],
+		['resume', 'running']
+	]) {
+		await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/${step}`, (route) => {
+			status = next;
+			return route.fulfill({ json: run({ status, done: 1 }) });
+		});
+	}
+	await page.goto(`/sources/runs/${RUN_ID}`);
+	await expect(page.getByText('Working: 1 of 2')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Pause' }).click();
+	await expect(page.getByText('Paused at 1 of 2')).toBeVisible();
+	await page.getByRole('button', { name: 'Resume' }).click();
+
+	await expect(page.getByText('Working: 1 of 2')).toBeVisible();
+	// It looks again by itself while the run is moving.
+	status = 'finished';
+	await expect(page.getByText('Finished')).toBeVisible();
+});
+
+test('what needs you is listed, dismissed, and the run undone after asking', async ({
+	page,
+	request
+}) => {
+	const item = await makeItem(request, uniqueName('Val'));
+	await sourcesOn(page);
+	let results: object[] = [needsPick(item.id)];
+	let undone: string | null = null;
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: run({ undone_at: undone }, results) })
+	);
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/items/${item.id}/dismiss`, (route) => {
+		results = [];
+		return route.fulfill({ json: run({}, results) });
+	});
+	let undos = 0;
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/undo`, (route) => {
+		undos += 1;
+		undone = '2026-12-04T20:00:00Z';
+		return route.fulfill({ json: { removed: 1 } });
+	});
+	await page.goto(`/sources/runs/${RUN_ID}`);
+
+	const needs = page.getByRole('region', { name: 'Needs you' });
+	await expect(needs.getByRole('link', { name: item.name })).toHaveAttribute(
+		'href',
+		`/items/${item.id}`
+	);
+	await expect(needs.getByText('Several records at Wikidata: pick one')).toBeVisible();
+	await needs.getByRole('button', { name: `Dismiss ${item.name}` }).click();
+	await expect(page.getByText('Nothing is waiting for you.')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	expect(undos).toBe(0);
+	await page.getByRole('button', { name: 'Remove the links it made' }).click();
+
+	await expect(page.getByText('Undone', { exact: true })).toBeVisible();
+	expect(undos).toBe(1);
+});
+
+test('recent runs are listed on the Sources page', async ({ page }) => {
+	await sourcesOn(page);
+	await page.route('**/api/v1/enrichment/runs?*', (route) => route.fulfill({ json: [run({})] }));
+	await page.goto('/sources');
+
+	const recent = page.getByRole('region', { name: 'Recent linking' });
+	await expect(recent.getByRole('link', { name: /Linking 2 items/ })).toHaveAttribute(
+		'href',
+		`/sources/runs/${RUN_ID}`
+	);
+});

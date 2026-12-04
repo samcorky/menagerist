@@ -1,0 +1,211 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { ArrowLeft } from '@lucide/svelte';
+	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import {
+		cancelEnrichmentRun,
+		dismissEnrichmentRunItem,
+		getEnrichmentRun,
+		pauseEnrichmentRun,
+		resumeEnrichmentRun,
+		undoEnrichmentRun,
+		type RunResponse
+	} from '$lib/api/client';
+	import { errorMessage, networkAwareError } from '$lib/api/errors';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import {
+		isMoving,
+		isOver,
+		runCounts,
+		runPercent,
+		runTitle,
+		statusWords
+	} from '$lib/enrichment-runs';
+	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
+	import LoadFailed from '$lib/components/load-failed.svelte';
+	import Page from '$lib/components/page.svelte';
+	import RunReviewItem from '$lib/components/run-review-item.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Progress } from '$lib/components/ui/progress/index.js';
+
+	// A run in the enrichment queue (#1108): how far it has got, the controls over it, and the
+	// items it left for the person.
+
+	const LOOK_AGAIN_MS = 3000;
+	const SHOWN = 20;
+
+	const id = $derived(page.params.id ?? '');
+	let run = $state<RunResponse | null>(null);
+	let missing = $state(false);
+	let failed = $state(false);
+	let busy = $state(false);
+	let confirmUndo = $state(false);
+	let shown = $state(SHOWN);
+	let seq = 0;
+
+	const review = $derived((run?.results ?? []).filter((result) => result.needs_review));
+	const madeLinks = $derived((run?.linked ?? 0) > 0);
+
+	$effect(() => {
+		void enrichmentSources.load();
+	});
+
+	$effect(() => {
+		const wanted = id;
+		untrack(() => {
+			run = null;
+			missing = false;
+			failed = false;
+			confirmUndo = false;
+			shown = SHOWN;
+			void load(wanted);
+		});
+	});
+
+	$effect(() => {
+		if (!run || !isMoving(run)) return;
+		const timer = setTimeout(() => void load(id), LOOK_AGAIN_MS);
+		return () => clearTimeout(timer);
+	});
+
+	async function load(wanted: string) {
+		const mine = ++seq;
+		const result = await getEnrichmentRun({ path: { run_id: wanted } });
+		if (mine !== seq) return;
+		if (result.response?.status === 404) {
+			missing = true;
+			return;
+		}
+		if (result.error || !result.data) {
+			// A passing fault while watching keeps what is already shown, and tries again.
+			if (run) run = { ...run };
+			else failed = true;
+			return;
+		}
+		failed = false;
+		run = result.data;
+	}
+
+	type Answer = { error?: unknown; response?: Response };
+
+	async function act(call: () => Promise<Answer>, done?: () => void) {
+		if (busy) return;
+		busy = true;
+		const result = await call();
+		busy = false;
+		if (result.error) {
+			const detail = result.response ? errorMessage(result.error) : networkAwareError(result).title;
+			toast.error(detail);
+		} else done?.();
+		await load(id);
+	}
+
+	const path = () => ({ path: { run_id: id } });
+
+	function undo() {
+		void act(
+			async () => {
+				const result = await undoEnrichmentRun(path());
+				if (result.data) {
+					const count = result.data.removed;
+					toast.success(`Removed ${count} ${count === 1 ? 'link' : 'links'}`);
+				}
+				return result;
+			},
+			() => (confirmUndo = false)
+		);
+	}
+</script>
+
+<svelte:head>
+	<title>{run ? runTitle(run) : 'Linking'} - Menagerist</title>
+</svelte:head>
+
+<Page width="reading" class="gap-5">
+	<Button href={resolve('/sources')} variant="ghost" size="sm" class="-ml-2 self-start">
+		<ArrowLeft class="size-4" aria-hidden="true" />
+		Sources
+	</Button>
+
+	{#if missing}
+		<div class="rounded-xl border bg-card p-5">
+			<p class="font-medium">This run isn't there</p>
+		</div>
+	{:else if failed}
+		<LoadFailed what="this run" onretry={() => void load(id)} />
+	{:else if !run}
+		<div aria-hidden="true"><ListRowSkeleton count={3} /></div>
+	{:else}
+		<header class="flex flex-col gap-2">
+			<h1 class="font-heading text-3xl font-semibold tracking-tight">{runTitle(run)}</h1>
+			<p role="status">{statusWords(run)}</p>
+			<Progress value={runPercent(run)} aria-label="Progress" />
+			<p class="text-sm text-muted-foreground">{runCounts(run)}</p>
+			{#if run.failure}
+				<p role="alert" class="text-sm text-destructive">{run.failure}</p>
+			{/if}
+		</header>
+
+		<div class="flex flex-wrap gap-2">
+			{#if isMoving(run)}
+				<Button
+					variant="outline"
+					aria-disabled={busy}
+					onclick={() => void act(() => pauseEnrichmentRun(path()))}
+				>
+					Pause
+				</Button>
+			{/if}
+			{#if run.status === 'paused'}
+				<Button aria-disabled={busy} onclick={() => void act(() => resumeEnrichmentRun(path()))}>
+					Resume
+				</Button>
+			{/if}
+			{#if !isOver(run)}
+				<Button
+					variant="outline"
+					aria-disabled={busy}
+					onclick={() => void act(() => cancelEnrichmentRun(path()))}
+				>
+					Cancel run
+				</Button>
+			{:else if madeLinks && !run.undone_at}
+				{#if confirmUndo}
+					<Button variant="destructive" aria-disabled={busy} onclick={undo}>
+						Remove the links it made
+					</Button>
+					<Button variant="ghost" onclick={() => (confirmUndo = false)}>Keep them</Button>
+				{:else}
+					<Button variant="outline" onclick={() => (confirmUndo = true)}>Undo</Button>
+				{/if}
+			{/if}
+		</div>
+
+		{#if review.length > 0}
+			<section aria-label="Needs you" class="flex flex-col gap-2">
+				<h2 class="font-medium">Needs you</h2>
+				<ul class="divide-y overflow-hidden rounded-xl border bg-card">
+					{#each review.slice(0, shown) as result (result.item_id)}
+						<RunReviewItem
+							{result}
+							{busy}
+							ondismiss={() =>
+								void act(() =>
+									dismissEnrichmentRunItem({ path: { run_id: id, node_id: result.item_id } })
+								)}
+						/>
+					{/each}
+				</ul>
+				{#if review.length > shown}
+					<Button variant="ghost" class="self-start" onclick={() => (shown += SHOWN)}>
+						Show more ({review.length - shown})
+					</Button>
+				{/if}
+			</section>
+		{:else if isOver(run)}
+			<p class="text-sm text-muted-foreground">Nothing is waiting for you.</p>
+		{/if}
+	{/if}
+</Page>
