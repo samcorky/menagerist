@@ -943,6 +943,7 @@ class GraphPackTarget:
             target_id=target_id,
             type=type_slug,
             attributes=spec.attributes,
+            cause=ChangeCause.IMPORT,
         )
         async with self._stores.choice_lists(self._scope) as source:
             edge = await CreateEdge(self._stores.uow(), self._access, source).handle(

@@ -6,21 +6,23 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.record_history import record_created
+from app.modules.graph.application.record_history import (
+    record_connected,
+    record_created,
+)
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.node import Node
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.item_companions import ItemCompanions  # noqa: TC001
-from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
+from app.modules.graph.ports.unit_of_work import GraphRepos, GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.shared_kernel.cqrs import CommandHandler
 
 if TYPE_CHECKING:
-    from app.modules.graph.ports.edge_repository import EdgeRepository
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
 
@@ -87,7 +89,7 @@ class DuplicateNode(CommandHandler[GraphUnitOfWork, DuplicateNodeCommand, Node])
             await repos.nodes.add(node)
             await record_created(repos, node, actor)
             if command.copy_relationships:
-                await self._copy_edges(repos.edges, source.id, node.id, actor)
+                await self._copy_edges(repos, source.id, node.id, actor)
             await self._uow.commit()
         if command.copy_media or command.copy_cover:
             await self._companions.copy_media(
@@ -104,12 +106,13 @@ class DuplicateNode(CommandHandler[GraphUnitOfWork, DuplicateNodeCommand, Node])
 
     async def _copy_edges(
         self,
-        edges: EdgeRepository,
+        repos: GraphRepos,
         source_id: uuid.UUID,
         node_id: uuid.UUID,
         actor: Actor,
     ) -> None:
         """Repeat each of the source's connections on the copy, same direction."""
+        edges = repos.edges
         scope = self.scope(actor)
         after: uuid.UUID | None = None
         while page := await edges.list_for_node(
@@ -117,13 +120,13 @@ class DuplicateNode(CommandHandler[GraphUnitOfWork, DuplicateNodeCommand, Node])
         ):
             for edge in page:
                 self._guard.assert_can_view(actor, edge.owner_id)
-                await edges.add(
-                    Edge.create(
-                        owner_id=actor.id,
-                        source_id=_swap(edge.source_id, source_id, node_id),
-                        target_id=_swap(edge.target_id, source_id, node_id),
-                        type=edge.type,
-                        attributes=copy.deepcopy(edge.attributes),
-                    )
+                made = Edge.create(
+                    owner_id=actor.id,
+                    source_id=_swap(edge.source_id, source_id, node_id),
+                    target_id=_swap(edge.target_id, source_id, node_id),
+                    type=edge.type,
+                    attributes=copy.deepcopy(edge.attributes),
                 )
+                await edges.add(made)
+                await record_connected(repos, made, actor)
             after = page[-1].id

@@ -11,9 +11,11 @@ from app.modules.graph.application._check_item_types import (
 from app.modules.graph.application._validate_attributes import validate_attributes
 from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_connected
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.errors import NodeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
@@ -39,6 +41,7 @@ class CreateEdgeCommand:
     target_id: uuid.UUID
     type: str
     attributes: dict[str, Any] = field(default_factory=dict)
+    cause: ChangeCause = ChangeCause.EDIT
 
 
 class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
@@ -97,6 +100,7 @@ class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
                 attributes=command.attributes,
             )
             await repos.edges.add(edge)
+            await record_connected(repos, edge, actor, cause=command.cause)
             await self._uow.commit()
         logger.info(
             "edge created",
