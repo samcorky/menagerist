@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from app.modules.graph.ports.edge_repository import EdgeRepository
     from app.modules.graph.ports.edge_type_repository import EdgeTypeRepository
     from app.modules.graph.ports.external_conditions import ExternalConditions
+    from app.modules.graph.ports.history_repository import HistoryRepository
     from app.modules.graph.ports.node_repository import NodeRepository
     from app.modules.graph.ports.node_type_repository import NodeTypeRepository
 
@@ -23,6 +24,8 @@ class GraphRepos:
     # Without these, media and collection conditions match nothing and warn.
     external: "ExternalConditions | None" = None
     definitions: "CollectionDefinitions | None" = None
+    # Without it no history is kept; both builders in the adapter supply one.
+    history: "HistoryRepository | None" = None
 
 
 GraphUnitOfWork = UnitOfWork[GraphRepos]

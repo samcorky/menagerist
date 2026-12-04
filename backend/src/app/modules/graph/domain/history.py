@@ -1,0 +1,166 @@
+"""The record of changes to items and connections.
+
+One entry per change, written in the same transaction as the change, so the history
+cannot disagree with the data. What differs is worked out by `shared_kernel.changes`.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any
+
+from app.shared_kernel.changes import Changes, snapshot
+from app.shared_kernel.mixins import Identifiable, Owned
+
+if TYPE_CHECKING:
+    from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.node import Node
+    from app.shared_kernel.actor import Actor
+
+
+class SubjectKind(StrEnum):
+    """What a history entry is about. Open to item types and other definitions."""
+
+    ITEM = "item"
+    CONNECTION = "connection"
+
+
+class HistoryKind(StrEnum):
+    """What happened."""
+
+    ITEM_CREATED = "item.created"
+    ITEM_UPDATED = "item.updated"
+    ITEM_DELETED = "item.deleted"
+    ITEM_RESTORED = "item.restored"
+    CONNECTION_ADDED = "connection.added"
+    CONNECTION_UPDATED = "connection.updated"
+    CONNECTION_REMOVED = "connection.removed"
+
+
+class ChangeCause(StrEnum):
+    """Why it happened: who alone cannot say, as a bulk run acts as the person."""
+
+    EDIT = "edit"
+    ENRICHMENT = "enrichment"
+    IMPORT = "import"
+    BULK = "bulk"
+    SYSTEM = "system"
+
+
+@dataclass(kw_only=True, eq=False)
+class HistoryEntry(Identifiable, Owned):
+    """One change. It belongs to the owner of what changed, not to who changed it.
+
+    `at` is the subject's own `updated_at` after the change, copied so the two match.
+    """
+
+    subject_kind: SubjectKind
+    subject_id: uuid.UUID
+    # The items concerned: the item itself, or both ends of a connection.
+    item_ids: tuple[uuid.UUID, ...]
+    kind: HistoryKind
+    actor_id: uuid.UUID
+    via_token: bool
+    cause: ChangeCause
+    run_id: uuid.UUID | None
+    changes: Changes
+    at: datetime
+
+    @classmethod
+    def for_item(
+        cls,
+        item: Node,
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes | None = None,
+        *,
+        cause: ChangeCause = ChangeCause.EDIT,
+        run_id: uuid.UUID | None = None,
+    ) -> HistoryEntry:
+        """An entry about `item`."""
+        return cls._about(
+            SubjectKind.ITEM,
+            item.id,
+            item.owner_id,
+            (item.id,),
+            item.updated_at,
+            kind,
+            actor,
+            changes,
+            cause,
+            run_id,
+        )
+
+    @classmethod
+    def for_connection(
+        cls,
+        edge: Edge,
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes | None = None,
+        *,
+        cause: ChangeCause = ChangeCause.EDIT,
+        run_id: uuid.UUID | None = None,
+    ) -> HistoryEntry:
+        """An entry about a connection, which concerns the items at both ends."""
+        return cls._about(
+            SubjectKind.CONNECTION,
+            edge.id,
+            edge.owner_id,
+            (edge.source_id, edge.target_id),
+            edge.updated_at,
+            kind,
+            actor,
+            changes,
+            cause,
+            run_id,
+        )
+
+    @classmethod
+    def _about(
+        cls,
+        subject_kind: SubjectKind,
+        subject_id: uuid.UUID,
+        owner_id: uuid.UUID | None,
+        item_ids: tuple[uuid.UUID, ...],
+        at: datetime,
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes | None,
+        cause: ChangeCause,
+        run_id: uuid.UUID | None,
+    ) -> HistoryEntry:
+        return cls(
+            id=uuid.uuid7(),
+            owner_id=owner_id,
+            subject_kind=subject_kind,
+            subject_id=subject_id,
+            item_ids=item_ids,
+            kind=kind,
+            actor_id=actor.id,
+            via_token=actor.grants is not None,
+            cause=cause,
+            run_id=run_id,
+            changes=dict(changes or {}),
+            at=at,
+        )
+
+
+def item_values(item: Node) -> dict[str, Any]:
+    """A copy of what an item holds, one key per field."""
+    return snapshot(
+        {
+            "name": item.name,
+            "type": item.type,
+            "description": item.description,
+            "tags": item.tags,
+            "extra_schema": item.extra_schema,
+        },
+        attributes=item.attributes,
+    )
+
+
+def connection_values(edge: Edge) -> dict[str, Any]:
+    """A copy of what a connection holds: its type and its details."""
+    return snapshot({"type": edge.type}, attributes=edge.attributes)

@@ -2551,3 +2551,13 @@ A source's birthday (`1964-09-02`) could not fill a Date or a Partial date field
 - **Nothing is guessed.** A year must be written in four digits (dateutil reads "90" as 1990), a day with no month is refused, and an impossible date (`1964-02-30`) is refused. Words it does not know are skipped, so "c. 1964" is 1964.
 - **`python-dateutil` over `dateparser`:** small, with only `six` beside it, where `dateparser` brings many languages and relative phrases ("last Tuesday") we do not need, at a far larger size in the image.
 - **Enrichment gains a Date target,** so a full date fills a Date field and as much of one as is written fills a Partial date field.
+
+## Changes are kept as history, written with the change (2026-12-04)
+
+A change overwrote the row and the old value was gone, and nothing told a person's own edit from an enrichment (#832, #1066).
+
+- **A table written in the same transaction** (`history_entries`, a repository in `GraphRepos`), so history cannot disagree with the data and nothing runs in the background. No outbox yet: it earns its place with a second consumer, and entries are shaped like events so one can follow.
+- **An entry says who and why.** The actor (and whether through a token) and a `cause` (`edit`, `enrichment`, `import`, `bulk`, `system`), since a bulk run acts as the person; a `run_id` groups one run. It belongs to the owner of what changed. `item_ids` holds both ends of a connection, so it shows in each item's history.
+- **Changes are per field, old and new** (`shared_kernel/changes.py`: `snapshot`, `changes_between`, `tracking`). A missing `old` is an addition and a missing `new` a removal, apart from a null; lists and objects are kept whole. JSON Patch was rejected for keeping no old values, and merge patch for not telling removal from null. Keeping both is what lets a later undo restore a value only where it has not changed since.
+- **`at` is the subject's own `updated_at`,** copied rather than read from the clock again.
+- **Full backups keep it;** deleting an item for good will remove its entries.

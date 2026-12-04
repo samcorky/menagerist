@@ -1,0 +1,89 @@
+"""Postgres-backed `HistoryRepository`."""
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy import delete, select
+
+from app.modules.graph.adapters.persistence.models import HistoryEntryModel
+from app.modules.graph.domain.history import (
+    ChangeCause,
+    HistoryEntry,
+    HistoryKind,
+    SubjectKind,
+)
+from app.platform.orm_mixins import owned_by
+
+if TYPE_CHECKING:
+    import builtins
+    import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.shared_kernel.content_filter import ContentFilter
+
+
+def _to_domain(model: HistoryEntryModel) -> HistoryEntry:
+    """Convert an ORM row into the domain entry."""
+    return HistoryEntry(
+        id=model.id,
+        owner_id=model.owner_id,
+        subject_kind=SubjectKind(model.subject_kind),
+        subject_id=model.subject_id,
+        item_ids=tuple(model.item_ids),
+        kind=HistoryKind(model.kind),
+        actor_id=model.actor_id,
+        via_token=model.via_token,
+        cause=ChangeCause(model.cause),
+        run_id=model.run_id,
+        changes=model.changes,
+        at=model.at,
+    )
+
+
+class SqlAlchemyHistoryRepository:
+    """Postgres-backed `HistoryRepository`, scoped to a single session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, entry: HistoryEntry) -> None:
+        """Add one entry; it is written when the transaction commits."""
+        self._session.add(
+            HistoryEntryModel(
+                id=entry.id,
+                owner_id=entry.owner_id,
+                subject_kind=entry.subject_kind,
+                subject_id=entry.subject_id,
+                item_ids=list(entry.item_ids),
+                kind=entry.kind,
+                actor_id=entry.actor_id,
+                via_token=entry.via_token,
+                cause=entry.cause,
+                run_id=entry.run_id,
+                changes=entry.changes,
+                at=entry.at,
+            )
+        )
+
+    async def list_for_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> builtins.list[HistoryEntry]:
+        """Every entry in `scope` concerning the item, newest first."""
+        statement = (
+            select(HistoryEntryModel)
+            .where(
+                HistoryEntryModel.item_ids.contains([item_id]),
+                owned_by(HistoryEntryModel, scope.user_id),
+            )
+            .order_by(HistoryEntryModel.at.desc(), HistoryEntryModel.id.desc())
+        )
+        rows = await self._session.scalars(statement)
+        return [_to_domain(row) for row in rows]
+
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        """Remove every entry concerning the item."""
+        await self._session.execute(
+            delete(HistoryEntryModel).where(
+                HistoryEntryModel.item_ids.contains([item_id])
+            )
+        )

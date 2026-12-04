@@ -88,6 +88,7 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
     cursor in `paging.py` uses them. `http` (status names) and `urllib` (splitting an
     address) are the same: `outbound_reply.py` reads a reply with them. `dateutil` is
     pure computation too: `dates.py` reads a date written in words with its parser.
+    `copy` and `contextlib` serve `changes.py`, which snapshots a state around a block.
     """
     rule = (
         project_files(SRC_PATH)
@@ -102,6 +103,8 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
         .matching("enum*")
         .matching("abc*")
         .matching("collections*")
+        .matching("contextlib")
+        .matching("copy")
         .matching("hashlib*")
         .matching("re*")
         .matching("math")

@@ -20,6 +20,7 @@ TABLE_RULES = {
             "nodes",
             "node_favourites",
             "edges",
+            "history_entries",
             "collections",
             "collection_members",
             "media_assets",

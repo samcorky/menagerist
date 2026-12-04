@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Uuid, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -212,3 +212,24 @@ class EdgeTypeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     target_types: Mapped[list[str]] = mapped_column(
         ARRAY(String), default=list, server_default="{}"
     )
+
+
+class HistoryEntryModel(IdentifiableMixin, OwnedMixin, Base):
+    """ORM row for one change to an item or a connection."""
+
+    __tablename__ = "history_entries"
+    __table_args__ = (
+        Index("ix_history_entries_item_ids", "item_ids", postgresql_using="gin"),
+        Index("ix_history_entries_owner_id_at", "owner_id", "at"),
+    )
+
+    subject_kind: Mapped[str]
+    subject_id: Mapped[uuid.UUID]
+    item_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
+    kind: Mapped[str]
+    actor_id: Mapped[uuid.UUID]
+    via_token: Mapped[bool]
+    cause: Mapped[str]
+    run_id: Mapped[uuid.UUID | None]
+    changes: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
