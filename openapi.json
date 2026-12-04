@@ -2291,6 +2291,13 @@
                 },
                 "description": "Delete node with the id from this response."
               },
+              "ListNodeHistory": {
+                "operationId": "list_node_history",
+                "parameters": {
+                  "node_id": "$response.body#/id"
+                },
+                "description": "List node history with the id from this response."
+              },
               "ListNodeContents": {
                 "operationId": "list_node_contents",
                 "parameters": {
@@ -2746,6 +2753,13 @@
                   "node_id": "$response.body#/0/id"
                 },
                 "description": "Delete node with the id from this response."
+              },
+              "ListNodeHistory": {
+                "operationId": "list_node_history",
+                "parameters": {
+                  "node_id": "$response.body#/0/id"
+                },
+                "description": "List node history with the id from this response."
               },
               "ListNodeContents": {
                 "operationId": "list_node_contents",
@@ -5260,6 +5274,13 @@
                 },
                 "description": "Delete node with the id from this response."
               },
+              "ListNodeHistory": {
+                "operationId": "list_node_history",
+                "parameters": {
+                  "node_id": "$response.body#/id"
+                },
+                "description": "List node history with the id from this response."
+              },
               "ListNodeContents": {
                 "operationId": "list_node_contents",
                 "parameters": {
@@ -5534,6 +5555,13 @@
                   "node_id": "$response.body#/id"
                 },
                 "description": "Delete node with the id from this response."
+              },
+              "ListNodeHistory": {
+                "operationId": "list_node_history",
+                "parameters": {
+                  "node_id": "$response.body#/id"
+                },
+                "description": "List node history with the id from this response."
               },
               "ListNodeContents": {
                 "operationId": "list_node_contents",
@@ -5944,6 +5972,295 @@
           }
         },
         "x-required-permission": "graph:item:write"
+      }
+    },
+    "/api/v1/nodes/{node_id}/history": {
+      "get": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "List Node History",
+        "description": "List an item's changes and its connections', newest first.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "list_node_history",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/HistorySort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`.",
+              "title": "Order"
+            },
+            "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntryResponse"
+                  },
+                  "title": "Response List Node History",
+                  "description": "Each entry is a `HistoryEntryResponse`."
+                },
+                "example": [
+                  {
+                    "action": "updated",
+                    "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+                    "cause": "bulk",
+                    "changes": {
+                      "name": {
+                        "new": "Aliens",
+                        "old": "Alien"
+                      }
+                    },
+                    "created_at": "2026-08-23T10:14:44.465954Z",
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+                    "item_ids": [
+                      "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    ],
+                    "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                    "subject_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                    "subject_kind": "item",
+                    "via_token": false
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Changes in total. Always exact.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested node does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NodeNotFoundError",
+                  "status": 404,
+                  "detail": "Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
       }
     },
     "/api/v1/nodes/{node_id}/contents": {
@@ -40769,6 +41086,18 @@
           }
         ]
       },
+      "ChangeCause": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "enrichment",
+          "import",
+          "bulk",
+          "system"
+        ],
+        "title": "ChangeCause",
+        "description": "Why it happened: who alone cannot say, as a bulk run acts as the person."
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -43120,6 +43449,141 @@
             "status": "pass"
           }
         ]
+      },
+      "HistoryAction": {
+        "type": "string",
+        "enum": [
+          "created",
+          "updated",
+          "deleted",
+          "restored",
+          "added",
+          "removed"
+        ],
+        "title": "HistoryAction",
+        "description": "What a history entry says happened to its subject."
+      },
+      "HistoryEntryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The entry's id."
+          },
+          "action": {
+            "$ref": "#/components/schemas/HistoryAction",
+            "description": "What happened to it. Items are created, updated, deleted and restored; connections added, updated and removed."
+          },
+          "subject_kind": {
+            "$ref": "#/components/schemas/SubjectKind",
+            "description": "An item or a connection."
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id",
+            "description": "The item or connection changed."
+          },
+          "item_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Item Ids",
+            "description": "The items concerned: the item, or both ends of a connection."
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actor Id",
+            "description": "Who made the change."
+          },
+          "via_token": {
+            "type": "boolean",
+            "title": "Via Token",
+            "description": "Whether it was made with an access token."
+          },
+          "cause": {
+            "$ref": "#/components/schemas/ChangeCause",
+            "description": "Why: an edit, an enrichment, an import, a bulk action or the system."
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "Shared by the entries of one bulk action; null otherwise."
+          },
+          "changes": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Changes",
+            "description": "Each changed value with what it was (`old`) and became (`new`); a missing `old` means added and a missing `new` removed."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it happened."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "subject_kind",
+          "subject_id",
+          "item_ids",
+          "actor_id",
+          "via_token",
+          "cause",
+          "run_id",
+          "changes",
+          "created_at"
+        ],
+        "title": "HistoryEntryResponse",
+        "description": "One recorded change to an item or to one of its connections.",
+        "examples": [
+          {
+            "action": "updated",
+            "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+            "cause": "bulk",
+            "changes": {
+              "name": {
+                "new": "Aliens",
+                "old": "Alien"
+              }
+            },
+            "created_at": "2026-08-23T10:14:44.465954Z",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+            "item_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+            ],
+            "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+            "subject_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+            "subject_kind": "item",
+            "via_token": false
+          }
+        ]
+      },
+      "HistorySort": {
+        "type": "string",
+        "enum": [
+          "created_at"
+        ],
+        "title": "HistorySort",
+        "description": "What a history can be sorted by: when each change happened."
       },
       "IdentityPermission": {
         "type": "string",
@@ -49695,6 +50159,15 @@
         ],
         "title": "StageMediaBody",
         "description": "The multipart form for `stage_media`."
+      },
+      "SubjectKind": {
+        "type": "string",
+        "enum": [
+          "item",
+          "connection"
+        ],
+        "title": "SubjectKind",
+        "description": "What a history entry is about. Open to item types and other definitions."
       },
       "SystemPermission": {
         "type": "string",
