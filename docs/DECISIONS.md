@@ -2597,11 +2597,20 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## Wikidata gives films, series and books too (2026-12-04)
+
+- **Kinds are named as TMDB and Open Library name theirs** (`movie`, `tv`, `book`, `person`), and so are fields that mean the same thing, so sources can be combined (#965).
+- **A kind is a list of classes** (`haswbstatement:P31=a|P31=b…`): Wikidata files a record under the narrowest class and the search cannot follow subclasses. A rarer class is missed by name, and by id too.
+- **A book is the work, not an edition:** its date is when it was first published, it has no ISBN, and its Open Library id is the work (`olwork`), which never makes an edition yours.
+- **Several release dates give the earliest,** as precisely as it is known. Running time is taken only when stated in minutes. Names are in English.
+- **Credits are records of people** on the record's page (directors or creators and cast; authors), 20 a group. A series' directors are left out: they are listed per episode.
+- **Whole records are asked for five at a time,** as one can run to hundreds of kilobytes.
+
 ## Wikidata is a source of people first (2026-12-04)
 
 A person's birth date, places and ids are best held by Wikidata, which also names the ids other databases use for them (#1091).
 
 - **The action API only** (`www.wikidata.org/w/api.php`): a search filtered to humans (`haswbstatement:P31=Q5`, so an episode about someone is never offered) and `wbgetentities`. An IMDb person id is looked up as a statement; a Wikidata id is read directly. What a person types has the search engine's own syntax taken out.
 - **Dates keep their precision** (day, month or year); anything coarser or before the common era is left out. A preferred statement wins and a deprecated one is never used. Places and occupations take a second request for their names, in English.
-- **No pictures:** they are on Wikimedia Commons under licences of their own (#364). Films, series and books follow.
+- **No pictures:** they are on Wikimedia Commons under licences of their own (#364).
 - **"Powered by Wikidata" sits beside its credit** (`credit-logos/wikidata.svg`, "Powered by WIKIDATA (plain).svg" from Wikimedia Commons, unaltered). Wikidata's data access page offers these badges and asks for credit although CC0 requires none, without implying endorsement; the credit links only to Wikidata and carries a trademark notice. The Status page gives the source a globe.

@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "Q111984153": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "genre of fiction made to appeal to adolescents and young adults"
+        }
+      },
+      "id": "Q111984153",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "young adult fiction"
+        }
+      },
+      "type": "item"
+    },
+    "Q130232": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "film genre"
+        }
+      },
+      "id": "Q130232",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "drama film"
+        }
+      },
+      "type": "item"
+    },
+    "Q1366112": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "television series genre"
+        }
+      },
+      "id": "Q1366112",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "drama television series"
+        }
+      },
+      "type": "item"
+    },
+    "Q145": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "island country in north-west Europe"
+        }
+      },
+      "id": "Q145",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "United Kingdom"
+        }
+      },
+      "type": "item"
+    },
+    "Q1860": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "West Germanic language"
+        }
+      },
+      "id": "Q1860",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "English"
+        }
+      },
+      "type": "item"
+    },
+    "Q188473": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "film genre"
+        }
+      },
+      "id": "Q188473",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "action film"
+        }
+      },
+      "type": "item"
+    },
+    "Q191084": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actor (1959\u20132025)"
+        }
+      },
+      "id": "Q191084",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Val Kilmer"
+        }
+      },
+      "type": "item"
+    },
+    "Q193648": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "British film director and producer (1944\u20132012)"
+        }
+      },
+      "id": "Q193648",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Tony Scott"
+        }
+      },
+      "type": "item"
+    },
+    "Q229147": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actress"
+        }
+      },
+      "id": "Q229147",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Kelly McGillis"
+        }
+      },
+      "type": "item"
+    },
+    "Q271050": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actress"
+        }
+      },
+      "id": "Q271050",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Anna Gunn"
+        }
+      },
+      "type": "item"
+    },
+    "Q294660": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American TV channel"
+        }
+      },
+      "id": "Q294660",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "AMC"
+        }
+      },
+      "type": "item"
+    },
+    "Q30": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "country located primarily in North America"
+        }
+      },
+      "id": "Q30",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "United States"
+        }
+      },
+      "type": "item"
+    },
+    "Q302491": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actor (born 1979)"
+        }
+      },
+      "id": "Q302491",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Aaron Paul"
+        }
+      },
+      "type": "item"
+    },
+    "Q37079": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actor and film producer (born 1962)"
+        }
+      },
+      "id": "Q37079",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Tom Cruise"
+        }
+      },
+      "type": "item"
+    },
+    "Q3811649": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "fantasy literature for children"
+        }
+      },
+      "id": "Q3811649",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "juvenile fantasy"
+        }
+      },
+      "type": "item"
+    },
+    "Q432385": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American actor"
+        }
+      },
+      "id": "Q432385",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Dean Norris"
+        }
+      },
+      "type": "item"
+    },
+    "Q4500": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "American writer, producer, and director (born 1967)"
+        }
+      },
+      "id": "Q4500",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Vince Gilligan"
+        }
+      },
+      "type": "item"
+    },
+    "Q7976": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "set of dialects of the English language spoken in the United States"
+        }
+      },
+      "id": "Q7976",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "American English"
+        }
+      },
+      "type": "item"
+    },
+    "Q892": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "English writer and philologist (1892\u20131973)"
+        }
+      },
+      "id": "Q892",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "J. R. R. Tolkien"
+        }
+      },
+      "type": "item"
+    },
+    "Q9335577": {
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "television series genre"
+        }
+      },
+      "id": "Q9335577",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "crime television series"
+        }
+      },
+      "type": "item"
+    }
+  }
+}
