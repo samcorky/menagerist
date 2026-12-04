@@ -1,0 +1,176 @@
+"""Link an item wherever a shared id leaves no doubt which record it is."""
+
+import uuid
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar
+
+import structlog
+
+from app.modules.enrichment.application.ask_by_ids import Answer, Target
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.suggest_item_matches import ask_for_item
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.errors import (
+    ProviderBusyError,
+    ProviderUnavailableError,
+)
+from app.modules.enrichment.domain.provider import EnrichedRecord
+
+# Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
+from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
+from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
+from app.shared_kernel.access import Access, Content
+from app.shared_kernel.cqrs import CommandHandler
+from app.shared_kernel.errors import NotFoundError
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.shared_kernel.access_guard import AccessGuard
+    from app.shared_kernel.actor import Actor
+
+logger = structlog.get_logger()
+
+
+@dataclass(kw_only=True)
+class AutoLinkItemCommand:
+    """Request to link an item everywhere that is certain."""
+
+    item_id: uuid.UUID
+
+
+@dataclass(frozen=True, kw_only=True)
+class LinkedRecord:
+    """A link made, so it can be named and taken back."""
+
+    link_id: uuid.UUID
+    provider: str
+    external_id: str
+    title: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemLinkOutcome:
+    """What became of one item: linked, left to pick, or not able to be asked.
+
+    `choose` names the sources holding several candidates; `failed` pairs a source
+    with why it could not answer. All three empty means nothing was found.
+    """
+
+    item_id: uuid.UUID
+    linked: tuple[LinkedRecord, ...] = ()
+    choose: tuple[str, ...] = ()
+    failed: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Read:
+    """A record certain to be the item's, read from its source."""
+
+    target: Target
+    title: str
+    record: EnrichedRecord
+
+
+class AutoLinkItem(
+    CommandHandler[EnrichmentUnitOfWork, AutoLinkItemCommand, ItemLinkOutcome]
+):
+    """Link the item at each of its type's sources where exactly one record is found.
+
+    It goes by shared ids alone, as suggestions do. No value on the item changes, and
+    a link that exists, or appears while the sources are being asked, is never
+    replaced. No transaction is held while a source is asked.
+    """
+
+    access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
+
+    def __init__(
+        self,
+        uow: EnrichmentUnitOfWork,
+        guard: AccessGuard,
+        registry: ProviderRegistry,
+        settings: ProviderSettings,
+        item_types: ItemTypes,
+    ) -> None:
+        super().__init__(uow, guard)
+        self._registry = registry
+        self._settings = settings
+        self._item_types = item_types
+
+    async def _handle(
+        self, command: AutoLinkItemCommand, actor: Actor
+    ) -> ItemLinkOutcome:
+        """Ask by shared id, read each certain record, then save the links."""
+        scope = self.scope(actor)
+        async with self._uow as repos:
+            wanted, answers = await ask_for_item(
+                repos,
+                self._registry,
+                self._settings,
+                self._item_types,
+                command.item_id,
+                scope,
+            )
+        read, choose, failed = await _read_certain(wanted, answers)
+        linked = await self._save(command.item_id, read, actor) if read else ()
+        logger.debug("item auto linked", item_id=command.item_id, links=len(linked))
+        return ItemLinkOutcome(
+            item_id=command.item_id, linked=linked, choose=choose, failed=failed
+        )
+
+    async def _save(
+        self, item_id: uuid.UUID, read: tuple[_Read, ...], actor: Actor
+    ) -> tuple[LinkedRecord, ...]:
+        """Link each record read, bar a source linked since it was asked."""
+        linked: list[LinkedRecord] = []
+        async with self._uow as repos:
+            found = await repos.links.list_for_item(item_id, scope=self.scope(actor))
+            taken = {link.provider for link in found}
+            for entry in read:
+                key = entry.target.provider.info.key
+                if key in taken:
+                    continue
+                link = EnrichmentLink.create(
+                    actor.id,
+                    item_id,
+                    key,
+                    entry.target.kind,
+                    entry.record.external_id,
+                    {},
+                )
+                link.know(entry.record.identifiers)
+                await repos.links.add(link)
+                linked.append(
+                    LinkedRecord(
+                        link_id=link.id,
+                        provider=key,
+                        external_id=entry.record.external_id,
+                        title=entry.title,
+                    )
+                )
+            await self._uow.commit()
+        return tuple(linked)
+
+
+async def _read_certain(
+    wanted: list[Target], answers: dict[str, Answer]
+) -> tuple[tuple[_Read, ...], tuple[str, ...], tuple[tuple[str, str], ...]]:
+    """Read each source's one record; list those to pick from and those that failed."""
+    read: list[_Read] = []
+    choose: list[str] = []
+    failed: list[tuple[str, str]] = []
+    for target in wanted:
+        key = target.provider.info.key
+        answer = answers.get(key)
+        if isinstance(answer, str):
+            failed.append((key, answer))
+        elif answer and len(answer) > 1:
+            choose.append(key)
+        elif answer:
+            try:
+                record = await target.provider.fetch(target.kind, answer[0].external_id)
+            except (NotFoundError, ProviderUnavailableError, ProviderBusyError) as exc:
+                failed.append((key, str(exc)))
+            else:
+                read.append(_Read(target=target, title=answer[0].title, record=record))
+    return tuple(read), tuple(choose), tuple(failed)

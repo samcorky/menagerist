@@ -19,11 +19,13 @@ from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
+    from app.modules.enrichment.application.ask_by_ids import Answer
     from app.modules.enrichment.application.registry import ProviderRegistry
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
+    from app.shared_kernel.content_filter import ContentFilter
 
 
 @dataclass(kw_only=True)
@@ -65,28 +67,54 @@ class SuggestItemMatches(
     ) -> list[LookupGroup]:
         """Return a group for each source with one record to suggest, or a failure."""
         scope = self.scope(actor)
-        item = await self._item_types.of_item(query.item_id, scope=scope)
-        if item is None:
-            raise ItemNotFoundError(f"Item {query.item_id} not found")
-        if item.type is None:
-            return []
-        enabled = {p.info.key: p for p in await self._registry.enabled(self._settings)}
-        links = await self._repos.links.list_for_item(query.item_id, scope=scope)
-        linked = {link.provider for link in links}
-        wanted = [
-            Target(provider=enabled[source.provider], kind=source.kind)
-            for source in await own_or_inherited(self._repos, item.type, scope)
-            if source.provider in enabled
-            and source.provider not in linked
-            and enabled[source.provider].info.kind(source.kind)
-        ]
-        known = {identifier for link in links for identifier in link.identifiers}
-        if not wanted or not known:
-            return []
-        taken = linked | {target.provider.info.key for target in wanted}
-        answers = await ask_all([*wanted, *_bridges(enabled, taken, links)], known)
+        wanted, answers = await ask_for_item(
+            self._repos,
+            self._registry,
+            self._settings,
+            self._item_types,
+            query.item_id,
+            scope,
+        )
         groups = await answer_groups(self._repos, wanted, answers, scope)
         return [g for g in groups if g.failure or len(g.records) == 1]
+
+
+async def ask_for_item(
+    repos: EnrichmentRepos,
+    registry: ProviderRegistry,
+    settings: ProviderSettings,
+    item_types: ItemTypes,
+    item_id: uuid.UUID,
+    scope: ContentFilter,
+) -> tuple[list[Target], dict[str, Answer]]:
+    """The item type's sources the item is not linked at, and what each answered.
+
+    Nothing is asked when there is no such source or no shared id to ask by.
+
+    Raises:
+        ItemNotFoundError: If the item cannot be seen.
+    """
+    item = await item_types.of_item(item_id, scope=scope)
+    if item is None:
+        raise ItemNotFoundError(f"Item {item_id} not found")
+    if item.type is None:
+        return [], {}
+    enabled = {p.info.key: p for p in await registry.enabled(settings)}
+    links = await repos.links.list_for_item(item_id, scope=scope)
+    linked = {link.provider for link in links}
+    wanted = [
+        Target(provider=enabled[source.provider], kind=source.kind)
+        for source in await own_or_inherited(repos, item.type, scope)
+        if source.provider in enabled
+        and source.provider not in linked
+        and enabled[source.provider].info.kind(source.kind)
+    ]
+    known = {identifier for link in links for identifier in link.identifiers}
+    if not wanted or not known:
+        return [], {}
+    taken = linked | {target.provider.info.key for target in wanted}
+    answers = await ask_all([*wanted, *_bridges(enabled, taken, links)], known)
+    return wanted, answers
 
 
 def _bridges(

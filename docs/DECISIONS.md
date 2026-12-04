@@ -2597,6 +2597,11 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 - **An hour at most** (`MAX_PAUSE`), so a mistaken header cannot switch a source off for days.
 - **The pause is its own entry in the short-lived store,** expiring by itself, so recording another call cannot lift it; the process that was refused also keeps it in memory for when the store is down. The Status page shows the source as waiting.
 
+## Bulk linking makes only the links that are certain (2026-12-04)
+
+- **One record by shared id, or no link** (#1108): the same asking as suggestions. Several candidates are left to pick, and a source that cannot be asked or read is reported.
+- **Starting a run is the person's confirmation,** which is why these links, unlike suggestions, are saved without a click each. They change no values, never replace a link, and are recorded so a run can be taken back.
+
 ## An item's other matches are suggested, never made (2026-12-04)
 
 - **From the ids kept with the item's matches** (#1103), so a matched source is not asked again. Only the item type's sources are suggested; other turned-on sources may be asked, to supply an id two of them need to meet.
