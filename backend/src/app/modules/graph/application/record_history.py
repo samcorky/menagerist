@@ -3,14 +3,17 @@
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
+from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.history import (
     ChangeCause,
     HistoryEntry,
     HistoryKind,
     connection_values,
+    counts_as_own_edit,
     item_values,
 )
 from app.shared_kernel.changes import changes_between, tracking
+from app.shared_kernel.content_filter import ContentFilter
 
 if TYPE_CHECKING:
     import uuid
@@ -33,7 +36,12 @@ async def record_item(
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
 ) -> None:
-    """Add an entry about `item` as it now stands."""
+    """Add an entry about `item` as it now stands, noting the person's own work."""
+    if kind is not HistoryKind.ITEM_DELETED and counts_as_own_edit(cause, run_id):
+        item.edited_at = item.updated_at
+        await repos.nodes.mark_edited(
+            item.id, item.updated_at, scope=owner_scope(item.owner_id)
+        )
     if repos.history is None:
         return
     await repos.history.add(
@@ -108,10 +116,20 @@ async def record_connected(
     edge: Edge,
     actor: Actor,
     *,
+    added_from: uuid.UUID | None = None,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
 ) -> None:
-    """Record a new connection, with its type and details as new."""
+    """Record a new connection, with its type and details as new.
+
+    It counts as work on `added_from`, the item it was added from, not the other end.
+    """
+    if added_from is not None and counts_as_own_edit(cause, None):
+        # Whoever owns that item: the use case has already checked the actor may
+        # connect from it.
+        await repos.nodes.mark_edited(
+            added_from, edge.updated_at, scope=ContentFilter.everyone()
+        )
     await record_connection(
         repos,
         edge,

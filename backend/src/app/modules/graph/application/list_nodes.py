@@ -66,6 +66,7 @@ class NodeSort(StrEnum):
     TYPE = "type"
     CREATED_AT = "created_at"
     UPDATED_AT = "updated_at"
+    EDITED_AT = "edited_at"
 
 
 # What the search engine can order a smart collection by.
@@ -73,6 +74,7 @@ _SMART_SORTS = {
     NodeSort.NAME: "name",
     NodeSort.CREATED_AT: "created",
     NodeSort.UPDATED_AT: "updated",
+    NodeSort.EDITED_AT: "edited",
 }
 
 
@@ -232,7 +234,9 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             return ()
         by = _SMART_SORTS.get(query.sort)
         if by is None:
-            msg = "A smart collection sorts by name, created_at or updated_at."
+            msg = (
+                "A smart collection sorts by name, created_at, updated_at or edited_at."
+            )
             raise ValidationError(msg)
         return (SortKey(by=by, dir=query.order.value),)  # type: ignore[arg-type]
 
@@ -242,7 +246,11 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         after = query.after
         if after is None:
             return None
-        numeric = query.sort in {NodeSort.CREATED_AT, NodeSort.UPDATED_AT}
+        numeric = query.sort in {
+            NodeSort.CREATED_AT,
+            NodeSort.UPDATED_AT,
+            NodeSort.EDITED_AT,
+        }
         for value in after.values:
             if isinstance(value, bool) or not (
                 isinstance(value, int | float) if numeric else isinstance(value, str)

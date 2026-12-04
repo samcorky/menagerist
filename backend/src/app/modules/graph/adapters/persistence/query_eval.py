@@ -265,7 +265,13 @@ def _field_matches(node: Node, condition: FieldCondition, ctx: ResolvedQuery) ->
 
 
 def _date_matches(node: Node, condition: DateCondition, ctx: ResolvedQuery) -> bool:
-    stamp = node.created_at if condition.on == "created" else node.updated_at
+    stamp = {
+        "created": node.created_at,
+        "updated": node.updated_at,
+        "edited": node.edited_at,
+    }[condition.on]
+    if stamp is None:
+        return False
     day = stamp.astimezone(UTC).date().isoformat()
     operand = _resolve(condition.value, node, "date", ctx.today)
     if condition.op == "between":
@@ -482,6 +488,10 @@ def sort_values(node: Node, ctx: ResolvedQuery) -> tuple[SortValue, ...]:
             values.append(node.created_at.timestamp())
         elif key.by == "updated":
             values.append(node.updated_at.timestamp())
+        elif key.by == "edited":
+            values.append(
+                None if node.edited_at is None else node.edited_at.timestamp()
+            )
         else:
             values.append(_field_sort_value(node, key, ctx))
     return tuple(values)

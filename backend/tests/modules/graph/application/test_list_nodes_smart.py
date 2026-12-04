@@ -376,7 +376,9 @@ async def test_a_smart_collection_cannot_sort_by_type(world: World) -> None:
     await world.item("Alien", rating=5)
     collection = world.smart(_query(_rating("=", 5)))
 
-    with pytest.raises(ValidationError, match="name, created_at or updated_at"):
+    with pytest.raises(
+        ValidationError, match="name, created_at, updated_at or edited_at"
+    ):
         await world.use_case.handle(
             ListNodesQuery(collection=collection, sort=NodeSort.TYPE), AS_ALICE
         )

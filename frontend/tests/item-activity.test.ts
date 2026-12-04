@@ -19,4 +19,17 @@ describe('itemActivity', () => {
 		const at = now.toISOString();
 		expect(itemActivity({ created_at: at, updated_at: at }, now)).toBe('Added just now');
 	});
+
+	it("tells the person's own last work from a later change made for them", () => {
+		expect(
+			itemActivity(
+				{
+					created_at: '2026-11-01T00:00:00Z',
+					edited_at: '2026-11-20T12:00:00Z',
+					updated_at: '2026-12-04T11:00:00Z'
+				},
+				now
+			)
+		).toBe('Updated 14 days ago');
+	});
 });

@@ -13,9 +13,9 @@ export const newestQuery = (): Query => ({
 });
 
 export const editedQuery = (): Query => ({
-	v: 1,
-	where: null,
-	sort: [{ by: 'updated', dir: 'desc' }]
+	// Only items the person has worked on: one merely imported is not somewhere they left off.
+	...where({ kind: 'date', on: 'edited', op: '>=', value: '1970-01-01' }),
+	sort: [{ by: 'edited', dir: 'desc' }]
 });
 
 /** Every item: counting it gives the exact total. */

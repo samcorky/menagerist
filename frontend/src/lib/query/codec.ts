@@ -272,7 +272,7 @@ function condition(data: Rec): Condition | null {
 			const op = data.op;
 			const on = data.on;
 			if (typeof op !== 'string' || !DATE_OPERATORS.has(op)) return null;
-			if (on !== 'created' && on !== 'updated') return null;
+			if (on !== 'created' && on !== 'updated' && on !== 'edited') return null;
 			const value = comparisonValue(op, data);
 			return value === null || value === undefined ? null : { kind: 'date', on, op, value };
 		}
@@ -302,8 +302,8 @@ function condition(data: Rec): Condition | null {
 function sortKey(data: unknown): SortKey | null {
 	if (!isRec(data)) return null;
 	const by = data.by;
-	if (by !== 'name' && by !== 'created' && by !== 'updated' && by !== 'field') return null;
-	const out: SortKey = { by };
+	if (!['name', 'created', 'updated', 'edited', 'field'].includes(by as string)) return null;
+	const out: SortKey = { by: by as SortKey['by'] };
 	if (data.dir !== undefined) {
 		if (data.dir !== 'asc' && data.dir !== 'desc') return null;
 		out.dir = data.dir;

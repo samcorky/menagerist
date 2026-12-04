@@ -1,6 +1,37 @@
 {
   "valid": [
     {
+      "name": "sort by edited desc",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "edited",
+            "dir": "desc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "edited on or after a day",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "date",
+              "on": "edited",
+              "op": ">=",
+              "value": "2026-01-01"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
       "name": "empty query",
       "query": {
         "v": 1,

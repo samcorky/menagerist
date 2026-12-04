@@ -378,7 +378,11 @@ def _field(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
 
 
 def _date(condition: DateCondition, ctx: ResolvedQuery) -> _Bool:
-    stamp = NodeModel.created_at if condition.on == "created" else NodeModel.updated_at
+    stamp = {
+        "created": NodeModel.created_at,
+        "updated": NodeModel.updated_at,
+        "edited": NodeModel.edited_at,
+    }[condition.on]
     day = func.to_char(func.timezone("UTC", stamp), "YYYY-MM-DD").collate(_C)
     return _never_null(
         _ordered(condition.op, day, _operand(condition.value, "date", ctx))
@@ -662,6 +666,8 @@ def _sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
         return _epoch(NodeModel.created_at)
     if key.by == "updated":
         return _epoch(NodeModel.updated_at)
+    if key.by == "edited":
+        return _epoch(NodeModel.edited_at)
     return _field_sort_expression(key, ctx)
 
 

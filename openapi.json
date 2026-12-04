@@ -2256,6 +2256,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -2687,6 +2688,7 @@
                     },
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                    "edited_at": "2026-08-23T10:14:44.465954Z",
                     "favourite": false,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                     "name": "Alien",
@@ -2981,6 +2983,7 @@
                       },
                       "created_at": "2026-08-23T10:14:44.465954Z",
                       "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                      "edited_at": "2026-08-23T10:14:44.465954Z",
                       "favourite": false,
                       "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                       "name": "Alien",
@@ -4502,6 +4505,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -5209,6 +5213,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -5502,6 +5507,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -6047,6 +6053,7 @@
                       },
                       "created_at": "2026-08-23T10:14:44.465954Z",
                       "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                      "edited_at": "2026-08-23T10:14:44.465954Z",
                       "favourite": false,
                       "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                       "name": "Alien",
@@ -6304,6 +6311,7 @@
                     },
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                    "edited_at": "2026-08-23T10:14:44.465954Z",
                     "favourite": false,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                     "name": "Alien",
@@ -6544,6 +6552,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -7150,6 +7159,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -7388,6 +7398,7 @@
                   },
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                  "edited_at": "2026-08-23T10:14:44.465954Z",
                   "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "name": "Alien",
@@ -45454,6 +45465,7 @@
               },
               "created_at": "2026-08-23T10:14:44.465954Z",
               "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+              "edited_at": "2026-08-23T10:14:44.465954Z",
               "favourite": false,
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
               "name": "Alien",
@@ -46112,6 +46124,19 @@
             "title": "Updated At",
             "description": "When it last changed."
           },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At",
+            "description": "When its owner last worked on it; null if they never have, as for an item only imported."
+          },
           "cover_thumbnail_url": {
             "anyOf": [
               {
@@ -46133,7 +46158,8 @@
           "favourite",
           "tags",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "edited_at"
         ],
         "title": "NodeResponse",
         "description": "A node as returned by the API.",
@@ -46144,6 +46170,7 @@
             },
             "created_at": "2026-08-23T10:14:44.465954Z",
             "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+            "edited_at": "2026-08-23T10:14:44.465954Z",
             "favourite": false,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
             "name": "Alien",
@@ -46157,6 +46184,7 @@
           {
             "attributes": {},
             "created_at": "2026-08-23T10:14:44.465954Z",
+            "edited_at": "2026-08-23T10:14:44.465954Z",
             "favourite": false,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11",
             "name": "Untitled capture",
@@ -46400,6 +46428,7 @@
                 },
                 "created_at": "2026-08-23T10:14:44.465954Z",
                 "description": "A 1979 science fiction horror film directed by Ridley Scott.",
+                "edited_at": "2026-08-23T10:14:44.465954Z",
                 "favourite": false,
                 "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                 "name": "Alien",
@@ -46423,7 +46452,8 @@
           "name",
           "type",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "edited_at"
         ],
         "title": "NodeSort",
         "description": "What a list of items can be sorted by: fields of the response."

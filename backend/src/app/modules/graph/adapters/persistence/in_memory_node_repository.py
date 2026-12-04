@@ -230,6 +230,14 @@ class InMemoryNodeRepository:
         """Persist changes to an existing node."""
         self._nodes[node.id] = node
 
+    async def mark_edited(
+        self, node_id: uuid.UUID, at: datetime, *, scope: ContentFilter
+    ) -> None:
+        """Note when the owner last worked on an item."""
+        node = self._nodes.get(node_id)
+        if node is not None and scope.covers(node.owner_id):
+            node.edited_at = at
+
     async def get(self, node_id: uuid.UUID, *, scope: ContentFilter) -> Node | None:
         """Return the node with `node_id`, or `None` if missing, deleted or unseen."""
         found = next((n for n in self._visible(scope) if n.id == node_id), None)
@@ -315,6 +323,9 @@ class InMemoryNodeRepository:
                 "type": lambda node: None if node.type is None else node.type.lower(),
                 "created_at": lambda node: timestamp_value(node.created_at),
                 "updated_at": lambda node: timestamp_value(node.updated_at),
+                "edited_at": lambda node: (
+                    None if node.edited_at is None else timestamp_value(node.edited_at)
+                ),
             },
         )
         return Page(

@@ -100,7 +100,9 @@ class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
                 attributes=command.attributes,
             )
             await repos.edges.add(edge)
-            await record_connected(repos, edge, actor, cause=command.cause)
+            await record_connected(
+                repos, edge, actor, added_from=command.source_id, cause=command.cause
+            )
             await self._uow.commit()
         logger.info(
             "edge created",

@@ -47,7 +47,7 @@ _NO_VALUE: Final = frozenset({"empty", "not_empty", "incomplete", "complete"})
 COMPLEMENT_OPERATORS: Final[Mapping[str, str]] = {"!=": "=", "not_in": "in"}
 _DATE_OPERATORS: Final = frozenset({"=", ">", ">=", "<", "<=", "between"})
 _GROUP_OPS: Final = ("and", "or", "not")
-_SORT_BYS: Final = frozenset({"name", "created", "updated", "field"})
+_SORT_BYS: Final = frozenset({"name", "created", "updated", "edited", "field"})
 _MEDIA_TYPES: Final = frozenset({"image", "document"})
 _BETWEEN_LENGTH: Final = 2
 _REL: Final = re.compile(r"([+-]?[0-9]{1,3})([dwmy])")
@@ -257,9 +257,9 @@ class ConnectionCondition:
 
 @dataclass(frozen=True, kw_only=True)
 class DateCondition:
-    """Compare the day an item was created or last updated."""
+    """Compare the day an item was created, last updated or last edited by hand."""
 
-    on: Literal["created", "updated"]
+    on: Literal["created", "updated", "edited"]
     op: str
     value: Operand
 
@@ -315,7 +315,7 @@ class Group:
 class SortKey:
     """One ordering key; nulls always sort last."""
 
-    by: Literal["name", "created", "updated", "field"]
+    by: Literal["name", "created", "updated", "edited", "field"]
     dir: Literal["asc", "desc"] = "asc"
     type: str | None = None
     key: str | None = None
@@ -723,15 +723,15 @@ def _date(data: Mapping[str, object], path: str) -> DateCondition:
     op = data.get("op")
     if (
         not isinstance(on, str)
-        or on not in {"created", "updated"}
+        or on not in {"created", "updated", "edited"}
         or not isinstance(op, str)
         or op not in _DATE_OPERATORS
     ):
-        msg = "Use on: created or updated with a comparison."
+        msg = "Use on: created, updated or edited with a comparison."
         raise InvalidQueryError(msg, path=path)
     value = _value(op, data, path)
     return DateCondition(
-        on=cast("Literal['created', 'updated']", on),
+        on=cast("Literal['created', 'updated', 'edited']", on),
         op=op,
         value=cast("Operand", value),
     )
@@ -842,7 +842,7 @@ def _sort_key(item: object, path: str) -> SortKey:
         msg = "'dir' must be asc or desc."
         raise InvalidQueryError(msg, path=path)
     _only_known(item, _FIELD_SORT_KEYS if by == "field" else _SORT_KEYS, path)
-    by = cast("Literal['name', 'created', 'updated', 'field']", item["by"])
+    by = cast("Literal['name', 'created', 'updated', 'edited', 'field']", item["by"])
     direction = cast("Literal['asc', 'desc']", direction)
     if by != "field":
         return SortKey(by=by, dir=direction)

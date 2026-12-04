@@ -2571,3 +2571,11 @@ Every edit method called `touch()`, so writing back what was there moved `update
 - **One rule on the mixin:** `with entity.changing():` compares every field but the times before and after, and stamps only a difference. Edits use it.
 - **Events still stamp:** a sign-in, a fetch, a re-hash and a run or import changing state happened, whatever the fields say.
 - **Changes held elsewhere call `touch()` themselves,** and only when real: a collection is stamped when its membership actually changes. A preset's version moves only for a different definition.
+
+## Items keep when their owner last worked on them (2026-12-04)
+
+`updated_at` moves for any change, so a bulk run or an enrichment pushed items up Home's "Pick up where you left off" though nobody had opened them (#1067).
+
+- **`edited_at` on the item,** moved only by the person's own work: their edits (connecting several at once included) and an enrichment of one item, which they reviewed. Bulk actions, imports, system changes and any enrichment run (it carries a run id) leave it. Adding a connection counts for the item it was added from, not the other end.
+- **A column, not a search of the history,** so filtering, sorting and paging cost what the other dates cost. It is a third date in conditions and sorts (`edited`, `edited_at`), shared with the frontend through `shared/contracts/query-shapes.json`.
+- **Existing items start from `updated_at`;** an imported one has none until it is worked on, and Home leaves it out.

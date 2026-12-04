@@ -62,6 +62,7 @@ export type Subject =
 	| 'tag'
 	| 'created'
 	| 'updated'
+	| 'edited'
 	| 'collection'
 	| 'connection'
 	| 'media'
@@ -74,6 +75,7 @@ const SUBJECT_LABELS: Record<Exclude<Subject, 'blank'>, string> = {
 	tag: 'Tags',
 	created: 'Added',
 	updated: 'Changed',
+	edited: 'Edited by you',
 	text: 'Text',
 	collection: 'In collection',
 	connection: 'Connection',
@@ -136,7 +138,7 @@ export function subjectOf(c: Condition): string {
 				? itemFieldSubject(c.field_kind, c.key ?? '')
 				: fieldSubject(c.type ?? '', c.key ?? '', c.sub_key);
 		case 'date':
-			return c.on === 'updated' ? 'updated' : 'created';
+			return c.on;
 		default:
 			return c.kind;
 	}
@@ -175,6 +177,7 @@ export function conditionFor(subject: string, catalogue: Catalogue): Condition {
 			return { kind: 'connection', mode: 'exists' };
 		case 'created':
 		case 'updated':
+		case 'edited':
 			return { kind: 'date', on: subject, op: '>=', value: LAST_30_DAYS };
 	}
 	const item = parseItemFieldSubject(subject);
@@ -849,7 +852,8 @@ export function sortValue(sort: SortKey[]): string {
 }
 
 export function sortFromValue(value: string, dir: 'asc' | 'desc'): SortKey[] {
-	if (value === 'name' || value === 'created' || value === 'updated') return [{ by: value, dir }];
+	if (value === 'name' || value === 'created' || value === 'updated' || value === 'edited')
+		return [{ by: value, dir }];
 	const field = parseFieldSubject(value);
 	if (field) return [{ by: 'field', type: field.type, key: field.key, dir }];
 	return [];

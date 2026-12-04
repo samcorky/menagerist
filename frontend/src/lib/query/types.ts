@@ -13,7 +13,7 @@ export type Condition =
 	| TypeCondition
 	| { kind: 'favourite'; value: boolean }
 	| { kind: 'tag'; mode: 'any' | 'all' | 'none'; tags: string[] }
-	| { kind: 'date'; on: 'created' | 'updated'; op: string; value: Value }
+	| { kind: 'date'; on: 'created' | 'updated' | 'edited'; op: string; value: Value }
 	| DescriptionCondition
 	| NameCondition
 	| MediaCondition
@@ -86,7 +86,7 @@ export type Group = { op: GroupOp; children: (Group | Condition)[] };
 export type Node = Group | Condition;
 
 export type SortKey = {
-	by: 'name' | 'created' | 'updated' | 'field';
+	by: 'name' | 'created' | 'updated' | 'edited' | 'field';
 	dir?: 'asc' | 'desc';
 	type?: string;
 	key?: string;

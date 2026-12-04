@@ -187,7 +187,9 @@ class CreateEdges(
                     attributes=command.attributes,
                 )
                 await repos.edges.add(edge)
-                await record_connected(repos, edge, actor, run_id=run_id)
+                await record_connected(
+                    repos, edge, actor, added_from=command.source_id, run_id=run_id
+                )
                 created.append(edge)
                 existing.add(target_id)
 
