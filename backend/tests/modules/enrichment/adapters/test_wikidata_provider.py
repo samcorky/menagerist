@@ -84,12 +84,12 @@ class Wikidata(InMemoryOutboundHttp):
         )
 
 
-def test_it_describes_itself_as_a_key_free_source_of_people() -> None:
+def test_it_describes_itself_as_a_key_free_source() -> None:
     """The key names its settings group, `enrichment_wikidata`."""
     info = WikidataProvider(Wikidata()).info
 
     assert (info.key, info.label, info.needs_api_key) == ("wikidata", "Wikidata", False)
-    assert [kind.key for kind in info.kinds] == ["person"]
+    assert [kind.key for kind in info.kinds] == ["movie", "tv", "book", "person"]
     assert WikidataProvider(Wikidata()).has_api_key is False
 
 
@@ -336,3 +336,243 @@ async def test_a_refusal_carries_how_long_to_wait(status: int, body: bytes) -> N
         await WikidataProvider(http).fetch("person", KILMER)
 
     assert caught.value.retry_after == 5
+
+
+TOP_GUN, BREAKING_BAD, HOBBIT = "Q110138", "Q1079", "Q74287"
+
+
+def works(*found: str) -> Wikidata:
+    """Wikidata holding the recorded film, series and book; a search finds `found`."""
+    http = Wikidata(
+        **_load("works.json")["entities"], **_load("work_labels.json")["entities"]
+    )
+    http.found = list(found)
+    return http
+
+
+@pytest.mark.parametrize(
+    ("kind", "found", "classes"),
+    [
+        ("movie", TOP_GUN, ["P31=Q11424", "P31=Q20650540"]),
+        ("tv", BREAKING_BAD, ["P31=Q5398426", "P31=Q1259759"]),
+        ("book", HOBBIT, ["P31=Q7725634", "P31=Q8261"]),
+    ],
+)
+async def test_a_title_searches_only_records_of_the_kind(
+    kind: str, found: str, classes: list[str]
+) -> None:
+    """Any of the kind's classes will do, and nothing else is offered."""
+    http = works(found, KILMER)
+
+    results = await WikidataProvider(http).search(kind, "a title")
+
+    words, _, statements = str(http.requests[0].params["srsearch"]).partition(
+        " haswbstatement:"
+    )
+    assert words == "a title"
+    assert set(classes) <= set(statements.split("|"))
+    assert "P31=Q5" not in statements.split("|")
+    assert [c.external_id for c in results] == [found]
+
+
+@pytest.mark.parametrize(
+    "typed", ["tt0092099", "https://www.imdb.com/title/tt0092099/?ref_=x"]
+)
+async def test_an_imdb_title_id_or_link_looks_a_film_up_by_it(typed: str) -> None:
+    """The shared id finds the one record."""
+    http = works(TOP_GUN)
+
+    await WikidataProvider(http).search("movie", typed)
+
+    asked = str(http.requests[0].params["srsearch"])
+    assert asked.startswith("haswbstatement:P345=tt0092099 haswbstatement:P31=")
+
+
+async def test_a_film_result_says_what_it_is() -> None:
+    """The description and the year tell two of the same title apart."""
+    found = await WikidataProvider(works(TOP_GUN)).search("movie", "top gun")
+
+    assert found[0].title == "Top Gun"
+    assert found[0].details == ("1986 film directed by Tony Scott", "released 1986")
+    assert found[0].identifiers == ("imdb:tt0092099", f"wikidata:{TOP_GUN}")
+
+
+async def test_a_film_is_fetched_with_its_credits_named() -> None:
+    """The earliest release date, minutes, and the shared ids."""
+    record = await WikidataProvider(works()).fetch("movie", TOP_GUN)
+
+    assert record.fields == {
+        "title": "Top Gun",
+        "original_title": "Top Gun",
+        "description": "1986 film directed by Tony Scott",
+        "release_date": "1986-05-16",
+        "release_year": 1986,
+        "runtime": 109,
+        "genres": ["action film", "drama film"],
+        "directors": ["Tony Scott"],
+        "cast": ["Tom Cruise", "Kelly McGillis", "Val Kilmer"],
+        "production_countries": ["United States"],
+        "original_language": "English",
+        "imdb_id": "tt0092099",
+        "tmdb_id": "744",
+        "wikidata_id": TOP_GUN,
+        "url": f"https://www.wikidata.org/wiki/{TOP_GUN}",
+    }
+    assert record.kind == "movie"
+    assert record.identifiers == ("imdb:tt0092099", f"wikidata:{TOP_GUN}")
+
+
+async def test_a_series_is_fetched_with_its_run_and_makers() -> None:
+    """Dates of the run, seasons and episodes, creators and network."""
+    record = await WikidataProvider(works()).fetch("tv", BREAKING_BAD)
+
+    fields = record.fields
+    assert (fields["name"], fields["first_air_date"], fields["first_air_year"]) == (
+        "Breaking Bad",
+        "2008-01-20",
+        2008,
+    )
+    assert fields["last_air_date"] == "2013-09-29"
+    assert (fields["number_of_seasons"], fields["number_of_episodes"]) == (5, 62)
+    assert fields["creators"] == ["Vince Gilligan"]
+    assert fields["networks"] == ["AMC"]
+    assert fields["origin_country"] == ["United States"]
+    assert fields["tmdb_id"] == "1396"
+    assert record.identifiers == ("imdb:tt0903747", f"wikidata:{BREAKING_BAD}")
+
+
+async def test_a_book_is_fetched_as_the_work() -> None:
+    """When it was first published, and the work it is at Open Library."""
+    record = await WikidataProvider(works()).fetch("book", HOBBIT)
+
+    fields = record.fields
+    assert (fields["title"], fields["authors"]) == ("The Hobbit", ["J. R. R. Tolkien"])
+    assert (fields["first_publish_date"], fields["first_publish_year"]) == (
+        "1937-09-21",
+        1937,
+    )
+    assert fields["original_language"] == "English"
+    assert fields["open_library_work_id"] == "OL27482W"
+    assert record.identifiers == ("olwork:OL27482W", f"wikidata:{HOBBIT}")
+
+
+@pytest.mark.parametrize(
+    ("kind", "found", "groups"),
+    [
+        (
+            "movie",
+            TOP_GUN,
+            [
+                ("directors", "Directed by", ["Tony Scott"]),
+                ("cast", "Cast", ["Tom Cruise", "Kelly McGillis", "Val Kilmer"]),
+            ],
+        ),
+        (
+            "tv",
+            BREAKING_BAD,
+            [
+                ("creators", "Created by", ["Vince Gilligan"]),
+                ("cast", "Cast", ["Anna Gunn", "Aaron Paul", "Dean Norris"]),
+            ],
+        ),
+        ("book", HOBBIT, [("authors", "Written by", ["J. R. R. Tolkien"])]),
+    ],
+)
+async def test_a_works_page_links_the_people_behind_it(
+    kind: str, found: str, groups: list[tuple[str, str, list[str]]]
+) -> None:
+    """Each is a person record here, so they can be matched and connected."""
+    page = await WikidataProvider(works()).record(kind, found)
+
+    assert [(g.key, g.label, [r.title for r in g.records]) for g in page.related] == (
+        groups
+    )
+    assert {g.kind for g in page.related} == {"person"}
+    first = page.related[0].records[0]
+    assert first.identifiers == (f"wikidata:{first.external_id}",)
+    assert first.url == f"https://www.wikidata.org/wiki/{first.external_id}"
+
+
+async def test_a_record_of_another_kind_is_not_found() -> None:
+    """A book's id is no film."""
+    with pytest.raises(NotFoundError):
+        await WikidataProvider(works()).fetch("movie", HOBBIT)
+
+
+async def test_many_records_are_asked_for_a_few_at_a_time() -> None:
+    """Whole records are large and the service caps how many names one call takes."""
+    cast = [
+        {"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": f"Q{n}"}}}}
+        for n in range(1000, 1100)
+    ]
+    film = _load("works.json")["entities"][TOP_GUN]
+    film["claims"]["P161"] = cast
+    film["claims"]["P57"] = cast[50:]
+    film["claims"]["P136"] = [
+        {"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": f"Q{n}"}}}}
+        for n in range(2000, 2040)
+    ]
+    http = works(*(f"Q{n}" for n in range(3000, 3025)))
+    http.entities[TOP_GUN] = film
+
+    await WikidataProvider(http).fetch("movie", TOP_GUN)
+    await WikidataProvider(http).search("movie", "x", limit=25)
+
+    sizes = [
+        (str(r.params["props"]), len(str(r.params["ids"]).split("|")))
+        for r in http.requests
+        if "ids" in r.params
+    ]
+    assert all(size <= (5 if "claims" in props else 50) for props, size in sizes)
+    assert sum(size for props, size in sizes if props == "labels") > 50
+
+
+@pytest.mark.parametrize(
+    ("kind", "typed", "statement"),
+    [
+        ("movie", "https://www.themoviedb.org/movie/744-top-gun", "P4947=744"),
+        ("movie", "tmdb:744", "P4947=744"),
+        ("tv", "tv/1396", "P4983=1396"),
+        ("person", "https://www.themoviedb.org/person/5576", "P4985=5576"),
+        ("book", "https://openlibrary.org/works/OL27482W/The_Hobbit", "P648=OL27482W"),
+        ("book", "OL27482W", "P648=OL27482W"),
+        ("person", "openlibrary.org/authors/OL26320A", "P648=OL26320A"),
+    ],
+)
+async def test_another_sources_id_or_link_looks_the_record_up_by_it(
+    kind: str, typed: str, statement: str
+) -> None:
+    """An item matched at TMDB or Open Library needs no search by name."""
+    http = works()
+
+    await WikidataProvider(http).search(kind, typed)
+
+    asked = str(http.requests[0].params["srsearch"])
+    assert asked.startswith(f"haswbstatement:{statement} haswbstatement:P31=")
+
+
+@pytest.mark.parametrize(
+    ("kind", "typed"),
+    [("movie", "tv/1396"), ("tv", "https://www.themoviedb.org/movie/744")],
+)
+async def test_another_kinds_tmdb_number_finds_nothing(kind: str, typed: str) -> None:
+    """TMDB numbers each kind separately, so it is not this record."""
+    http = works(TOP_GUN)
+
+    assert await WikidataProvider(http).search(kind, typed) == []
+    assert http.requests == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "typed"), [("movie", "1917"), ("book", "tmdb:744"), ("movie", "OL27482W")]
+)
+async def test_text_that_names_no_id_of_the_kind_is_searched_as_words(
+    kind: str, typed: str
+) -> None:
+    """A bare number may be a title, and a book has no TMDB number."""
+    http = works()
+
+    await WikidataProvider(http).search(kind, typed)
+
+    assert "P4947" not in str(http.requests[0].params["srsearch"])
+    assert "P648" not in str(http.requests[0].params["srsearch"])
