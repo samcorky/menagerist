@@ -76,6 +76,7 @@
 	import NodeCard from '$lib/components/node-card.svelte';
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { auth } from '$lib/auth.svelte.js';
 	import { PendingDeletes } from '$lib/pending-deletes.svelte';
 	import { Selection } from '$lib/selection.svelte';
@@ -730,6 +731,7 @@
 			pending={pendingDeletes}
 			visibleIds={rowIds}
 			canCollect={auth.can('collections:collection:write')}
+			canLink={enrichmentSources.on && auth.can('enrichment:source:write')}
 			onreload={reloadList}
 		/>
 	{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RecentRuns from '$lib/components/recent-runs.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -431,5 +432,8 @@
 		{/if}
 
 		<SourceCredits {providers} class="border-t pt-3" />
+	{/if}
+	{#if providers.length > 0 && !q}
+		<RecentRuns />
 	{/if}
 </Page>

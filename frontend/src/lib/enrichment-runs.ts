@@ -1,0 +1,52 @@
+import type { RunSummaryResponse as Run } from '$lib/api/client';
+import { itemCount } from '$lib/bulk-actions';
+
+// The words for a run in the enrichment queue: what it is, where it has got to and what came of it.
+
+export function runTitle(run: Run): string {
+	return `Linking ${itemCount(run.total)}`;
+}
+
+export function statusWords(run: Run): string {
+	if (run.undone_at) return 'Undone';
+	const reached = `${run.done} of ${run.total}`;
+	switch (run.status) {
+		case 'queued':
+			return 'Waiting its turn';
+		case 'running':
+			return `Working: ${reached}`;
+		case 'paused':
+			return `Paused at ${reached}`;
+		case 'cancelled':
+			return `Cancelled after ${reached}`;
+		case 'failed':
+			return 'Could not finish';
+		default:
+			return 'Finished';
+	}
+}
+
+export function runCounts(run: Run): string {
+	const parts = [
+		run.linked > 0 && `${run.linked} ${run.linked === 1 ? 'link' : 'links'} made`,
+		run.to_review > 0 && `${run.to_review} ${run.to_review === 1 ? 'needs' : 'need'} you`,
+		run.found_nothing > 0 && `${run.found_nothing} nothing found`
+	].filter(Boolean);
+	return parts.join(' · ') || 'Nothing yet';
+}
+
+export function runPercent(run: Run): number {
+	return run.total > 0 ? Math.round((run.done / run.total) * 100) : 0;
+}
+
+/** Whether more is coming without the person doing anything, so the page should look again. */
+export function isMoving(run: Run): boolean {
+	return run.status === 'queued' || run.status === 'running';
+}
+
+export const isOver = (run: Run) => ['finished', 'cancelled', 'failed'].includes(run.status);
+
+/** Why a source could not do something, naming the source unless its sentence already does. */
+export function failureLine(label: string, reason: string): string {
+	return !label || reason.includes(label) ? reason : `${label}: ${reason}`;
+}
