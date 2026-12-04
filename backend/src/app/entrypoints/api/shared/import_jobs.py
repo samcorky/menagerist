@@ -4,7 +4,7 @@ An import runs as its owner, over the same preset and graph targets as a request
 of theirs, so the job is composed here rather than in the transfer module.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
@@ -77,10 +77,16 @@ def build_run_queued_imports(
     )
 
 
+_SCHEDULE_KEY: Final = "transfer.item_imports_schedule"
+# An import asks for the job when it is queued; this catches one whose request was lost.
+_SCHEDULE: Final = "*/15 * * * *"
+
+
 @job(
     JobDefinition(
         job_key=ITEM_IMPORTS_JOB,
         lane=Lane.HEAVY,
+        schedule_key=_SCHEDULE_KEY,
         title="Run waiting imports",
         description=(
             "Imports the CSV files people have queued, one at a time, taking turns "
@@ -98,5 +104,7 @@ async def run_item_imports(
 
 
 def import_job_contribution() -> JobContribution:
-    """The job that runs queued imports."""
-    return JobContribution.from_handlers(run_item_imports)
+    """The job that runs queued imports, and how often it checks."""
+    return JobContribution.from_handlers(
+        run_item_imports, schedules=lambda: {_SCHEDULE_KEY: _SCHEDULE}
+    )
