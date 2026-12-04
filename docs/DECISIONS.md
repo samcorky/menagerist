@@ -2579,3 +2579,7 @@ Every edit method called `touch()`, so writing back what was there moved `update
 - **`edited_at` on the item,** moved only by the person's own work: their edits (connecting several at once included) and an enrichment of one item, which they reviewed. Bulk actions, imports, system changes and any enrichment run (it carries a run id) leave it. Adding a connection counts for the item it was added from, not the other end.
 - **A column, not a search of the history,** so filtering, sorting and paging cost what the other dates cost. It is a third date in conditions and sorts (`edited`, `edited_at`), shared with the frontend through `shared/contracts/query-shapes.json`.
 - **Existing items start from `updated_at`;** an imported one has none until it is worked on, and Home leaves it out.
+
+## A media file that cannot be deleted is left, not raised (2026-12-04)
+
+Removing an example pack sometimes answered 500 (#562): another request was reading a cover's thumbnail, and Windows refuses to delete an open file. The row was already deleted and committed, so the error only broke off the rest of the removal. `LocalFilesystemMediaStorage.delete` now tries each file on its own, logs one it cannot remove (`media file left behind`) and leaves it to `media.remove_stray_files`, which already clears files whose row is gone.

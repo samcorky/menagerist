@@ -136,17 +136,29 @@ class LocalFilesystemMediaStorage:
             raise
 
     async def delete(self, asset_id: uuid.UUID, status: MediaStatus) -> None:
-        """Remove stored file and its thumbnail sibling."""
+        """Remove stored file and its thumbnail sibling.
+
+        A file that cannot be removed is logged and left, never raised: its row is
+        deleted by now, so failing would only break off the caller, and the stray-file
+        sweep removes it later. Windows refuses to delete a file that is being read.
+        """
         logger.debug("deleting media file", asset_id=asset_id, status=status.value)
         path = self._path(asset_id, status)
-        with suppress(FileNotFoundError):
-            await asyncio.to_thread(path.unlink)
-        thumb = self._thumb_path(asset_id, status)
-        with suppress(FileNotFoundError):
-            await asyncio.to_thread(thumb.unlink)
-        # An interrupted upload leaves its half-written file behind.
-        with suppress(FileNotFoundError):
-            await asyncio.to_thread(path.with_suffix(".tmp").unlink)
+        for file in (
+            path,
+            self._thumb_path(asset_id, status),
+            # An interrupted upload leaves its half-written file behind.
+            path.with_suffix(".tmp"),
+        ):
+            try:
+                await asyncio.to_thread(file.unlink, missing_ok=True)
+            except OSError as error:
+                logger.warning(
+                    "media file left behind",
+                    asset_id=asset_id,
+                    file=file.name,
+                    error=error.strerror,
+                )
 
     async def store_thumbnail(
         self,

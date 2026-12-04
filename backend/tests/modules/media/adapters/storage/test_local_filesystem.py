@@ -1,5 +1,6 @@
 import hashlib
 import os
+import pathlib
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -347,3 +348,29 @@ async def test_list_files_ignores_avatars_directory(tmp_path: Path) -> None:
     ]
 
     assert found == []
+
+
+async def test_a_file_that_cannot_be_deleted_is_left_without_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses to delete a file being read (#562); the rest still goes.
+
+    The row is already deleted by then, and the stray-file sweep removes what is left.
+    """
+    storage = _storage(tmp_path)
+    asset = _asset()
+    await storage.store(asset.id, MediaStatus.ATTACHED, _stream(b"original"))
+    await storage.store_thumbnail(asset.id, MediaStatus.ATTACHED, b"thumb")
+    unlink = pathlib.Path.unlink
+
+    def in_use(self: pathlib.Path, missing_ok: bool = False) -> None:
+        if self.name.endswith(".thumb"):
+            raise PermissionError(32, "in use by another process")
+        unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(pathlib.Path, "unlink", in_use)
+
+    await storage.delete(asset.id, MediaStatus.ATTACHED)
+
+    left = [path.name for path in tmp_path.rglob("*") if path.is_file()]
+    assert left == [f"{asset.id}.thumb"]
