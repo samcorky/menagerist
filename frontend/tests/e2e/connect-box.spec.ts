@@ -30,7 +30,7 @@ test('two items with the same name are picked one after the other and connected 
 	await page.goto(`/items/${poster.id}`);
 	const connection = page.getByLabel('Connection', { exact: true });
 	await connection.fill(signed.label);
-	await page.getByRole('button', { name: signed.label }).click();
+	await page.getByRole('button', { name: signed.label, exact: true }).click();
 	// The chosen relationship shows by its name, not its slug.
 	await expect(connection).toHaveValue(signed.label);
 
@@ -93,7 +93,7 @@ test('an item that does not exist yet is created from the connect box and connec
 
 	await page.goto(`/items/${signature.id}`);
 	await page.getByLabel('Connection', { exact: true }).fill(by.label);
-	await page.getByRole('button', { name: by.label }).click();
+	await page.getByRole('button', { name: by.label, exact: true }).click();
 	// With nothing typed, this item's own name is offered, as the one type the end allows.
 	await page.getByPlaceholder('Search items…').focus();
 	const create = page.getByRole('button', {
