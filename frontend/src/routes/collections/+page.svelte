@@ -395,8 +395,8 @@
 						class="block h-full rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
 					>
 						<Card.Root class="h-full transition-colors hover:bg-muted/50">
-							<Card.Header>
-								<Card.Title class="flex items-center gap-2">
+							<Card.Header class="grid-cols-[minmax(0,1fr)]">
+								<Card.Title class="flex min-w-0 items-center gap-2">
 									<span class="min-w-0 truncate">{collection.name}</span>
 									{#if isSmart(collection)}
 										<Badge variant="secondary" class="shrink-0">Smart</Badge>
