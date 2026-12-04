@@ -22,6 +22,7 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
@@ -40,6 +41,9 @@ _HOST: Final = "www.wikidata.org"
 MAX_BODY_BYTES: Final = 4_194_304
 MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 40
+# Wikimedia asks clients to be refused while its database copies lag by more seconds.
+_MAXLAG: Final = 5
+_BUSY: Final = frozenset({"maxlag", "ratelimited"})
 _MAX_ENTRIES: Final = 20
 _HUMAN: Final = "Q5"
 _PEOPLE: Final = f"haswbstatement:P31={_HUMAN}"
@@ -228,13 +232,23 @@ class WikidataProvider:
                 self._http,
                 f"{BASE_URL}/w/api.php",
                 host=_HOST,
-                params={**params, "format": "json"},
+                params={**params, "format": "json", "maxlag": _MAXLAG},
                 max_bytes=MAX_BODY_BYTES,
             )
-            return json_object(response)
+            body = json_object(response)
         except OutboundReplyError as exc:
             msg = _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
             raise ProviderUnavailableError(msg, failure=failure_of(exc)) from exc
+        if error := _mapping(body.get("error")):
+            # The API reports its errors inside a successful reply.
+            if error.get("code") in _BUSY:
+                raise ProviderUnavailableError(
+                    _UNREACHABLE, failure=SourceFailure.RATE_LIMITED
+                )
+            raise ProviderUnavailableError(
+                _UNREADABLE, failure=SourceFailure.UNREADABLE
+            )
+        return body
 
 
 def _require_kind(kind: str) -> None:

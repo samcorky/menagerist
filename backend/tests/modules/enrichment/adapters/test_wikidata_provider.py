@@ -21,6 +21,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     UnknownRecordKindError,
 )
+from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_http import (
     InMemoryOutboundHttp,
@@ -283,3 +284,34 @@ async def test_a_failed_or_unreadable_reply_is_the_source_being_unavailable(
 
     with pytest.raises(ProviderUnavailableError):
         await WikidataProvider(http).fetch("person", KILMER)
+
+
+async def test_it_asks_wikidata_to_refuse_it_when_its_servers_lag() -> None:
+    """Their advice for the action API, so a busy cluster is left alone."""
+    http = Wikidata()
+
+    await WikidataProvider(http).fetch("person", KILMER)
+
+    assert {request.params["maxlag"] for request in http.requests} == {5}
+
+
+@pytest.mark.parametrize(
+    ("code", "failure"),
+    [
+        ("maxlag", SourceFailure.RATE_LIMITED),
+        ("ratelimited", SourceFailure.RATE_LIMITED),
+        ("internal_api_error_DBQueryError", SourceFailure.UNREADABLE),
+    ],
+)
+async def test_an_error_inside_a_good_reply_is_not_a_missing_person(
+    code: str, failure: SourceFailure
+) -> None:
+    """The API reports errors with a 200, which never means nothing is there."""
+    body = json.dumps({"error": {"code": code, "info": "..."}}).encode()
+    http = InMemoryOutboundHttp()
+    http.reply(API, OutboundResponse(url=API, status=200, body=body))
+
+    with pytest.raises(ProviderUnavailableError) as raised:
+        await WikidataProvider(http).fetch("person", KILMER)
+
+    assert raised.value.failure is failure
