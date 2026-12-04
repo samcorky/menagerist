@@ -1,0 +1,59 @@
+import { test, expect } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/** The connect box on an item's page (#1041, #1052). */
+const { makeItem, makeItemType, cleanUp } = ownedData();
+const edgeTypeIds: string[] = [];
+
+test.afterEach(async ({ request }) => {
+	for (const id of edgeTypeIds.splice(0)) await request.delete(`/api/v1/edge-types/${id}`);
+	await cleanUp(request);
+});
+
+test('two items with the same name are picked one after the other and connected together', async ({
+	page,
+	request
+}) => {
+	const stamp = uniqueName('Sig').replace(/\W+/g, '');
+	const signature = await makeItemType(request, `${stamp} Signature`);
+	const poster = await makeItem(request, `${stamp} Poster`);
+	const name = `${stamp} Val Kilmer`;
+	await makeItem(request, name, signature.slug);
+	await makeItem(request, name, signature.slug);
+	const res = await request.post('/api/v1/edge-types', {
+		data: { slug: `${stamp.toLowerCase()}-signed`, label: `${stamp} Signed` }
+	});
+	expect(res.status(), await res.text()).toBe(201);
+	const signed = (await res.json()) as { id: string; slug: string; label: string };
+	edgeTypeIds.push(signed.id);
+
+	await page.goto(`/items/${poster.id}`);
+	const connection = page.getByLabel('Connection');
+	await connection.fill(signed.label);
+	await page.getByRole('button', { name: signed.label }).click();
+	// The chosen relationship shows by its name, not its slug.
+	await expect(connection).toHaveValue(signed.label);
+
+	const search = page.getByPlaceholder('Search items…');
+	await search.fill(name);
+	const offered = page.getByRole('button', { name: new RegExp(`^${name}`) });
+	await expect(offered).toHaveCount(2);
+	// The list shows whole on desktop, not cut off by the card it opens from.
+	const list = offered.last();
+	await expect(list).toBeInViewport();
+	const card = page.getByText('Connected to').locator('xpath=ancestor::*[@data-slot="card"][1]');
+	expect(await card.evaluate((el) => getComputedStyle(el).overflow)).toBe('visible');
+	// Each result names its type, so the two can be told from other items.
+	await expect(offered.first().getByTestId('item-type-badge')).toContainText(signature.label);
+	await offered.first().click();
+	// The list stays open with the one left, so it is picked straight after.
+	await expect(offered).toHaveCount(1);
+	await offered.first().click();
+	await expect(page.getByRole('button', { name: `Remove ${name}` })).toHaveCount(2);
+	await expect(connection).toHaveValue(signed.label);
+
+	await page.getByRole('button', { name: 'Connect items' }).click();
+	await expect(page.getByText('2 items connected')).toBeVisible();
+	const edges = await (await request.get(`/api/v1/edges?node_id=${poster.id}`)).json();
+	expect(edges.filter((e: { type: string }) => e.type === signed.slug)).toHaveLength(2);
+});
