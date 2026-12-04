@@ -20,14 +20,15 @@ if TYPE_CHECKING:
     import pytest
 
 
-def test_it_contributes_a_heavy_unscheduled_job_that_can_be_queued() -> None:
-    """It starts when someone runs an import, and requests share one run."""
-    [binding] = import_jobs.import_job_contribution().bindings()
+def test_it_contributes_a_heavy_job_that_can_be_queued_and_checks_in() -> None:
+    """It starts when someone runs an import, and looks again every 15 minutes."""
+    contribution = import_jobs.import_job_contribution()
+    [binding] = contribution.bindings()
     job = binding.definition
     assert job.job_key == ITEM_IMPORTS_JOB
     assert job.lane is Lane.HEAVY
     assert job.overlap is Overlap.COALESCE
-    assert job.schedule_key is None
+    assert contribution.schedules() == {job.schedule_key: "*/15 * * * *"}
     assert job.title.strip()
     assert job.description.strip()
 

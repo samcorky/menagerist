@@ -1726,7 +1726,7 @@ Applying creates the link for each item it creates or matches, and re-points a l
 
 ## Large CSV imports: a stored upload run on the worker (2026-11-24)
 
-**Decision:** a CSV is uploaded once (`POST /imports/items/files`, the raw `text/csv` body, up to 50 MB and 50,000 rows) and kept privately at `<media path>/imports/<owner>/<id>.csv`, with an `ItemImport` row (`transfer/domain/item_import.py`, table `item_imports`) recording its status. Inspecting and previewing name the file by id and run in the request, as before. `POST /imports/items/files/{file_id}/import` stores the options on the row, marks it `queued` and asks for the `transfer.item_imports` job through `JobQueue` (#737), answering 202. The job's run (`RunQueuedImports`) works through every queued import, each as its owner, and writes progress to the row, which the owner reads with `GET /imports/items/files/{file_id}`.
+**Decision:** a CSV is uploaded once (`POST /imports/items/files`, the raw `text/csv` body, up to 50 MB and 50,000 rows) and kept privately at `<media path>/imports/<owner>/<id>.csv`, with an `ItemImport` row (`transfer/domain/item_import.py`, table `item_imports`) recording its status. Inspecting and previewing name the file by id and run in the request, as before. `POST /imports/items/files/{file_id}/import` stores the options on the row, marks it `queued` and asks for the `transfer.item_imports` job through `JobQueue` (#737), answering 202. The job is also scheduled every 15 minutes, in case that request was lost (2026-12-04). The job's run (`RunQueuedImports`) works through every queued import, each as its owner, and writes progress to the row, which the owner reads with `GET /imports/items/files/{file_id}`.
 
 **Choices that are not obvious:**
 
