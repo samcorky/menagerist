@@ -44,20 +44,34 @@ export function connectionChoices(
 				pickedTypes: type.target_types ?? []
 			});
 		}
-		if (
-			type.reverse_label &&
-			(!filter || allowsItemType(type.target_types, newItemType, parents))
-		) {
+		// A relationship with no direction reads the same from both ends, so it is listed once,
+		// running from the far end only where its limits do not let it start here.
+		const named = reverseName(type);
+		const label = named ?? (choices.length === 0 ? type.label : null);
+		if (label && (!filter || allowsItemType(type.target_types, newItemType, parents))) {
 			choices.push({
 				key: `${type.slug}:reverse`,
 				typeSlug: type.slug,
 				reverse: true,
-				label: type.reverse_label,
+				label,
 				pickedTypes: type.source_types ?? []
 			});
 		}
 		return choices;
 	});
+}
+
+/**
+ * What a relationship is called from its target end: its reverse name, or for a directed one
+ * without, its name marked as read the other way. Null where both ends read the same.
+ */
+export function reverseName(type: {
+	label: string;
+	reverse_label?: string | null;
+	directional?: boolean;
+}): string | null {
+	if (type.reverse_label) return type.reverse_label;
+	return type.directional ? `${type.label} (other way round)` : null;
 }
 
 /**
@@ -71,4 +85,31 @@ export function connectionBody(choice: ConnectionChoice, newItemId: string, targ
 		type: choice.typeSlug,
 		reverse: choice.reverse
 	};
+}
+
+/**
+ * The readings to list for what is typed (matched against the reading's name or its type's
+ * slug), leaving out any that does not allow one of the items already picked.
+ */
+export function matchingChoices(
+	choices: readonly ConnectionChoice[],
+	search: string,
+	pickedItemTypes: readonly (string | null | undefined)[],
+	parents?: ParentsByType
+): ConnectionChoice[] {
+	const text = search.trim().toLowerCase();
+	return choices.filter(
+		(choice) =>
+			(choice.label.toLowerCase().includes(text) || choice.typeSlug.includes(text)) &&
+			pickedItemTypes.every((type) => allowsItemType(choice.pickedTypes, type, parents))
+	);
+}
+
+/** The reading whose name is typed out in full, whatever its case. */
+export function choiceNamed(
+	choices: readonly ConnectionChoice[],
+	name: string
+): ConnectionChoice | undefined {
+	const text = name.trim().toLowerCase();
+	return choices.find((choice) => choice.label.toLowerCase() === text);
 }
