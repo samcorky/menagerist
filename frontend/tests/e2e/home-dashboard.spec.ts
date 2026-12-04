@@ -114,3 +114,19 @@ test('a recently edited item names its type', async ({ page, request }) => {
 	const row = page.locator('main').getByRole('listitem').filter({ hasText: item.name });
 	await expect(row.getByTestId('item-type-badge')).toContainText(type.label);
 });
+
+test('the By item type block shows each type with its icon and colour', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Dash look'));
+	await request.patch(`/api/v1/node-types/${type.id}`, { data: { icon: 'film', colour: 'red' } });
+	// Enough items to be among the six biggest types the block lists.
+	for (let i = 0; i < 20; i++) await makeItem(request, uniqueName(`Dash look ${i}`), type.slug);
+	await page.goto('/');
+	const row = page.locator('main').getByRole('link', { name: new RegExp(`^${type.label}`) });
+	const icon = row.locator('[data-slot="type-icon"]');
+	await expect(icon).toHaveAttribute('data-icon', 'film');
+	await expect(icon).toHaveAttribute('data-colour', 'red');
+	await expect(row.getByTestId('type-share')).toHaveClass(/bg-red-500/);
+});
