@@ -1,0 +1,198 @@
+"""What the enrichment queue's routes take and answer."""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.modules.enrichment.domain.enrichment_run import (
+    MAX_RUN_ITEMS,
+    EnrichmentRun,
+    EnrichmentRunStatus,
+    ItemResult,
+    RunKind,
+)
+from app.platform.request_model import RequestModel
+
+_ID = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+_AT = "2026-12-04T19:00:00Z"
+_LINK_EXAMPLE: dict[str, Any] = {
+    "provider": "wikidata",
+    "external_id": "Q190192",
+    "title": "Dune",
+}
+_FAILURE_EXAMPLE: dict[str, Any] = {
+    "provider": "open_library",
+    "reason": "Open Library could not be reached just now. Try again later.",
+}
+_RESULT_EXAMPLE: dict[str, Any] = {
+    "item_id": _ID,
+    "linked": [_LINK_EXAMPLE],
+    "choose": [],
+    "failed": [],
+    "needs_review": False,
+}
+_SUMMARY_EXAMPLE: dict[str, Any] = {
+    "id": _ID,
+    "kind": "link",
+    "status": "running",
+    "total": 120,
+    "done": 84,
+    "linked": 61,
+    "to_review": 14,
+    "found_nothing": 9,
+    "created_at": _AT,
+    "started_at": _AT,
+    "finished_at": None,
+    "undone_at": None,
+    "failure": None,
+}
+RUN_SUMMARY_EXAMPLE = _SUMMARY_EXAMPLE
+RUN_EXAMPLE = {**_SUMMARY_EXAMPLE, "results": [_RESULT_EXAMPLE]}
+
+
+class StartRunRequest(RequestModel):
+    """Work to queue over some items."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"kind": "link", "item_ids": [_ID]}]}
+    )
+
+    kind: RunKind = Field(description="What to do with each item.")
+    item_ids: list[uuid.UUID] = Field(
+        min_length=1,
+        max_length=MAX_RUN_ITEMS,
+        description="The items, worked in this order; a repeat counts once.",
+    )
+
+
+class RunLinkResponse(BaseModel):
+    """A link a run made."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_LINK_EXAMPLE]})
+
+    provider: str = Field(description="Key of the source.")
+    external_id: str = Field(description="The source's id for the record.")
+    title: str = Field(description="The record's title.")
+
+
+class RunFailureResponse(BaseModel):
+    """Why something could not be done for an item."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_FAILURE_EXAMPLE]})
+
+    provider: str = Field(
+        description="Key of the source, or empty when it was the item itself."
+    )
+    reason: str = Field(description="What went wrong, in words for a person.")
+
+
+class RunItemResponse(BaseModel):
+    """What became of one item."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_RESULT_EXAMPLE]})
+
+    item_id: uuid.UUID = Field(description="The item.")
+    linked: list[RunLinkResponse] = Field(description="Links made.")
+    choose: list[str] = Field(
+        description="Sources holding several candidates, for the person to pick."
+    )
+    failed: list[RunFailureResponse] = Field(description="What could not be done.")
+    needs_review: bool = Field(
+        description="Whether the person has something left to do about it."
+    )
+
+    @classmethod
+    def from_domain(cls, result: ItemResult) -> RunItemResponse:
+        """Word one result."""
+        return cls(
+            item_id=result.item_id,
+            linked=[
+                RunLinkResponse(
+                    provider=made.provider,
+                    external_id=made.external_id,
+                    title=made.title,
+                )
+                for made in result.linked
+            ],
+            choose=list(result.choose),
+            failed=[
+                RunFailureResponse(provider=provider, reason=reason)
+                for provider, reason in result.failed
+            ],
+            needs_review=result.needs_review,
+        )
+
+
+class RunSummaryResponse(BaseModel):
+    """A run and how far it has got."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [_SUMMARY_EXAMPLE]})
+
+    id: uuid.UUID = Field(description="The run's id.")
+    kind: RunKind = Field(description="What it does with each item.")
+    status: EnrichmentRunStatus = Field(description="Where it has got to.")
+    total: int = Field(description="Items it covers.")
+    done: int = Field(description="Items worked so far.")
+    linked: int = Field(description="Links made.")
+    to_review: int = Field(description="Items waiting for the person.")
+    found_nothing: int = Field(description="Items nothing was found for.")
+    created_at: datetime = Field(description="When it was started by the person.")
+    started_at: datetime | None = Field(
+        default=None, description="When the worker first took it."
+    )
+    finished_at: datetime | None = Field(default=None, description="When it ended.")
+    undone_at: datetime | None = Field(
+        default=None, description="When its links were taken back."
+    )
+    failure: str | None = Field(
+        default=None, description="Why it could not go on, if it failed."
+    )
+
+    @classmethod
+    def from_domain(cls, run: EnrichmentRun) -> RunSummaryResponse:
+        """Sum a run up."""
+        return cls(**_summary(run))
+
+
+class RunResponse(RunSummaryResponse):
+    """A run with what became of each item worked."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [RUN_EXAMPLE]})
+
+    results: list[RunItemResponse] = Field(description="One for each item worked.")
+
+    @classmethod
+    def from_domain(cls, run: EnrichmentRun) -> RunResponse:
+        """Word the whole run."""
+        results = [RunItemResponse.from_domain(result) for result in run.results]
+        return cls(**_summary(run), results=results)
+
+
+class UndoRunResponse(BaseModel):
+    """What undoing a run took back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"removed": 61}]})
+
+    removed: int = Field(
+        description="Links removed. Ones changed or filled from since are kept."
+    )
+
+
+def _summary(run: EnrichmentRun) -> dict[str, object]:
+    return {
+        "id": run.id,
+        "kind": run.kind,
+        "status": run.status,
+        "total": run.total,
+        "done": run.done,
+        "linked": run.linked,
+        "to_review": run.to_review,
+        "found_nothing": run.found_nothing,
+        "created_at": run.created_at,
+        "started_at": run.started_at,
+        "finished_at": run.finished_at,
+        "undone_at": run.undone_at,
+        "failure": run.failure,
+    }

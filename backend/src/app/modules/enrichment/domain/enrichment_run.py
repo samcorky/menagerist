@@ -20,7 +20,7 @@ class RunKind(StrEnum):
     LINK = "link"
 
 
-class RunStatus(StrEnum):
+class EnrichmentRunStatus(StrEnum):
     """Where a run has got to."""
 
     QUEUED = "queued"
@@ -31,8 +31,14 @@ class RunStatus(StrEnum):
     FAILED = "failed"
 
 
-_OVER: Final = frozenset({RunStatus.FINISHED, RunStatus.CANCELLED, RunStatus.FAILED})
-_WAITING: Final = frozenset({RunStatus.QUEUED, RunStatus.RUNNING})
+_OVER: Final = frozenset(
+    {
+        EnrichmentRunStatus.FINISHED,
+        EnrichmentRunStatus.CANCELLED,
+        EnrichmentRunStatus.FAILED,
+    }
+)
+_WAITING: Final = frozenset({EnrichmentRunStatus.QUEUED, EnrichmentRunStatus.RUNNING})
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,7 +80,7 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
     """
 
     kind: RunKind
-    status: RunStatus
+    status: EnrichmentRunStatus
     item_ids: tuple[uuid.UUID, ...]
     results: tuple[ItemResult, ...] = ()
     grants: frozenset[str] | None = None
@@ -108,7 +114,7 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
             id=uuid.uuid7(),
             owner_id=owner_id,
             kind=kind,
-            status=RunStatus.QUEUED,
+            status=EnrichmentRunStatus.QUEUED,
             item_ids=items,
             grants=grants,
             created_at=now,
@@ -153,7 +159,7 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
     def start(self, now: datetime) -> None:
         """Take up a waiting run, or one a restart left running."""
         self._require(_WAITING, "start")
-        self.status = RunStatus.RUNNING
+        self.status = EnrichmentRunStatus.RUNNING
         self.started_at = self.started_at or now
         self.touch()
 
@@ -169,39 +175,39 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
 
     def finish(self, now: datetime) -> None:
         """End a running run with every item done."""
-        self._require({RunStatus.RUNNING}, "finish")
+        self._require({EnrichmentRunStatus.RUNNING}, "finish")
         if self.next_item is not None:
             raise InvalidRunStateError("The run still has items to do.")
-        self._end(RunStatus.FINISHED, now)
+        self._end(EnrichmentRunStatus.FINISHED, now)
 
     def yield_turn(self) -> None:
         """Go back to waiting, so other runs get a turn."""
-        self._require({RunStatus.RUNNING}, "set aside")
-        self.status = RunStatus.QUEUED
+        self._require({EnrichmentRunStatus.RUNNING}, "set aside")
+        self.status = EnrichmentRunStatus.QUEUED
         self.touch()
 
     def pause(self) -> None:
         """Stop working it until it is resumed."""
         self._require(_WAITING, "pause")
-        self.status = RunStatus.PAUSED
+        self.status = EnrichmentRunStatus.PAUSED
         self.touch()
 
     def resume(self) -> None:
         """Queue a paused run again."""
-        self._require({RunStatus.PAUSED}, "resume")
-        self.status = RunStatus.QUEUED
+        self._require({EnrichmentRunStatus.PAUSED}, "resume")
+        self.status = EnrichmentRunStatus.QUEUED
         self.touch()
 
     def cancel(self, now: datetime) -> None:
         """End it, keeping what was done."""
-        self._require({*_WAITING, RunStatus.PAUSED}, "cancel")
-        self._end(RunStatus.CANCELLED, now)
+        self._require({*_WAITING, EnrichmentRunStatus.PAUSED}, "cancel")
+        self._end(EnrichmentRunStatus.CANCELLED, now)
 
     def fail(self, reason: str, now: datetime) -> None:
         """End it as unable to go on."""
         self._require(_WAITING, "fail")
         self.failure = reason
-        self._end(RunStatus.FAILED, now)
+        self._end(EnrichmentRunStatus.FAILED, now)
 
     def mark_undone(self, now: datetime) -> None:
         """Note that what it made has been taken back."""
@@ -225,13 +231,15 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
         )
         self.touch()
 
-    def _end(self, status: RunStatus, now: datetime) -> None:
+    def _end(self, status: EnrichmentRunStatus, now: datetime) -> None:
         self.status = status
         self.finished_at = now
         self.touch()
 
     def _require(
-        self, allowed: frozenset[RunStatus] | set[RunStatus], verb: str
+        self,
+        allowed: frozenset[EnrichmentRunStatus] | set[EnrichmentRunStatus],
+        verb: str,
     ) -> None:
         if self.status not in allowed:
             msg = f"Cannot {verb} a run that is {self.status.value}."

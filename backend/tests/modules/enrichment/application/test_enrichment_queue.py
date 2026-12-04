@@ -44,8 +44,8 @@ from app.modules.enrichment.application.run_enrichment_queue import (
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
+    EnrichmentRunStatus,
     RunKind,
-    RunStatus,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError, RunNotFoundError
 from app.modules.enrichment.ports.unit_of_work import (
@@ -191,7 +191,7 @@ async def test_starting_a_run_queues_it_and_asks_for_the_job() -> None:
 
     run = await world.start()
 
-    assert (await world.read(run)).status is RunStatus.QUEUED
+    assert (await world.read(run)).status is EnrichmentRunStatus.QUEUED
     assert world.jobs.requests == [(ENRICHMENT_QUEUE_JOB, ALICE.id)]
 
 
@@ -203,7 +203,7 @@ async def test_the_worker_links_each_item_as_its_owner_and_finishes() -> None:
     assert await world.work() == 2
 
     done = await world.read(run)
-    assert (done.status, done.done, done.linked) == (RunStatus.FINISHED, 2, 2)
+    assert (done.status, done.done, done.linked) == (EnrichmentRunStatus.FINISHED, 2, 2)
     assert world.linker.calls == [(ALICE.id, ONE), (ALICE.id, TWO)]
 
 
@@ -219,12 +219,12 @@ async def test_a_long_run_works_in_slices_and_people_take_turns() -> None:
 
         assert await world.work() == 1
 
-        assert (await world.read(mine)).status is RunStatus.QUEUED
+        assert (await world.read(mine)).status is EnrichmentRunStatus.QUEUED
         assert world.jobs.requests != []
         await world.work()
 
     assert [item for _, item in world.linker.calls] == [ONE, THREE]
-    assert (await world.read(yours)).status is RunStatus.FINISHED
+    assert (await world.read(yours)).status is EnrichmentRunStatus.FINISHED
 
 
 async def test_a_run_left_running_by_a_restart_carries_on() -> None:
@@ -237,18 +237,18 @@ async def test_a_run_left_running_by_a_restart_carries_on() -> None:
 
     await world.work()
 
-    assert (await world.read(run)).status is RunStatus.FINISHED
+    assert (await world.read(run)).status is EnrichmentRunStatus.FINISHED
 
 
 @pytest.mark.parametrize(
     ("control", "status"),
     [
-        (PauseEnrichmentRun, RunStatus.PAUSED),
-        (CancelEnrichmentRun, RunStatus.CANCELLED),
+        (PauseEnrichmentRun, EnrichmentRunStatus.PAUSED),
+        (CancelEnrichmentRun, EnrichmentRunStatus.CANCELLED),
     ],
 )
 async def test_pausing_or_cancelling_stops_it_after_the_item_in_hand(
-    control: type, status: RunStatus
+    control: type, status: EnrichmentRunStatus
 ) -> None:
     """That item's links are kept."""
     world = _World()
@@ -276,7 +276,7 @@ async def test_resuming_queues_it_and_asks_for_the_job() -> None:
 
     assert world.jobs.requests == [(ENRICHMENT_QUEUE_JOB, ALICE.id)]
     await world.work()
-    assert (await world.read(run)).status is RunStatus.FINISHED
+    assert (await world.read(run)).status is EnrichmentRunStatus.FINISHED
 
 
 async def test_a_busy_source_is_waited_for_and_the_item_tried_again() -> None:
@@ -335,7 +335,7 @@ async def test_an_item_that_cannot_be_worked_does_not_stop_the_run(
     await world.work()
 
     done = await world.read(run)
-    assert done.status is RunStatus.FINISHED
+    assert done.status is EnrichmentRunStatus.FINISHED
     assert done.results[0].failed == (("", reason),)
 
 
@@ -347,7 +347,7 @@ async def test_a_run_whose_owner_can_no_longer_act_fails() -> None:
 
     await world.work()
 
-    assert (await world.read(run)).status is RunStatus.FAILED
+    assert (await world.read(run)).status is EnrichmentRunStatus.FAILED
     assert world.linker.calls == []
 
 
@@ -396,7 +396,7 @@ async def test_another_persons_run_is_not_found() -> None:
         )
     with pytest.raises(RunNotFoundError):
         await world.steer(CancelEnrichmentRun, run, BOB)
-    assert (await world.read(run)).status is RunStatus.QUEUED
+    assert (await world.read(run)).status is EnrichmentRunStatus.QUEUED
 
 
 async def test_an_empty_queue_does_nothing() -> None:
@@ -419,7 +419,7 @@ async def test_a_linker_that_raises_a_busy_error_is_still_recorded() -> None:
 
     await world.work()
 
-    assert (await world.read(run)).status is RunStatus.FINISHED
+    assert (await world.read(run)).status is EnrichmentRunStatus.FINISHED
 
 
 async def test_a_person_reads_their_own_run() -> None:

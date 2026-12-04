@@ -8,10 +8,10 @@ import pytest
 from app.modules.enrichment.domain.enrichment_run import (
     MAX_RUN_ITEMS,
     EnrichmentRun,
+    EnrichmentRunStatus,
     ItemResult,
     MadeLink,
     RunKind,
-    RunStatus,
 )
 from app.modules.enrichment.domain.errors import InvalidRunStateError
 from app.shared_kernel.errors import ValidationError
@@ -39,7 +39,7 @@ def test_a_new_run_waits_with_each_item_once_in_order() -> None:
     made = run(A, B, A)
 
     assert (made.status, made.item_ids, made.next_item) == (
-        RunStatus.QUEUED,
+        EnrichmentRunStatus.QUEUED,
         (A, B),
         A,
     )
@@ -64,7 +64,7 @@ def test_results_move_it_on_and_the_summary_counts_them() -> None:
     made.record(ItemResult(item_id=C))
     made.finish(NOW)
 
-    assert made.status is RunStatus.FINISHED
+    assert made.status is EnrichmentRunStatus.FINISHED
     assert (made.done, made.linked, made.to_review, made.found_nothing) == (3, 1, 1, 1)
     assert made.next_item is None
 
@@ -90,10 +90,10 @@ def test_it_gives_up_its_turn_and_is_taken_up_again() -> None:
     made.record(ItemResult(item_id=A))
 
     made.yield_turn()
-    assert made.status is RunStatus.QUEUED
+    assert made.status is EnrichmentRunStatus.QUEUED
     made.start(NOW)
 
-    assert (made.status, made.next_item) == (RunStatus.RUNNING, B)
+    assert (made.status, made.next_item) == (EnrichmentRunStatus.RUNNING, B)
 
 
 def test_a_run_interrupted_while_running_is_taken_up_again() -> None:
@@ -101,22 +101,22 @@ def test_a_run_interrupted_while_running_is_taken_up_again() -> None:
     made = started()
     made.start(NOW)
 
-    assert made.status is RunStatus.RUNNING
+    assert made.status is EnrichmentRunStatus.RUNNING
 
 
 def test_pause_resume_and_cancel() -> None:
     """The person's controls."""
     made = started()
     made.pause()
-    assert made.status is RunStatus.PAUSED
+    assert made.status is EnrichmentRunStatus.PAUSED
     with pytest.raises(InvalidRunStateError):
         made.start(NOW)
     made.resume()
-    assert (made.status, made.is_over) == (RunStatus.QUEUED, False)
+    assert (made.status, made.is_over) == (EnrichmentRunStatus.QUEUED, False)
     made.cancel(NOW)
 
     assert (made.status, made.finished_at, made.is_over) == (
-        RunStatus.CANCELLED,
+        EnrichmentRunStatus.CANCELLED,
         NOW,
         True,
     )
@@ -141,7 +141,10 @@ def test_a_failed_run_says_why() -> None:
 
     made.fail("No longer allowed.", NOW)
 
-    assert (made.status, made.failure) == (RunStatus.FAILED, "No longer allowed.")
+    assert (made.status, made.failure) == (
+        EnrichmentRunStatus.FAILED,
+        "No longer allowed.",
+    )
 
 
 def test_only_a_run_that_is_over_can_be_undone_and_only_once() -> None:

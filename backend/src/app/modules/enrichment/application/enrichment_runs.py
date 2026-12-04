@@ -6,6 +6,7 @@ The work itself is `run_enrichment_queue`, which the `enrichment.queue` job runs
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import TYPE_CHECKING, ClassVar, Final
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
@@ -17,6 +18,13 @@ from app.modules.enrichment.ports.unit_of_work import (
 )
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler, QueryHandler
+from app.shared_kernel.paging import (
+    Page,
+    PagedQuery,
+    SortOrder,
+    page_rows,
+    timestamp_value,
+)
 
 if TYPE_CHECKING:
     from app.shared_kernel.access_guard import AccessGuard
@@ -108,6 +116,41 @@ class GetEnrichmentRun(
             msg = f"Run {query.run_id} not found."
             raise RunNotFoundError(msg)
         return run
+
+
+class EnrichmentRunSort(StrEnum):
+    """What a person's runs can be sorted by."""
+
+    CREATED_AT = "created_at"
+
+
+@dataclass(kw_only=True)
+class ListEnrichmentRunsQuery(PagedQuery[EnrichmentRunSort]):
+    """The person's runs, newest first unless told."""
+
+    order: SortOrder = SortOrder.DESC
+
+
+class ListEnrichmentRuns(
+    QueryHandler[EnrichmentRepos, ListEnrichmentRunsQuery, Page[EnrichmentRun]]
+):
+    """Return a page of the person's runs."""
+
+    access: ClassVar[Access] = _READ
+
+    async def _handle(
+        self, query: ListEnrichmentRunsQuery, actor: Actor
+    ) -> Page[EnrichmentRun]:
+        """Read the runs and take one page."""
+        runs = await self._repos.runs.list_for_owner(scope=self.scope(actor))
+        return page_rows(
+            runs,
+            query.page_request(EnrichmentRunSort.CREATED_AT),
+            id_of=lambda run: run.id,
+            values={
+                EnrichmentRunSort.CREATED_AT: lambda r: timestamp_value(r.created_at)
+            },
+        )
 
 
 class PauseEnrichmentRun(

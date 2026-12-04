@@ -64,6 +64,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "enrichment.AutoLinkItem": "enrichment:source:write",
     "enrichment.StartEnrichmentRun": "enrichment:source:write",
     "enrichment.GetEnrichmentRun": "enrichment:source:read",
+    "enrichment.ListEnrichmentRuns": "enrichment:source:read",
     "enrichment.PauseEnrichmentRun": "enrichment:source:write",
     "enrichment.ResumeEnrichmentRun": "enrichment:source:write",
     "enrichment.CancelEnrichmentRun": "enrichment:source:write",

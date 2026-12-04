@@ -15,10 +15,10 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_reposi
 )
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
+    EnrichmentRunStatus,
     ItemResult,
     MadeLink,
     RunKind,
-    RunStatus,
 )
 from app.shared_kernel.content_filter import ContentFilter
 
@@ -73,7 +73,7 @@ async def test_a_run_is_read_back_whole(repository: EnrichmentRunRepository) -> 
     assert found is not None
     assert (found.kind, found.status, found.item_ids, found.grants) == (
         RunKind.LINK,
-        RunStatus.RUNNING,
+        EnrichmentRunStatus.RUNNING,
         (A, B),
         frozenset({"enrichment:source:write"}),
     )
@@ -111,3 +111,16 @@ async def test_waiting_runs_come_longest_untouched_first(
         waiting = await repository.list_waiting()
 
     assert [run.id for run in waiting] == [second.id, first.id]
+
+
+async def test_a_persons_runs_are_listed_newest_first(
+    repository: EnrichmentRunRepository,
+) -> None:
+    """Never anyone else's."""
+    first, second, theirs = _run(), _run(), _run(YOU)
+    for run in (first, second, theirs):
+        await repository.add(run)
+
+    listed = await repository.list_for_owner(scope=ContentFilter.of(ME))
+
+    assert [run.id for run in listed] == [second.id, first.id]

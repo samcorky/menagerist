@@ -10,9 +10,9 @@ import structlog
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
+    EnrichmentRunStatus,
     ItemResult,
     MadeLink,
-    RunStatus,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError
 from app.shared_kernel.access import Access, System
@@ -130,7 +130,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             return 0
         worked = 0
         current: EnrichmentRun | None = run
-        while current and current.status is RunStatus.RUNNING:
+        while current and current.status is EnrichmentRunStatus.RUNNING:
             item = current.next_item
             if item is None:
                 await self._change(run.id, lambda r: r.finish(datetime.now(UTC)))

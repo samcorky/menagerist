@@ -44,6 +44,9 @@ from app.modules.collections.adapters.api.collection.router import (
 from app.modules.enrichment.adapters.api.enrichment.router import (
     router as enrichment_router,
 )
+from app.modules.enrichment.adapters.api.enrichment.run_router import (
+    router as enrichment_run_router,
+)
 from app.modules.examples.adapters.api.example.router import router as example_router
 from app.modules.graph.adapters.api.edge.router import router as edge_router
 from app.modules.graph.adapters.api.edge_type.router import router as edge_type_router
@@ -123,6 +126,7 @@ api_v1_router.include_router(search_router)
 api_v1_router.include_router(example_router)
 api_v1_router.include_router(catalogue_router)
 api_v1_router.include_router(enrichment_router)
+api_v1_router.include_router(enrichment_run_router)
 api_v1_router.include_router(bundle_router)
 api_v1_router.include_router(item_import_file_router)
 api_v1_router.include_router(collection_router)
