@@ -86,8 +86,8 @@ describe('searchStart', () => {
 });
 
 describe('actionsFor', () => {
-	it('offers Link and Enrich for an item that is not matched', () => {
-		expect(actionsFor(source())).toEqual(['link', 'enrich']);
+	it('offers Enrich first, then Link, for an item that is not matched', () => {
+		expect(actionsFor(source())).toEqual(['enrich', 'link']);
 	});
 
 	it('offers Enrich and Unlink for one that is matched', () => {
