@@ -30,6 +30,10 @@ class EnrichmentRunRepository(Protocol):
         """Store a changed run."""
         ...
 
+    async def list_for_owner(self, *, scope: ContentFilter) -> list[EnrichmentRun]:
+        """Return the runs within `scope`, newest first."""
+        ...
+
     async def list_waiting(self) -> list[EnrichmentRun]:
         """Every queued or running run, the longest untouched first.
 

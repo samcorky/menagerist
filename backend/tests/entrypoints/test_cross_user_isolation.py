@@ -65,6 +65,7 @@ from app.entrypoints.api.shared.bridges.item_companions import (
     ItemCompanionCopier,
     get_item_companions,
 )
+from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
     GraphPackTarget,
@@ -111,6 +112,11 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.enrichment_run import (
+    EnrichmentRun,
+    ItemResult,
+    RunKind,
+)
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.examples.adapters.api.dependencies import (
@@ -224,6 +230,7 @@ from app.modules.transfer.domain.bundle import (
 )
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.job_queue import InMemoryJobQueue
 from app.shared_kernel.paging import Cursor, SortOrder
 from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
@@ -313,6 +320,11 @@ ALLOWED: dict[Route, str] = {
         "reads only the caller's own type sources and links, through the content "
         + "scope, and asks outside sources for public records; two-person use case "
         + "tests"
+    ),
+    ("POST", "/api/v1/enrichment/runs"): (
+        "creates a run of the caller's own; every item in it is worked in the "
+        + "caller's scope, so another person's is reported as not there (use case "
+        + "and router tests)"
     ),
     ("GET", "/api/v1/system/about"): (
         "the same for everyone who is signed in: version and where the source "
@@ -508,10 +520,14 @@ class Seed:
     preset: str
     user: str
     token: str
+    run: str
+    paused_run: str
+    ended_run: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "node_id": lambda s: s.item,
+    "run_id": lambda s: s.run,
     "item_id": lambda s: s.item,
     "edge_id": lambda s: s.edge,
     "node_type_id": lambda s: s.film,
@@ -566,6 +582,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
+    "StartRunRequest": lambda s: {"json": {"kind": "link", "item_ids": [s.item]}},
     "ApplyReviewRequest": lambda s: {
         "json": {
             "provider": "films",
@@ -934,7 +951,10 @@ class World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
         )
+        self.enrichment = enrichment
         o = self.app.dependency_overrides
+        jobs = InMemoryJobQueue()
+        o[get_job_queue] = lambda: jobs
         o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)
         o[get_enrichment_repos] = lambda: enrichment
         o[get_enrichment_item_types] = lambda: GraphItemTypes(graph)
@@ -1125,7 +1145,11 @@ class World:
         )
         installed = a.put(f"/api/v1/examples/{PACK_ID}/installation")
         assert installed.status_code == 200, installed.text
+        runs = self._seed_runs(ALICE, uuid.UUID(item["id"]), uuid.UUID(item2["id"]))
         return Seed(
+            run=runs[0],
+            paused_run=runs[1],
+            ended_run=runs[2],
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],
@@ -1142,6 +1166,26 @@ class World:
             user=str(user.id),
             token=str(token),
         )
+
+    def _seed_runs(
+        self, owner: uuid.UUID, item: uuid.UUID, item2: uuid.UUID
+    ) -> list[str]:
+        """A run waiting with one item done, a paused one and an ended one."""
+        assert self.client.portal is not None
+        made = []
+        for end in ("waiting", "paused", "ended"):
+            run = EnrichmentRun.create(owner, RunKind.LINK, (item, item2), grants=None)
+            run.start(run.created_at)
+            run.record(ItemResult(item_id=item, choose=("films",)))
+            if end == "waiting":
+                run.yield_turn()
+            elif end == "paused":
+                run.pause()
+            else:
+                run.cancel(run.created_at)
+            self.client.portal.call(self.enrichment.runs.add, run)
+            made.append(str(run.id))
+        return made
 
     def _seed_token_owners(self) -> uuid.UUID:
         """Give the acting A and B account rows and A one token; return its id.
@@ -1344,6 +1388,11 @@ SMART_DEFINITION: dict[str, Any] = {
 }
 # Routes that only make sense on a staged (not yet attached) asset.
 STAGED_ONLY: set[Route] = {("POST", "/api/v1/media/{asset_id}/promote")}
+# Steps that only make sense for a run in another state than the waiting one.
+RUN_FOR: dict[Route, Callable[[Seed], str]] = {
+    ("POST", "/api/v1/enrichment/runs/{run_id}/resume"): lambda s: s.paused_run,
+    ("POST", "/api/v1/enrichment/runs/{run_id}/undo"): lambda s: s.ended_run,
+}
 
 
 def _sends_etag(op: dict[str, Any]) -> bool:
@@ -1421,6 +1470,12 @@ QUERY_OVERRIDES: dict[tuple[str, str], str] = {
         values=("2999-01-01T00:00:00.000000+00:00",),
         id=uuid.UUID(int=1),
     ).encode(),
+    ("/api/v1/enrichment/runs", "after"): Cursor(
+        sort=("created_at",),
+        order=(SortOrder.DESC,),
+        values=("2999-01-01T00:00:00.000000+00:00",),
+        id=uuid.UUID(int=1),
+    ).encode(),
     ("/api/v1/nodes/{node_id}/history", "after"): Cursor(
         sort=("created_at",),
         order=(SortOrder.DESC,),
@@ -1447,6 +1502,12 @@ def _aim_at_smart(case: Case, values: dict[str, str], seed: Seed) -> dict[str, A
     return {"params": {"collection": seed.smart}}
 
 
+def _aim_at_run(case: Case, values: dict[str, str], seed: Seed) -> None:
+    """For a step a waiting run cannot take, point at A's run in the right state."""
+    if run := RUN_FOR.get((case.method, case.template)):
+        values["run_id"] = run(seed)
+
+
 def build_request(
     case: Case, op: dict[str, Any], seed: Seed
 ) -> tuple[str, dict[str, Any]]:
@@ -1455,6 +1516,7 @@ def build_request(
     values = _fill(case, PATH_PARAMS, path_names, seed, "path")
     if case.variant == "staged" or (case.method, case.template) in STAGED_ONLY:
         values["asset_id"] = seed.staged
+    _aim_at_run(case, values, seed)
     kwargs = _aim_at_smart(case, values, seed)
     url = case.template.format(**values)
     query_names = [p["name"] for p in op.get("parameters", []) if p["in"] == "query"]

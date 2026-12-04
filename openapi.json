@@ -26739,6 +26739,1939 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
+    "/api/v1/enrichment/runs": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Start Enrichment Run",
+        "description": "Queue work over some items, done in the background.\n\n`link` links each item to its type's other sources wherever a shared id gives\nexactly one record; anything else is left for you to review. It changes no values.\nItems are checked as they are worked, so one you cannot see is reported there.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "start_enrichment_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "status": "running",
+                  "total": 120,
+                  "done": 84,
+                  "linked": 61,
+                  "to_review": 14,
+                  "found_nothing": 9,
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "results": [
+                    {
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "provider": "wikidata",
+                          "external_id": "Q190192",
+                          "title": "Dune"
+                        }
+                      ],
+                      "choose": [],
+                      "failed": [],
+                      "needs_review": false
+                    }
+                  ]
+                }
+              }
+            },
+            "links": {
+              "GetEnrichmentRun": {
+                "operationId": "get_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Get enrichment run with the id from this response."
+              },
+              "PauseEnrichmentRun": {
+                "operationId": "pause_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Pause enrichment run with the id from this response."
+              },
+              "ResumeEnrichmentRun": {
+                "operationId": "resume_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Resume enrichment run with the id from this response."
+              },
+              "CancelEnrichmentRun": {
+                "operationId": "cancel_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Cancel enrichment run with the id from this response."
+              },
+              "UndoEnrichmentRun": {
+                "operationId": "undo_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Undo enrichment run with the id from this response."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      },
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "List Enrichment Runs",
+        "description": "List your runs, newest first.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "list_enrichment_runs",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/EnrichmentRunSort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`.",
+              "title": "Order"
+            },
+            "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummaryResponse"
+                  },
+                  "title": "Response List Enrichment Runs",
+                  "description": "Each entry is a `RunSummaryResponse`."
+                },
+                "example": [
+                  {
+                    "created_at": "2026-12-04T19:00:00Z",
+                    "done": 84,
+                    "found_nothing": 9,
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                    "kind": "link",
+                    "linked": 61,
+                    "started_at": "2026-12-04T19:00:00Z",
+                    "status": "running",
+                    "to_review": 14,
+                    "total": 120
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Runs in total. Always exact.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "links": {
+              "GetEnrichmentRun": {
+                "operationId": "get_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/0/id"
+                },
+                "description": "Get enrichment run with the id from this response."
+              },
+              "PauseEnrichmentRun": {
+                "operationId": "pause_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/0/id"
+                },
+                "description": "Pause enrichment run with the id from this response."
+              },
+              "ResumeEnrichmentRun": {
+                "operationId": "resume_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/0/id"
+                },
+                "description": "Resume enrichment run with the id from this response."
+              },
+              "CancelEnrichmentRun": {
+                "operationId": "cancel_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/0/id"
+                },
+                "description": "Cancel enrichment run with the id from this response."
+              },
+              "UndoEnrichmentRun": {
+                "operationId": "undo_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/0/id"
+                },
+                "description": "Undo enrichment run with the id from this response."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Get Enrichment Run",
+        "description": "Read a run: how far it has got and what became of each item.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "get_enrichment_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "done": 84,
+                  "found_nothing": 9,
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "linked": 61,
+                  "results": [
+                    {
+                      "choose": [],
+                      "failed": [],
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "external_id": "Q190192",
+                          "provider": "wikidata",
+                          "title": "Dune"
+                        }
+                      ],
+                      "needs_review": false
+                    }
+                  ],
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "status": "running",
+                  "to_review": 14,
+                  "total": 120
+                }
+              }
+            },
+            "links": {
+              "PauseEnrichmentRun": {
+                "operationId": "pause_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Pause enrichment run with the id from this response."
+              },
+              "ResumeEnrichmentRun": {
+                "operationId": "resume_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Resume enrichment run with the id from this response."
+              },
+              "CancelEnrichmentRun": {
+                "operationId": "cancel_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Cancel enrichment run with the id from this response."
+              },
+              "UndoEnrichmentRun": {
+                "operationId": "undo_enrichment_run",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Undo enrichment run with the id from this response."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}/pause": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Pause Enrichment Run",
+        "description": "Stop a run after the item in hand, until you resume it.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "pause_enrichment_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "done": 84,
+                  "found_nothing": 9,
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "linked": 61,
+                  "results": [
+                    {
+                      "choose": [],
+                      "failed": [],
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "external_id": "Q190192",
+                          "provider": "wikidata",
+                          "title": "Dune"
+                        }
+                      ],
+                      "needs_review": false
+                    }
+                  ],
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "status": "running",
+                  "to_review": 14,
+                  "total": 120
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when a run is not in a state that allows what was asked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidRunStateError",
+                  "status": 409,
+                  "detail": "Cannot pause a run that is cancelled.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/pause"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}/resume": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Resume Enrichment Run",
+        "description": "Queue a paused run again.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "resume_enrichment_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "done": 84,
+                  "found_nothing": 9,
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "linked": 61,
+                  "results": [
+                    {
+                      "choose": [],
+                      "failed": [],
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "external_id": "Q190192",
+                          "provider": "wikidata",
+                          "title": "Dune"
+                        }
+                      ],
+                      "needs_review": false
+                    }
+                  ],
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "status": "running",
+                  "to_review": 14,
+                  "total": 120
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when a run is not in a state that allows what was asked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidRunStateError",
+                  "status": 409,
+                  "detail": "Cannot pause a run that is cancelled.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/resume"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}/cancel": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Cancel Enrichment Run",
+        "description": "End a run after the item in hand, keeping what it did.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "cancel_enrichment_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "done": 84,
+                  "found_nothing": 9,
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "linked": 61,
+                  "results": [
+                    {
+                      "choose": [],
+                      "failed": [],
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "external_id": "Q190192",
+                          "provider": "wikidata",
+                          "title": "Dune"
+                        }
+                      ],
+                      "needs_review": false
+                    }
+                  ],
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "status": "running",
+                  "to_review": 14,
+                  "total": 120
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when a run is not in a state that allows what was asked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidRunStateError",
+                  "status": 409,
+                  "detail": "Cannot pause a run that is cancelled.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}/undo": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Undo Enrichment Run",
+        "description": "Remove the links a run that is over made, bar any changed since.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "undo_enrichment_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoRunResponse"
+                },
+                "example": {
+                  "removed": 61
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when a run is not in a state that allows what was asked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidRunStateError",
+                  "status": 409,
+                  "detail": "Cannot pause a run that is cancelled.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}/items/{node_id}/dismiss": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Dismiss Enrichment Run Item",
+        "description": "Take an item off a run's review list.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "dismiss_enrichment_run_item",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          },
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "done": 84,
+                  "found_nothing": 9,
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "linked": 61,
+                  "results": [
+                    {
+                      "choose": [],
+                      "failed": [],
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "external_id": "Q190192",
+                          "provider": "wikidata",
+                          "title": "Dune"
+                        }
+                      ],
+                      "needs_review": false
+                    }
+                  ],
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "status": "running",
+                  "to_review": 14,
+                  "total": 120
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
     "/api/v1/bundles/import/plan": {
       "post": {
         "tags": [
@@ -43514,6 +45447,27 @@
           }
         ]
       },
+      "EnrichmentRunSort": {
+        "type": "string",
+        "enum": [
+          "created_at"
+        ],
+        "title": "EnrichmentRunSort",
+        "description": "What a person's runs can be sorted by."
+      },
+      "EnrichmentRunStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "paused",
+          "finished",
+          "cancelled",
+          "failed"
+        ],
+        "title": "EnrichmentRunStatus",
+        "description": "Where a run has got to."
+      },
       "EntrySection": {
         "type": "string",
         "enum": [
@@ -49442,6 +51396,291 @@
           }
         ]
       },
+      "RunFailureResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source, or empty when it was the item itself."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "What went wrong, in words for a person."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "reason"
+        ],
+        "title": "RunFailureResponse",
+        "description": "Why something could not be done for an item.",
+        "examples": [
+          {
+            "provider": "open_library",
+            "reason": "Open Library could not be reached just now. Try again later."
+          }
+        ]
+      },
+      "RunItemResponse": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id",
+            "description": "The item."
+          },
+          "linked": {
+            "items": {
+              "$ref": "#/components/schemas/RunLinkResponse"
+            },
+            "type": "array",
+            "title": "Linked",
+            "description": "Links made."
+          },
+          "choose": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choose",
+            "description": "Sources holding several candidates, for the person to pick."
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/RunFailureResponse"
+            },
+            "type": "array",
+            "title": "Failed",
+            "description": "What could not be done."
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review",
+            "description": "Whether the person has something left to do about it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "linked",
+          "choose",
+          "failed",
+          "needs_review"
+        ],
+        "title": "RunItemResponse",
+        "description": "What became of one item.",
+        "examples": [
+          {
+            "choose": [],
+            "failed": [],
+            "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+            "linked": [
+              {
+                "external_id": "Q190192",
+                "provider": "wikidata",
+                "title": "Dune"
+              }
+            ],
+            "needs_review": false
+          }
+        ]
+      },
+      "RunKind": {
+        "type": "string",
+        "enum": [
+          "link"
+        ],
+        "title": "RunKind",
+        "description": "The work a run does on each item."
+      },
+      "RunLinkResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's id for the record."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The record's title."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "external_id",
+          "title"
+        ],
+        "title": "RunLinkResponse",
+        "description": "A link a run made.",
+        "examples": [
+          {
+            "external_id": "Q190192",
+            "provider": "wikidata",
+            "title": "Dune"
+          }
+        ]
+      },
+      "RunResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The run's id."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RunKind",
+            "description": "What it does with each item."
+          },
+          "status": {
+            "$ref": "#/components/schemas/EnrichmentRunStatus",
+            "description": "Where it has got to."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Items it covers."
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done",
+            "description": "Items worked so far."
+          },
+          "linked": {
+            "type": "integer",
+            "title": "Linked",
+            "description": "Links made."
+          },
+          "to_review": {
+            "type": "integer",
+            "title": "To Review",
+            "description": "Items waiting for the person."
+          },
+          "found_nothing": {
+            "type": "integer",
+            "title": "Found Nothing",
+            "description": "Items nothing was found for."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was started by the person."
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "When the worker first took it."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At",
+            "description": "When it ended."
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At",
+            "description": "When its links were taken back."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure",
+            "description": "Why it could not go on, if it failed."
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RunItemResponse"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "One for each item worked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "total",
+          "done",
+          "linked",
+          "to_review",
+          "found_nothing",
+          "created_at",
+          "results"
+        ],
+        "title": "RunResponse",
+        "description": "A run with what became of each item worked.",
+        "examples": [
+          {
+            "created_at": "2026-12-04T19:00:00Z",
+            "done": 84,
+            "found_nothing": 9,
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+            "kind": "link",
+            "linked": 61,
+            "results": [
+              {
+                "choose": [],
+                "failed": [],
+                "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                "linked": [
+                  {
+                    "external_id": "Q190192",
+                    "provider": "wikidata",
+                    "title": "Dune"
+                  }
+                ],
+                "needs_review": false
+              }
+            ],
+            "started_at": "2026-12-04T19:00:00Z",
+            "status": "running",
+            "to_review": 14,
+            "total": 120
+          }
+        ]
+      },
       "RunStatus": {
         "type": "string",
         "enum": [
@@ -49454,6 +51693,134 @@
         ],
         "title": "RunStatus",
         "description": "Persisted job-run lifecycle."
+      },
+      "RunSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The run's id."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RunKind",
+            "description": "What it does with each item."
+          },
+          "status": {
+            "$ref": "#/components/schemas/EnrichmentRunStatus",
+            "description": "Where it has got to."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Items it covers."
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done",
+            "description": "Items worked so far."
+          },
+          "linked": {
+            "type": "integer",
+            "title": "Linked",
+            "description": "Links made."
+          },
+          "to_review": {
+            "type": "integer",
+            "title": "To Review",
+            "description": "Items waiting for the person."
+          },
+          "found_nothing": {
+            "type": "integer",
+            "title": "Found Nothing",
+            "description": "Items nothing was found for."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was started by the person."
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "When the worker first took it."
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At",
+            "description": "When it ended."
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At",
+            "description": "When its links were taken back."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure",
+            "description": "Why it could not go on, if it failed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "total",
+          "done",
+          "linked",
+          "to_review",
+          "found_nothing",
+          "created_at"
+        ],
+        "title": "RunSummaryResponse",
+        "description": "A run and how far it has got.",
+        "examples": [
+          {
+            "created_at": "2026-12-04T19:00:00Z",
+            "done": 84,
+            "found_nothing": 9,
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+            "kind": "link",
+            "linked": 61,
+            "started_at": "2026-12-04T19:00:00Z",
+            "status": "running",
+            "to_review": 14,
+            "total": 120
+          }
+        ]
       },
       "SchedulePreviewResponse": {
         "properties": {
@@ -50634,6 +53001,41 @@
         "title": "StageMediaBody",
         "description": "The multipart form for `stage_media`."
       },
+      "StartRunRequest": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RunKind",
+            "description": "What to do with each item."
+          },
+          "item_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Item Ids",
+            "description": "The items, worked in this order; a repeat counts once."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "item_ids"
+        ],
+        "title": "StartRunRequest",
+        "description": "Work to queue over some items.",
+        "examples": [
+          {
+            "item_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ],
+            "kind": "link"
+          }
+        ]
+      },
       "SubjectKind": {
         "type": "string",
         "enum": [
@@ -50829,6 +53231,26 @@
         "examples": [
           {
             "version": "2026-11-30T12:00:09Z"
+          }
+        ]
+      },
+      "UndoRunResponse": {
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "title": "Removed",
+            "description": "Links removed. Ones changed or filled from since are kept."
+          }
+        },
+        "type": "object",
+        "required": [
+          "removed"
+        ],
+        "title": "UndoRunResponse",
+        "description": "What undoing a run took back.",
+        "examples": [
+          {
+            "removed": 61
           }
         ]
       },

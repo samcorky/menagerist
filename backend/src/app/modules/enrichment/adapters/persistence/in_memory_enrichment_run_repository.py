@@ -3,7 +3,7 @@
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
-from app.modules.enrichment.domain.enrichment_run import RunStatus
+from app.modules.enrichment.domain.enrichment_run import EnrichmentRunStatus
 
 if TYPE_CHECKING:
     import uuid
@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.domain.enrichment_run import EnrichmentRun
     from app.shared_kernel.content_filter import ContentFilter
 
-_WAITING = frozenset({RunStatus.QUEUED, RunStatus.RUNNING})
+_WAITING = frozenset({EnrichmentRunStatus.QUEUED, EnrichmentRunStatus.RUNNING})
 
 
 class InMemoryEnrichmentRunRepository:
@@ -37,6 +37,11 @@ class InMemoryEnrichmentRunRepository:
     async def save(self, run: EnrichmentRun) -> None:
         """Store a changed run."""
         self._runs[run.id] = deepcopy(run)
+
+    async def list_for_owner(self, *, scope: ContentFilter) -> list[EnrichmentRun]:
+        """Runs in `scope`, newest first."""
+        found = [r for r in self._runs.values() if scope.covers(r.owner_id)]
+        return deepcopy(sorted(found, key=lambda r: r.id, reverse=True))
 
     async def list_waiting(self) -> list[EnrichmentRun]:
         """Queued and running runs, the longest untouched first."""

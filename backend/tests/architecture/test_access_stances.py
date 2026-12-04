@@ -192,6 +192,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "enrichment.AutoLinkItem",
         "enrichment.StartEnrichmentRun",
         "enrichment.GetEnrichmentRun",
+        "enrichment.ListEnrichmentRuns",
         "enrichment.PauseEnrichmentRun",
         "enrichment.ResumeEnrichmentRun",
         "enrichment.CancelEnrichmentRun",

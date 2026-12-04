@@ -8,10 +8,10 @@ from sqlalchemy import select
 from app.modules.enrichment.adapters.persistence.models import EnrichmentRunModel
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
+    EnrichmentRunStatus,
     ItemResult,
     MadeLink,
     RunKind,
-    RunStatus,
 )
 from app.platform.orm_mixins import owned_by
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from app.shared_kernel.content_filter import ContentFilter
 
-_WAITING = (RunStatus.QUEUED.value, RunStatus.RUNNING.value)
+_WAITING = (EnrichmentRunStatus.QUEUED.value, EnrichmentRunStatus.RUNNING.value)
 
 
 class SqlAlchemyEnrichmentRunRepository:
@@ -55,6 +55,16 @@ class SqlAlchemyEnrichmentRunRepository:
         """Store a changed run."""
         await self._session.merge(EnrichmentRunModel(**_values(run)))
         await self._session.flush()
+
+    async def list_for_owner(self, *, scope: ContentFilter) -> list[EnrichmentRun]:
+        """Runs in `scope`, newest first."""
+        statement = (
+            select(EnrichmentRunModel)
+            .where(owned_by(EnrichmentRunModel, scope.user_id))
+            .order_by(EnrichmentRunModel.id.desc())
+        )
+        found = (await self._session.execute(statement)).scalars()
+        return [_to_domain(model) for model in found]
 
     async def list_waiting(self) -> list[EnrichmentRun]:
         """Queued and running runs, the longest untouched first."""
@@ -110,7 +120,7 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
         created_at=model.created_at,
         updated_at=model.updated_at,
         kind=RunKind(model.kind),
-        status=RunStatus(model.status),
+        status=EnrichmentRunStatus(model.status),
         item_ids=tuple(uuid.UUID(item) for item in model.item_ids),
         results=tuple(
             ItemResult(
