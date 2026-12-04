@@ -29,6 +29,7 @@ from app.shared_kernel.outbound_reply import (
     ReplyProblem,
     checked_get,
     json_object,
+    retry_after_of,
 )
 
 if TYPE_CHECKING:
@@ -238,12 +239,16 @@ class WikidataProvider:
             body = json_object(response)
         except OutboundReplyError as exc:
             msg = _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE
-            raise ProviderUnavailableError(msg, failure=failure_of(exc)) from exc
+            raise ProviderUnavailableError(
+                msg, failure=failure_of(exc), retry_after=exc.retry_after
+            ) from exc
         if error := _mapping(body.get("error")):
             # The API reports its errors inside a successful reply.
             if error.get("code") in _BUSY:
                 raise ProviderUnavailableError(
-                    _UNREACHABLE, failure=SourceFailure.RATE_LIMITED
+                    _UNREACHABLE,
+                    failure=SourceFailure.RATE_LIMITED,
+                    retry_after=retry_after_of(response),
                 )
             raise ProviderUnavailableError(
                 _UNREADABLE, failure=SourceFailure.UNREADABLE

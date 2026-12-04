@@ -22,6 +22,10 @@ class InMemorySourceHealthLog:
             failure, datetime.now(UTC)
         )
 
+    async def paused(self, provider_key: str, until: datetime) -> None:
+        """Record a pause."""
+        self.records[provider_key] = (await self.read(provider_key)).paused(until)
+
     async def read(self, provider_key: str) -> SourceHealth:
         """Return the record, or an empty one."""
         return self.records.get(provider_key, SourceHealth())

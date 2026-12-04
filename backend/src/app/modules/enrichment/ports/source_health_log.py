@@ -1,6 +1,8 @@
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from app.modules.enrichment.domain.source_health import SourceFailure, SourceHealth
 
 
@@ -17,6 +19,10 @@ class SourceHealthLog(Protocol):
 
     async def failed(self, provider_key: str, failure: SourceFailure) -> None:
         """Record that a call to the source failed just now, and why."""
+        ...
+
+    async def paused(self, provider_key: str, until: datetime) -> None:
+        """Record that the source asked to be sent nothing before `until`."""
         ...
 
     async def read(self, provider_key: str) -> SourceHealth:

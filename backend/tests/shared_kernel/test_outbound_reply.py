@@ -1,8 +1,10 @@
 """The checked reply every outbound caller reads its answer through."""
 
+from datetime import UTC, datetime
 from http import HTTPStatus
 
 import pytest
+import time_machine
 
 from app.shared_kernel.outbound_http import (
     InMemoryOutboundHttp,
@@ -176,3 +178,60 @@ def test_deeply_nested_json_is_unreadable_not_a_crash() -> None:
         json_object(served(body=b"[" * 100_000))
 
     assert caught.value.problem is ReplyProblem.UNREADABLE
+
+
+@pytest.mark.parametrize(
+    ("header", "seconds"),
+    [
+        ("120", 120),
+        (" 7 ", 7),
+        ("Fri, 04 Dec 2026 12:00:30 GMT", 30),
+        ("Fri, 04 Dec 2026 11:00:00 GMT", None),
+        ("0", None),
+        ("-5", None),
+        ("soon", None),
+        ("9" * 5000, None),
+    ],
+)
+@time_machine.travel(datetime(2026, 12, 4, 12, 0, tzinfo=UTC), tick=False)
+async def test_a_refusal_says_how_long_to_wait(
+    header: str, seconds: int | None
+) -> None:
+    """`Retry-After` is read as seconds or a date; anything else is ignored."""
+    http = InMemoryOutboundHttp()
+    http.reply(
+        URL,
+        OutboundResponse(
+            url=URL,
+            status=HTTPStatus.TOO_MANY_REQUESTS,
+            headers={"retry-after": header},
+        ),
+    )
+
+    with pytest.raises(OutboundReplyError) as caught:
+        await checked_get(http, URL, host=HOST)
+
+    assert caught.value.retry_after == seconds
+
+
+@pytest.mark.parametrize(
+    ("status", "seconds"),
+    [
+        (HTTPStatus.SERVICE_UNAVAILABLE, 60),
+        (HTTPStatus.INTERNAL_SERVER_ERROR, None),
+        (HTTPStatus.NOT_FOUND, None),
+    ],
+)
+async def test_only_a_busy_or_unavailable_reply_asks_for_a_wait(
+    status: HTTPStatus, seconds: int | None
+) -> None:
+    """429 and 503 are the replies the header is meant for."""
+    http = InMemoryOutboundHttp()
+    http.reply(
+        URL, OutboundResponse(url=URL, status=status, headers={"retry-after": "60"})
+    )
+
+    with pytest.raises(OutboundReplyError) as caught:
+        await checked_get(http, URL, host=HOST)
+
+    assert caught.value.retry_after == seconds

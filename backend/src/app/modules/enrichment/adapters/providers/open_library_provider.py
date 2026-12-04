@@ -451,6 +451,7 @@ def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
     return ProviderUnavailableError(
         _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE,
         failure=failure_of(exc),
+        retry_after=exc.retry_after,
     )
 
 

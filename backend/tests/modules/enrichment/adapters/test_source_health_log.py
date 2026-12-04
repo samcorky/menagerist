@@ -1,7 +1,8 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+import time_machine
 
 from app.modules.enrichment.adapters.persistence.in_memory_source_health_log import (
     InMemorySourceHealthLog,
@@ -15,6 +16,8 @@ from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
     ShortLivedStoreError,
 )
+
+NOW = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture(params=["store", "memory"])
@@ -77,3 +80,18 @@ async def test_a_store_that_cannot_be_reached_drops_the_outcome() -> None:
     await log.succeeded("tmdb")
 
     assert await log.read("tmdb") == SourceHealth()
+
+
+async def test_a_pause_is_kept_until_it_is_up(log: Any) -> None:  # noqa: ANN401
+    """The longer of two pauses stands, and calls recorded meanwhile leave it."""
+    with time_machine.travel(NOW, tick=False) as clock:
+        await log.paused("tmdb", NOW + timedelta(minutes=5))
+        await log.paused("tmdb", NOW + timedelta(minutes=1))
+        await log.succeeded("tmdb")
+        await log.failed("tmdb", SourceFailure.RATE_LIMITED)
+
+        assert (await log.read("tmdb")).paused_until == NOW + timedelta(minutes=5)
+        assert (await log.read("open_library")).paused_until is None
+
+        clock.shift(timedelta(minutes=6))
+        assert (await log.read("tmdb")).pause_left(datetime.now(UTC)) is None

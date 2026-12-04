@@ -88,6 +88,18 @@ def observe(source: SourceStatus, now: datetime) -> CheckObservation:
             ),
         )
     health = source.health
+    if health.pause_left(now):
+        return _row(
+            "paused",
+            health.last_call_at or now,
+            status=CheckStatus.WARN,
+            output=" ".join(
+                [
+                    f"{source.label} asked Menagerist to wait.",
+                    f"No lookups are sent until {_when(health.paused_until)}.",
+                ]
+            ),
+        )
     if health.last_call_at is None:
         return _row("on", now)
     if health.failure_streak == 0 or health.last_failure is None:

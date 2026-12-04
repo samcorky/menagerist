@@ -63,6 +63,7 @@ const SOURCE_WORDS: Record<string, string> = {
 	unreachable: 'Last lookup: could not reach it',
 	timeout: 'Last lookup: timed out',
 	'rate-limited': 'Last lookup: asked to slow down',
+	paused: 'Waiting, as it asked',
 	unreadable: 'Last lookup: reply could not be read',
 	'key-missing': 'No API key set',
 	'key-rejected': 'Last lookup: API key not accepted'

@@ -15,7 +15,7 @@ import asyncio
 import hashlib
 import json
 import math
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final
 
 import structlog
@@ -31,6 +31,7 @@ from app.modules.enrichment.domain.provider import (
     RelatedRecords,
     SourceRecord,
 )
+from app.modules.enrichment.domain.source_health import MAX_PAUSE, SourceHealth
 from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
     JsonValue,
@@ -85,6 +86,8 @@ class CachedProvider:
         self._settings = settings
         self._health = health
         self._fallback = InMemoryShortLivedStore()
+        # Kept here as well as in the log, so a pause holds when the store is down.
+        self._paused = SourceHealth()
 
     @property
     def info(self) -> ProviderInfo:
@@ -169,7 +172,12 @@ class CachedProvider:
         A picture is neither kept here nor counted against the lookup rate: the
         browser keeps it, and the route that serves it has its own allowance.
         """
-        return await self._provider.image(ref)
+        await self._hold()
+        try:
+            return await self._provider.image(ref)
+        except ProviderUnavailableError as exc:
+            await self._pause(exc.retry_after)
+            raise
 
     async def _recorded[T](self, call: Awaitable[T]) -> T:
         """Await a call to the source and record how it went."""
@@ -177,9 +185,28 @@ class CachedProvider:
             result = await call
         except ProviderUnavailableError as exc:
             await self._health.failed(self.info.key, exc.failure)
+            await self._pause(exc.retry_after)
             raise
         await self._health.succeeded(self.info.key)
         return result
+
+    async def _pause(self, seconds: int | None) -> None:
+        """Send the source nothing for as long as it asked, within the limit."""
+        if seconds is None:
+            return
+        wait = min(seconds, int(MAX_PAUSE.total_seconds()))
+        until = datetime.now(UTC) + timedelta(seconds=wait)
+        self._paused = self._paused.paused(until)
+        await self._health.paused(self.info.key, until)
+
+    async def _hold(self) -> None:
+        """Refuse to send anything while a pause the source asked for stands."""
+        now = datetime.now(UTC)
+        shared = await self._health.read(self.info.key)
+        waits = [h.pause_left(now) for h in (shared, self._paused)]
+        if left := max((w for w in waits if w), default=None):
+            msg = f"{self.info.label} asked Menagerist to wait before asking again."
+            raise ProviderBusyError(msg, retry_after=math.ceil(left.total_seconds()))
 
     async def _remembered(self, address: str) -> JsonValue:
         try:
@@ -203,6 +230,7 @@ class CachedProvider:
     async def _admit(self, policy: ProviderPolicy) -> None:
         """Hold a lookup that has to go out to the source's rate, or say to retry."""
         for attempt in range(2):
+            await self._hold()
             window = await self._hit()
             if window.count <= policy.lookups_per_second:
                 return

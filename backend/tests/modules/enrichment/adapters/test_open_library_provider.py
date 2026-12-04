@@ -1010,3 +1010,17 @@ async def test_a_book_s_page_for_an_id_that_is_not_an_edition_asks_nothing() -> 
     with pytest.raises(NotFoundError):
         await provider(http).record("author", "OL1M")
     assert http.requests == []
+
+
+async def test_a_refusal_carries_how_long_to_wait() -> None:
+    """The wait the source asked for reaches the cache that honours it."""
+    http = InMemoryOutboundHttp()
+    url = SEARCH_URL
+    http.reply(
+        url, OutboundResponse(url=url, status=429, headers={"retry-after": "30"})
+    )
+
+    with pytest.raises(ProviderUnavailableError) as caught:
+        await provider(http).search("book", "dune")
+
+    assert caught.value.retry_after == 30
