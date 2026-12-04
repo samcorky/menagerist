@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Copy, Download, Pencil, Star, Trash2, X } from '@lucide/svelte';
+	import { Copy, Download, Pencil, Plus, Star, Trash2, X } from '@lucide/svelte';
 	import ShareIcon from '$lib/components/share-icon.svelte';
 	import { downloadBundle, exportItemsBundle, presetFilename } from '$lib/preset-packs';
 	import {
@@ -42,7 +42,8 @@
 	import TagList from '$lib/components/tag-list.svelte';
 	import TagsInput from '$lib/components/tags-input.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { offlineController } from '$lib/offline.svelte.js';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import NotFound from '$lib/components/not-found.svelte';
@@ -50,7 +51,6 @@
 	import { Toggle } from '$lib/components/ui/toggle/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Item from '$lib/components/ui/item/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
@@ -67,6 +67,8 @@
 	import { reachChoices } from '$lib/item-reach';
 	import { allowsItemType, fitsLimits, parentsByType } from '$lib/connection-limits';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
+	import ConnectionCard from '$lib/components/connection-card.svelte';
+	import { groupConnections } from '$lib/connection-groups';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import { appearanceOf, inheritedFromParent } from '$lib/type-inheritance';
@@ -113,6 +115,14 @@
 	let typePickerKey = $state(0);
 	let nodesById = $derived(new Map(otherNodes.map((candidate) => [candidate.id, candidate])));
 	let edgeTypesById = $derived(new Map(edgeTypes.map((et) => [et.slug, et])));
+	// Connections grouped by relationship, as cards; a big group shows its first few until asked.
+	const GROUP_PREVIEW = 8;
+	const connectionGroups = $derived(groupConnections(edges, nodeId, edgeTypes));
+	const expandedGroups = new SvelteSet<string>();
+	function toggleGroup(key: string) {
+		if (expandedGroups.has(key)) expandedGroups.delete(key);
+		else expandedGroups.add(key);
+	}
 	// Where this item sits and what it holds, along relationships that have a direction.
 	let reach = $derived(reachChoices(nodeId, edges, edgeTypes));
 	// Changes when a connection is added or removed, so the trail and contents fetch again.
@@ -581,6 +591,17 @@
 		} else {
 			node = result.data;
 		}
+	}
+
+	// "Add" under a group starts the connect box with that relationship chosen.
+	async function startConnecting(slug: string) {
+		newEdgeType = slug;
+		edgeTypeSearch = edgeTypesById.get(slug)?.label ?? slug;
+		newEdgeRows = [];
+		await tick();
+		const search = document.getElementById('edge-target');
+		search?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		search?.focus({ preventScroll: true });
 	}
 
 	// The list stays open with the same search after a pick, so several items, even two with one
@@ -1067,94 +1088,72 @@
 						{#if edges.length === 0}
 							<p class="text-sm text-muted-foreground">No connections yet.</p>
 						{:else}
-							<ul class="space-y-2">
-								{#each edges as edge (edge.id)}
-									{@const et = edgeTypesById.get(edge.type)}
-									{@const isOutgoing = edge.source_id === nodeId}
-									{@const relationLabel = et
-										? isOutgoing
-											? et.label
-											: (et.reverse_label ?? et.label)
-										: edge.type}
-									{@const other = nodesById.get(otherNodeId(edge))}
-									{@const rowSchema = edgeTypeSchemaOf(edge)}
-									{@const doesNotFit =
-										other !== undefined &&
-										!fitsLimits(
-											et,
-											isOutgoing ? node?.type : other.type,
-											isOutgoing ? other.type : node?.type,
-											parentOfType
-										)}
-									<li>
-										<Item.Root variant="outline">
-											<Item.Content class="text-sm">
-												<Item.Title class="min-w-0 break-words">
-													{relationLabel}
-													{#if doesNotFit}
-														<Badge
-															variant="outline"
-															class="ml-1 align-middle text-muted-foreground"
-															title="These items' types no longer match what this connection type allows"
-														>
-															Doesn't fit
-														</Badge>
-													{/if}
-												</Item.Title>
-												<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-													<a
-														href={resolve('/items/[id]', { id: otherNodeId(edge) })}
-														class="min-w-0 break-words text-muted-foreground underline"
-													>
-														{other?.name ?? 'View item'}
-													</a>
-													<ItemTypeBadge look={itemTypeLook(other?.type, nodeTypes)} compact />
-													{#if other}
-														<NodeSummary
-															attributes={other.attributes}
-															schema={schemaOfType(other.type)}
-															surface="row"
-															size="sm"
-															wrap
-														/>
-													{/if}
-												</div>
-												{#if rowSchema}
-													<NodeSummary
-														attributes={edge.attributes}
-														schema={rowSchema}
-														surface="connection"
-														size="sm"
-														wrap
-													/>
-												{/if}
-											</Item.Content>
-											<Item.Actions>
-												{#if isEdgeEditable(edge)}
-													<Button
-														type="button"
-														variant="ghost"
-														size="icon"
-														onclick={(e) => openEditEdge(edge, e.currentTarget)}
-														aria-label="Edit connection"
-													>
-														<Pencil class="size-4" />
-													</Button>
-												{/if}
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													onclick={() => handleDeleteEdge(edge)}
-													aria-label="Remove connection"
-												>
-													<Trash2 class="size-4" />
-												</Button>
-											</Item.Actions>
-										</Item.Root>
-									</li>
-								{/each}
-							</ul>
+							{#each connectionGroups as group (group.key)}
+								{@const shown = expandedGroups.has(group.key)
+									? group.edges
+									: group.edges.slice(0, GROUP_PREVIEW)}
+								<section class="space-y-2" aria-labelledby="group-{group.key}">
+									<div class="flex items-center justify-between gap-2">
+										<h3 id="group-{group.key}" class="text-sm font-medium">
+											{group.label}
+											<span class="font-normal text-muted-foreground">{group.edges.length}</span>
+										</h3>
+										{#if group.outgoing}
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												onclick={() => startConnecting(group.slug)}
+											>
+												<Plus class="size-4" />
+												Add<span class="sr-only">: {group.label}</span>
+											</Button>
+										{/if}
+									</div>
+									<!-- A row that scrolls sideways on a phone, a grid on wider screens. -->
+									<ul
+										class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:overflow-visible sm:px-0"
+									>
+										{#each shown as edge (edge.id)}
+											{@const et = edgeTypesById.get(edge.type)}
+											{@const other = nodesById.get(otherNodeId(edge))}
+											<li class="flex sm:min-w-0">
+												<ConnectionCard
+													itemId={otherNodeId(edge)}
+													{other}
+													look={itemTypeLook(other?.type, nodeTypes)}
+													doesNotFit={other !== undefined &&
+														!fitsLimits(
+															et,
+															group.outgoing ? node?.type : other.type,
+															group.outgoing ? other.type : node?.type,
+															parentOfType
+														)}
+													attributes={edge.attributes ?? {}}
+													schema={edgeTypeSchemaOf(edge)}
+													onedit={isEdgeEditable(edge)
+														? (trigger) => openEditEdge(edge, trigger)
+														: undefined}
+													onremove={() => handleDeleteEdge(edge)}
+												/>
+											</li>
+										{/each}
+									</ul>
+									{#if group.edges.length > GROUP_PREVIEW}
+										<Button
+											type="button"
+											variant="link"
+											size="sm"
+											class="px-0"
+											onclick={() => toggleGroup(group.key)}
+										>
+											{expandedGroups.has(group.key)
+												? 'Show fewer'
+												: `Show all ${group.edges.length}`}
+										</Button>
+									{/if}
+								</section>
+							{/each}
 						{/if}
 
 						<Separator />

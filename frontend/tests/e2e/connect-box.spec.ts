@@ -28,7 +28,7 @@ test('two items with the same name are picked one after the other and connected 
 	edgeTypeIds.push(signed.id);
 
 	await page.goto(`/items/${poster.id}`);
-	const connection = page.getByLabel('Connection');
+	const connection = page.getByLabel('Connection', { exact: true });
 	await connection.fill(signed.label);
 	await page.getByRole('button', { name: signed.label }).click();
 	// The chosen relationship shows by its name, not its slug.
@@ -56,4 +56,19 @@ test('two items with the same name are picked one after the other and connected 
 	await expect(page.getByText('2 items connected')).toBeVisible();
 	const edges = await (await request.get(`/api/v1/edges?node_id=${poster.id}`)).json();
 	expect(edges.filter((e: { type: string }) => e.type === signed.slug)).toHaveLength(2);
+
+	// Both show as cards under the relationship, each naming its type (#1042).
+	const group = page.getByRole('region', { name: new RegExp(`^${signed.label}`) });
+	await expect(group.getByTestId('connection-card')).toHaveCount(2);
+	await expect(group.getByTestId('item-type-badge').first()).toContainText(signature.label);
+	// Each card fills its column, however long the name on it.
+	const spare = await group
+		.getByTestId('connection-card')
+		.evaluateAll((cards) => cards.map((c) => c.parentElement!.clientWidth - c.clientWidth));
+	for (const gap of spare) expect(Math.abs(gap)).toBeLessThanOrEqual(2);
+	// Add starts the connect box with that relationship chosen.
+	await connection.fill('');
+	await group.getByRole('button', { name: /^Add/ }).click();
+	await expect(connection).toHaveValue(signed.label);
+	await expect(search).toBeFocused();
 });
