@@ -1,7 +1,7 @@
 """Wikidata as an enrichment source: films, series, books and people.
 
-Records are found by name, by an IMDb link or id, or by their own Wikidata id, and
-carry the ids other databases know them by. Only the action API of `www.wikidata.org`
+Records are found by name, by their own Wikidata id, or by the id or address another
+source knows them by, and carry those ids. Only the action API of `www.wikidata.org`
 is used; its data is CC0. It gives no pictures here: they are held elsewhere under
 licences of their own.
 """
@@ -35,6 +35,7 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.source_health import SourceFailure
+from app.modules.enrichment.domain.tmdb_identifiers import parse_tmdb_reference
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
@@ -66,11 +67,17 @@ _NAME_BATCH: Final = 50
 
 @dataclass(frozen=True, kw_only=True)
 class _Kind:
-    """What Wikidata calls the records of one kind, and what IMDb's ids look like."""
+    """What Wikidata calls the records of one kind, and how other sources name them.
+
+    `tmdb` is the statement holding TMDB's number, and `open_library` the pattern of
+    the id or address Open Library knows the record by.
+    """
 
     noun: str
     classes: tuple[str, ...]
     imdb: re.Pattern[str] | None
+    tmdb: str | None = None
+    open_library: re.Pattern[str] | None = None
 
 
 def _imdb(prefix: str, path: str) -> re.Pattern[str]:
@@ -80,6 +87,15 @@ def _imdb(prefix: str, path: str) -> re.Pattern[str]:
 
 
 _TITLE: Final = _imdb("tt", "title")
+
+
+def _open_library(letter: str, path: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"(?:(?:https?://)?(?:www\.)?openlibrary\.org/{path}/)?"
+        + rf"(OL[0-9]{{1,12}}{letter})(?:/.*)?"
+    )
+
+
 # Wikidata files a record under the narrowest class, and the search cannot follow
 # subclasses, so each class commonly used is named.
 _KINDS: Final = {
@@ -97,6 +113,7 @@ _KINDS: Final = {
             "Q93204",  # documentary film
         ),
         imdb=_TITLE,
+        tmdb="P4947",
     ),
     "tv": _Kind(
         noun="series",
@@ -108,6 +125,7 @@ _KINDS: Final = {
             "Q63952888",  # anime television series
         ),
         imdb=_TITLE,
+        tmdb="P4983",
     ),
     "book": _Kind(
         noun="book",
@@ -118,8 +136,15 @@ _KINDS: Final = {
             "Q571",  # book
         ),
         imdb=None,
+        open_library=_open_library("W", "works"),
     ),
-    "person": _Kind(noun="person", classes=("Q5",), imdb=_imdb("nm", "name")),
+    "person": _Kind(
+        noun="person",
+        classes=("Q5",),
+        imdb=_imdb("nm", "name"),
+        tmdb="P4985",
+        open_library=_open_library("A", "authors"),
+    ),
 }
 _TYPED_ID: Final = re.compile(
     r"(?:https?://(?:www\.)?wikidata\.org/(?:wiki|entity)/)?(Q[1-9][0-9]{0,11})/?"
@@ -148,7 +173,7 @@ _INFO: Final = ProviderInfo(
     ),
     website=BASE_URL,
     search_hint=(
-        "Or paste an IMDb link or id (tt… for films and series, nm… for people), "
+        "Or paste an IMDb, TMDB or Open Library link, an IMDb id (tt… or nm…) "
         + "or a Wikidata id (Q…)."
     ),
 )
@@ -182,10 +207,14 @@ class WikidataProvider:
         if direct := _TYPED_ID.fullmatch(query):
             found = [direct.group(1)]
         else:
-            imdb = wanted.imdb.fullmatch(query) if wanted.imdb else None
+            tmdb = parse_tmdb_reference(query)
+            if tmdb and tmdb.exact and wanted.tmdb and tmdb.kind not in (None, kind):
+                # TMDB numbers each kind separately: this is another kind's record.
+                return []
+            statement = _statement(wanted, query)
             words = (
-                f"haswbstatement:P345={imdb.group(1)}"
-                if imdb
+                f"haswbstatement:{statement}"
+                if statement
                 else " ".join(_OPERATORS.sub(" ", query).split())
             )
             classes = "|".join(f"P31={item}" for item in wanted.classes)
@@ -342,6 +371,18 @@ def _require_kind(kind: str) -> _Kind:
         return wanted
     msg = f"Wikidata has no records of kind '{kind}'."
     raise UnknownRecordKindError(msg)
+
+
+def _statement(kind: _Kind, query: str) -> str | None:
+    """The statement an id or link from another source names, or None for words."""
+    if kind.imdb and (found := kind.imdb.fullmatch(query)):
+        return f"P345={found.group(1)}"
+    if kind.open_library and (found := kind.open_library.fullmatch(query)):
+        return f"P648={found.group(1)}"
+    tmdb = parse_tmdb_reference(query)
+    if kind.tmdb and tmdb and tmdb.exact:
+        return f"{kind.tmdb}={tmdb.id}"
+    return None
 
 
 def _is_a(record: Entity, kind: _Kind) -> bool:

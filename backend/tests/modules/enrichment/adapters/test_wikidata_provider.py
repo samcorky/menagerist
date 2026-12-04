@@ -525,3 +525,54 @@ async def test_many_records_are_asked_for_a_few_at_a_time() -> None:
     ]
     assert all(size <= (5 if "claims" in props else 50) for props, size in sizes)
     assert sum(size for props, size in sizes if props == "labels") > 50
+
+
+@pytest.mark.parametrize(
+    ("kind", "typed", "statement"),
+    [
+        ("movie", "https://www.themoviedb.org/movie/744-top-gun", "P4947=744"),
+        ("movie", "tmdb:744", "P4947=744"),
+        ("tv", "tv/1396", "P4983=1396"),
+        ("person", "https://www.themoviedb.org/person/5576", "P4985=5576"),
+        ("book", "https://openlibrary.org/works/OL27482W/The_Hobbit", "P648=OL27482W"),
+        ("book", "OL27482W", "P648=OL27482W"),
+        ("person", "openlibrary.org/authors/OL26320A", "P648=OL26320A"),
+    ],
+)
+async def test_another_sources_id_or_link_looks_the_record_up_by_it(
+    kind: str, typed: str, statement: str
+) -> None:
+    """An item matched at TMDB or Open Library needs no search by name."""
+    http = works()
+
+    await WikidataProvider(http).search(kind, typed)
+
+    asked = str(http.requests[0].params["srsearch"])
+    assert asked.startswith(f"haswbstatement:{statement} haswbstatement:P31=")
+
+
+@pytest.mark.parametrize(
+    ("kind", "typed"),
+    [("movie", "tv/1396"), ("tv", "https://www.themoviedb.org/movie/744")],
+)
+async def test_another_kinds_tmdb_number_finds_nothing(kind: str, typed: str) -> None:
+    """TMDB numbers each kind separately, so it is not this record."""
+    http = works(TOP_GUN)
+
+    assert await WikidataProvider(http).search(kind, typed) == []
+    assert http.requests == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "typed"), [("movie", "1917"), ("book", "tmdb:744"), ("movie", "OL27482W")]
+)
+async def test_text_that_names_no_id_of_the_kind_is_searched_as_words(
+    kind: str, typed: str
+) -> None:
+    """A bare number may be a title, and a book has no TMDB number."""
+    http = works()
+
+    await WikidataProvider(http).search(kind, typed)
+
+    assert "P4947" not in str(http.requests[0].params["srsearch"])
+    assert "P648" not in str(http.requests[0].params["srsearch"])

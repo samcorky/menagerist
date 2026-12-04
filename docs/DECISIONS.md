@@ -2600,6 +2600,7 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 ## Wikidata gives films, series and books too (2026-12-04)
 
 - **Kinds are named as TMDB and Open Library name theirs** (`movie`, `tv`, `book`, `person`), and so are fields that mean the same thing, so sources can be combined (#965).
+- **Another source's id is looked up as a statement:** an IMDb id or link, a TMDB address or `tmdb:` number for the kind it names, an Open Library work or author. A bare number is searched as words.
 - **A kind is a list of classes** (`haswbstatement:P31=a|P31=b…`): Wikidata files a record under the narrowest class and the search cannot follow subclasses. A rarer class is missed by name, and by id too.
 - **A book is the work, not an edition:** its date is when it was first published, it has no ISBN, and its Open Library id is the work (`olwork`), which never makes an edition yours.
 - **Several release dates give the earliest,** as precisely as it is known. Running time is taken only when stated in minutes. Names are in English.
