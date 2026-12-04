@@ -23,6 +23,9 @@ from app.modules.enrichment.adapters.api.dependencies import (
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -159,6 +162,7 @@ def _sources_client(
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
+        runs=InMemoryEnrichmentRunRepository(),
     )
     item_types = InMemoryItemTypes()
     item_types.add_type(ALICE.id, FILM)
@@ -996,6 +1000,7 @@ def test_a_record_names_the_items_holding_another_edition_of_it(
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
+        runs=InMemoryEnrichmentRunRepository(),
     )
     other = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
     other.know(["olwork:OL1W"])

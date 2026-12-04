@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
-from app.modules.enrichment.application.ask_by_ids import Answer, Target
+from app.modules.enrichment.application.ask_by_ids import Answer, Busy, Target
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.suggest_item_matches import ask_for_item
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -54,13 +54,15 @@ class ItemLinkOutcome:
     """What became of one item: linked, left to pick, or not able to be asked.
 
     `choose` names the sources holding several candidates; `failed` pairs a source
-    with why it could not answer. All three empty means nothing was found.
+    with why it could not answer. All three empty means nothing was found. `wait` is
+    the seconds to leave before a source that was busy can be tried again.
     """
 
     item_id: uuid.UUID
     linked: tuple[LinkedRecord, ...] = ()
     choose: tuple[str, ...] = ()
     failed: tuple[tuple[str, str], ...] = ()
+    wait: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -111,11 +113,15 @@ class AutoLinkItem(
                 command.item_id,
                 scope,
             )
-        read, choose, failed = await _read_certain(wanted, answers)
+        read, choose, failed, wait = await _read_certain(wanted, answers)
         linked = await self._save(command.item_id, read, actor) if read else ()
         logger.debug("item auto linked", item_id=command.item_id, links=len(linked))
         return ItemLinkOutcome(
-            item_id=command.item_id, linked=linked, choose=choose, failed=failed
+            item_id=command.item_id,
+            linked=linked,
+            choose=choose,
+            failed=failed,
+            wait=wait,
         )
 
     async def _save(
@@ -154,23 +160,37 @@ class AutoLinkItem(
 
 async def _read_certain(
     wanted: list[Target], answers: dict[str, Answer]
-) -> tuple[tuple[_Read, ...], tuple[str, ...], tuple[tuple[str, str], ...]]:
+) -> tuple[tuple[_Read, ...], tuple[str, ...], tuple[tuple[str, str], ...], int | None]:
     """Read each source's one record; list those to pick from and those that failed."""
     read: list[_Read] = []
     choose: list[str] = []
     failed: list[tuple[str, str]] = []
+    waits: list[int] = []
     for target in wanted:
         key = target.provider.info.key
         answer = answers.get(key)
         if isinstance(answer, str):
-            failed.append((key, answer))
+            failed.append((key, str(answer)))
+            if isinstance(answer, Busy):
+                waits.append(answer.retry_after or 1)
         elif answer and len(answer) > 1:
             choose.append(key)
         elif answer:
-            try:
-                record = await target.provider.fetch(target.kind, answer[0].external_id)
-            except (NotFoundError, ProviderUnavailableError, ProviderBusyError) as exc:
-                failed.append((key, str(exc)))
+            record = await _fetch(target, answer[0].external_id)
+            if isinstance(record, str):
+                failed.append((key, str(record)))
+                if isinstance(record, Busy):
+                    waits.append(record.retry_after or 1)
             else:
                 read.append(_Read(target=target, title=answer[0].title, record=record))
-    return tuple(read), tuple(choose), tuple(failed)
+    return tuple(read), tuple(choose), tuple(failed), max(waits, default=None)
+
+
+async def _fetch(target: Target, external_id: str) -> EnrichedRecord | str:
+    """The record, or why it could not be read, with the wait if it was busy."""
+    try:
+        return await target.provider.fetch(target.kind, external_id)
+    except ProviderBusyError as exc:
+        return Busy(str(exc), exc.retry_after)
+    except (NotFoundError, ProviderUnavailableError) as exc:
+        return str(exc)

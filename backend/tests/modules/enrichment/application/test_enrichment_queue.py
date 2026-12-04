@@ -1,0 +1,453 @@
+"""Starting, steering, working and undoing runs in the enrichment queue."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any, NoReturn
+
+import pytest
+import time_machine
+
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.application.auto_link_item import (
+    ItemLinkOutcome,
+    LinkedRecord,
+)
+from app.modules.enrichment.application.enrichment_runs import (
+    ENRICHMENT_QUEUE_JOB,
+    CancelEnrichmentRun,
+    DismissRunItem,
+    DismissRunItemCommand,
+    EnrichmentRunCommand,
+    GetEnrichmentRun,
+    PauseEnrichmentRun,
+    ResumeEnrichmentRun,
+    StartEnrichmentRun,
+    StartEnrichmentRunCommand,
+    UndoEnrichmentRun,
+)
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.run_enrichment_queue import (
+    RunEnrichmentQueue,
+    RunEnrichmentQueueCommand,
+)
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.enrichment_run import (
+    EnrichmentRun,
+    RunKind,
+    RunStatus,
+)
+from app.modules.enrichment.domain.errors import ItemNotFoundError, RunNotFoundError
+from app.modules.enrichment.ports.unit_of_work import (
+    EnrichmentRepos,
+    EnrichmentUnitOfWork,
+)
+from app.shared_kernel.access import Content, System
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
+from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.job_queue import InMemoryJobQueue
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+ONE, TWO, THREE = (uuid.uuid4() for _ in range(3))
+NOW = datetime(2026, 12, 4, 12, tzinfo=UTC)
+MINE = ContentFilter.of(ALICE.id)
+
+
+class _Linker:
+    """Stands in for linking one item: each call takes the next scripted outcome."""
+
+    def __init__(self, world: _World) -> None:
+        self.world = world
+        self.script: dict[uuid.UUID, list[object]] = {}
+        self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
+        self.takes = timedelta()
+        self.clock: Any = None
+
+    async def __call__(self, item_id: uuid.UUID, actor: Actor) -> ItemLinkOutcome:
+        """Take the next step scripted for the item."""
+        self.calls.append((actor.id, item_id))
+        if self.clock:
+            self.clock.shift(self.takes)
+        queued = self.script.get(item_id)
+        step = queued.pop(0) if queued else None
+        if isinstance(step, Exception):
+            raise step
+        if callable(step):
+            await step()
+            step = None
+        if isinstance(step, ItemLinkOutcome):
+            return step
+        link = EnrichmentLink.create(actor.id, item_id, "books", "author", "A1", {})
+        await self.world.repos.links.add(link)
+        return ItemLinkOutcome(
+            item_id=item_id,
+            linked=(
+                LinkedRecord(
+                    link_id=link.id, provider="books", external_id="A1", title="A"
+                ),
+            ),
+        )
+
+
+class _Actors:
+    def __init__(self) -> None:
+        self.gone: set[uuid.UUID] = set()
+
+    async def actor_for(
+        self, owner_id: uuid.UUID, grants: frozenset[str] | None
+    ) -> Actor | None:
+        if owner_id in self.gone:
+            return None
+        return Actor(id=owner_id, roles=frozenset({"member"}), grants=grants)
+
+
+class _World:
+    def __init__(self) -> None:
+        self.repos = EnrichmentRepos(
+            links=InMemoryEnrichmentLinkRepository(),
+            type_sources=InMemoryTypeSourceRepository(),
+            runs=InMemoryEnrichmentRunRepository(),
+        )
+        self.jobs = InMemoryJobQueue()
+        self.linker = _Linker(self)
+        self.actors = _Actors()
+        self.slept: list[float] = []
+
+    def uow(self) -> EnrichmentUnitOfWork:
+        """A fresh unit of work."""
+        return create_in_memory_enrichment_uow(self.repos)
+
+    async def start(self, *items: uuid.UUID, actor: Actor = ALICE) -> EnrichmentRun:
+        use_case = StartEnrichmentRun(self.uow(), InMemoryAccessGuard(), self.jobs)
+        return await use_case.handle(
+            StartEnrichmentRunCommand(kind=RunKind.LINK, item_ids=items or (ONE, TWO)),
+            actor,
+        )
+
+    async def steer(
+        self, use_case: type, run: EnrichmentRun, actor: Actor = ALICE
+    ) -> object:
+        built = (
+            use_case(self.uow(), InMemoryAccessGuard(), self.jobs)
+            if use_case is ResumeEnrichmentRun
+            else use_case(self.uow(), InMemoryAccessGuard())
+        )
+        return await built.handle(EnrichmentRunCommand(run_id=run.id), actor)
+
+    async def work(self) -> int:
+        async def pause(seconds: float) -> None:
+            self.slept.append(seconds)
+
+        use_case = RunEnrichmentQueue(
+            self.uow,
+            InMemoryAccessGuard(),
+            self.actors,
+            self.linker,
+            self.jobs,
+            pause=pause,
+        )
+        return await use_case.handle(RunEnrichmentQueueCommand(), SYSTEM_ACTOR)
+
+    async def read(self, run: EnrichmentRun) -> EnrichmentRun:
+        found = await self.repos.runs.get(run.id, scope=ContentFilter.everyone())
+        assert found is not None
+        return found
+
+    async def links(self, item: uuid.UUID) -> list[EnrichmentLink]:
+        return await self.repos.links.list_for_item(item, scope=MINE)
+
+
+def test_each_part_of_the_queue_states_who_may_use_it() -> None:
+    """Starting and steering write; reading reads; working is the system's."""
+    write = Content(EnrichmentPermission.SOURCE_WRITE)
+    for use_case in (
+        StartEnrichmentRun,
+        PauseEnrichmentRun,
+        ResumeEnrichmentRun,
+        CancelEnrichmentRun,
+        DismissRunItem,
+        UndoEnrichmentRun,
+    ):
+        assert use_case.access == write
+    assert GetEnrichmentRun.access == Content(EnrichmentPermission.SOURCE_READ)
+    assert RunEnrichmentQueue.access == System()
+
+
+async def test_starting_a_run_queues_it_and_asks_for_the_job() -> None:
+    """The worker picks it up."""
+    world = _World()
+
+    run = await world.start()
+
+    assert (await world.read(run)).status is RunStatus.QUEUED
+    assert world.jobs.requests == [(ENRICHMENT_QUEUE_JOB, ALICE.id)]
+
+
+async def test_the_worker_links_each_item_as_its_owner_and_finishes() -> None:
+    """One result per item, in order."""
+    world = _World()
+    run = await world.start()
+
+    assert await world.work() == 2
+
+    done = await world.read(run)
+    assert (done.status, done.done, done.linked) == (RunStatus.FINISHED, 2, 2)
+    assert world.linker.calls == [(ALICE.id, ONE), (ALICE.id, TWO)]
+
+
+async def test_a_long_run_works_in_slices_and_people_take_turns() -> None:
+    """After its slice it waits behind the others, and the job is asked for again."""
+    with time_machine.travel(NOW, tick=False) as clock:
+        world = _World()
+        mine = await world.start(ONE, TWO)
+        clock.shift(timedelta(seconds=1))
+        yours = await world.start(THREE, actor=BOB)
+        world.linker.clock, world.linker.takes = clock, timedelta(minutes=2)
+        world.jobs.requests.clear()
+
+        assert await world.work() == 1
+
+        assert (await world.read(mine)).status is RunStatus.QUEUED
+        assert world.jobs.requests != []
+        await world.work()
+
+    assert [item for _, item in world.linker.calls] == [ONE, THREE]
+    assert (await world.read(yours)).status is RunStatus.FINISHED
+
+
+async def test_a_run_left_running_by_a_restart_carries_on() -> None:
+    """From the item it had reached."""
+    world = _World()
+    run = await world.start()
+    left = await world.read(run)
+    left.start(NOW)
+    await world.repos.runs.save(left)
+
+    await world.work()
+
+    assert (await world.read(run)).status is RunStatus.FINISHED
+
+
+@pytest.mark.parametrize(
+    ("control", "status"),
+    [
+        (PauseEnrichmentRun, RunStatus.PAUSED),
+        (CancelEnrichmentRun, RunStatus.CANCELLED),
+    ],
+)
+async def test_pausing_or_cancelling_stops_it_after_the_item_in_hand(
+    control: type, status: RunStatus
+) -> None:
+    """That item's links are kept."""
+    world = _World()
+    run = await world.start(ONE, TWO)
+
+    async def stop() -> None:
+        await world.steer(control, run)
+
+    world.linker.script[ONE] = [stop]
+
+    await world.work()
+
+    stopped = await world.read(run)
+    assert (stopped.status, stopped.done) == (status, 1)
+
+
+async def test_resuming_queues_it_and_asks_for_the_job() -> None:
+    """It continues where it was."""
+    world = _World()
+    run = await world.start()
+    await world.steer(PauseEnrichmentRun, run)
+    world.jobs.requests.clear()
+
+    await world.steer(ResumeEnrichmentRun, run)
+
+    assert world.jobs.requests == [(ENRICHMENT_QUEUE_JOB, ALICE.id)]
+    await world.work()
+    assert (await world.read(run)).status is RunStatus.FINISHED
+
+
+async def test_a_busy_source_is_waited_for_and_the_item_tried_again() -> None:
+    """Links made on the first try are kept in the result."""
+    world = _World()
+    run = await world.start(ONE)
+    first = ItemLinkOutcome(
+        item_id=ONE,
+        linked=(
+            LinkedRecord(
+                link_id=uuid.uuid4(), provider="films", external_id="f", title="F"
+            ),
+        ),
+        failed=(("books", "Busy."),),
+        wait=2,
+    )
+    world.linker.script[ONE] = [first]
+
+    await world.work()
+
+    [result] = (await world.read(run)).results
+    assert world.slept == [2]
+    assert [link.provider for link in result.linked] == ["films", "books"]
+    assert result.failed == ()
+
+
+@pytest.mark.parametrize(("wait", "tries"), [(3600, 1), (1, 3)])
+async def test_a_source_busy_too_long_is_left_for_review(wait: int, tries: int) -> None:
+    """A long pause, or one that keeps coming, is not sat out."""
+    world = _World()
+    run = await world.start(ONE)
+    busy = ItemLinkOutcome(item_id=ONE, failed=(("books", "Busy."),), wait=wait)
+    world.linker.script[ONE] = [busy] * 5
+
+    await world.work()
+
+    assert len(world.linker.calls) == tries
+    assert (await world.read(run)).to_review == 1
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (ItemNotFoundError("gone"), "This item is no longer there."),
+        (RuntimeError("secret path"), "The operation failed unexpectedly."),
+    ],
+)
+async def test_an_item_that_cannot_be_worked_does_not_stop_the_run(
+    error: Exception, reason: str
+) -> None:
+    """It goes on the review list with a safe reason."""
+    world = _World()
+    run = await world.start()
+    world.linker.script[ONE] = [error]
+
+    await world.work()
+
+    done = await world.read(run)
+    assert done.status is RunStatus.FINISHED
+    assert done.results[0].failed == (("", reason),)
+
+
+async def test_a_run_whose_owner_can_no_longer_act_fails() -> None:
+    """Nothing is done in their name."""
+    world = _World()
+    run = await world.start()
+    world.actors.gone.add(ALICE.id)
+
+    await world.work()
+
+    assert (await world.read(run)).status is RunStatus.FAILED
+    assert world.linker.calls == []
+
+
+async def test_undo_removes_only_the_links_still_as_the_run_made_them() -> None:
+    """One filled from since, or changed, is the person's now."""
+    world = _World()
+    run = await world.start(ONE, TWO, THREE)
+    await world.work()
+    [filled] = await world.links(TWO)
+    filled.record_fetch("A1", {"name": "digest"})
+    await world.repos.links.save(filled)
+    [moved] = await world.links(THREE)
+    moved.relink("author", "A9", {})
+    await world.repos.links.save(moved)
+
+    assert await world.steer(UndoEnrichmentRun, run) == 1
+
+    assert await world.links(ONE) == []
+    assert len(await world.links(TWO)) == 1
+    assert len(await world.links(THREE)) == 1
+    assert (await world.read(run)).undone_at is not None
+
+
+async def test_an_item_can_be_dismissed_from_the_review_list() -> None:
+    """The run keeps its result."""
+    world = _World()
+    run = await world.start(ONE)
+    world.linker.script[ONE] = [ItemLinkOutcome(item_id=ONE, choose=("books",))]
+    await world.work()
+
+    await DismissRunItem(world.uow(), InMemoryAccessGuard()).handle(
+        DismissRunItemCommand(run_id=run.id, item_id=ONE), ALICE
+    )
+
+    assert (await world.read(run)).to_review == 0
+
+
+async def test_another_persons_run_is_not_found() -> None:
+    """For reading and for every control."""
+    world = _World()
+    run = await world.start()
+
+    with pytest.raises(RunNotFoundError):
+        await GetEnrichmentRun(world.repos, InMemoryAccessGuard()).handle(
+            EnrichmentRunCommand(run_id=run.id), BOB
+        )
+    with pytest.raises(RunNotFoundError):
+        await world.steer(CancelEnrichmentRun, run, BOB)
+    assert (await world.read(run)).status is RunStatus.QUEUED
+
+
+async def test_an_empty_queue_does_nothing() -> None:
+    """The job just ends."""
+    world = _World()
+
+    assert await world.work() == 0
+    assert world.jobs.requests == []
+
+
+async def test_a_linker_that_raises_a_busy_error_is_still_recorded() -> None:
+    """Whatever goes wrong, the run moves on."""
+    world = _World()
+    run = await world.start(ONE)
+
+    async def explode() -> NoReturn:
+        raise ValueError
+
+    world.linker.script[ONE] = [explode]
+
+    await world.work()
+
+    assert (await world.read(run)).status is RunStatus.FINISHED
+
+
+async def test_a_person_reads_their_own_run() -> None:
+    """With how far it has got."""
+    world = _World()
+    run = await world.start()
+
+    found = await GetEnrichmentRun(world.repos, InMemoryAccessGuard()).handle(
+        EnrichmentRunCommand(run_id=run.id), ALICE
+    )
+
+    assert (found.id, found.done, found.total) == (run.id, 0, 2)
+
+
+async def test_a_run_that_vanishes_before_it_is_taken_up_is_let_go() -> None:
+    """Removed between being listed and being read."""
+    world = _World()
+    await world.start()
+    listed = await world.repos.runs.list_waiting()
+
+    class _Vanished(InMemoryEnrichmentRunRepository):
+        seen = False
+
+        async def list_waiting(self) -> list[EnrichmentRun]:
+            """List the run once, though it is no longer stored."""
+            first, self.seen = not self.seen, True
+            return listed if first else []
+
+    world.repos.runs = _Vanished()
+
+    assert await world.work() == 0

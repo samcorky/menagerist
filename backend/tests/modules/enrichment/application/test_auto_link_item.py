@@ -8,6 +8,9 @@ import pytest
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -33,6 +36,7 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
+    ProviderBusyError,
     ProviderUnavailableError,
 )
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
@@ -71,6 +75,7 @@ class _World:
         self.repos = EnrichmentRepos(
             links=InMemoryEnrichmentLinkRepository(),
             type_sources=InMemoryTypeSourceRepository(),
+            runs=InMemoryEnrichmentRunRepository(),
         )
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, PERSON)
@@ -223,3 +228,20 @@ async def test_a_source_that_finds_nothing_is_neither_linked_nor_reported() -> N
 
     assert [r.provider for r in outcome.linked] == ["music"]
     assert (outcome.choose, outcome.failed) == ((), ())
+
+
+@pytest.mark.parametrize("at", ["find", "fetch"])
+async def test_a_busy_source_says_how_long_to_leave_it(at: str) -> None:
+    """Whether asked by id or for the record."""
+    books = source("books", {"A1": ("imdb:nm1",)})
+    world = _World(source("films", {"p1": ("imdb:nm1",)}), books)
+    await world.match("films", "p1", "imdb:nm1")
+
+    async def busy(*_: object) -> NoReturn:
+        raise ProviderBusyError("Books is busy.", retry_after=7)
+
+    setattr(books, at, busy)
+
+    outcome = await world.run()
+
+    assert (outcome.failed, outcome.wait) == ((("books", "Books is busy."),), 7)

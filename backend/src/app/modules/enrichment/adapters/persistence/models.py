@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import DateTime, Index, String
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -66,3 +67,24 @@ class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     kind: Mapped[str]
     mapping: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
     position: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
+class EnrichmentRunModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
+    """ORM row for a run in the enrichment queue."""
+
+    __tablename__ = "enrichment_runs"
+    __table_args__ = (
+        # The worker takes the waiting run left longest.
+        Index("ix_enrichment_runs_status_updated_at", "status", "updated_at"),
+        Index("ix_enrichment_runs_owner_id_id", "owner_id", "id"),
+    )
+
+    kind: Mapped[str]
+    status: Mapped[str]
+    item_ids: Mapped[list[str]] = mapped_column(JSONB)
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    grants: Mapped[list[str] | None] = mapped_column(JSONB)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failure: Mapped[str | None]

@@ -1,0 +1,96 @@
+"""The enrichment queue's job, composed across modules.
+
+Each item is linked as the run's owner, over the same item types as a request of
+theirs, so the job is composed here rather than in the enrichment module.
+"""
+
+import asyncio
+from typing import TYPE_CHECKING, Final
+
+from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.enrichment_item_types import SessionItemTypes
+from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
+from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
+from app.modules.enrichment.adapters.api.dependencies import (
+    get_provider_registry,
+    get_provider_settings,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_enrichment_uow,
+)
+from app.modules.enrichment.application.auto_link_item import (
+    AutoLinkItem,
+    AutoLinkItemCommand,
+)
+from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
+from app.modules.enrichment.application.run_enrichment_queue import (
+    RunEnrichmentQueue,
+    RunEnrichmentQueueCommand,
+)
+from app.modules.scheduling.adapters.persistence.unit_of_work import (
+    create_scheduling_uow,
+)
+from app.modules.scheduling.domain.registry import JobRegistry
+from app.platform.database import get_session_factory
+from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
+from app.shared_kernel.progress import NULL_PROGRESS
+
+if TYPE_CHECKING:
+    import uuid
+
+    from app.modules.enrichment.application.auto_link_item import ItemLinkOutcome
+    from app.shared_kernel.actor import Actor
+    from app.shared_kernel.progress import ProgressReporter
+
+
+_SCHEDULE_KEY: Final = "enrichment.queue_schedule"
+# A run asks for the job when it is queued; this catches one whose request was lost.
+_SCHEDULE: Final = "*/15 * * * *"
+_DEFINITION = JobDefinition(
+    job_key=ENRICHMENT_QUEUE_JOB,
+    lane=Lane.HEAVY,
+    schedule_key=_SCHEDULE_KEY,
+    title="Work the enrichment queue",
+    description=(
+        "Links items to their sources for runs people have started, a minute at "
+        + "a time and in turns. It starts by itself when a run is queued."
+    ),
+)
+
+
+@job(_DEFINITION)
+async def work_enrichment_queue(
+    actor: Actor, progress: ProgressReporter = NULL_PROGRESS
+) -> None:
+    """Work the queue for one slice."""
+    factory = get_session_factory()
+    guard = get_access_guard()
+    item_types = SessionItemTypes(factory)
+
+    async def link(item_id: uuid.UUID, owner: Actor) -> ItemLinkOutcome:
+        return await AutoLinkItem(
+            create_enrichment_uow(factory),
+            guard,
+            get_provider_registry(),
+            get_provider_settings(),
+            item_types,
+        ).handle(AutoLinkItemCommand(item_id=item_id), owner)
+
+    await RunEnrichmentQueue(
+        lambda: create_enrichment_uow(factory),
+        guard,
+        build_import_actors(factory),
+        link,
+        # It only ever asks for itself again.
+        SchedulingJobQueue(
+            lambda: create_scheduling_uow(factory), JobRegistry([_DEFINITION])
+        ),
+        pause=asyncio.sleep,
+    ).handle(RunEnrichmentQueueCommand(), actor)
+
+
+def enrichment_job_contribution() -> JobContribution:
+    """The job that works the enrichment queue, and how often it checks."""
+    return JobContribution.from_handlers(
+        work_enrichment_queue, schedules=lambda: {_SCHEDULE_KEY: _SCHEDULE}
+    )

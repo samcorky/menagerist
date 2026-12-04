@@ -95,6 +95,9 @@ from app.modules.enrichment.adapters.api.dependencies import (
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -929,6 +932,7 @@ class World:
         enrichment = EnrichmentRepos(
             links=InMemoryEnrichmentLinkRepository(),
             type_sources=InMemoryTypeSourceRepository(),
+            runs=InMemoryEnrichmentRunRepository(),
         )
         o = self.app.dependency_overrides
         o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)

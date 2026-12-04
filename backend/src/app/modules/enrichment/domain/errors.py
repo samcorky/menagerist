@@ -63,3 +63,11 @@ class StorageNotAllowedError(ConflictError):
 
 class UndoUnavailableError(NotFoundError):
     """Raised when an undo has run out, was used, or is not for this item or person."""
+
+
+class RunNotFoundError(NotFoundError):
+    """Raised when a run does not exist or belongs to someone else."""
+
+
+class InvalidRunStateError(ConflictError):
+    """Raised when a run is not in a state that allows what was asked."""

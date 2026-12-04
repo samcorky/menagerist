@@ -31,6 +31,9 @@ from app.modules.collections.ports.unit_of_work import CollectionsRepos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -99,6 +102,7 @@ class _World:
         self.enrichment = EnrichmentRepos(
             links=InMemoryEnrichmentLinkRepository(),
             type_sources=InMemoryTypeSourceRepository(),
+            runs=InMemoryEnrichmentRunRepository(),
         )
         collections_repos = CollectionsRepos(
             collections=self.collections, memberships=self.members

@@ -6,11 +6,14 @@ from fastapi import Depends
 
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.graph.adapters.api.dependencies import get_graph_repos
+from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.graph.application.schema_meta import archived_keys
 from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
 
 if TYPE_CHECKING:
     import uuid
+
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.modules.graph.domain.node_type import NodeType
     from app.shared_kernel.content_filter import ContentFilter
@@ -66,6 +69,29 @@ class GraphItemTypes:
         return ItemType(
             type=None if node_type is None else await self._ref(node_type, scope)
         )
+
+
+class SessionItemTypes:
+    """`GraphItemTypes` over a session of its own for each lookup, for the worker."""
+
+    def __init__(self, factory: async_sessionmaker[AsyncSession]) -> None:
+        self._factory = factory
+
+    async def get(self, type_id: uuid.UUID, *, scope: ContentFilter) -> TypeRef | None:
+        """Return the type, or `None` if it is missing or not in `scope`."""
+        async with self._factory() as session:
+            return await GraphItemTypes(build_graph_repos(session)).get(
+                type_id, scope=scope
+            )
+
+    async def of_item(
+        self, item_id: uuid.UUID, *, scope: ContentFilter
+    ) -> ItemType | None:
+        """Return the type of the item, or `None` if the item cannot be seen."""
+        async with self._factory() as session:
+            return await GraphItemTypes(build_graph_repos(session)).of_item(
+                item_id, scope=scope
+            )
 
 
 def get_enrichment_item_types(
