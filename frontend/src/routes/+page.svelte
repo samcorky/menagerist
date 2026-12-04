@@ -57,6 +57,11 @@
 	import { loadItemTypes } from '$lib/palette-sources';
 	import { formatCount } from '$lib/query/items-page';
 	import CollectionSplit from '$lib/components/collection-split.svelte';
+	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
+	import TypeIcon from '$lib/components/type-icon.svelte';
+	import { colourClasses } from '$lib/type-appearance';
+	import { appearanceOf } from '$lib/type-inheritance';
+	import { typeLook } from '$lib/item-type-look';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { effectiveSchema } from '$lib/node-types';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -557,20 +562,28 @@
 				{:else}
 					<ul class="space-y-1.5 rounded-xl border bg-card p-3">
 						{#each usedTypes.slice(0, 6) as row (row.slug)}
+							{@const look = appearanceOf(row.slug, types)}
 							<li>
 								<a
 									href="{resolve('/items')}?type={encodeURIComponent(row.slug)}"
 									class="block text-sm"
 								>
 									<span class="flex justify-between gap-3">
-										<span class="truncate">{row.label}</span>
+										<span class="flex min-w-0 items-center gap-1.5">
+											<TypeIcon icon={look.icon} colour={look.colour} />
+											<span class="truncate">{row.label}</span>
+										</span>
 										<span class="text-muted-foreground tabular-nums">
 											{formatCount(row.count, false)}
 										</span>
 									</span>
 									<span class="mt-1 block h-1.5 rounded-full bg-muted">
 										<span
-											class="block h-1.5 rounded-full bg-primary/70"
+											data-testid="type-share"
+											class={[
+												'block h-1.5 rounded-full',
+												look.colour ? colourClasses(look.colour).swatch : 'bg-primary/70'
+											]}
 											style="width: {Math.max(4, (row.count / maxTypeCount) * 100)}%"
 										></span>
 									</span>
@@ -597,7 +610,10 @@
 									href={resolve('/items/[id]', { id: item.id })}
 									class="flex min-h-10 items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
 								>
-									<span class="truncate">{item.name}</span>
+									<span class="flex min-w-0 flex-1 items-center gap-2">
+										<span class="truncate">{item.name}</span>
+										<ItemTypeBadge look={typeLook(item.type, types)} compact class="max-w-1/2" />
+									</span>
 									<span class="shrink-0 text-xs text-muted-foreground">
 										{formatRelativeTime(item.updated_at)}
 									</span>

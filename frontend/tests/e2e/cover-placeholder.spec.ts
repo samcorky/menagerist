@@ -72,8 +72,9 @@ test('grid tiles use the type icon and colour for items with no cover', async ({
 	await makeItem(request, name, type.slug);
 	await page.goto('/');
 	const tile = page.getByRole('link', { name: new RegExp(name) }).first();
-	await expect(tile.locator('[data-slot="type-icon"]')).toHaveAttribute('data-icon', 'music');
-	await expect(tile.locator('[data-slot="type-icon"]')).toHaveAttribute('data-colour', 'blue');
+	const cover = tile.locator('[data-slot="type-icon"][data-boxed]');
+	await expect(cover).toHaveAttribute('data-icon', 'music');
+	await expect(cover).toHaveAttribute('data-colour', 'blue');
 });
 
 test('list rows show the type icon and colour, or a small cover when there is one', async ({
@@ -99,9 +100,13 @@ test('list rows show the type icon and colour, or a small cover when there is on
 	await page.getByRole('link', { name: 'Items', exact: true }).first().click();
 	const row = (name: string) => page.getByRole('link', { name: new RegExp(name) }).first();
 
-	const mark = row(plain).locator('[data-slot="type-icon"]');
+	const mark = row(plain).locator('[data-slot="type-icon"][data-boxed]');
 	await expect(mark).toHaveAttribute('data-icon', 'book');
 	await expect(mark).toHaveAttribute('data-colour', 'green');
 	await expect(row(covered).locator('img')).toBeVisible();
-	await expect(row(covered).locator('[data-slot="type-icon"]')).toHaveCount(0);
+	await expect(row(covered).locator('[data-slot="type-icon"][data-boxed]')).toHaveCount(0);
+	// Every row names its type beside the type's icon in its colour (#1053).
+	const badge = row(covered).getByTestId('item-type-badge');
+	await expect(badge).toContainText(type.label);
+	await expect(badge.locator('[data-slot="type-icon"]')).toHaveAttribute('data-colour', 'green');
 });

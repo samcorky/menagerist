@@ -65,6 +65,8 @@
 	import * as Command from '$lib/components/ui/command/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import TypeIcon from '$lib/components/type-icon.svelte';
+	import { appearanceOf } from '$lib/type-inheritance';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 
@@ -573,12 +575,15 @@
 		<Command.Group {heading}>
 			{#each rows as item (item.ref)}
 				{@const sub = subtitle(item)}
+				{@const look = appearanceOf(item.group, types)}
 				<Command.Item
 					disabled={isStale(key)}
 					value={`item:${item.ref}`}
 					class="pointer-coarse:min-h-11"
 					onSelect={() => openItem(item, key)}
 				>
+					<!-- The type's icon in its colour; the subtitle names it. -->
+					<TypeIcon icon={look.icon} colour={look.colour} class="self-start pt-0.5 text-base" />
 					<div class="min-w-0 flex-1">
 						<div class="flex items-center gap-2">
 							<!-- Two lines on a phone, where one cuts most names short -->

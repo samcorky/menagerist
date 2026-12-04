@@ -9,6 +9,8 @@
 	import { rememberItemPreview } from '$lib/item-preview';
 	import NodeSummary from './node-summary.svelte';
 	import TypeIcon from './type-icon.svelte';
+	import ItemTypeBadge from './item-type-badge.svelte';
+	import type { TypeLook } from '$lib/item-type-look';
 	import TagList from './tag-list.svelte';
 	import { nextCardIndex } from './card-grid-nav';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -50,6 +52,16 @@
 
 	// Falls back to the raw type slug so a category that's since been deleted still shows something.
 	const categoryText = $derived(categoryLabel ?? item.type ?? undefined);
+	const typeBadge = $derived<TypeLook | null>(
+		categoryText
+			? {
+					label: categoryText,
+					icon: typeIcon ?? null,
+					colour: typeColour ?? null,
+					parentLabel: categoryParent ?? null
+				}
+			: null
+	);
 
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -112,17 +124,9 @@
 			</p>
 		{/if}
 	</Item.Content>
-	{#if categoryText}
+	{#if typeBadge}
 		<Item.Actions>
-			<Badge
-				variant="secondary"
-				class="shrink-0"
-				title={categoryParent ? `${categoryParent} › ${categoryText}` : undefined}
-			>
-				{categoryText}{#if categoryParent}<span class="sr-only">
-						, a subtype of {categoryParent}
-					</span>{/if}
-			</Badge>
+			<ItemTypeBadge look={typeBadge} />
 		</Item.Actions>
 	{/if}
 {/snippet}
