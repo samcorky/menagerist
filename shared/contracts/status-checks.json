@@ -126,6 +126,11 @@
       "sample": "answering"
     },
     {
+      "key": "sources:wikidata",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:tmdb",
       "unit": "source",
       "sample": "rate-limited"

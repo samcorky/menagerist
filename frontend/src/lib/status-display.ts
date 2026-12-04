@@ -7,6 +7,7 @@ import {
 	Clapperboard,
 	Database,
 	Gauge,
+	Globe,
 	GitBranch,
 	HardDrive,
 	HeartPulse,
@@ -30,6 +31,7 @@ export type StatusIconName =
 	| 'calendar'
 	| 'database'
 	| 'film'
+	| 'globe'
 	| 'gauge'
 	| 'branch'
 	| 'disk'
@@ -54,6 +56,7 @@ const ICONS: Record<StatusIconName, Component> = {
 	calendar: CalendarClock,
 	database: Database,
 	film: Clapperboard,
+	globe: Globe,
 	gauge: Gauge,
 	branch: GitBranch,
 	disk: HardDrive,
@@ -74,7 +77,11 @@ const ICONS: Record<StatusIconName, Component> = {
 };
 
 /** Each enrichment source's icon, by its check name in lower case: what it holds. */
-const ENRICHMENT_SOURCES: Record<string, StatusIconName> = { openlibrary: 'book', tmdb: 'film' };
+const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
+	openlibrary: 'book',
+	tmdb: 'film',
+	wikidata: 'globe'
+};
 
 /** What a check with no recognised name gets; a known check must never land on it. */
 export const FALLBACK_METRIC_ICON: StatusIconName = 'wrench';

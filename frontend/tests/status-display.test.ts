@@ -99,6 +99,7 @@ describe('the enrichment source labels', () => {
 	it.each([
 		['openLibrary', 'Open Library'],
 		['tmdb', 'TMDB'],
+		['wikidata', 'Wikidata'],
 		['enrichmentSources', 'Enrichment Sources']
 	])('%s reads as "%s"', (metric, label) => {
 		expect(formatLabel(metric)).toBe(label);
@@ -111,6 +112,7 @@ describe('the enrichment source labels', () => {
 	it.each([
 		['tmdb', 'film'],
 		['openLibrary', 'book'],
+		['wikidata', 'globe'],
 		['enrichmentSources', 'wand']
 	])('gives %s the icon of what it holds (%s)', (metric, icon) => {
 		expect(metricIconName(metric)).toBe(icon);

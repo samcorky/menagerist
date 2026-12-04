@@ -39,8 +39,8 @@ describe('creditsFor', () => {
 		expect(credits[1].logo).toBeNull();
 	});
 
-	it('picks a logo by the name of the source, so Open Library has one too', () => {
-		const [credit] = creditsFor([provider({ key: 'open_library', attribution: 'O' })]);
+	it.each(['open_library', 'wikidata'])('picks the logo of %s by its name', (key) => {
+		const [credit] = creditsFor([provider({ key, attribution: 'O' })]);
 		expect(credit.logo).toBeTruthy();
 	});
 
