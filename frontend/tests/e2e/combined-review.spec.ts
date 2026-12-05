@@ -44,6 +44,8 @@ const offers = (field: string, wiki: unknown, films: unknown) => [
 const REVIEW = {
 	version: '2026-12-05T12:00:00Z',
 	fields: { length: 'Length', year: 'Year', name: 'Name' },
+	own_fields: [],
+	taken_keys: ['length', 'name', 'year'],
 	sources: [
 		state('wikidata', 'Wikidata'),
 		state('tmdb', 'TMDB'),
@@ -81,7 +83,15 @@ const REVIEW = {
 			ticked: false
 		}
 	],
-	unmapped: [{ provider: 'tmdb', source_field: 'tagline', value: 'Free your mind', options: [] }]
+	unmapped: [
+		{
+			provider: 'tmdb',
+			source_field: 'tagline',
+			value: 'Free your mind',
+			options: [],
+			new_kinds: ['text', 'longtext']
+		}
+	]
 };
 
 async function openReview(page: Page, itemId: string, applied: unknown[]) {
@@ -150,4 +160,69 @@ test('one source alone offers no combined review', async ({ page, request }) => 
 
 	await expect(page.getByTestId('item-sources')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Fill in from all sources' })).toHaveCount(0);
+});
+
+test('a value with nowhere to go can be given a field on this item', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const applied: unknown[] = [];
+	const dialog = await openReview(page, item.id, applied);
+	const added = {
+		target: 'tagline',
+		current: null,
+		outcome: 'only',
+		offers: [{ provider: 'tmdb', source_field: 'tagline', value: 'Free your mind' }],
+		proposed: 'Free your mind',
+		chosen_from: ['tmdb'],
+		status: 'new',
+		ticked: true
+	};
+	// Asked again with the new field, the server answers with a row for it.
+	await page.route('**/enrichment/items/*/comparison', (route) =>
+		route.fulfill({
+			json: route.request().postDataJSON().new_fields?.length
+				? {
+						...REVIEW,
+						fields: { ...REVIEW.fields, tagline: 'Tagline' },
+						own_fields: ['tagline'],
+						taken_keys: [...REVIEW.taken_keys, 'tagline'],
+						rows: [...REVIEW.rows, added],
+						unmapped: []
+					}
+				: REVIEW
+		})
+	);
+
+	await dialog.getByText('Not placed (1)').click();
+	await dialog.getByLabel('Where Tagline from TMDB goes').selectOption({
+		label: 'Add to this item…'
+	});
+	await expect(dialog.getByLabel('Field name')).toHaveValue('Tagline');
+	await expect(dialog.getByLabel('Field type')).toHaveValue('text');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/add-field-form.png` });
+	await dialog.getByRole('button', { name: 'Add field' }).click();
+
+	await expect(dialog.getByText('New field on this item')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Apply (3)' }).click();
+	await expect.poll(() => applied.length).toBe(1);
+	expect(applied[0]).toMatchObject({
+		new_fields: [{ key: 'tagline', label: 'Tagline', kind: 'text' }],
+		mappings: { tmdb: { tagline: 'tagline' } }
+	});
+});
+
+test('backing out of a new field leaves it to be asked for again', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const dialog = await openReview(page, item.id, []);
+	await dialog.getByText('Not placed (1)').click();
+	const place = dialog.getByLabel('Where Tagline from TMDB goes');
+
+	await place.selectOption({ label: 'Add to this item…' });
+	await dialog.getByRole('button', { name: 'Not now' }).click();
+
+	await expect(place).toHaveValue('');
+	await place.selectOption({ label: 'Add to this item…' });
+	await expect(dialog.getByLabel('Field name')).toBeVisible();
 });

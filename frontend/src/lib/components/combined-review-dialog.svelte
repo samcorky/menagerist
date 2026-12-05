@@ -5,12 +5,13 @@
 	import {
 		applyItemComparison,
 		compareItemSources,
-		type CombinedReviewResponse
+		type CombinedReviewResponse,
+		type NewFieldRequest
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import CombinedRow from '$lib/components/combined-row.svelte';
+	import UnplacedValue from '$lib/components/unplaced-value.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import {
 		applyComparisonBody,
@@ -21,7 +22,7 @@
 		tickedCount,
 		type CombinedChoices
 	} from '$lib/combined-review';
-	import { sourceFieldName, valueText } from '$lib/review';
+	import { newField, pointingElsewhere, type NewFieldKind } from '$lib/new-field';
 	import { announceApplied } from '$lib/undo-enrichment';
 
 	// What all of the item's sources say, field by field. Nothing is written until Apply, and an
@@ -44,6 +45,7 @@
 	// Fields the person ticked or picked, and the targets they chose, kept across a re-read.
 	const touched = new SvelteSet<string>();
 	let mappings = $state<Record<string, Record<string, string>>>({});
+	let newFields = $state<NewFieldRequest[]>([]);
 	let loading = $state(false);
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
@@ -59,26 +61,60 @@
 			review = null;
 			touched.clear();
 			mappings = {};
+			newFields = [];
 			choices = { ticks: {}, picks: {} };
 			showSettled = false;
 			void load();
 		});
 	});
 
-	async function load() {
+	/**
+	 * Read the comparison with the choices made so far. With `keep`, a refusal leaves the review
+	 * on screen and is returned, for whoever asked to say.
+	 */
+	async function load({ keep = false } = {}): Promise<string | null> {
 		const mine = ++requestId;
 		loading = true;
 		failure = null;
-		const result = await compareItemSources({ path: { node_id: itemId }, body: { mappings } });
-		if (mine !== requestId) return;
+		const result = await compareItemSources({
+			path: { node_id: itemId },
+			body: { mappings, new_fields: newFields }
+		});
+		if (mine !== requestId) return null;
 		loading = false;
 		if (result.error || !result.data) {
+			const why = networkAwareError(result).description ?? errorMessage(result.error);
+			if (keep) return why;
 			review = null;
-			failure = networkAwareError(result).description ?? errorMessage(result.error);
-			return;
+			failure = why;
+			return why;
 		}
 		review = result.data;
 		choices = choicesFor(result.data, touched, choices);
+		return null;
+	}
+
+	async function addField(
+		provider: string,
+		sourceField: string,
+		label: string,
+		kind: NewFieldKind
+	) {
+		if (!review) return null;
+		const before = { newFields, mappings, choices };
+		const added = newField(label, kind, review.taken_keys);
+		newFields = [...newFields, added];
+		send(provider, sourceField, added.key);
+		const problem = await load({ keep: true });
+		if (problem !== null) ({ newFields, mappings, choices } = before);
+		return problem;
+	}
+
+	function dropField(key: string) {
+		newFields = newFields.filter((added) => added.key !== key);
+		mappings = pointingElsewhere(mappings, key);
+		touched.delete(key);
+		void load();
 	}
 
 	function tick(field: string, on: boolean) {
@@ -95,10 +131,14 @@
 		};
 	}
 
-	function place(provider: string, sourceField: string, target: string) {
+	function send(provider: string, sourceField: string, target: string) {
 		mappings = { ...mappings, [provider]: { ...mappings[provider], [sourceField]: target } };
 		touched.add(target);
 		choices = { ...choices, ticks: { ...choices.ticks, [target]: true } };
+	}
+
+	function place(provider: string, sourceField: string, target: string) {
+		send(provider, sourceField, target);
 		void load();
 	}
 
@@ -114,7 +154,7 @@
 		const count = tickedCount(review, choices.ticks);
 		const result = await applyItemComparison({
 			path: { node_id: itemId },
-			body: applyComparisonBody(review, choices, {}, mappings)
+			body: applyComparisonBody(review, choices, {}, mappings, newFields)
 		});
 		applying = false;
 		if (result.error || !result.data) {
@@ -181,6 +221,9 @@
 								pick={choices.picks[row.target] ?? null}
 								ontick={(on) => tick(row.target, on)}
 								onpick={(provider) => pick(row.target, provider)}
+								ondrop={newFields.some((added) => added.key === row.target)
+									? () => dropField(row.target)
+									: undefined}
 							/>
 						{/each}
 					</ul>
@@ -204,36 +247,14 @@
 						</summary>
 						<ul class="divide-y">
 							{#each review.unmapped as found (`${found.provider}:${found.source_field}`)}
-								<li class="flex flex-wrap items-center justify-between gap-2 py-2">
-									<div class="min-w-0 flex-1 basis-40 text-sm">
-										<p class="break-words">
-											{sourceFieldName(found.source_field)}: {valueText(found.value)}
-										</p>
-										<p class="text-xs text-muted-foreground">
-											{labels[found.provider] ?? found.provider}
-										</p>
-									</div>
-									{#if found.options.length > 0}
-										<NativeSelect.Root
-											aria-label="Where {sourceFieldName(found.source_field)} from {labels[
-												found.provider
-											] ?? found.provider} goes"
-											value=""
-											onchange={(e) =>
-												e.currentTarget.value &&
-												place(found.provider, found.source_field, e.currentTarget.value)}
-										>
-											<NativeSelect.Option value="">Choose a field…</NativeSelect.Option>
-											{#each found.options as option (option)}
-												<NativeSelect.Option value={option}>
-													{review.fields[option] ?? option}
-												</NativeSelect.Option>
-											{/each}
-										</NativeSelect.Root>
-									{:else}
-										<p class="text-sm text-muted-foreground">No field fits</p>
-									{/if}
-								</li>
+								<UnplacedValue
+									{found}
+									source={labels[found.provider] ?? found.provider}
+									fields={review.fields}
+									own={review.own_fields}
+									ontarget={(target) => place(found.provider, found.source_field, target)}
+									onadd={(label, kind) => addField(found.provider, found.source_field, label, kind)}
+								/>
 							{/each}
 						</ul>
 					</details>
