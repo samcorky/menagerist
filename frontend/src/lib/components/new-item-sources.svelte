@@ -27,12 +27,15 @@
 		itemId,
 		itemName,
 		initialSources,
+		note = '',
 		onchanged
 	}: {
 		itemId: string;
 		itemName: string;
 		initialSources: ItemSourceResponse[];
-		/** The item was filled in by a review, or put back, so it should be read again. */
+		/** What else to know about where the new item goes next. */
+		note?: string;
+		/** A source was linked, or the item filled in or put back, so it should be read again. */
 		onchanged: () => void;
 	} = $props();
 
@@ -101,6 +104,7 @@
 		}
 		sources = withLink(sources, source.provider, result.data);
 		linkedTitles[source.provider] = record.title;
+		onchanged();
 		if (sources.every(linkedTo)) return;
 		// A shared id may now name the record at the sources still without one.
 		const suggested = await suggestItemMatches({ path: { node_id: itemId } });
@@ -147,8 +151,7 @@
 <ResponsiveDialog.Root open={step === 'find'} onOpenChange={closeReview}>
 	<ResponsiveDialog.Content title="Find “{itemName}” at your sources" size="md" pinned>
 		<p class="mt-2 text-sm text-muted-foreground">
-			Link the record that matches, or close to leave the new item as it is. The connection is made
-			when you press Connect item.
+			Link the record that matches, or close to leave the new item as it is. {note}
 		</p>
 		<form class="mt-4 flex items-end gap-2" onsubmit={handleSubmit}>
 			<div class="min-w-0 flex-1 space-y-1.5">
