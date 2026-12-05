@@ -17,6 +17,7 @@ const source = (provider: string, label: string, linked = false) => ({
 	kind_label: 'People',
 	link: linked ? { ...LINK, applied_at: null } : null,
 	attribution: null,
+	gave: [],
 	search_hint: null
 });
 

@@ -24182,7 +24182,11 @@
                       "applied_at": "2026-11-30T12:00:00Z"
                     },
                     "attribution": "This application uses TMDB and the TMDB APIs.",
-                    "search_hint": "Or paste a TMDB link, or tmdb: and its number."
+                    "search_hint": "Or paste a TMDB link, or tmdb: and its number.",
+                    "gave": [
+                      "Year",
+                      "Directors"
+                    ]
                   }
                 ]
               }
@@ -48395,6 +48399,14 @@
             ],
             "title": "Search Hint",
             "description": "What else its search understands, such as a link, if it says."
+          },
+          "gave": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gave",
+            "description": "The names of the item's fields that still hold what it gave."
           }
         },
         "type": "object",
@@ -48405,13 +48417,18 @@
           "kind_label",
           "link",
           "attribution",
-          "search_hint"
+          "search_hint",
+          "gave"
         ],
         "title": "ItemSourceResponse",
         "description": "A source the Enrich button offers for an item.",
         "examples": [
           {
             "attribution": "This application uses TMDB and the TMDB APIs.",
+            "gave": [
+              "Year",
+              "Directors"
+            ],
             "kind": "movie",
             "kind_label": "Movies",
             "link": {

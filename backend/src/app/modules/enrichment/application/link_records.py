@@ -48,6 +48,7 @@ async def record_on_link(
             identifiers=link.identifiers,
             given=dict(link.given),
             own_mapping=dict(link.own_mapping),
+            targets=dict(link.targets),
         )
     )
     if link is None:
@@ -62,6 +63,7 @@ async def record_on_link(
         made.know(record.identifiers)
         made.remember(given or {})
         made.place(placed or {}, own=own)
+        made.attribute(placed or {})
         await repos.links.add(made)
     else:
         link.record_apply(
@@ -70,6 +72,7 @@ async def record_on_link(
         link.know(record.identifiers)
         link.remember(given or {})
         link.place(placed or {}, own=own)
+        link.attribute(placed or {})
         await repos.links.save(link)
     return before
 

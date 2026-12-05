@@ -8,6 +8,7 @@ from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import ItemNotFoundError, UnknownProviderError
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_fields import ItemValues  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -16,6 +17,7 @@ from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.modules.enrichment.domain.review import ItemSnapshot
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
 
@@ -38,6 +40,8 @@ class ItemSource:
     link: EnrichmentLink | None
     attribution: str | None
     search_hint: str | None
+    # The names of the item's fields that still hold what this source gave.
+    gave: tuple[str, ...] = ()
 
 
 class ListItemSources(
@@ -59,11 +63,13 @@ class ListItemSources(
         registry: ProviderRegistry,
         settings: ProviderSettings,
         item_types: ItemTypes,
+        item_values: ItemValues,
     ) -> None:
         super().__init__(repos, guard)
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
+        self._item_values = item_values
 
     async def _handle(
         self, query: ListItemSourcesQuery, actor: Actor
@@ -82,6 +88,9 @@ class ListItemSources(
                 query.item_id, scope=scope
             )
         }
+        snapshot = (
+            await self._item_values.get(query.item_id, scope=scope) if links else None
+        )
         offered: list[ItemSource] = []
         for source in sources:
             try:
@@ -100,6 +109,13 @@ class ListItemSources(
                     link=links.get(source.provider),
                     attribution=provider.info.attribution,
                     search_hint=provider.info.search_hint,
+                    gave=_gave(links.get(source.provider), snapshot),
                 )
             )
         return offered
+
+
+def _gave(link: EnrichmentLink | None, item: ItemSnapshot | None) -> tuple[str, ...]:
+    if link is None or item is None:
+        return ()
+    return tuple(item.fields[key].label for key in link.gave(item))

@@ -28,6 +28,11 @@ export function wordsFor(source: ItemSourceResponse): { status: string; action: 
 			};
 }
 
+/** The fields that still hold what a source gave, as a line; null where none do. */
+export function gaveLine(source: ItemSourceResponse): string | null {
+	return source.gave.length > 0 ? `Gave: ${source.gave.join(', ')}` : null;
+}
+
 /** Whether there are matches at two sources or more, to compare side by side. */
 export function canCombine(sources: ItemSourceResponse[]): boolean {
 	return sources.filter(linkedTo).length > 1;
@@ -47,7 +52,7 @@ export function withLink(
 }
 
 export function withoutLink(sources: ItemSourceResponse[], provider: string): ItemSourceResponse[] {
-	return sources.map((s) => (s.provider === provider ? { ...s, link: null } : s));
+	return sources.map((s) => (s.provider === provider ? { ...s, link: null, gave: [] } : s));
 }
 
 /**

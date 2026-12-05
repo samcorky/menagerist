@@ -3,6 +3,7 @@ import type { ItemSourceResponse } from '$lib/api/client';
 import {
 	actionsFor,
 	canCombine,
+	gaveLine,
 	enrichLabel,
 	linkedTo,
 	canSuggest,
@@ -21,6 +22,7 @@ const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => (
 	kind_label: 'Movies',
 	link: null,
 	attribution: null,
+	gave: [],
 	search_hint: null,
 	...over
 });
@@ -143,5 +145,30 @@ describe('formatDay', () => {
 
 	it('returns what it cannot read', () => {
 		expect(formatDay('soon')).toBe('soon');
+	});
+});
+
+describe('what a source gave', () => {
+	const source = {
+		provider: 'wikidata',
+		provider_label: 'Wikidata',
+		kind: 'person',
+		kind_label: 'People',
+		link: null,
+		attribution: null,
+		search_hint: null,
+		gave: ['Born', 'Birthplace']
+	};
+
+	it('names the fields that still hold its values', () => {
+		expect(gaveLine(source)).toBe('Gave: Born, Birthplace');
+	});
+
+	it('says nothing when none do', () => {
+		expect(gaveLine({ ...source, gave: [] })).toBeNull();
+	});
+
+	it('goes with the link', () => {
+		expect(withoutLink([source], 'wikidata')[0].gave).toEqual([]);
 	});
 });

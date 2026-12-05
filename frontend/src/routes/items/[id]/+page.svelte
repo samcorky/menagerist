@@ -1291,6 +1291,7 @@
 							nodeId={node.id}
 							nodeName={node.name}
 							typeSlug={node.type ?? null}
+							itemVersion={node.updated_at}
 							reviewOnOpen={page.url.searchParams.get('enrich')}
 							onreviewopened={() =>
 								void goto(resolve('/items/[id]', { id: node!.id }), {

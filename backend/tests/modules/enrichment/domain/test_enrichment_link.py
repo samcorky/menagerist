@@ -1,8 +1,12 @@
 """An item's remembered match to an outside record."""
 
 import uuid
+from datetime import UTC, datetime
 
+from app.modules.enrichment.domain.combined_review import entry_key
+from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 
 OWNER = uuid.uuid4()
 ITEM = uuid.uuid4()
@@ -111,3 +115,19 @@ def test_values_are_applied_when_the_link_holds_their_digests() -> None:
 def test_a_match_with_nothing_applied_has_no_applied_time() -> None:
     """Linking alone writes no values into the item."""
     assert _link(fields={}).applied_at is None
+
+
+def test_a_list_with_none_of_its_entries_left_is_no_longer_the_sources() -> None:
+    """Every entry the source gave has been removed."""
+    link = _link()
+    link.remember({"tags": [entry_key("theirs")]})
+    item = ItemSnapshot(
+        name="Dune",
+        description=None,
+        tags=["mine"],
+        attributes={},
+        version=datetime(2026, 12, 5, tzinfo=UTC),
+        fields={"tags": FieldInfo(kind=TargetKind.TAGS, label="Tags")},
+    )
+
+    assert link.gave(item) == []

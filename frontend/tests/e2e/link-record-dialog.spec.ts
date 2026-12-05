@@ -37,6 +37,7 @@ async function openDialog(
 					link: null,
 					attribution: CREDIT,
 					website: null,
+					gave: [],
 					search_hint: null
 				},
 				...(linkedElsewhere
@@ -52,6 +53,7 @@ async function openDialog(
 									fetched_at: '2026-12-01T12:00:00Z'
 								},
 								attribution: null,
+								gave: [],
 								search_hint: null
 							}
 						]

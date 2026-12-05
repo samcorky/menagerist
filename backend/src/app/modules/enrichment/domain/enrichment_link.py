@@ -6,9 +6,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from app.modules.enrichment.domain.combined_review import entry_key
+from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.mixins import Identifiable, Owned, Timestamped
 
 if TYPE_CHECKING:
+    from app.modules.enrichment.domain.review import ItemSnapshot
     from app.modules.enrichment.domain.undo import LinkState
 
 
@@ -36,6 +39,8 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     # Where this source's fields go among the item's own fields, by source field. The
     # type's sources cannot hold these, since its other items do not have them.
     own_mapping: dict[str, str] = field(default_factory=dict)
+    # The item field each applied source field went to, to say what the source gave.
+    targets: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -134,6 +139,30 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
             kept.update({k: v for k, v in placed.items() if v in own})
             self.own_mapping = kept
 
+    def attribute(self, placed: Mapping[str, str]) -> None:
+        """Keep which item field each applied source field went to."""
+        with self.changing():
+            known = {**self.targets, **placed}
+            self.targets = {k: v for k, v in known.items() if k in self.fields}
+
+    def gave(self, item: ItemSnapshot) -> list[str]:
+        """Return the item's fields that still hold what this source gave them.
+
+        A single value counts while it is the one applied, and a list while it has an
+        entry the source gave. They come in the item's own order of fields.
+        """
+        found = {
+            target
+            for source_field, target in self.targets.items()
+            if (current := item.current(target)) is not None
+            and value_hash(current) == self.fields.get(source_field)
+        }
+        for target, keys in self.given.items():
+            current = item.current(target)
+            if isinstance(current, list) and any(entry_key(e) in keys for e in current):
+                found.add(target)
+        return [key for key in item.fields if key in found]
+
     def restore(self, state: LinkState) -> None:
         """Put the link back as it stood before an apply."""
         self.kind = state.kind
@@ -143,4 +172,5 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         self.identifiers = state.identifiers
         self.given = dict(state.given)
         self.own_mapping = dict(state.own_mapping)
+        self.targets = dict(state.targets)
         self.touch()
