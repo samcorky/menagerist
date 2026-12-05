@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -555,6 +556,23 @@ NEW_FIELD_EXAMPLE: dict[str, Any] = {
 }
 
 
+class NewFieldKind(StrEnum):
+    """The kinds a field added from a review can have: none that needs choices."""
+
+    TEXT = "text"
+    LONGTEXT = "longtext"
+    NUMBER = "number"
+    DATE = "date"
+    PARTIAL_DATE = "partialdate"
+    URL = "url"
+    TAGS = "tags"
+    ORDERED_LIST = "list"
+
+
+def _new_kinds(kinds: tuple[TargetKind, ...]) -> list[NewFieldKind]:
+    return [NewFieldKind(kind.value) for kind in kinds]
+
+
 class NewFieldRequest(RequestModel):
     """A field to add to this item alone, for a value that has nowhere to go."""
 
@@ -568,13 +586,15 @@ class NewFieldRequest(RequestModel):
         + "of the review's `taken_keys`.",
     )
     label: str = Field(max_length=100, description="The field's name.")
-    kind: TargetKind = Field(
+    kind: NewFieldKind = Field(
         description="The kind of value it holds, one of the value's `new_kinds`."
     )
 
     def to_domain(self) -> NewField:
         """Convert to the domain field."""
-        return NewField(key=self.key, label=self.label, kind=self.kind)
+        return NewField(
+            key=self.key, label=self.label, kind=TargetKind(self.kind.value)
+        )
 
 
 REVIEW_ROW_EXAMPLE: dict[str, Any] = {
@@ -666,7 +686,7 @@ class ReviewRowResponse(BaseModel):
     options: list[str] = Field(
         description="The keys of the item fields that could take the value."
     )
-    new_kinds: list[TargetKind] = Field(
+    new_kinds: list[NewFieldKind] = Field(
         description="The kinds of new field that could hold the value, the best first."
     )
 
@@ -682,7 +702,7 @@ class ReviewRowResponse(BaseModel):
             status=row.status,
             ticked=row.ticked,
             options=list(row.options),
-            new_kinds=list(row.new_kinds),
+            new_kinds=_new_kinds(row.new_kinds),
         )
 
 
@@ -879,7 +899,7 @@ class UnmappedFieldResponse(BaseModel):
     options: list[str] = Field(
         description="The keys of the item fields that could take the value."
     )
-    new_kinds: list[TargetKind] = Field(
+    new_kinds: list[NewFieldKind] = Field(
         description="The kinds of new field that could hold the value, the best first."
     )
 
@@ -891,7 +911,7 @@ class UnmappedFieldResponse(BaseModel):
             source_field=found.source_field,
             value=found.value,
             options=list(found.options),
-            new_kinds=list(found.new_kinds),
+            new_kinds=_new_kinds(found.new_kinds),
         )
 
 
