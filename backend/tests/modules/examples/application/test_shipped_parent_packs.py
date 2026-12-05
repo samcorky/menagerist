@@ -240,3 +240,19 @@ def test_every_child_in_the_royal_family_has_two_parents() -> None:
 
     assert len(parents) > 20
     assert set(parents.values()) == {2}
+
+
+@pytest.mark.parametrize(
+    ("pack_id", "members"),
+    [("movies", {"directed-by", "stars"}), ("music", {"by", "featured"})],
+)
+async def test_a_packs_credits_sit_under_one_connection_type(
+    pack_id: str, members: set[str]
+) -> None:
+    """So everything someone worked on is one search."""
+    pack = await FilePackCatalogue().get(pack_id)
+
+    assert pack is not None
+    assert {t.ref for t in pack.relationship_types if t.parent == "credit"} == members
+    credit = next(t for t in pack.relationship_types if t.ref == "credit")
+    assert (credit.slug, credit.parent) == (f"{pack_id}-credit", None)

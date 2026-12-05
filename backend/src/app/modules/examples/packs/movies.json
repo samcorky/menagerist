@@ -1,8 +1,16 @@
 {
   "format": "menagerist-example-pack",
-  "version": 8,
+  "version": 9,
   "id": "movies",
   "relationship_types": [
+    {
+      "ref": "credit",
+      "slug": "movies-credit",
+      "label": "Credit",
+      "reverse_label": "Credited on",
+      "description": "Everyone who worked on a film. Search for it to find directing and acting together.",
+      "directional": true
+    },
     {
       "ref": "of",
       "slug": "movies-of",
@@ -21,6 +29,7 @@
     },
     {
       "ref": "directed-by",
+      "parent": "credit",
       "slug": "movies-directed-by",
       "label": "Directed by",
       "reverse_label": "Directed",
@@ -29,6 +38,7 @@
     },
     {
       "ref": "stars",
+      "parent": "credit",
       "slug": "movies-stars",
       "label": "Stars",
       "reverse_label": "Starred in",
