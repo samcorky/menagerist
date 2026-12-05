@@ -5,7 +5,10 @@ import jsonschema
 import structlog
 
 from app.modules.graph.application.choice_lists import check_list_refs, strip_list_enums
-from app.modules.graph.application.edge_type_parent import check_edge_type_parent
+from app.modules.graph.application.edge_type_parent import (
+    check_edge_type_parent,
+    with_effective,
+)
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.edge_type import EdgeType, Holder
@@ -104,8 +107,9 @@ class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, Edge
                 parent=parent,
             )
             await repos.edge_types.add(edge_type)
+            shown = await with_effective(repos, edge_type, scope=self.scope(actor))
             await self._uow.commit()
         logger.info(
             "edge type created", edge_type_id=edge_type.id, slug=str(edge_type.slug)
         )
-        return edge_type
+        return shown

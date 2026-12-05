@@ -2601,6 +2601,7 @@ Removing an example pack sometimes answered 500 (#562): another request was read
 
 - **Like item subtypes** (#1106): `parent` is the slug of a top-level connection type of the same person; one level only, never itself.
 - **Each subtype keeps its own wording and direction** ("Parent of" is directed, "Partner of" is not), which item types have no equivalent of.
+- **A subtype uses its parent's fields, then its own,** and an end it does not limit takes its parent's limit. Responses give what it defines and, as `effective_*`, what it uses; connections are checked against the latter.
 - **A subtype may not reuse a field key of its parent,** and a parent with subtypes cannot be deleted. Changing a parent touches no connection.
 
 ## The enrichment queue has its own Status line (2026-12-04)

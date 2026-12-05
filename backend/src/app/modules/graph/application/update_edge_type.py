@@ -9,6 +9,7 @@ from app.modules.graph.application.choice_lists import check_list_refs, strip_li
 from app.modules.graph.application.edge_type_parent import (
     check_edge_type_parent,
     check_subtypes_keep_their_fields,
+    with_effective,
 )
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.schema_meta import check_meta_shape
@@ -106,9 +107,10 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
                 clear_parent=command.clear_parent,
             )
             await repos.edge_types.save(edge_type)
+            shown = await with_effective(repos, edge_type, scope=self.scope(actor))
             await self._uow.commit()
         logger.info("edge type updated", edge_type_id=command.edge_type_id)
-        return edge_type
+        return shown
 
 
 async def _check_family(
