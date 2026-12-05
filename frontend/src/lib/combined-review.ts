@@ -2,6 +2,7 @@ import type {
 	ApplyComparisonRequest,
 	CombinedReviewResponse,
 	CombinedRowResponse,
+	NewFieldRequest,
 	SourceStateResponse
 } from '$lib/api/client';
 
@@ -60,7 +61,8 @@ export function applyComparisonBody(
 	review: CombinedReviewResponse,
 	choices: CombinedChoices,
 	records: Record<string, string>,
-	mappings: Record<string, Record<string, string>>
+	mappings: Record<string, Record<string, string>>,
+	newFields: NewFieldRequest[] = []
 ): ApplyComparisonRequest {
 	const fields = review.rows
 		.filter((row) => choices.ticks[row.target])
@@ -68,7 +70,13 @@ export function applyComparisonBody(
 			const provider = choices.picks[row.target];
 			return provider ? { target: row.target, provider } : { target: row.target };
 		});
-	return { version: review.version, fields, records, mappings };
+	return {
+		version: review.version,
+		fields,
+		records,
+		mappings,
+		...(newFields.length > 0 && { new_fields: newFields })
+	};
 }
 
 /** The fields with something to decide, and those the item already has as the sources say. */
