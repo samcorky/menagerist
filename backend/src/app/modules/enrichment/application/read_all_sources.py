@@ -162,7 +162,11 @@ class SourceReader:
                 SourceValues(
                     provider=provider,
                     record=record.fields,
-                    mapping={**ask.source.mapping, **mappings.get(provider, {})},
+                    mapping={
+                        **ask.source.mapping,
+                        **(ask.link.own_mapping if ask.link else {}),
+                        **mappings.get(provider, {}),
+                    },
                     hashes=ask.link.fields if ask.link is not None and linked else {},
                 )
             )

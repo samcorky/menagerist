@@ -359,3 +359,16 @@ async def test_choosing_targets_for_a_review_does_not_save_them() -> None:
     scope = InMemoryAccessGuard().scope_for(ALICE)
     [source] = await world.repos.type_sources.list_for_type(FILM.id, scope=scope)
     assert source.mapping == {"plot": "description"}
+
+
+async def test_the_matchs_own_choice_of_field_is_used() -> None:
+    """Over the type's, as it is this item's."""
+    world = _World(_provider())
+    await world.set_up({"year": "name"})
+    link = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
+    link.place({"year": "year"}, own={"year"})
+    await world.repos.links.add(link)
+
+    result = await world.review()
+
+    assert _row(result.rows, "year").target == "year"

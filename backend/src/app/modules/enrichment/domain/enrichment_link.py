@@ -1,7 +1,7 @@
 """Which outside record an item was matched to."""
 
 import uuid
-from collections.abc import Iterable, Mapping  # noqa: TC003
+from collections.abc import Collection, Iterable, Mapping  # noqa: TC003
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -33,6 +33,9 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     identifiers: tuple[str, ...] = ()
     # By list field, the digest of every entry this source has given the item.
     given: dict[str, list[str]] = field(default_factory=dict)
+    # Where this source's fields go among the item's own fields, by source field. The
+    # type's sources cannot hold these, since its other items do not have them.
+    own_mapping: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -120,6 +123,17 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
                     merged[target] = sorted(found)
             self.given = merged
 
+    def place(self, placed: Mapping[str, str], *, own: Collection[str]) -> None:
+        """Keep, of the places chosen for source fields, those in `own` fields.
+
+        A source field placed anywhere else is no longer kept; one not in `placed`
+        is left as it was.
+        """
+        with self.changing():
+            kept = {k: v for k, v in self.own_mapping.items() if k not in placed}
+            kept.update({k: v for k, v in placed.items() if v in own})
+            self.own_mapping = kept
+
     def restore(self, state: LinkState) -> None:
         """Put the link back as it stood before an apply."""
         self.kind = state.kind
@@ -128,4 +142,5 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         self.fetched_at = state.fetched_at
         self.identifiers = state.identifiers
         self.given = dict(state.given)
+        self.own_mapping = dict(state.own_mapping)
         self.touch()

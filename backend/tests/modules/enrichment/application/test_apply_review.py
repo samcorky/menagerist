@@ -1,6 +1,7 @@
 """Applying the fields a person ticked in a review."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import cast
 
@@ -691,3 +692,20 @@ async def test_remembering_where_fields_went_leaves_the_types_other_sources_alon
         for s in await world.repos.type_sources.list_for_type(FILM.id, scope=scope)
     }
     assert stored == {"films": {"title": "name"}, "books": {"isbn": "name"}}
+
+
+async def test_a_choice_of_the_items_own_field_stays_on_its_match() -> None:
+    """The type, whose other items lack the field, learns nothing of it."""
+    world = _World()
+    await world.set_up()
+    item = await world.item()
+    fields = {**FIELDS, "note": FieldInfo(kind=TargetKind.TEXT, label="Note", own=True)}
+    world.items.add(ALICE.id, ITEM, replace(item, fields=fields))
+
+    await world.apply(("plot", "note"), ("year", "year"), mapping={"plot": "note"})
+
+    link = await world.link()
+    assert link is not None
+    assert link.own_mapping == {"plot": "note"}
+    (source,) = await world.repos.type_sources.list_for_type(FILM.id, scope=SCOPE)
+    assert source.mapping == {"year": "year"}

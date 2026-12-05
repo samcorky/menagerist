@@ -98,7 +98,11 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         same_record = link is not None and link.external_id == record.external_id
         rows = build_rows(
             record.fields,
-            {**source.mapping, **query.mapping},
+            {
+                **source.mapping,
+                **(link.own_mapping if link is not None else {}),
+                **query.mapping,
+            },
             item,
             link.fields if link is not None and same_record else {},
         )

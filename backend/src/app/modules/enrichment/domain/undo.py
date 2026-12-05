@@ -34,6 +34,7 @@ class LinkState:
     fetched_at: datetime
     identifiers: tuple[str, ...] = ()
     given: dict[str, list[str]] = field(default_factory=dict)
+    own_mapping: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,6 +58,7 @@ class LinkUndo:
                 "fetched_at": state.fetched_at.isoformat(),
                 "identifiers": list(state.identifiers),
                 "given": {k: list[JsonValue](v) for k, v in state.given.items()},
+                "own_mapping": dict(state.own_mapping),
             },
         }
 
@@ -75,6 +77,7 @@ class LinkUndo:
                 fetched_at=datetime.fromisoformat(state["fetched_at"]),
                 identifiers=tuple(state["identifiers"]),
                 given={k: list(v) for k, v in state["given"].items()},
+                own_mapping=dict(state["own_mapping"]),
             ),
         )
 

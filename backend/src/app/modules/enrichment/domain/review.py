@@ -15,10 +15,14 @@ _CORE_FIELDS = frozenset({"name", "description", "tags"})
 
 @dataclass(frozen=True, kw_only=True)
 class FieldInfo:
-    """A field an enrichment can write to: the kind of value it holds, and its name."""
+    """A field an enrichment can write to: the kind of value it holds, and its name.
+
+    `own` marks a field this item alone has, not one of its type's.
+    """
 
     kind: TargetKind
     label: str
+    own: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,8 +30,9 @@ class ItemSnapshot:
     """An item as a review reads it.
 
     `fields` are the fields a converted value can be written to, by key: the core
-    ones (`name`, `description`, `tags`) and the type's own that hold a kind of value
-    enrichment converts to. `version` is what a later write is checked against.
+    ones (`name`, `description`, `tags`), then the type's and the item's own that hold
+    a kind of value enrichment converts to. `version` is what a later write is checked
+    against.
     """
 
     name: str
@@ -36,6 +41,11 @@ class ItemSnapshot:
     attributes: dict[str, Any]
     version: datetime
     fields: Mapping[str, FieldInfo] = field(default_factory=dict)
+
+    @property
+    def own_fields(self) -> frozenset[str]:
+        """The fields this item alone has."""
+        return frozenset(key for key, info in self.fields.items() if info.own)
 
     def current(self, key: str) -> object:
         """Return what the item holds for the field `key`."""
