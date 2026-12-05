@@ -95,6 +95,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.DeleteNodes": "graph:item:write",
     "graph.TagNodes": "graph:item:write",
     "graph.DuplicateNode": "graph:item:write",
+    "graph.PreviewDuplicate": "graph:item:read",
     "graph.DeleteNodeType": "graph:node_type:delete",
     "graph.DeleteUnusedNodeType": "graph:node_type:delete",
     "graph.GetEdge": "graph:item:read",

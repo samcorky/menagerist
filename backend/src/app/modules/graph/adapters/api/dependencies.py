@@ -67,6 +67,7 @@ from app.modules.graph.application.list_shared_subtype_fields import (
 )
 from app.modules.graph.application.list_subtypes import ListSubtypes
 from app.modules.graph.application.plan_parent_change import PlanParentChange
+from app.modules.graph.application.preview_duplicate import PreviewDuplicate
 from app.modules.graph.application.promote_extra_schema_field import (
     PromoteExtraSchemaField,
 )
@@ -128,8 +129,17 @@ def get_duplicate_node_use_case(
     uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     companions: Annotated[ItemCompanionCopier, Depends(get_item_companions)],
+    choice_lists: Annotated[PresetChoiceListSource, Depends(get_choice_list_source)],
 ) -> DuplicateNode:
-    return DuplicateNode(uow, guard, companions)
+    return DuplicateNode(uow, guard, companions, choice_lists)
+
+
+def get_preview_duplicate_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    choice_lists: Annotated[PresetChoiceListSource, Depends(get_choice_list_source)],
+) -> PreviewDuplicate:
+    return PreviewDuplicate(repos, guard, choice_lists)
 
 
 def get_get_node_use_case(

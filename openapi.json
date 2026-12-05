@@ -2319,6 +2319,13 @@
                 },
                 "description": "Duplicate node with the id from this response."
               },
+              "PreviewDuplicateNode": {
+                "operationId": "preview_duplicate_node",
+                "parameters": {
+                  "node_id": "$response.body#/id"
+                },
+                "description": "Preview duplicate node with the id from this response."
+              },
               "ListNodeMedia": {
                 "operationId": "list_node_media",
                 "parameters": {
@@ -2781,6 +2788,13 @@
                   "node_id": "$response.body#/0/id"
                 },
                 "description": "Duplicate node with the id from this response."
+              },
+              "PreviewDuplicateNode": {
+                "operationId": "preview_duplicate_node",
+                "parameters": {
+                  "node_id": "$response.body#/0/id"
+                },
+                "description": "Preview duplicate node with the id from this response."
               },
               "ListNodeMedia": {
                 "operationId": "list_node_media",
@@ -5302,6 +5316,13 @@
                 },
                 "description": "Duplicate node with the id from this response."
               },
+              "PreviewDuplicateNode": {
+                "operationId": "preview_duplicate_node",
+                "parameters": {
+                  "node_id": "$response.body#/id"
+                },
+                "description": "Preview duplicate node with the id from this response."
+              },
               "ListNodeMedia": {
                 "operationId": "list_node_media",
                 "parameters": {
@@ -5583,6 +5604,13 @@
                   "node_id": "$response.body#/id"
                 },
                 "description": "Duplicate node with the id from this response."
+              },
+              "PreviewDuplicateNode": {
+                "operationId": "preview_duplicate_node",
+                "parameters": {
+                  "node_id": "$response.body#/id"
+                },
+                "description": "Preview duplicate node with the id from this response."
               },
               "ListNodeMedia": {
                 "operationId": "list_node_media",
@@ -7880,6 +7908,217 @@
           }
         },
         "x-required-permission": "graph:item:write"
+      }
+    },
+    "/api/v1/nodes/{node_id}/duplicate/preview": {
+      "get": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "Preview Duplicate Node",
+        "description": "List the values a copy made as another type would not take with it.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "preview_duplicate_node",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The type to copy it as; none means untyped.",
+              "title": "Type"
+            },
+            "description": "The type to copy it as; none means untyped."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicatePreviewResponse"
+                },
+                "example": {
+                  "left_behind": [
+                    {
+                      "key": "ink",
+                      "label": "Ink"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested node does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NodeNotFoundError",
+                  "status": 404,
+                  "detail": "Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
       }
     },
     "/api/v1/nodes/{node_id}/purge": {
@@ -46051,6 +46290,30 @@
             "title": "Copy Collections",
             "description": "Also add the copy to the item's collections.",
             "default": true
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "Make the copy as this item type; none keeps the original's."
+          },
+          "clear_type": {
+            "type": "boolean",
+            "title": "Clear Type",
+            "description": "Make the copy with no item type; wins over `type`.",
+            "default": false
+          },
+          "keep_unmatched": {
+            "type": "boolean",
+            "title": "Keep Unmatched",
+            "description": "When the type changes, also copy the values it has no field for, and the item's own fields.",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -46059,7 +46322,7 @@
           "name"
         ],
         "title": "DuplicateNodeRequest",
-        "description": "Request body for copying an item. The copy's `name` is required.\n\nThe original's fields and tags are always copied. Each flag adds one more\nthing from it; connections, media and cover default to off, collections to on.",
+        "description": "Request body for copying an item. The copy's `name` is required.\n\nThe original's fields and tags are always copied. Each flag adds one more\nthing from it; connections, media and cover default to off, collections to on.\nMade as another type, the copy takes only the values that type has a field for.",
         "examples": [
           {
             "name": "Copy of Alien"
@@ -46070,6 +46333,38 @@
             "copy_media": true,
             "copy_relationships": true,
             "name": "Alien (director's cut)"
+          },
+          {
+            "name": "Keanu Reeves",
+            "type": "person"
+          }
+        ]
+      },
+      "DuplicatePreviewResponse": {
+        "properties": {
+          "left_behind": {
+            "items": {
+              "$ref": "#/components/schemas/LeftBehindResponse"
+            },
+            "type": "array",
+            "title": "Left Behind",
+            "description": "Values the chosen type has no field for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "left_behind"
+        ],
+        "title": "DuplicatePreviewResponse",
+        "description": "What a copy made as another type would leave behind.",
+        "examples": [
+          {
+            "left_behind": [
+              {
+                "key": "ink",
+                "label": "Ink"
+              }
+            ]
           }
         ]
       },
@@ -48455,6 +48750,33 @@
         ],
         "title": "Lane",
         "description": "Independent worker capacity for ordinary and resource-heavy jobs."
+      },
+      "LeftBehindResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The field key."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the field is called on the original."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "LeftBehindResponse",
+        "description": "A value a copy would not take with it.",
+        "examples": [
+          {
+            "key": "ink",
+            "label": "Ink"
+          }
+        ]
       },
       "LinkItemRequest": {
         "properties": {

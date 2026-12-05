@@ -178,6 +178,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.DeleteNode",
         "graph.DeleteNodes",
         "graph.DuplicateNode",
+        "graph.PreviewDuplicate",
         "graph.TagNodes",
         "graph.GetEdge",
         "graph.GetItemPath",
