@@ -1,10 +1,13 @@
 <script lang="ts">
+	import ChoiceOffers from '$lib/components/choice-offers.svelte';
+	import { choiceRows, withChoice, withoutChoice, type ChoiceRow } from '$lib/choice-offers';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import {
 		applyReview,
 		reviewItem,
+		type NewChoiceRequest,
 		type NewFieldRequest,
 		type ReviewResponse
 	} from '$lib/api/client';
@@ -53,6 +56,7 @@
 	const touched = new SvelteSet<string>();
 	let redirected = $state<Record<string, string>>({});
 	let newFields = $state<NewFieldRequest[]>([]);
+	let newChoices = $state<NewChoiceRequest[]>([]);
 	let loading = $state(false);
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
@@ -69,6 +73,7 @@
 			touched.clear();
 			redirected = {};
 			newFields = [];
+			newChoices = [];
 			choices = { ticks: {}, targets: {} };
 			void load();
 		});
@@ -88,7 +93,8 @@
 				provider,
 				external_id: recordId ?? undefined,
 				mapping: redirected,
-				new_fields: newFields
+				new_fields: newFields,
+				new_choices: newChoices
 			}
 		});
 		if (mine !== requestId) return null;
@@ -118,6 +124,23 @@
 		return problem;
 	}
 
+	/** Add a value as a choice, or take that back, and read the review with it. */
+	async function chooseNew(row: ChoiceRow, add: boolean) {
+		if (!review) return;
+		const before = { newChoices, choices };
+		const field = review.choice_offers.find((o) => o.target === row.target)?.source_field;
+		newChoices = add ? withChoice(newChoices, row) : withoutChoice(newChoices, row);
+		if (add && field) {
+			touched.add(field);
+			choices = { ...choices, ticks: { ...choices.ticks, [field]: true } };
+		}
+		const problem = await load({ keep: true });
+		if (problem !== null) {
+			({ newChoices, choices } = before);
+			toast.error("Couldn't add that choice", { description: problem });
+		}
+	}
+
 	function tick(field: string, on: boolean) {
 		touched.add(field);
 		choices = { ...choices, ticks: { ...choices.ticks, [field]: on } };
@@ -144,7 +167,7 @@
 		const count = summary(review, choices.ticks);
 		const result = await applyReview({
 			path: { node_id: itemId },
-			body: applyBody(review, choices.ticks, provider, newFields)
+			body: applyBody(review, choices.ticks, provider, newFields, newChoices)
 		});
 		applying = false;
 		if (result.error || !result.data) {
@@ -209,6 +232,12 @@
 						{/each}
 					</ul>
 				{/if}
+				<ChoiceOffers
+					rows={choiceRows(review.choice_offers, newChoices)}
+					fields={review.fields}
+					busy={loading}
+					onchange={(row, add) => void chooseNew(row, add)}
+				/>
 				{#if review.attribution}
 					<p class="text-xs text-muted-foreground">{review.attribution}</p>
 				{/if}

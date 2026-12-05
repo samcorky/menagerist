@@ -2,6 +2,7 @@ import type {
 	ApplyComparisonRequest,
 	CombinedReviewResponse,
 	CombinedRowResponse,
+	NewChoiceRequest,
 	NewFieldRequest,
 	SourceStateResponse
 } from '$lib/api/client';
@@ -62,7 +63,8 @@ export function applyComparisonBody(
 	choices: CombinedChoices,
 	records: Record<string, string>,
 	mappings: Record<string, Record<string, string>>,
-	newFields: NewFieldRequest[] = []
+	newFields: NewFieldRequest[] = [],
+	newChoices: NewChoiceRequest[] = []
 ): ApplyComparisonRequest {
 	const fields = review.rows
 		.filter((row) => choices.ticks[row.target])
@@ -75,7 +77,8 @@ export function applyComparisonBody(
 		fields,
 		records,
 		mappings,
-		...(newFields.length > 0 && { new_fields: newFields })
+		...(newFields.length > 0 && { new_fields: newFields }),
+		...(newChoices.length > 0 && { new_choices: newChoices })
 	};
 }
 

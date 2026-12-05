@@ -1,6 +1,7 @@
 import type {
 	ApplyReviewRequest,
 	FieldStatus,
+	NewChoiceRequest,
 	NewFieldRequest,
 	ReviewResponse,
 	ReviewRowResponse
@@ -72,7 +73,8 @@ export function applyBody(
 	review: ReviewResponse,
 	ticks: Record<string, boolean>,
 	provider: string,
-	newFields: NewFieldRequest[] = []
+	newFields: NewFieldRequest[] = [],
+	newChoices: NewChoiceRequest[] = []
 ): ApplyReviewRequest {
 	const fields = review.rows
 		.filter((row) => row.target !== null && ticks[row.source_field])
@@ -87,7 +89,8 @@ export function applyBody(
 		version: review.version,
 		fields,
 		mapping,
-		...(newFields.length > 0 && { new_fields: newFields })
+		...(newFields.length > 0 && { new_fields: newFields }),
+		...(newChoices.length > 0 && { new_choices: newChoices })
 	};
 }
 
