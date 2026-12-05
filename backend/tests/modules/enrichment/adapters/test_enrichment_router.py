@@ -1079,3 +1079,71 @@ def test_an_items_suggested_matches_are_asked_for_by_post(
     assert response.status_code == 200
     assert response.json() == []
     assert (films.calls, books.calls) == (0, 0)
+
+
+def test_one_review_covers_every_source_of_the_type(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The combined screen's data, and nothing is written."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+
+    response = client.post(
+        f"/api/v1/enrichment/items/{ITEM}/comparison",
+        json={"records": {"films": "m1"}},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["version"].startswith("2026-11-30T12:00:00")
+    assert body["fields"] == {"name": "Name", "year": "Year"}
+    assert body["sources"] == [
+        {
+            "provider": "films",
+            "label": "Film database",
+            "kind": "movie",
+            "status": "read",
+            "message": None,
+            "external_id": "m1",
+            "linked": False,
+            "attribution": None,
+        }
+    ]
+    assert body["rows"] == [
+        {
+            "target": "year",
+            "current": None,
+            "outcome": "only",
+            "offers": [{"provider": "films", "source_field": "year", "value": "1999"}],
+            "proposed": "1999",
+            "chosen_from": ["films"],
+            "status": "new",
+            "ticked": True,
+        }
+    ]
+    assert body["unmapped"] == []
+
+
+def test_a_combined_review_lists_what_goes_nowhere(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A source field with no place says where it could go."""
+    nicknamed = InMemoryEnrichmentProvider(
+        films.info, {"movie": {"m1": ("The Matrix", {"nickname": "Neo"})}}
+    )
+    client = _sources_client(["films"], nicknamed, books)
+    _set_up_films(client)
+    url = f"/api/v1/enrichment/items/{ITEM}/comparison"
+
+    body = client.post(url, json={"records": {"films": "m1"}}).json()
+    unmatched = client.post(url, json={}).json()
+
+    assert body["unmapped"] == [
+        {
+            "provider": "films",
+            "source_field": "nickname",
+            "value": "Neo",
+            "options": ["name"],
+        }
+    ]
+    assert unmatched["sources"][0]["status"] == "not_matched"
