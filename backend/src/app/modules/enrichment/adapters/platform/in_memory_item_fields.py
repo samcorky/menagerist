@@ -3,6 +3,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.review import FieldInfo
 from app.shared_kernel.errors import StaleVersionError
 
 if TYPE_CHECKING:
@@ -48,8 +49,21 @@ class InMemoryItemFields:
         owner_id, item = found
         if item.version != expected_version:
             raise StaleVersionError("This item has changed since you read it.")
+        fields, own_schema = dict(item.fields), item.own_schema
+        if changes.own_schema is not None:
+            properties = dict(changes.own_schema["properties"])
+            for added in changes.new_fields:
+                properties[added.key] = {"title": added.label}
+                fields[added.key] = FieldInfo(
+                    kind=added.kind, label=added.label, own=True
+                )
+            own_schema = {**changes.own_schema, "properties": properties}
+            gone = set((item.own_schema or {}).get("properties", {})) - set(properties)
+            fields = {key: info for key, info in fields.items() if key not in gone}
         updated = replace(
             item,
+            fields=fields,
+            own_schema=own_schema,
             name=item.name if changes.name is None else changes.name,
             description=(
                 item.description if changes.description is None else changes.description

@@ -22,6 +22,7 @@ from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
+from app.shared_kernel.field_shapes import property_for
 
 if TYPE_CHECKING:
     import uuid
@@ -48,18 +49,32 @@ def _add_fields(
     schema: Mapping[str, Any] | None,
     *,
     own: bool = False,
-) -> None:
-    """Add the fields of `schema` enrichment can write, keeping any already there."""
+) -> set[str]:
+    """Add the fields of `schema` enrichment can write, keeping any already there.
+
+    Returns every key `schema` defines.
+    """
     schema = dict(schema or {})
     properties = schema.get("properties")
     if not isinstance(properties, dict):
-        return
+        return set()
     archived = archived_keys(schema)
     for key, prop in properties.items():
         kind = _KINDS.get(field_kind(prop) or "")
         if kind is not None and key not in archived and key not in fields:
             label = str(prop.get("title") or key)
             fields[key] = FieldInfo(kind=kind, label=label, own=own)
+    return set(properties)
+
+
+def _own_schema(changes: ItemChanges) -> dict[str, Any] | None:
+    """The item's own fields' definitions to write, or `None` to leave them."""
+    if changes.own_schema is None:
+        return None
+    properties = dict(changes.own_schema.get("properties") or {})
+    for added in changes.new_fields:
+        properties[added.key] = property_for(added.kind.value, added.label)
+    return {**changes.own_schema, "properties": properties}
 
 
 class GraphItemFields:
@@ -78,6 +93,7 @@ class GraphItemFields:
 
     async def _snapshot(self, node: Node, scope: ContentFilter) -> ItemSnapshot:
         fields = dict(_CORE)
+        reserved: set[str] = set()
         node_type = (
             None
             if node.type is None
@@ -85,8 +101,9 @@ class GraphItemFields:
         )
         if node_type is not None:
             typed = await with_inherited(self._repos, node_type, scope=scope)
-            _add_fields(fields, typed.effective_schema or typed.attributes_schema)
-        _add_fields(fields, node.extra_schema, own=True)
+            schema = typed.effective_schema or typed.attributes_schema
+            reserved |= _add_fields(fields, schema)
+        reserved |= _add_fields(fields, node.extra_schema, own=True)
         return ItemSnapshot(
             name=node.name,
             description=node.description,
@@ -94,6 +111,8 @@ class GraphItemFields:
             attributes=dict(node.attributes),
             version=node.updated_at,
             fields=fields,
+            reserved=frozenset(reserved - set(fields)),
+            own_schema=node.extra_schema,
         )
 
     async def write(
@@ -116,6 +135,7 @@ class GraphItemFields:
                 description=changes.description,
                 tags=changes.tags,
                 attributes=changes.attributes,
+                extra_schema=_own_schema(changes),
                 expected_version=expected_version,
                 cause=ChangeCause.ENRICHMENT,
             ),

@@ -78,6 +78,7 @@ class UnmappedField:
     source_field: str
     value: object
     options: tuple[str, ...]
+    new_kinds: tuple[TargetKind, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -253,6 +254,7 @@ def combine(
                         source_field=row.source_field,
                         value=row.value,
                         options=row.options,
+                        new_kinds=row.new_kinds,
                     )
                 )
             elif row.target not in taken:

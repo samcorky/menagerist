@@ -42,6 +42,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     SourceNotUsedError,
 )
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -143,6 +144,7 @@ class _World:
         external_id: str | None = None,
         actor: Actor = ALICE,
         mapping: dict[str, str] | None = None,
+        new_fields: list[NewField] | None = None,
     ) -> ReviewResult:
         return await self.use_case.handle(
             ReviewItemQuery(
@@ -150,6 +152,7 @@ class _World:
                 provider="films",
                 external_id=external_id,
                 mapping=mapping or {},
+                new_fields=new_fields or [],
             ),
             actor,
         )
@@ -372,3 +375,19 @@ async def test_the_matchs_own_choice_of_field_is_used() -> None:
     result = await world.review()
 
     assert _row(result.rows, "year").target == "year"
+
+
+async def test_a_proposed_field_is_reviewed_as_if_the_item_had_it() -> None:
+    """Nothing is written by looking."""
+    world = _World(_provider())
+    await world.set_up()
+    when = NewField(key="released", label="Released", kind=TargetKind.PARTIAL_DATE)
+
+    result = await world.review("m1", mapping={"year": "released"}, new_fields=[when])
+
+    assert _row(result.rows, "year").target == "released"
+    assert result.own_fields == ["released"]
+    assert "released" in result.taken_keys
+    item = await world.items.get(ITEM, scope=InMemoryAccessGuard().scope_for(ALICE))
+    assert item is not None
+    assert "released" not in item.fields

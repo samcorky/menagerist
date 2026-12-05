@@ -2674,3 +2674,12 @@ Each source had its own review, and nothing decided what happens when they diffe
 - **Typed values are never overwritten** without being picked. A value picked from a later source stays while that source still gives it.
 - **Lists merge** after the person's own entries. Each match keeps a digest of every list entry its source has given (`enrichment_links.given`), so a removed one stays removed, also after matching another record.
 - **A source that is off, unmatched or down is left out and says so.** Applying reads the sources again, writes the item once and gives one undo for the item and every match.
+
+## A source can fill fields an item alone has (2026-12-05)
+
+A value with no field to go to was lost, and fields of an item's own were invisible to enrichment.
+
+- **An item's own fields are targets** like its type's. A review can also **propose a new one**, which apply adds with its value in the same write; one undo removes both.
+- **The choice is kept on the item's match** (`enrichment_links.own_mapping`), never on the type's sources, whose other items lack the field. A field can be moved to the type later, as any field of an item's own can.
+- **Nothing is specific to a type:** the kinds offered for a new field come from the shape of the value.
+- **Field shapes** written outside the editor (imports, enrichment) come from one place (`shared_kernel/field_shapes`), pinned against the editor's by `shared/contracts/new-field-schemas.json`.

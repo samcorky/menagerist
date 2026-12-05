@@ -16,6 +16,7 @@ from app.modules.enrichment.domain.combined_review import (
     combine,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_fields import NewField
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
@@ -37,12 +38,14 @@ class ReviewAllSourcesQuery:
 
     `records` names, by provider, a record to read instead of the one the item is
     matched to. `mappings` is where the person has chosen some fields to go, by
-    provider and then by the source's field name.
+    provider and then by the source's field name. `new_fields` are reviewed as if
+    the item had them.
     """
 
     item_id: uuid.UUID
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
+    new_fields: list[NewField] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -54,6 +57,8 @@ class AllSourcesReview:
     sources: list[SourceState]
     version: datetime
     fields: dict[str, str]
+    own_fields: list[str]
+    taken_keys: list[str]
 
 
 class ReviewAllSources(
@@ -89,6 +94,7 @@ class ReviewAllSources(
         item = await self._item_fields.get(query.item_id, scope=scope)
         if item is None:
             raise ItemNotFoundError(f"Item {query.item_id} not found")
+        item = item.with_new_fields(query.new_fields)
         found = await self._reader.read(
             self._repos,
             query.item_id,
@@ -103,4 +109,6 @@ class ReviewAllSources(
             sources=found.states,
             version=item.version,
             fields={key: info.label for key, info in item.fields.items()},
+            own_fields=[key for key, info in item.fields.items() if info.own],
+            taken_keys=item.taken_keys,
         )
