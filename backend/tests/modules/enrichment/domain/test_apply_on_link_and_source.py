@@ -54,6 +54,26 @@ def test_applying_notes_when_it_was_fetched() -> None:
     assert link.fetched_at >= before
 
 
+def test_a_link_remembers_the_list_entries_its_source_gave() -> None:
+    """Each once, joined to those given before, so a removed one stays removed."""
+    link = _link()
+
+    link.remember({"aka": ["b", "a"]})
+    link.remember({"aka": ["a", "c"], "tags": []})
+
+    assert link.given == {"aka": ["a", "b", "c"]}
+
+
+def test_matching_another_record_keeps_what_was_given() -> None:
+    """What the person removed from the item stays removed."""
+    link = _link()
+    link.remember({"aka": ["a"]})
+
+    link.record_apply("movie", "m2", {})
+
+    assert link.given == {"aka": ["a"]}
+
+
 def _source(mapping: dict[str, str] | None = None) -> TypeSource:
     return TypeSource.create(OWNER, TYPE, "films", "movie", mapping or {})
 

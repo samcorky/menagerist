@@ -1,7 +1,7 @@
 """What puts an item back after an apply: the values it had, and its link as it was."""
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -33,6 +33,50 @@ class LinkState:
     fields: dict[str, str]
     fetched_at: datetime
     identifiers: tuple[str, ...] = ()
+    given: dict[str, list[str]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class LinkUndo:
+    """One source's link before an apply; `before` is `None` if the apply made it."""
+
+    provider: str
+    before: LinkState | None
+
+    def to_json(self) -> dict[str, JsonValue]:
+        """Return the link as plain JSON."""
+        state = self.before
+        return {
+            "provider": self.provider,
+            "before": None
+            if state is None
+            else {
+                "kind": state.kind,
+                "external_id": state.external_id,
+                "fields": dict(state.fields),
+                "fetched_at": state.fetched_at.isoformat(),
+                "identifiers": list(state.identifiers),
+                "given": {k: list[JsonValue](v) for k, v in state.given.items()},
+            },
+        }
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any]) -> LinkUndo:
+        """Read a link back from what `to_json` wrote."""
+        state = data["before"]
+        return cls(
+            provider=data["provider"],
+            before=None
+            if state is None
+            else LinkState(
+                kind=state["kind"],
+                external_id=state["external_id"],
+                fields=dict(state["fields"]),
+                fetched_at=datetime.fromisoformat(state["fetched_at"]),
+                identifiers=tuple(state["identifiers"]),
+                given={k: list(v) for k, v in state["given"].items()},
+            ),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,27 +84,23 @@ class UndoRecord:
     """Everything needed to undo one apply, kept for a short while.
 
     `version` is the item's version the apply produced: the undo is only allowed
-    while the item is still at it. `link` is the link as it was, or `None` when the
-    apply created it, so undoing removes it.
+    while the item is still at it. `links` is each link the apply touched.
     """
 
     owner_id: uuid.UUID
     item_id: uuid.UUID
-    provider: str
     version: datetime
     changes: ItemChanges
-    link: LinkState | None
+    links: tuple[LinkUndo, ...]
 
     def to_json(self) -> dict[str, JsonValue]:
         """Return the record as plain JSON, for the short-lived store."""
-        link = self.link
         tags: list[JsonValue] | None = (
             None if self.changes.tags is None else list[JsonValue](self.changes.tags)
         )
         return {
             "owner_id": str(self.owner_id),
             "item_id": str(self.item_id),
-            "provider": self.provider,
             "version": self.version.isoformat(),
             "changes": {
                 "name": self.changes.name,
@@ -68,26 +108,16 @@ class UndoRecord:
                 "tags": tags,
                 "attributes": self.changes.attributes,
             },
-            "link": None
-            if link is None
-            else {
-                "kind": link.kind,
-                "external_id": link.external_id,
-                "fields": dict(link.fields),
-                "fetched_at": link.fetched_at.isoformat(),
-                "identifiers": list(link.identifiers),
-            },
+            "links": [link.to_json() for link in self.links],
         }
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> UndoRecord:
         """Read a record back from what `to_json` wrote."""
         changes = data["changes"]
-        link = data["link"]
         return cls(
             owner_id=uuid.UUID(data["owner_id"]),
             item_id=uuid.UUID(data["item_id"]),
-            provider=data["provider"],
             version=datetime.fromisoformat(data["version"]),
             changes=ItemChanges(
                 name=changes["name"],
@@ -95,14 +125,5 @@ class UndoRecord:
                 tags=changes["tags"],
                 attributes=changes["attributes"],
             ),
-            link=None
-            if link is None
-            else LinkState(
-                kind=link["kind"],
-                external_id=link["external_id"],
-                fields=dict(link["fields"]),
-                fetched_at=datetime.fromisoformat(link["fetched_at"]),
-                # A record stored before identifiers were kept has none.
-                identifiers=tuple(link.get("identifiers", ())),
-            ),
+            links=tuple(LinkUndo.from_json(link) for link in data["links"]),
         )

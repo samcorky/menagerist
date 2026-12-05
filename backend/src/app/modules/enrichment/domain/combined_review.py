@@ -60,6 +60,7 @@ class CombinedRow:
     """
 
     target: str
+    target_kind: TargetKind
     current: object | None
     outcome: Outcome
     offers: tuple[Offer, ...]
@@ -102,7 +103,8 @@ def _completes(fuller: object, other: object) -> bool:
     return str(fuller).startswith(f"{other}-")
 
 
-def _same(kind: TargetKind, one: object, other: object) -> bool:
+def same_value(kind: TargetKind, one: object, other: object) -> bool:
+    """Whether two values for a field of `kind` mean the same."""
     if kind in _WORDS:
         return value_hash(_plain(one)) == value_hash(_plain(other))
     return value_hash(one) == value_hash(other)
@@ -143,6 +145,7 @@ def _merged(
     status = FieldStatus.NEW if gained else FieldStatus.SAME
     return CombinedRow(
         target=target,
+        target_kind=kind,
         current=current,
         outcome=Outcome.MERGED if len(bound) > 1 else Outcome.ONLY,
         offers=tuple(item.offer for item in bound),
@@ -162,7 +165,7 @@ def _choose(kind: TargetKind, offers: Sequence[Offer]) -> tuple[object, bool]:
     proposed = offers[0].value
     differs = False
     for offer in offers[1:]:
-        if _same(kind, proposed, offer.value):
+        if same_value(kind, proposed, offer.value):
             continue
         if kind is TargetKind.PARTIAL_DATE and _completes(offer.value, proposed):
             proposed = offer.value
@@ -181,12 +184,12 @@ def _status(
     A value a source gave is that source's to change: while the source still gives it,
     the person's choice of it stands, whichever source is preferred.
     """
-    supplier = next(b for b in bound if _same(kind, b.offer.value, proposed))
+    supplier = next(b for b in bound if same_value(kind, b.offer.value, proposed))
     base = compare(current, supplier.applied, proposed)
     if base is FieldStatus.NEW:
         return base
     dates = kind is TargetKind.PARTIAL_DATE
-    if _same(kind, current, proposed) or (dates and _completes(current, proposed)):
+    if same_value(kind, current, proposed) or (dates and _completes(current, proposed)):
         return FieldStatus.SAME
     held = value_hash(current)
     gave = [b for b in bound if b.applied == held]
@@ -194,7 +197,7 @@ def _status(
         return base
     if dates and _completes(proposed, current):
         return FieldStatus.SOURCE_CHANGED
-    if all(_same(kind, b.offer.value, current) for b in gave):
+    if all(same_value(kind, b.offer.value, current) for b in gave):
         return FieldStatus.ITEM_EDITED
     return FieldStatus.SOURCE_CHANGED
 
@@ -212,11 +215,14 @@ def _chosen(
     status = _status(kind, current, proposed, bound)
     return CombinedRow(
         target=target,
+        target_kind=kind,
         current=current,
         outcome=outcome,
         offers=offers,
         proposed=proposed,
-        chosen_from=tuple(o.provider for o in offers if _same(kind, o.value, proposed)),
+        chosen_from=tuple(
+            o.provider for o in offers if same_value(kind, o.value, proposed)
+        ),
         status=status,
         ticked=status in _TICKED,
     )

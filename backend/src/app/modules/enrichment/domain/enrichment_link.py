@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Iterable, Mapping  # noqa: TC003
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -31,6 +31,8 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     fields: dict[str, str]
     fetched_at: datetime
     identifiers: tuple[str, ...] = ()
+    # By list field, the digest of every entry this source has given the item.
+    given: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def create(
@@ -106,6 +108,18 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         with self.changing():
             self.identifiers = tuple(sorted(set(identifiers)))
 
+    def remember(self, given: Mapping[str, Iterable[str]]) -> None:
+        """Keep the digests of the list entries the source has given, each once.
+
+        They outlast a change of record: an entry the person removed stays removed.
+        """
+        with self.changing():
+            merged = dict(self.given)
+            for target, keys in given.items():
+                if found := {*merged.get(target, ()), *keys}:
+                    merged[target] = sorted(found)
+            self.given = merged
+
     def restore(self, state: LinkState) -> None:
         """Put the link back as it stood before an apply."""
         self.kind = state.kind
@@ -113,4 +127,5 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         self.fields = dict(state.fields)
         self.fetched_at = state.fetched_at
         self.identifiers = state.identifiers
+        self.given = dict(state.given)
         self.touch()
