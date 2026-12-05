@@ -1,0 +1,153 @@
+import { expect, test, type Page } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/**
+ * The review of all of an item's sources side by side (#965). The server is answered by the
+ * page, so no source is needed.
+ */
+const { makeItemType, makeItem, cleanUp } = ownedData();
+test.afterEach(({ request }) => cleanUp(request));
+
+const source = (provider: string, label: string) => ({
+	provider,
+	provider_label: label,
+	kind: 'movie',
+	kind_label: 'Films',
+	link: {
+		external_id: `${provider}-1`,
+		kind: 'movie',
+		fetched_at: '2026-12-05T12:00:00Z',
+		applied_at: null
+	},
+	attribution: null,
+	website: null,
+	search_hint: null
+});
+
+const state = (provider: string, label: string, over = {}) => ({
+	provider,
+	label,
+	kind: 'movie',
+	status: 'read',
+	message: null,
+	external_id: `${provider}-1`,
+	linked: true,
+	attribution: `Data from ${label}`,
+	...over
+});
+
+const offers = (field: string, wiki: unknown, films: unknown) => [
+	{ provider: 'wikidata', source_field: field, value: wiki },
+	{ provider: 'tmdb', source_field: field, value: films }
+];
+
+const REVIEW = {
+	version: '2026-12-05T12:00:00Z',
+	fields: { length: 'Length', year: 'Year', name: 'Name' },
+	sources: [
+		state('wikidata', 'Wikidata'),
+		state('tmdb', 'TMDB'),
+		state('open_library', 'Open Library', { status: 'not_matched', external_id: null })
+	],
+	rows: [
+		{
+			target: 'length',
+			current: null,
+			outcome: 'differ',
+			offers: offers('length', 136, 150),
+			proposed: 136,
+			chosen_from: ['wikidata'],
+			status: 'new',
+			ticked: true
+		},
+		{
+			target: 'year',
+			current: null,
+			outcome: 'agree',
+			offers: offers('year', '1999', '1999-03-31'),
+			proposed: '1999-03-31',
+			chosen_from: ['tmdb'],
+			status: 'new',
+			ticked: true
+		},
+		{
+			target: 'name',
+			current: 'The Matrix',
+			outcome: 'agree',
+			offers: offers('title', 'The Matrix', 'The Matrix'),
+			proposed: 'The Matrix',
+			chosen_from: ['wikidata', 'tmdb'],
+			status: 'same',
+			ticked: false
+		}
+	],
+	unmapped: [{ provider: 'tmdb', source_field: 'tagline', value: 'Free your mind', options: [] }]
+};
+
+async function openReview(page: Page, itemId: string, applied: unknown[]) {
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [source('wikidata', 'Wikidata'), source('tmdb', 'TMDB')]
+		})
+	);
+	await page.route('**/enrichment/items/*/comparison', (route) => route.fulfill({ json: REVIEW }));
+	await page.route('**/enrichment/items/*/comparison/apply', (route) => {
+		applied.push(route.request().postDataJSON());
+		return route.fulfill({
+			json: { version: '2026-12-05T12:00:05Z', applied: ['length', 'year'], undo_id: 'u1' }
+		});
+	});
+	await page.goto(`/items/${itemId}`);
+	await page.getByRole('button', { name: 'Fill in from all sources' }).click();
+	return page.getByRole('dialog', { name: 'Fill in from your sources' });
+}
+
+test('the sources are compared and the picked values applied', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const applied: unknown[] = [];
+	const dialog = await openReview(page, item.id, applied);
+
+	await expect(dialog).toContainText('Sources differ');
+	await expect(dialog).toContainText('Open Library: not linked to a record');
+	await expect(dialog.getByRole('button', { name: 'Apply (2)' })).toBeEnabled();
+	// What the item already has is out of the way until asked for.
+	await expect(dialog.getByTestId('combined-row')).toHaveCount(2);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/combined-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.screenshot({ path: `${shots}/combined-phone.png` });
+	}
+	await dialog.getByRole('button', { name: '1 already the same' }).click();
+	await expect(dialog.getByTestId('combined-row')).toHaveCount(3);
+
+	await dialog.getByLabel('Whose Length').selectOption('tmdb');
+	await dialog.getByRole('button', { name: 'Apply (2)' }).click();
+
+	await expect(page.getByText('Filled in 2 fields')).toBeVisible();
+	expect(applied).toEqual([
+		{
+			version: REVIEW.version,
+			fields: [
+				{ target: 'length', provider: 'tmdb' },
+				{ target: 'year', provider: 'tmdb' }
+			],
+			records: {},
+			mappings: {}
+		}
+	]);
+});
+
+test('one source alone offers no combined review', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({ json: [source('wikidata', 'Wikidata')] })
+	);
+
+	await page.goto(`/items/${item.id}`);
+
+	await expect(page.getByTestId('item-sources')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Fill in from all sources' })).toHaveCount(0);
+});

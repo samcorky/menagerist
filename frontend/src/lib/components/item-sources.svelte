@@ -12,6 +12,7 @@
 		type LookupGroupResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
+	import CombinedReviewDialog from '$lib/components/combined-review-dialog.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
@@ -19,6 +20,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		actionsFor,
+		canCombine,
 		canSuggest,
 		enrichLabel,
 		linkedTo,
@@ -62,6 +64,7 @@
 	let reviewSource = $state<ItemSourceResponse | null>(null);
 	let reviewRecord = $state<string | null>(null);
 	let reviewOpen = $state(false);
+	let combinedOpen = $state(false);
 	let unlinking = $state<string | null>(null);
 	// What the sources without a link answered, once asked; asking sends them a request each, so
 	// it happens only after the person links one, or on the button.
@@ -261,6 +264,16 @@
 					</li>
 				{/each}
 			</ul>
+			{#if canCombine(sources)}
+				<Button
+					size="sm"
+					class="mt-3 pointer-coarse:min-h-11"
+					onclick={() => (combinedOpen = true)}
+				>
+					<WandSparkles class="size-4" aria-hidden="true" />
+					Fill in from all sources
+				</Button>
+			{/if}
 			{#if canSuggest(sources)}
 				<div class="mt-3 flex flex-wrap items-center gap-2">
 					{#if suggestions === null || offered.some((group) => group.failure)}
@@ -308,6 +321,15 @@
 		onOpenChange={(open) => (dialogOpen = open)}
 		onLinked={handleLinked}
 		onChosen={(candidate) => dialogSource && openReview(dialogSource, candidate.external_id)}
+	/>
+{/if}
+
+{#if canCombine(sources)}
+	<CombinedReviewDialog
+		open={combinedOpen}
+		itemId={nodeId}
+		onOpenChange={(open) => (combinedOpen = open)}
+		onChanged={handleChanged}
 	/>
 {/if}
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemSourceResponse } from '$lib/api/client';
 import {
 	actionsFor,
+	canCombine,
 	enrichLabel,
 	linkedTo,
 	canSuggest,
@@ -51,6 +52,16 @@ describe('wordsFor', () => {
 		expect(wordsFor(source({ link: applied })).status).toBe(
 			`Applied from Film database on ${formatDay(applied.applied_at)}`
 		);
+	});
+});
+
+describe('canCombine', () => {
+	it('needs matches at two sources', () => {
+		const books = source({ provider: 'books', link });
+
+		expect(canCombine([source({ link }), books])).toBe(true);
+		expect(canCombine([source({ link }), source({ provider: 'books' })])).toBe(false);
+		expect(canCombine([])).toBe(false);
 	});
 });
 
