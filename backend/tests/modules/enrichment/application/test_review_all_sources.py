@@ -27,13 +27,15 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.read_all_sources import (
+    SourceState,
+    SourceStatus,
+)
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_all_sources import (
     AllSourcesReview,
     ReviewAllSources,
     ReviewAllSourcesQuery,
-    SourceState,
-    SourceStatus,
 )
 from app.modules.enrichment.domain.combined_review import Outcome
 from app.modules.enrichment.domain.conversion import TargetKind

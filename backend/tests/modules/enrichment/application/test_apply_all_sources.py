@@ -1,0 +1,357 @@
+"""Writing the choices made in one review of all of an item's sources."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+import pytest
+
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedValue,
+    ApplyAllSources,
+    ApplyAllSourcesCommand,
+    ApplyAllSourcesResult,
+)
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.review_all_sources import (
+    ReviewAllSources,
+    ReviewAllSourcesQuery,
+)
+from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
+from app.modules.enrichment.domain.combined_review import entry_key
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemChanges, ItemSnapshot
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access import Content
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import Actor
+from app.shared_kernel.errors import StaleVersionError, ValidationError
+from app.shared_kernel.field_hash import value_hash
+from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+FILM = TypeRef(id=uuid.uuid4(), slug="film", parent_id=None, field_keys=frozenset())
+ITEM = uuid.uuid4()
+VERSION = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
+FIELDS = {
+    "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+    "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
+    "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
+    "length": FieldInfo(kind=TargetKind.NUMBER, label="Length"),
+    "aka": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Also known as"),
+}
+WIKI = {"year": 1999, "length": 136, "aka": ["Matrix", "The One"]}
+FILMS = {"year": "1999-03-31", "length": 150, "aka": ["matrix", "MTRX"]}
+
+
+def _provider(key: str, record: dict[str, object]) -> InMemoryEnrichmentProvider:
+    info = ProviderInfo(
+        key=key, label=key.title(), kinds=(RecordKind(key="movie", label="Movies"),)
+    )
+    return InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
+
+
+class _World:
+    """Alice's film item, whose type uses `wiki` and then `films`."""
+
+    def __init__(self) -> None:
+        self.uow = create_in_memory_enrichment_uow(
+            EnrichmentRepos(
+                links=InMemoryEnrichmentLinkRepository(),
+                type_sources=InMemoryTypeSourceRepository(),
+                runs=InMemoryEnrichmentRunRepository(),
+            )
+        )
+        self.item_types = InMemoryItemTypes()
+        self.item_types.add_type(ALICE.id, FILM)
+        self.item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+        self.items = InMemoryItemFields()
+        self.items.add(
+            ALICE.id,
+            ITEM,
+            ItemSnapshot(
+                name="The Matrix",
+                description=None,
+                tags=[],
+                attributes={},
+                version=VERSION,
+                fields=FIELDS,
+            ),
+        )
+        self.registry = ProviderRegistry(
+            [_provider("wiki", WIKI), _provider("films", FILMS)]
+        )
+        self.settings = InMemoryProviderSettings(["wiki", "films"])
+        self.store = InMemoryShortLivedStore()
+
+    async def set_up(self) -> None:
+        async with self.uow as repos:
+            await repos.type_sources.replace_for_type(
+                FILM.id,
+                [
+                    TypeSource.create(ALICE.id, FILM.id, key, "movie", {}, position)
+                    for position, key in enumerate(("wiki", "films"))
+                ],
+                owner_id=ALICE.id,
+            )
+            await self.uow.commit()
+
+    async def apply(
+        self,
+        *fields: tuple[str, str | None],
+        actor: Actor = ALICE,
+        version: datetime | None = None,
+        records: dict[str, str] | None = None,
+        mappings: dict[str, dict[str, str]] | None = None,
+    ) -> ApplyAllSourcesResult:
+        return await ApplyAllSources(
+            self.uow,
+            InMemoryAccessGuard(),
+            self.registry,
+            self.settings,
+            self.item_types,
+            self.items,
+            self.store,
+        ).handle(
+            ApplyAllSourcesCommand(
+                item_id=ITEM,
+                version=version or (await self.item()).version,
+                records={"wiki": "wiki-1", "films": "films-1"}
+                if records is None
+                else records,
+                mappings=mappings or {},
+                fields=[AcceptedValue(target=t, provider=p) for t, p in fields],
+            ),
+            actor,
+        )
+
+    async def item(self) -> ItemSnapshot:
+        found = await self.items.get(ITEM, scope=InMemoryAccessGuard().scope_for(ALICE))
+        assert found is not None
+        return found
+
+    async def link(self, provider: str) -> EnrichmentLink | None:
+        async with self.uow as repos:
+            return await repos.links.get_for_item(
+                ITEM, provider, scope=InMemoryAccessGuard().scope_for(ALICE)
+            )
+
+
+def test_applying_from_every_source_writes_content() -> None:
+    """It changes the item."""
+    assert ApplyAllSources.access == Content(EnrichmentPermission.SOURCE_WRITE)
+
+
+async def test_each_field_takes_the_value_of_the_source_picked() -> None:
+    """One write, whichever sources the values came from."""
+    world = _World()
+    await world.set_up()
+
+    result = await world.apply(("year", "films"), ("length", "films"), ("aka", None))
+
+    item = await world.item()
+    assert item.attributes == {
+        "year": "1999-03-31",
+        "length": 150,
+        "aka": ["Matrix", "The One", "MTRX"],
+    }
+    assert result.applied == ["year", "length", "aka"]
+    assert result.version == item.version
+
+
+async def test_each_source_is_matched_and_keeps_what_it_gave() -> None:
+    """Digests for the values taken from it, and every list entry it gave."""
+    world = _World()
+    await world.set_up()
+
+    await world.apply(("year", "films"), ("length", "wiki"), ("aka", None))
+
+    wiki, films = await world.link("wiki"), await world.link("films")
+    assert wiki is not None
+    assert films is not None
+    assert wiki.fields == {
+        "length": value_hash(136),
+        "aka": value_hash(["Matrix", "The One"]),
+    }
+    assert films.fields == {
+        "year": value_hash("1999-03-31"),
+        "aka": value_hash(["matrix", "MTRX"]),
+    }
+    assert wiki.given == {"aka": sorted([entry_key("matrix"), entry_key("the one")])}
+    assert films.given == {"aka": sorted([entry_key("matrix"), entry_key("mtrx")])}
+
+
+async def test_a_value_two_sources_agree_on_is_remembered_for_both() -> None:
+    """Both gave it, so either changing it later is noticed."""
+    world = _World()
+    await world.set_up()
+    world.registry = ProviderRegistry(
+        [_provider("wiki", {"length": 136}), _provider("films", {"length": 136.0})]
+    )
+
+    await world.apply(("length", "wiki"))
+
+    wiki, films = await world.link("wiki"), await world.link("films")
+    assert wiki is not None
+    assert films is not None
+    assert wiki.fields == films.fields == {"length": value_hash(136)}
+
+
+async def test_an_entry_removed_after_it_was_given_is_not_proposed_again() -> None:
+    """The match remembers it."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("aka", None))
+    item = await world.item()
+    await world.items.write(
+        ITEM,
+        ItemChanges(
+            name=None, description=None, tags=None, attributes={"aka": ["Matrix"]}
+        ),
+        expected_version=item.version,
+        actor=ALICE,
+    )
+
+    async with world.uow as repos:
+        review = await ReviewAllSources(
+            repos,
+            InMemoryAccessGuard(),
+            world.registry,
+            world.settings,
+            world.item_types,
+            world.items,
+        ).handle(ReviewAllSourcesQuery(item_id=ITEM), ALICE)
+
+    row = next(r for r in review.rows if r.target == "aka")
+    assert row.proposed == ["Matrix"]
+
+
+async def test_a_record_chosen_is_matched_even_if_nothing_is_taken_from_it() -> None:
+    """Picking it said it is this item."""
+    world = _World()
+    await world.set_up()
+
+    await world.apply(("length", "wiki"))
+
+    films = await world.link("films")
+    assert films is not None
+    assert (films.external_id, films.fields) == ("films-1", {})
+
+
+async def test_a_match_that_gives_nothing_this_time_is_left_as_it_was() -> None:
+    """Only the sources taken from are written to."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("year", "films"))
+    before = await world.link("films")
+    assert before is not None
+
+    await world.apply(("length", "wiki"), records={})
+
+    after = await world.link("films")
+    assert after is not None
+    assert (after.fetched_at, after.fields) == (before.fetched_at, before.fields)
+
+
+async def test_where_the_fields_went_is_remembered_for_the_type() -> None:
+    """The next item of the type needs no choosing."""
+    world = _World()
+    await world.set_up()
+
+    await world.apply(("length", "wiki"), mappings={"films": {"aka": "tags"}})
+
+    async with world.uow as repos:
+        wiki, films = await repos.type_sources.list_for_type(
+            FILM.id, scope=InMemoryAccessGuard().scope_for(ALICE)
+        )
+    assert wiki.mapping == {"length": "length"}
+    assert films.mapping == {"aka": "tags"}
+
+
+async def test_one_undo_puts_the_item_and_every_match_back() -> None:
+    """The matches the apply made are removed."""
+    world = _World()
+    await world.set_up()
+    result = await world.apply(("year", "films"), ("aka", None))
+    assert result.undo_id is not None
+
+    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
+        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
+    )
+
+    assert (await world.item()).attributes == {}
+    assert await world.link("wiki") is None
+    assert await world.link("films") is None
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ((), "at least one"),
+        ((("year", "wiki"), ("year", "films")), "once"),
+        ((("name", "wiki"),), "no source offers"),
+        ((("year", "gone"),), "does not offer"),
+        ((("year", None),), "does not offer"),
+    ],
+)
+async def test_a_choice_that_cannot_be_honoured_is_refused(
+    fields: tuple[tuple[str, str | None], ...], message: str
+) -> None:
+    """Nothing is written."""
+    world = _World()
+    await world.set_up()
+
+    with pytest.raises(ValidationError, match=message):
+        await world.apply(*fields)
+    assert (await world.item()).attributes == {}
+
+
+async def test_an_item_changed_since_the_review_is_left_alone() -> None:
+    """The review is shown again instead."""
+    world = _World()
+    await world.set_up()
+
+    with pytest.raises(StaleVersionError):
+        await world.apply(("year", "wiki"), version=datetime(2026, 1, 1, tzinfo=UTC))
+
+
+async def test_another_persons_item_is_not_found() -> None:
+    """Someone else's item reveals nothing."""
+    world = _World()
+    await world.set_up()
+
+    with pytest.raises(ItemNotFoundError):
+        await world.apply(("year", "wiki"), actor=BOB, version=VERSION)

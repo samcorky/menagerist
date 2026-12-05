@@ -1147,3 +1147,28 @@ def test_a_combined_review_lists_what_goes_nowhere(
         }
     ]
     assert unmatched["sources"][0]["status"] == "not_matched"
+
+
+def test_the_choices_from_a_combined_review_are_applied(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The picked value is written and can be undone."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    choice = {"records": {"films": "m1"}}
+    review = client.post(f"{base}/comparison", json=choice).json()
+
+    applied = client.post(
+        f"{base}/comparison/apply",
+        json={
+            **choice,
+            "version": review["version"],
+            "fields": [{"target": "year", "provider": "films"}],
+        },
+    )
+    undone = client.post(f"{base}/undo", json={"undo_id": applied.json()["undo_id"]})
+
+    assert applied.status_code == 200
+    assert applied.json()["applied"] == ["year"]
+    assert undone.status_code == 200

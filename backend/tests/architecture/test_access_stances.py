@@ -182,6 +182,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.GetEdge",
         "graph.GetItemPath",
         "enrichment.ApplyReview",
+        "enrichment.ApplyAllSources",
         "enrichment.GetTypeSources",
         "enrichment.LinkItem",
         "enrichment.ListItemSources",

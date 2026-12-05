@@ -4,6 +4,10 @@ from typing import TYPE_CHECKING, Any, Final
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedValue,
+    ApplyAllSourcesCommand,
+)
 from app.modules.enrichment.application.apply_review import (
     AcceptedField,
     ApplyReviewCommand,
@@ -19,10 +23,8 @@ from app.modules.enrichment.application.look_up_records import (
     KindToAsk,
     LookUpRecordsQuery,
 )
-from app.modules.enrichment.application.review_all_sources import (
-    ReviewAllSourcesQuery,
-    SourceStatus,
-)
+from app.modules.enrichment.application.read_all_sources import SourceStatus
+from app.modules.enrichment.application.review_all_sources import ReviewAllSourcesQuery
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
@@ -36,6 +38,9 @@ from app.shared_kernel.paging import Cursor, decode_cursor
 from app.shared_kernel.three_way import FieldStatus
 
 if TYPE_CHECKING:
+    from app.modules.enrichment.application.apply_all_sources import (
+        ApplyAllSourcesResult,
+    )
     from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
     from app.modules.enrichment.application.look_up_records import (
@@ -45,10 +50,8 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.look_up_source_record import (
         SourceRecordView,
     )
-    from app.modules.enrichment.application.review_all_sources import (
-        AllSourcesReview,
-        SourceState,
-    )
+    from app.modules.enrichment.application.read_all_sources import SourceState
+    from app.modules.enrichment.application.review_all_sources import AllSourcesReview
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
@@ -888,6 +891,95 @@ class CombinedReviewResponse(BaseModel):
             sources=[SourceStateResponse.from_domain(s) for s in review.sources],
             version=review.version,
             fields=review.fields,
+        )
+
+
+ACCEPTED_VALUE_EXAMPLE: dict[str, Any] = {"target": "born", "provider": "tmdb"}
+
+
+class AcceptedValueRequest(RequestModel):
+    """An item field the person ticked in a combined review."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [ACCEPTED_VALUE_EXAMPLE]}
+    )
+
+    target: str = Field(description="The key of the item field to fill.")
+    provider: str | None = Field(
+        default=None,
+        description="The source whose value to take. Left out for a list, which "
+        + "takes the merged entries of every source.",
+    )
+
+
+class ApplyComparisonRequest(RequestModel):
+    """The choices made in a review of all of an item's sources."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "version": "2026-12-05T12:00:00Z",
+                    "fields": [ACCEPTED_VALUE_EXAMPLE],
+                }
+            ]
+        },
+    )
+
+    version: datetime = Field(description="The item's version from the review.")
+    fields: list[AcceptedValueRequest] = Field(
+        description="The fields ticked.", max_length=100
+    )
+    records: dict[str, str] = Field(
+        default_factory=dict,
+        description="The records chosen, as the review was asked for.",
+        max_length=20,
+    )
+    mappings: dict[str, dict[str, str]] = Field(
+        default_factory=dict,
+        description="The field targets chosen, as the review was asked for.",
+        max_length=20,
+    )
+
+    def to_command(self, item_id: uuid.UUID) -> ApplyAllSourcesCommand:
+        """Convert to the application command."""
+        return ApplyAllSourcesCommand(
+            item_id=item_id,
+            version=self.version,
+            fields=[
+                AcceptedValue(target=f.target, provider=f.provider) for f in self.fields
+            ],
+            records=self.records,
+            mappings=self.mappings,
+        )
+
+
+APPLY_COMPARISON_EXAMPLE: dict[str, Any] = {
+    "version": "2026-12-05T12:00:05Z",
+    "applied": ["born"],
+    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+}
+
+
+class ApplyComparisonResponse(BaseModel):
+    """What applying a combined review wrote."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [APPLY_COMPARISON_EXAMPLE]}
+    )
+
+    version: datetime = Field(description="The item's new version.")
+    applied: list[str] = Field(description="The keys of the item fields written.")
+    undo_id: str | None = Field(
+        description="A token to undo this with, or null if it cannot be undone."
+    )
+
+    @classmethod
+    def from_domain(cls, result: ApplyAllSourcesResult) -> ApplyComparisonResponse:
+        """Build from a result."""
+        return cls(
+            version=result.version, applied=result.applied, undo_id=result.undo_id
         )
 
 

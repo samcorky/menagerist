@@ -593,6 +593,13 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     },
     "ReviewRequest": lambda s: {"json": {"provider": "films", "external_id": "m1"}},
     "CombinedReviewRequest": lambda s: {"json": {"records": {"films": "m1"}}},
+    "ApplyComparisonRequest": lambda s: {
+        "json": {
+            "version": s.item_version,
+            "records": {"films": "m1"},
+            "fields": [{"target": "name", "provider": "films"}],
+        }
+    },
     "NodeSearchRequest": lambda s: {
         "json": {
             "query": {
@@ -785,6 +792,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("POST", "/api/v1/enrichment/items/{node_id}/review"),
             ("POST", "/api/v1/enrichment/items/{node_id}/apply"),
             ("POST", "/api/v1/enrichment/items/{node_id}/comparison"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/comparison/apply"),
         )
     },
 }
