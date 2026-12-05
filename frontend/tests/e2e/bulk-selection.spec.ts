@@ -31,8 +31,10 @@ async function makeItems(request: APIRequestContext, prefix: string, count: numb
 }
 
 async function openItems(page: Page, prefix: string) {
-	await page.goto('/items');
-	await page.getByPlaceholder('Search your items…').fill(prefix);
+	// Opened already searched: typing into the plain list leaves it up until the answer arrives,
+	// and "Select all" would then pick up other items too.
+	await page.goto(`/items?q=${prefix}`);
+	await expect(page.getByPlaceholder('Search your items…')).toHaveValue(prefix);
 	await expect(page.getByRole('link', { name: new RegExp(`${prefix} 1`) })).toBeVisible();
 }
 
