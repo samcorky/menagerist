@@ -65,6 +65,20 @@ async def test_a_link_is_read_back_for_its_item_and_provider(
     assert found.fetched_at == link.fetched_at
 
 
+async def test_the_list_entries_a_source_gave_are_kept(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """They are read back, and saving replaces them."""
+    link = _link()
+    await repository.add(link)
+    link.remember({"aka": ["a", "b"]})
+    await repository.save(link)
+
+    (found,) = await repository.list_for_item(ITEM, scope=ContentFilter.of(ME))
+
+    assert found.given == {"aka": ["a", "b"]}
+
+
 async def test_an_item_has_one_link_per_provider(
     repository: EnrichmentLinkRepository,
 ) -> None:

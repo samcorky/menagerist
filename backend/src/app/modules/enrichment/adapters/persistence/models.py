@@ -45,6 +45,9 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
     identifiers: Mapped[list[str]] = mapped_column(
         ARRAY(String), default=list, server_default="{}"
     )
+    given: Mapped[dict[str, list[str]]] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
 
 
 class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):

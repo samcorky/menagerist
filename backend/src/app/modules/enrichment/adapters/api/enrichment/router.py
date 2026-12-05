@@ -12,6 +12,7 @@ from app.entrypoints.api.shared.http.rate_limit import (
 )
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.enrichment.adapters.api.dependencies import (
+    get_apply_all_sources_use_case,
     get_apply_review_use_case,
     get_find_elsewhere_use_case,
     get_get_candidate_image_use_case,
@@ -31,6 +32,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_unlink_item_use_case,
 )
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
+    APPLY_COMPARISON_EXAMPLE,
     APPLY_EXAMPLE,
     CANDIDATE_EXAMPLE,
     COMBINED_REVIEW_EXAMPLE,
@@ -41,6 +43,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     REVIEW_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
     UNDO_EXAMPLE,
+    ApplyComparisonRequest,
+    ApplyComparisonResponse,
     ApplyReviewRequest,
     ApplyReviewResponse,
     CandidateResponse,
@@ -64,6 +68,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     UndoReviewResponse,
     link_response,
 )
+from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.find_elsewhere import (
     FindElsewhere,
@@ -626,6 +631,41 @@ async def compare_item_sources(
     """
     review = await use_case.handle(payload.to_query(node_id), actor)
     return CombinedReviewResponse.from_domain(review)
+
+
+@router.post(
+    "/items/{node_id}/comparison/apply",
+    response_model=ApplyComparisonResponse,
+    operation_id="apply_item_comparison",
+    responses={
+        200: {"content": {"application/json": {"example": APPLY_COMPARISON_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item's type has no sources to enrich from.",
+        ),
+        **error_response(
+            StaleVersionError, detail="This item has changed since you read it."
+        ),
+    },
+)
+async def apply_item_comparison(
+    node_id: NodeId,
+    payload: ApplyComparisonRequest,
+    use_case: Annotated[ApplyAllSources, Depends(get_apply_all_sources_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ApplyComparisonResponse:
+    """Write the values picked in a review of all of the item's sources.
+
+    The sources are read again, and the item is written once, checked against the
+    version from the review: if it has changed since, nothing is written and the
+    answer is 409. Each source matched keeps what it gave, and the whole apply can be
+    undone with the token returned.
+    """
+    result = await use_case.handle(payload.to_command(node_id), actor)
+    return ApplyComparisonResponse.from_domain(result)
 
 
 @router.post(

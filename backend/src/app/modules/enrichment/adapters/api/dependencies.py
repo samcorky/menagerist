@@ -31,6 +31,7 @@ from app.modules.enrichment.adapters.providers.open_library_provider import (
 )
 from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
 from app.modules.enrichment.adapters.providers.wikidata_provider import WikidataProvider
+from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.find_elsewhere import FindElsewhere
 from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
@@ -264,6 +265,20 @@ def get_review_all_sources_use_case(
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
 ) -> ReviewAllSources:
     return ReviewAllSources(repos, guard, registry, settings, item_types, item_fields)
+
+
+def get_apply_all_sources_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+    store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+) -> ApplyAllSources:
+    return ApplyAllSources(
+        uow, guard, registry, settings, item_types, item_fields, store
+    )
 
 
 def get_apply_review_use_case(
