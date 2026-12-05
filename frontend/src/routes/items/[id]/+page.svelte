@@ -15,11 +15,13 @@
 		getNode,
 		listEdges,
 		listEdgeTypes,
+		listItemSources,
 		listNodes,
 		updateEdge,
 		updateNode,
 		type EdgeResponse,
 		type EdgeTypeResponse,
+		type ItemSourceResponse,
 		type NodeResponse,
 		type NodeTypeResponse
 	} from '$lib/api/client';
@@ -77,7 +79,8 @@
 	} from '$lib/capture-connection';
 	import ItemHistory from '$lib/components/item-history.svelte';
 	import ConnectCreateRows from '$lib/components/connect-create-rows.svelte';
-	import { createOffer, type CreateChoice } from '$lib/connect-create';
+	import NewItemSources from '$lib/components/new-item-sources.svelte';
+	import { createOffer, isNamed, type CreateChoice } from '$lib/connect-create';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
 	import ConnectionCard from '$lib/components/connection-card.svelte';
 	import { familySections, groupConnections } from '$lib/connection-groups';
@@ -246,29 +249,35 @@
 	// The server matches the text over every item (name, description and field values, ignoring
 	// case and accents), not only the first few hundred this page loaded for naming connections.
 	let targetMatches = $state<NodeResponse[]>([]);
+	// The matches for the name that would be created, which is this item's while nothing is typed.
+	let nameMatches = $state<NodeResponse[]>([]);
 	// The search text the matches answer; null until the first answer.
 	let matchedText = $state<string | null>(null);
 	let targetSeq = 0;
 	$effect(() => {
 		if (!edgeTargetOpen) return;
 		const text = edgeTargetSearch.trim();
+		const own = text ? '' : (node?.name.trim() ?? '');
 		const timer = setTimeout(async () => {
 			const mine = ++targetSeq;
-			const result = await listNodes({ query: { limit: 50, q: text || undefined } });
+			const [result, named] = await Promise.all([
+				listNodes({ query: { limit: 50, q: text || undefined } }),
+				own ? listNodes({ query: { limit: 100, q: own } }) : null
+			]);
 			if (mine !== targetSeq || result.error || !result.data) return;
 			targetMatches = result.data;
+			nameMatches = named ? (named.data ?? []) : result.data;
 			matchedText = text;
 		}, 200);
 		return () => clearTimeout(timer);
 	});
-	let filteredNodes = $derived(
-		targetMatches.filter(
-			(n) =>
-				n.id !== nodeId &&
-				!selectedTargets.some((t) => t.id === n.id) &&
-				allowsItemType(otherEndTypes, n.type, parentOfType)
-		)
-	);
+	function canPick(candidate: NodeResponse): boolean {
+		return (
+			candidate.id !== nodeId &&
+			!selectedTargets.some((t) => t.id === candidate.id) &&
+			allowsItemType(otherEndTypes, candidate.type, parentOfType)
+		);
+	}
 
 	// Creating is offered only once the matches for this text are in, so it is never picked for an
 	// item that exists but has not been listed yet.
@@ -284,6 +293,17 @@
 				)
 			: null
 	);
+	// Items already called what would be created are listed beside the offer.
+	let namesakes = $derived.by(() => {
+		const offered = targetOffer?.name;
+		return offered ? nameMatches.filter((n) => canPick(n) && isNamed(n, offered)) : [];
+	});
+	let filteredNodes = $derived(
+		targetMatches.filter((n) => canPick(n) && !namesakes.some((same) => same.id === n.id))
+	);
+
+	// A new item whose type has sources is looked for at them.
+	let newItem = $state.raw<{ item: NodeResponse; sources: ItemSourceResponse[] } | null>(null);
 
 	// Creates the item with the offered name and picks it, without leaving the page.
 	async function createTarget(choice: CreateChoice) {
@@ -297,8 +317,25 @@
 			addSelectedTarget(result.data);
 			edgeTargetSearch = '';
 			toast(`“${result.data.name}” created`);
+			// A failure only skips the offer: the item is made and picked either way.
+			const found = await listItemSources({ path: { node_id: result.data.id } });
+			if (found.data?.length) {
+				// So closing the dialog does not return to the box and open its list again.
+				(document.activeElement as HTMLElement | null)?.blur();
+				edgeTargetOpen = false;
+				newItem = { item: result.data, sources: found.data };
+			}
 		}
 		creatingTarget = false;
+	}
+
+	/** Read the new item again after its review, to show it by what it is now called. */
+	async function refreshNewItem(id: string) {
+		const result = await getNode({ path: { node_id: id } });
+		const made = result.data;
+		if (!made) return;
+		selectedTargets = selectedTargets.map((t) => (t.id === id ? made : t));
+		otherNodes = otherNodes.map((t) => (t.id === id ? made : t));
 	}
 
 	// Autocomplete for relationship types
@@ -322,6 +359,7 @@
 		loading = true;
 		notFound = false;
 		loadFailed = false;
+		newItem = null;
 		const [nodeResult, edgesResult, edgeTypesResult, nodeTypesResult] = await Promise.all([
 			getNode({ path: { node_id: nodeId } }),
 			listEdges({ query: { node_id: nodeId, limit: 100 } }),
@@ -902,6 +940,30 @@
 	<title>{node?.name ?? 'Item'} - Menagerist</title>
 </svelte:head>
 
+{#snippet targetRow(candidate: NodeResponse)}
+	<li>
+		<button
+			type="button"
+			class="flex w-full items-center justify-between rounded px-2 py-2.5 text-sm hover:bg-accent sm:py-1.5"
+			onmousedown={(e) => {
+				e.preventDefault();
+				addSelectedTarget(candidate);
+			}}
+		>
+			<span class="flex min-w-0 items-center gap-2">
+				<span class="shrink-0">{candidate.name}</span>
+				<NodeSummary
+					attributes={candidate.attributes}
+					schema={schemaOfType(candidate.type)}
+					surface="picker"
+					size="sm"
+				/>
+			</span>
+			<ItemTypeBadge look={itemTypeLook(candidate.type, nodeTypes)} class="ml-2" compact />
+		</button>
+	</li>
+{/snippet}
+
 <Page width="fluid">
 	<BackButton fallback={resolve('/items')} />
 
@@ -1352,37 +1414,27 @@
 										>
 											<li class="mx-auto mb-2 h-1.5 w-12 rounded-full bg-muted sm:hidden"></li>
 											{#each filteredNodes as candidate (candidate.id)}
-												<li>
-													<button
-														type="button"
-														class="flex w-full items-center justify-between rounded px-2 py-2.5 text-sm hover:bg-accent sm:py-1.5"
-														onmousedown={(e) => {
-															e.preventDefault();
-															addSelectedTarget(candidate);
-														}}
-													>
-														<span class="flex min-w-0 items-center gap-2">
-															<span class="shrink-0">{candidate.name}</span>
-															<NodeSummary
-																attributes={candidate.attributes}
-																schema={schemaOfType(candidate.type)}
-																surface="picker"
-																size="sm"
-															/>
-														</span>
-														<ItemTypeBadge
-															look={itemTypeLook(candidate.type, nodeTypes)}
-															class="ml-2"
-															compact
-														/>
-													</button>
-												</li>
+												{@render targetRow(candidate)}
 											{/each}
+											{#if targetOffer && namesakes.length > 0}
+												<li
+													class={[
+														'px-2 pt-1 pb-1 text-xs text-muted-foreground',
+														filteredNodes.length > 0 && 'mt-1 border-t pt-2'
+													]}
+												>
+													You already have “{targetOffer.name}”
+												</li>
+												{#each namesakes as candidate (candidate.id)}
+													{@render targetRow(candidate)}
+												{/each}
+											{/if}
 											{#if targetOffer}
 												<ConnectCreateRows
 													offer={targetOffer}
 													types={nodeTypes}
-													divided={filteredNodes.length > 0}
+													divided={filteredNodes.length + namesakes.length > 0}
+													another={namesakes.length > 0}
 													disabled={creatingTarget || offlineController.offline}
 													oncreate={(choice) => void createTarget(choice)}
 												/>
@@ -1573,3 +1625,14 @@
 	onOpenChange={(v) => (confirmDeleteNode = v)}
 	onConfirm={handleDeleteNode}
 />
+
+{#if newItem}
+	{#key newItem.item.id}
+		<NewItemSources
+			itemId={newItem.item.id}
+			itemName={newItem.item.name}
+			initialSources={newItem.sources}
+			onchanged={() => newItem && void refreshNewItem(newItem.item.id)}
+		/>
+	{/key}
+{/if}

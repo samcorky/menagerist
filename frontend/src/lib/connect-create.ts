@@ -1,5 +1,6 @@
 import type { EdgeTypeResponse } from '$lib/api/client';
 import { allowsItemType, parentsByType } from '$lib/connection-limits';
+import { foldText } from '$lib/fold-text';
 
 /** One way to create the item being connected to: as a type, or with none (both null). */
 export type CreateChoice = { type: string | null; label: string | null };
@@ -30,4 +31,9 @@ export function createOffer(
 		.map((type) => ({ type: type.slug, label: type.label }));
 	if (allowsItemType(relationship.target_types, null)) choices.unshift({ type: null, label: null });
 	return choices.length > 0 ? { name, choices } : null;
+}
+
+/** Whether an item is already called this, so it is offered before another is made. */
+export function isNamed(item: { name: string }, name: string): boolean {
+	return foldText(item.name.trim()) === foldText(name.trim());
 }
