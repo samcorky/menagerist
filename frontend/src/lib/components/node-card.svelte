@@ -104,7 +104,7 @@
 	<!-- On a phone the type sits under the name; beside it, a long type name squeezed the name. -->
 	<div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
 		<Item.Content class="min-w-0 gap-1.5 max-sm:flex-none">
-			<Item.Title class="font-heading text-base [overflow-wrap:anywhere]">
+			<Item.Title class="max-w-full flex-wrap font-heading text-base [overflow-wrap:anywhere]">
 				{item.name}
 				{#if isExample}
 					<Badge variant="outline" class="shrink-0 text-muted-foreground">Example</Badge>

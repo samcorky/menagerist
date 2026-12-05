@@ -582,7 +582,7 @@
 			</Button>
 			<NativeSelect.Root
 				size="sm"
-				class="shrink-0 max-sm:order-5 max-sm:min-w-0 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
+				class="shrink-0 max-sm:order-5 max-sm:min-w-36 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
 				aria-label="Sort by"
 				value={sortChoice}
 				onchange={(e) => setSort(e.currentTarget.value)}
@@ -597,7 +597,7 @@
 			{#if showExampleFilter}
 				<NativeSelect.Root
 					size="sm"
-					class="max-sm:order-6 max-sm:[&_select[data-size]]:h-11"
+					class="max-sm:order-6 max-sm:min-w-44 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
 					aria-label="Examples"
 					value={exampleFilter}
 					onchange={(e) => setExampleFilter(e.currentTarget.value as ExampleFilter)}
