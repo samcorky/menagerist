@@ -192,6 +192,7 @@ def _parse_relationship_type(t: Mapping[str, Any]) -> BundleRelationshipType:
             "holder",
             "source_types",
             "target_types",
+            "parent",
         },
         where="a relationship type",
     )
@@ -206,6 +207,7 @@ def _parse_relationship_type(t: Mapping[str, Any]) -> BundleRelationshipType:
         holder=_opt_str(t.get("holder"), "holder") or "none",
         source_types=_str_list(t.get("source_types"), "source_types"),
         target_types=_str_list(t.get("target_types"), "target_types"),
+        parent=_opt_str(t.get("parent"), "parent"),
     )
 
 

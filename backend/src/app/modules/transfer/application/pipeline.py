@@ -838,15 +838,19 @@ class _Applier:
             await self._extras.ledger.presets(outcomes, self._bundle.presets)
 
     async def relationship_types(self) -> None:
-        """Create the relationship types the plan marks `create`."""
-        for spec in self._bundle.relationship_types:
-            self._relationship_slugs[spec.ref] = spec.slug
+        """Create the relationship types the plan marks `create`, parents first."""
+        specs = self._bundle.relationship_types
+        self._relationship_slugs.update({spec.ref: spec.slug for spec in specs})
+        for spec in sorted(specs, key=lambda s: s.parent is not None):
             kind = EntityKind.RELATIONSHIP_TYPE
             if (adoption := self._adoption(kind, spec.ref)) is not None:
                 await self._took_back(adoption, spec.ref, spec.label)
             elif self._creating(kind, spec.ref):
+                parent = spec.parent
                 created = await self._graph.create_relationship_type(
-                    spec, self._preset_ids
+                    spec,
+                    self._preset_ids,
+                    parent_slug=self._relationship_slugs[parent] if parent else None,
                 )
                 await self._made(kind, spec.ref, spec.label, created)
 

@@ -43180,6 +43180,18 @@
             ],
             "title": "Attributes Schema",
             "description": "Its fields, as an item type's are."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "The `ref` of its parent connection type, in this file."
           }
         },
         "additionalProperties": false,
@@ -43289,6 +43301,18 @@
             ],
             "title": "Attributes Schema",
             "description": "Its fields, as an item type's are."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "The `ref` of its parent connection type, in this file."
           }
         },
         "additionalProperties": false,

@@ -481,7 +481,29 @@ def _edge_type_content(t: EdgeType) -> dict[str, Any]:
         content["source_types"] = list(t.source_types)
     if t.target_types:
         content["target_types"] = list(t.target_types)
+    if t.parent is not None:
+        content["parent"] = t.parent
     return content
+
+
+def _relationship_type_spec(
+    edge_type: EdgeType, parents: Mapping[str, EdgeType]
+) -> BundleRelationshipType:
+    """The bundle form of a relationship type, as `_item_type_spec` is."""
+    parent = parents.get(edge_type.parent) if edge_type.parent else None
+    return BundleRelationshipType(
+        ref=str(edge_type.id),
+        slug=str(edge_type.slug),
+        label=edge_type.label,
+        reverse_label=edge_type.reverse_label,
+        description=edge_type.description,
+        directional=edge_type.directional,
+        attributes_schema=_marked(edge_type.attributes_schema),
+        holder=edge_type.holder,
+        source_types=edge_type.source_types,
+        target_types=edge_type.target_types,
+        parent=str(parent.id) if parent is not None else None,
+    )
 
 
 def _node_content(n: Node) -> dict[str, Any]:
@@ -710,9 +732,13 @@ class GraphPackTarget:
             )
 
     async def create_relationship_type(
-        self, spec: BundleRelationshipType, presets: Mapping[str, uuid.UUID]
+        self,
+        spec: BundleRelationshipType,
+        presets: Mapping[str, uuid.UUID],
+        *,
+        parent_slug: str | None = None,
     ) -> Created:
-        """Create the relationship type."""
+        """Create the relationship type, under `parent_slug` when it is a subtype."""
         command = CreateEdgeTypeCommand(
             slug=spec.slug,
             label=spec.label,
@@ -723,6 +749,7 @@ class GraphPackTarget:
             holder=cast("Holder", spec.holder),
             source_types=spec.source_types,
             target_types=spec.target_types,
+            parent=parent_slug,
         )
         async with self._stores.choice_lists(self._scope) as source:
             edge_type = await CreateEdgeType(
@@ -785,28 +812,29 @@ class GraphPackTarget:
     async def read_relationship_types(
         self, type_ids: Sequence[uuid.UUID]
     ) -> list[BundleRelationshipType]:
-        """Return the person's relationship types with `type_ids`, each `ref` its id."""
-        found: list[BundleRelationshipType] = []
+        """Return the person's relationship types with `type_ids`, each `ref` its id.
+
+        A subtype's parent is included after the types asked for, and named by id.
+        """
         async with self._stores.read() as repos:
+            asked: list[EdgeType] = []
             for type_id in type_ids:
-                edge_type = await GetEdgeType(repos, self._access).handle(
+                shown = await GetEdgeType(repos, self._access).handle(
                     GetEdgeTypeQuery(edge_type_id=type_id), self._actor
                 )
-                found.append(
-                    BundleRelationshipType(
-                        ref=str(edge_type.id),
-                        slug=str(edge_type.slug),
-                        label=edge_type.label,
-                        reverse_label=edge_type.reverse_label,
-                        description=edge_type.description,
-                        directional=edge_type.directional,
-                        attributes_schema=_marked(edge_type.attributes_schema),
-                        holder=edge_type.holder,
-                        source_types=edge_type.source_types,
-                        target_types=edge_type.target_types,
-                    )
+                asked.append(shown)
+            parents: dict[str, EdgeType] = {}
+            for edge_type in asked:
+                if edge_type.parent is None or edge_type.parent in parents:
+                    continue
+                parent = await repos.edge_types.get_by_slug(
+                    edge_type.parent, scope=self._scope
                 )
-        return found
+                if parent is not None:
+                    parents[edge_type.parent] = parent
+            seen = {t.id for t in asked}
+            extra = [p for p in parents.values() if p.id not in seen]
+            return [_relationship_type_spec(t, parents) for t in [*asked, *extra]]
 
     async def item_type_field_keys(self, slug: str) -> frozenset[str] | None:
         """Return the field keys of the person's item type `slug`, or `None`."""
