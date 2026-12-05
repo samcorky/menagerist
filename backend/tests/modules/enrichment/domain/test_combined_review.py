@@ -46,7 +46,8 @@ def _source(
     return SourceValues(
         provider=provider,
         record=record,
-        mapping={},
+        # Tags are only filled where someone chose that.
+        mapping={"tags": "tags"},
         hashes={key: value_hash(value) for key, value in (applied or {}).items()},
     )
 

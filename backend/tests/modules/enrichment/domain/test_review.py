@@ -42,7 +42,7 @@ def _row(rows: list[ReviewRow], source_field: str) -> ReviewRow:
 
 
 def test_the_core_fields_are_matched_by_their_usual_names() -> None:
-    """Title, description and subjects go to name, description and tags."""
+    """A title and a description are placed; subjects wait to be given a place."""
     rows = build_rows(
         {"title": "Dune", "description": "A desert planet.", "subjects": ["Sci-fi"]},
         {},
@@ -52,7 +52,7 @@ def test_the_core_fields_are_matched_by_their_usual_names() -> None:
 
     assert _row(rows, "title").target == "name"
     assert _row(rows, "description").target == "description"
-    assert _row(rows, "subjects").target == "tags"
+    assert _row(rows, "subjects").target is None
 
 
 def test_a_field_the_item_has_nothing_for_is_new_and_ticked() -> None:
@@ -97,8 +97,12 @@ def test_tags_are_added_to_not_replaced() -> None:
     """New subjects are safe to add; ones the item already has need nothing."""
     item = _item(tags=["dune", "classic"])
 
-    adds = _row(build_rows({"subjects": ["dune", "Sci-fi"]}, {}, item, {}), "subjects")
-    nothing = _row(build_rows({"subjects": ["dune"]}, {}, item, {}), "subjects")
+    chosen = {"subjects": "tags"}
+
+    adds = _row(
+        build_rows({"subjects": ["dune", "Sci-fi"]}, chosen, item, {}), "subjects"
+    )
+    nothing = _row(build_rows({"subjects": ["dune"]}, chosen, item, {}), "subjects")
 
     assert (adds.status, adds.ticked) == (FieldStatus.NEW, True)
     assert (nothing.status, nothing.ticked) == (FieldStatus.SAME, False)
