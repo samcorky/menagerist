@@ -196,3 +196,65 @@ def test_another_user_cannot_duplicate_the_item(world: _World) -> None:
     assert response.status_code == 404
     assert bob.get(BASE).json() == []
     assert world.companions.collections == []
+
+
+def _types(world: _World) -> str:
+    for slug, key in (("signature", "ink"), ("person", "born")):
+        made = world.client.post(
+            "/api/v1/node-types",
+            json={
+                "slug": slug,
+                "label": slug.title(),
+                "attributes_schema": {
+                    "type": "object",
+                    "properties": {key: {"type": "string", "title": key.title()}},
+                },
+            },
+        )
+        assert made.status_code == 201
+    return world.create("Keanu", type="signature", attributes={"ink": "silver"})
+
+
+def test_duplicate_can_change_the_type(world: _World) -> None:
+    """The copy takes the new type, and the rest only when asked to."""
+    source = _types(world)
+
+    plain = world.client.post(
+        f"{BASE}/{source}/duplicate", json={"name": "K", "type": "person"}
+    )
+    kept = world.client.post(
+        f"{BASE}/{source}/duplicate",
+        json={"name": "K", "type": "person", "keep_unmatched": True},
+    )
+    untyped = world.client.post(
+        f"{BASE}/{source}/duplicate", json={"name": "K", "clear_type": True}
+    )
+
+    assert (plain.json()["type"], plain.json()["attributes"]) == ("person", {})
+    assert kept.json()["attributes"] == {"ink": "silver"}
+    assert untyped.json()["type"] is None
+
+
+def test_preview_lists_what_would_be_left_behind(world: _World) -> None:
+    """No type in the request previews a copy with none."""
+    source = _types(world)
+
+    person = world.client.get(
+        f"{BASE}/{source}/duplicate/preview", params={"type": "person"}
+    )
+    untyped = world.client.get(f"{BASE}/{source}/duplicate/preview")
+
+    assert person.status_code == 200
+    assert person.json() == {"left_behind": [{"key": "ink", "label": "Ink"}]}
+    assert untyped.json() == person.json()
+
+
+def test_preview_of_an_unknown_type_is_404(world: _World) -> None:
+    """A copy never creates a type, and neither does looking at one."""
+    source = world.create("Alien")
+
+    response = world.client.get(
+        f"{BASE}/{source}/duplicate/preview", params={"type": "robot"}
+    )
+
+    assert response.status_code == 404
