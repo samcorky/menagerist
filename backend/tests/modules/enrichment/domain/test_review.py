@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+from app.modules.enrichment.domain.combined_review import SourceValues, combine
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.review import (
     FieldInfo,
@@ -205,3 +206,39 @@ def test_changes_leave_out_what_was_not_accepted() -> None:
     assert changes == ItemChanges(
         name="Dune (1965)", description=None, tags=None, attributes=None
     )
+
+
+def test_a_looser_match_never_takes_a_target_another_field_has() -> None:
+    """Of two fields that could mean "Year", the one named for it has it."""
+    item = ItemSnapshot(
+        name="Dune",
+        description=None,
+        tags=[],
+        attributes={},
+        fields={"year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year")},
+        version=datetime(2026, 11, 30, tzinfo=UTC),
+    )
+    names = {"published": ("year",), "released": ("year",)}
+
+    rows = build_rows(
+        {"published": "1964", "year": "1965", "released": "1966"}, {}, item, {}, names
+    )
+    loose = build_rows({"published": "1964", "released": "1966"}, {}, item, {}, names)
+
+    assert [r.target for r in rows] == [None, "year", None]
+    assert [r.target for r in loose] == ["year", None]
+
+
+def test_the_combined_review_uses_each_sources_names() -> None:
+    """A source's own name for a field places it in the review of all sources too."""
+    item = _item()
+    source = SourceValues(
+        provider="people",
+        record={"birthday": "1964-09-02"},
+        mapping={},
+        names={"birthday": ("published",)},
+    )
+
+    review = combine([source], item)
+
+    assert [row.target for row in review.rows] == ["published"]

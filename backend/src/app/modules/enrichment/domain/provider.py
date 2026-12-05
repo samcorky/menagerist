@@ -6,7 +6,7 @@ type picks `person`. These are plain values: no HTTP, no settings.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -37,6 +37,9 @@ class ProviderInfo:
     # A line shown beside the search box saying what else it understands (an ISBN, a
     # link to a record), worded by the source.
     search_hint: str | None = None
+    # What else a field of this source's is usually called, to find the item field
+    # that means the same (`birthday`: "Born"). The singular and plural need no entry.
+    field_names: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def kind(self, key: str) -> RecordKind | None:
         """Return the kind with `key`, or None when the provider does not search it."""

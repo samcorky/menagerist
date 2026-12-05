@@ -1,6 +1,7 @@
 """Previewing what a source would change on an item."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -391,3 +392,28 @@ async def test_a_proposed_field_is_reviewed_as_if_the_item_had_it() -> None:
     item = await world.items.get(ITEM, scope=InMemoryAccessGuard().scope_for(ALICE))
     assert item is not None
     assert "released" not in item.fields
+
+
+async def test_the_sources_names_for_its_fields_place_them() -> None:
+    """A field named as the source says its own may be called takes it."""
+    world = _World(_provider(replace(INFO, field_names={"plot": ("summary of it",)})))
+    await world.set_up()
+    world.items.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="Matrix",
+            description=None,
+            tags=[],
+            attributes={},
+            version=VERSION,
+            fields={
+                **FIELDS,
+                "story": FieldInfo(kind=TargetKind.LONGTEXT, label="Summary of it"),
+            },
+        ),
+    )
+
+    review = await world.review("m1")
+
+    assert _row(review.rows, "plot").target == "story"

@@ -2683,3 +2683,12 @@ A value with no field to go to was lost, and fields of an item's own were invisi
 - **The choice is kept on the item's match** (`enrichment_links.own_mapping`), never on the type's sources, whose other items lack the field. A field can be moved to the type later, as any field of an item's own can.
 - **Nothing is specific to a type:** the kinds offered for a new field come from the shape of the value.
 - **Field shapes** written outside the editor (imports, enrichment) come from one place (`shared_kernel/field_shapes`), pinned against the editor's by `shared/contracts/new-field-schemas.json`.
+
+---
+
+## Sources say what their fields are called (2026-12-05)
+
+A source's field is placed by the same key or label first. Failing that, the singular or plural of
+its name matches, then any other name the provider declares for it (`ProviderInfo.field_names`).
+The names belong to the source, never to an item type, and a looser match never takes a field
+another source field already has, or tags.

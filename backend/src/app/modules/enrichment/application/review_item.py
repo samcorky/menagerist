@@ -110,6 +110,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
             },
             item,
             link.fields if link is not None and same_record else {},
+            provider.info.field_names,
         )
         return ReviewResult(
             rows=rows,

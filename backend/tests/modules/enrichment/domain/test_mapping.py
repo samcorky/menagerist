@@ -55,3 +55,41 @@ def test_a_target_that_cannot_take_the_value_is_not_proposed() -> None:
 def test_a_core_target_the_type_does_not_offer_is_not_proposed() -> None:
     """If a target is not among the fields, it is not proposed."""
     assert propose_target("title", "x", {"pages": TargetKind.NUMBER}, {}) is None
+
+
+@pytest.mark.parametrize(
+    ("source_field", "label"),
+    [
+        ("authors", "Author"),
+        ("publisher", "Publishers"),
+        ("countries", "Country"),
+        ("country", "Countries"),
+        ("addresses", "Address"),
+    ],
+)
+def test_a_singular_name_meets_a_plural_one(source_field: str, label: str) -> None:
+    """Either side may be the plural."""
+    assert (
+        propose_target(source_field, "x", {"f": TargetKind.TEXT}, {"f": label}) == "f"
+    )
+
+
+def test_a_name_the_source_gives_its_field_finds_one() -> None:
+    """The source says what its field is usually called."""
+    fields = {"born": TargetKind.PARTIAL_DATE}
+
+    assert propose_target("birthday", "1964-09-02", fields, {}, ("born",)) == "born"
+    assert propose_target("birthday", "1964-09-02", fields, {}) is None
+
+
+def test_the_same_name_wins_over_a_looser_one() -> None:
+    """A field spelt as the source spells it is preferred."""
+    fields = {"author": TargetKind.TEXT, "authors": TargetKind.ORDERED_LIST}
+
+    assert propose_target("authors", ["A"], fields, {}) == "authors"
+
+
+def test_a_looser_name_never_proposes_tags() -> None:
+    """Tags stay the person's own however the source's field is named."""
+    assert propose_target("tag", ["a"], FIELDS, LABELS) is None
+    assert propose_target("subjects", ["a"], FIELDS, LABELS, ("tags",)) is None

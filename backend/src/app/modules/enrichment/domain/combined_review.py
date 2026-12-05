@@ -40,6 +40,8 @@ class SourceValues:
     record: Mapping[str, object]
     mapping: Mapping[str, str]
     hashes: Mapping[str, str] = field(default_factory=dict)
+    # What else the source's fields are called (`ProviderInfo.field_names`).
+    names: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -246,7 +248,10 @@ def combine(
     unmapped: list[UnmappedField] = []
     for source in sources:
         taken: set[str] = set()
-        for row in build_rows(source.record, source.mapping, item, source.hashes):
+        placed = build_rows(
+            source.record, source.mapping, item, source.hashes, source.names
+        )
+        for row in placed:
             if row.target is None:
                 unmapped.append(
                     UnmappedField(
