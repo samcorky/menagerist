@@ -98,3 +98,13 @@ def test_remembering_refuses_a_blank_name() -> None:
     with pytest.raises(ValidationError):
         source.remap({"title": " "})
     assert source.mapping == {}
+
+
+def test_a_link_keeps_which_of_the_items_own_fields_take_what() -> None:
+    """One sent elsewhere is forgotten; one not mentioned stays."""
+    link = _link()
+    link.place({"authors": "writer", "pages": "length"}, own={"writer", "length"})
+
+    link.place({"authors": "name"}, own={"writer", "length"})
+
+    assert link.own_mapping == {"pages": "length"}

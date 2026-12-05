@@ -251,3 +251,17 @@ async def test_links_are_found_by_any_identifier_they_share_and_only_the_owners(
     assert set(found) == {"wikidata:Q190192"}
     assert {link.item_id for link in found["wikidata:Q190192"]} == {ITEM, OTHER_ITEM}
     assert await repository.list_for_identifiers([], scope=ContentFilter.of(ME)) == {}
+
+
+async def test_where_the_items_own_fields_take_a_sources_values_is_kept(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """It is read back, and saving replaces it."""
+    link = _link()
+    await repository.add(link)
+    link.place({"authors": "writer"}, own={"writer"})
+    await repository.save(link)
+
+    (found,) = await repository.list_for_item(ITEM, scope=ContentFilter.of(ME))
+
+    assert found.own_mapping == {"authors": "writer"}

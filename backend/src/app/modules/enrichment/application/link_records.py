@@ -7,7 +7,7 @@ from app.modules.enrichment.domain.undo import LinkState
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from app.modules.enrichment.domain.provider import EnrichedRecord
     from app.modules.enrichment.domain.type_source import TypeSource
@@ -27,11 +27,14 @@ async def record_on_link(
     actor: Actor,
     scope: ContentFilter,
     given: Mapping[str, Sequence[str]] | None = None,
+    placed: Mapping[str, str] | None = None,
+    own: Collection[str] = (),
 ) -> LinkState | None:
     """Keep the digests, and any list entries given, on the item's link to a source.
 
-    `previous_id` is the id the record was asked for by. Returns the link as it was
-    before, or `None` if this made it.
+    `previous_id` is the id the record was asked for by. `placed` is where the
+    source's fields went; those that went to one of the item's `own` fields are kept
+    on the link. Returns the link as it was before, or `None` if this made it.
     """
     link = await repos.links.get_for_item(item_id, source.provider, scope=scope)
     before = (
@@ -44,6 +47,7 @@ async def record_on_link(
             fetched_at=link.fetched_at,
             identifiers=link.identifiers,
             given=dict(link.given),
+            own_mapping=dict(link.own_mapping),
         )
     )
     if link is None:
@@ -57,6 +61,7 @@ async def record_on_link(
         )
         made.know(record.identifiers)
         made.remember(given or {})
+        made.place(placed or {}, own=own)
         await repos.links.add(made)
     else:
         link.record_apply(
@@ -64,6 +69,7 @@ async def record_on_link(
         )
         link.know(record.identifiers)
         link.remember(given or {})
+        link.place(placed or {}, own=own)
         await repos.links.save(link)
     return before
 
@@ -73,12 +79,17 @@ async def remember_mappings(
     type_id: uuid.UUID,
     mappings: Mapping[str, Mapping[str, str]],
     *,
+    own: Collection[str],
     actor: Actor,
     scope: ContentFilter,
 ) -> None:
-    """Remember, on a type's sources, where each source's fields went."""
+    """Remember, on a type's sources, where each source's fields went.
+
+    A field of the item's `own` is left out: that choice is kept on the item's link.
+    """
     sources = await repos.type_sources.list_for_type(type_id, scope=scope)
     for source in sources:
         if source.provider in mappings:
-            source.remap(mappings[source.provider])
+            chosen = mappings[source.provider]
+            source.remap({k: v for k, v in chosen.items() if v not in own})
     await repos.type_sources.replace_for_type(type_id, sources, owner_id=actor.id)
