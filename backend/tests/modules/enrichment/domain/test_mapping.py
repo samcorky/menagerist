@@ -1,5 +1,7 @@
 """Where a source's field goes by default."""
 
+import pytest
+
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.mapping import propose_target
 
@@ -15,12 +17,17 @@ LABELS = {"pages": "Pages", "written_by": "Authors"}
 
 
 def test_the_core_fields_have_natural_targets() -> None:
-    """Title, description and subjects go to name, description and tags."""
+    """A title goes to the name, and a description to the description."""
     assert propose_target("title", "Dune", FIELDS, LABELS) == "name"
     assert propose_target("description", "A desert planet.", FIELDS, LABELS) == (
         "description"
     )
-    assert propose_target("subjects", ["Sci-fi"], FIELDS, LABELS) == "tags"
+
+
+@pytest.mark.parametrize("source_field", ["subjects", "tags", "genres"])
+def test_nothing_is_ever_proposed_for_tags(source_field: str) -> None:
+    """Tags are the person's own: a source fills them only when they choose that."""
+    assert propose_target(source_field, ["Sci-fi"], FIELDS, LABELS) is None
 
 
 def test_a_field_with_the_same_key_goes_there() -> None:
@@ -47,4 +54,4 @@ def test_a_target_that_cannot_take_the_value_is_not_proposed() -> None:
 
 def test_a_core_target_the_type_does_not_offer_is_not_proposed() -> None:
     """If a target is not among the fields, it is not proposed."""
-    assert propose_target("subjects", ["x"], {"name": TargetKind.TEXT}, {}) is None
+    assert propose_target("title", "x", {"pages": TargetKind.NUMBER}, {}) is None
