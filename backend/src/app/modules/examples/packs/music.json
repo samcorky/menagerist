@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 7,
+  "version": 9,
   "id": "music",
   "presets": [
     {
@@ -22,7 +22,16 @@
   ],
   "relationship_types": [
     {
+      "ref": "credit",
+      "slug": "music-credit",
+      "label": "Credit",
+      "reverse_label": "Credited on",
+      "description": "Everyone credited on a record or a gig. Search for it to find both together.",
+      "directional": true
+    },
+    {
       "ref": "by",
+      "parent": "credit",
       "slug": "music-by",
       "label": "By",
       "reverse_label": "Recordings",
@@ -31,6 +40,7 @@
     },
     {
       "ref": "featured",
+      "parent": "credit",
       "slug": "music-featured",
       "label": "Featured",
       "reverse_label": "Played at",
