@@ -44233,6 +44233,18 @@
             ],
             "title": "Attributes Schema",
             "description": "Its fields, as a JSON Schema."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "The slug of the connection type this one is a subtype of; one level only."
           }
         },
         "additionalProperties": false,
@@ -45291,6 +45303,18 @@
             ],
             "title": "Attributes Schema",
             "description": "Its fields, as a JSON Schema."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "The slug of the connection type this one is a subtype of; one level only."
           },
           "created_at": {
             "type": "string",
@@ -53542,6 +53566,18 @@
             ],
             "title": "Attributes Schema",
             "description": "Its fields, as a JSON Schema; replaces them all."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "The slug of the connection type this one is a subtype of; one level only. Null removes it; leave out to keep it."
           }
         },
         "additionalProperties": false,

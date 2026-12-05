@@ -6,6 +6,10 @@ import jsonschema
 import structlog
 
 from app.modules.graph.application.choice_lists import check_list_refs, strip_list_enums
+from app.modules.graph.application.edge_type_parent import (
+    check_edge_type_parent,
+    check_subtypes_keep_their_fields,
+)
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.edge_type import EdgeType, Holder
@@ -16,10 +20,13 @@ from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa:
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
+from app.shared_kernel.slug import slugify
 
 if TYPE_CHECKING:
+    from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
+    from app.shared_kernel.content_filter import ContentFilter
 
 logger = structlog.get_logger()
 
@@ -37,6 +44,8 @@ class UpdateEdgeTypeCommand:
     source_types: tuple[str, ...] | None = field(default=None)
     target_types: tuple[str, ...] | None = field(default=None)
     attributes_schema: dict[str, Any] | None = field(default=None)
+    parent: str | None = field(default=None)
+    clear_parent: bool = field(default=False)
 
 
 class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, EdgeType]):
@@ -75,6 +84,15 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
                 raise EdgeTypeNotFoundError(
                     f"Edge type {command.edge_type_id} not found"
                 )
+            parent = None if command.parent is None else slugify(command.parent)
+            await _check_family(
+                repos,
+                edge_type,
+                parent=None if command.clear_parent else parent or edge_type.parent,
+                new_schema=attributes_schema,
+                moved=parent is not None,
+                scope=self.scope(actor),
+            )
             edge_type.update(
                 label=command.label,
                 reverse_label=command.reverse_label,
@@ -84,8 +102,31 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
                 source_types=command.source_types,
                 target_types=command.target_types,
                 attributes_schema=attributes_schema,
+                parent=parent,
+                clear_parent=command.clear_parent,
             )
             await repos.edge_types.save(edge_type)
             await self._uow.commit()
         logger.info("edge type updated", edge_type_id=command.edge_type_id)
         return edge_type
+
+
+async def _check_family(
+    repos: GraphRepos,
+    edge_type: EdgeType,
+    *,
+    parent: str | None,
+    new_schema: dict[str, Any] | None,
+    moved: bool,
+    scope: ContentFilter,
+) -> None:
+    """Check the parent the type will have, and its fields against its family's."""
+    schema = new_schema if new_schema is not None else edge_type.attributes_schema
+    if parent is not None and (moved or new_schema is not None):
+        await check_edge_type_parent(
+            repos, slug=str(edge_type.slug), schema=schema, parent=parent, scope=scope
+        )
+    if new_schema is not None:
+        await check_subtypes_keep_their_fields(
+            repos, parent=edge_type, schema=new_schema, scope=scope
+        )

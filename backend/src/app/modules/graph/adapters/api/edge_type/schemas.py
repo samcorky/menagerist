@@ -27,6 +27,11 @@ TARGET_TYPES_DESCRIPTION = (
 )
 
 
+PARENT_DESCRIPTION = (
+    "The slug of the connection type this one is a subtype of; one level only."
+)
+
+
 class CreateEdgeTypeRequest(RequestModel):
     """Request body for POST /edge-type."""
 
@@ -70,6 +75,8 @@ class CreateEdgeTypeRequest(RequestModel):
         description="Its fields, as a JSON Schema.", default=None
     )
 
+    parent: str | None = Field(description=PARENT_DESCRIPTION, default=None)
+
     def to_command(self) -> CreateEdgeTypeCommand:
         """Convert to the application-layer command."""
         return CreateEdgeTypeCommand(
@@ -82,6 +89,7 @@ class CreateEdgeTypeRequest(RequestModel):
             source_types=tuple(self.source_types),
             target_types=tuple(self.target_types),
             attributes_schema=self.attributes_schema,
+            parent=self.parent,
         )
 
 
@@ -119,6 +127,11 @@ class UpdateEdgeTypeRequest(RequestModel):
         description="Its fields, as a JSON Schema; replaces them all.", default=None
     )
 
+    parent: str | None = Field(
+        description=PARENT_DESCRIPTION + " Null removes it; leave out to keep it.",
+        default=None,
+    )
+
     def to_command(self, edge_type_id: uuid.UUID) -> UpdateEdgeTypeCommand:
         """Convert to the application-layer command."""
         return UpdateEdgeTypeCommand(
@@ -135,6 +148,8 @@ class UpdateEdgeTypeRequest(RequestModel):
             if self.target_types is None
             else tuple(self.target_types),
             attributes_schema=self.attributes_schema,
+            parent=self.parent,
+            clear_parent="parent" in self.model_fields_set and self.parent is None,
         )
 
 
@@ -152,6 +167,7 @@ class EdgeTypeResponse(BaseModel):
                     "description": "Links a film to its director.",
                     "directional": True,
                     "holder": "none",
+                    "parent": None,
                     "source_types": ["film"],
                     "target_types": ["person"],
                     "attributes_schema": {"type": "object"},
@@ -176,6 +192,7 @@ class EdgeTypeResponse(BaseModel):
     attributes_schema: dict[str, Any] | None = Field(
         description="Its fields, as a JSON Schema."
     )
+    parent: str | None = Field(default=None, description=PARENT_DESCRIPTION)
     created_at: datetime = Field(description="When it was created.")
     updated_at: datetime = Field(description="When it last changed.")
 
@@ -193,6 +210,7 @@ class EdgeTypeResponse(BaseModel):
             source_types=list(edge_type.source_types),
             target_types=list(edge_type.target_types),
             attributes_schema=edge_type.attributes_schema,
+            parent=edge_type.parent,
             created_at=edge_type.created_at,
             updated_at=edge_type.updated_at,
         )

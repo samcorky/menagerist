@@ -190,6 +190,10 @@ class EdgeTypeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     __tablename__ = "edge_types"
     __table_args__ = (
         CheckConstraint(
+            "parent IS NULL OR parent <> slug", name="ck_edge_types_not_own_parent"
+        ),
+        Index("ix_edge_types_parent", "parent"),
+        CheckConstraint(
             "holder IN ('source', 'target', 'none') "
             + "AND (holder = 'none' OR directional)",
             name="ck_edge_types_holder",
@@ -204,6 +208,7 @@ class EdgeTypeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     )
 
     slug: Mapped[str] = mapped_column(index=True)
+    parent: Mapped[str | None]
     label: Mapped[str]
     reverse_label: Mapped[str | None]
     description: Mapped[str | None]

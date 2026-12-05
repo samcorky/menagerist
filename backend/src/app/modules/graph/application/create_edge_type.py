@@ -5,6 +5,7 @@ import jsonschema
 import structlog
 
 from app.modules.graph.application.choice_lists import check_list_refs, strip_list_enums
+from app.modules.graph.application.edge_type_parent import check_edge_type_parent
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.edge_type import EdgeType, Holder
@@ -40,6 +41,7 @@ class CreateEdgeTypeCommand:
     source_types: tuple[str, ...] = field(default=())
     target_types: tuple[str, ...] = field(default=())
     attributes_schema: dict[str, Any] | None = field(default=None)
+    parent: str | None = field(default=None)
 
 
 class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, EdgeType]):
@@ -79,6 +81,15 @@ class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, Edge
                 raise EdgeTypeSlugConflictError(
                     f"Edge type with slug '{slug}' already exists"
                 )
+            parent = None if command.parent is None else slugify(command.parent)
+            if parent is not None:
+                await check_edge_type_parent(
+                    repos,
+                    slug=slug,
+                    schema=attributes_schema,
+                    parent=parent,
+                    scope=self.scope(actor),
+                )
             edge_type = EdgeType.create(
                 owner_id=actor.id,
                 slug=slug,
@@ -90,6 +101,7 @@ class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, Edge
                 source_types=command.source_types,
                 target_types=command.target_types,
                 attributes_schema=attributes_schema,
+                parent=parent,
             )
             await repos.edge_types.add(edge_type)
             await self._uow.commit()

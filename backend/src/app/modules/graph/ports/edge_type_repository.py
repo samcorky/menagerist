@@ -47,6 +47,12 @@ class EdgeTypeRepository(Protocol):
         """
         ...
 
+    async def list_subtypes(
+        self, parent: str, *, scope: ContentFilter
+    ) -> builtins.list[EdgeType]:
+        """List every non-deleted subtype of the type with slug `parent` in `scope`."""
+        ...
+
     async def list_deleted_before(
         self, cutoff: datetime, *, after: uuid.UUID | None, limit: int
     ) -> builtins.list[EdgeType]:

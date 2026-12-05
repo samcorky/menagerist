@@ -372,3 +372,23 @@ def test_holder_is_set_changed_and_refused_without_a_direction() -> None:
         json={"slug": "odd", "label": "Odd", "holder": "middle"},
     )
     assert unknown.status_code == 422
+
+
+def test_a_subtype_is_created_moved_and_a_parent_protected() -> None:
+    """Over the API: the parent comes back, null clears it, and deletion is refused."""
+    client = _admin_client()
+    family = client.post(
+        "/api/v1/edge-types", json={"slug": "family", "label": "Family"}
+    ).json()
+    child = client.post(
+        "/api/v1/edge-types",
+        json={"slug": "parent-of", "label": "Parent of", "parent": "family"},
+    )
+    assert child.status_code == 201, child.text
+    assert child.json()["parent"] == "family"
+    address = f"/api/v1/edge-types/{child.json()['id']}"
+
+    assert client.delete(f"/api/v1/edge-types/{family['id']}").status_code == 409
+    assert client.patch(address, json={"label": "Parent"}).json()["parent"] == "family"
+    assert client.patch(address, json={"parent": None}).json()["parent"] is None
+    assert client.delete(f"/api/v1/edge-types/{family['id']}").status_code == 204

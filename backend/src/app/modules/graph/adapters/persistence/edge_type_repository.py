@@ -46,6 +46,7 @@ def _to_domain(model: EdgeTypeModel) -> EdgeType:
         holder=cast("Holder", model.holder),
         source_types=tuple(model.source_types),
         target_types=tuple(model.target_types),
+        parent=model.parent,
         created_at=model.created_at,
         updated_at=model.updated_at,
         deleted_at=model.deleted_at,
@@ -66,6 +67,7 @@ def _to_model(edge_type: EdgeType) -> EdgeTypeModel:
         holder=edge_type.holder,
         source_types=list(edge_type.source_types),
         target_types=list(edge_type.target_types),
+        parent=edge_type.parent,
         created_at=edge_type.created_at,
         updated_at=edge_type.updated_at,
         deleted_at=edge_type.deleted_at,
@@ -144,6 +146,20 @@ class SqlAlchemyEdgeTypeRepository:
             to_domain=_to_domain,
             with_total=True,
         )
+
+    async def list_subtypes(
+        self, parent: str, *, scope: ContentFilter
+    ) -> builtins.list[EdgeType]:
+        """List every non-deleted subtype of the type with slug `parent` in `scope`."""
+        stmt = (
+            select(EdgeTypeModel)
+            .where(EdgeTypeModel.parent == parent)
+            .where(EdgeTypeModel.deleted_at.is_(None))
+            .where(owned_by(EdgeTypeModel, scope.user_id))
+            .order_by(EdgeTypeModel.id)
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain(model) for model in result.scalars()]
 
     async def list_deleted_before(
         self, cutoff: datetime, *, after: uuid.UUID | None, limit: int

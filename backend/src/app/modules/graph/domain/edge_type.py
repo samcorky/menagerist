@@ -45,6 +45,11 @@ def _clean_item_types(slugs: Iterable[str]) -> tuple[str, ...]:
     return tuple(cleaned)
 
 
+def _check_parent(slug: str, parent: str | None) -> None:
+    if parent == slug:
+        raise ValidationError("a connection type cannot be its own parent")
+
+
 @dataclass(kw_only=True, eq=False)
 class EdgeType(Identifiable, Owned, SoftDeletable):
     """A controlled vocabulary entry for edge relationships, owned by one person.
@@ -53,6 +58,9 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
     contents and path: `source` for "Contains" (the box is the source), `target`
     for "Located in" (the box is the target), `none` when neither holds the
     other ("Published by"). Only a relationship with a direction can hold.
+
+    `parent` is the slug of the top-level connection type this one is a subtype of,
+    so related relationships group together ("Family": "Parent of", "Partner of").
     """
 
     slug: Slug
@@ -64,14 +72,23 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
     holder: Holder = "none"
     source_types: tuple[str, ...] = ()
     target_types: tuple[str, ...] = ()
+    parent: str | None = None
 
     def __post_init__(self) -> None:
         """Validate required fields after dataclass initialisation."""
         if not self.label or not self.label.strip():
             raise ValidationError("label must be provided")
         _check_holder(self.holder, directional=self.directional)
+        _check_parent(str(self.slug), self.parent)
         self.source_types = _clean_item_types(self.source_types)
         self.target_types = _clean_item_types(self.target_types)
+
+    def _move(self, parent: str | None, *, clear: bool) -> None:
+        """Take the parent named, or none when cleared; otherwise stay put."""
+        if parent is None and not clear:
+            return
+        _check_parent(str(self.slug), parent)
+        self.parent = parent
 
     def fits(self, *, source_type: str | None, target_type: str | None) -> bool:
         """Whether items of these types may be joined by this connection type.
@@ -97,6 +114,7 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
         holder: Holder = "none",
         source_types: Iterable[str] = (),
         target_types: Iterable[str] = (),
+        parent: str | None = None,
     ) -> EdgeType:
         """Create a new EdgeType, generating its id and timestamps."""
         now = datetime.now(UTC)
@@ -112,6 +130,7 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
             holder=holder,
             source_types=tuple(source_types),
             target_types=tuple(target_types),
+            parent=parent,
             created_at=now,
             updated_at=now,
         )
@@ -127,6 +146,8 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
         holder: Holder | None = None,
         source_types: Iterable[str] | None = None,
         target_types: Iterable[str] | None = None,
+        parent: str | None = None,
+        clear_parent: bool = False,
     ) -> None:
         """Apply partial changes. Slug is immutable.
 
@@ -159,3 +180,4 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
                 self.holder = holder
             self.source_types = self.source_types if new_source is None else new_source
             self.target_types = self.target_types if new_target is None else new_target
+            self._move(parent, clear=clear_parent)
