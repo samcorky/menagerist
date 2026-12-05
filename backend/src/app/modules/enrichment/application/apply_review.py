@@ -135,6 +135,8 @@ class ApplyReview(
                 expected_version=command.version,
                 actor=actor,
             )
+            chosen = {f.source_field: f.target for f in command.fields}
+            placed = {**chosen, **command.mapping}
             before = await record_on_link(
                 repos,
                 command.item_id,
@@ -144,12 +146,14 @@ class ApplyReview(
                 previous_id=command.external_id,
                 actor=actor,
                 scope=scope,
+                placed=placed,
+                own=item.own_fields,
             )
-            chosen = {f.source_field: f.target for f in command.fields}
             await remember_mappings(
                 repos,
                 source.type_id,
-                {command.provider: {**chosen, **command.mapping}},
+                {command.provider: placed},
+                own=item.own_fields,
                 actor=actor,
                 scope=scope,
             )

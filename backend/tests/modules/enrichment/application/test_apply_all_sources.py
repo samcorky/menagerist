@@ -1,6 +1,7 @@
 """Writing the choices made in one review of all of an item's sources."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -355,3 +356,81 @@ async def test_another_persons_item_is_not_found() -> None:
 
     with pytest.raises(ItemNotFoundError):
         await world.apply(("year", "wiki"), actor=BOB, version=VERSION)
+
+
+async def _own_field_world() -> _World:
+    """The item also has a field of its own, `nick`."""
+    world = _World()
+    await world.set_up()
+    item = await world.item()
+    fields = {**FIELDS, "nick": FieldInfo(kind=TargetKind.TEXT, label="Nick", own=True)}
+    world.items.add(ALICE.id, ITEM, replace(item, fields=fields))
+    return world
+
+
+async def _types_mappings(world: _World) -> list[dict[str, str]]:
+    async with world.uow as repos:
+        sources = await repos.type_sources.list_for_type(
+            FILM.id, scope=InMemoryAccessGuard().scope_for(ALICE)
+        )
+    return [source.mapping for source in sources]
+
+
+async def test_a_choice_of_the_items_own_field_stays_with_the_item() -> None:
+    """The type, whose other items lack the field, learns nothing of it."""
+    world = await _own_field_world()
+
+    await world.apply(("nick", "wiki"), mappings={"wiki": {"year": "nick"}})
+
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    assert wiki.own_mapping == {"year": "nick"}
+    assert await _types_mappings(world) == [{}, {}]
+
+
+async def test_the_next_review_puts_it_in_the_same_place() -> None:
+    """No choosing again."""
+    world = await _own_field_world()
+    await world.apply(("nick", "wiki"), mappings={"wiki": {"year": "nick"}})
+
+    async with world.uow as repos:
+        review = await ReviewAllSources(
+            repos,
+            InMemoryAccessGuard(),
+            world.registry,
+            world.settings,
+            world.item_types,
+            world.items,
+        ).handle(ReviewAllSourcesQuery(item_id=ITEM), ALICE)
+
+    row = next(r for r in review.rows if r.target == "nick")
+    assert [offer.provider for offer in row.offers] == ["wiki"]
+
+
+async def test_sending_it_to_a_field_of_the_type_forgets_the_items_own_choice() -> None:
+    """The newer choice wins."""
+    world = await _own_field_world()
+    await world.apply(("nick", "wiki"), mappings={"wiki": {"year": "nick"}})
+
+    await world.apply(("name", "wiki"), mappings={"wiki": {"year": "name"}})
+
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    assert wiki.own_mapping == {}
+    assert (await _types_mappings(world))[0] == {"year": "name"}
+
+
+async def test_undo_puts_the_items_own_choices_back() -> None:
+    """As they were before the apply."""
+    world = await _own_field_world()
+    await world.apply(("nick", "wiki"), mappings={"wiki": {"year": "nick"}})
+    result = await world.apply(("name", "wiki"), mappings={"wiki": {"year": "name"}})
+    assert result.undo_id is not None
+
+    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
+        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
+    )
+
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    assert wiki.own_mapping == {"year": "nick"}

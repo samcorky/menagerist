@@ -139,7 +139,9 @@ class ApplyAllSources(
                 actor=actor,
             )
             gave = contributions(rows, values)
-            links = await self._record(repos, command, found, gave, actor, scope)
+            links = await self._record(
+                repos, command, found, gave, item.own_fields, actor, scope
+            )
             await self._uow.commit()
         undo_id = await keep(
             self._store,
@@ -185,6 +187,7 @@ class ApplyAllSources(
         command: ApplyAllSourcesCommand,
         found: SourcesRead,
         gave: Mapping[str, Contribution],
+        own: frozenset[str],
         actor: Actor,
         scope: ContentFilter,
     ) -> tuple[LinkUndo, ...]:
@@ -199,6 +202,7 @@ class ApplyAllSources(
             if provider not in gave and provider not in command.records:
                 continue
             contributed = gave.get(provider, Contribution())
+            placed = {**contributed.mapping, **command.mappings.get(provider, {})}
             before = await record_on_link(
                 repos,
                 command.item_id,
@@ -209,14 +213,13 @@ class ApplyAllSources(
                 actor=actor,
                 scope=scope,
                 given=contributed.given,
+                placed=placed,
+                own=own,
             )
             links.append(LinkUndo(provider=provider, before=before))
-            mappings.setdefault(read.source.type_id, {})[provider] = {
-                **contributed.mapping,
-                **command.mappings.get(provider, {}),
-            }
+            mappings.setdefault(read.source.type_id, {})[provider] = placed
         for type_id, by_provider in mappings.items():
             await remember_mappings(
-                repos, type_id, by_provider, actor=actor, scope=scope
+                repos, type_id, by_provider, own=own, actor=actor, scope=scope
             )
         return tuple(links)

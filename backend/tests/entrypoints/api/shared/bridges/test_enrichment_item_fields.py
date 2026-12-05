@@ -176,3 +176,39 @@ async def test_a_write_against_an_old_version_is_refused() -> None:
     unchanged = await items.get(typed, scope=ContentFilter.of(ME))
     assert unchanged is not None
     assert unchanged.name == "Dune"
+
+
+async def test_an_items_own_fields_can_be_filled_too() -> None:
+    """They are read with the type's, marked as the item's alone, and written."""
+    repos = build_in_memory_graph_repos()
+    node = Node.create(
+        owner_id=ME,
+        name="Loose",
+        extra_schema=_schema(
+            writer={"title": "Written by", "type": "string"},
+            gone={
+                "title": "Gone",
+                "type": "string",
+                "x-menagerist": {"archived": True},
+            },
+        ),
+    )
+    await repos.nodes.add(node)
+    update = UpdateNode(InMemoryUnitOfWork(repos), InMemoryAccessGuard())
+    items = GraphItemFields(repos, update)
+    mine = ContentFilter.of(ME)
+
+    found = await items.get(node.id, scope=mine)
+
+    assert found is not None
+    assert list(found.fields) == ["name", "description", "tags", "writer"]
+    assert (found.fields["writer"].own, found.fields["name"].own) == (True, False)
+    written = await items.write(
+        node.id,
+        ItemChanges(
+            name=None, description=None, tags=None, attributes={"writer": "Herbert"}
+        ),
+        expected_version=found.version,
+        actor=Actor(id=ME, roles=frozenset({"member"})),
+    )
+    assert written.attributes == {"writer": "Herbert"}

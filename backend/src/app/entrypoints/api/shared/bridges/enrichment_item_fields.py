@@ -1,6 +1,6 @@
 """The enrichment module's view of an item's values, read through the graph."""
 
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import Depends
 
@@ -25,6 +25,7 @@ from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Mapping
     from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -40,6 +41,25 @@ _CORE = {
     "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
 }
 _KINDS = {kind.value: kind for kind in TargetKind}
+
+
+def _add_fields(
+    fields: dict[str, FieldInfo],
+    schema: Mapping[str, Any] | None,
+    *,
+    own: bool = False,
+) -> None:
+    """Add the fields of `schema` enrichment can write, keeping any already there."""
+    schema = dict(schema or {})
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return
+    archived = archived_keys(schema)
+    for key, prop in properties.items():
+        kind = _KINDS.get(field_kind(prop) or "")
+        if kind is not None and key not in archived and key not in fields:
+            label = str(prop.get("title") or key)
+            fields[key] = FieldInfo(kind=kind, label=label, own=own)
 
 
 class GraphItemFields:
@@ -65,16 +85,8 @@ class GraphItemFields:
         )
         if node_type is not None:
             typed = await with_inherited(self._repos, node_type, scope=scope)
-            schema = typed.effective_schema or typed.attributes_schema or {}
-            properties = schema.get("properties")
-            if isinstance(properties, dict):
-                archived = archived_keys(schema)
-                for key, prop in properties.items():
-                    kind = _KINDS.get(field_kind(prop) or "")
-                    if kind is not None and key not in archived and key not in fields:
-                        fields[key] = FieldInfo(
-                            kind=kind, label=str(prop.get("title") or key)
-                        )
+            _add_fields(fields, typed.effective_schema or typed.attributes_schema)
+        _add_fields(fields, node.extra_schema, own=True)
         return ItemSnapshot(
             name=node.name,
             description=node.description,
