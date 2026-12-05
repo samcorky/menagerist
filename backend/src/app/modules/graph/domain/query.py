@@ -370,10 +370,50 @@ class SearchHit:
 
 @dataclass(frozen=True, kw_only=True)
 class RelationshipInfo:
-    """A relationship type a connection names, and whether it has a direction."""
+    """A relationship type a connection names, with its subtypes.
+
+    Naming a parent covers its subtypes, and each keeps its own direction.
+    """
 
     slug: str
     directional: bool
+    subtypes: tuple[RelationshipInfo, ...] = ()
+
+    @property
+    def members(self) -> tuple[RelationshipInfo, ...]:
+        """The type itself, then its subtypes."""
+        return (self, *self.subtypes)
+
+    @property
+    def followed(self) -> tuple[str, ...]:
+        """The slugs a walk of several hops follows: those with a direction."""
+        return tuple(m.slug for m in self.members if m.directional)
+
+    def ends_at(
+        self, side: Literal["out", "in"], direction: Literal["out", "in", "any"]
+    ) -> tuple[str, ...]:
+        """The slugs that count for an item at `side` of a connection.
+
+        `out` is the source end. One with no direction counts at either end.
+        """
+        return tuple(
+            m.slug
+            for m in self.members
+            if direction in ("any", side) or not m.directional
+        )
+
+    def counts(
+        self,
+        relationship: str,
+        direction: Literal["out", "in", "any"],
+        *,
+        at_source: bool,
+        at_target: bool,
+    ) -> bool:
+        """Whether a connection of type `relationship` counts for an item there."""
+        return (at_source and relationship in self.ends_at("out", direction)) or (
+            at_target and relationship in self.ends_at("in", direction)
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

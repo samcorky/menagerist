@@ -28,7 +28,7 @@ class Links(Protocol):
         self,
         node_id: uuid.UUID,
         *,
-        relationship: str,
+        relationship: str | tuple[str, ...],
         direction: ReachDirection,
         max_depth: int,
         scope: ContentFilter,

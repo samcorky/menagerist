@@ -333,11 +333,9 @@ def _collection_matches(
     return (on_manual or on_smart) == (condition.mode == "any")
 
 
-def _direction_ok(
-    edge: Edge, node: Node, condition: ConnectionCondition, *, directional: bool
-) -> bool:
+def _direction_ok(edge: Edge, node: Node, condition: ConnectionCondition) -> bool:
     """Whether the edge touches `node` at the end the direction asks for."""
-    if condition.direction == "any" or not directional:
+    if condition.direction == "any":
         return True
     near = edge.source_id if condition.direction == "out" else edge.target_id
     return near == node.id
@@ -349,9 +347,9 @@ def _deep_matches(
     """A connection followed through several hops, to an item or one matching `where`.
 
     Parsing guarantees a named relationship and a direction of `out` or `in`;
-    resolution has already dropped a relationship with no direction.
+    resolution has already dropped a relationship with nothing to follow.
     """
-    relationship = cast("str", condition.relationship)
+    relationship = ctx.relationships[cast("str", condition.relationship)].followed
     found = env.links is not None and any(
         (condition.mode != "to" or far.id == condition.item)
         and (condition.where is None or matches(far, condition.where, ctx, env))
@@ -382,10 +380,17 @@ def _connection_matches(
         return False
     if condition.depth > 1:
         return _deep_matches(node, condition, ctx, env)
-    directional = info is None or info.directional
     found = env.links is not None and any(
-        (slug is None or edge.type == slug)
-        and _direction_ok(edge, node, condition, directional=directional)
+        (
+            _direction_ok(edge, node, condition)
+            if info is None
+            else info.counts(
+                edge.type,
+                condition.direction,
+                at_source=edge.source_id == node.id,
+                at_target=edge.target_id == node.id,
+            )
+        )
         and (condition.mode != "to" or far.id == condition.item)
         and (condition.where is None or matches(far, condition.where, ctx, env))
         for edge, far in env.links.connected(node.id, env.scope)

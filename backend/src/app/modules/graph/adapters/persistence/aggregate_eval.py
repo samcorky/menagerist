@@ -120,12 +120,17 @@ def group_members(
     """The (key, label) of each group a node is in; one unset group for none."""
     unset: list[tuple[str | None, str | None]] = [(None, None)]
     if group.group.by == "related":
-        chosen = group.group
+        chosen, info = group.group, group.related
+        assert info is not None
+        assert chosen.direction is not None
         found: dict[str, str] = {}
         for edge, far in neighbours(node) if neighbours is not None else ():
-            near = edge.source_id if chosen.direction == "out" else edge.target_id
-            directed = chosen.direction != "any" and group.directional
-            if edge.type == chosen.relationship and (not directed or near == node.id):
+            if info.counts(
+                edge.type,
+                chosen.direction,
+                at_source=edge.source_id == node.id,
+                at_target=edge.target_id == node.id,
+            ):
                 found.setdefault(str(far.id), far.name)
         return list(found.items()) or unset
     if group.group.by == "type":

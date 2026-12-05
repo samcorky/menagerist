@@ -335,12 +335,12 @@ def connection_references(group: Group | None) -> ConnectionReferences:
 def resolve_connections(
     group: Group | None,
     *,
-    directional: Mapping[str, bool],
+    live: Mapping[str, RelationshipInfo],
     visible: Collection[uuid.UUID],
 ) -> ConnectionResolution:
     """Check connection conditions against live relationship types and items.
 
-    `directional` maps each live relationship slug to its direction flag and
+    `live` maps each live relationship slug to it and its subtypes, and
     `visible` holds the target items that exist in scope. A condition naming
     anything else warns and, being absent from the result, matches nothing.
     """
@@ -352,17 +352,16 @@ def resolve_connections(
             continue
         slug = condition.relationship
         if slug is not None:
-            if slug in directional and condition.depth > 1 and not directional[slug]:
+            info = live.get(slug)
+            if info is not None and condition.depth > 1 and not info.followed:
                 warnings.append(
                     QueryWarning(
                         path,
                         f"'{slug}' has no direction, so it only reaches one step.",
                     )
                 )
-            elif slug in directional:
-                relationships[slug] = RelationshipInfo(
-                    slug=slug, directional=directional[slug]
-                )
+            elif info is not None:
+                relationships[slug] = info
             else:
                 warnings.append(
                     QueryWarning(path, f"The relationship '{slug}' no longer exists.")

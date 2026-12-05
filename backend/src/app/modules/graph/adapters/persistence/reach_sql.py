@@ -53,7 +53,11 @@ class _Hop(NamedTuple):
     usable: ColumnElement[bool]
 
 
-def _hop(relationship: str, direction: ReachDirection, scope: ContentFilter) -> _Hop:
+def _hop(
+    relationship: str | tuple[str, ...],
+    direction: ReachDirection,
+    scope: ContentFilter,
+) -> _Hop:
     """A live connection of `relationship` to a live far item, both in `scope`."""
     edge = EdgeModel.__table__.alias()
     item = NodeModel.__table__.alias()
@@ -69,7 +73,9 @@ def _hop(relationship: str, direction: ReachDirection, scope: ContentFilter) -> 
         else and_(edge.c.owner_id == owner, item.c.owner_id == owner)
     )
     usable = and_(
-        edge.c.type == relationship,
+        edge.c.type.in_(
+            (relationship,) if isinstance(relationship, str) else relationship
+        ),
         edge.c.deleted_at.is_(None),
         item.c.deleted_at.is_(None),
         visible,
@@ -80,7 +86,7 @@ def _hop(relationship: str, direction: ReachDirection, scope: ContentFilter) -> 
 def walk(
     start: uuid.UUID | ColumnElement[uuid.UUID],
     *,
-    relationship: str,
+    relationship: str | tuple[str, ...],
     direction: ReachDirection,
     max_depth: int,
     scope: ContentFilter,

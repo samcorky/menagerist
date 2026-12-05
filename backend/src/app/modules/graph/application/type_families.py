@@ -25,16 +25,36 @@ from app.modules.graph.domain.query import (
     ConnectionCondition,
     FieldCondition,
     Group,
+    RelationshipInfo,
     TypeCondition,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
+    from app.modules.graph.domain.edge_type import EdgeType
     from app.modules.graph.domain.node_type import NodeType
     from app.modules.graph.domain.query import Condition
 
 type Families = Mapping[str, tuple[str, ...]]
+
+
+def relationship_infos(
+    edge_types: Sequence[EdgeType],
+) -> dict[str, RelationshipInfo]:
+    """Each connection type's slug mapped to it and the subtypes naming it covers."""
+    own = {
+        str(t.slug): RelationshipInfo(slug=str(t.slug), directional=t.directional)
+        for t in edge_types
+    }
+    children: dict[str, list[RelationshipInfo]] = {}
+    for t in sorted(edge_types, key=lambda each: str(each.slug)):
+        if t.parent is not None:
+            children.setdefault(t.parent, []).append(own[str(t.slug)])
+    return {
+        slug: replace(info, subtypes=tuple(children.get(slug, ())))
+        for slug, info in own.items()
+    }
 
 
 def type_views(
