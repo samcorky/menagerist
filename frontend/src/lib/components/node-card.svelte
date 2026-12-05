@@ -101,34 +101,37 @@
 			<TypeIcon icon={typeIcon} colour={typeColour} boxed class="size-12 rounded-lg text-2xl" />
 		</NodeCover>
 	</div>
-	<Item.Content class="min-w-0 gap-1.5">
-		<Item.Title class="font-heading text-base [overflow-wrap:anywhere]">
-			{item.name}
-			{#if isExample}
-				<Badge variant="outline" class="shrink-0 text-muted-foreground">Example</Badge>
+	<!-- On a phone the type sits under the name; beside it, a long type name squeezed the name. -->
+	<div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
+		<Item.Content class="min-w-0 gap-1.5 max-sm:flex-none">
+			<Item.Title class="max-w-full flex-wrap font-heading text-base [overflow-wrap:anywhere]">
+				{item.name}
+				{#if isExample}
+					<Badge variant="outline" class="shrink-0 text-muted-foreground">Example</Badge>
+				{/if}
+			</Item.Title>
+			{#if item.description}
+				<p class="line-clamp-1 text-sm text-muted-foreground">{item.description}</p>
 			{/if}
-		</Item.Title>
-		{#if item.description}
-			<p class="line-clamp-1 text-sm text-muted-foreground">{item.description}</p>
+			{#if item.tags.length > 0}
+				<TagList tags={item.tags} max={4} />
+			{/if}
+			<NodeSummary attributes={item.attributes} {schema} surface="list" size="sm" />
+			{#if match}
+				<p
+					class="truncate text-xs text-muted-foreground"
+					title="Matched in {match.label}: {match.text}"
+				>
+					Matched in {match.label}: {match.text}
+				</p>
+			{/if}
+		</Item.Content>
+		{#if typeBadge}
+			<Item.Actions class="min-w-0 sm:max-w-2/5">
+				<ItemTypeBadge look={typeBadge} />
+			</Item.Actions>
 		{/if}
-		{#if item.tags.length > 0}
-			<TagList tags={item.tags} max={4} />
-		{/if}
-		<NodeSummary attributes={item.attributes} {schema} surface="list" size="sm" />
-		{#if match}
-			<p
-				class="truncate text-xs text-muted-foreground"
-				title="Matched in {match.label}: {match.text}"
-			>
-				Matched in {match.label}: {match.text}
-			</p>
-		{/if}
-	</Item.Content>
-	{#if typeBadge}
-		<Item.Actions>
-			<ItemTypeBadge look={typeBadge} />
-		</Item.Actions>
-	{/if}
+	</div>
 {/snippet}
 
 {#if selectable}
