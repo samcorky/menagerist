@@ -26320,6 +26320,273 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
+    "/api/v1/enrichment/items/{node_id}/comparison": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Compare Item Sources",
+        "description": "Preview what all of the item type's sources would change, side by side.\n\nEach item field is listed with what every source offers for it, whether they\nagree, and the value proposed, taken in the type's source order. A source that is\noff, unmatched or cannot be read is left out and says why. It is a `POST` because\nit asks outside services. Nothing is written.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "compare_item_sources",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CombinedReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CombinedReviewResponse"
+                },
+                "example": {
+                  "rows": [
+                    {
+                      "target": "born",
+                      "current": "1964",
+                      "outcome": "agree",
+                      "offers": [
+                        {
+                          "provider": "wikidata",
+                          "source_field": "born",
+                          "value": "1964"
+                        },
+                        {
+                          "provider": "tmdb",
+                          "source_field": "birthday",
+                          "value": "1964-09-02"
+                        }
+                      ],
+                      "proposed": "1964-09-02",
+                      "chosen_from": [
+                        "tmdb"
+                      ],
+                      "status": "conflict",
+                      "ticked": false
+                    }
+                  ],
+                  "unmapped": [],
+                  "sources": [
+                    {
+                      "provider": "wikidata",
+                      "label": "Wikidata",
+                      "kind": "person",
+                      "status": "unavailable",
+                      "message": "The source could not be reached. Try again in a moment.",
+                      "external_id": "Q43416",
+                      "linked": true,
+                      "attribution": "Data from Wikidata"
+                    }
+                  ],
+                  "version": "2026-12-05T12:00:00Z",
+                  "fields": {
+                    "born": "Born",
+                    "name": "Name"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when an item type is not set up to be enriched from a source.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "SourceNotUsedError",
+                  "status": 400,
+                  "detail": "This item's type has no sources to enrich from.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/comparison"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
     "/api/v1/enrichment/items/{node_id}/apply": {
       "post": {
         "tags": [
@@ -43915,6 +44182,225 @@
           }
         ]
       },
+      "CombinedReviewRequest": {
+        "properties": {
+          "records": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Records",
+            "description": "By source, the id of a record to read instead of the one the item is matched to."
+          },
+          "mappings": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Mappings",
+            "description": "Where the person has chosen some fields to go, by source and then by the source's field name. Nothing is saved."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CombinedReviewRequest",
+        "description": "Choices to make while looking at all of a type's sources for an item.",
+        "examples": [
+          {
+            "records": {
+              "wikidata": "Q43416"
+            }
+          }
+        ]
+      },
+      "CombinedReviewResponse": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CombinedRowResponse"
+            },
+            "type": "array",
+            "title": "Rows",
+            "description": "One row for each item field any source has something for."
+          },
+          "unmapped": {
+            "items": {
+              "$ref": "#/components/schemas/UnmappedFieldResponse"
+            },
+            "type": "array",
+            "title": "Unmapped",
+            "description": "Source fields that go nowhere."
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStateResponse"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "The type's sources, in its order."
+          },
+          "version": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Version",
+            "description": "The item's version, to send back when applying."
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fields",
+            "description": "The name of each item field a value can go to, by key."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "unmapped",
+          "sources",
+          "version",
+          "fields"
+        ],
+        "title": "CombinedReviewResponse",
+        "description": "What all of a type's sources say about an item, field by field.",
+        "examples": [
+          {
+            "fields": {
+              "born": "Born",
+              "name": "Name"
+            },
+            "rows": [
+              {
+                "chosen_from": [
+                  "tmdb"
+                ],
+                "current": "1964",
+                "offers": [
+                  {
+                    "provider": "wikidata",
+                    "source_field": "born",
+                    "value": "1964"
+                  },
+                  {
+                    "provider": "tmdb",
+                    "source_field": "birthday",
+                    "value": "1964-09-02"
+                  }
+                ],
+                "outcome": "agree",
+                "proposed": "1964-09-02",
+                "status": "conflict",
+                "target": "born",
+                "ticked": false
+              }
+            ],
+            "sources": [
+              {
+                "attribution": "Data from Wikidata",
+                "external_id": "Q43416",
+                "kind": "person",
+                "label": "Wikidata",
+                "linked": true,
+                "message": "The source could not be reached. Try again in a moment.",
+                "provider": "wikidata",
+                "status": "unavailable"
+              }
+            ],
+            "unmapped": [],
+            "version": "2026-12-05T12:00:00Z"
+          }
+        ]
+      },
+      "CombinedRowResponse": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "The key of the item field."
+          },
+          "current": {
+            "title": "Current",
+            "description": "What the item holds in it now."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "`only` (one source gives it), `agree`, `differ`, or `merged` (a list taking entries from several)."
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferResponse"
+            },
+            "type": "array",
+            "title": "Offers",
+            "description": "Each source's value, in the order the field takes its sources."
+          },
+          "proposed": {
+            "title": "Proposed",
+            "description": "What would be written."
+          },
+          "chosen_from": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Chosen From",
+            "description": "The sources the proposed value comes from."
+          },
+          "status": {
+            "$ref": "#/components/schemas/FieldStatus",
+            "description": "How the proposed value stands against the item."
+          },
+          "ticked": {
+            "type": "boolean",
+            "title": "Ticked",
+            "description": "Whether the review accepts it by default."
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "current",
+          "outcome",
+          "offers",
+          "proposed",
+          "chosen_from",
+          "status",
+          "ticked"
+        ],
+        "title": "CombinedRowResponse",
+        "description": "One item field, what each source offers for it and what is proposed.",
+        "examples": [
+          {
+            "chosen_from": [
+              "tmdb"
+            ],
+            "current": "1964",
+            "offers": [
+              {
+                "provider": "wikidata",
+                "source_field": "born",
+                "value": "1964"
+              },
+              {
+                "provider": "tmdb",
+                "source_field": "birthday",
+                "value": "1964-09-02"
+              }
+            ],
+            "outcome": "agree",
+            "proposed": "1964-09-02",
+            "status": "conflict",
+            "target": "born",
+            "ticked": false
+          }
+        ]
+      },
       "ConnectionColumnEntry": {
         "properties": {
           "column": {
@@ -49647,6 +50133,50 @@
         "title": "NodeTypeSort",
         "description": "What a list of item types can be sorted by: fields of the response."
       },
+      "OfferResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "source_field": {
+            "type": "string",
+            "title": "Source Field",
+            "description": "The source's name for the field."
+          },
+          "value": {
+            "title": "Value",
+            "description": "What would be written from this source."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "source_field",
+          "value"
+        ],
+        "title": "OfferResponse",
+        "description": "One source's value for an item field.",
+        "examples": [
+          {
+            "provider": "tmdb",
+            "source_field": "birthday",
+            "value": "1964-09-02"
+          }
+        ]
+      },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "only",
+          "agree",
+          "differ",
+          "merged"
+        ],
+        "title": "Outcome",
+        "description": "How the sources stand against each other on one field."
+      },
       "Overlap": {
         "type": "string",
         "enum": [
@@ -53109,6 +53639,107 @@
           }
         ]
       },
+      "SourceStateResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "The source's name."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus",
+            "description": "`read`, `not_matched` (no record chosen), `off`, `unavailable` (it could not be read) or `not_kept` (its terms do not let values be kept)."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Why the source could not be read, or null."
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id",
+            "description": "The record read, or null."
+          },
+          "linked": {
+            "type": "boolean",
+            "title": "Linked",
+            "description": "Whether the item is matched to that record."
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution",
+            "description": "The credit the source asks for beside its values, or null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "label",
+          "kind",
+          "status",
+          "message",
+          "external_id",
+          "linked",
+          "attribution"
+        ],
+        "title": "SourceStateResponse",
+        "description": "One of the type's sources, as the review found it.",
+        "examples": [
+          {
+            "attribution": "Data from Wikidata",
+            "external_id": "Q43416",
+            "kind": "person",
+            "label": "Wikidata",
+            "linked": true,
+            "message": "The source could not be reached. Try again in a moment.",
+            "provider": "wikidata",
+            "status": "unavailable"
+          }
+        ]
+      },
+      "SourceStatus": {
+        "type": "string",
+        "enum": [
+          "read",
+          "not_matched",
+          "off",
+          "unavailable",
+          "not_kept"
+        ],
+        "title": "SourceStatus",
+        "description": "Whether a source took part in a review, and if not, why."
+      },
       "StageMediaBody": {
         "properties": {
           "file": {
@@ -53423,6 +54054,51 @@
               "presets": 1,
               "relationship_types": 2
             }
+          }
+        ]
+      },
+      "UnmappedFieldResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "source_field": {
+            "type": "string",
+            "title": "Source Field",
+            "description": "The source's name for the field."
+          },
+          "value": {
+            "title": "Value",
+            "description": "What the source has, as the source gives it."
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options",
+            "description": "The keys of the item fields that could take the value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "source_field",
+          "value",
+          "options"
+        ],
+        "title": "UnmappedFieldResponse",
+        "description": "A source's field that goes nowhere on the item.",
+        "examples": [
+          {
+            "options": [
+              "name"
+            ],
+            "provider": "tmdb",
+            "source_field": "popularity",
+            "value": 41.2
           }
         ]
       },

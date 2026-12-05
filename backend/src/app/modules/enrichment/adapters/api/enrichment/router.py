@@ -22,6 +22,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_list_source_records_use_case,
     get_look_up_records_use_case,
     get_look_up_source_record_use_case,
+    get_review_all_sources_use_case,
     get_review_item_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
@@ -32,6 +33,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
     APPLY_EXAMPLE,
     CANDIDATE_EXAMPLE,
+    COMBINED_REVIEW_EXAMPLE,
     ITEM_SOURCE_EXAMPLE,
     ITEM_SOURCE_LINK_EXAMPLE,
     LOOKUP_GROUP_EXAMPLE,
@@ -42,6 +44,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ApplyReviewRequest,
     ApplyReviewResponse,
     CandidateResponse,
+    CombinedReviewRequest,
+    CombinedReviewResponse,
     EnrichmentProviderResponse,
     ItemSourceLinkResponse,
     ItemSourceResponse,
@@ -88,6 +92,7 @@ from app.modules.enrichment.application.look_up_source_record import (
     LookUpSourceRecord,
     LookUpSourceRecordQuery,
 )
+from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
@@ -589,6 +594,38 @@ async def review_item(
     """
     review = await use_case.handle(payload.to_query(node_id), actor)
     return ReviewResponse.from_domain(review)
+
+
+@router.post(
+    "/items/{node_id}/comparison",
+    response_model=CombinedReviewResponse,
+    operation_id="compare_item_sources",
+    responses={
+        200: {"content": {"application/json": {"example": COMBINED_REVIEW_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item's type has no sources to enrich from.",
+        ),
+    },
+)
+async def compare_item_sources(
+    node_id: NodeId,
+    payload: CombinedReviewRequest,
+    use_case: Annotated[ReviewAllSources, Depends(get_review_all_sources_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> CombinedReviewResponse:
+    """Preview what all of the item type's sources would change, side by side.
+
+    Each item field is listed with what every source offers for it, whether they
+    agree, and the value proposed, taken in the type's source order. A source that is
+    off, unmatched or cannot be read is left out and says why. It is a `POST` because
+    it asks outside services. Nothing is written.
+    """
+    review = await use_case.handle(payload.to_query(node_id), actor)
+    return CombinedReviewResponse.from_domain(review)
 
 
 @router.post(

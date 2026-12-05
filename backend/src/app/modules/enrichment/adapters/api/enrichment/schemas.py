@@ -19,6 +19,10 @@ from app.modules.enrichment.application.look_up_records import (
     KindToAsk,
     LookUpRecordsQuery,
 )
+from app.modules.enrichment.application.review_all_sources import (
+    ReviewAllSourcesQuery,
+    SourceStatus,
+)
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
@@ -26,6 +30,7 @@ from app.modules.enrichment.application.set_type_sources import (
     SourceChoice,
 )
 from app.modules.enrichment.application.undo_review import UndoReviewCommand
+from app.modules.enrichment.domain.combined_review import Outcome
 from app.platform.request_model import RequestModel
 from app.shared_kernel.paging import Cursor, decode_cursor
 from app.shared_kernel.three_way import FieldStatus
@@ -40,9 +45,18 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.look_up_source_record import (
         SourceRecordView,
     )
+    from app.modules.enrichment.application.review_all_sources import (
+        AllSourcesReview,
+        SourceState,
+    )
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
+    from app.modules.enrichment.domain.combined_review import (
+        CombinedRow,
+        Offer,
+        UnmappedField,
+    )
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.modules.enrichment.domain.provider import (
         Candidate,
@@ -652,6 +666,226 @@ class ReviewResponse(BaseModel):
             linked=review.linked,
             attribution=review.attribution,
             can_apply=review.can_apply,
+            version=review.version,
+            fields=review.fields,
+        )
+
+
+COMBINED_ROW_EXAMPLE: dict[str, Any] = {
+    "target": "born",
+    "current": "1964",
+    "outcome": "agree",
+    "offers": [
+        {"provider": "wikidata", "source_field": "born", "value": "1964"},
+        {"provider": "tmdb", "source_field": "birthday", "value": "1964-09-02"},
+    ],
+    "proposed": "1964-09-02",
+    "chosen_from": ["tmdb"],
+    "status": "conflict",
+    "ticked": False,
+}
+SOURCE_STATE_EXAMPLE: dict[str, Any] = {
+    "provider": "wikidata",
+    "label": "Wikidata",
+    "kind": "person",
+    "status": "unavailable",
+    "message": "The source could not be reached. Try again in a moment.",
+    "external_id": "Q43416",
+    "linked": True,
+    "attribution": "Data from Wikidata",
+}
+OFFER_EXAMPLE: dict[str, Any] = {
+    "provider": "tmdb",
+    "source_field": "birthday",
+    "value": "1964-09-02",
+}
+UNMAPPED_FIELD_EXAMPLE: dict[str, Any] = {
+    "provider": "tmdb",
+    "source_field": "popularity",
+    "value": 41.2,
+    "options": ["name"],
+}
+COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
+    "rows": [COMBINED_ROW_EXAMPLE],
+    "unmapped": [],
+    "sources": [SOURCE_STATE_EXAMPLE],
+    "version": "2026-12-05T12:00:00Z",
+    "fields": {"born": "Born", "name": "Name"},
+}
+
+
+class CombinedReviewRequest(RequestModel):
+    """Choices to make while looking at all of a type's sources for an item."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"records": {"wikidata": "Q43416"}}]},
+    )
+
+    records: dict[str, str] = Field(
+        default_factory=dict,
+        description="By source, the id of a record to read instead of the one the "
+        + "item is matched to.",
+        max_length=20,
+    )
+    mappings: dict[str, dict[str, str]] = Field(
+        default_factory=dict,
+        description="Where the person has chosen some fields to go, by source and "
+        + "then by the source's field name. Nothing is saved.",
+        max_length=20,
+    )
+
+    def to_query(self, item_id: uuid.UUID) -> ReviewAllSourcesQuery:
+        """Convert to the application query."""
+        return ReviewAllSourcesQuery(
+            item_id=item_id, records=self.records, mappings=self.mappings
+        )
+
+
+class OfferResponse(BaseModel):
+    """One source's value for an item field."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [OFFER_EXAMPLE]})
+
+    provider: str = Field(description="Key of the source.")
+    source_field: str = Field(description="The source's name for the field.")
+    value: Any = Field(description="What would be written from this source.")
+
+    @classmethod
+    def from_domain(cls, offer: Offer) -> OfferResponse:
+        """Build from an offer."""
+        return cls(
+            provider=offer.provider,
+            source_field=offer.source_field,
+            value=offer.value,
+        )
+
+
+class CombinedRowResponse(BaseModel):
+    """One item field, what each source offers for it and what is proposed."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [COMBINED_ROW_EXAMPLE]})
+
+    target: str = Field(description="The key of the item field.")
+    current: Any = Field(description="What the item holds in it now.")
+    outcome: Outcome = Field(
+        description="`only` (one source gives it), `agree`, `differ`, or `merged` "
+        + "(a list taking entries from several)."
+    )
+    offers: list[OfferResponse] = Field(
+        description="Each source's value, in the order the field takes its sources."
+    )
+    proposed: Any = Field(description="What would be written.")
+    chosen_from: list[str] = Field(
+        description="The sources the proposed value comes from."
+    )
+    status: FieldStatus = Field(
+        description="How the proposed value stands against the item."
+    )
+    ticked: bool = Field(description="Whether the review accepts it by default.")
+
+    @classmethod
+    def from_domain(cls, row: CombinedRow) -> CombinedRowResponse:
+        """Build from a combined row."""
+        return cls(
+            target=row.target,
+            current=row.current,
+            outcome=row.outcome,
+            offers=[OfferResponse.from_domain(offer) for offer in row.offers],
+            proposed=row.proposed,
+            chosen_from=list(row.chosen_from),
+            status=row.status,
+            ticked=row.ticked,
+        )
+
+
+class UnmappedFieldResponse(BaseModel):
+    """A source's field that goes nowhere on the item."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [UNMAPPED_FIELD_EXAMPLE]})
+
+    provider: str = Field(description="Key of the source.")
+    source_field: str = Field(description="The source's name for the field.")
+    value: Any = Field(description="What the source has, as the source gives it.")
+    options: list[str] = Field(
+        description="The keys of the item fields that could take the value."
+    )
+
+    @classmethod
+    def from_domain(cls, found: UnmappedField) -> UnmappedFieldResponse:
+        """Build from an unmapped field."""
+        return cls(
+            provider=found.provider,
+            source_field=found.source_field,
+            value=found.value,
+            options=list(found.options),
+        )
+
+
+class SourceStateResponse(BaseModel):
+    """One of the type's sources, as the review found it."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [SOURCE_STATE_EXAMPLE]})
+
+    provider: str = Field(description="Key of the source.")
+    label: str = Field(description="The source's name.")
+    kind: str = Field(description="Key of the kind of record.")
+    status: SourceStatus = Field(
+        description="`read`, `not_matched` (no record chosen), `off`, `unavailable` "
+        + "(it could not be read) or `not_kept` (its terms do not let values be kept)."
+    )
+    message: str | None = Field(
+        description="Why the source could not be read, or null."
+    )
+    external_id: str | None = Field(description="The record read, or null.")
+    linked: bool = Field(description="Whether the item is matched to that record.")
+    attribution: str | None = Field(
+        description="The credit the source asks for beside its values, or null."
+    )
+
+    @classmethod
+    def from_domain(cls, state: SourceState) -> SourceStateResponse:
+        """Build from a source's state."""
+        return cls(
+            provider=state.provider,
+            label=state.label,
+            kind=state.kind,
+            status=state.status,
+            message=state.message,
+            external_id=state.external_id,
+            linked=state.linked,
+            attribution=state.attribution,
+        )
+
+
+class CombinedReviewResponse(BaseModel):
+    """What all of a type's sources say about an item, field by field."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [COMBINED_REVIEW_EXAMPLE]})
+
+    rows: list[CombinedRowResponse] = Field(
+        description="One row for each item field any source has something for."
+    )
+    unmapped: list[UnmappedFieldResponse] = Field(
+        description="Source fields that go nowhere."
+    )
+    sources: list[SourceStateResponse] = Field(
+        description="The type's sources, in its order."
+    )
+    version: datetime = Field(
+        description="The item's version, to send back when applying."
+    )
+    fields: dict[str, str] = Field(
+        description="The name of each item field a value can go to, by key."
+    )
+
+    @classmethod
+    def from_domain(cls, review: AllSourcesReview) -> CombinedReviewResponse:
+        """Build from a review."""
+        return cls(
+            rows=[CombinedRowResponse.from_domain(row) for row in review.rows],
+            unmapped=[UnmappedFieldResponse.from_domain(f) for f in review.unmapped],
+            sources=[SourceStateResponse.from_domain(s) for s in review.sources],
             version=review.version,
             fields=review.fields,
         )
