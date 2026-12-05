@@ -5,7 +5,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from app.modules.enrichment.domain.review import ItemChanges, ItemSnapshot
+from app.modules.enrichment.domain.review import (
+    ItemChanges,
+    ItemSnapshot,
+    own_definitions,
+)
 from app.shared_kernel.short_lived_store import JsonValue
 
 
@@ -21,6 +25,7 @@ def build_undo(item: ItemSnapshot, applied: ItemChanges) -> ItemChanges:
         description=(None if applied.description is None else (item.description or "")),
         tags=None if applied.tags is None else list(item.tags),
         attributes=None if applied.attributes is None else dict(item.attributes),
+        own_schema=own_definitions(item) if applied.new_fields else None,
     )
 
 
@@ -110,6 +115,7 @@ class UndoRecord:
                 "description": self.changes.description,
                 "tags": tags,
                 "attributes": self.changes.attributes,
+                "own_schema": self.changes.own_schema,
             },
             "links": [link.to_json() for link in self.links],
         }
@@ -127,6 +133,7 @@ class UndoRecord:
                 description=changes["description"],
                 tags=changes["tags"],
                 attributes=changes["attributes"],
+                own_schema=changes["own_schema"],
             ),
             links=tuple(LinkUndo.from_json(link) for link in data["links"]),
         )

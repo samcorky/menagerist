@@ -3,6 +3,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
+import pytest
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
@@ -513,6 +514,7 @@ def test_a_review_shows_each_field_against_the_item_and_changes_nothing(
             "status": "new",
             "ticked": True,
             "options": ["name", "year"],
+            "new_kinds": ["number", "text", "partialdate"],
         }
     ]
     assert offered[0]["link"] is None
@@ -1144,6 +1146,7 @@ def test_a_combined_review_lists_what_goes_nowhere(
             "source_field": "nickname",
             "value": "Neo",
             "options": ["name"],
+            "new_kinds": ["text", "longtext"],
         }
     ]
     assert unmatched["sources"][0]["status"] == "not_matched"
@@ -1172,3 +1175,46 @@ def test_the_choices_from_a_combined_review_are_applied(
     assert applied.status_code == 200
     assert applied.json()["applied"] == ["year"]
     assert undone.status_code == 200
+
+
+@pytest.mark.parametrize("route", ["comparison", "review"])
+def test_a_new_field_is_reviewed_and_applied(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider, route: str
+) -> None:
+    """It is added to the item with the value."""
+    nicknamed = InMemoryEnrichmentProvider(
+        films.info, {"movie": {"m1": ("The Matrix", {"nickname": "Neo"})}}
+    )
+    client = _sources_client(["films"], nicknamed, books)
+    _set_up_films(client)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    added = [{"key": "alias", "label": "Alias", "kind": "text"}]
+    if route == "comparison":
+        ask: dict[str, object] = {
+            "records": {"films": "m1"},
+            "mappings": {"films": {"nickname": "alias"}},
+        }
+        accepted = {"target": "alias", "provider": "films"}
+        apply = f"{base}/comparison/apply"
+    else:
+        ask = {
+            "provider": "films",
+            "external_id": "m1",
+            "mapping": {"nickname": "alias"},
+        }
+        accepted = {"source_field": "nickname", "target": "alias"}
+        apply = f"{base}/apply"
+
+    review = client.post(f"{base}/{route}", json={**ask, "new_fields": added}).json()
+    applied = client.post(
+        apply,
+        json={
+            **ask,
+            "new_fields": added,
+            "version": review["version"],
+            "fields": [accepted],
+        },
+    )
+
+    assert review["own_fields"] == ["alias"]
+    assert applied.status_code == 200, applied.text

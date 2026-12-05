@@ -8,7 +8,9 @@ import pytest
 
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import GraphItemFields
 from app.modules.enrichment.domain.conversion import TargetKind
-from app.modules.enrichment.domain.review import ItemChanges
+from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.review import ItemChanges, build_changes
+from app.modules.enrichment.domain.undo import build_undo
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
@@ -212,3 +214,40 @@ async def test_an_items_own_fields_can_be_filled_too() -> None:
         actor=Actor(id=ME, roles=frozenset({"member"})),
     )
     assert written.attributes == {"writer": "Herbert"}
+
+
+async def test_a_field_can_be_added_to_an_item_and_taken_away_again() -> None:
+    """It gets the shape the editor would give it."""
+    repos = build_in_memory_graph_repos()
+    node = Node.create(owner_id=ME, name="Loose")
+    await repos.nodes.add(node)
+    update = UpdateNode(InMemoryUnitOfWork(repos), InMemoryAccessGuard())
+    items = GraphItemFields(repos, update)
+    mine, me = ContentFilter.of(ME), Actor(id=ME, roles=frozenset({"member"}))
+    before = await items.get(node.id, scope=mine)
+    assert before is not None
+    writers = NewField(key="writers", label="Writers", kind=TargetKind.ORDERED_LIST)
+    item = before.with_new_fields([writers])
+    changes = build_changes(item, {"writers": ["Herbert"]})
+
+    added = await items.write(node.id, changes, expected_version=item.version, actor=me)
+
+    assert (added.fields["writers"].own, added.fields["writers"].new) == (True, False)
+    assert added.own_schema is not None
+    assert added.own_schema["properties"]["writers"]["items"] == {"type": "string"}
+
+    undone = await items.write(
+        node.id, build_undo(item, changes), expected_version=added.version, actor=me
+    )
+
+    assert ("writers" in undone.fields, undone.attributes) == (False, {})
+
+
+async def test_keys_the_item_uses_for_other_things_are_reserved() -> None:
+    """Archived fields and kinds enrichment cannot write still hold their keys."""
+    items, typed, _ = await _world()
+
+    found = await items.get(typed, scope=ContentFilter.of(ME))
+
+    assert found is not None
+    assert {"old", "rating", "read"} <= found.reserved

@@ -1,0 +1,80 @@
+{
+  "fields": [
+    {
+      "kind": "text",
+      "schema": {
+        "title": "Label",
+        "type": "string",
+        "x-menagerist": {
+          "kind": "text"
+        }
+      }
+    },
+    {
+      "kind": "longtext",
+      "schema": {
+        "title": "Label",
+        "type": "string",
+        "x-menagerist": {
+          "kind": "longtext"
+        }
+      }
+    },
+    {
+      "kind": "number",
+      "schema": {
+        "title": "Label",
+        "type": "number",
+        "x-menagerist": {
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "kind": "date",
+      "schema": {
+        "title": "Label",
+        "type": "string",
+        "format": "date",
+        "x-menagerist": {
+          "kind": "date"
+        }
+      }
+    },
+    {
+      "kind": "partialdate",
+      "schema": {
+        "title": "Label",
+        "type": "string",
+        "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+        "x-menagerist": {
+          "kind": "partialdate"
+        }
+      }
+    },
+    {
+      "kind": "url",
+      "schema": {
+        "title": "Label",
+        "type": "string",
+        "format": "uri",
+        "x-menagerist": {
+          "kind": "url"
+        }
+      }
+    },
+    {
+      "kind": "list",
+      "schema": {
+        "title": "Label",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-menagerist": {
+          "kind": "list"
+        }
+      }
+    }
+  ]
+}

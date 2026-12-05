@@ -17,6 +17,7 @@ from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.contributions import Contribution, contributions
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
@@ -66,6 +67,7 @@ class ApplyAllSourcesCommand:
     fields: list[AcceptedValue]
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
+    new_fields: list[NewField] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -116,6 +118,7 @@ class ApplyAllSources(
             raise ItemNotFoundError(f"Item {command.item_id} not found")
         if item.version != command.version:
             raise StaleVersionError("This item has changed since you read it.")
+        item = item.with_new_fields(command.new_fields)
         targets = [accepted.target for accepted in command.fields]
         if not targets:
             raise ValidationError("Tick at least one field to apply.")
@@ -139,8 +142,9 @@ class ApplyAllSources(
                 actor=actor,
             )
             gave = contributions(rows, values)
+            unused = {added.key for added in command.new_fields} - set(targets)
             links = await self._record(
-                repos, command, found, gave, item.own_fields, actor, scope
+                repos, command, found, gave, item.own_fields, unused, actor, scope
             )
             await self._uow.commit()
         undo_id = await keep(
@@ -188,6 +192,7 @@ class ApplyAllSources(
         found: SourcesRead,
         gave: Mapping[str, Contribution],
         own: frozenset[str],
+        unused: set[str],
         actor: Actor,
         scope: ContentFilter,
     ) -> tuple[LinkUndo, ...]:
@@ -202,7 +207,8 @@ class ApplyAllSources(
             if provider not in gave and provider not in command.records:
                 continue
             contributed = gave.get(provider, Contribution())
-            placed = {**contributed.mapping, **command.mappings.get(provider, {})}
+            chosen = {**contributed.mapping, **command.mappings.get(provider, {})}
+            placed = {k: v for k, v in chosen.items() if v not in unused}
             before = await record_on_link(
                 repos,
                 command.item_id,

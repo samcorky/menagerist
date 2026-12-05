@@ -266,6 +266,7 @@ def test_rows_follow_the_items_fields_and_the_rest_is_listed_apart() -> None:
             source_field="nickname",
             value="Zed",
             options=("name",),
+            new_kinds=(TargetKind.TEXT, TargetKind.LONGTEXT),
         )
     ]
 
