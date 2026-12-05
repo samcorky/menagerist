@@ -44,6 +44,7 @@ from app.modules.enrichment.application.list_source_records import ListSourceRec
 from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.look_up_source_record import LookUpSourceRecord
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
@@ -252,6 +253,17 @@ def get_review_item_use_case(
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
 ) -> ReviewItem:
     return ReviewItem(repos, guard, registry, settings, item_types, item_fields)
+
+
+def get_review_all_sources_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+) -> ReviewAllSources:
+    return ReviewAllSources(repos, guard, registry, settings, item_types, item_fields)
 
 
 def get_apply_review_use_case(
