@@ -72,14 +72,16 @@
 		connectionChoices,
 		matchingChoices,
 		reverseName,
-		type ConnectionChoice
+		type ConnectionChoice,
+		choiceText
 	} from '$lib/capture-connection';
 	import ItemHistory from '$lib/components/item-history.svelte';
 	import ConnectCreateRows from '$lib/components/connect-create-rows.svelte';
 	import { createOffer, type CreateChoice } from '$lib/connect-create';
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
 	import ConnectionCard from '$lib/components/connection-card.svelte';
-	import { groupConnections } from '$lib/connection-groups';
+	import { familySections, groupConnections } from '$lib/connection-groups';
+	import { asApplied } from '$lib/edge-types';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import { appearanceOf, inheritedFromParent } from '$lib/type-inheritance';
@@ -129,6 +131,7 @@
 	// Connections grouped by relationship, as cards; a big group shows its first few until asked.
 	const GROUP_PREVIEW = 8;
 	const connectionGroups = $derived(groupConnections(edges, nodeId, edgeTypes));
+	const connectionSections = $derived(familySections(connectionGroups, edgeTypes));
 	const expandedGroups = new SvelteSet<string>();
 	function toggleGroup(key: string) {
 		if (expandedGroups.has(key)) expandedGroups.delete(key);
@@ -347,7 +350,7 @@
 		otherNodes = (await fetchItemsById(edges.map(otherNodeId))).filter(
 			(candidate) => candidate.id !== nodeId
 		);
-		edgeTypes = edgeTypesResult.data ?? [];
+		edgeTypes = asApplied(edgeTypesResult.data ?? []);
 		nodeTypes = nodeTypesResult ?? [];
 		// nodeSchema is a $derived and hasn't reacted to the nodeTypes assignment above
 		// yet within this synchronous block, so use schemaOfType (reads nodeTypes directly)
@@ -831,6 +834,70 @@
 	}
 </script>
 
+{#snippet connectionGroup(group: (typeof connectionGroups)[number], level: 'h3' | 'h4')}
+	{@const addable = edgeChoices.find(
+		(c) => c.typeSlug === group.slug && (!group.directed || c.reverse !== group.outgoing)
+	)}
+	{@const shown = expandedGroups.has(group.key) ? group.edges : group.edges.slice(0, GROUP_PREVIEW)}
+	<section class="space-y-2" aria-labelledby="group-{group.key}">
+		<div class="flex items-center justify-between gap-2">
+			<svelte:element this={level} id="group-{group.key}" class="text-sm font-medium">
+				{group.label}
+				<span class="font-normal text-muted-foreground">{group.edges.length}</span>
+			</svelte:element>
+			{#if addable}
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					onclick={() => startConnecting(group.slug, addable.reverse)}
+				>
+					<Plus class="size-4" />
+					Add<span class="sr-only">: {group.label}</span>
+				</Button>
+			{/if}
+		</div>
+		<!-- A row that scrolls sideways on a phone, a grid on wider screens. -->
+		<ul
+			class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:overflow-visible sm:px-0"
+		>
+			{#each shown as edge (edge.id)}
+				{@const et = edgeTypesById.get(edge.type)}
+				{@const other = nodesById.get(otherNodeId(edge))}
+				<li class="flex sm:min-w-0">
+					<ConnectionCard
+						itemId={otherNodeId(edge)}
+						{other}
+						look={itemTypeLook(other?.type, nodeTypes)}
+						doesNotFit={other !== undefined &&
+							!fitsLimits(
+								et,
+								edge.source_id === nodeId ? node?.type : other.type,
+								edge.source_id === nodeId ? other.type : node?.type,
+								parentOfType
+							)}
+						attributes={edge.attributes ?? {}}
+						schema={edgeTypeSchemaOf(edge)}
+						onedit={isEdgeEditable(edge) ? (trigger) => openEditEdge(edge, trigger) : undefined}
+						onremove={() => handleDeleteEdge(edge)}
+					/>
+				</li>
+			{/each}
+		</ul>
+		{#if group.edges.length > GROUP_PREVIEW}
+			<Button
+				type="button"
+				variant="link"
+				size="sm"
+				class="px-0"
+				onclick={() => toggleGroup(group.key)}
+			>
+				{expandedGroups.has(group.key) ? 'Show fewer' : `Show all ${group.edges.length}`}
+			</Button>
+		{/if}
+	</section>
+{/snippet}
+
 <svelte:head>
 	<title>{node?.name ?? 'Item'} - Menagerist</title>
 </svelte:head>
@@ -1158,75 +1225,23 @@
 						{#if edges.length === 0}
 							<p class="text-sm text-muted-foreground">No connections yet.</p>
 						{:else}
-							{#each connectionGroups as group (group.key)}
-								{@const addable = edgeChoices.find(
-									(c) =>
-										c.typeSlug === group.slug && (!group.directed || c.reverse !== group.outgoing)
-								)}
-								{@const shown = expandedGroups.has(group.key)
-									? group.edges
-									: group.edges.slice(0, GROUP_PREVIEW)}
-								<section class="space-y-2" aria-labelledby="group-{group.key}">
-									<div class="flex items-center justify-between gap-2">
-										<h3 id="group-{group.key}" class="text-sm font-medium">
-											{group.label}
-											<span class="font-normal text-muted-foreground">{group.edges.length}</span>
-										</h3>
-										{#if addable}
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												onclick={() => startConnecting(group.slug, addable.reverse)}
-											>
-												<Plus class="size-4" />
-												Add<span class="sr-only">: {group.label}</span>
-											</Button>
-										{/if}
-									</div>
-									<!-- A row that scrolls sideways on a phone, a grid on wider screens. -->
-									<ul
-										class="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:overflow-visible sm:px-0"
+							{#each connectionSections as section (section.key)}
+								{#if section.title === null}
+									{@render connectionGroup(section.groups[0], 'h3')}
+								{:else}
+									<section
+										class="space-y-3 rounded-xl border bg-muted/30 p-3"
+										aria-labelledby="section-{section.key}"
 									>
-										{#each shown as edge (edge.id)}
-											{@const et = edgeTypesById.get(edge.type)}
-											{@const other = nodesById.get(otherNodeId(edge))}
-											<li class="flex sm:min-w-0">
-												<ConnectionCard
-													itemId={otherNodeId(edge)}
-													{other}
-													look={itemTypeLook(other?.type, nodeTypes)}
-													doesNotFit={other !== undefined &&
-														!fitsLimits(
-															et,
-															edge.source_id === nodeId ? node?.type : other.type,
-															edge.source_id === nodeId ? other.type : node?.type,
-															parentOfType
-														)}
-													attributes={edge.attributes ?? {}}
-													schema={edgeTypeSchemaOf(edge)}
-													onedit={isEdgeEditable(edge)
-														? (trigger) => openEditEdge(edge, trigger)
-														: undefined}
-													onremove={() => handleDeleteEdge(edge)}
-												/>
-											</li>
+										<h3 id="section-{section.key}" class="font-heading text-sm font-semibold">
+											{section.title}
+											<span class="font-normal text-muted-foreground">{section.count}</span>
+										</h3>
+										{#each section.groups as group (group.key)}
+											{@render connectionGroup(group, 'h4')}
 										{/each}
-									</ul>
-									{#if group.edges.length > GROUP_PREVIEW}
-										<Button
-											type="button"
-											variant="link"
-											size="sm"
-											class="px-0"
-											onclick={() => toggleGroup(group.key)}
-										>
-											{expandedGroups.has(group.key)
-												? 'Show fewer'
-												: `Show all ${group.edges.length}`}
-										</Button>
-									{/if}
-								</section>
+									</section>
+								{/if}
 							{/each}
 						{/if}
 
@@ -1276,7 +1291,7 @@
 															edgeTypeOpen = false;
 														}}
 													>
-														{choice.label}
+														{choiceText(choice)}
 													</button>
 												</li>
 											{/each}

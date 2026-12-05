@@ -11,11 +11,14 @@
 	let {
 		legend,
 		options,
-		selected = $bindable()
+		selected = $bindable(),
+		inherited = null
 	}: {
 		legend: string;
 		options: NodeTypeResponse[];
 		selected: string[];
+		/** The parent connection type's limit at this end, applied while none is chosen here. */
+		inherited?: { from: string; slugs: readonly string[] } | null;
 	} = $props();
 
 	const id = $props.id();
@@ -46,7 +49,11 @@ exists has none, so it shows the generic one. -->
 		aria-describedby="{id}-hint"
 	/>
 	<p id="{id}-hint" class="text-xs text-muted-foreground">
-		{#if selected.length === 0}
+		{#if selected.length === 0 && inherited && inherited.slugs.length > 0}
+			{inherited.from}'s limit: {inherited.slugs
+				.map((slug) => options.find((o) => o.slug === slug)?.label ?? slug)
+				.join(', ')}.
+		{:else if selected.length === 0}
 			Any item.
 		{:else if coversSubtypes}
 			Only these item types, and the subtypes of any that have them.
