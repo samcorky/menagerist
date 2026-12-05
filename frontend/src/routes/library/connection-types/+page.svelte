@@ -32,6 +32,8 @@
 	import SchemaEditor from '$lib/components/schema-editor.svelte';
 	import ItemTypeLimit from '$lib/components/item-type-limit.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
+	import ParentTypeField from '$lib/components/parent-type-field.svelte';
+	import { asApplied, familyLabel, fetchAllEdgeTypes, subtypesOf } from '$lib/edge-types';
 	import { describeLimits } from '$lib/connection-limits';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { settleSchema } from '$lib/schema-editor-items';
@@ -72,6 +74,16 @@
 	}
 	void readItemTypes();
 	let schema = $state<AttributesSchema | null>(null);
+	let parent = $state<string | null>(null);
+	// Every connection type, for the parent picker and for naming a subtype after its parent.
+	let allTypes = $state<EdgeTypeResponse[]>([]);
+	const editingType = $derived(allTypes.find((t) => t.id === editingId) ?? null);
+	const parentType = $derived(parent ? allTypes.find((t) => t.slug === parent) : undefined);
+
+	async function readAllTypes() {
+		allTypes = (await fetchAllEdgeTypes()) ?? allTypes;
+	}
+	void readAllTypes();
 	let saving = $state(false);
 
 	let exportingId = $state<string | null>(null);
@@ -100,8 +112,10 @@
 		sourceTypes = [];
 		targetTypes = [];
 		schema = null;
+		parent = null;
 		editorOpen = true;
 		void readItemTypes();
+		void readAllTypes();
 	}
 
 	function openEdit(et: EdgeTypeResponse) {
@@ -113,10 +127,12 @@
 		holder = et.holder;
 		sourceTypes = [...et.source_types];
 		targetTypes = [...et.target_types];
+		parent = et.parent ?? null;
 		// As the schema editor will write it, so opening the editor is not a change.
 		schema = settleSchema((et.attributes_schema as AttributesSchema | null) ?? null, 'connection');
 		editorOpen = true;
 		void readItemTypes();
+		void readAllTypes();
 	}
 
 	async function handleSubmit(event: SubmitEvent) {
@@ -134,7 +150,8 @@
 					holder: directional ? holder : 'none',
 					source_types: sourceTypes,
 					target_types: targetTypes,
-					attributes_schema: schema
+					attributes_schema: schema,
+					parent
 				}
 			});
 			if (result.error || !result.data) {
@@ -143,6 +160,7 @@
 				list.rows = relTypes.map((et) => (et.id === id ? result.data! : et));
 				editorOpen = false;
 				toast.success('Saved');
+				void readAllTypes();
 			}
 		} else {
 			const result = await createEdgeType({
@@ -155,7 +173,8 @@
 					holder: directional ? holder : 'none',
 					source_types: sourceTypes,
 					target_types: targetTypes,
-					attributes_schema: schema
+					attributes_schema: schema,
+					parent: parent ?? undefined
 				}
 			});
 			if (result.error || !result.data) {
@@ -166,12 +185,20 @@
 				list.rows = [result.data, ...relTypes];
 				editorOpen = false;
 				toast.success('Connection type created');
+				void readAllTypes();
 			}
 		}
 		saving = false;
 	}
 
 	function handleDelete(et: EdgeTypeResponse) {
+		const subtypes = subtypesOf(et.slug, allTypes);
+		if (subtypes.length > 0) {
+			toast.error(`${et.label} has subtypes`, {
+				description: `Move or delete ${subtypes.map((t) => t.label).join(', ')} first.`
+			});
+			return;
+		}
 		// Optimistically remove with undo window; restore if the server rejects (e.g. 409 in use)
 		list.rows = relTypes.filter((r) => r.id !== et.id);
 
@@ -189,6 +216,8 @@
 				toast.error("Couldn't delete relationship type", {
 					description: errorMessage(result.error)
 				});
+			} else {
+				void readAllTypes();
 			}
 		}, 5000);
 
@@ -248,7 +277,7 @@
 					<li class="flex items-center gap-3 px-3 py-2">
 						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-2">
-								<span class="truncate font-medium">{et.label}</span>
+								<span class="truncate font-medium">{familyLabel(et, allTypes)}</span>
 								{#if et.reverse_label}
 									<span class="truncate text-sm text-muted-foreground">← {et.reverse_label}</span>
 								{/if}
@@ -257,9 +286,9 @@
 							{#if et.description}
 								<p class="truncate text-sm text-muted-foreground">{et.description}</p>
 							{/if}
-							{#if describeLimits(et, itemTypeLabels)}
+							{#if describeLimits(asApplied([et])[0], itemTypeLabels)}
 								<p class="truncate text-xs text-muted-foreground">
-									Joins {describeLimits(et, itemTypeLabels)}
+									Joins {describeLimits(asApplied([et])[0], itemTypeLabels)}
 								</p>
 							{/if}
 						</div>
@@ -334,7 +363,8 @@
 		holder,
 		sourceTypes,
 		targetTypes,
-		schema
+		schema,
+		parent
 	}}
 	onSubmit={handleSubmit}
 	onClose={() => (editorOpen = false)}
@@ -358,6 +388,7 @@
 			placeholder="e.g. Director of (optional)"
 		/>
 	</div>
+	<ParentTypeField bind:parent types={allTypes} editing={editingType} kind="connection" />
 	<div class="space-y-1.5">
 		<Label for="rel-description">Description</Label>
 		<Textarea id="rel-description" bind:value={description} placeholder="Optional description" />
@@ -392,8 +423,18 @@
 		</div>
 	{/if}
 	<div class="grid gap-3 sm:grid-cols-2">
-		<ItemTypeLimit legend="Starts from" options={itemTypes} bind:selected={sourceTypes} />
-		<ItemTypeLimit legend="Points to" options={itemTypes} bind:selected={targetTypes} />
+		<ItemTypeLimit
+			legend="Starts from"
+			options={itemTypes}
+			bind:selected={sourceTypes}
+			inherited={parentType ? { from: parentType.label, slugs: parentType.source_types } : null}
+		/>
+		<ItemTypeLimit
+			legend="Points to"
+			options={itemTypes}
+			bind:selected={targetTypes}
+			inherited={parentType ? { from: parentType.label, slugs: parentType.target_types } : null}
+		/>
 	</div>
 	<SchemaEditor
 		bind:schema

@@ -16,7 +16,8 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError, uploadErrorMessage } from '$lib/api/errors';
-	import { connectionBody, connectionChoices } from '$lib/capture-connection';
+	import { connectionBody, connectionChoices, choiceText } from '$lib/capture-connection';
+	import { asApplied } from '$lib/edge-types';
 	import { allowsItemType, parentsByType } from '$lib/connection-limits';
 	import * as Combobox from '$lib/components/ui/combobox/index.js';
 	import type { ComboboxItem } from '$lib/components/ui/combobox/index.js';
@@ -74,7 +75,7 @@
 	$effect(() => {
 		if (!captureController.open) return;
 		void listEdgeTypes({ query: { limit: 100 } }).then((r) => {
-			edgeTypes = r.data ?? [];
+			edgeTypes = asApplied(r.data ?? []);
 			const last = captureController.lastConnection;
 			if (last && connectionChoices(edgeTypes).some((c) => c.key === last.key)) {
 				connectionKey = last.key;
@@ -346,7 +347,7 @@
 					<NativeSelect id="capture-connection" bind:value={connectionKey}>
 						<NativeSelectOption value="">Nothing</NativeSelectOption>
 						{#each choices as option (option.key)}
-							<NativeSelectOption value={option.key}>{option.label}…</NativeSelectOption>
+							<NativeSelectOption value={option.key}>{choiceText(option)}…</NativeSelectOption>
 						{/each}
 					</NativeSelect>
 					{#if choice}

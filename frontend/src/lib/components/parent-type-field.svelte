@@ -1,22 +1,25 @@
 <script lang="ts">
-	import type { NodeTypeResponse } from '$lib/api/client';
+	import type { SubtypeOption } from '$lib/type-inheritance';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import { inheritedFieldRows, parentChoices } from '$lib/type-inheritance';
 
-	// The "Subtype of" part of the item type editor: pick the type this one is a subtype of, or none.
+	// The "Subtype of" part of a type editor: pick the type this one is a subtype of, or none.
 	// A subtype uses its parent's fields as well as its own, so they are listed here, read-only.
 	let {
 		parent = $bindable(null as string | null),
 		types,
-		editing = null
+		editing = null,
+		kind = 'item'
 	}: {
 		/** The slug of the parent type, or null for a top-level type. */
 		parent?: string | null;
-		/** Every item type the person has. */
-		types: NodeTypeResponse[];
+		/** Every type of this kind the person has. */
+		types: SubtypeOption[];
 		/** The type being edited; null while a new one is created. */
-		editing?: NodeTypeResponse | null;
+		editing?: SubtypeOption | null;
+		/** Which editor this is, for the wording. */
+		kind?: 'item' | 'connection';
 	} = $props();
 
 	const id = $props.id();
@@ -36,22 +39,28 @@
 		aria-describedby="{id}-hint"
 		onchange={(e) => (parent = e.currentTarget.value || null)}
 	>
-		<NativeSelect.Option value="">None (a top-level item type)</NativeSelect.Option>
+		<NativeSelect.Option value="">None (a top-level {kind} type)</NativeSelect.Option>
 		{#each choices.options as option (option.slug)}
 			<NativeSelect.Option value={option.slug}>{option.label}</NativeSelect.Option>
 		{/each}
 		<!-- A parent that has gone stays in the list so the choice is not silently lost. -->
 		{#if parent && !parentType}
-			<NativeSelect.Option value={parent}>{parent} (no longer an item type)</NativeSelect.Option>
+			<NativeSelect.Option value={parent}>{parent} (no longer a type)</NativeSelect.Option>
 		{/if}
 	</NativeSelect.Root>
 	<p id="{id}-hint" class="text-xs text-muted-foreground">
 		{#if locked}
 			{editing?.label} has subtypes ({choices.lockedBy.map((t) => t.label).join(', ')}), so it
 			cannot be a subtype itself. Move or delete them first.
+		{:else if parentType && kind === 'connection'}
+			Uses {parentType.label}'s fields as well as its own, and {parentType.label}'s item type limits
+			where it sets none. Asking for {parentType.label} also finds this one.
 		{:else if parentType}
 			Uses {parentType.label}'s fields as well as its own, and {parentType.label}'s icon and colour
 			until it sets its own. Items of {parentType.label} are found together with this type's.
+		{:else if kind === 'connection'}
+			Make this a subtype of another connection type, such as Parent of under Family. Related
+			connections then show together, and each keeps its own wording and direction.
 		{:else}
 			Make this a subtype of another item type, such as Poster under Memorabilia. A subtype uses its
 			parent's fields as well as its own.

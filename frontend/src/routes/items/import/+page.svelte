@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { familyLabel, inFamilyOrder } from '$lib/edge-types';
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -515,9 +516,9 @@
 												<NativeSelectOption value="">
 													{lookups.relationships ? 'Choose a connection type' : 'Loading…'}
 												</NativeSelectOption>
-												{#each lookups.relationships ?? [] as option (option.slug)}
+												{#each inFamilyOrder(lookups.relationships ?? []) as option (option.slug)}
 													<NativeSelectOption value={option.slug}>
-														{option.label}
+														{familyLabel(option, lookups.relationships ?? [])}
 													</NativeSelectOption>
 												{/each}
 											</NativeSelect>

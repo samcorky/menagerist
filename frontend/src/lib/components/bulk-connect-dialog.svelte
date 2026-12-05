@@ -11,6 +11,7 @@
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { itemCount, unknownItemIds } from '$lib/bulk-actions';
 	import { allowsItemType, parentsByType } from '$lib/connection-limits';
+	import { asApplied, familyLabel, inFamilyOrder } from '$lib/edge-types';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -66,7 +67,7 @@
 		target = null;
 		error = null;
 		void listEdgeTypes({ query: { limit: 100 } }).then((r) => {
-			types = r.data ?? [];
+			types = asApplied(r.data ?? []);
 		});
 		void fetchAllNodeTypes().then((all) => {
 			itemTypes = all ?? [];
@@ -137,8 +138,10 @@
 					<Label for="bulk-connect-type">Connection</Label>
 					<NativeSelect.Root id="bulk-connect-type" bind:value={typeSlug} disabled={types === null}>
 						<NativeSelect.Option value="">Choose a connection</NativeSelect.Option>
-						{#each types ?? [] as type (type.slug)}
-							<NativeSelect.Option value={type.slug}>{type.label}</NativeSelect.Option>
+						{#each inFamilyOrder(types ?? []) as type (type.slug)}
+							<NativeSelect.Option value={type.slug}>
+								{familyLabel(type, types ?? [])}
+							</NativeSelect.Option>
 						{/each}
 					</NativeSelect.Root>
 				</div>

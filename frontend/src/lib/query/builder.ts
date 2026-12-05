@@ -1,3 +1,4 @@
+import { familyLabel, subtypesOf } from '$lib/edge-types';
 import { decodeQuery, encodeQuery } from './codec';
 import {
 	findField,
@@ -338,6 +339,7 @@ export type RelationshipChoice = {
 	label: string;
 	reverse_label: string | null;
 	directional: boolean;
+	parent?: string | null;
 };
 
 /** An item the "Is connected to" picker can offer. */
@@ -431,9 +433,29 @@ export function directionChoices(
 	];
 }
 
-/** A relationship's option text: its label, and the reverse label when it has one. */
-export function relationshipOptionLabel(r: RelationshipChoice): string {
-	return r.directional && r.reverse_label ? `${r.label} / ${r.reverse_label}` : r.label;
+/**
+ * A relationship's option text: its label, and the reverse label when it has one. Among `all`,
+ * a subtype is named after its parent, and a parent says that it covers its subtypes.
+ */
+export function relationshipOptionLabel(
+	r: RelationshipChoice,
+	all: readonly RelationshipChoice[] = []
+): string {
+	const name = familyLabel(r, all);
+	const both = r.directional && r.reverse_label ? `${name} / ${r.reverse_label}` : name;
+	return subtypesOf(r.slug, all).length > 0 ? `${both} (and its subtypes)` : both;
+}
+
+/**
+ * A relationship as a condition on it behaves: naming a parent covers its subtypes, so it
+ * has a direction to choose where any of the family has one.
+ */
+export function withFamilyDirection(
+	r: RelationshipChoice | null,
+	all: readonly RelationshipChoice[]
+): RelationshipChoice | null {
+	if (!r || r.directional || !subtypesOf(r.slug, all).some((s) => s.directional)) return r;
+	return { ...r, directional: true };
 }
 
 export function withCollectionMode(c: Condition, mode: 'any' | 'none'): Condition {

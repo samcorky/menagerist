@@ -1,5 +1,6 @@
 import type { EdgeTypeResponse } from '$lib/api/client';
 import { allowsItemType, type ParentsByType } from '$lib/connection-limits';
+import { inFamilyOrder, parentName } from '$lib/edge-types';
 
 /** One way a new item can be connected: a connection type, read from one end. */
 export type ConnectionChoice = {
@@ -10,6 +11,8 @@ export type ConnectionChoice = {
 	reverse: boolean;
 	/** How the new item reads it, e.g. "Stored in". */
 	label: string;
+	/** The name of the type's parent, such as "Family"; unset for a top-level type. */
+	family?: string;
 	/** The item types the picked item may be; empty allows any. */
 	pickedTypes: readonly string[];
 };
@@ -33,14 +36,16 @@ export function connectionChoices(
 	parents?: ParentsByType
 ): ConnectionChoice[] {
 	const filter = newItemType !== undefined;
-	return types.flatMap((type) => {
+	return inFamilyOrder(types).flatMap((type) => {
 		const choices: ConnectionChoice[] = [];
+		const family = parentName(type, types) ?? undefined;
 		if (!filter || allowsItemType(type.source_types, newItemType, parents)) {
 			choices.push({
 				key: `${type.slug}:forward`,
 				typeSlug: type.slug,
 				reverse: false,
 				label: type.label,
+				family,
 				pickedTypes: type.target_types ?? []
 			});
 		}
@@ -54,11 +59,17 @@ export function connectionChoices(
 				typeSlug: type.slug,
 				reverse: true,
 				label,
+				family,
 				pickedTypes: type.source_types ?? []
 			});
 		}
 		return choices;
 	});
+}
+
+/** A reading as a list shows it: under its family's name where it has one. */
+export function choiceText(choice: Pick<ConnectionChoice, 'label' | 'family'>): string {
+	return choice.family ? `${choice.family} › ${choice.label}` : choice.label;
 }
 
 /**
@@ -100,7 +111,7 @@ export function matchingChoices(
 	const text = search.trim().toLowerCase();
 	return choices.filter(
 		(choice) =>
-			(choice.label.toLowerCase().includes(text) || choice.typeSlug.includes(text)) &&
+			(choiceText(choice).toLowerCase().includes(text) || choice.typeSlug.includes(text)) &&
 			pickedItemTypes.every((type) => allowsItemType(choice.pickedTypes, type, parents))
 	);
 }

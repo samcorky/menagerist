@@ -24,6 +24,14 @@ export function appearanceOf(
 	};
 }
 
+/** What the "Subtype of" picker reads from an item type or a connection type. */
+export type SubtypeOption = {
+	slug: string;
+	label: string;
+	parent?: string | null;
+	attributes_schema?: Record<string, unknown> | null;
+};
+
 type SchemaType = {
 	attributes_schema?: { properties?: Record<string, unknown> } | Record<string, unknown> | null;
 	effective_schema?: { properties?: Record<string, unknown> } | Record<string, unknown> | null;

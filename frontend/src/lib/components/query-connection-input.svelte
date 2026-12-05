@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inFamilyOrder } from '$lib/edge-types';
 	import { Plus } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
@@ -10,6 +11,7 @@
 		DEPTH_CHOICES,
 		directionChoices,
 		relationshipOptionLabel,
+		withFamilyDirection,
 		withConnectionDepth,
 		withConnectionDirection,
 		withConnectionFilter,
@@ -36,9 +38,10 @@
 		onchange: (condition: Condition) => void;
 	} = $props();
 
+	const all = $derived(view.relationships ?? []);
 	const relationship = $derived(
 		condition.relationship
-			? (view.relationships?.find((r) => r.slug === condition.relationship) ?? null)
+			? withFamilyDirection(all.find((r) => r.slug === condition.relationship) ?? null, all)
 			: null
 	);
 	// A relationship that is not in the list (yet, or any more) stays selectable so the row can show it.
@@ -50,7 +53,7 @@
 	const showDepth = $derived(canChooseDepth(condition, relationship));
 
 	function onRelationship(slug: string) {
-		const chosen = view.relationships?.find((r) => r.slug === slug) ?? null;
+		const chosen = withFamilyDirection(all.find((r) => r.slug === slug) ?? null, all);
 		onchange(withConnectionRelationship(condition, chosen));
 	}
 </script>
@@ -71,8 +74,8 @@
 						: `${condition.relationship} (no longer exists)`}
 				</NativeSelect.Option>
 			{/if}
-			{#each view.relationships ?? [] as r (r.slug)}
-				<NativeSelect.Option value={r.slug}>{relationshipOptionLabel(r)}</NativeSelect.Option>
+			{#each inFamilyOrder(all) as r (r.slug)}
+				<NativeSelect.Option value={r.slug}>{relationshipOptionLabel(r, all)}</NativeSelect.Option>
 			{/each}
 		</NativeSelect.Root>
 		{#if directions.length > 0}
