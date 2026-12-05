@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import { applyReview, reviewItem, undoReview, type ReviewResponse } from '$lib/api/client';
+	import { applyReview, reviewItem, type ReviewResponse } from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import ReviewRow from '$lib/components/review-row.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -16,6 +16,7 @@
 		summary,
 		type Choices
 	} from '$lib/review';
+	import { announceApplied } from '$lib/undo-enrichment';
 
 	// Review what a record at a source would change on an item, field by field. Nothing is
 	// written until Apply, and an apply can be undone from the toast that follows it.
@@ -39,8 +40,6 @@
 		/** The item was changed by an apply or put back by an undo. */
 		onChanged: () => void;
 	} = $props();
-
-	const UNDO_TOAST_MS = 10000;
 
 	let review = $state<ReviewResponse | null>(null);
 	let choices = $state<Choices>({ ticks: {}, targets: {} });
@@ -133,29 +132,7 @@
 		}
 		onOpenChange(false);
 		onChanged();
-		const undoId = result.data.undo_id;
-		toast.success(count === 1 ? 'Filled in 1 field' : `Filled in ${count} fields`, {
-			duration: UNDO_TOAST_MS,
-			action: undoId ? { label: 'Undo', onClick: () => void undo(undoId) } : undefined
-		});
-	}
-
-	async function undo(undoId: string) {
-		const result = await undoReview({
-			path: { node_id: itemId },
-			body: { undo_id: undoId }
-		});
-		if (result.error) {
-			toast.error("Couldn't undo", {
-				description:
-					result.response?.status === 409
-						? 'The item has changed since, so it was left as it is.'
-						: errorMessage(result.error)
-			});
-			return;
-		}
-		toast.success('Put back as it was');
-		onChanged();
+		announceApplied(itemId, count, result.data.undo_id, onChanged);
 	}
 
 	const hasEmpty = $derived(!!review?.rows.some((r) => r.target !== null && r.status === 'new'));

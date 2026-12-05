@@ -28,6 +28,11 @@ export function wordsFor(source: ItemSourceResponse): { status: string; action: 
 			};
 }
 
+/** Whether there are matches at two sources or more, to compare side by side. */
+export function canCombine(sources: ItemSourceResponse[]): boolean {
+	return sources.filter(linkedTo).length > 1;
+}
+
 /** Whether other records can be looked for: a link to go on, and a source still without one. */
 export function canSuggest(sources: ItemSourceResponse[]): boolean {
 	return sources.some(linkedTo) && !sources.every(linkedTo);
