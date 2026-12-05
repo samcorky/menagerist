@@ -2664,3 +2664,13 @@ A person's birth date, places and ids are best held by Wikidata, which also name
 - **Dates keep their precision** (day, month or year); anything coarser or before the common era is left out. A preferred statement wins and a deprecated one is never used. Places and occupations take a second request for their names, in English.
 - **No pictures:** they are on Wikimedia Commons under licences of their own (#364).
 - **"Powered by Wikidata" sits beside its credit** (`credit-logos/wikidata.svg`, "Powered by WIKIDATA (plain).svg" from Wikimedia Commons, unaltered). Wikidata's data access page offers these badges and asks for credit although CC0 requires none, without implying endorsement; the credit links only to Wikidata and carries a trademark notice. The Status page gives the source a globe.
+
+## All of a type's sources are reviewed side by side (2026-12-05)
+
+Each source had its own review, and nothing decided what happens when they differ (#965).
+
+- **One comparison** (`combined_review`) serves the combined review and, later, one-click enrich. Values are compared by meaning only where meaning is certain: text whatever its case, accents and spacing, dates by how much of them is written, lists entry by entry. Anything else differs.
+- **The type's source order decides** what is proposed; a fuller date completes one that agrees with it, whichever source gives it.
+- **Typed values are never overwritten** without being picked. A value picked from a later source stays while that source still gives it.
+- **Lists merge** after the person's own entries. Each match keeps a digest of every list entry its source has given (`enrichment_links.given`), so a removed one stays removed, also after matching another record.
+- **A source that is off, unmatched or down is left out and says so.** Applying reads the sources again, writes the item once and gives one undo for the item and every match.
