@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { CombinedRowResponse } from '$lib/api/client';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import { outcomeWords, shownValue } from '$lib/combined-review';
@@ -14,7 +15,8 @@
 		ticked,
 		pick,
 		ontick,
-		onpick
+		onpick,
+		ondrop
 	}: {
 		row: CombinedRowResponse;
 		/** The item field's name. */
@@ -26,6 +28,8 @@
 		pick: string | null;
 		ontick: (on: boolean) => void;
 		onpick: (provider: string) => void;
+		/** Given for a field proposed in this review: stop proposing it. */
+		ondrop?: () => void;
 	} = $props();
 
 	const id = $props.id();
@@ -45,6 +49,18 @@
 		<div class="min-w-0">
 			<p class="text-sm font-medium break-words">{label}</p>
 			<p class="text-xs text-muted-foreground">{outcomeWords(row, sources)}</p>
+			{#if ondrop}
+				<p class="text-xs text-muted-foreground">New field on this item</p>
+				<Button
+					type="button"
+					variant="link"
+					size="sm"
+					class="h-auto p-0 text-xs pointer-coarse:min-h-11"
+					onclick={ondrop}
+				>
+					Don't add {label}
+				</Button>
+			{/if}
 			{#if row.status !== 'new'}
 				<p class="text-xs text-muted-foreground">{statusWords(row.status)}</p>
 			{/if}

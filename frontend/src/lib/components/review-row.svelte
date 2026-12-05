@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { ReviewRowResponse } from '$lib/api/client';
+	import FieldTargetSelect from '$lib/components/field-target-select.svelte';
+	import NewFieldForm from '$lib/components/new-field-form.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
+	import type { NewFieldKind } from '$lib/new-field';
 	import { rowStatusWords, sourceFieldName, valueText } from '$lib/review';
 
 	// One field of the record: whether to use it, what the item holds, what would be written and
@@ -11,18 +13,26 @@
 		fields,
 		ticked,
 		readonly = false,
+		own,
 		ontick,
-		ontarget
+		ontarget,
+		onadd
 	}: {
 		row: ReviewRowResponse;
 		/** The name of each item field a value can go to, by key. */
 		fields: Record<string, string>;
+		/** The keys of the fields only this item has. */
+		own: string[];
 		ticked: boolean;
 		/** Nothing can be changed: the source's terms allow no apply. */
 		readonly?: boolean;
 		ontick: (on: boolean) => void;
 		ontarget: (target: string) => void;
+		/** Add a field for the value; resolves to why it could not be, or null. */
+		onadd: (label: string, kind: NewFieldKind) => Promise<string | null>;
 	} = $props();
+
+	let adding = $state(false);
 
 	const id = $props.id();
 	const name = $derived(sourceFieldName(row.source_field));
@@ -63,24 +73,26 @@
 		<p class="break-words {placed ? '' : 'text-muted-foreground'}">{incoming}</p>
 	</div>
 	<div class="min-w-0">
-		{#if row.options.length > 0}
-			<label class="sr-only" for="{id}-target">Where {name} goes</label>
-			<NativeSelect.Root
-				id="{id}-target"
-				class="w-full"
-				disabled={readonly}
+		{#if row.options.length > 0 || row.new_kinds.length > 0}
+			<FieldTargetSelect
+				label="Where {name} goes"
 				value={row.target ?? ''}
-				onchange={(e) => e.currentTarget.value && ontarget(e.currentTarget.value)}
-			>
-				{#if !placed}
-					<NativeSelect.Option value="">Choose a field…</NativeSelect.Option>
-				{/if}
-				{#each row.options as option (option)}
-					<NativeSelect.Option value={option}>{fields[option] ?? option}</NativeSelect.Option>
-				{/each}
-			</NativeSelect.Root>
+				options={row.options}
+				{fields}
+				{own}
+				{adding}
+				canAdd={row.new_kinds.length > 0}
+				disabled={readonly}
+				{ontarget}
+				onadd={() => (adding = true)}
+			/>
 		{:else}
 			<p class="text-sm text-muted-foreground">No field fits</p>
 		{/if}
 	</div>
+	{#if adding}
+		<div class="md:col-span-full">
+			<NewFieldForm {name} kinds={row.new_kinds} {onadd} oncancel={() => (adding = false)} />
+		</div>
+	{/if}
 </li>

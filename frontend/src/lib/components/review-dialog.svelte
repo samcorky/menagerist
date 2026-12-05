@@ -2,7 +2,12 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
-	import { applyReview, reviewItem, type ReviewResponse } from '$lib/api/client';
+	import {
+		applyReview,
+		reviewItem,
+		type NewFieldRequest,
+		type ReviewResponse
+	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import ReviewRow from '$lib/components/review-row.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -16,6 +21,7 @@
 		summary,
 		type Choices
 	} from '$lib/review';
+	import { newField, type NewFieldKind } from '$lib/new-field';
 	import { announceApplied } from '$lib/undo-enrichment';
 
 	// Review what a record at a source would change on an item, field by field. Nothing is
@@ -46,6 +52,7 @@
 	// Fields the person ticked or unticked, and the targets they chose, kept across a re-read.
 	const touched = new SvelteSet<string>();
 	let redirected = $state<Record<string, string>>({});
+	let newFields = $state<NewFieldRequest[]>([]);
 	let loading = $state(false);
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
@@ -61,12 +68,17 @@
 			review = null;
 			touched.clear();
 			redirected = {};
+			newFields = [];
 			choices = { ticks: {}, targets: {} };
 			void load();
 		});
 	});
 
-	async function load() {
+	/**
+	 * Read the review with the choices made so far. With `keep`, a refusal leaves the review on
+	 * screen and is returned, for whoever asked to say.
+	 */
+	async function load({ keep = false } = {}): Promise<string | null> {
 		const mine = ++requestId;
 		loading = true;
 		failure = null;
@@ -75,18 +87,35 @@
 			body: {
 				provider,
 				external_id: recordId ?? undefined,
-				mapping: redirected
+				mapping: redirected,
+				new_fields: newFields
 			}
 		});
-		if (mine !== requestId) return;
+		if (mine !== requestId) return null;
 		loading = false;
 		if (result.error || !result.data) {
+			const why = networkAwareError(result).description ?? errorMessage(result.error);
+			if (keep) return why;
 			review = null;
-			failure = networkAwareError(result).description ?? errorMessage(result.error);
-			return;
+			failure = why;
+			return why;
 		}
 		review = result.data;
 		choices = choicesFor(result.data, touched, choices);
+		return null;
+	}
+
+	async function addField(sourceField: string, label: string, kind: NewFieldKind) {
+		if (!review) return null;
+		const before = { newFields, redirected, choices };
+		const added = newField(label, kind, review.taken_keys);
+		newFields = [...newFields, added];
+		redirected = redirect(redirected, sourceField, added.key);
+		touched.add(sourceField);
+		choices = { ...choices, ticks: { ...choices.ticks, [sourceField]: true } };
+		const problem = await load({ keep: true });
+		if (problem !== null) ({ newFields, redirected, choices } = before);
+		return problem;
 	}
 
 	function tick(field: string, on: boolean) {
@@ -115,7 +144,7 @@
 		const count = summary(review, choices.ticks);
 		const result = await applyReview({
 			path: { node_id: itemId },
-			body: applyBody(review, choices.ticks, provider)
+			body: applyBody(review, choices.ticks, provider, newFields)
 		});
 		applying = false;
 		if (result.error || !result.data) {
@@ -170,10 +199,12 @@
 							<ReviewRow
 								{row}
 								fields={review.fields}
+								own={review.own_fields}
 								ticked={choices.ticks[row.source_field] === true}
 								readonly={!review.can_apply}
 								ontick={(on) => tick(row.source_field, on)}
 								ontarget={(target) => chooseTarget(row.source_field, target)}
+								onadd={(label, kind) => addField(row.source_field, label, kind)}
 							/>
 						{/each}
 					</ul>

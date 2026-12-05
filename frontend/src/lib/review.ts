@@ -1,6 +1,7 @@
 import type {
 	ApplyReviewRequest,
 	FieldStatus,
+	NewFieldRequest,
 	ReviewResponse,
 	ReviewRowResponse
 } from '$lib/api/client';
@@ -70,7 +71,8 @@ export function canApply(review: ReviewResponse, ticks: Record<string, boolean>)
 export function applyBody(
 	review: ReviewResponse,
 	ticks: Record<string, boolean>,
-	provider: string
+	provider: string,
+	newFields: NewFieldRequest[] = []
 ): ApplyReviewRequest {
 	const fields = review.rows
 		.filter((row) => row.target !== null && ticks[row.source_field])
@@ -84,7 +86,8 @@ export function applyBody(
 		external_id: review.external_id,
 		version: review.version,
 		fields,
-		mapping
+		mapping,
+		...(newFields.length > 0 && { new_fields: newFields })
 	};
 }
 
