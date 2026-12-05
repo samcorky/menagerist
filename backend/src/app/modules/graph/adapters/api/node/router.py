@@ -50,6 +50,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_item_fields_use_case,
     get_list_node_history_use_case,
     get_list_nodes_use_case,
+    get_preview_duplicate_use_case,
     get_promote_extra_schema_field_use_case,
     get_purge_deleted_node_use_case,
     get_random_node_use_case,
@@ -64,6 +65,7 @@ from app.modules.graph.adapters.api.node.schemas import (
     DeletedNodeResponse,
     DeleteNodesRequest,
     DuplicateNodeRequest,
+    DuplicatePreviewResponse,
     HistoryEntryResponse,
     ItemFieldResponse,
     NodeAggregateRequest,
@@ -117,6 +119,10 @@ from app.modules.graph.application.list_node_history import (
     ListNodeHistoryQuery,
 )
 from app.modules.graph.application.list_nodes import ListNodes, ListNodesQuery, NodeSort
+from app.modules.graph.application.preview_duplicate import (
+    PreviewDuplicate,
+    PreviewDuplicateQuery,
+)
 from app.modules.graph.application.promote_extra_schema_field import (
     PromoteExtraSchemaField,
     PromoteExtraSchemaFieldCommand,
@@ -1024,6 +1030,31 @@ async def duplicate_node(
     """
     node = await use_case.handle(payload.to_command(node_id), actor)
     return NodeResponse.from_domain(node)
+
+
+@router.get(
+    "/{node_id}/duplicate/preview",
+    response_model=DuplicatePreviewResponse,
+    operation_id="preview_duplicate_node",
+    responses=error_response(
+        NodeNotFoundError,
+        detail="Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
+    ),
+)
+async def preview_duplicate_node(
+    node_id: NodeId,
+    use_case: Annotated[PreviewDuplicate, Depends(get_preview_duplicate_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    item_type: Annotated[
+        str | None,
+        Query(alias="type", description="The type to copy it as; none means untyped."),
+    ] = None,
+) -> DuplicatePreviewResponse:
+    """List the values a copy made as another type would not take with it."""
+    preview = await use_case.handle(
+        PreviewDuplicateQuery(node_id=node_id, type=item_type), actor
+    )
+    return DuplicatePreviewResponse.from_preview(preview)
 
 
 @router.delete(

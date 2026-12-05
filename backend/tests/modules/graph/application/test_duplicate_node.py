@@ -18,9 +18,15 @@ from app.modules.graph.application.duplicate_node import (
     DuplicateNode,
     DuplicateNodeCommand,
 )
+from app.modules.graph.application.preview_duplicate import (
+    PreviewDuplicate,
+    PreviewDuplicateQuery,
+)
 from app.modules.graph.domain.edge import Edge
-from app.modules.graph.domain.errors import NodeNotFoundError
+from app.modules.graph.domain.edge_type import EdgeType
+from app.modules.graph.domain.errors import NodeNotFoundError, NodeTypeNotFoundError
 from app.modules.graph.domain.node import Node
+from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
@@ -271,3 +277,256 @@ async def test_duplicate_of_an_unknown_item_is_not_found() -> None:
 
     assert uow.committed is False
     assert await repos.nodes.count(scope=ContentFilter.everyone()) == 0
+
+
+async def _types(repos: GraphRepos) -> None:
+    """A signature type, and a person type sharing two of its field keys."""
+    schemas = {
+        "signature": {
+            "type": "object",
+            "properties": {
+                "born": {"type": "string", "title": "Born"},
+                "year": {"type": "string", "title": "Year signed"},
+                "ink": {"type": "string", "title": "Ink"},
+            },
+        },
+        "person": {
+            "type": "object",
+            "properties": {
+                "born": {"type": "string"},
+                "year": {"type": "number"},
+                "nickname": {"type": "string"},
+                "gone": {"type": "string", "x-menagerist": {"archived": True}},
+            },
+        },
+    }
+    for slug, schema in schemas.items():
+        await repos.node_types.add(
+            NodeType.create(
+                owner_id=SYSTEM_ACTOR.id,
+                slug=slug,
+                label=slug.title(),
+                attributes_schema=schema,
+            )
+        )
+
+
+async def _signature(repos: GraphRepos) -> Node:
+    await _types(repos)
+    node = Node.create(
+        owner_id=SYSTEM_ACTOR.id,
+        name="Keanu Reeves",
+        type="signature",
+        description="Signed photo",
+        attributes={
+            "born": "Beirut",
+            "year": "2019",
+            "ink": "silver",
+            "nickname": "Neo",
+            "gone": "x",
+            "empty": "",
+        },
+        tags=["film"],
+        extra_schema={
+            "type": "object",
+            "properties": {
+                "nickname": {"type": "string", "title": "Called"},
+                "empty": {"type": "string"},
+            },
+        },
+    )
+    await repos.nodes.add(node)
+    return node
+
+
+async def test_duplicate_as_another_type_takes_only_what_fits_its_fields() -> None:
+    """A value carries over where the new type has a field it is valid for."""
+    use_case, _, repos, _ = _setup()
+    source = await _signature(repos)
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(node_id=source.id, name="Keanu Reeves", type="Person"),
+        SYSTEM_ACTOR,
+    )
+
+    assert copy.type == "person"
+    assert copy.attributes == {"born": "Beirut", "nickname": "Neo"}
+    assert copy.extra_schema is None
+    assert copy.description == "Signed photo"
+    assert copy.tags == ["film"]
+
+
+async def test_duplicate_as_another_type_can_keep_the_rest() -> None:
+    """Everything comes too, less own fields the new type already defines."""
+    use_case, _, repos, _ = _setup()
+    source = await _signature(repos)
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(
+            node_id=source.id, name="K", type="person", keep_unmatched=True
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert copy.attributes == source.attributes
+    assert copy.extra_schema is not None
+    assert list(copy.extra_schema["properties"]) == ["empty"]
+    assert source.extra_schema is not None
+    assert list(source.extra_schema["properties"]) == ["nickname", "empty"]
+
+
+async def test_duplicate_as_no_type_leaves_every_value_behind() -> None:
+    """With no type there are no fields for the values to go to."""
+    use_case, _, repos, _ = _setup()
+    source = await _signature(repos)
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(node_id=source.id, name="K", clear_type=True),
+        SYSTEM_ACTOR,
+    )
+
+    assert copy.type is None
+    assert copy.attributes == {}
+
+
+async def test_duplicate_naming_its_own_type_copies_everything() -> None:
+    """Choosing the type it already has is not a change."""
+    use_case, _, repos, _ = _setup()
+    source = await _signature(repos)
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(node_id=source.id, name="K", type="signature"),
+        SYSTEM_ACTOR,
+    )
+
+    assert copy.attributes == source.attributes
+    assert copy.extra_schema == source.extra_schema
+
+
+async def test_duplicate_as_a_type_that_does_not_exist_is_refused() -> None:
+    """A copy never creates a type."""
+    use_case, uow, repos, _ = _setup()
+    source = await _signature(repos)
+
+    with pytest.raises(NodeTypeNotFoundError):
+        await use_case.handle(
+            DuplicateNodeCommand(node_id=source.id, name="K", type="robot"),
+            SYSTEM_ACTOR,
+        )
+
+    assert uow.committed is False
+
+
+async def test_duplicate_as_another_type_skips_connections_it_cannot_have() -> None:
+    """A connection limited to the old type is not repeated on the copy."""
+    use_case, _, repos, _ = _setup()
+    source = await _signature(repos)
+    other = Node.create(owner_id=SYSTEM_ACTOR.id, name="Album")
+    await repos.nodes.add(other)
+    await repos.edge_types.add(
+        EdgeType.create(
+            owner_id=SYSTEM_ACTOR.id,
+            slug="signature-in",
+            label="In",
+            source_types=["signature"],
+        )
+    )
+    for slug in ("signature-in", "kept-with"):
+        await repos.edges.add(
+            Edge.create(
+                owner_id=SYSTEM_ACTOR.id,
+                source_id=source.id,
+                target_id=other.id,
+                type=slug,
+            )
+        )
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(
+            node_id=source.id, name="K", type="person", copy_relationships=True
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    edges = await repos.edges.list_for_node(
+        copy.id, scope=ContentFilter.everyone(), after=None, limit=10
+    )
+    assert [e.type for e in edges] == ["kept-with"]
+
+
+async def test_preview_names_what_would_be_left_behind() -> None:
+    """Each value that would not come, by the name its field has now."""
+    _, _, repos, _ = _setup()
+    source = await _signature(repos)
+    query = PreviewDuplicate(repos, InMemoryAccessGuard())
+
+    preview = await query.handle(
+        PreviewDuplicateQuery(node_id=source.id, type="person"), SYSTEM_ACTOR
+    )
+
+    assert [(f.key, f.label) for f in preview.left_behind] == [
+        ("year", "Year signed"),
+        ("ink", "Ink"),
+        ("gone", "gone"),
+    ]
+
+
+async def test_preview_of_the_same_type_leaves_nothing_behind() -> None:
+    """Without a change of type everything is copied."""
+    _, _, repos, _ = _setup()
+    source = await _signature(repos)
+    query = PreviewDuplicate(repos, InMemoryAccessGuard())
+
+    preview = await query.handle(
+        PreviewDuplicateQuery(node_id=source.id, type="signature"), SYSTEM_ACTOR
+    )
+
+    assert preview.left_behind == ()
+
+
+async def test_preview_of_an_unknown_item_is_refused() -> None:
+    """A missing item is reported as not found."""
+    _, _, repos, _ = _setup()
+    query = PreviewDuplicate(repos, InMemoryAccessGuard())
+
+    with pytest.raises(NodeNotFoundError):
+        await query.handle(PreviewDuplicateQuery(node_id=uuid.uuid7()), SYSTEM_ACTOR)
+
+
+@pytest.mark.parametrize("keep", [True, False])
+async def test_duplicate_gives_an_untyped_item_a_type(keep: bool) -> None:
+    """With no old type or own fields, values are matched on the new type alone."""
+    use_case, _, repos, _ = _setup()
+    await _types(repos)
+    source = Node.create(
+        owner_id=SYSTEM_ACTOR.id, name="K", attributes={"born": "Beirut", "x": 1}
+    )
+    await repos.nodes.add(source)
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(
+            node_id=source.id, name="K", type="person", keep_unmatched=keep
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert copy.type == "person"
+    assert copy.extra_schema is None
+    assert copy.attributes == (source.attributes if keep else {"born": "Beirut"})
+
+
+async def test_duplicate_keeping_the_rest_leaves_own_fields_that_do_not_clash() -> None:
+    """Own fields the new type does not define come across untouched."""
+    use_case, _, repos, _ = _setup()
+    await _types(repos)
+    source = await _source(repos)
+
+    copy = await use_case.handle(
+        DuplicateNodeCommand(
+            node_id=source.id, name="K", type="person", keep_unmatched=True
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert copy.extra_schema == source.extra_schema
+    assert copy.extra_schema is not source.extra_schema

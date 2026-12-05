@@ -1467,6 +1467,8 @@ QUERY_ALWAYS: dict[str, tuple[str, ...]] = {
 }
 QUERY_OVERRIDES: dict[tuple[str, str], str] = {
     ("/api/v1/collections", "q"): "alpha",  # collections match on their name
+    # A copy of the item's own type leaves nothing behind, so another is asked for.
+    ("/api/v1/nodes/{node_id}/duplicate/preview", "type"): "short",
     ("/api/v1/node-types/{node_type_id}/attributes/{key}/values", "q"): "R",
     ("/api/v1/presets", "q"): "alpha",  # presets match on their label
     ("/api/v1/edges", "q"): "owns",  # connections match on their type

@@ -20,6 +20,7 @@ from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
     from app.modules.graph.application.aggregate_nodes import AggregateNodesResult
+    from app.modules.graph.application.preview_duplicate import DuplicatePreview
     from app.modules.graph.application.search_node_counts import SearchCount
     from app.modules.graph.application.search_nodes import SearchNodesResult
     from app.modules.graph.domain.aggregate import MeasureValue
@@ -117,6 +118,7 @@ class DuplicateNodeRequest(RequestModel):
 
     The original's fields and tags are always copied. Each flag adds one more
     thing from it; connections, media and cover default to off, collections to on.
+    Made as another type, the copy takes only the values that type has a field for.
     """
 
     model_config = ConfigDict(
@@ -130,6 +132,7 @@ class DuplicateNodeRequest(RequestModel):
                     "copy_cover": True,
                     "copy_collections": False,
                 },
+                {"name": "Keanu Reeves", "type": "person"},
             ]
         }
     )
@@ -147,6 +150,21 @@ class DuplicateNodeRequest(RequestModel):
     copy_collections: bool = Field(
         description="Also add the copy to the item's collections.", default=True
     )
+    type: str | None = Field(
+        description="Make the copy as this item type; none keeps the original's.",
+        default=None,
+    )
+    clear_type: bool = Field(
+        description="Make the copy with no item type; wins over `type`.",
+        default=False,
+    )
+    keep_unmatched: bool = Field(
+        description=(
+            "When the type changes, also copy the values it has no field for, "
+            + "and the item's own fields."
+        ),
+        default=False,
+    )
 
     def to_command(self, node_id: uuid.UUID) -> DuplicateNodeCommand:
         """Convert this request into a `DuplicateNodeCommand` for `node_id`."""
@@ -157,6 +175,44 @@ class DuplicateNodeRequest(RequestModel):
             copy_media=self.copy_media,
             copy_cover=self.copy_cover,
             copy_collections=self.copy_collections,
+            type=self.type,
+            clear_type=self.clear_type,
+            keep_unmatched=self.keep_unmatched,
+        )
+
+
+class LeftBehindResponse(BaseModel):
+    """A value a copy would not take with it."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"key": "ink", "label": "Ink"}]}
+    )
+
+    key: str = Field(description="The field key.")
+    label: str = Field(description="What the field is called on the original.")
+
+
+class DuplicatePreviewResponse(BaseModel):
+    """What a copy made as another type would leave behind."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"left_behind": [{"key": "ink", "label": "Ink"}]}]
+        }
+    )
+
+    left_behind: list[LeftBehindResponse] = Field(
+        description="Values the chosen type has no field for."
+    )
+
+    @classmethod
+    def from_preview(cls, preview: DuplicatePreview) -> DuplicatePreviewResponse:
+        """Convert a `DuplicatePreview` into a response."""
+        return cls(
+            left_behind=[
+                LeftBehindResponse(key=f.key, label=f.label)
+                for f in preview.left_behind
+            ]
         )
 
 
