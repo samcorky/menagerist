@@ -5,26 +5,26 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.enrichment.application.link_records import (
+    record_on_link,
+    remember_mappings,
+)
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import source_for_item
 from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.conversion import convert
-from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     StorageNotAllowedError,
 )
 from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
-from app.modules.enrichment.domain.undo import LinkState, UndoRecord, build_undo
+from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
-from app.modules.enrichment.ports.unit_of_work import (
-    EnrichmentRepos,
-    EnrichmentUnitOfWork,
-)
+from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.errors import StaleVersionError, ValidationError
@@ -34,10 +34,8 @@ from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
     from app.modules.enrichment.domain.provider import EnrichedRecord
-    from app.modules.enrichment.domain.type_source import TypeSource
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
-    from app.shared_kernel.content_filter import ContentFilter
 
 logger = structlog.get_logger()
 
@@ -137,8 +135,23 @@ class ApplyReview(
                 expected_version=command.version,
                 actor=actor,
             )
-            before = await self._record(
-                repos, command, source, record, hashes, actor, scope
+            before = await record_on_link(
+                repos,
+                command.item_id,
+                source,
+                record,
+                hashes,
+                previous_id=command.external_id,
+                actor=actor,
+                scope=scope,
+            )
+            chosen = {f.source_field: f.target for f in command.fields}
+            await remember_mappings(
+                repos,
+                source.type_id,
+                {command.provider: {**chosen, **command.mapping}},
+                actor=actor,
+                scope=scope,
             )
             await self._uow.commit()
         undo_id = await keep(
@@ -146,10 +159,9 @@ class ApplyReview(
             UndoRecord(
                 owner_id=actor.id,
                 item_id=command.item_id,
-                provider=command.provider,
                 version=written.version,
                 changes=build_undo(item, changes),
-                link=before,
+                links=(LinkUndo(provider=command.provider, before=before),),
             ),
         )
         logger.debug("review applied", item_id=command.item_id, count=len(hashes))
@@ -190,61 +202,3 @@ class ApplyReview(
             converted[accepted.target] = value
             hashes[accepted.source_field] = value_hash(value)
         return converted, hashes
-
-    async def _record(
-        self,
-        repos: EnrichmentRepos,
-        command: ApplyReviewCommand,
-        source: TypeSource,
-        record: EnrichedRecord,
-        hashes: dict[str, str],
-        actor: Actor,
-        scope: ContentFilter,
-    ) -> LinkState | None:
-        """Keep the digests on the link and the mapping on the type's source.
-
-        Returns the link as it was before, or `None` if the apply made it.
-        """
-        link = await repos.links.get_for_item(
-            command.item_id, command.provider, scope=scope
-        )
-        before = (
-            None
-            if link is None
-            else LinkState(
-                kind=link.kind,
-                external_id=link.external_id,
-                fields=dict(link.fields),
-                fetched_at=link.fetched_at,
-                identifiers=link.identifiers,
-            )
-        )
-        if link is None:
-            made = EnrichmentLink.create(
-                actor.id,
-                command.item_id,
-                command.provider,
-                source.kind,
-                record.external_id,
-                hashes,
-            )
-            made.know(record.identifiers)
-            await repos.links.add(made)
-        else:
-            link.record_apply(
-                source.kind,
-                record.external_id,
-                hashes,
-                previous_id=command.external_id,
-            )
-            link.know(record.identifiers)
-            await repos.links.save(link)
-        chosen = {f.source_field: f.target for f in command.fields}
-        sources = await repos.type_sources.list_for_type(source.type_id, scope=scope)
-        for stored in sources:
-            if stored.provider == command.provider:
-                stored.remap({**chosen, **command.mapping})
-        await repos.type_sources.replace_for_type(
-            source.type_id, sources, owner_id=actor.id
-        )
-        return before

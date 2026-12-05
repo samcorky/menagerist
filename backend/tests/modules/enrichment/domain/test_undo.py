@@ -7,7 +7,12 @@ from datetime import UTC, datetime
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.review import FieldInfo, ItemChanges, ItemSnapshot
-from app.modules.enrichment.domain.undo import LinkState, UndoRecord, build_undo
+from app.modules.enrichment.domain.undo import (
+    LinkState,
+    LinkUndo,
+    UndoRecord,
+    build_undo,
+)
 
 VERSION = datetime(2026, 11, 30, 12, 0, 1, 500000, tzinfo=UTC)
 OWNER, ITEM = uuid.uuid4(), uuid.uuid4()
@@ -67,65 +72,29 @@ def test_an_undo_record_survives_being_stored_as_json() -> None:
     record = UndoRecord(
         owner_id=OWNER,
         item_id=ITEM,
-        provider="films",
         version=VERSION,
         changes=ItemChanges(
             name="Matrix", description="", tags=["film"], attributes={"year": "1998"}
         ),
-        link=LinkState(
-            kind="movie",
-            external_id="m1",
-            fields={"title": "h"},
-            fetched_at=datetime(2026, 11, 1, 9, 30, tzinfo=UTC),
-            identifiers=("imdb:tt0133093",),
+        links=(
+            LinkUndo(
+                provider="films",
+                before=LinkState(
+                    kind="movie",
+                    external_id="m1",
+                    fields={"title": "h"},
+                    fetched_at=datetime(2026, 11, 1, 9, 30, tzinfo=UTC),
+                    identifiers=("imdb:tt0133093",),
+                    given={"aka": ["a"]},
+                ),
+            ),
+            LinkUndo(provider="books", before=None),
         ),
     )
 
     again = UndoRecord.from_json(json.loads(json.dumps(record.to_json())))
 
     assert again == record
-
-
-def test_an_undo_record_stored_before_identifiers_reads_back_with_none() -> None:
-    """A record kept in the store from before still undoes."""
-    record = UndoRecord(
-        owner_id=OWNER,
-        item_id=ITEM,
-        provider="films",
-        version=VERSION,
-        changes=ItemChanges(name="M", description=None, tags=None, attributes=None),
-        link=LinkState(
-            kind="movie",
-            external_id="m1",
-            fields={},
-            fetched_at=datetime(2026, 11, 1, 9, 30, tzinfo=UTC),
-        ),
-    )
-    stored = record.to_json()
-    link = stored["link"]
-    assert isinstance(link, dict)
-    del link["identifiers"]
-
-    again = UndoRecord.from_json(json.loads(json.dumps(stored)))
-
-    assert again.link is not None
-    assert again.link.identifiers == ()
-
-
-def test_an_undo_record_for_a_link_the_apply_created_has_no_link_state() -> None:
-    """Undoing then removes the link."""
-    record = UndoRecord(
-        owner_id=OWNER,
-        item_id=ITEM,
-        provider="films",
-        version=VERSION,
-        changes=ItemChanges(
-            name="Matrix", description=None, tags=None, attributes=None
-        ),
-        link=None,
-    )
-
-    assert UndoRecord.from_json(json.loads(json.dumps(record.to_json()))).link is None
 
 
 def test_a_link_can_be_set_back_to_what_it_was() -> None:

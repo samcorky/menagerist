@@ -22,7 +22,7 @@ from app.shared_kernel.errors import StaleVersionError
 from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 
 if TYPE_CHECKING:
-    from app.modules.enrichment.domain.undo import UndoRecord
+    from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.content_filter import ContentFilter
@@ -91,7 +91,8 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
                 expected_version=record.version,
                 actor=actor,
             )
-            await self._restore_link(repos, record, scope)
+            for link in record.links:
+                await self._restore_link(repos, record, link, scope)
             await self._uow.commit()
         await forget(self._store, command.undo_id)
         logger.debug("review undone", item_id=command.item_id)
@@ -99,13 +100,16 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
 
     @staticmethod
     async def _restore_link(
-        repos: EnrichmentRepos, record: UndoRecord, scope: ContentFilter
+        repos: EnrichmentRepos,
+        record: UndoRecord,
+        undo: LinkUndo,
+        scope: ContentFilter,
     ) -> None:
         """Remove the link the apply made, or put the one it changed back."""
         link = await repos.links.get_for_item(
-            record.item_id, record.provider, scope=scope
+            record.item_id, undo.provider, scope=scope
         )
-        if record.link is None:
+        if undo.before is None:
             if link is not None:
                 await repos.links.remove(link)
             return
@@ -113,13 +117,13 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
             link = EnrichmentLink.create(
                 record.owner_id,
                 record.item_id,
-                record.provider,
-                record.link.kind,
-                record.link.external_id,
-                record.link.fields,
+                undo.provider,
+                undo.before.kind,
+                undo.before.external_id,
+                undo.before.fields,
             )
-            link.restore(record.link)
+            link.restore(undo.before)
             await repos.links.add(link)
             return
-        link.restore(record.link)
+        link.restore(undo.before)
         await repos.links.save(link)

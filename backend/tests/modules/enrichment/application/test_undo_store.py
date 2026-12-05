@@ -22,10 +22,9 @@ from app.shared_kernel.short_lived_store import (
 RECORD = UndoRecord(
     owner_id=uuid.uuid4(),
     item_id=uuid.uuid4(),
-    provider="films",
     version=datetime(2026, 11, 30, 12, 0, tzinfo=UTC),
     changes=ItemChanges(name="Matrix", description=None, tags=None, attributes=None),
-    link=None,
+    links=(),
 )
 
 
