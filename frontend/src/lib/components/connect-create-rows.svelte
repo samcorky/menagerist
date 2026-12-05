@@ -10,6 +10,7 @@
 		offer,
 		types,
 		divided = false,
+		another = false,
 		disabled = false,
 		oncreate
 	}: {
@@ -17,13 +18,15 @@
 		types: readonly (AppearanceType & { label: string })[];
 		/** Matches are listed above, so a line sets the offer apart from them. */
 		divided?: boolean;
+		/** An item already has the name, so this would be a second one. */
+		another?: boolean;
 		disabled?: boolean;
 		oncreate: (choice: CreateChoice) => void;
 	} = $props();
 </script>
 
 <li class={['px-2 pt-1 pb-1 text-xs text-muted-foreground', divided && 'mt-1 border-t pt-2']}>
-	Create “{offer.name}”
+	{another ? 'Create another' : 'Create'} “{offer.name}”
 </li>
 {#each offer.choices as choice (choice.type ?? '')}
 	{@const look = typeLook(choice.type, types)}

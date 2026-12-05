@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, type APIRequestContext, type Page } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
 
 /** The connect box on an item's page (#1041, #1052). */
@@ -166,4 +166,190 @@ test('a relationship can be connected from its other end (#1078)', async ({ page
 	await group.getByRole('button', { name: /^Add/ }).click();
 	await expect(connection).toHaveValue(`${stamp} Autographed by`);
 	await request.delete(`/api/v1/nodes/${edge.source_id}`);
+});
+
+async function limitedConnection(
+	request: APIRequestContext,
+	stamp: string,
+	label: string,
+	target: string
+) {
+	const res = await request.post('/api/v1/edge-types', {
+		data: { slug: `${stamp.toLowerCase()}-by`, label: `${stamp} ${label}`, target_types: [target] }
+	});
+	expect(res.status(), await res.text()).toBe(201);
+	const made = (await res.json()) as { id: string; slug: string; label: string };
+	edgeTypeIds.push(made.id);
+	return made;
+}
+
+async function chooseConnection(page: Page, itemId: string, label: string) {
+	await page.goto(`/items/${itemId}`);
+	await page.getByLabel('Connection', { exact: true }).fill(label);
+	await page.getByRole('button', { name: label, exact: true }).click();
+}
+
+test('an item already holding the name is offered before creating another (#1149)', async ({
+	page,
+	request
+}) => {
+	const stamp = uniqueName('Have').replace(/\W+/g, '');
+	const person = await makeItemType(request, `${stamp} Person`);
+	const name = `Val Kilmer ${stamp.slice(-6)}`;
+	const signature = await makeItem(request, name);
+	const existing = await makeItem(request, name, person.slug);
+	const by = await limitedConnection(request, stamp, 'Signed by', person.slug);
+
+	await chooseConnection(page, signature.id, by.label);
+	await page.getByPlaceholder('Search items…').focus();
+	await expect(page.getByText(`You already have “${name}”`)).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: `Create “${name}” as ${person.label}` })
+	).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/namesake-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/namesake-phone.png` });
+	}
+	const rows = page.getByRole('button', { name: new RegExp(`^${name}`) });
+	await expect(rows).toHaveCount(1);
+	await rows.click();
+	await page.getByPlaceholder('Search items…').blur();
+	await page.getByRole('button', { name: 'Connect item', exact: true }).click();
+
+	await expect(page.getByText('1 item connected')).toBeVisible();
+	const edges = (await (await request.get(`/api/v1/edges?node_id=${signature.id}`)).json()) as {
+		target_id: string;
+	}[];
+	expect(edges.map((e) => e.target_id)).toEqual([existing.id]);
+});
+
+test('a newly created item is found at its sources, linked and filled in (#1149)', async ({
+	page,
+	request
+}) => {
+	const stamp = uniqueName('Find').replace(/\W+/g, '');
+	const person = await makeItemType(request, `${stamp} Person`);
+	const name = `Val Kilmer ${stamp.slice(-6)}`;
+	const signature = await makeItem(request, name);
+	const by = await limitedConnection(request, stamp, 'Signed by', person.slug);
+
+	// The server is answered by the page, so no source is needed.
+	const source = (provider: string, label: string) => ({
+		provider,
+		provider_label: label,
+		kind: 'person',
+		kind_label: 'People',
+		link: null,
+		attribution: `Data from ${label}`,
+		website: null,
+		search_hint: null
+	});
+	const record = (id: string, title: string) => ({
+		external_id: id,
+		title,
+		details: ['Actor'],
+		image_url: null,
+		url: null
+	});
+	const searched: unknown[] = [];
+	const linked: string[] = [];
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({ json: [source('wikidata', 'Wikidata'), source('tmdb', 'TMDB')] })
+	);
+	await page.route('**/enrichment/items/*/search', (route) => {
+		const body = route.request().postDataJSON() as { provider: string };
+		searched.push(body);
+		return route.fulfill({ json: [record(`${body.provider}-1`, `${name} at ${body.provider}`)] });
+	});
+	await page.route('**/enrichment/items/*/links/*', (route) => {
+		const provider = route.request().url().split('/').pop()!;
+		linked.push(provider);
+		return route.fulfill({
+			json: {
+				external_id: `${provider}-1`,
+				kind: 'person',
+				fetched_at: '2026-12-05T12:00:00Z',
+				applied_at: null
+			}
+		});
+	});
+	await page.route('**/enrichment/items/*/suggestions', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'tmdb',
+					provider_label: 'TMDB',
+					kind: 'person',
+					kind_label: 'People',
+					type_ids: [],
+					records: [record('tmdb-9', 'The very same person')],
+					has_more: false
+				}
+			]
+		})
+	);
+	await page.route('**/enrichment/items/*/review', (route) =>
+		route.fulfill({
+			json: {
+				version: '2026-12-05T12:00:00Z',
+				provider: 'wikidata',
+				external_id: 'wikidata-1',
+				kind: 'person',
+				linked: true,
+				can_apply: true,
+				fields: { name: 'Name' },
+				own_fields: [],
+				taken_keys: ['name'],
+				rows: [],
+				unmapped: [],
+				attribution: 'Data from Wikidata'
+			}
+		})
+	);
+
+	await chooseConnection(page, signature.id, by.label);
+	await page.getByPlaceholder('Search items…').focus();
+	await page.getByRole('button', { name: `Create “${name}” as ${person.label}` }).click();
+
+	const dialog = page.getByRole('dialog', { name: `Find “${name}” at your sources` });
+	await expect(dialog.getByText(`${name} at wikidata`)).toBeVisible();
+	await expect(dialog.getByText(`${name} at tmdb`)).toBeVisible();
+	// Searching is all that has happened: nothing links or fills in by itself.
+	expect(searched).toEqual([
+		expect.objectContaining({ text: name }),
+		expect.objectContaining({ text: name })
+	]);
+	expect(linked).toEqual([]);
+	await expect(dialog.getByRole('button', { name: 'Fill in', exact: true })).toHaveCount(0);
+
+	await dialog.getByRole('button', { name: `Link ${name} at wikidata` }).click();
+	await expect(dialog.getByText(`Linked to ${name} at wikidata`).first()).toBeVisible();
+	await expect(dialog.getByText('The very same person')).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/find-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/find-phone.png` });
+	}
+	await dialog.getByRole('button', { name: 'Fill in', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	const review = page.getByRole('dialog');
+	await expect(review).toContainText('Data from Wikidata');
+	await review
+		.getByRole('button', { name: /^(Cancel|Close)$/ })
+		.first()
+		.click();
+
+	// Back at the connect box, with the new item picked and still to be connected.
+	await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+	await page.getByRole('button', { name: 'Connect item', exact: true }).click();
+	await expect(page.getByText('1 item connected')).toBeVisible();
+	const edges = (await (await request.get(`/api/v1/edges?node_id=${signature.id}`)).json()) as {
+		target_id: string;
+	}[];
+	await request.delete(`/api/v1/nodes/${edges[0].target_id}`);
 });
