@@ -47,6 +47,7 @@ const REVIEW = {
 	fields: { length: 'Length', year: 'Year', name: 'Name' },
 	own_fields: [],
 	taken_keys: ['length', 'name', 'year'],
+	choice_offers: [],
 	sources: [
 		state('wikidata', 'Wikidata'),
 		state('tmdb', 'TMDB'),
@@ -187,6 +188,7 @@ test('a value with nowhere to go can be given a field on this item', async ({ pa
 						fields: { ...REVIEW.fields, tagline: 'Tagline' },
 						own_fields: ['tagline'],
 						taken_keys: [...REVIEW.taken_keys, 'tagline'],
+						choice_offers: [],
 						rows: [...REVIEW.rows, added],
 						unmapped: []
 					}

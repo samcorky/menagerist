@@ -42,7 +42,8 @@ const review = (rows: CombinedRowResponse[]): CombinedReviewResponse => ({
 	version: '2026-12-05T12:00:00Z',
 	fields: { length: 'Length', aka: 'Also known as' },
 	own_fields: [],
-	taken_keys: ['aka', 'length']
+	taken_keys: ['aka', 'length'],
+	choice_offers: []
 });
 
 const labels = { wiki: 'Wikidata', films: 'TMDB' };

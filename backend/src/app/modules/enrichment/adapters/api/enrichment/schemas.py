@@ -35,6 +35,7 @@ from app.modules.enrichment.application.set_type_sources import (
 from app.modules.enrichment.application.undo_review import UndoReviewCommand
 from app.modules.enrichment.domain.combined_review import Outcome
 from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.new_choices import ChoiceOffer, NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.platform.request_model import RequestModel
 from app.shared_kernel.paging import Cursor, decode_cursor
@@ -573,6 +574,57 @@ def _new_kinds(kinds: tuple[TargetKind, ...]) -> list[NewFieldKind]:
     return [NewFieldKind(kind.value) for kind in kinds]
 
 
+class NewChoiceRequest(RequestModel):
+    """A choice to add to a field, for a value it does not offer yet."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"target": "genres", "value": "Western"}]},
+    )
+
+    target: str = Field(max_length=64, description="The field's key.")
+    value: str = Field(max_length=100, description="The choice to add.")
+
+    def to_domain(self) -> NewChoice:
+        """Convert to the domain choice."""
+        return NewChoice(target=self.target, value=self.value)
+
+
+class ChoiceOfferResponse(BaseModel):
+    """A source's value that the field it means has no choice for."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "wikidata",
+                    "source_field": "genres",
+                    "target": "genres",
+                    "value": "Western",
+                }
+            ]
+        }
+    )
+
+    provider: str = Field(description="Key of the source.")
+    source_field: str = Field(description="The source's name for the value.")
+    target: str = Field(description="The field that could offer it.")
+    value: str = Field(description="The value, as the source gives it.")
+
+    @classmethod
+    def of(cls, provider: str, offers: list[ChoiceOffer]) -> list[ChoiceOfferResponse]:
+        """Build from one source's offers."""
+        return [
+            cls(
+                provider=provider,
+                source_field=offer.source_field,
+                target=offer.target,
+                value=offer.value,
+            )
+            for offer in offers
+        ]
+
+
 class NewFieldRequest(RequestModel):
     """A field to add to this item alone, for a value that has nowhere to go."""
 
@@ -619,6 +671,7 @@ REVIEW_EXAMPLE: dict[str, Any] = {
     "fields": {"pages": "Pages", "name": "Name", "description": "Description"},
     "own_fields": [],
     "taken_keys": ["description", "name", "pages"],
+    "choice_offers": [],
 }
 
 
@@ -650,6 +703,11 @@ class ReviewRequest(RequestModel):
         description="Fields to review as if this item had them. Nothing is saved.",
         max_length=50,
     )
+    new_choices: list[NewChoiceRequest] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Choices to add to fields, from the review's `choice_offers`.",
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewItemQuery:
         """Convert to the application query."""
@@ -659,6 +717,7 @@ class ReviewRequest(RequestModel):
             external_id=self.external_id,
             mapping=self.mapping,
             new_fields=[added.to_domain() for added in self.new_fields],
+            new_choices=[added.to_domain() for added in self.new_choices],
         )
 
 
@@ -731,6 +790,9 @@ class ReviewResponse(BaseModel):
         description="The keys of the fields this item alone has, new ones included."
     )
     taken_keys: list[str] = Field(description="Keys a new field cannot have.")
+    choice_offers: list[ChoiceOfferResponse] = Field(
+        description="Values that could be added as choices of a field."
+    )
 
     @classmethod
     def from_domain(cls, review: ReviewResult) -> ReviewResponse:
@@ -746,6 +808,7 @@ class ReviewResponse(BaseModel):
             fields=review.fields,
             own_fields=review.own_fields,
             taken_keys=review.taken_keys,
+            choice_offers=ChoiceOfferResponse.of(review.provider, review.choice_offers),
         )
 
 
@@ -792,6 +855,7 @@ COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
     "fields": {"born": "Born", "name": "Name"},
     "own_fields": [],
     "taken_keys": ["born", "name"],
+    "choice_offers": [],
 }
 
 
@@ -820,6 +884,11 @@ class CombinedReviewRequest(RequestModel):
         description="Fields to review as if this item had them. Nothing is saved.",
         max_length=50,
     )
+    new_choices: list[NewChoiceRequest] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Choices to add to fields, from the review's `choice_offers`.",
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewAllSourcesQuery:
         """Convert to the application query."""
@@ -828,6 +897,7 @@ class CombinedReviewRequest(RequestModel):
             records=self.records,
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
+            new_choices=[added.to_domain() for added in self.new_choices],
         )
 
 
@@ -975,6 +1045,9 @@ class CombinedReviewResponse(BaseModel):
         description="The keys of the fields this item alone has, new ones included."
     )
     taken_keys: list[str] = Field(description="Keys a new field cannot have.")
+    choice_offers: list[ChoiceOfferResponse] = Field(
+        description="Values that could be added as choices of a field."
+    )
 
     @classmethod
     def from_domain(cls, review: AllSourcesReview) -> CombinedReviewResponse:
@@ -987,6 +1060,11 @@ class CombinedReviewResponse(BaseModel):
             fields=review.fields,
             own_fields=review.own_fields,
             taken_keys=review.taken_keys,
+            choice_offers=[
+                found
+                for provider, offers in review.choice_offers.items()
+                for found in ChoiceOfferResponse.of(provider, offers)
+            ],
         )
 
 
@@ -1043,6 +1121,11 @@ class ApplyComparisonRequest(RequestModel):
         + "given a value are added.",
         max_length=50,
     )
+    new_choices: list[NewChoiceRequest] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Choices to add to fields, from the review's `choice_offers`.",
+    )
 
     def to_command(self, item_id: uuid.UUID) -> ApplyAllSourcesCommand:
         """Convert to the application command."""
@@ -1055,6 +1138,7 @@ class ApplyComparisonRequest(RequestModel):
             records=self.records,
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
+            new_choices=[added.to_domain() for added in self.new_choices],
         )
 
 
@@ -1146,6 +1230,11 @@ class ApplyReviewRequest(RequestModel):
         + "given a value are added.",
         max_length=50,
     )
+    new_choices: list[NewChoiceRequest] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Choices to add to fields, from the review's `choice_offers`.",
+    )
 
     def to_command(self, item_id: uuid.UUID) -> ApplyReviewCommand:
         """Convert to the application command."""
@@ -1160,6 +1249,7 @@ class ApplyReviewRequest(RequestModel):
             ],
             mapping=self.mapping,
             new_fields=[added.to_domain() for added in self.new_fields],
+            new_choices=[added.to_domain() for added in self.new_choices],
         )
 
 

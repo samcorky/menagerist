@@ -22,6 +22,10 @@ class ItemValues(Protocol):
 class ItemFields(ItemValues, Protocol):
     """`ItemValues`, and writing the values enrichment fills."""
 
+    async def may_add_type_choices(self, actor: Actor) -> bool:
+        """Whether `actor` may add a choice to a field of an item type."""
+        ...
+
     async def write(
         self,
         item_id: uuid.UUID,

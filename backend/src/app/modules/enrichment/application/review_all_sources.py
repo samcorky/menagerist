@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
+from app.modules.enrichment.application.offered_choices import with_choices
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.read_all_sources import (
     SourceReader,
@@ -16,6 +17,11 @@ from app.modules.enrichment.domain.combined_review import (
     combine,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_choices import (
+    ChoiceOffer,
+    NewChoice,
+    choice_offers,
+)
 from app.modules.enrichment.domain.new_fields import NewField
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -46,6 +52,7 @@ class ReviewAllSourcesQuery:
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
+    new_choices: list[NewChoice] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -59,6 +66,8 @@ class AllSourcesReview:
     fields: dict[str, str]
     own_fields: list[str]
     taken_keys: list[str]
+    # By source, what could be added as a choice.
+    choice_offers: dict[str, list[ChoiceOffer]]
 
 
 class ReviewAllSources(
@@ -95,6 +104,7 @@ class ReviewAllSources(
         if item is None:
             raise ItemNotFoundError(f"Item {query.item_id} not found")
         item = item.with_new_fields(query.new_fields)
+        item = await with_choices(item, query.new_choices, self._item_fields, actor)
         found = await self._reader.read(
             self._repos,
             query.item_id,
@@ -111,4 +121,10 @@ class ReviewAllSources(
             fields={key: info.label for key, info in item.fields.items()},
             own_fields=[key for key, info in item.fields.items() if info.own],
             taken_keys=item.taken_keys,
+            choice_offers={
+                values.provider: choice_offers(
+                    values.record, values.mapping, item.fields, values.names
+                )
+                for values in found.values
+            },
         )

@@ -26364,7 +26364,8 @@
                     "description",
                     "name",
                     "pages"
-                  ]
+                  ],
+                  "choice_offers": []
                 }
               }
             }
@@ -26670,7 +26671,8 @@
                   "taken_keys": [
                     "born",
                     "name"
-                  ]
+                  ],
+                  "choice_offers": []
                 }
               }
             }
@@ -42822,6 +42824,15 @@
             "maxItems": 50,
             "title": "New Fields",
             "description": "The new fields, as the review was asked for. Only those given a value are added."
+          },
+          "new_choices": {
+            "items": {
+              "$ref": "#/components/schemas/NewChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Choices",
+            "description": "Choices to add to fields, from the review's `choice_offers`."
           }
         },
         "additionalProperties": false,
@@ -42935,6 +42946,15 @@
             "maxItems": 50,
             "title": "New Fields",
             "description": "The new fields, as the review was asked for. Only those given a value are added."
+          },
+          "new_choices": {
+            "items": {
+              "$ref": "#/components/schemas/NewChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Choices",
+            "description": "Choices to add to fields, from the review's `choice_offers`."
           }
         },
         "additionalProperties": false,
@@ -44621,6 +44641,47 @@
           }
         ]
       },
+      "ChoiceOfferResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "source_field": {
+            "type": "string",
+            "title": "Source Field",
+            "description": "The source's name for the value."
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "The field that could offer it."
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "The value, as the source gives it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "source_field",
+          "target",
+          "value"
+        ],
+        "title": "ChoiceOfferResponse",
+        "description": "A source's value that the field it means has no choice for.",
+        "examples": [
+          {
+            "provider": "wikidata",
+            "source_field": "genres",
+            "target": "genres",
+            "value": "Western"
+          }
+        ]
+      },
       "CollectionCountResponse": {
         "properties": {
           "count": {
@@ -44875,6 +44936,15 @@
             "maxItems": 50,
             "title": "New Fields",
             "description": "Fields to review as if this item had them. Nothing is saved."
+          },
+          "new_choices": {
+            "items": {
+              "$ref": "#/components/schemas/NewChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Choices",
+            "description": "Choices to add to fields, from the review's `choice_offers`."
           }
         },
         "additionalProperties": false,
@@ -44944,6 +45014,14 @@
             "type": "array",
             "title": "Taken Keys",
             "description": "Keys a new field cannot have."
+          },
+          "choice_offers": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOfferResponse"
+            },
+            "type": "array",
+            "title": "Choice Offers",
+            "description": "Values that could be added as choices of a field."
           }
         },
         "type": "object",
@@ -44954,12 +45032,14 @@
           "version",
           "fields",
           "own_fields",
-          "taken_keys"
+          "taken_keys",
+          "choice_offers"
         ],
         "title": "CombinedReviewResponse",
         "description": "What all of a type's sources say about an item, field by field.",
         "examples": [
           {
+            "choice_offers": [],
             "fields": {
               "born": "Born",
               "name": "Name"
@@ -49477,6 +49557,36 @@
         "title": "NameLookup",
         "description": "What happens to an item found by name when the person has none called that."
       },
+      "NewChoiceRequest": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Target",
+            "description": "The field's key."
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Value",
+            "description": "The choice to add."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "value"
+        ],
+        "title": "NewChoiceRequest",
+        "description": "A choice to add to a field, for a value it does not offer yet.",
+        "examples": [
+          {
+            "target": "genres",
+            "value": "Western"
+          }
+        ]
+      },
       "NewFieldKind": {
         "type": "string",
         "enum": [
@@ -52632,6 +52742,15 @@
             "maxItems": 50,
             "title": "New Fields",
             "description": "Fields to review as if this item had them. Nothing is saved."
+          },
+          "new_choices": {
+            "items": {
+              "$ref": "#/components/schemas/NewChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Choices",
+            "description": "Choices to add to fields, from the review's `choice_offers`."
           }
         },
         "additionalProperties": false,
@@ -52719,6 +52838,14 @@
             "type": "array",
             "title": "Taken Keys",
             "description": "Keys a new field cannot have."
+          },
+          "choice_offers": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceOfferResponse"
+            },
+            "type": "array",
+            "title": "Choice Offers",
+            "description": "Values that could be added as choices of a field."
           }
         },
         "type": "object",
@@ -52732,7 +52859,8 @@
           "version",
           "fields",
           "own_fields",
-          "taken_keys"
+          "taken_keys",
+          "choice_offers"
         ],
         "title": "ReviewResponse",
         "description": "What a record at a source would change on an item, field by field.",
@@ -52740,6 +52868,7 @@
           {
             "attribution": "Data from Open Library",
             "can_apply": true,
+            "choice_offers": [],
             "external_id": "OL7353617M",
             "fields": {
               "description": "Description",
