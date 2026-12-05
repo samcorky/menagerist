@@ -303,7 +303,13 @@
 	);
 
 	// A new item whose type has sources is looked for at them.
-	let newItem = $state.raw<{ item: NodeResponse; sources: ItemSourceResponse[] } | null>(null);
+	let newItem = $state.raw<{
+		item: NodeResponse;
+		sources: ItemSourceResponse[];
+		note: string;
+	} | null>(null);
+	// Bumped when a source of this item was linked elsewhere on the page, so its card reads again.
+	let sourcesVersion = $state(0);
 
 	// Creates the item with the offered name and picks it, without leaving the page.
 	async function createTarget(choice: CreateChoice) {
@@ -317,13 +323,14 @@
 			addSelectedTarget(result.data);
 			edgeTargetSearch = '';
 			toast(`“${result.data.name}” created`);
-			// A failure only skips the offer: the item is made and picked either way.
-			const found = await listItemSources({ path: { node_id: result.data.id } });
-			if (found.data?.length) {
+			const offered = await lookForNewItem(
+				result.data,
+				'The connection is made when you press Connect item.'
+			);
+			if (offered) {
 				// So closing the dialog does not return to the box and open its list again.
 				(document.activeElement as HTMLElement | null)?.blur();
 				edgeTargetOpen = false;
-				newItem = { item: result.data, sources: found.data };
 			}
 		}
 		creatingTarget = false;
@@ -331,6 +338,10 @@
 
 	/** Read the new item again after its review, to show it by what it is now called. */
 	async function refreshNewItem(id: string) {
+		if (id === nodeId) {
+			sourcesVersion++;
+			return refreshItem();
+		}
 		const result = await getNode({ path: { node_id: id } });
 		const made = result.data;
 		if (!made) return;
@@ -672,9 +683,20 @@
 		await goto(resolve('/items'));
 	}
 
-	async function handleDuplicated(copy: NodeResponse) {
+	async function handleDuplicated(copy: NodeResponse, retyped: boolean) {
 		toast.success('Item duplicated', { description: copy.name });
 		await goto(resolve('/items/[id]', { id: copy.id }));
+		// A thing newly of this type may be known to the type's sources.
+		if (retyped) await lookForNewItem(copy);
+	}
+
+	/** Offer to find a new item at its type's sources, where it has any. */
+	async function lookForNewItem(item: NodeResponse, note = ''): Promise<boolean> {
+		// A failure only skips the offer: the item is made either way.
+		const found = await listItemSources({ path: { node_id: item.id } });
+		if (!found.data?.length) return false;
+		newItem = { item, sources: found.data, note };
+		return true;
 	}
 
 	function handleShare() {
@@ -1264,19 +1286,21 @@
 					/>
 				{/if}
 				{#if node}
-					<ItemSources
-						nodeId={node.id}
-						nodeName={node.name}
-						typeSlug={node.type ?? null}
-						reviewOnOpen={page.url.searchParams.get('enrich')}
-						onreviewopened={() =>
-							void goto(resolve('/items/[id]', { id: node!.id }), {
-								replaceState: true,
-								keepFocus: true,
-								noScroll: true
-							})}
-						onchanged={() => void refreshItem()}
-					/>
+					{#key sourcesVersion}
+						<ItemSources
+							nodeId={node.id}
+							nodeName={node.name}
+							typeSlug={node.type ?? null}
+							reviewOnOpen={page.url.searchParams.get('enrich')}
+							onreviewopened={() =>
+								void goto(resolve('/items/[id]', { id: node!.id }), {
+									replaceState: true,
+									keepFocus: true,
+									noScroll: true
+								})}
+							onchanged={() => void refreshItem()}
+						/>
+					{/key}
 				{/if}
 				<!-- Not clipped, so the lists that open under its search fields show whole. -->
 				<Card.Root class="overflow-visible">
@@ -1610,6 +1634,8 @@
 	<DuplicateItemDialog
 		open={duplicateOpen}
 		{node}
+		types={nodeTypes}
+		{edgeTypes}
 		onOpenChange={(v) => (duplicateOpen = v)}
 		onDuplicated={handleDuplicated}
 	/>
@@ -1632,6 +1658,7 @@
 			itemId={newItem.item.id}
 			itemName={newItem.item.name}
 			initialSources={newItem.sources}
+			note={newItem.note}
 			onchanged={() => newItem && void refreshNewItem(newItem.item.id)}
 		/>
 	{/key}

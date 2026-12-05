@@ -4,6 +4,7 @@ import { ownedData, uniqueName } from './helpers';
 
 /** Duplicating an item makes a new item with its own history; extras are opt-in. */
 const { makeItem, makeCollection, addToCollection, cleanUp } = ownedData();
+const typeUrls: string[] = [];
 
 let copyIds: string[] = [];
 
@@ -11,7 +12,55 @@ test.afterEach(async ({ request }) => {
 	for (const id of copyIds) await request.delete(`/api/v1/nodes/${id}`);
 	copyIds = [];
 	await cleanUp(request);
+	for (const url of typeUrls.splice(0)) await request.delete(url);
 });
+
+/** A signature item, and a person type it could be copied as. */
+async function signatureAndPerson(request: APIRequestContext) {
+	const stamp = uniqueName('Dup').replace(/\W+/g, '').slice(-9);
+	const made = async (url: string, data: unknown) => {
+		const res = await request.post(url, { data });
+		expect(res.status(), await res.text()).toBe(201);
+		const body = (await res.json()) as { id: string; slug: string; label: string };
+		typeUrls.push(`${url}/${body.id}`);
+		return body;
+	};
+	const text = (title: string) => ({ type: 'string', title, 'x-menagerist': { kind: 'text' } });
+	const signature = await made('/api/v1/node-types', {
+		slug: `signature-${stamp}`,
+		label: `Signature ${stamp}`,
+		attributes_schema: { type: 'object', properties: { born: text('Born'), ink: text('Ink') } }
+	});
+	const person = await made('/api/v1/node-types', {
+		slug: `person-${stamp}`,
+		label: `Person ${stamp}`,
+		attributes_schema: { type: 'object', properties: { born: text('Born') } }
+	});
+	const by = await made('/api/v1/edge-types', {
+		slug: `signed-by-${stamp}`,
+		label: `Signed by ${stamp}`,
+		source_types: [signature.slug],
+		target_types: [person.slug]
+	});
+	const res = await request.post('/api/v1/nodes', {
+		data: {
+			name: `Keanu Reeves ${stamp}`,
+			type: signature.slug,
+			attributes: { born: 'Beirut', ink: 'Silver' }
+		}
+	});
+	const item = (await res.json()) as { id: string; name: string };
+	copyIds.push(item.id);
+	return { signature, person, by, item };
+}
+
+async function openAs(page: Page, itemId: string, type: string) {
+	await page.goto(`/items/${itemId}`);
+	await page.getByRole('button', { name: 'Duplicate' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Duplicate item' });
+	await dialog.getByLabel('Item type').selectOption({ label: type });
+	return dialog;
+}
 
 /** Submits the open dialog and waits for the copy's page; returns the copy's id. */
 async function submitAndOpenCopy(page: Page, name: string): Promise<string> {
@@ -141,4 +190,79 @@ test('a copied cover is its own file: deleting it leaves the original', async ({
 	expect((await request.delete(`/api/v1/media/${copied!.id}`)).ok()).toBeTruthy();
 	expect((await request.get(`/api/v1/media/${original!.id}/content`)).status()).toBe(200);
 	expect(await coverOf(request, item.id)).toBeTruthy();
+});
+
+test('an item is duplicated as another type and connected to the original (#1151)', async ({
+	page,
+	request
+}) => {
+	const { person, by, item } = await signatureAndPerson(request);
+
+	const dialog = await openAs(page, item.id, person.label);
+	// The name is kept, collections start unticked, and what has nowhere to go is named.
+	await expect(dialog.getByLabel('Name')).toHaveValue(item.name);
+	await expect(dialog.getByLabel('Collections')).not.toBeChecked();
+	await expect(dialog.getByText('Left behind: Ink')).toBeVisible();
+	await expect(dialog.getByLabel('Copy those too')).not.toBeChecked();
+	await dialog.getByLabel('Connect to the original').selectOption({ label: by.label });
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/retype-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/retype-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+	const copyId = await submitAndOpenCopy(page, item.name);
+
+	const copy = await (await request.get(`/api/v1/nodes/${copyId}`)).json();
+	expect(copy).toMatchObject({ type: person.slug, attributes: { born: 'Beirut' } });
+	expect(copy.attributes).not.toHaveProperty('ink');
+	const edges = (await (await request.get(`/api/v1/edges?node_id=${copyId}`)).json()) as {
+		source_id: string;
+		target_id: string;
+		type: string;
+	}[];
+	expect(edges).toEqual([
+		expect.objectContaining({ source_id: item.id, target_id: copyId, type: by.slug })
+	]);
+});
+
+test('duplicating as a type with sources says what you have and looks for the copy', async ({
+	page,
+	request
+}) => {
+	const { person, item } = await signatureAndPerson(request);
+	const existing = await makeItem(request, item.name, person.slug);
+	// The server is answered by the page, so no source is needed.
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'wikidata',
+					provider_label: 'Wikidata',
+					kind: 'person',
+					kind_label: 'People',
+					link: null,
+					attribution: null,
+					website: null,
+					search_hint: null
+				}
+			]
+		})
+	);
+	await page.route('**/enrichment/items/*/search', (route) => route.fulfill({ json: [] }));
+
+	const dialog = await openAs(page, item.id, person.label);
+	await expect(
+		dialog.getByText(`You already have a ${person.label} called “${existing.name}”`)
+	).toBeVisible();
+	await dialog.getByLabel('Copy those too').check();
+	const copyId = await submitAndOpenCopy(page, item.name);
+
+	const find = page.getByRole('dialog', { name: `Find “${item.name}” at your sources` });
+	await expect(find).toBeVisible();
+	await expect(find.getByText('Connect item')).toHaveCount(0);
+	const copy = await (await request.get(`/api/v1/nodes/${copyId}`)).json();
+	expect(copy.attributes).toMatchObject({ born: 'Beirut', ink: 'Silver' });
 });
