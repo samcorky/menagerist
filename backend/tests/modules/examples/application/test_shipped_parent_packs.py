@@ -1,5 +1,9 @@
 """The packs that show parent types (#772): their shape, installed and removed."""
 
+import json
+from collections import Counter
+from importlib.resources import files
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -188,3 +192,51 @@ async def test_installing_makes_the_subtypes_and_removing_takes_them_all(
     ).handle(UninstallExamplePackCommand(pack_id=pack_id), world.actor)
 
     assert await _node_types(world) == {}
+
+
+async def test_the_royal_family_pack_groups_its_connections_under_family(
+    make_world: MakeWorld,
+) -> None:
+    """Its two ties sit under Family, and removing the pack takes all three."""
+    catalogue = FilePackCatalogue()
+    pack = await catalogue.get("royal-family")
+    assert pack is not None
+    world = make_world(pack)
+    await _install(world, "royal-family").handle(
+        InstallExamplePackCommand(pack_id="royal-family"), world.actor
+    )
+    scope = ContentFilter.of(world.actor.id)
+
+    kinds = await world.graph_repos.edge_types.list_subtypes(
+        "royal-family-family", scope=scope
+    )
+    assert sorted(str(kind.slug) for kind in kinds) == [
+        "royal-family-married-to",
+        "royal-family-parent-of",
+    ]
+
+    await UninstallExamplePack(
+        world.uow,
+        InMemoryAccessGuard(),
+        world.catalogue,
+        world.presets,
+        world.graph,
+        world.collections,
+        world.covers,
+    ).handle(UninstallExamplePackCommand(pack_id="royal-family"), world.actor)
+    left = await world.graph_repos.edge_types.list(
+        scope=scope, page=PageRequest(limit=50)
+    )
+    assert left.items == []
+
+
+def test_every_child_in_the_royal_family_has_two_parents() -> None:
+    """So the tree reads whole from either side."""
+    path = Path(str(files("app.modules.examples"))) / "packs" / "royal-family.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    parents: Counter[str] = Counter(
+        c["to"] for c in data["connections"] if c["type"] == "parent-of"
+    )
+
+    assert len(parents) > 20
+    assert set(parents.values()) == {2}

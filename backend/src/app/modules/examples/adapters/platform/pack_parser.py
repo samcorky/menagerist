@@ -25,8 +25,8 @@ FORMAT_VERSION = 1
 # v4 adds `requires` and `pack:ref` references; v5 adds top-level `links`;
 # v6 lets a collection carry a `definition` instead of `items`; v7 lets an item
 # type carry an `icon` and a `colour`; v8 lets an item type name a `parent`, the ref
-# of another item type in the pack.
-PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8)
+# of another item type in the pack; v9 lets a relationship type name a `parent` too.
+PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 # Same rule as the domain's pack id; ids become file names, so keep it strict.
 PACK_ID = re.compile(r"^[a-z0-9][a-z0-9-]*\Z")

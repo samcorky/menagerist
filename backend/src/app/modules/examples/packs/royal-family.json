@@ -1,0 +1,1038 @@
+{
+  "format": "menagerist-example-pack",
+  "version": 9,
+  "id": "royal-family",
+  "relationship_types": [
+    {
+      "ref": "family",
+      "slug": "royal-family-family",
+      "label": "Family",
+      "description": "Every family tie. Search for it to find parents, children and marriages together.",
+      "directional": false,
+      "source_types": [
+        "royal-family-person"
+      ],
+      "target_types": [
+        "royal-family-person"
+      ]
+    },
+    {
+      "ref": "parent-of",
+      "slug": "royal-family-parent-of",
+      "label": "Parent of",
+      "reverse_label": "Child of",
+      "description": "From a parent to their child.",
+      "directional": true,
+      "parent": "family"
+    },
+    {
+      "ref": "married-to",
+      "slug": "royal-family-married-to",
+      "label": "Married to",
+      "description": "A marriage, with when it began and, if it did, ended in divorce.",
+      "directional": false,
+      "parent": "family",
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "married": {
+            "title": "Married",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "divorced": {
+            "title": "Divorced",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "married"
+            },
+            {
+              "key": "divorced"
+            }
+          ],
+          "required": [],
+          "highlights": {
+            "card": [
+              {
+                "key": "married"
+              },
+              {
+                "key": "divorced"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "ref": "succeeded",
+      "slug": "royal-family-succeeded",
+      "label": "Succeeded",
+      "reverse_label": "Succeeded by",
+      "description": "Who took the throne after whom.",
+      "directional": true,
+      "source_types": [
+        "royal-family-monarch"
+      ],
+      "target_types": [
+        "royal-family-monarch"
+      ]
+    }
+  ],
+  "item_types": [
+    {
+      "ref": "person",
+      "slug": "royal-family-person",
+      "label": "Royal family member",
+      "description": "Someone born or married into the family.",
+      "icon": "user",
+      "colour": "violet",
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string",
+            "x-menagerist": {
+              "kind": "text"
+            }
+          },
+          "born": {
+            "title": "Born",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "died": {
+            "title": "Died",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "title"
+            },
+            {
+              "key": "born"
+            },
+            {
+              "key": "died"
+            }
+          ],
+          "required": [],
+          "highlights": {
+            "card": [
+              {
+                "key": "title"
+              },
+              {
+                "key": "born"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "ref": "monarch",
+      "slug": "royal-family-monarch",
+      "label": "Monarch",
+      "description": "A family member who has reigned.",
+      "icon": "crown",
+      "colour": "amber",
+      "parent": "person",
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "reigned_from": {
+            "title": "Reigned from",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "reigned_until": {
+            "title": "Reigned until",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "reigned_from"
+            },
+            {
+              "key": "reigned_until"
+            }
+          ],
+          "required": [],
+          "highlights": {
+            "card": [
+              {
+                "key": "reigned_from"
+              },
+              {
+                "key": "reigned_until"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "ref": "george-v",
+      "type": "monarch",
+      "name": "George V",
+      "attributes": {
+        "title": "King",
+        "born": "1865-06-03",
+        "died": "1936-01-20",
+        "reigned_from": "1910-05-06",
+        "reigned_until": "1936-01-20"
+      }
+    },
+    {
+      "ref": "mary-of-teck",
+      "type": "person",
+      "name": "Mary of Teck",
+      "attributes": {
+        "title": "Queen consort",
+        "born": "1867-05-26",
+        "died": "1953-03-24"
+      }
+    },
+    {
+      "ref": "edward-viii",
+      "type": "monarch",
+      "name": "Edward VIII",
+      "attributes": {
+        "title": "King, later Duke of Windsor",
+        "born": "1894-06-23",
+        "died": "1972-05-28",
+        "reigned_from": "1936-01-20",
+        "reigned_until": "1936-12-11"
+      }
+    },
+    {
+      "ref": "wallis-simpson",
+      "type": "person",
+      "name": "Wallis Simpson",
+      "attributes": {
+        "title": "Duchess of Windsor",
+        "born": "1896-06-19",
+        "died": "1986-04-24"
+      }
+    },
+    {
+      "ref": "george-vi",
+      "type": "monarch",
+      "name": "George VI",
+      "attributes": {
+        "title": "King",
+        "born": "1895-12-14",
+        "died": "1952-02-06",
+        "reigned_from": "1936-12-11",
+        "reigned_until": "1952-02-06"
+      }
+    },
+    {
+      "ref": "queen-mother",
+      "type": "person",
+      "name": "Elizabeth Bowes-Lyon",
+      "attributes": {
+        "title": "Queen Elizabeth The Queen Mother",
+        "born": "1900-08-04",
+        "died": "2002-03-30"
+      }
+    },
+    {
+      "ref": "princess-mary",
+      "type": "person",
+      "name": "Mary, Princess Royal",
+      "attributes": {
+        "title": "Princess Royal",
+        "born": "1897-04-25",
+        "died": "1965-03-28"
+      }
+    },
+    {
+      "ref": "henry-gloucester",
+      "type": "person",
+      "name": "Prince Henry",
+      "attributes": {
+        "title": "Duke of Gloucester",
+        "born": "1900-03-31",
+        "died": "1974-06-10"
+      }
+    },
+    {
+      "ref": "george-kent",
+      "type": "person",
+      "name": "Prince George",
+      "attributes": {
+        "title": "Duke of Kent",
+        "born": "1902-12-20",
+        "died": "1942-08-25"
+      }
+    },
+    {
+      "ref": "prince-john",
+      "type": "person",
+      "name": "Prince John",
+      "attributes": {
+        "title": "Prince",
+        "born": "1905-07-12",
+        "died": "1919-01-18"
+      }
+    },
+    {
+      "ref": "elizabeth-ii",
+      "type": "monarch",
+      "name": "Elizabeth II",
+      "attributes": {
+        "title": "Queen",
+        "born": "1926-04-21",
+        "died": "2022-09-08",
+        "reigned_from": "1952-02-06",
+        "reigned_until": "2022-09-08"
+      }
+    },
+    {
+      "ref": "philip",
+      "type": "person",
+      "name": "Prince Philip",
+      "attributes": {
+        "title": "Duke of Edinburgh",
+        "born": "1921-06-10",
+        "died": "2021-04-09"
+      }
+    },
+    {
+      "ref": "margaret",
+      "type": "person",
+      "name": "Princess Margaret",
+      "attributes": {
+        "title": "Countess of Snowdon",
+        "born": "1930-08-21",
+        "died": "2002-02-09"
+      }
+    },
+    {
+      "ref": "snowdon",
+      "type": "person",
+      "name": "Antony Armstrong-Jones",
+      "attributes": {
+        "title": "Earl of Snowdon",
+        "born": "1930-03-07",
+        "died": "2017-01-13"
+      }
+    },
+    {
+      "ref": "david-snowdon",
+      "type": "person",
+      "name": "David Armstrong-Jones",
+      "attributes": {
+        "title": "Earl of Snowdon",
+        "born": "1961-11-03"
+      }
+    },
+    {
+      "ref": "sarah-chatto",
+      "type": "person",
+      "name": "Lady Sarah Chatto",
+      "attributes": {
+        "title": "Lady",
+        "born": "1964-05-01"
+      }
+    },
+    {
+      "ref": "charles-iii",
+      "type": "monarch",
+      "name": "Charles III",
+      "attributes": {
+        "title": "King",
+        "born": "1948-11-14",
+        "reigned_from": "2022-09-08"
+      }
+    },
+    {
+      "ref": "diana",
+      "type": "person",
+      "name": "Diana, Princess of Wales",
+      "attributes": {
+        "title": "Princess of Wales",
+        "born": "1961-07-01",
+        "died": "1997-08-31"
+      }
+    },
+    {
+      "ref": "camilla",
+      "type": "person",
+      "name": "Queen Camilla",
+      "attributes": {
+        "title": "Queen",
+        "born": "1947-07-17"
+      }
+    },
+    {
+      "ref": "anne",
+      "type": "person",
+      "name": "Anne, Princess Royal",
+      "attributes": {
+        "title": "Princess Royal",
+        "born": "1950-08-15"
+      }
+    },
+    {
+      "ref": "mark-phillips",
+      "type": "person",
+      "name": "Mark Phillips",
+      "attributes": {
+        "title": "Captain",
+        "born": "1948-09-22"
+      }
+    },
+    {
+      "ref": "timothy-laurence",
+      "type": "person",
+      "name": "Timothy Laurence",
+      "attributes": {
+        "title": "Vice Admiral",
+        "born": "1955-03-01"
+      }
+    },
+    {
+      "ref": "andrew",
+      "type": "person",
+      "name": "Andrew Mountbatten-Windsor",
+      "attributes": {
+        "born": "1960-02-19"
+      }
+    },
+    {
+      "ref": "sarah-ferguson",
+      "type": "person",
+      "name": "Sarah Ferguson",
+      "attributes": {
+        "born": "1959-10-15"
+      }
+    },
+    {
+      "ref": "edward-edinburgh",
+      "type": "person",
+      "name": "Prince Edward",
+      "attributes": {
+        "title": "Duke of Edinburgh",
+        "born": "1964-03-10"
+      }
+    },
+    {
+      "ref": "sophie",
+      "type": "person",
+      "name": "Sophie, Duchess of Edinburgh",
+      "attributes": {
+        "title": "Duchess of Edinburgh",
+        "born": "1965-01-20"
+      }
+    },
+    {
+      "ref": "william",
+      "type": "person",
+      "name": "Prince William",
+      "attributes": {
+        "title": "Prince of Wales",
+        "born": "1982-06-21"
+      }
+    },
+    {
+      "ref": "catherine",
+      "type": "person",
+      "name": "Catherine, Princess of Wales",
+      "attributes": {
+        "title": "Princess of Wales",
+        "born": "1982-01-09"
+      }
+    },
+    {
+      "ref": "harry",
+      "type": "person",
+      "name": "Prince Harry",
+      "attributes": {
+        "title": "Duke of Sussex",
+        "born": "1984-09-15"
+      }
+    },
+    {
+      "ref": "meghan",
+      "type": "person",
+      "name": "Meghan, Duchess of Sussex",
+      "attributes": {
+        "title": "Duchess of Sussex",
+        "born": "1981-08-04"
+      }
+    },
+    {
+      "ref": "peter-phillips",
+      "type": "person",
+      "name": "Peter Phillips",
+      "attributes": {
+        "born": "1977-11-15"
+      }
+    },
+    {
+      "ref": "zara",
+      "type": "person",
+      "name": "Zara Tindall",
+      "attributes": {
+        "born": "1981-05-15"
+      }
+    },
+    {
+      "ref": "beatrice",
+      "type": "person",
+      "name": "Princess Beatrice",
+      "attributes": {
+        "title": "Princess",
+        "born": "1988-08-08"
+      }
+    },
+    {
+      "ref": "eugenie",
+      "type": "person",
+      "name": "Princess Eugenie",
+      "attributes": {
+        "title": "Princess",
+        "born": "1990-03-23"
+      }
+    },
+    {
+      "ref": "louise",
+      "type": "person",
+      "name": "Lady Louise Windsor",
+      "attributes": {
+        "title": "Lady",
+        "born": "2003-11-08"
+      }
+    },
+    {
+      "ref": "james",
+      "type": "person",
+      "name": "James, Earl of Wessex",
+      "attributes": {
+        "title": "Earl of Wessex",
+        "born": "2007-12-17"
+      }
+    },
+    {
+      "ref": "prince-george",
+      "type": "person",
+      "name": "Prince George of Wales",
+      "attributes": {
+        "title": "Prince",
+        "born": "2013-07-22"
+      }
+    },
+    {
+      "ref": "charlotte",
+      "type": "person",
+      "name": "Princess Charlotte of Wales",
+      "attributes": {
+        "title": "Princess",
+        "born": "2015-05-02"
+      }
+    },
+    {
+      "ref": "prince-louis",
+      "type": "person",
+      "name": "Prince Louis of Wales",
+      "attributes": {
+        "title": "Prince",
+        "born": "2018-04-23"
+      }
+    },
+    {
+      "ref": "archie",
+      "type": "person",
+      "name": "Prince Archie of Sussex",
+      "attributes": {
+        "title": "Prince",
+        "born": "2019-05-06"
+      }
+    },
+    {
+      "ref": "lilibet",
+      "type": "person",
+      "name": "Princess Lilibet of Sussex",
+      "attributes": {
+        "title": "Princess",
+        "born": "2021-06-04"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "george-v",
+      "to": "edward-viii",
+      "type": "parent-of"
+    },
+    {
+      "from": "mary-of-teck",
+      "to": "edward-viii",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-v",
+      "to": "george-vi",
+      "type": "parent-of"
+    },
+    {
+      "from": "mary-of-teck",
+      "to": "george-vi",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-v",
+      "to": "princess-mary",
+      "type": "parent-of"
+    },
+    {
+      "from": "mary-of-teck",
+      "to": "princess-mary",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-v",
+      "to": "henry-gloucester",
+      "type": "parent-of"
+    },
+    {
+      "from": "mary-of-teck",
+      "to": "henry-gloucester",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-v",
+      "to": "george-kent",
+      "type": "parent-of"
+    },
+    {
+      "from": "mary-of-teck",
+      "to": "george-kent",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-v",
+      "to": "prince-john",
+      "type": "parent-of"
+    },
+    {
+      "from": "mary-of-teck",
+      "to": "prince-john",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-vi",
+      "to": "elizabeth-ii",
+      "type": "parent-of"
+    },
+    {
+      "from": "queen-mother",
+      "to": "elizabeth-ii",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-vi",
+      "to": "margaret",
+      "type": "parent-of"
+    },
+    {
+      "from": "queen-mother",
+      "to": "margaret",
+      "type": "parent-of"
+    },
+    {
+      "from": "elizabeth-ii",
+      "to": "charles-iii",
+      "type": "parent-of"
+    },
+    {
+      "from": "philip",
+      "to": "charles-iii",
+      "type": "parent-of"
+    },
+    {
+      "from": "elizabeth-ii",
+      "to": "anne",
+      "type": "parent-of"
+    },
+    {
+      "from": "philip",
+      "to": "anne",
+      "type": "parent-of"
+    },
+    {
+      "from": "elizabeth-ii",
+      "to": "andrew",
+      "type": "parent-of"
+    },
+    {
+      "from": "philip",
+      "to": "andrew",
+      "type": "parent-of"
+    },
+    {
+      "from": "elizabeth-ii",
+      "to": "edward-edinburgh",
+      "type": "parent-of"
+    },
+    {
+      "from": "philip",
+      "to": "edward-edinburgh",
+      "type": "parent-of"
+    },
+    {
+      "from": "margaret",
+      "to": "david-snowdon",
+      "type": "parent-of"
+    },
+    {
+      "from": "snowdon",
+      "to": "david-snowdon",
+      "type": "parent-of"
+    },
+    {
+      "from": "margaret",
+      "to": "sarah-chatto",
+      "type": "parent-of"
+    },
+    {
+      "from": "snowdon",
+      "to": "sarah-chatto",
+      "type": "parent-of"
+    },
+    {
+      "from": "charles-iii",
+      "to": "william",
+      "type": "parent-of"
+    },
+    {
+      "from": "diana",
+      "to": "william",
+      "type": "parent-of"
+    },
+    {
+      "from": "charles-iii",
+      "to": "harry",
+      "type": "parent-of"
+    },
+    {
+      "from": "diana",
+      "to": "harry",
+      "type": "parent-of"
+    },
+    {
+      "from": "anne",
+      "to": "peter-phillips",
+      "type": "parent-of"
+    },
+    {
+      "from": "mark-phillips",
+      "to": "peter-phillips",
+      "type": "parent-of"
+    },
+    {
+      "from": "anne",
+      "to": "zara",
+      "type": "parent-of"
+    },
+    {
+      "from": "mark-phillips",
+      "to": "zara",
+      "type": "parent-of"
+    },
+    {
+      "from": "andrew",
+      "to": "beatrice",
+      "type": "parent-of"
+    },
+    {
+      "from": "sarah-ferguson",
+      "to": "beatrice",
+      "type": "parent-of"
+    },
+    {
+      "from": "andrew",
+      "to": "eugenie",
+      "type": "parent-of"
+    },
+    {
+      "from": "sarah-ferguson",
+      "to": "eugenie",
+      "type": "parent-of"
+    },
+    {
+      "from": "edward-edinburgh",
+      "to": "louise",
+      "type": "parent-of"
+    },
+    {
+      "from": "sophie",
+      "to": "louise",
+      "type": "parent-of"
+    },
+    {
+      "from": "edward-edinburgh",
+      "to": "james",
+      "type": "parent-of"
+    },
+    {
+      "from": "sophie",
+      "to": "james",
+      "type": "parent-of"
+    },
+    {
+      "from": "william",
+      "to": "prince-george",
+      "type": "parent-of"
+    },
+    {
+      "from": "catherine",
+      "to": "prince-george",
+      "type": "parent-of"
+    },
+    {
+      "from": "william",
+      "to": "charlotte",
+      "type": "parent-of"
+    },
+    {
+      "from": "catherine",
+      "to": "charlotte",
+      "type": "parent-of"
+    },
+    {
+      "from": "william",
+      "to": "prince-louis",
+      "type": "parent-of"
+    },
+    {
+      "from": "catherine",
+      "to": "prince-louis",
+      "type": "parent-of"
+    },
+    {
+      "from": "harry",
+      "to": "archie",
+      "type": "parent-of"
+    },
+    {
+      "from": "meghan",
+      "to": "archie",
+      "type": "parent-of"
+    },
+    {
+      "from": "harry",
+      "to": "lilibet",
+      "type": "parent-of"
+    },
+    {
+      "from": "meghan",
+      "to": "lilibet",
+      "type": "parent-of"
+    },
+    {
+      "from": "george-v",
+      "to": "mary-of-teck",
+      "type": "married-to",
+      "attributes": {
+        "married": "1893-07-06"
+      }
+    },
+    {
+      "from": "edward-viii",
+      "to": "wallis-simpson",
+      "type": "married-to",
+      "attributes": {
+        "married": "1937-06-03"
+      }
+    },
+    {
+      "from": "george-vi",
+      "to": "queen-mother",
+      "type": "married-to",
+      "attributes": {
+        "married": "1923-04-26"
+      }
+    },
+    {
+      "from": "elizabeth-ii",
+      "to": "philip",
+      "type": "married-to",
+      "attributes": {
+        "married": "1947-11-20"
+      }
+    },
+    {
+      "from": "margaret",
+      "to": "snowdon",
+      "type": "married-to",
+      "attributes": {
+        "married": "1960-05-06",
+        "divorced": "1978-07-11"
+      }
+    },
+    {
+      "from": "charles-iii",
+      "to": "diana",
+      "type": "married-to",
+      "attributes": {
+        "married": "1981-07-29",
+        "divorced": "1996-08-28"
+      }
+    },
+    {
+      "from": "charles-iii",
+      "to": "camilla",
+      "type": "married-to",
+      "attributes": {
+        "married": "2005-04-09"
+      }
+    },
+    {
+      "from": "anne",
+      "to": "mark-phillips",
+      "type": "married-to",
+      "attributes": {
+        "married": "1973-11-14",
+        "divorced": "1992-04-23"
+      }
+    },
+    {
+      "from": "anne",
+      "to": "timothy-laurence",
+      "type": "married-to",
+      "attributes": {
+        "married": "1992-12-12"
+      }
+    },
+    {
+      "from": "andrew",
+      "to": "sarah-ferguson",
+      "type": "married-to",
+      "attributes": {
+        "married": "1986-07-23",
+        "divorced": "1996-05-30"
+      }
+    },
+    {
+      "from": "edward-edinburgh",
+      "to": "sophie",
+      "type": "married-to",
+      "attributes": {
+        "married": "1999-06-19"
+      }
+    },
+    {
+      "from": "william",
+      "to": "catherine",
+      "type": "married-to",
+      "attributes": {
+        "married": "2011-04-29"
+      }
+    },
+    {
+      "from": "harry",
+      "to": "meghan",
+      "type": "married-to",
+      "attributes": {
+        "married": "2018-05-19"
+      }
+    },
+    {
+      "from": "edward-viii",
+      "to": "george-v",
+      "type": "succeeded"
+    },
+    {
+      "from": "george-vi",
+      "to": "edward-viii",
+      "type": "succeeded"
+    },
+    {
+      "from": "elizabeth-ii",
+      "to": "george-vi",
+      "type": "succeeded"
+    },
+    {
+      "from": "charles-iii",
+      "to": "elizabeth-ii",
+      "type": "succeeded"
+    }
+  ],
+  "collections": [
+    {
+      "ref": "succession",
+      "name": "Line of succession: the first seven",
+      "description": "In order, from the heir to the throne.",
+      "items": [
+        "william",
+        "prince-george",
+        "charlotte",
+        "prince-louis",
+        "harry",
+        "archie",
+        "lilibet"
+      ]
+    },
+    {
+      "ref": "monarchs",
+      "name": "Monarchs",
+      "description": "Everyone in the family who has reigned.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "type",
+              "in": [
+                "royal-family-monarch"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

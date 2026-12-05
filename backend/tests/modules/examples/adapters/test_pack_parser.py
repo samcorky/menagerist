@@ -55,7 +55,7 @@ def _mutated(data: dict[str, Any], path: list[str | int], value: object) -> obje
 
 _BAD: list[tuple[list[str | int], object]] = [
     (["format"], "other"),
-    (["version"], 9),
+    (["version"], 10),
     (["surprise"], 1),
     (["items"], "nope"),
     (["items", 0], "nope"),
