@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from app.modules.enrichment.domain.conversion import TargetKind, convert
+from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind, convert
 from app.modules.enrichment.domain.mapping import propose_target, same_name
 from app.modules.enrichment.domain.new_fields import (
     MAX_LABEL_LENGTH,
@@ -33,6 +33,8 @@ class FieldInfo:
     label: str
     own: bool = False
     new: bool = False
+    # What a choice field offers.
+    options: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,8 +81,9 @@ class ItemSnapshot:
             if plain(label) in {plain(info.label) for info in found.fields.values()}:
                 msg = f"This item already has a field called '{label}'."
                 raise ValidationError(msg)
-            if added.kind is TargetKind.TAGS:
-                raise ValidationError("A new field cannot hold tags.")
+            if added.kind is TargetKind.TAGS or added.kind in CHOICE_KINDS:
+                msg = "A new field cannot hold tags or choices."
+                raise ValidationError(msg)
             info = FieldInfo(kind=added.kind, label=label, own=True, new=True)
             found = replace(found, fields={**found.fields, added.key: info})
         return found
@@ -158,30 +161,42 @@ def build_rows(
     """
     kinds = {key: info.kind for key, info in item.fields.items()}
     labels = {key: info.label for key, info in item.fields.items()}
+    offered = {key: info.options for key, info in item.fields.items()}
     claimed = {
         chosen
         if (chosen := mapping.get(source_field)) in kinds
-        else same_name(source_field, value, kinds, labels)
+        else same_name(source_field, value, kinds, labels, offered)
         for source_field, value in record.items()
     }
     rows: list[ReviewRow] = []
     for source_field, value in record.items():
         options = tuple(
-            key for key, kind in kinds.items() if convert(value, kind) is not None
+            key
+            for key, kind in kinds.items()
+            if convert(value, kind, offered[key]) is not None
         )
         chosen = mapping.get(source_field)
         target = (
-            chosen if chosen in kinds else same_name(source_field, value, kinds, labels)
+            chosen
+            if chosen in kinds
+            else same_name(source_field, value, kinds, labels, offered)
         )
         if target is None:
             loose = propose_target(
-                source_field, value, kinds, labels, (names or {}).get(source_field, ())
+                source_field,
+                value,
+                kinds,
+                labels,
+                (names or {}).get(source_field, ()),
+                offered,
             )
             if loose is not None and loose not in claimed:
                 target = loose
                 claimed.add(loose)
         new_kinds = suggested_kinds(value)
-        converted = None if target is None else convert(value, kinds[target])
+        converted = (
+            None if target is None else convert(value, kinds[target], offered[target])
+        )
         if converted is None:
             rows.append(
                 ReviewRow(

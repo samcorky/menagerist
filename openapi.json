@@ -54764,7 +54764,9 @@
           "partialdate",
           "url",
           "tags",
-          "list"
+          "list",
+          "choice",
+          "multichoice"
         ],
         "title": "TargetKind",
         "description": "The kinds of field a converted value can be written to."

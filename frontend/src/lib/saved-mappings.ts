@@ -27,7 +27,9 @@ const FILLABLE: Record<TargetKind, true> = {
 	partialdate: true,
 	url: true,
 	tags: true,
-	list: true
+	list: true,
+	choice: true,
+	multichoice: true
 };
 
 /** Where a source's field can be sent on a type: the core fields, then the parent's and its own. */
