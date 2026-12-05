@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createOffer } from '../src/lib/connect-create';
+import { createOffer, isNamed } from '../src/lib/connect-create';
 
 const types = [
 	{ slug: 'person', label: 'Person', parent: null },
@@ -53,5 +53,15 @@ describe('createOffer with items already picked', () => {
 
 	it('still offers a different name', () => {
 		expect(createOffer(open, types, 'Val', 'x', ['Val Kilmer'])?.name).toBe('Val');
+	});
+});
+
+describe('isNamed', () => {
+	it('matches the same name whatever its case, accents or outer spaces', () => {
+		expect(isNamed({ name: ' Zoë Kravitz' }, 'zoe kravitz ')).toBe(true);
+	});
+
+	it('does not match a name that only contains it', () => {
+		expect(isNamed({ name: 'Val Kilmer signature' }, 'Val Kilmer')).toBe(false);
 	});
 });
