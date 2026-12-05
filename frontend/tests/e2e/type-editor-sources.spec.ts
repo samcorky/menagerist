@@ -99,3 +99,76 @@ test('the order of a types sources is chosen in the editor and kept', async ({ p
 		'open_library'
 	]);
 });
+
+test('saved mappings are seen, changed and forgotten in the editor (#1154)', async ({
+	page,
+	request
+}) => {
+	const label = uniqueName('Mapped');
+	const field = (title: string) => ({ type: 'string', title, 'x-menagerist': { kind: 'text' } });
+	const made = await request.post('/api/v1/node-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			attributes_schema: {
+				type: 'object',
+				properties: { born: field('Born'), home: field('Home town'), gone: field('Gone') }
+			}
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	const type = (await made.json()) as { id: string };
+	const set = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
+		data: {
+			sources: [
+				{
+					provider: 'open_library',
+					kind: 'author',
+					mapping: { birth_date: 'born', subjects: 'tags', old_value: 'gone' }
+				}
+			]
+		}
+	});
+	expect(set.ok(), await set.text()).toBe(true);
+	// The type loses a field one mapping points at.
+	const trimmed = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: { born: field('Born'), home: field('Home town') }
+			}
+		}
+	});
+	expect(trimmed.ok(), await trimmed.text()).toBe(true);
+	await page.goto('/library/item-types');
+
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByText('Saved mappings (3)').click();
+	await expect(dialog.getByLabel('Where Old value goes')).toHaveValue('gone');
+	await expect(dialog.getByText('No longer a field of this type')).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await dialog.getByText('Saved mappings (3)').scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/mappings-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await dialog.getByLabel('Where Old value goes').scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/mappings-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+	await dialog.getByLabel('Where Birth date goes').selectOption({ label: 'Home town' });
+	await dialog.getByRole('button', { name: 'Forget where Subjects goes' }).click();
+	await expect(dialog.getByText('Saved mappings (2)')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Item type updated')).toBeVisible();
+
+	const saved = await request.get(`/api/v1/enrichment/types/${type.id}/sources`);
+	const [source] = (await saved.json()) as { mapping: Record<string, string> }[];
+	expect(source.mapping).toEqual({ birth_date: 'home' });
+	await request.delete(`/api/v1/node-types/${type.id}`);
+});
