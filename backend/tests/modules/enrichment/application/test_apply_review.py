@@ -54,6 +54,7 @@ from app.modules.enrichment.domain.errors import (
     StorageNotAllowedError,
     UndoUnavailableError,
 )
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import (
     EnrichedRecord,
     ProviderInfo,
@@ -187,6 +188,7 @@ class _World:
         version: datetime = VERSION,
         mapping: dict[str, str] | None = None,
         actor: Actor = ALICE,
+        new_fields: list[NewField] | None = None,
     ) -> ApplyResult:
         return await self.use_case.handle(
             ApplyReviewCommand(
@@ -196,6 +198,7 @@ class _World:
                 version=version,
                 fields=[AcceptedField(source_field=s, target=t) for s, t in fields],
                 mapping=mapping or {},
+                new_fields=new_fields or [],
             ),
             actor,
         )
@@ -709,3 +712,18 @@ async def test_a_choice_of_the_items_own_field_stays_on_its_match() -> None:
     assert link.own_mapping == {"plot": "note"}
     (source,) = await world.repos.type_sources.list_for_type(FILM.id, scope=SCOPE)
     assert source.mapping == {"year": "year"}
+
+
+async def test_a_field_can_be_added_to_the_item_as_it_is_applied() -> None:
+    """For one source reviewed on its own."""
+    world = _World()
+    await world.set_up()
+    plot = NewField(key="story", label="Story", kind=TargetKind.LONGTEXT)
+
+    await world.apply(("plot", "story"), new_fields=[plot])
+
+    item = await world.item()
+    assert item.attributes == {"story": "A hacker learns the truth."}
+    link = await world.link()
+    assert link is not None
+    assert link.own_mapping == {"plot": "story"}

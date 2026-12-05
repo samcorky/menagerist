@@ -17,6 +17,7 @@ from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     StorageNotAllowedError,
 )
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
@@ -62,6 +63,7 @@ class ApplyReviewCommand:
     version: datetime
     fields: list[AcceptedField]
     mapping: dict[str, str] = field(default_factory=dict)
+    new_fields: list[NewField] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -113,6 +115,7 @@ class ApplyReview(
             raise ItemNotFoundError(f"Item {command.item_id} not found")
         if item.version != command.version:
             raise StaleVersionError("This item has changed since you read it.")
+        item = item.with_new_fields(command.new_fields)
         if not command.fields:
             raise ValidationError("Tick at least one field to apply.")
         self._check_targets(command, item)
@@ -136,7 +139,12 @@ class ApplyReview(
                 actor=actor,
             )
             chosen = {f.source_field: f.target for f in command.fields}
-            placed = {**chosen, **command.mapping}
+            unused = {added.key for added in command.new_fields} - set(chosen.values())
+            placed = {
+                source_field: target
+                for source_field, target in {**chosen, **command.mapping}.items()
+                if target not in unused
+            }
             before = await record_on_link(
                 repos,
                 command.item_id,

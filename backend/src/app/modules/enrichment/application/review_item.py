@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, ClassVar
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import source_for_item
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import ReviewRow, build_rows
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -28,7 +29,7 @@ class ReviewItemQuery:
     """Request to preview what a record at a source would change on an item.
 
     `external_id` names the record to look at; without it the record the item is
-    already matched to is used.
+    already matched to is used. `new_fields` are reviewed as if the item had them.
     """
 
     item_id: uuid.UUID
@@ -36,6 +37,7 @@ class ReviewItemQuery:
     external_id: str | None = None
     # Where the person has chosen some fields to go, over what the type remembers.
     mapping: dict[str, str] = field(default_factory=dict)
+    new_fields: list[NewField] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,6 +52,8 @@ class ReviewResult:
     can_apply: bool
     version: datetime
     fields: dict[str, str]
+    own_fields: list[str]
+    taken_keys: list[str]
 
 
 class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
@@ -83,6 +87,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         item = await self._item_fields.get(query.item_id, scope=scope)
         if item is None:
             raise ItemNotFoundError(f"Item {query.item_id} not found")
+        item = item.with_new_fields(query.new_fields)
         source = await source_for_item(
             self._repos, self._item_types, query.item_id, query.provider, scope
         )
@@ -115,4 +120,6 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
             can_apply=provider.info.storage_allowed,
             version=item.version,
             fields={key: info.label for key, info in item.fields.items()},
+            own_fields=[key for key, info in item.fields.items() if info.own],
+            taken_keys=item.taken_keys,
         )

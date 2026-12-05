@@ -33,6 +33,8 @@ from app.modules.enrichment.application.set_type_sources import (
 )
 from app.modules.enrichment.application.undo_review import UndoReviewCommand
 from app.modules.enrichment.domain.combined_review import Outcome
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.new_fields import NewField
 from app.platform.request_model import RequestModel
 from app.shared_kernel.paging import Cursor, decode_cursor
 from app.shared_kernel.three_way import FieldStatus
@@ -541,6 +543,35 @@ def link_response(link: EnrichmentLink) -> ItemSourceLinkResponse:
     )
 
 
+NEW_FIELD_EXAMPLE: dict[str, Any] = {
+    "key": "written_by",
+    "label": "Written by",
+    "kind": "list",
+}
+
+
+class NewFieldRequest(RequestModel):
+    """A field to add to this item alone, for a value that has nowhere to go."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [NEW_FIELD_EXAMPLE]}
+    )
+
+    key: str = Field(
+        max_length=64,
+        description="The field's key: lowercase letters, digits and `_`, and not one "
+        + "of the review's `taken_keys`.",
+    )
+    label: str = Field(max_length=100, description="The field's name.")
+    kind: TargetKind = Field(
+        description="The kind of value it holds, one of the value's `new_kinds`."
+    )
+
+    def to_domain(self) -> NewField:
+        """Convert to the domain field."""
+        return NewField(key=self.key, label=self.label, kind=self.kind)
+
+
 REVIEW_ROW_EXAMPLE: dict[str, Any] = {
     "source_field": "page_count",
     "value": 412,
@@ -550,6 +581,7 @@ REVIEW_ROW_EXAMPLE: dict[str, Any] = {
     "status": "conflict",
     "ticked": False,
     "options": ["pages", "name", "description"],
+    "new_kinds": ["number", "text"],
 }
 REVIEW_EXAMPLE: dict[str, Any] = {
     "rows": [REVIEW_ROW_EXAMPLE],
@@ -560,6 +592,8 @@ REVIEW_EXAMPLE: dict[str, Any] = {
     "can_apply": True,
     "version": "2026-11-30T12:00:00Z",
     "fields": {"pages": "Pages", "name": "Name", "description": "Description"},
+    "own_fields": [],
+    "taken_keys": ["description", "name", "pages"],
 }
 
 
@@ -586,6 +620,11 @@ class ReviewRequest(RequestModel):
         + "Nothing is saved: only an apply remembers it.",
         max_length=100,
     )
+    new_fields: list[NewFieldRequest] = Field(
+        default_factory=list,
+        description="Fields to review as if this item had them. Nothing is saved.",
+        max_length=50,
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewItemQuery:
         """Convert to the application query."""
@@ -594,6 +633,7 @@ class ReviewRequest(RequestModel):
             provider=self.provider,
             external_id=self.external_id,
             mapping=self.mapping,
+            new_fields=[added.to_domain() for added in self.new_fields],
         )
 
 
@@ -621,6 +661,9 @@ class ReviewRowResponse(BaseModel):
     options: list[str] = Field(
         description="The keys of the item fields that could take the value."
     )
+    new_kinds: list[TargetKind] = Field(
+        description="The kinds of new field that could hold the value, the best first."
+    )
 
     @classmethod
     def from_domain(cls, row: ReviewRow) -> ReviewRowResponse:
@@ -634,6 +677,7 @@ class ReviewRowResponse(BaseModel):
             status=row.status,
             ticked=row.ticked,
             options=list(row.options),
+            new_kinds=list(row.new_kinds),
         )
 
 
@@ -658,6 +702,10 @@ class ReviewResponse(BaseModel):
     fields: dict[str, str] = Field(
         description="The name of each item field a value can go to, by key."
     )
+    own_fields: list[str] = Field(
+        description="The keys of the fields this item alone has, new ones included."
+    )
+    taken_keys: list[str] = Field(description="Keys a new field cannot have.")
 
     @classmethod
     def from_domain(cls, review: ReviewResult) -> ReviewResponse:
@@ -671,6 +719,8 @@ class ReviewResponse(BaseModel):
             can_apply=review.can_apply,
             version=review.version,
             fields=review.fields,
+            own_fields=review.own_fields,
+            taken_keys=review.taken_keys,
         )
 
 
@@ -707,6 +757,7 @@ UNMAPPED_FIELD_EXAMPLE: dict[str, Any] = {
     "source_field": "popularity",
     "value": 41.2,
     "options": ["name"],
+    "new_kinds": ["number", "text"],
 }
 COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
     "rows": [COMBINED_ROW_EXAMPLE],
@@ -714,6 +765,8 @@ COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
     "sources": [SOURCE_STATE_EXAMPLE],
     "version": "2026-12-05T12:00:00Z",
     "fields": {"born": "Born", "name": "Name"},
+    "own_fields": [],
+    "taken_keys": ["born", "name"],
 }
 
 
@@ -737,11 +790,19 @@ class CombinedReviewRequest(RequestModel):
         + "then by the source's field name. Nothing is saved.",
         max_length=20,
     )
+    new_fields: list[NewFieldRequest] = Field(
+        default_factory=list,
+        description="Fields to review as if this item had them. Nothing is saved.",
+        max_length=50,
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewAllSourcesQuery:
         """Convert to the application query."""
         return ReviewAllSourcesQuery(
-            item_id=item_id, records=self.records, mappings=self.mappings
+            item_id=item_id,
+            records=self.records,
+            mappings=self.mappings,
+            new_fields=[added.to_domain() for added in self.new_fields],
         )
 
 
@@ -813,6 +874,9 @@ class UnmappedFieldResponse(BaseModel):
     options: list[str] = Field(
         description="The keys of the item fields that could take the value."
     )
+    new_kinds: list[TargetKind] = Field(
+        description="The kinds of new field that could hold the value, the best first."
+    )
 
     @classmethod
     def from_domain(cls, found: UnmappedField) -> UnmappedFieldResponse:
@@ -822,6 +886,7 @@ class UnmappedFieldResponse(BaseModel):
             source_field=found.source_field,
             value=found.value,
             options=list(found.options),
+            new_kinds=list(found.new_kinds),
         )
 
 
@@ -881,6 +946,10 @@ class CombinedReviewResponse(BaseModel):
     fields: dict[str, str] = Field(
         description="The name of each item field a value can go to, by key."
     )
+    own_fields: list[str] = Field(
+        description="The keys of the fields this item alone has, new ones included."
+    )
+    taken_keys: list[str] = Field(description="Keys a new field cannot have.")
 
     @classmethod
     def from_domain(cls, review: AllSourcesReview) -> CombinedReviewResponse:
@@ -891,6 +960,8 @@ class CombinedReviewResponse(BaseModel):
             sources=[SourceStateResponse.from_domain(s) for s in review.sources],
             version=review.version,
             fields=review.fields,
+            own_fields=review.own_fields,
+            taken_keys=review.taken_keys,
         )
 
 
@@ -941,6 +1012,12 @@ class ApplyComparisonRequest(RequestModel):
         description="The field targets chosen, as the review was asked for.",
         max_length=20,
     )
+    new_fields: list[NewFieldRequest] = Field(
+        default_factory=list,
+        description="The new fields, as the review was asked for. Only those "
+        + "given a value are added.",
+        max_length=50,
+    )
 
     def to_command(self, item_id: uuid.UUID) -> ApplyAllSourcesCommand:
         """Convert to the application command."""
@@ -952,6 +1029,7 @@ class ApplyComparisonRequest(RequestModel):
             ],
             records=self.records,
             mappings=self.mappings,
+            new_fields=[added.to_domain() for added in self.new_fields],
         )
 
 
@@ -1037,6 +1115,12 @@ class ApplyReviewRequest(RequestModel):
         + "item's type.",
         max_length=100,
     )
+    new_fields: list[NewFieldRequest] = Field(
+        default_factory=list,
+        description="The new fields, as the review was asked for. Only those "
+        + "given a value are added.",
+        max_length=50,
+    )
 
     def to_command(self, item_id: uuid.UUID) -> ApplyReviewCommand:
         """Convert to the application command."""
@@ -1050,6 +1134,7 @@ class ApplyReviewRequest(RequestModel):
                 for f in self.fields
             ],
             mapping=self.mapping,
+            new_fields=[added.to_domain() for added in self.new_fields],
         )
 
 

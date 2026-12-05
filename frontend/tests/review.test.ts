@@ -22,6 +22,7 @@ const row = (over: Partial<ReviewRowResponse> = {}): ReviewRowResponse => ({
 	status: 'new',
 	ticked: true,
 	options: ['name', 'description'],
+	new_kinds: ['text'],
 	...over
 });
 
@@ -34,6 +35,8 @@ const review = (rows: ReviewRowResponse[], over: Partial<ReviewResponse> = {}): 
 	can_apply: true,
 	version: '2026-11-30T12:00:00Z',
 	fields: { name: 'Name', description: 'Description', year: 'Year' },
+	own_fields: [],
+	taken_keys: ['description', 'name', 'year'],
 	...over
 });
 

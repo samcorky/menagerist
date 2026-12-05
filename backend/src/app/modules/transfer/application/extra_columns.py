@@ -1,6 +1,5 @@
 """Columns kept as imported items' own fields: their definition and a guessed kind."""
 
-import re
 from typing import TYPE_CHECKING, Any, Final
 
 from app.modules.transfer.application.cell_values import convert_cell
@@ -12,28 +11,11 @@ from app.modules.transfer.domain.tabular import (
     ExtraFieldKind,
     FieldSpec,
 )
+from app.shared_kernel.field_shapes import SHAPES, is_usable_key, property_for
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-# The same rule the item page's date-in-parts field writes.
-PARTIAL_DATE_PATTERN: Final = (
-    "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"
-)
-# What the frontend's field keys look like; `__proto__` and `constructor` would be
-# found on every object there.
-_KEY = re.compile(r"[a-z0-9_]{1,64}")
-_RESERVED_KEYS = frozenset({"__proto__", "constructor"})
-
-# Each kind's JSON Schema, as the item page's Add field writes it.
-_SHAPES: Final[dict[ExtraFieldKind, dict[str, Any]]] = {
-    ExtraFieldKind.TEXT: {"type": "string"},
-    ExtraFieldKind.NUMBER: {"type": "number"},
-    ExtraFieldKind.BOOLEAN: {"type": "boolean"},
-    ExtraFieldKind.DATE: {"type": "string", "format": "date"},
-    ExtraFieldKind.PARTIAL_DATE: {"type": "string", "pattern": PARTIAL_DATE_PATTERN},
-    ExtraFieldKind.CHOICE: {"type": "string"},
-}
 # Tried in order; text takes anything, so it is the last resort.
 _GUESSES: Final = (
     ExtraFieldKind.NUMBER,
@@ -49,7 +31,7 @@ def check_key(key: str) -> None:
     Raises:
         InvalidImportFileError: the key is not lowercase letters, digits and `_`.
     """
-    if not _KEY.fullmatch(key) or key in _RESERVED_KEYS:
+    if not is_usable_key(key):
         raise InvalidImportFileError(f"'{key}' is not a usable key for a field.")
 
 
@@ -73,16 +55,15 @@ def choice_options(cells: Iterable[str], title: str) -> tuple[str, ...]:
 
 def extra_property(field: ExtraField, options: tuple[str, ...] = ()) -> dict[str, Any]:
     """The JSON Schema property an item keeps for `field`."""
-    prop: dict[str, Any] = {"title": field.title, **_SHAPES[field.kind]}
+    prop = property_for(str(field.kind), field.title)
     if field.kind is ExtraFieldKind.CHOICE:
         prop["enum"] = list(options)
-    prop["x-menagerist"] = {"kind": str(field.kind)}
     return prop
 
 
 def extra_spec(field: ExtraField, options: tuple[str, ...] = ()) -> FieldSpec:
     """`field` as the cell conversion needs it."""
-    shape = _SHAPES[field.kind]
+    shape = SHAPES[str(field.kind)]
     return FieldSpec(
         key=field.key,
         title=field.title,

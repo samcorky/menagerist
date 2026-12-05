@@ -26098,6 +26098,10 @@
                         "pages",
                         "name",
                         "description"
+                      ],
+                      "new_kinds": [
+                        "number",
+                        "text"
                       ]
                     }
                   ],
@@ -26111,7 +26115,13 @@
                     "pages": "Pages",
                     "name": "Name",
                     "description": "Description"
-                  }
+                  },
+                  "own_fields": [],
+                  "taken_keys": [
+                    "description",
+                    "name",
+                    "pages"
+                  ]
                 }
               }
             }
@@ -26412,7 +26422,12 @@
                   "fields": {
                     "born": "Born",
                     "name": "Name"
-                  }
+                  },
+                  "own_fields": [],
+                  "taken_keys": [
+                    "born",
+                    "name"
+                  ]
                 }
               }
             }
@@ -42555,6 +42570,15 @@
             "maxProperties": 20,
             "title": "Mappings",
             "description": "The field targets chosen, as the review was asked for."
+          },
+          "new_fields": {
+            "items": {
+              "$ref": "#/components/schemas/NewFieldRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Fields",
+            "description": "The new fields, as the review was asked for. Only those given a value are added."
           }
         },
         "additionalProperties": false,
@@ -42659,6 +42683,15 @@
             "maxProperties": 100,
             "title": "Mapping",
             "description": "Where every field goes, ticked or not, to remember for the item's type."
+          },
+          "new_fields": {
+            "items": {
+              "$ref": "#/components/schemas/NewFieldRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Fields",
+            "description": "The new fields, as the review was asked for. Only those given a value are added."
           }
         },
         "additionalProperties": false,
@@ -44590,6 +44623,15 @@
             "maxProperties": 20,
             "title": "Mappings",
             "description": "Where the person has chosen some fields to go, by source and then by the source's field name. Nothing is saved."
+          },
+          "new_fields": {
+            "items": {
+              "$ref": "#/components/schemas/NewFieldRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Fields",
+            "description": "Fields to review as if this item had them. Nothing is saved."
           }
         },
         "additionalProperties": false,
@@ -44643,6 +44685,22 @@
             "type": "object",
             "title": "Fields",
             "description": "The name of each item field a value can go to, by key."
+          },
+          "own_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Own Fields",
+            "description": "The keys of the fields this item alone has, new ones included."
+          },
+          "taken_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Taken Keys",
+            "description": "Keys a new field cannot have."
           }
         },
         "type": "object",
@@ -44651,7 +44709,9 @@
           "unmapped",
           "sources",
           "version",
-          "fields"
+          "fields",
+          "own_fields",
+          "taken_keys"
         ],
         "title": "CombinedReviewResponse",
         "description": "What all of a type's sources say about an item, field by field.",
@@ -44661,6 +44721,7 @@
               "born": "Born",
               "name": "Name"
             },
+            "own_fields": [],
             "rows": [
               {
                 "chosen_from": [
@@ -44697,6 +44758,10 @@
                 "provider": "wikidata",
                 "status": "unavailable"
               }
+            ],
+            "taken_keys": [
+              "born",
+              "name"
             ],
             "unmapped": [],
             "version": "2026-12-05T12:00:00Z"
@@ -49073,6 +49138,42 @@
         "title": "NameLookup",
         "description": "What happens to an item found by name when the person has none called that."
       },
+      "NewFieldRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Key",
+            "description": "The field's key: lowercase letters, digits and `_`, and not one of the review's `taken_keys`."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Label",
+            "description": "The field's name."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TargetKind",
+            "description": "The kind of value it holds, one of the value's `new_kinds`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "title": "NewFieldRequest",
+        "description": "A field to add to this item alone, for a value that has nowhere to go.",
+        "examples": [
+          {
+            "key": "written_by",
+            "kind": "list",
+            "label": "Written by"
+          }
+        ]
+      },
       "NodeAggregateGroupResponse": {
         "properties": {
           "key": {
@@ -52168,6 +52269,15 @@
             "maxProperties": 100,
             "title": "Mapping",
             "description": "Where the person has chosen some fields to go, by the source's field name, taking the place of what is remembered for the item's type. Nothing is saved: only an apply remembers it."
+          },
+          "new_fields": {
+            "items": {
+              "$ref": "#/components/schemas/NewFieldRequest"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "New Fields",
+            "description": "Fields to review as if this item had them. Nothing is saved."
           }
         },
         "additionalProperties": false,
@@ -52239,6 +52349,22 @@
             "type": "object",
             "title": "Fields",
             "description": "The name of each item field a value can go to, by key."
+          },
+          "own_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Own Fields",
+            "description": "The keys of the fields this item alone has, new ones included."
+          },
+          "taken_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Taken Keys",
+            "description": "Keys a new field cannot have."
           }
         },
         "type": "object",
@@ -52250,7 +52376,9 @@
           "attribution",
           "can_apply",
           "version",
-          "fields"
+          "fields",
+          "own_fields",
+          "taken_keys"
         ],
         "title": "ReviewResponse",
         "description": "What a record at a source would change on an item, field by field.",
@@ -52266,10 +52394,15 @@
             },
             "kind": "book",
             "linked": true,
+            "own_fields": [],
             "rows": [
               {
                 "converted": 412,
                 "current": 400,
+                "new_kinds": [
+                  "number",
+                  "text"
+                ],
                 "options": [
                   "pages",
                   "name",
@@ -52281,6 +52414,11 @@
                 "ticked": false,
                 "value": 412
               }
+            ],
+            "taken_keys": [
+              "description",
+              "name",
+              "pages"
             ],
             "version": "2026-11-30T12:00:00Z"
           }
@@ -52340,6 +52478,14 @@
             "type": "array",
             "title": "Options",
             "description": "The keys of the item fields that could take the value."
+          },
+          "new_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TargetKind"
+            },
+            "type": "array",
+            "title": "New Kinds",
+            "description": "The kinds of new field that could hold the value, the best first."
           }
         },
         "type": "object",
@@ -52351,7 +52497,8 @@
           "current",
           "status",
           "ticked",
-          "options"
+          "options",
+          "new_kinds"
         ],
         "title": "ReviewRowResponse",
         "description": "One field of the source and where it would go on the item.",
@@ -52359,6 +52506,10 @@
           {
             "converted": 412,
             "current": 400,
+            "new_kinds": [
+              "number",
+              "text"
+            ],
             "options": [
               "pages",
               "name",
@@ -54264,6 +54415,21 @@
           }
         ]
       },
+      "TargetKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "longtext",
+          "number",
+          "date",
+          "partialdate",
+          "url",
+          "tags",
+          "list"
+        ],
+        "title": "TargetKind",
+        "description": "The kinds of field a converted value can be written to."
+      },
       "TransferPermission": {
         "type": "string",
         "enum": [
@@ -54466,6 +54632,14 @@
             "type": "array",
             "title": "Options",
             "description": "The keys of the item fields that could take the value."
+          },
+          "new_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TargetKind"
+            },
+            "type": "array",
+            "title": "New Kinds",
+            "description": "The kinds of new field that could hold the value, the best first."
           }
         },
         "type": "object",
@@ -54473,12 +54647,17 @@
           "provider",
           "source_field",
           "value",
-          "options"
+          "options",
+          "new_kinds"
         ],
         "title": "UnmappedFieldResponse",
         "description": "A source's field that goes nowhere on the item.",
         "examples": [
           {
+            "new_kinds": [
+              "number",
+              "text"
+            ],
             "options": [
               "name"
             ],

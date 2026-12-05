@@ -40,6 +40,7 @@ from app.modules.enrichment.application.apply_all_sources import (
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_all_sources import (
+    AllSourcesReview,
     ReviewAllSources,
     ReviewAllSourcesQuery,
 )
@@ -47,6 +48,7 @@ from app.modules.enrichment.application.undo_review import UndoReview, UndoRevie
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemChanges, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -137,6 +139,7 @@ class _World:
         version: datetime | None = None,
         records: dict[str, str] | None = None,
         mappings: dict[str, dict[str, str]] | None = None,
+        new_fields: list[NewField] | None = None,
     ) -> ApplyAllSourcesResult:
         return await ApplyAllSources(
             self.uow,
@@ -154,6 +157,7 @@ class _World:
                 if records is None
                 else records,
                 mappings=mappings or {},
+                new_fields=new_fields or [],
                 fields=[AcceptedValue(target=t, provider=p) for t, p in fields],
             ),
             actor,
@@ -434,3 +438,101 @@ async def test_undo_puts_the_items_own_choices_back() -> None:
     wiki = await world.link("wiki")
     assert wiki is not None
     assert wiki.own_mapping == {"year": "nick"}
+
+
+PEOPLE = NewField(key="people", label="People", kind=TargetKind.ORDERED_LIST)
+
+
+async def _review(world: _World, **query: object) -> AllSourcesReview:
+    async with world.uow as repos:
+        return await ReviewAllSources(
+            repos,
+            InMemoryAccessGuard(),
+            world.registry,
+            world.settings,
+            world.item_types,
+            world.items,
+        ).handle(
+            ReviewAllSourcesQuery(
+                item_id=ITEM,
+                records={"wiki": "wiki-1", "films": "films-1"},
+                **query,  # type: ignore[arg-type]
+            ),
+            ALICE,
+        )
+
+
+async def _crew_world() -> _World:
+    world = _World()
+    await world.set_up()
+    world.registry = ProviderRegistry(
+        [
+            _provider("wiki", {"crew": ["Lana"], "motto": "Free your mind"}),
+            _provider("films", {"people": ["Lilly"]}),
+        ]
+    )
+    return world
+
+
+async def test_a_new_field_is_reviewed_with_what_would_fill_it() -> None:
+    """A source's field of the same name joins it unasked."""
+    world = await _crew_world()
+
+    review = await _review(
+        world, new_fields=[PEOPLE], mappings={"wiki": {"crew": "people"}}
+    )
+
+    row = next(r for r in review.rows if r.target == "people")
+    assert row.proposed == ["Lana", "Lilly"]
+    assert review.fields["people"] == "People"
+    assert review.own_fields == ["people"]
+    assert "people" in review.taken_keys
+
+
+async def test_applying_adds_the_field_and_keeps_where_it_came_from() -> None:
+    """On the item and its matches, not the type."""
+    world = await _crew_world()
+
+    await world.apply(
+        ("people", None), new_fields=[PEOPLE], mappings={"wiki": {"crew": "people"}}
+    )
+
+    item = await world.item()
+    assert item.attributes == {"people": ["Lana", "Lilly"]}
+    assert item.fields["people"].own
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    assert wiki.own_mapping == {"crew": "people"}
+    assert all("people" not in m.values() for m in await _types_mappings(world))
+
+
+async def test_a_new_field_left_unticked_is_neither_added_nor_remembered() -> None:
+    """It was only proposed."""
+    world = await _crew_world()
+    motto = NewField(key="saying", label="Saying", kind=TargetKind.TEXT)
+
+    await world.apply(
+        ("people", None),
+        new_fields=[PEOPLE, motto],
+        mappings={"wiki": {"crew": "people", "motto": "saying"}},
+    )
+
+    item = await world.item()
+    assert "saying" not in item.fields
+    wiki = await world.link("wiki")
+    assert wiki is not None
+    assert wiki.own_mapping == {"crew": "people"}
+
+
+async def test_undo_removes_the_field_it_added() -> None:
+    """With its value."""
+    world = await _crew_world()
+    result = await world.apply(("people", None), new_fields=[PEOPLE])
+    assert result.undo_id is not None
+
+    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
+        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
+    )
+
+    item = await world.item()
+    assert ("people" in item.fields, item.attributes) == (False, {})

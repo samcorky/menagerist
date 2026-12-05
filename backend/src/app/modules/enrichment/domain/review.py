@@ -1,12 +1,20 @@
 """The rows of a review: each source field against what the item holds."""
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
 from app.modules.enrichment.domain.conversion import TargetKind, convert
 from app.modules.enrichment.domain.mapping import propose_target
+from app.modules.enrichment.domain.new_fields import (
+    MAX_LABEL_LENGTH,
+    NewField,
+    suggested_kinds,
+)
+from app.shared_kernel.errors import ValidationError
+from app.shared_kernel.field_names import plain
+from app.shared_kernel.field_shapes import is_usable_key
 from app.shared_kernel.three_way import FieldStatus, compare
 
 _TICKED = frozenset({FieldStatus.NEW, FieldStatus.SOURCE_CHANGED})
@@ -17,12 +25,14 @@ _CORE_FIELDS = frozenset({"name", "description", "tags"})
 class FieldInfo:
     """A field an enrichment can write to: the kind of value it holds, and its name.
 
-    `own` marks a field this item alone has, not one of its type's.
+    `own` marks a field this item alone has, not one of its type's, and `new` one
+    that is only proposed: applying a value to it adds it.
     """
 
     kind: TargetKind
     label: str
     own: bool = False
+    new: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,6 +51,39 @@ class ItemSnapshot:
     attributes: dict[str, Any]
     version: datetime
     fields: Mapping[str, FieldInfo] = field(default_factory=dict)
+    # Keys the item uses for something enrichment cannot write, so not in `fields`.
+    reserved: frozenset[str] = frozenset()
+    # The definitions of the item's own fields, as stored.
+    own_schema: Mapping[str, Any] | None = None
+
+    @property
+    def taken_keys(self) -> list[str]:
+        """Every key a new field cannot have."""
+        return sorted({*self.fields, *self.reserved})
+
+    def with_new_fields(self, new: Sequence[NewField]) -> ItemSnapshot:
+        """Return the item as it would be with `new` among its own fields.
+
+        Raises:
+            ValidationError: If a key is unusable or taken, a name is missing, too
+                long or in use, or a new field would hold tags.
+        """
+        found = self
+        for added in new:
+            label = added.label.strip()
+            if not is_usable_key(added.key) or added.key in found.taken_keys:
+                raise ValidationError(f"'{added.key}' cannot be a new field's key.")
+            if not label or len(label) > MAX_LABEL_LENGTH:
+                msg = f"A field needs a name of 1 to {MAX_LABEL_LENGTH} characters."
+                raise ValidationError(msg)
+            if plain(label) in {plain(info.label) for info in found.fields.values()}:
+                msg = f"This item already has a field called '{label}'."
+                raise ValidationError(msg)
+            if added.kind is TargetKind.TAGS:
+                raise ValidationError("A new field cannot hold tags.")
+            info = FieldInfo(kind=added.kind, label=label, own=True, new=True)
+            found = replace(found, fields={**found.fields, added.key: info})
+        return found
 
     @property
     def own_fields(self) -> frozenset[str]:
@@ -78,6 +121,7 @@ class ReviewRow:
     status: FieldStatus | None
     ticked: bool
     options: tuple[str, ...]
+    new_kinds: tuple[TargetKind, ...] = ()
 
 
 def _status(
@@ -123,6 +167,7 @@ def build_rows(
             if chosen in kinds
             else propose_target(source_field, value, kinds, labels)
         )
+        new_kinds = suggested_kinds(value)
         converted = None if target is None else convert(value, kinds[target])
         if converted is None:
             rows.append(
@@ -135,6 +180,7 @@ def build_rows(
                     status=None,
                     ticked=False,
                     options=options,
+                    new_kinds=new_kinds,
                 )
             )
             continue
@@ -150,6 +196,7 @@ def build_rows(
                 status=status,
                 ticked=status in _TICKED,
                 options=options,
+                new_kinds=new_kinds,
             )
         )
     return rows
@@ -167,13 +214,17 @@ class ItemChanges:
     description: str | None
     tags: list[str] | None
     attributes: dict[str, Any] | None
+    # The item's own fields' definitions to write, which `new_fields` then join.
+    own_schema: dict[str, Any] | None = None
+    new_fields: tuple[NewField, ...] = ()
 
 
 def build_changes(item: ItemSnapshot, converted: Mapping[str, object]) -> ItemChanges:
     """Return the changes that writing `converted` (a value for each target) makes.
 
     A name and a description replace what the item has. Tags are added after the
-    item's own, never repeating one. Any other target joins the item's details.
+    item's own, never repeating one. Any other target joins the item's details, and
+    one that is a new field is added to the item.
     """
     name = converted.get("name")
     description = converted.get("description")
@@ -184,9 +235,24 @@ def build_changes(item: ItemSnapshot, converted: Mapping[str, object]) -> ItemCh
         else [*item.tags, *dict.fromkeys(t for t in added if t not in item.tags)]
     )
     custom = {k: v for k, v in converted.items() if k not in _CORE_FIELDS}
+    added_fields = tuple(
+        NewField(key=key, label=info.label, kind=info.kind)
+        for key, info in item.fields.items()
+        if info.new and key in converted
+    )
     return ItemChanges(
         name=name if isinstance(name, str) else None,
         description=description if isinstance(description, str) else None,
         tags=tags,
         attributes={**item.attributes, **custom} if custom else None,
+        own_schema=own_definitions(item) if added_fields else None,
+        new_fields=added_fields,
     )
+
+
+def own_definitions(item: ItemSnapshot) -> dict[str, Any]:
+    """Return a copy of the definitions of the item's own fields, empty if none."""
+    if not item.own_schema:
+        return {"type": "object", "properties": {}}
+    properties = dict(item.own_schema.get("properties") or {})
+    return {**item.own_schema, "properties": properties}
