@@ -165,4 +165,12 @@ test('a row says why it goes where it does when that is not the same name', asyn
 
 	const why = page.getByRole('dialog', { name: 'Fill in from TMDB' }).getByTestId('review-row-why');
 	await expect(why).toHaveText(['Similar name: Authors', 'Your saved choice']);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/why-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/why-phone.png` });
+	}
 });
