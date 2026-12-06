@@ -136,7 +136,9 @@ class ApplyAllSources(
                 mappings=command.mappings,
                 scope=scope,
             )
-            rows = combine(found.values, item, given=found.given).rows
+            rows = combine(
+                found.values, item, given=found.given, order=found.order
+            ).rows
             values = self._values(command, {row.target: row for row in rows})
             changes = build_changes(item, values)
             written = await self._item_fields.write(

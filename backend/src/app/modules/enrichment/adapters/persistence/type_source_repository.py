@@ -27,6 +27,7 @@ def _to_domain(model: TypeSourceModel) -> TypeSource:
         kind=model.kind,
         mapping=dict(model.mapping),
         position=model.position,
+        field_rank=dict(model.field_rank),
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -41,6 +42,7 @@ def _to_model(source: TypeSource) -> TypeSourceModel:
         kind=source.kind,
         mapping=dict(source.mapping),
         position=source.position,
+        field_rank=dict(source.field_rank),
         created_at=source.created_at,
         updated_at=source.updated_at,
     )

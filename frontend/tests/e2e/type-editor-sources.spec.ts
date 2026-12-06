@@ -172,3 +172,72 @@ test('saved mappings are seen, changed and forgotten in the editor (#1154)', asy
 	expect(source.mapping).toEqual({ birth_date: 'home' });
 	await request.delete(`/api/v1/node-types/${type.id}`);
 });
+
+test('a field takes its value from the source chosen for it', async ({ page, request }) => {
+	const label = uniqueName('Ranked');
+	const field = (title: string) => ({
+		type: 'string',
+		title,
+		'x-menagerist': { kind: 'text' }
+	});
+	const made = await request.post('/api/v1/node-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			attributes_schema: {
+				type: 'object',
+				properties: { born: field('Born'), home: field('Home town') }
+			}
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	const type = (await made.json()) as { id: string };
+	const set = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
+		data: {
+			sources: [
+				{ provider: 'tmdb', kind: 'person', mapping: { birthday: 'born' } },
+				{
+					provider: 'open_library',
+					kind: 'author',
+					mapping: { birth_date: 'born', work: 'home' }
+				}
+			]
+		}
+	});
+	expect(set.ok(), await set.text()).toBe(true);
+	await page.goto('/library/item-types');
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const dialog = page.getByRole('dialog');
+
+	// Only the field both sources send somewhere has a choice.
+	const order = dialog.getByTestId('field-order');
+	await expect(order.getByText('Home town')).toHaveCount(0);
+	const born = order.getByLabel('Preferred source for Born');
+	await expect(born).toHaveValue('');
+	await born.selectOption({ label: 'Open Library' });
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await order.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/field-order-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await order.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/field-order-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Item type updated')).toBeVisible();
+
+	const saved = await request.get(`/api/v1/enrichment/types/${type.id}/sources`);
+	const ranks = Object.fromEntries(
+		((await saved.json()) as { provider: string; field_rank: Record<string, number> }[]).map(
+			(s) => [s.provider, s.field_rank]
+		)
+	);
+	expect(ranks).toEqual({ tmdb: {}, open_library: { born: 0 } });
+	await request.delete(`/api/v1/node-types/${type.id}`);
+});

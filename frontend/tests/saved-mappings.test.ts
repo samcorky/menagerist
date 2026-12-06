@@ -8,6 +8,7 @@ const row = (provider: string, mapping: Record<string, string>) => ({
 	provider,
 	kind: 'person',
 	mapping,
+	fieldRank: {},
 	enabled: true
 });
 const text = (title: string, meta = {}): JsonSchemaProperty => ({

@@ -228,6 +228,7 @@ def test_the_sources_a_type_is_given_are_read_back_and_make_the_button_appear(
             "kind_label": "Movies",
             "mapping": {"released": "year"},
             "enabled": True,
+            "field_rank": {},
         }
     ]
     assert offered.json() == [
