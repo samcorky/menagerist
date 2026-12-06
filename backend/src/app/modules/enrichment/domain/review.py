@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind, convert
@@ -151,6 +152,14 @@ class ItemSnapshot:
                 return self.attributes.get(key)
 
 
+class Basis(StrEnum):
+    """Why a source field was proposed to go where it does."""
+
+    CHOSEN = "chosen"
+    SAME_NAME = "same_name"
+    SIMILAR_NAME = "similar_name"
+
+
 @dataclass(frozen=True, kw_only=True)
 class ReviewRow:
     """One source field and where it would go.
@@ -159,6 +168,7 @@ class ReviewRow:
     `converted` the value that would be written there, which is what the person
     sees. `status` is how it stands against the item, `None` without a target, and
     `options` are the item's fields that could take the value, for the person to pick.
+    `basis` says why it goes there, `None` without a target.
     """
 
     source_field: str
@@ -170,6 +180,7 @@ class ReviewRow:
     ticked: bool
     options: tuple[str, ...]
     new_kinds: tuple[TargetKind, ...] = ()
+    basis: Basis | None = None
 
 
 def _status(
@@ -221,6 +232,7 @@ def build_rows(
             if convert(value, kind, offered[key]) is not None
         )
         chosen = mapping.get(source_field)
+        basis = Basis.CHOSEN if chosen in kinds else Basis.SAME_NAME
         target = (
             chosen
             if chosen in kinds
@@ -237,6 +249,7 @@ def build_rows(
             )
             if loose is not None and loose not in claimed:
                 target = loose
+                basis = Basis.SIMILAR_NAME
                 claimed.add(loose)
         new_kinds = suggested_kinds(value)
         converted = (
@@ -270,6 +283,7 @@ def build_rows(
                 ticked=status in _TICKED,
                 options=options,
                 new_kinds=new_kinds,
+                basis=basis,
             )
         )
     return rows

@@ -8,6 +8,7 @@ from app.modules.enrichment.domain.combined_review import SourceValues, combine
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import (
+    Basis,
     FieldInfo,
     ItemChanges,
     ItemSnapshot,
@@ -310,3 +311,24 @@ def test_a_new_field_cannot_be_a_choice(kind: TargetKind) -> None:
     """A new field has no choices to offer."""
     with pytest.raises(ValidationError):
         _item().with_new_fields([NewField(key="k", label="K", kind=kind)])
+
+
+def test_a_row_says_why_it_goes_where_it_does() -> None:
+    """A saved choice, the same name and a similar name are told apart."""
+    rows = build_rows(
+        {"page_count": 412, "authors": "Herbert", "unknown": "x"},
+        {"page_count": "pages"},
+        _item(),
+        {},
+    )
+
+    assert _row(rows, "page_count").basis is Basis.CHOSEN
+    assert _row(rows, "authors").basis is Basis.SAME_NAME
+    assert _row(rows, "unknown").basis is None
+
+
+def test_a_similar_name_is_called_one() -> None:
+    """A singular is not the plural field's own name, so it is a similar one."""
+    row = _row(build_rows({"author": "Frank"}, {}, _item(), {}), "author")
+
+    assert (row.target, row.basis) == ("written_by", Basis.SIMILAR_NAME)

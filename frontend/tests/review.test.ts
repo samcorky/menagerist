@@ -6,6 +6,7 @@ import {
 	canApply,
 	choicesFor,
 	redirect,
+	basisWords,
 	rowStatusWords,
 	sourceFieldName,
 	statusWords,
@@ -23,6 +24,7 @@ const row = (over: Partial<ReviewRowResponse> = {}): ReviewRowResponse => ({
 	ticked: true,
 	options: ['name', 'description'],
 	new_kinds: ['text'],
+	basis: 'same_name',
 	...over
 });
 
@@ -199,5 +201,27 @@ describe('rowStatusWords', () => {
 		expect(rowStatusWords(row({ status: 'new' }))).toBe('Nothing there yet');
 		expect(rowStatusWords(row({ target: 'tags', status: 'same' }))).toBe('Already the same');
 		expect(rowStatusWords(row({ target: null, status: null }))).toBe('No field fits yet');
+	});
+});
+
+describe('basisWords', () => {
+	const fields = { written_by: 'Authors' };
+
+	it('says nothing for the same name, which needs no explaining', () => {
+		expect(basisWords(row({ basis: 'same_name' }), fields)).toBeNull();
+	});
+
+	it('names the field a similar name matched', () => {
+		expect(basisWords(row({ target: 'written_by', basis: 'similar_name' }), fields)).toBe(
+			'Similar name: Authors'
+		);
+	});
+
+	it('says a kept choice is the one the person saved', () => {
+		expect(basisWords(row({ basis: 'chosen' }), fields)).toBe('Your saved choice');
+	});
+
+	it('says nothing where the value goes nowhere', () => {
+		expect(basisWords(row({ target: null, basis: null }), fields)).toBeNull();
 	});
 });

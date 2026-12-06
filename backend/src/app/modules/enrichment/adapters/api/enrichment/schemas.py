@@ -38,6 +38,7 @@ from app.modules.enrichment.domain.combined_review import Outcome
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.new_choices import ChoiceOffer, NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.review import Basis
 from app.platform.request_model import RequestModel
 from app.shared_kernel.paging import Cursor, decode_cursor
 from app.shared_kernel.three_way import FieldStatus
@@ -679,6 +680,7 @@ REVIEW_ROW_EXAMPLE: dict[str, Any] = {
     "ticked": False,
     "options": ["pages", "name", "description"],
     "new_kinds": ["number", "text"],
+    "basis": "similar_name",
 }
 REVIEW_EXAMPLE: dict[str, Any] = {
     "rows": [REVIEW_ROW_EXAMPLE],
@@ -768,6 +770,10 @@ class ReviewRowResponse(BaseModel):
     new_kinds: list[NewFieldKind] = Field(
         description="The kinds of new field that could hold the value, the best first."
     )
+    basis: Basis | None = Field(
+        description="Why it would go to the target: `chosen` (saved for the type), "
+        + "`same_name` or `similar_name`. Null when there is no target."
+    )
 
     @classmethod
     def from_domain(cls, row: ReviewRow) -> ReviewRowResponse:
@@ -782,6 +788,7 @@ class ReviewRowResponse(BaseModel):
             ticked=row.ticked,
             options=list(row.options),
             new_kinds=_new_kinds(row.new_kinds),
+            basis=row.basis,
         )
 
 

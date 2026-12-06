@@ -26351,7 +26351,8 @@
                       "new_kinds": [
                         "number",
                         "text"
-                      ]
+                      ],
+                      "basis": "similar_name"
                     }
                   ],
                   "external_id": "OL7353617M",
@@ -43483,6 +43484,16 @@
         "title": "BackupSort",
         "description": "What the backups can be sorted by: fields of the response."
       },
+      "Basis": {
+        "type": "string",
+        "enum": [
+          "chosen",
+          "same_name",
+          "similar_name"
+        ],
+        "title": "Basis",
+        "description": "Why a source field was proposed to go where it does."
+      },
       "BrowserCheckResponse": {
         "properties": {
           "status": {
@@ -53234,6 +53245,7 @@
             "own_fields": [],
             "rows": [
               {
+                "basis": "similar_name",
                 "converted": 412,
                 "current": 400,
                 "new_kinds": [
@@ -53323,6 +53335,17 @@
             "type": "array",
             "title": "New Kinds",
             "description": "The kinds of new field that could hold the value, the best first."
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Basis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it would go to the target: `chosen` (saved for the type), `same_name` or `similar_name`. Null when there is no target."
           }
         },
         "type": "object",
@@ -53335,12 +53358,14 @@
           "status",
           "ticked",
           "options",
-          "new_kinds"
+          "new_kinds",
+          "basis"
         ],
         "title": "ReviewRowResponse",
         "description": "One field of the source and where it would go on the item.",
         "examples": [
           {
+            "basis": "similar_name",
             "converted": 412,
             "current": 400,
             "new_kinds": [
