@@ -686,6 +686,9 @@ _DIRECTING: Final = frozenset({"Director"})
 _WRITING: Final = frozenset({"Screenplay", "Novel", "Writer", "Story", "Author"})
 # How many records a group shows: a page of the best, not a whole filmography.
 _GROUP_LENGTH: Final = 20
+# A person's films or series are a filmography, not a taste of it: the whole of it is
+# listed (the page shows the first few, the rest on request), up to what a page carries.
+_CREDITS_LENGTH: Final = 500
 
 
 def _object(value: object) -> dict[str, object]:
@@ -798,7 +801,11 @@ def _roles(
         if (found := _work(kind, work, roles[number])) is not None
     ]
     return RelatedRecords(
-        key=key, label=label, kind=kind, records=tuple(records[:_GROUP_LENGTH])
+        key=key,
+        label=label,
+        kind=kind,
+        records=tuple(records[:_CREDITS_LENGTH]),
+        total=len(records) if len(records) > _CREDITS_LENGTH else None,
     )
 
 
