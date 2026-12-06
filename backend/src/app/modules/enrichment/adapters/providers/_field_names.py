@@ -7,8 +7,8 @@ and nothing is ever proposed for tags.
 from collections.abc import Mapping  # noqa: TC003
 from typing import Final
 
-_BORN: Final = ("born", "birth date", "date of birth")
-_DIED: Final = ("died", "death date", "date of death")
+_BORN: Final = ("birthday", "born", "birth date", "date of birth")
+_DIED: Final = ("deathday", "died", "death date", "date of death")
 _BIRTH_PLACE: Final = ("birthplace", "birth place", "place of birth")
 
 PEOPLE: Final[Mapping[str, tuple[str, ...]]] = {
