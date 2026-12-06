@@ -264,67 +264,76 @@ const elsewhere = (records: object[], failure: string | null = null) => ({
 	has_more: false
 });
 
-test('a record can be found at your other sources, only when asked', async ({ page }) => {
-	await mock(page);
-	await page.route('**/api/v1/enrichment/providers', (route) =>
-		route.fulfill({ json: [...providers, wikidata] })
-	);
-	let asked = 0;
-	await page.route(ELSEWHERE, (route) => {
-		asked += 1;
-		return route.fulfill({
-			json: [
-				elsewhere([
-					{
-						external_id: 'Q60834962',
-						title: 'Dune',
-						details: ['2021 film'],
-						image_url: null,
-						url: 'https://www.wikidata.org/wiki/Q60834962',
-						item_ids: [OWNED],
-						edition_item_ids: []
-					}
-				])
-			]
+for (const width of [1280, 390]) {
+	test(`the record at your other sources is shown as the page opens at ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await mock(page);
+		await page.route('**/api/v1/enrichment/providers', (route) =>
+			route.fulfill({ json: [...providers, wikidata] })
+		);
+		let asked = 0;
+		await page.route(ELSEWHERE, (route) => {
+			asked += 1;
+			return route.fulfill({
+				json: [
+					elsewhere([
+						{
+							external_id: 'Q60834962',
+							title: 'Dune',
+							details: ['2021 film'],
+							image_url: null,
+							url: 'https://www.wikidata.org/wiki/Q60834962',
+							item_ids: [OWNED],
+							edition_item_ids: []
+						}
+					])
+				]
+			});
 		});
+		await page.goto('/sources/tmdb/movie/438631');
+
+		const there = page.getByRole('region', { name: 'Also at Wikidata' });
+		await expect(there.getByText('You have it')).toBeVisible();
+		await expect(there.getByRole('button', { name: 'Open Dune' })).toBeVisible();
+		await expect(there.getByRole('link', { name: 'Dune', exact: true })).toHaveAttribute(
+			'href',
+			'/sources/wikidata/movie/Q60834962'
+		);
+		await expect(page.getByText('Data from Wikidata, available under CC0.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Try your other sources again' })).toHaveCount(0);
+		expect(asked).toBe(1);
+		if (process.env.SHOTS_DIR) {
+			await there.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${process.env.SHOTS_DIR}/elsewhere-auto-${width}.png` });
+		}
 	});
-	await page.goto('/sources/tmdb/movie/438631');
-	const find = page.getByRole('button', { name: 'Find at your other sources' });
-	await expect(find).toBeVisible();
-	expect(asked).toBe(0);
+}
 
-	await find.click();
-
-	const there = page.getByRole('region', { name: 'Also at Wikidata' });
-	await expect(there.getByText('You have it')).toBeVisible();
-	await expect(there.getByRole('button', { name: 'Open Dune' })).toBeVisible();
-	await expect(there.getByRole('link', { name: 'Dune', exact: true })).toHaveAttribute(
-		'href',
-		'/sources/wikidata/movie/Q60834962'
-	);
-	await expect(page.getByText('Data from Wikidata, available under CC0.')).toBeVisible();
-	await expect(find).toHaveCount(0);
-	expect(asked).toBe(1);
-});
-
-test('a source that cannot be asked says so, and nothing known says that too', async ({ page }) => {
+test('a source that cannot be asked says so and can be tried again', async ({ page }) => {
 	await mock(page);
 	await page.route('**/api/v1/enrichment/providers', (route) =>
 		route.fulfill({ json: [...providers, wikidata] })
 	);
 	let answer: object[] = [elsewhere([], 'Wikidata could not be reached just now.')];
-	await page.route(ELSEWHERE, (route) => route.fulfill({ json: answer }));
+	let asked = 0;
+	await page.route(ELSEWHERE, (route) => {
+		asked += 1;
+		return route.fulfill({ json: answer });
+	});
 	await page.goto('/sources/tmdb/movie/438631');
 
-	await page.getByRole('button', { name: 'Find at your other sources' }).click();
 	await expect(
 		page.getByRole('region', { name: 'Also at Wikidata' }).getByText('could not be reached')
 	).toBeVisible();
 
-	// A failure can be tried again.
+	// A failure can be tried again; a record no other source knows then shows nothing.
 	answer = [];
-	await page.getByRole('button', { name: 'Find at your other sources' }).click();
-	await expect(page.getByText("Your other sources don't know this one.")).toBeVisible();
+	await page.getByRole('button', { name: 'Try your other sources again' }).click();
+	await expect(page.getByRole('region', { name: 'Also at Wikidata' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Try your other sources again' })).toHaveCount(0);
+	expect(asked).toBe(2);
 });
 
 test('with one source there is nowhere else to look', async ({ page }) => {
@@ -332,7 +341,7 @@ test('with one source there is nowhere else to look', async ({ page }) => {
 	await page.goto('/sources/tmdb/movie/438631');
 
 	await expect(page.getByRole('heading', { name: 'Dune', level: 1 })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Find at your other sources' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Try your other sources again' })).toHaveCount(0);
 });
 
 const dunesSources = (linked: boolean) => [
