@@ -304,6 +304,7 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 				fields: { name: 'Name' },
 				own_fields: [],
 				taken_keys: ['name'],
+				choice_offers: [],
 				rows: [],
 				unmapped: [],
 				attribution: 'Data from Wikidata'

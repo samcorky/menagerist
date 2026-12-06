@@ -20,6 +20,8 @@ class InMemoryItemFields:
 
     def __init__(self) -> None:
         self._items: dict[uuid.UUID, tuple[uuid.UUID, ItemSnapshot]] = {}
+        # Whether the actor may add choices to a type's fields.
+        self.edits_types = True
 
     def add(
         self, owner_id: uuid.UUID, item_id: uuid.UUID, snapshot: ItemSnapshot
@@ -33,6 +35,10 @@ class InMemoryItemFields:
         """Return the item, or `None` if unknown or not in `scope`."""
         found = self._items.get(item_id)
         return found[1] if found and scope.covers(found[0]) else None
+
+    async def may_add_type_choices(self, actor: Actor) -> bool:
+        """Answer as the test says."""
+        return self.edits_types
 
     async def write(
         self,
@@ -60,6 +66,9 @@ class InMemoryItemFields:
             own_schema = {**changes.own_schema, "properties": properties}
             gone = set((item.own_schema or {}).get("properties", {})) - set(properties)
             fields = {key: info for key, info in fields.items() if key not in gone}
+        for choice in changes.new_choices:
+            info = fields[choice.target]
+            fields[choice.target] = replace(info, options=(*info.options, choice.value))
         updated = replace(
             item,
             fields=fields,

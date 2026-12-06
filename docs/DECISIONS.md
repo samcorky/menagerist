@@ -2692,3 +2692,14 @@ A source's field is placed by the same key or label first. Failing that, the sin
 its name matches, then any other name the provider declares for it (`ProviderInfo.field_names`).
 The names belong to the source, never to an item type, and a looser match never takes a field
 another source field already has, or tags.
+
+---
+
+## A review can add a choice (2026-12-05)
+
+- A value that names none of a choice field's options is offered as a new choice, unticked. It is
+  added only with a value that uses it.
+- A type's field changes for every item, so offering and adding need the permission to change item
+  types; an item's own field needs only the item.
+- A field using a saved choice list is not offered additions: the list may serve other fields.
+- Undoing the apply takes the value back and leaves the choice, which others may have picked since.

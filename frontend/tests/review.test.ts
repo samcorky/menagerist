@@ -37,6 +37,7 @@ const review = (rows: ReviewRowResponse[], over: Partial<ReviewResponse> = {}): 
 	fields: { name: 'Name', description: 'Description', year: 'Year' },
 	own_fields: [],
 	taken_keys: ['description', 'name', 'year'],
+	choice_offers: [],
 	...over
 });
 

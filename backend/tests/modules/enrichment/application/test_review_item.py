@@ -43,6 +43,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     SourceNotUsedError,
 )
+from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
@@ -146,6 +147,7 @@ class _World:
         actor: Actor = ALICE,
         mapping: dict[str, str] | None = None,
         new_fields: list[NewField] | None = None,
+        new_choices: list[NewChoice] | None = None,
     ) -> ReviewResult:
         return await self.use_case.handle(
             ReviewItemQuery(
@@ -154,6 +156,7 @@ class _World:
                 external_id=external_id,
                 mapping=mapping or {},
                 new_fields=new_fields or [],
+                new_choices=new_choices or [],
             ),
             actor,
         )
@@ -417,3 +420,67 @@ async def test_the_sources_names_for_its_fields_place_them() -> None:
     review = await world.review("m1")
 
     assert _row(review.rows, "plot").target == "story"
+
+
+def _choosing(*, own: bool = False) -> ItemSnapshot:
+    return ItemSnapshot(
+        name="Matrix",
+        description=None,
+        tags=[],
+        attributes={},
+        version=VERSION,
+        fields={
+            **FIELDS,
+            "genres": FieldInfo(
+                kind=TargetKind.MULTI_CHOICE,
+                label="Genres",
+                options=("Action",),
+                addable=True,
+                own=own,
+            ),
+        },
+    )
+
+
+async def test_the_review_offers_new_choices_and_takes_the_ones_asked_for() -> None:
+    """Asked for, a choice is read as though the field had it."""
+    world = _World(_provider())
+    await world.set_up()
+    world.items.add(ALICE.id, ITEM, _choosing())
+
+    before = await world.review("m1")
+    after = await world.review(
+        "m1", new_choices=[NewChoice(target="genres", value="Sci-fi")]
+    )
+
+    assert [o.value for o in before.choice_offers] == ["Sci-fi"]
+    assert _row(after.rows, "genres").converted == ["Sci-fi", "Action"]
+    assert after.choice_offers == []
+
+
+async def test_without_permission_a_types_field_is_offered_no_choice() -> None:
+    """Changing a type needs the permission to."""
+    world = _World(_provider())
+    await world.set_up()
+    world.items.add(ALICE.id, ITEM, _choosing())
+    world.items.edits_types = False
+
+    assert (await world.review("m1")).choice_offers == []
+    with pytest.raises(ForbiddenError):
+        await world.review(
+            "m1", new_choices=[NewChoice(target="genres", value="Sci-fi")]
+        )
+
+
+async def test_without_permission_an_items_own_field_still_gains_choices() -> None:
+    """An own field changes only the item."""
+    world = _World(_provider())
+    await world.set_up()
+    world.items.add(ALICE.id, ITEM, _choosing(own=True))
+    world.items.edits_types = False
+
+    review = await world.review(
+        "m1", new_choices=[NewChoice(target="genres", value="Sci-fi")]
+    )
+
+    assert _row(review.rows, "genres").converted == ["Sci-fi", "Action"]

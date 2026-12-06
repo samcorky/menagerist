@@ -3,9 +3,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
+from app.modules.enrichment.application.offered_choices import with_choices
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import source_for_item
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_choices import (
+    ChoiceOffer,
+    NewChoice,
+    choice_offers,
+)
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import ReviewRow, build_rows
 
@@ -38,6 +44,7 @@ class ReviewItemQuery:
     # Where the person has chosen some fields to go, over what the type remembers.
     mapping: dict[str, str] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
+    new_choices: list[NewChoice] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -54,6 +61,8 @@ class ReviewResult:
     fields: dict[str, str]
     own_fields: list[str]
     taken_keys: list[str]
+    choice_offers: list[ChoiceOffer]
+    provider: str
 
 
 class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
@@ -88,6 +97,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         if item is None:
             raise ItemNotFoundError(f"Item {query.item_id} not found")
         item = item.with_new_fields(query.new_fields)
+        item = await with_choices(item, query.new_choices, self._item_fields, actor)
         source = await source_for_item(
             self._repos, self._item_types, query.item_id, query.provider, scope
         )
@@ -101,13 +111,14 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         record = await provider.fetch(source.kind, external_id)
         # What was applied before only speaks for the record it was applied from.
         same_record = link is not None and link.external_id == record.external_id
+        mapping = {
+            **source.mapping,
+            **(link.own_mapping if link is not None else {}),
+            **query.mapping,
+        }
         rows = build_rows(
             record.fields,
-            {
-                **source.mapping,
-                **(link.own_mapping if link is not None else {}),
-                **query.mapping,
-            },
+            mapping,
             item,
             link.fields if link is not None and same_record else {},
             provider.info.field_names,
@@ -123,4 +134,8 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
             fields={key: info.label for key, info in item.fields.items()},
             own_fields=[key for key, info in item.fields.items() if info.own],
             taken_keys=item.taken_keys,
+            provider=query.provider,
+            choice_offers=choice_offers(
+                record.fields, mapping, item.fields, provider.info.field_names
+            ),
         )

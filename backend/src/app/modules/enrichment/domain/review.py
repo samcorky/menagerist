@@ -7,6 +7,7 @@ from typing import Any
 
 from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind, convert
 from app.modules.enrichment.domain.mapping import propose_target, same_name
+from app.modules.enrichment.domain.new_choices import MAX_CHOICE_LENGTH, NewChoice
 from app.modules.enrichment.domain.new_fields import (
     MAX_LABEL_LENGTH,
     NewField,
@@ -15,6 +16,7 @@ from app.modules.enrichment.domain.new_fields import (
 from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.field_names import plain
 from app.shared_kernel.field_shapes import is_usable_key
+from app.shared_kernel.text import fold
 from app.shared_kernel.three_way import FieldStatus, compare
 
 _TICKED = frozenset({FieldStatus.NEW, FieldStatus.SOURCE_CHANGED})
@@ -35,6 +37,8 @@ class FieldInfo:
     new: bool = False
     # What a choice field offers.
     options: tuple[str, ...] = ()
+    # Whether a review may add to those: not for a field using a saved list.
+    addable: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,6 +61,47 @@ class ItemSnapshot:
     reserved: frozenset[str] = frozenset()
     # The definitions of the item's own fields, as stored.
     own_schema: Mapping[str, Any] | None = None
+    # Choices counted among their fields' that are not stored yet.
+    added_choices: tuple[NewChoice, ...] = ()
+
+    def with_new_choices(self, new: Sequence[NewChoice]) -> ItemSnapshot:
+        """Return the item as it would be with `new` among its fields' choices.
+
+        Raises:
+            ValidationError: If a field cannot be given a choice, or the choice is
+                blank, too long or already offered.
+        """
+        found = self
+        for added in new:
+            info = found.fields.get(added.target)
+            if info is None or not info.addable:
+                msg = f"'{added.target}' cannot be given a new choice."
+                raise ValidationError(msg)
+            value = added.value.strip()
+            if not value or len(value) > MAX_CHOICE_LENGTH:
+                msg = f"A choice needs 1 to {MAX_CHOICE_LENGTH} characters."
+                raise ValidationError(msg)
+            if fold(value) in {fold(option) for option in info.options}:
+                msg = f"'{info.label}' already offers '{value}'."
+                raise ValidationError(msg)
+            wider = replace(info, options=(*info.options, value))
+            found = replace(
+                found,
+                fields={**found.fields, added.target: wider},
+                added_choices=(
+                    *found.added_choices,
+                    NewChoice(target=added.target, value=value),
+                ),
+            )
+        return found
+
+    def without_additions_to_types(self) -> ItemSnapshot:
+        """Return the item with only its own fields able to gain choices."""
+        fields = {
+            key: info if info.own else replace(info, addable=False)
+            for key, info in self.fields.items()
+        }
+        return replace(self, fields=fields)
 
     @property
     def taken_keys(self) -> list[str]:
@@ -245,6 +290,12 @@ class ItemChanges:
     # The item's own fields' definitions to write, which `new_fields` then join.
     own_schema: dict[str, Any] | None = None
     new_fields: tuple[NewField, ...] = ()
+    # Choices to add before the values that use them are written.
+    new_choices: tuple[NewChoice, ...] = ()
+
+
+def _holds(value: object, choice: str) -> bool:
+    return choice in value if isinstance(value, list) else value == choice
 
 
 def build_changes(item: ItemSnapshot, converted: Mapping[str, object]) -> ItemChanges:
@@ -275,6 +326,9 @@ def build_changes(item: ItemSnapshot, converted: Mapping[str, object]) -> ItemCh
         attributes={**item.attributes, **custom} if custom else None,
         own_schema=own_definitions(item) if added_fields else None,
         new_fields=added_fields,
+        new_choices=tuple(
+            c for c in item.added_choices if _holds(converted.get(c.target), c.value)
+        ),
     )
 
 

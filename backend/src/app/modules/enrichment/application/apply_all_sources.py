@@ -11,12 +11,14 @@ from app.modules.enrichment.application.link_records import (
     record_on_link,
     remember_mappings,
 )
+from app.modules.enrichment.application.offered_choices import with_choices
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.read_all_sources import SourceReader
 from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.contributions import Contribution, contributions
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
@@ -68,6 +70,7 @@ class ApplyAllSourcesCommand:
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
+    new_choices: list[NewChoice] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -119,6 +122,7 @@ class ApplyAllSources(
         if item.version != command.version:
             raise StaleVersionError("This item has changed since you read it.")
         item = item.with_new_fields(command.new_fields)
+        item = await with_choices(item, command.new_choices, self._item_fields, actor)
         targets = [accepted.target for accepted in command.fields]
         if not targets:
             raise ValidationError("Tick at least one field to apply.")

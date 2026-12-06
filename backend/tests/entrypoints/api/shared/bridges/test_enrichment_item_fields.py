@@ -8,6 +8,7 @@ import pytest
 
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import GraphItemFields
 from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import ItemChanges, build_changes
 from app.modules.enrichment.domain.undo import build_undo
@@ -15,6 +16,7 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
 from app.modules.graph.application.update_node import UpdateNode
+from app.modules.graph.application.update_node_type import UpdateNodeType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 from app.shared_kernel.access_guard import InMemoryAccessGuard
@@ -290,3 +292,81 @@ async def test_a_choice_field_is_offered_with_its_choices() -> None:
         "language": ("English", "French"),
     }
     assert "empty" in found.reserved
+
+
+async def test_a_new_choice_is_added_to_whichever_definition_has_the_field() -> None:
+    """The type's, its parent's or the item's own, and then the value is written."""
+
+    def choices(*options: str) -> dict[str, Any]:
+        return {"type": "array", "items": {"type": "string", "enum": list(options)}}
+
+    repos = build_in_memory_graph_repos()
+    media = NodeType.create(
+        owner_id=ME,
+        slug="media",
+        label="Media",
+        attributes_schema=_schema(genres=choices("Drama")),
+    )
+    book = NodeType.create(
+        owner_id=ME,
+        slug="book",
+        label="Book",
+        parent="media",
+        attributes_schema=_schema(format={"type": "string", "enum": ["Hardback"]}),
+    )
+    await repos.node_types.add(media)
+    await repos.node_types.add(book)
+    node = Node.create(
+        owner_id=ME,
+        name="Dune",
+        type="book",
+        extra_schema=_schema(shelf={"type": "string", "enum": ["Top"]}),
+    )
+    await repos.nodes.add(node)
+    uow, guard = InMemoryUnitOfWork(repos), InMemoryAccessGuard()
+    items = GraphItemFields(
+        repos, UpdateNode(uow, guard), None, UpdateNodeType(uow, guard), guard
+    )
+    mine, me = ContentFilter.of(ME), Actor(id=ME, roles=frozenset({"member"}))
+    found = await items.get(node.id, scope=mine)
+    assert found is not None
+    assert await items.may_add_type_choices(me) is True
+    added = [
+        NewChoice(target="genres", value="Western"),
+        NewChoice(target="format", value="Paperback"),
+        NewChoice(target="shelf", value="Bottom"),
+    ]
+    item = found.with_new_choices(added)
+    changes = build_changes(
+        item, {"genres": ["Western"], "format": "Paperback", "shelf": "Bottom"}
+    )
+
+    with pytest.raises(StaleVersionError):
+        await items.write(
+            node.id,
+            changes,
+            expected_version=found.version - timedelta(seconds=1),
+            actor=me,
+        )
+    written = await items.write(
+        node.id, changes, expected_version=found.version, actor=me
+    )
+
+    assert written.fields["genres"].options == ("Drama", "Western")
+    assert written.fields["format"].options == ("Hardback", "Paperback")
+    assert written.fields["shelf"].options == ("Top", "Bottom")
+    assert written.attributes["shelf"] == "Bottom"
+
+
+async def test_without_the_permission_no_type_gains_a_choice() -> None:
+    """Nor where nothing that could change a type was given."""
+    repos = build_in_memory_graph_repos()
+    uow = InMemoryUnitOfWork(repos)
+    me = Actor(id=ME, roles=frozenset({"member"}))
+    denied = InMemoryAccessGuard(deny=True)
+    update = UpdateNode(uow, InMemoryAccessGuard())
+
+    refused = GraphItemFields(repos, update, None, UpdateNodeType(uow, denied), denied)
+
+    assert await refused.may_add_type_choices(me) is False
+    assert await GraphItemFields(repos, update).may_add_type_choices(me) is False
