@@ -37,3 +37,21 @@ def name_index(
         for name in names:
             found.setdefault(plain(name), target)
     return found
+
+
+def other_numbers(name: str) -> list[str]:
+    """Return the plain singulars or plurals `name` may also be written as.
+
+    English endings only, and generous: a form nobody writes simply finds no field.
+    """
+    word = plain(name)
+    forms = [word + "s", word + "es"]
+    if word.endswith("y"):
+        forms.append(word[:-1] + "ies")
+    if word.endswith("ies"):
+        forms.append(word[:-3] + "y")
+    if word.endswith("es"):
+        forms.append(word[:-2])
+    if word.endswith("s") and not word.endswith("ss"):
+        forms.append(word[:-1])
+    return [form for form in forms if len(form) > 2]

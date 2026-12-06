@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 import structlog
 
 from app.modules.enrichment.adapters.providers._failures import failure_of
+from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
 from app.modules.enrichment.adapters.providers._values import (
     MAX_PICTURE_BYTES,
     first_string,
@@ -117,6 +118,7 @@ _INFO: Final = ProviderInfo(
     ),
     website="https://openlibrary.org",
     search_hint="Or search by ISBN, or an author by their Open Library id (OL…A).",
+    field_names=FIELD_NAMES,
 )
 
 

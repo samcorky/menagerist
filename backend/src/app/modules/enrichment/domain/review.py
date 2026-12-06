@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from app.modules.enrichment.domain.conversion import TargetKind, convert
-from app.modules.enrichment.domain.mapping import propose_target
+from app.modules.enrichment.domain.mapping import propose_target, same_name
 from app.modules.enrichment.domain.new_fields import (
     MAX_LABEL_LENGTH,
     NewField,
@@ -146,16 +146,24 @@ def build_rows(
     mapping: Mapping[str, str],
     item: ItemSnapshot,
     hashes: Mapping[str, str],
+    names: Mapping[str, Sequence[str]] | None = None,
 ) -> list[ReviewRow]:
     """Return a row for each field of `record`, in the source's order.
 
     A field goes where `mapping` (what was chosen for the item's type) says, else
     where it is proposed to go; a target the item no longer has, or one that cannot
     take the value, leaves the field unmapped. `hashes` are the digests kept at the
-    last apply, by source field.
+    last apply, by source field. `names` are what else the source's fields are
+    called; a match that loose never takes a target another field has.
     """
     kinds = {key: info.kind for key, info in item.fields.items()}
     labels = {key: info.label for key, info in item.fields.items()}
+    claimed = {
+        chosen
+        if (chosen := mapping.get(source_field)) in kinds
+        else same_name(source_field, value, kinds, labels)
+        for source_field, value in record.items()
+    }
     rows: list[ReviewRow] = []
     for source_field, value in record.items():
         options = tuple(
@@ -163,10 +171,15 @@ def build_rows(
         )
         chosen = mapping.get(source_field)
         target = (
-            chosen
-            if chosen in kinds
-            else propose_target(source_field, value, kinds, labels)
+            chosen if chosen in kinds else same_name(source_field, value, kinds, labels)
         )
+        if target is None:
+            loose = propose_target(
+                source_field, value, kinds, labels, (names or {}).get(source_field, ())
+            )
+            if loose is not None and loose not in claimed:
+                target = loose
+                claimed.add(loose)
         new_kinds = suggested_kinds(value)
         converted = None if target is None else convert(value, kinds[target])
         if converted is None:

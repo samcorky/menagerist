@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Final
 import structlog
 
 from app.modules.enrichment.adapters.providers._failures import failure_of
+from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
 from app.modules.enrichment.adapters.providers._values import (
     MAX_PICTURE_BYTES,
     picture_type,
@@ -103,6 +104,7 @@ _INFO: Final = ProviderInfo(
     ),
     website="https://www.themoviedb.org",
     search_hint="Or paste a TMDB link, or tmdb: and its number, to go straight to it.",
+    field_names=FIELD_NAMES,
 )
 # What a kind's records call their title and date, in TMDB's own words.
 _TITLE_KEYS: Final = {

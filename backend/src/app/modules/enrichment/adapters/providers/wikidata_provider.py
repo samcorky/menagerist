@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final
 
 from app.modules.enrichment.adapters.providers import wikidata_claims as claims
 from app.modules.enrichment.adapters.providers._failures import failure_of
+from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
 from app.modules.enrichment.adapters.providers.wikidata_fields import (
     fields_of,
     labelled,
@@ -178,6 +179,7 @@ _INFO: Final = ProviderInfo(
         "Or paste an IMDb, TMDB or Open Library link, an IMDb id (tt… or nm…) "
         + "or a Wikidata id (Q…)."
     ),
+    field_names=FIELD_NAMES,
 )
 
 

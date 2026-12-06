@@ -168,6 +168,7 @@ class SourceReader:
                         **mappings.get(provider, {}),
                     },
                     hashes=ask.link.fields if ask.link is not None and linked else {},
+                    names=ask.provider.info.field_names,
                 )
             )
         given: dict[str, set[str]] = {}
