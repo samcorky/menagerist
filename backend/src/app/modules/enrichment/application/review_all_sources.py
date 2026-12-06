@@ -112,7 +112,7 @@ class ReviewAllSources(
             mappings=query.mappings,
             scope=scope,
         )
-        review = combine(found.values, item, given=found.given)
+        review = combine(found.values, item, given=found.given, order=found.order)
         return AllSourcesReview(
             rows=review.rows,
             unmapped=review.unmapped,

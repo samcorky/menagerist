@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 from app.modules.enrichment.application.apply_all_sources import (
     AcceptedValue,
@@ -143,6 +143,7 @@ TYPE_SOURCE_EXAMPLE: dict[str, Any] = {
     "kind_label": "Movies",
     "mapping": {"release_year": "year"},
     "enabled": True,
+    "field_rank": {"year": 0},
 }
 
 
@@ -162,6 +163,11 @@ class TypeSourceResponse(BaseModel):
         description="Whether an administrator has the source turned on. A source that "
         + "is off is kept, and offered again when it is turned back on."
     )
+    field_rank: dict[str, int] = Field(
+        description="Fields this source is preferred for, each with its place from 0 "
+        + "among the sources that name it. A field no source names takes the source "
+        + "order."
+    )
 
     @classmethod
     def from_domain(cls, view: TypeSourceView) -> TypeSourceResponse:
@@ -173,6 +179,7 @@ class TypeSourceResponse(BaseModel):
             kind_label=view.kind_label,
             mapping=view.mapping,
             enabled=view.enabled,
+            field_rank=view.field_rank,
         )
 
 
@@ -198,6 +205,12 @@ class SourceChoiceRequest(RequestModel):
         default_factory=dict,
         description="Each field name of the source, sent to a field key of the type. "
         + "May be left empty and filled in when matching.",
+    )
+    field_rank: dict[str, NonNegativeInt] = Field(
+        default_factory=dict,
+        description="Fields this source is preferred for, each with its place from 0 "
+        + "among the sources that name it. A field no source names takes the source "
+        + "order.",
     )
 
 
@@ -231,7 +244,12 @@ class SetTypeSourcesRequest(RequestModel):
         return SetTypeSourcesCommand(
             type_id=type_id,
             sources=[
-                SourceChoice(provider=s.provider, kind=s.kind, mapping=s.mapping)
+                SourceChoice(
+                    provider=s.provider,
+                    kind=s.kind,
+                    mapping=s.mapping,
+                    field_rank=s.field_rank,
+                )
                 for s in self.sources
             ],
         )

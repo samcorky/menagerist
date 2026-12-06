@@ -15,7 +15,7 @@ from app.modules.enrichment.domain.errors import (
     UnknownProviderError,
 )
 from app.modules.enrichment.domain.provider import EnrichedRecord
-from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.domain.type_source import TypeSource, field_order
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
 from app.shared_kernel.errors import NotFoundError
 
@@ -80,6 +80,7 @@ class SourcesRead:
     read: list[ReadSource]
     values: list[SourceValues]
     given: dict[str, set[str]]
+    order: dict[str, list[str]]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -180,6 +181,7 @@ class SourceReader:
             read=read,
             values=values,
             given=given,
+            order=field_order(sources),
         )
 
     async def _sources(

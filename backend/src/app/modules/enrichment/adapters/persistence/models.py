@@ -76,6 +76,9 @@ class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     kind: Mapped[str]
     mapping: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
     position: Mapped[int] = mapped_column(default=0, server_default="0")
+    field_rank: Mapped[dict[str, int]] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
 
 
 class EnrichmentRunModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):

@@ -199,6 +199,32 @@ async def test_every_matched_source_is_read_and_compared() -> None:
     assert review.fields["length"] == "Length"
 
 
+async def test_a_source_ranked_for_a_field_gives_the_value_proposed() -> None:
+    """The type order is the default; a rank puts another source first for a field."""
+    world = _World(
+        _provider("wiki", {"year": 1999, "length": 136}),
+        _provider("films", {"year": "1999-03-31", "length": 150}),
+    )
+    await world.set_up("wiki", "films")
+    await world.repos.type_sources.replace_for_type(
+        FILM.id,
+        [
+            TypeSource.create(ALICE.id, FILM.id, "wiki", "movie", {}, 0),
+            TypeSource.create(
+                ALICE.id, FILM.id, "films", "movie", {}, 1, field_rank={"length": 0}
+            ),
+        ],
+        owner_id=ALICE.id,
+    )
+
+    review = await world.review()
+
+    rows = {row.target: row for row in review.rows}
+    assert rows["length"].proposed == 150
+    assert rows["length"].chosen_from == ("films",)
+    assert rows["year"].chosen_from[0] == "films"
+
+
 async def test_what_each_source_applied_before_counts() -> None:
     """A value its source gave and has since changed is ticked."""
     world = _World(_provider("wiki", {"name": "The Matrix (film)"}))
