@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { EnrichNowResponse, ItemSourceResponse } from '$lib/api/client';
+import type {
+	CombinedReviewResponse,
+	EnrichNowResponse,
+	ItemSourceResponse
+} from '$lib/api/client';
 import {
 	actionsFor,
 	canCombine,
@@ -8,6 +12,8 @@ import {
 	linkedTo,
 	canSuggest,
 	enrichSummary,
+	fieldsToUpdate,
+	updateLine,
 	searchLabel,
 	searchStart,
 	withLink,
@@ -280,5 +286,39 @@ describe('enrichSummary', () => {
 			description: 'No match at Film database yet. Wikidata has no saved mapping yet.'
 		});
 		expect(enrichSummary({ ...none, review: {} }, sources).description).toBeUndefined();
+	});
+});
+
+describe('fieldsToUpdate', () => {
+	const row = (status: string, ticked: boolean) => ({ status, ticked });
+	const review = (...rows: { status: string; ticked: boolean }[]) =>
+		({ rows }) as unknown as CombinedReviewResponse;
+
+	it('counts the fields the review would fill in or bring up to date', () => {
+		expect(
+			fieldsToUpdate(
+				review(
+					row('new', true),
+					row('source_changed', true),
+					row('same', false),
+					row('conflict', false)
+				)
+			)
+		).toBe(2);
+	});
+
+	it('leaves out what the review would not tick', () => {
+		expect(fieldsToUpdate(review(row('new', false)))).toBe(0);
+	});
+});
+
+describe('updateLine', () => {
+	it('says nothing when there is nothing to add', () => {
+		expect(updateLine(0)).toBeNull();
+	});
+
+	it('counts the fields, one or more', () => {
+		expect(updateLine(1)).toBe('Your sources have something to add to 1 field.');
+		expect(updateLine(3)).toBe('Your sources have something to add to 3 fields.');
 	});
 });
