@@ -255,3 +255,80 @@ test('the sources card says what each source gave (#965)', async ({ page, reques
 		await card.screenshot({ path: `${shots}/gave-phone.png` });
 	}
 });
+
+test('a value that is not a choice yet is added only when ticked (#965)', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const asked: Record<string, unknown>[] = [];
+	const applied: Record<string, unknown>[] = [];
+	const offer = {
+		provider: 'wikidata',
+		source_field: 'genres',
+		target: 'genres',
+		value: 'Western'
+	};
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({ json: [source('wikidata', 'Wikidata'), source('tmdb', 'TMDB')] })
+	);
+	await page.route('**/enrichment/items/*/comparison', (route) => {
+		const body = route.request().postDataJSON() as { new_choices?: unknown[] };
+		asked.push(body);
+		const added = (body.new_choices?.length ?? 0) > 0;
+		return route.fulfill({
+			json: {
+				...REVIEW,
+				fields: { ...REVIEW.fields, genres: 'Genres' },
+				choice_offers: added ? [] : [offer],
+				rows: added
+					? [
+							...REVIEW.rows,
+							{
+								target: 'genres',
+								current: null,
+								outcome: 'only',
+								offers: [{ provider: 'wikidata', source_field: 'genres', value: ['Western'] }],
+								proposed: ['Western'],
+								chosen_from: ['wikidata'],
+								status: 'new',
+								ticked: true
+							}
+						]
+					: REVIEW.rows
+			}
+		});
+	});
+	await page.route('**/enrichment/items/*/comparison/apply', (route) => {
+		applied.push(route.request().postDataJSON());
+		return route.fulfill({
+			json: { version: '2026-12-05T12:00:05Z', applied: ['genres'], undo_id: null }
+		});
+	});
+	await page.goto(`/items/${item.id}`);
+	await page.getByRole('button', { name: 'Fill in from all sources' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Fill in from your sources' });
+
+	const add = dialog.getByLabel('Add “Western” to Genres');
+	await expect(add).not.toBeChecked();
+	await expect(dialog.getByRole('button', { name: 'Apply (2)' })).toBeEnabled();
+	await add.check();
+	await expect(dialog.getByRole('button', { name: 'Apply (3)' })).toBeEnabled();
+	await expect(add).toBeChecked();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await add.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/choices-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await add.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/choices-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+	await dialog.getByRole('button', { name: 'Apply (3)' }).click();
+
+	await expect.poll(() => applied.length).toBe(1);
+	expect(applied[0]).toMatchObject({ new_choices: [{ target: 'genres', value: 'Western' }] });
+	expect(asked[0]).not.toHaveProperty('new_choices.0');
+});

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ChoiceOffers from '$lib/components/choice-offers.svelte';
+	import { choiceRows, withChoice, withoutChoice, type ChoiceRow } from '$lib/choice-offers';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -6,6 +8,7 @@
 		applyItemComparison,
 		compareItemSources,
 		type CombinedReviewResponse,
+		type NewChoiceRequest,
 		type NewFieldRequest
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
@@ -46,6 +49,7 @@
 	const touched = new SvelteSet<string>();
 	let mappings = $state<Record<string, Record<string, string>>>({});
 	let newFields = $state<NewFieldRequest[]>([]);
+	let newChoices = $state<NewChoiceRequest[]>([]);
 	let loading = $state(false);
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
@@ -62,6 +66,7 @@
 			touched.clear();
 			mappings = {};
 			newFields = [];
+			newChoices = [];
 			choices = { ticks: {}, picks: {} };
 			showSettled = false;
 			void load();
@@ -78,7 +83,7 @@
 		failure = null;
 		const result = await compareItemSources({
 			path: { node_id: itemId },
-			body: { mappings, new_fields: newFields }
+			body: { mappings, new_fields: newFields, new_choices: newChoices }
 		});
 		if (mine !== requestId) return null;
 		loading = false;
@@ -92,6 +97,21 @@
 		review = result.data;
 		choices = choicesFor(result.data, touched, choices);
 		return null;
+	}
+
+	/** Add a value as a choice, or take that back, and read the review with it. */
+	async function chooseNew(row: ChoiceRow, add: boolean) {
+		const before = { newChoices, choices };
+		newChoices = add ? withChoice(newChoices, row) : withoutChoice(newChoices, row);
+		if (add) {
+			touched.add(row.target);
+			choices = { ...choices, ticks: { ...choices.ticks, [row.target]: true } };
+		}
+		const problem = await load({ keep: true });
+		if (problem !== null) {
+			({ newChoices, choices } = before);
+			toast.error("Couldn't add that choice", { description: problem });
+		}
 	}
 
 	async function addField(
@@ -154,7 +174,7 @@
 		const count = tickedCount(review, choices.ticks);
 		const result = await applyItemComparison({
 			path: { node_id: itemId },
-			body: applyComparisonBody(review, choices, {}, mappings, newFields)
+			body: applyComparisonBody(review, choices, {}, mappings, newFields, newChoices)
 		});
 		applying = false;
 		if (result.error || !result.data) {
@@ -240,6 +260,12 @@
 						{split.settled.length} already the same
 					</Button>
 				{/if}
+				<ChoiceOffers
+					rows={choiceRows(review.choice_offers, newChoices)}
+					fields={review.fields}
+					busy={loading}
+					onchange={(row, add) => void chooseNew(row, add)}
+				/>
 				{#if review.unmapped.length > 0}
 					<details class="rounded-xl border px-3 py-2">
 						<summary class="cursor-pointer text-sm font-medium pointer-coarse:min-h-11">
