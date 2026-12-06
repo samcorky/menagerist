@@ -1,0 +1,292 @@
+"""Enriching an item in one go from the sources that are certain."""
+
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.enrich_now import (
+    EnrichNow,
+    EnrichNowCommand,
+    EnrichNowResult,
+    EnrichOutcome,
+)
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access import Content
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import Actor
+from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
+FILM = TypeRef(id=uuid.uuid4(), slug="film", parent_id=None, field_keys=frozenset())
+ITEM = uuid.uuid4()
+VERSION = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
+FIELDS = {
+    "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+    "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
+    "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
+    "length": FieldInfo(kind=TargetKind.NUMBER, label="Length"),
+    "aka": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Also known as"),
+}
+WIKI = {"year": "1999", "length": 136, "aka": ["Matrix", "The One"]}
+FILMS = {"year": "1999-03-31", "length": 150, "aka": ["matrix", "MTRX"]}
+
+MAPPING = {"year": "year", "length": "length", "aka": "aka"}
+
+
+def _provider(key: str, record: dict[str, object]) -> InMemoryEnrichmentProvider:
+    info = ProviderInfo(
+        key=key, label=key.title(), kinds=(RecordKind(key="movie", label="Movies"),)
+    )
+    return InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
+
+
+class _World:
+    """Alice's film item, whose type uses `wiki`, with `films` too if she links it."""
+
+    def __init__(self, *, attributes: dict[str, object] | None = None) -> None:
+        self.uow = create_in_memory_enrichment_uow(
+            EnrichmentRepos(
+                links=InMemoryEnrichmentLinkRepository(),
+                type_sources=InMemoryTypeSourceRepository(),
+                runs=InMemoryEnrichmentRunRepository(),
+            )
+        )
+        self.item_types = InMemoryItemTypes()
+        self.item_types.add_type(ALICE.id, FILM)
+        self.item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+        self.items = InMemoryItemFields()
+        self.items.add(
+            ALICE.id,
+            ITEM,
+            ItemSnapshot(
+                name="The Matrix",
+                description=None,
+                tags=[],
+                attributes=attributes or {},
+                version=VERSION,
+                fields=FIELDS,
+            ),
+        )
+        self.registry = ProviderRegistry(
+            [_provider("wiki", WIKI), _provider("films", FILMS)]
+        )
+        self.settings = InMemoryProviderSettings(["wiki", "films"])
+        self.store = InMemoryShortLivedStore()
+
+    async def set_up(
+        self,
+        *,
+        linked: tuple[str, ...] = ("wiki",),
+        mapped: tuple[str, ...] = ("wiki", "films"),
+    ) -> None:
+        async with self.uow as repos:
+            await repos.type_sources.replace_for_type(
+                FILM.id,
+                [
+                    TypeSource.create(
+                        ALICE.id,
+                        FILM.id,
+                        key,
+                        "movie",
+                        MAPPING if key in mapped else {},
+                        position,
+                    )
+                    for position, key in enumerate(("wiki", "films"))
+                ],
+                owner_id=ALICE.id,
+            )
+            for key in linked:
+                await repos.links.add(
+                    EnrichmentLink.create(ALICE.id, ITEM, key, "movie", f"{key}-1", {})
+                )
+            await self.uow.commit()
+
+    async def enrich(self, *, actor: Actor = ALICE) -> EnrichNowResult:
+        return await EnrichNow(
+            self.uow,
+            InMemoryAccessGuard(),
+            self.registry,
+            self.settings,
+            self.item_types,
+            self.items,
+            self.store,
+        ).handle(EnrichNowCommand(item_id=ITEM), actor)
+
+    async def item(self) -> ItemSnapshot:
+        found = await self.items.get(ITEM, scope=InMemoryAccessGuard().scope_for(ALICE))
+        assert found is not None
+        return found
+
+
+def test_enriching_in_one_go_writes_content() -> None:
+    """It changes the item."""
+    assert EnrichNow.access == Content(EnrichmentPermission.SOURCE_WRITE)
+
+
+async def test_a_matched_source_fills_every_empty_field() -> None:
+    """The type's saved mapping places each value, and the result says who gave it."""
+    world = _World()
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert result.outcome is EnrichOutcome.FILLED
+    assert sorted(result.applied) == ["aka", "length", "year"]
+    assert result.filled_by == {"wiki": 3}
+    assert (await world.item()).attributes == {
+        "year": "1999",
+        "length": 136,
+        "aka": ["Matrix", "The One"],
+    }
+    assert result.undo_id is not None
+
+
+async def test_a_value_the_person_typed_is_left_alone_and_listed() -> None:
+    """A differing value is never replaced; it is listed to be reviewed."""
+    world = _World(attributes={"length": 90})
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert (await world.item()).attributes["length"] == 90
+    assert result.skipped == ["length"]
+    assert "length" not in result.applied
+    assert sorted(result.applied) == ["aka", "year"]
+
+
+async def test_a_list_the_person_started_is_not_added_to() -> None:
+    """Only an empty field is filled, so a list with entries is left to a review."""
+    world = _World(attributes={"aka": ["Neo"]})
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert (await world.item()).attributes["aka"] == ["Neo"]
+    assert "aka" in result.skipped
+
+
+async def test_a_value_the_item_already_has_is_not_a_difference() -> None:
+    """The same value needs neither writing nor reviewing."""
+    world = _World(
+        attributes={"year": "1999", "length": 136, "aka": ["Matrix", "The One"]}
+    )
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert result.outcome is EnrichOutcome.NOTHING_TO_FILL
+    assert result.skipped == []
+    assert result.undo_id is None
+
+
+async def test_a_source_with_no_match_is_left_to_a_review() -> None:
+    """Nothing is linked, so nothing is filled and the source says so."""
+    world = _World()
+    await world.set_up(linked=())
+
+    result = await world.enrich()
+
+    assert result.outcome is EnrichOutcome.NEEDS_REVIEW
+    assert result.applied == []
+    assert result.review == {
+        "wiki": "No match at Wiki yet.",
+        "films": "No match at Films yet.",
+    }
+    assert (await world.item()).attributes == {}
+
+
+async def test_a_source_with_no_saved_mapping_is_left_to_a_review() -> None:
+    """Without a mapping nothing is placed; the other source still fills."""
+    world = _World()
+    await world.set_up(linked=("wiki", "films"), mapped=("films",))
+
+    result = await world.enrich()
+
+    assert result.review == {"wiki": "Wiki has no saved mapping yet."}
+    assert result.filled_by == {"films": 3}
+    assert (await world.item()).attributes["year"] == "1999-03-31"
+
+
+async def test_the_whole_go_is_undone_with_its_token() -> None:
+    """The item goes back to how it was."""
+    world = _World()
+    await world.set_up()
+    result = await world.enrich()
+    assert result.undo_id is not None
+
+    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
+        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
+    )
+
+    assert (await world.item()).attributes == {}
+
+
+async def test_an_item_that_cannot_be_seen_is_not_found() -> None:
+    """Another person's item is as good as missing."""
+    world = _World()
+    await world.set_up()
+
+    with pytest.raises(ItemNotFoundError):
+        await world.enrich(actor=BOB)
+
+
+async def test_a_source_that_cannot_be_read_says_why() -> None:
+    """A match whose record is gone is left to a review, and the rest still fills."""
+    world = _World()
+    await world.set_up(linked=("films",))
+    async with world.uow as repos:
+        await repos.links.add(
+            EnrichmentLink.create(ALICE.id, ITEM, "wiki", "movie", "wiki-gone", {})
+        )
+        await world.uow.commit()
+
+    result = await world.enrich()
+
+    assert "wiki-gone" in result.review["wiki"]
+    assert result.filled_by == {"films": 3}
+
+
+async def test_an_item_without_fields_is_not_found() -> None:
+    """A type's item that has no readable fields is as good as missing."""
+    world = _World()
+    await world.set_up()
+    world.items = InMemoryItemFields()
+
+    with pytest.raises(ItemNotFoundError):
+        await world.enrich()

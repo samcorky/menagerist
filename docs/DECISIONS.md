@@ -2703,3 +2703,15 @@ another source field already has, or tags.
   types; an item's own field needs only the item.
 - A field using a saved choice list is not offered additions: the list may serve other fields.
 - Undoing the apply takes the value back and leaves the choice, which others may have picked since.
+
+---
+
+## Enriching in one go fills only what is certain and empty (2026-12-06)
+
+- A source is certain when the item is matched to it, or its shared ids find exactly one record.
+  Several records, or none, leave that source to a review.
+- Only a saved mapping is trusted. Guessing where a value goes by name is a proposal for a person,
+  so a source with no saved mapping is left to a review, while the others still fill.
+- Only an empty field is written, a list too: a value a person typed, or a list they started, is
+  never replaced or added to. A field a source differs on is listed as skipped for the review.
+- It writes through the same apply as a review, so one undo token takes the whole go back.

@@ -64,6 +64,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "enrichment.FindElsewhere": "enrichment:source:read",
     "enrichment.SuggestItemMatches": "enrichment:source:read",
     "enrichment.AutoLinkItem": "enrichment:source:write",
+    "enrichment.EnrichNow": "enrichment:source:write",
     "enrichment.StartEnrichmentRun": "enrichment:source:write",
     "enrichment.GetEnrichmentRun": "enrichment:source:read",
     "enrichment.ListEnrichmentRuns": "enrichment:source:read",

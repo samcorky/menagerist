@@ -1,0 +1,200 @@
+"""Enriching an item in one go, when every source's match and mapping are certain."""
+
+import uuid
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import TYPE_CHECKING, ClassVar
+
+import structlog
+
+from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedValue,
+    ApplyAllSources,
+    ApplyAllSourcesCommand,
+)
+from app.modules.enrichment.application.auto_link_item import (
+    AutoLinkItem,
+    AutoLinkItemCommand,
+)
+from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.read_all_sources import (
+    SourceReader,
+    SourceStatus,
+)
+from app.modules.enrichment.domain.combined_review import CombinedRow, combine
+from app.modules.enrichment.domain.errors import ItemNotFoundError
+
+# Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
+from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
+from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
+from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
+from app.shared_kernel.access import Access, Content
+from app.shared_kernel.cqrs import CommandHandler
+from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
+from app.shared_kernel.three_way import FieldStatus, is_empty
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.application.read_all_sources import SourcesRead
+    from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.shared_kernel.access_guard import AccessGuard
+    from app.shared_kernel.actor import Actor
+
+logger = structlog.get_logger()
+
+
+class EnrichOutcome(StrEnum):
+    """How an enrich in one go ended."""
+
+    FILLED = "filled"
+    NOTHING_TO_FILL = "nothing_to_fill"
+    NEEDS_REVIEW = "needs_review"
+
+
+@dataclass(kw_only=True)
+class EnrichNowCommand:
+    """Request to fill an item's empty fields from the sources that are certain."""
+
+    item_id: uuid.UUID
+
+
+@dataclass(frozen=True, kw_only=True)
+class EnrichNowResult:
+    """What one go did, and what is left for a person to look at.
+
+    `applied` are the item fields written and `skipped` those a source has a different
+    value for, which are left alone. `filled_by` counts the fields each source gave.
+    `review` says, by source, why it was not used. `outcome` is `NEEDS_REVIEW` when
+    no source could be used at all.
+    """
+
+    outcome: EnrichOutcome
+    applied: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    filled_by: dict[str, int] = field(default_factory=dict)
+    review: dict[str, str] = field(default_factory=dict)
+    undo_id: str | None = None
+
+
+class EnrichNow(
+    CommandHandler[EnrichmentUnitOfWork, EnrichNowCommand, EnrichNowResult]
+):
+    """Match the item wherever the sources are certain, then fill what is empty.
+
+    A source is certain when the item is matched to it, or its shared ids find exactly
+    one record. Each such source's saved mapping is used, and only a field the item
+    leaves empty is written: a value a person typed is never replaced, and where a
+    source disagrees with it, the field is listed to be reviewed. A source that is not
+    certain, or has no saved mapping yet, is left to a review. Everything written is
+    undone by the token returned.
+    """
+
+    access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
+
+    def __init__(
+        self,
+        uow: EnrichmentUnitOfWork,
+        guard: AccessGuard,
+        registry: ProviderRegistry,
+        settings: ProviderSettings,
+        item_types: ItemTypes,
+        item_fields: ItemFields,
+        store: ShortLivedStore,
+    ) -> None:
+        super().__init__(uow, guard)
+        self._linker = AutoLinkItem(
+            uow, guard, registry, settings, item_types, item_fields
+        )
+        self._applier = ApplyAllSources(
+            uow, guard, registry, settings, item_types, item_fields, store
+        )
+        self._reader = SourceReader(registry, settings, item_types)
+        self._item_fields = item_fields
+
+    async def _handle(self, command: EnrichNowCommand, actor: Actor) -> EnrichNowResult:
+        """Link what is certain, read every source, and write the empty fields."""
+        scope = self.scope(actor)
+        linked = await self._linker.handle(
+            AutoLinkItemCommand(item_id=command.item_id), actor
+        )
+        item = await self._item_fields.get(command.item_id, scope=scope)
+        if item is None:
+            raise ItemNotFoundError(f"Item {command.item_id} not found")
+        async with self._uow as repos:
+            found = await self._reader.read(
+                repos, command.item_id, records={}, mappings={}, scope=scope
+            )
+        review = _why_not_used(found, linked.choose)
+        # Only a saved mapping is trusted: guessing where a value goes needs a person.
+        mapped = [values for values in found.values if values.mapping]
+        rows = combine(mapped, item, given=found.given).rows
+        fill = [row for row in rows if _fillable(row)]
+        skipped = [row.target for row in rows if _differs(row)]
+        if not fill:
+            outcome = (
+                EnrichOutcome.NOTHING_TO_FILL
+                if found.read
+                else EnrichOutcome.NEEDS_REVIEW
+            )
+            return EnrichNowResult(outcome=outcome, skipped=skipped, review=review)
+        applied = await self._applier.handle(
+            ApplyAllSourcesCommand(
+                item_id=command.item_id,
+                version=item.version,
+                fields=[_accepted(row) for row in fill],
+            ),
+            actor,
+        )
+        logger.debug("item enriched", item_id=command.item_id, count=len(fill))
+        return EnrichNowResult(
+            outcome=EnrichOutcome.FILLED,
+            applied=applied.applied,
+            skipped=skipped,
+            filled_by=_counts(fill),
+            review=review,
+            undo_id=applied.undo_id,
+        )
+
+
+def _fillable(row: CombinedRow) -> bool:
+    """Whether the item has nothing in the field and a source has something for it."""
+    return row.status is FieldStatus.NEW and is_empty(row.current)
+
+
+def _differs(row: CombinedRow) -> bool:
+    """Whether a source has a value for a field the item already holds differently."""
+    return row.status is not FieldStatus.SAME and not _fillable(row)
+
+
+def _accepted(row: CombinedRow) -> AcceptedValue:
+    """The row as a value to take: a list takes every source's entries."""
+    if isinstance(row.proposed, list):
+        return AcceptedValue(target=row.target)
+    return AcceptedValue(target=row.target, provider=row.chosen_from[0])
+
+
+def _counts(rows: list[CombinedRow]) -> dict[str, int]:
+    """How many of the fields each source gave."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        for provider in row.chosen_from:
+            counts[provider] = counts.get(provider, 0) + 1
+    return counts
+
+
+def _why_not_used(found: SourcesRead, choose: tuple[str, ...]) -> dict[str, str]:
+    """For each source left out, the reason, in a collector's words."""
+    reasons: dict[str, str] = {}
+    saved = {values.provider for values in found.values if values.mapping}
+    for state in found.states:
+        if state.status is SourceStatus.NOT_MATCHED:
+            reasons[state.provider] = (
+                f"Several records at {state.label} could be this."
+                if state.provider in choose
+                else f"No match at {state.label} yet."
+            )
+        elif state.status is SourceStatus.UNAVAILABLE:
+            reasons[state.provider] = state.message or f"{state.label} did not answer."
+        elif state.status is SourceStatus.READ and state.provider not in saved:
+            reasons[state.provider] = f"{state.label} has no saved mapping yet."
+    return reasons

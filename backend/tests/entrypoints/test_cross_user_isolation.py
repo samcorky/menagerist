@@ -793,6 +793,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("POST", "/api/v1/enrichment/items/{node_id}/apply"),
             ("POST", "/api/v1/enrichment/items/{node_id}/comparison"),
             ("POST", "/api/v1/enrichment/items/{node_id}/comparison/apply"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/enrich"),
         )
     },
 }
