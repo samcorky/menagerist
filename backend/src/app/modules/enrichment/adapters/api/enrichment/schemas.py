@@ -1174,6 +1174,7 @@ class ApplyComparisonResponse(BaseModel):
 
 ENRICH_NOW_EXAMPLE: dict[str, Any] = {
     "outcome": "filled",
+    "linked": ["wikidata"],
     "applied": ["born", "occupations"],
     "skipped": ["name"],
     "filled_by": {"wikidata": 2},
@@ -1191,6 +1192,9 @@ class EnrichNowResponse(BaseModel):
         description="`filled` when fields were written, `nothing_to_fill` when the "
         + "sources had nothing for an empty field, `needs_review` when no source "
         + "could be used without a person choosing."
+    )
+    linked: list[str] = Field(
+        description="The sources the item was matched to by this go, by source."
     )
     applied: list[str] = Field(description="The keys of the item fields written.")
     skipped: list[str] = Field(
@@ -1213,6 +1217,7 @@ class EnrichNowResponse(BaseModel):
         """Build from a result."""
         return cls(
             outcome=result.outcome,
+            linked=result.linked,
             applied=result.applied,
             skipped=result.skipped,
             filled_by=result.filled_by,

@@ -239,16 +239,38 @@ async def test_a_source_with_no_match_is_left_to_a_review() -> None:
     assert (await world.item()).attributes == {}
 
 
-async def test_a_source_with_no_saved_mapping_is_left_to_a_review() -> None:
-    """Without a mapping nothing is placed; the other source still fills."""
+async def test_a_source_with_no_saved_mapping_starts_from_the_proposed_one() -> None:
+    """Fields are placed by name and kind, and the type keeps where they went."""
     world = _World()
+    await world.set_up(linked=("wiki",), mapped=())
+
+    result = await world.enrich()
+
+    assert result.outcome is EnrichOutcome.FILLED
+    assert result.filled_by == {"wiki": 3}
+    async with world.uow as repos:
+        saved = await repos.type_sources.list_for_type(
+            FILM.id, scope=InMemoryAccessGuard().scope_for(ALICE)
+        )
+    assert {s.provider: s.mapping for s in saved}["wiki"] == {
+        "year": "year",
+        "length": "length",
+        "aka": "aka",
+    }
+
+
+async def test_a_source_with_nothing_that_fits_is_left_to_a_review() -> None:
+    """Without a saved mapping or a proposal, nothing is placed and it says so."""
+    world = _World()
+    world.registry = ProviderRegistry(
+        [_provider("wiki", {"zzz": 1}), _provider("films", FILMS)]
+    )
     await world.set_up(linked=("wiki", "films"), mapped=("films",))
 
     result = await world.enrich()
 
-    assert result.review == {"wiki": "Wiki has no saved mapping yet."}
+    assert result.review == {"wiki": "Nothing from Wiki fits this type's fields."}
     assert result.filled_by == {"films": 3}
-    assert (await world.item()).attributes["year"] == "1999-03-31"
 
 
 async def test_the_whole_go_is_undone_with_its_token() -> None:
@@ -340,11 +362,27 @@ async def test_a_source_is_matched_by_name_where_an_id_vouches_for_it() -> None:
     result = await world.enrich()
 
     assert result.filled_by.keys() == {"wiki", "films"}
+    assert result.linked == ["films"]
     assert "films" not in result.review
 
 
-async def test_a_name_with_nothing_to_vouch_for_it_is_left_to_a_review() -> None:
-    """No id and no year, so the one result is only a possibility."""
+async def test_a_name_that_two_results_share_is_left_to_a_review() -> None:
+    """Nothing tells the results apart, so a person has to choose."""
+    world = _World()
+    films = _named("films", "The Matrix")
+    films._records = {
+        "movie": {"films-1": ("The Matrix", FILMS), "films-2": ("The Matrix", FILMS)}
+    }
+    world.registry = ProviderRegistry([_named("wiki", "The Matrix"), films])
+    await world.set_up(linked=())
+
+    result = await world.enrich()
+
+    assert result.review["films"] == "No match at Films yet."
+
+
+async def test_the_only_result_with_the_name_is_matched() -> None:
+    """An item with no year is told by its exact name."""
     world = _World()
     world.registry = ProviderRegistry(
         [_named("wiki", "The Matrix"), _named("films", "The Matrix")]
@@ -353,8 +391,9 @@ async def test_a_name_with_nothing_to_vouch_for_it_is_left_to_a_review() -> None
 
     result = await world.enrich()
 
-    assert result.outcome is EnrichOutcome.NEEDS_REVIEW
-    assert result.review["films"] == "No match at Films yet."
+    assert result.outcome is EnrichOutcome.FILLED
+    assert result.linked == ["wiki", "films"]
+    assert result.filled_by.keys() == {"wiki", "films"}
 
 
 class _Down(InMemoryEnrichmentProvider):

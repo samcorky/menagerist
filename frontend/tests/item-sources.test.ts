@@ -177,6 +177,7 @@ describe('what a source gave', () => {
 describe('enrichSummary', () => {
 	const result = (over: Partial<EnrichNowResponse> = {}): EnrichNowResponse => ({
 		outcome: 'filled',
+		linked: [],
 		applied: ['born', 'died', 'place'],
 		skipped: [],
 		filled_by: { films: 3 },
@@ -230,6 +231,37 @@ describe('enrichSummary', () => {
 		expect(
 			enrichSummary(result({ outcome: 'nothing_to_fill', applied: [], undo_id: null }), sources)
 		).toEqual({ title: 'Nothing new to fill in', description: undefined });
+	});
+
+	it('says why a source gave nothing, even when others filled', () => {
+		const reasons = { wiki: "Nothing from Wikidata fits this type's fields." };
+		expect(enrichSummary(result({ review: reasons }), sources).description).toBe(reasons.wiki);
+		expect(
+			enrichSummary(
+				result({ outcome: 'nothing_to_fill', applied: [], undo_id: null, review: reasons }),
+				sources
+			).description
+		).toBe(reasons.wiki);
+	});
+
+	it('says which sources it linked, even when there was nothing to fill', () => {
+		const linked = result({
+			outcome: 'nothing_to_fill',
+			linked: ['films', 'wiki', 'books'],
+			applied: [],
+			undo_id: null,
+			skipped: ['name']
+		});
+		expect(enrichSummary(linked, sources)).toEqual({
+			title: 'Linked to Film database, Wikidata and Open Library',
+			description: 'Nothing new to fill in. 1 field differs and was left alone.'
+		});
+	});
+
+	it('mentions the links beside what it filled', () => {
+		expect(enrichSummary(result({ linked: ['wiki'] }), sources).description).toBe(
+			'Linked to Wikidata.'
+		);
 	});
 
 	it('says why no source was certain', () => {

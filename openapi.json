@@ -27134,6 +27134,9 @@
                 },
                 "example": {
                   "outcome": "filled",
+                  "linked": [
+                    "wikidata"
+                  ],
                   "applied": [
                     "born",
                     "occupations"
@@ -47031,6 +47034,14 @@
             "$ref": "#/components/schemas/EnrichOutcome",
             "description": "`filled` when fields were written, `nothing_to_fill` when the sources had nothing for an empty field, `needs_review` when no source could be used without a person choosing."
           },
+          "linked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Linked",
+            "description": "The sources the item was matched to by this go, by source."
+          },
           "applied": {
             "items": {
               "type": "string"
@@ -47079,6 +47090,7 @@
         "type": "object",
         "required": [
           "outcome",
+          "linked",
           "applied",
           "skipped",
           "filled_by",
@@ -47096,6 +47108,9 @@
             "filled_by": {
               "wikidata": 2
             },
+            "linked": [
+              "wikidata"
+            ],
             "outcome": "filled",
             "review": {
               "tmdb": "No match at TMDB yet."

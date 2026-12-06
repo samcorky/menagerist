@@ -38,6 +38,7 @@ from app.shared_kernel.three_way import FieldStatus, is_empty
 if TYPE_CHECKING:
     from app.modules.enrichment.application.read_all_sources import SourcesRead
     from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.modules.enrichment.domain.review import ItemSnapshot
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
 
@@ -63,13 +64,15 @@ class EnrichNowCommand:
 class EnrichNowResult:
     """What one go did, and what is left for a person to look at.
 
-    `applied` are the item fields written and `skipped` those a source has a different
-    value for, which are left alone. `filled_by` counts the fields each source gave.
+    `linked` are the sources the item was matched to by this go. `applied` are the item
+    fields written and `skipped` those a source has a different value for, which are
+    left alone. `filled_by` counts the fields each source gave.
     `review` says, by source, why it was not used. `outcome` is `NEEDS_REVIEW` when
     no source could be used at all.
     """
 
     outcome: EnrichOutcome
+    linked: list[str] = field(default_factory=list)
     applied: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     filled_by: dict[str, int] = field(default_factory=dict)
@@ -118,6 +121,13 @@ class EnrichNow(
     async def _handle(self, command: EnrichNowCommand, actor: Actor) -> EnrichNowResult:
         """Link what is certain, read every source, and write the empty fields."""
         scope = self.scope(actor)
+        async with self._uow as repos:
+            before = {
+                found.provider
+                for found in await repos.links.list_for_item(
+                    command.item_id, scope=scope
+                )
+            }
         link = AutoLinkItemCommand(item_id=command.item_id)
         linked = await self._linker.handle(link, actor)
         item = await self._item_fields.get(command.item_id, scope=scope)
@@ -139,36 +149,74 @@ class EnrichNow(
             found = await self._reader.read(
                 repos, command.item_id, records={}, mappings={}, scope=scope
             )
+        # A source with no saved mapping starts from where the review would put its
+        # fields, found by name and kind, and keeps it once the fields are written.
+        seeds = _seeds(found, item)
+        if seeds:
+            async with self._uow as repos:
+                found = await self._reader.read(
+                    repos, command.item_id, records={}, mappings=seeds, scope=scope
+                )
         review = _why_not_used(found, linked.choose)
-        # Only a saved mapping is trusted: guessing where a value goes needs a person.
+        # A source with nothing that fits has no mapping, so it gives no row.
         mapped = [values for values in found.values if values.mapping]
         rows = combine(mapped, item, given=found.given).rows
         fill = [row for row in rows if _fillable(row)]
         skipped = [row.target for row in rows if _differs(row)]
+        matched = [
+            state.provider
+            for state in found.states
+            if state.status is SourceStatus.READ and state.provider not in before
+        ]
         if not fill:
             outcome = (
                 EnrichOutcome.NOTHING_TO_FILL
                 if found.read
                 else EnrichOutcome.NEEDS_REVIEW
             )
-            return EnrichNowResult(outcome=outcome, skipped=skipped, review=review)
+            return EnrichNowResult(
+                outcome=outcome, linked=matched, skipped=skipped, review=review
+            )
         applied = await self._applier.handle(
             ApplyAllSourcesCommand(
                 item_id=command.item_id,
                 version=item.version,
                 fields=[_accepted(row) for row in fill],
+                mappings=seeds,
             ),
             actor,
         )
         logger.debug("item enriched", item_id=command.item_id, count=len(fill))
         return EnrichNowResult(
             outcome=EnrichOutcome.FILLED,
+            linked=matched,
             applied=applied.applied,
             skipped=skipped,
             filled_by=_counts(fill),
             review=review,
             undo_id=applied.undo_id,
         )
+
+
+def _seeds(found: SourcesRead, item: ItemSnapshot) -> dict[str, dict[str, str]]:
+    """Where each source with no saved mapping would put its fields, as a mapping.
+
+    Tags are never guessed: what a source's tags mean for an item is for a person.
+    """
+    seeds: dict[str, dict[str, str]] = {}
+    for values in found.values:
+        if values.mapping:
+            continue
+        mapping = {
+            offer.source_field: row.target
+            for row in combine([values], item).rows
+            if row.target != "tags"
+            for offer in row.offers
+            if offer.provider == values.provider
+        }
+        if mapping:
+            seeds[values.provider] = mapping
+    return seeds
 
 
 def _fillable(row: CombinedRow) -> bool:
@@ -211,5 +259,7 @@ def _why_not_used(found: SourcesRead, choose: tuple[str, ...]) -> dict[str, str]
         elif state.status is SourceStatus.UNAVAILABLE:
             reasons[state.provider] = state.message or f"{state.label} did not answer."
         elif state.status is SourceStatus.READ and state.provider not in saved:
-            reasons[state.provider] = f"{state.label} has no saved mapping yet."
+            reasons[state.provider] = (
+                f"Nothing from {state.label} fits this type's fields."
+            )
     return reasons

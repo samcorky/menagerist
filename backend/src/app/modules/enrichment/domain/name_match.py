@@ -44,10 +44,11 @@ def certain_by_name(
     shared = [c for c in candidates if set(known).intersection(c.identifiers)]
     if len(shared) == 1:
         return shared[0]
-    if len(shared) > 1 or year is None:
+    if len(shared) > 1:
         return None
     named = [c for c in candidates if fold(c.title) == fold(name)]
-    if len(named) != 1:
-        return None
-    says_year = any(year in line for line in (named[0].title, *named[0].details))
-    return named[0] if says_year else None
+    if year is not None:
+        # Remakes share a name, so the year chooses. It is told in the first line a
+        # source gives, not in a summary that may mention other years.
+        named = [c for c in named if any(year in line for line in c.details[:1])]
+    return named[0] if len(named) == 1 else None

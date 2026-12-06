@@ -30,6 +30,7 @@ const sources = (linked: boolean) => [
 
 const FILLED = {
 	outcome: 'filled',
+	linked: [],
 	applied: ['year', 'length', 'tagline', 'rating', 'studio', 'country'],
 	skipped: ['name'],
 	filled_by: { tmdb: 6 },
@@ -102,6 +103,7 @@ test('nothing certain says why and offers the review', async ({ page, request })
 		item.id,
 		{
 			outcome: 'needs_review',
+			linked: [],
 			applied: [],
 			skipped: [],
 			filled_by: {},

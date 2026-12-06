@@ -2710,11 +2710,13 @@ another source field already has, or tags.
 
 - A source is certain when the item is matched to it, or its shared ids find exactly one record.
   Several records, or none, leave that source to a review.
-- Only a saved mapping is trusted. Guessing where a value goes by name is a proposal for a person,
-  so a source with no saved mapping is left to a review, while the others still fill.
+- A source with no saved mapping starts from where the review would place its fields, by name and
+  kind, and the type keeps that once the fields are written. Tags are never guessed. A source
+  with nothing that fits is left to a review.
 - Only an empty field is written, a list too: a value a person typed, or a list they started, is
   never replaced or added to. A field a source differs on is listed as skipped for the review.
 - It writes through the same apply as a review, so one undo token takes the whole go back.
-- A name alone never makes a source certain. A search result counts when it shares an id with a
-  record the item is already matched to, or is the only result with the item's name and says the
-  item's year. The year is the first one in a date field of the item; with none, only an id counts.
+- A search result counts when it shares an id with a record the item is already matched to, or is
+  the only result with the item's exact name. Where the item holds a year (the first one in a date
+  field), the result must also be of that year, which is how remakes are told apart; the year is
+  read from the first line a source gives, not a summary that may mention other years.
