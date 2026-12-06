@@ -14,6 +14,7 @@ from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRou
 from app.modules.enrichment.adapters.api.dependencies import (
     get_apply_all_sources_use_case,
     get_apply_review_use_case,
+    get_enrich_now_use_case,
     get_find_elsewhere_use_case,
     get_get_candidate_image_use_case,
     get_get_type_sources_use_case,
@@ -36,6 +37,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     APPLY_EXAMPLE,
     CANDIDATE_EXAMPLE,
     COMBINED_REVIEW_EXAMPLE,
+    ENRICH_NOW_EXAMPLE,
     ITEM_SOURCE_EXAMPLE,
     ITEM_SOURCE_LINK_EXAMPLE,
     LOOKUP_GROUP_EXAMPLE,
@@ -51,6 +53,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     CombinedReviewRequest,
     CombinedReviewResponse,
     EnrichmentProviderResponse,
+    EnrichNowResponse,
     ItemSourceLinkResponse,
     ItemSourceResponse,
     LinkItemRequest,
@@ -70,6 +73,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.enrich_now import EnrichNow, EnrichNowCommand
 from app.modules.enrichment.application.find_elsewhere import (
     FindElsewhere,
     FindElsewhereQuery,
@@ -666,6 +670,38 @@ async def apply_item_comparison(
     """
     result = await use_case.handle(payload.to_command(node_id), actor)
     return ApplyComparisonResponse.from_domain(result)
+
+
+@router.post(
+    "/items/{node_id}/enrich",
+    response_model=EnrichNowResponse,
+    operation_id="enrich_item",
+    responses={
+        200: {"content": {"application/json": {"example": ENRICH_NOW_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item's type has no sources to enrich from.",
+        ),
+    },
+)
+async def enrich_item(
+    node_id: NodeId,
+    use_case: Annotated[EnrichNow, Depends(get_enrich_now_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> EnrichNowResponse:
+    """Fill the item's empty fields from every source that is certain, in one go.
+
+    A source is certain when the item is matched to it or its shared ids find exactly
+    one record, and its type has a saved mapping. Only fields the item leaves empty are
+    written; where a source differs from a value already there, the field is listed in
+    `skipped`. Sources that are not certain are listed in `review`. The whole go can be
+    undone with the token returned.
+    """
+    result = await use_case.handle(EnrichNowCommand(item_id=node_id), actor)
+    return EnrichNowResponse.from_domain(result)
 
 
 @router.post(

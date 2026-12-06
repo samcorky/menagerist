@@ -20,7 +20,8 @@ class FieldStatus(StrEnum):
     CONFLICT = "conflict"
 
 
-def _is_empty(value: object) -> bool:
+def is_empty(value: object) -> bool:
+    """Whether `value` holds nothing: unset, blank text, or an empty list or object."""
     if value is None:
         return True
     if isinstance(value, str):
@@ -38,7 +39,7 @@ def compare(current: object, last_applied: str | None, incoming: object) -> Fiel
     if it was typed by hand. Otherwise the digest says which side moved since; with
     no digest, a differing value is a conflict so the person's own is not overwritten.
     """
-    if _is_empty(current):
+    if is_empty(current):
         return FieldStatus.NEW
     current_hash = value_hash(current)
     incoming_hash = value_hash(incoming)

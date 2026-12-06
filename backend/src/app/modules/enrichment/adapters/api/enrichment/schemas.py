@@ -13,6 +13,7 @@ from app.modules.enrichment.application.apply_review import (
     AcceptedField,
     ApplyReviewCommand,
 )
+from app.modules.enrichment.application.enrich_now import EnrichOutcome
 from app.modules.enrichment.application.link_item import LinkItemCommand
 from app.modules.enrichment.application.list_source_records import (
     MAX_RECORDS_PER_PAGE,
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
         ApplyAllSourcesResult,
     )
     from app.modules.enrichment.application.apply_review import ApplyResult
+    from app.modules.enrichment.application.enrich_now import EnrichNowResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
     from app.modules.enrichment.application.look_up_records import (
         LookedUpRecord,
@@ -1167,6 +1169,55 @@ class ApplyComparisonResponse(BaseModel):
         """Build from a result."""
         return cls(
             version=result.version, applied=result.applied, undo_id=result.undo_id
+        )
+
+
+ENRICH_NOW_EXAMPLE: dict[str, Any] = {
+    "outcome": "filled",
+    "applied": ["born", "occupations"],
+    "skipped": ["name"],
+    "filled_by": {"wikidata": 2},
+    "review": {"tmdb": "No match at TMDB yet."},
+    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+}
+
+
+class EnrichNowResponse(BaseModel):
+    """What enriching an item in one go did."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [ENRICH_NOW_EXAMPLE]})
+
+    outcome: EnrichOutcome = Field(
+        description="`filled` when fields were written, `nothing_to_fill` when the "
+        + "sources had nothing for an empty field, `needs_review` when no source "
+        + "could be used without a person choosing."
+    )
+    applied: list[str] = Field(description="The keys of the item fields written.")
+    skipped: list[str] = Field(
+        description="The keys of fields the item holds a different value for. They "
+        + "are left alone, to be reviewed."
+    )
+    filled_by: dict[str, int] = Field(
+        description="How many fields each source gave, by source."
+    )
+    review: dict[str, str] = Field(
+        description="By source, why it was not used, such as no match or no saved "
+        + "mapping yet."
+    )
+    undo_id: str | None = Field(
+        description="A token to undo this with, or null if nothing was written."
+    )
+
+    @classmethod
+    def from_domain(cls, result: EnrichNowResult) -> EnrichNowResponse:
+        """Build from a result."""
+        return cls(
+            outcome=result.outcome,
+            applied=result.applied,
+            skipped=result.skipped,
+            filled_by=result.filled_by,
+            review=result.review,
+            undo_id=result.undo_id,
         )
 
 
