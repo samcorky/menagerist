@@ -49,6 +49,8 @@ class RelatedGroup:
     kind_label: str
     records: list[LookedUpRecord]
     type_ids: tuple[uuid.UUID, ...]
+    # How many the source has, when `records` is only the first of them.
+    total: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -166,6 +168,7 @@ class LookUpSourceRecord(
             kind_label=kind.label if kind else group.kind,
             records=records,
             type_ids=types.get(group.kind, ()),
+            total=group.total,
         )
 
     async def _pictures_elsewhere(
