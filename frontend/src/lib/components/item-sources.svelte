@@ -5,6 +5,7 @@
 	import {
 		linkItemToRecord,
 		enrichItem,
+		compareItemSources,
 		listItemSources,
 		suggestItemMatches,
 		unlinkItemFromRecord,
@@ -26,8 +27,10 @@
 		canSuggest,
 		enrichLabel,
 		enrichSummary,
+		fieldsToUpdate,
 		gaveLine,
 		linkedTo,
+		updateLine,
 		withLink,
 		withoutLink,
 		wordsFor
@@ -72,6 +75,8 @@
 	let reviewRecord = $state<string | null>(null);
 	let reviewOpen = $state(false);
 	let combinedOpen = $state(false);
+	// How many fields the sources could fill in; found in the background, so the card is never held up.
+	let toUpdate = $state(0);
 	let unlinking = $state<string | null>(null);
 	let enriching = $state(false);
 	// What the sources without a link answered, once asked; asking sends them a request each, so
@@ -108,11 +113,23 @@
 		if (mine !== requestId) return;
 		// A failure only hides the card: the item page works without it.
 		sources = result.data ?? [];
+		void countUpdates(mine, id);
 		const wanted = reviewOnOpen ? sources.find((s) => s.provider === reviewOnOpen) : undefined;
 		if (wanted?.link) {
 			openReview(wanted, null);
 			onreviewopened();
 		}
+	}
+
+	async function countUpdates(mine: number, id: string) {
+		toUpdate = 0;
+		if (!sources.some(linkedTo)) return;
+		const result = await compareItemSources({
+			path: { node_id: id },
+			body: { mappings: {}, new_fields: [], new_choices: [] }
+		});
+		if (mine !== requestId || !result.data) return;
+		toUpdate = fieldsToUpdate(result.data);
 	}
 
 	function openDialog(source: ItemSourceResponse, mode: 'link' | 'choose') {
@@ -320,6 +337,11 @@
 					</li>
 				{/each}
 			</ul>
+			{#if updateLine(toUpdate)}
+				<p class="mt-3 text-sm text-muted-foreground" data-testid="sources-update-line">
+					{updateLine(toUpdate)}
+				</p>
+			{/if}
 			<div class="mt-3 flex flex-wrap items-center gap-2">
 				<Button
 					size="sm"

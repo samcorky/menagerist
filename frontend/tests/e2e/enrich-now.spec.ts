@@ -194,3 +194,61 @@ test('with several sources one button fills from those that are certain', async 
 	expect(asked).toEqual(['POST']);
 	await shot(page, 'enrich-now-several');
 });
+
+const rowOf = (status: string, ticked: boolean) => ({
+	target: 'year',
+	current: null,
+	outcome: 'only',
+	offers: [],
+	proposed: '1999',
+	chosen_from: ['tmdb'],
+	status,
+	ticked
+});
+
+async function compared(page: Page, itemId: string, rows: unknown[]) {
+	await page.route('**/enrichment/items/*/comparison', (route) =>
+		route.fulfill({
+			json: {
+				rows,
+				unmapped: [],
+				sources: [],
+				version: 'v1',
+				fields: {},
+				own_fields: [],
+				taken_keys: [],
+				choice_offers: {}
+			}
+		})
+	);
+	await open(page, itemId, FILLED);
+}
+
+test('the card says how many fields the sources could fill in', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await compared(page, item.id, [
+		rowOf('new', true),
+		rowOf('source_changed', true),
+		rowOf('same', false)
+	]);
+
+	const line = page.getByTestId('sources-update-line');
+	await expect(line).toHaveText('Your sources have something to add to 2 fields.');
+	if (process.env.SHOTS_DIR) {
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/update-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await line.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/update-phone.png` });
+	}
+});
+
+test('the card says nothing when the sources have nothing to add', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await compared(page, item.id, [rowOf('same', false)]);
+
+	await expect(page.getByRole('button', { name: 'Enrich', exact: true })).toBeVisible();
+	await expect(page.getByTestId('sources-update-line')).toHaveCount(0);
+});

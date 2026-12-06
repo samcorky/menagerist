@@ -1,4 +1,5 @@
 import type {
+	CombinedReviewResponse,
 	EnrichNowResponse,
 	ItemSourceLinkResponse,
 	ItemSourceResponse
@@ -136,4 +137,17 @@ export function enrichSummary(
 			: { title: 'Nothing new to fill in', description: joined(left, why) };
 	}
 	return { title: "Couldn't be sure of a match", description: why };
+}
+
+/** How many fields the sources could fill in or bring up to date, as the review ticks them. */
+export function fieldsToUpdate(review: CombinedReviewResponse): number {
+	return review.rows.filter(
+		(row) => row.ticked && (row.status === 'new' || row.status === 'source_changed')
+	).length;
+}
+
+/** What the card says when the sources have something for the item. */
+export function updateLine(count: number): string | null {
+	if (count < 1) return null;
+	return `Your sources have something to add to ${count === 1 ? '1 field' : `${count} fields`}.`;
 }
