@@ -1,12 +1,13 @@
 """The kinds of field enrichment writes to, and converting for them."""
 
-from app.modules.enrichment.domain.conversion import TargetKind, convert
+from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind, convert
 from app.shared_kernel.value_conversion import value_converters
 
 
 def test_every_target_kind_has_a_converter_in_the_shared_registry() -> None:
     """A kind enrichment offers is never one nothing can convert to."""
-    assert {kind.value for kind in TargetKind} <= value_converters.kinds()
+    plain = set(TargetKind) - CHOICE_KINDS
+    assert {kind.value for kind in plain} <= value_converters.kinds()
 
 
 def test_converting_uses_the_shared_converters() -> None:

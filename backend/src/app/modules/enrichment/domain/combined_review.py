@@ -18,7 +18,11 @@ from app.shared_kernel.text import fold
 from app.shared_kernel.three_way import FieldStatus, compare
 from app.shared_kernel.value_conversion import MAX_ORDERED_ITEMS, MAX_TAGS
 
-_LISTS = {TargetKind.TAGS: MAX_TAGS, TargetKind.ORDERED_LIST: MAX_ORDERED_ITEMS}
+_LISTS = {
+    TargetKind.TAGS: MAX_TAGS,
+    TargetKind.ORDERED_LIST: MAX_ORDERED_ITEMS,
+    TargetKind.MULTI_CHOICE: MAX_ORDERED_ITEMS,
+}
 _WORDS = frozenset({TargetKind.TEXT, TargetKind.LONGTEXT})
 _TICKED = frozenset({FieldStatus.NEW, FieldStatus.SOURCE_CHANGED})
 

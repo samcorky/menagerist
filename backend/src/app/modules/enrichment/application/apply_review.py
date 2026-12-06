@@ -204,9 +204,9 @@ class ApplyReview(
             if accepted.source_field not in record.fields:
                 msg = f"The record has no field called '{accepted.source_field}'."
                 raise ValidationError(msg)
+            info = item.fields[accepted.target]
             value = convert(
-                record.fields[accepted.source_field],
-                item.fields[accepted.target].kind,
+                record.fields[accepted.source_field], info.kind, info.options
             )
             if value is None:
                 msg = f"'{accepted.source_field}' cannot go to '{accepted.target}'."

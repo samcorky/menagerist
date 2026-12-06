@@ -2,8 +2,11 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
 from app.modules.enrichment.domain.combined_review import SourceValues, combine
 from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import (
     FieldInfo,
     ItemChanges,
@@ -12,6 +15,7 @@ from app.modules.enrichment.domain.review import (
     build_changes,
     build_rows,
 )
+from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.three_way import FieldStatus
 
@@ -242,3 +246,67 @@ def test_the_combined_review_uses_each_sources_names() -> None:
     review = combine([source], item)
 
     assert [row.target for row in review.rows] == ["published"]
+
+
+GENRES = ("Sci-fi", "Drama", "Comédie")
+
+
+def _choosing() -> ItemSnapshot:
+    return _item(
+        fields={
+            "genres": FieldInfo(
+                kind=TargetKind.MULTI_CHOICE, label="Genres", options=GENRES
+            ),
+            "language": FieldInfo(
+                kind=TargetKind.CHOICE, label="Language", options=("English", "French")
+            ),
+        }
+    )
+
+
+def test_choice_fields_take_only_what_they_offer() -> None:
+    """Matched ignoring case and accents, and written as the field has them."""
+    rows = build_rows(
+        {"genres": ["SCI-FI", "comedie", "Western", "sci-fi"], "language": "english"},
+        {},
+        _choosing(),
+        {},
+    )
+
+    assert [(r.target, r.converted) for r in rows] == [
+        ("genres", ["Sci-fi", "Comédie"]),
+        ("language", "English"),
+    ]
+
+
+def test_a_value_naming_no_choice_or_two_for_one_goes_nowhere() -> None:
+    """Nothing is made up for a field that cannot take it."""
+    rows = build_rows(
+        {"genres": ["Western"], "language": ["English", "French"]}, {}, _choosing(), {}
+    )
+
+    assert [(r.target, r.options) for r in rows] == [
+        (None, ()),
+        (None, ()),
+    ]
+
+
+def test_the_choices_of_several_sources_merge() -> None:
+    """A field of several choices gains each source's."""
+    review = combine(
+        [
+            SourceValues(provider="a", record={"genres": ["drama"]}, mapping={}),
+            SourceValues(provider="b", record={"genres": ["Sci-Fi"]}, mapping={}),
+        ],
+        _choosing(),
+    )
+
+    [row] = review.rows
+    assert row.proposed == ["Drama", "Sci-fi"]
+
+
+@pytest.mark.parametrize("kind", [TargetKind.CHOICE, TargetKind.MULTI_CHOICE])
+def test_a_new_field_cannot_be_a_choice(kind: TargetKind) -> None:
+    """A new field has no choices to offer."""
+    with pytest.raises(ValidationError):
+        _item().with_new_fields([NewField(key="k", label="K", kind=kind)])

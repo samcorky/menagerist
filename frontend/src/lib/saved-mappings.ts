@@ -1,4 +1,3 @@
-import type { TargetKind } from '$lib/api/client';
 import type { SourceRow } from '$lib/enrich-from';
 import { coreForProp } from '$lib/field-types/core';
 import { archivedKeys } from '$lib/schema-meta';
@@ -19,16 +18,18 @@ export const CORE_TARGETS: readonly MappingTarget[] = [
 ];
 
 /** The kinds of field a source's value can be written to. */
-const FILLABLE: Record<TargetKind, true> = {
-	text: true,
-	longtext: true,
-	number: true,
-	date: true,
-	partialdate: true,
-	url: true,
-	tags: true,
-	list: true
-};
+const FILLABLE: ReadonlySet<string> = new Set([
+	'text',
+	'longtext',
+	'number',
+	'date',
+	'partialdate',
+	'url',
+	'tags',
+	'list',
+	'choice',
+	'multichoice'
+]);
 
 /** Where a source's field can be sent on a type: the core fields, then the parent's and its own. */
 export function mappingTargets(
@@ -38,7 +39,7 @@ export function mappingTargets(
 	const own = [parentSchema, schema].flatMap((part) => {
 		const archived = archivedKeys(part);
 		return Object.entries(part?.properties ?? {})
-			.filter(([key, prop]) => !archived.has(key) && (coreForProp(prop)?.kind ?? '') in FILLABLE)
+			.filter(([key, prop]) => !archived.has(key) && FILLABLE.has(coreForProp(prop)?.kind ?? ''))
 			.map(([key, prop]) => ({ key, label: prop.title || key }));
 	});
 	return [...CORE_TARGETS, ...own];

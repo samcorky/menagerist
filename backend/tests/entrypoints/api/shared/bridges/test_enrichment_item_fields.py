@@ -251,3 +251,42 @@ async def test_keys_the_item_uses_for_other_things_are_reserved() -> None:
 
     assert found is not None
     assert {"old", "rating", "read"} <= found.reserved
+
+
+async def test_a_choice_field_is_offered_with_its_choices() -> None:
+    """Its own, or a saved list's; one with none to offer cannot be filled."""
+    list_id = str(uuid.uuid4())
+
+    class _Lists:
+        async def options(self, wanted: str) -> list[str] | None:
+            return ["English", "French"] if wanted == list_id else []
+
+    repos = build_in_memory_graph_repos()
+    node = Node.create(
+        owner_id=ME,
+        name="Dune",
+        extra_schema=_schema(
+            format={"type": "string", "enum": ["Hardback", "Paperback"]},
+            genres={"type": "array", "items": {"type": "string", "enum": ["Sci-fi"]}},
+            language={
+                "type": "string",
+                "x-menagerist": {"kind": "choice", "list": list_id},
+            },
+            empty={"type": "string", "x-menagerist": {"kind": "choice"}},
+        ),
+    )
+    await repos.nodes.add(node)
+    update = UpdateNode(InMemoryUnitOfWork(repos), InMemoryAccessGuard())
+    items = GraphItemFields(repos, update, _Lists())
+
+    found = await items.get(node.id, scope=ContentFilter.of(ME))
+
+    assert found is not None
+    assert {
+        key: info.options for key, info in found.fields.items() if info.options
+    } == {
+        "format": ("Hardback", "Paperback"),
+        "genres": ("Sci-fi",),
+        "language": ("English", "French"),
+    }
+    assert "empty" in found.reserved

@@ -5,7 +5,11 @@ from typing import TYPE_CHECKING, Annotated, Any
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
-from app.modules.enrichment.domain.conversion import TargetKind
+from app.entrypoints.api.shared.bridges.choice_list_source import (
+    PresetChoiceListSource,
+    get_choice_list_source,
+)
+from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.graph.adapters.api.dependencies import (
     get_graph_repos,
@@ -15,12 +19,14 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_graph_repos,
     create_graph_uow,
 )
+from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.field_definitions import field_kind
 from app.modules.graph.application.parent_type import with_inherited
 from app.modules.graph.application.schema_meta import archived_keys
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.history import ChangeCause
+from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
 from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
 from app.shared_kernel.field_shapes import property_for
 
@@ -61,10 +67,23 @@ def _add_fields(
     archived = archived_keys(schema)
     for key, prop in properties.items():
         kind = _KINDS.get(field_kind(prop) or "")
-        if kind is not None and key not in archived and key not in fields:
-            label = str(prop.get("title") or key)
-            fields[key] = FieldInfo(kind=kind, label=label, own=own)
+        if kind is None or key in archived or key in fields:
+            continue
+        options = _options(prop) if kind in CHOICE_KINDS else ()
+        if kind in CHOICE_KINDS and not options:
+            continue
+        label = str(prop.get("title") or key)
+        fields[key] = FieldInfo(kind=kind, label=label, own=own, options=options)
     return set(properties)
+
+
+def _options(prop: Mapping[str, Any]) -> tuple[str, ...]:
+    """What a choice field offers: its own `enum`, or that of each of its entries."""
+    items = prop.get("items")
+    found = (items if isinstance(items, dict) else prop).get("enum")
+    if not isinstance(found, list):
+        return ()
+    return tuple(option for option in found if isinstance(option, str))
 
 
 def _own_schema(changes: ItemChanges) -> dict[str, Any] | None:
@@ -80,9 +99,15 @@ def _own_schema(changes: ItemChanges) -> dict[str, Any] | None:
 class GraphItemFields:
     """Reads an item and the fields of its type through the graph repositories."""
 
-    def __init__(self, repos: GraphRepos, update_node: UpdateNode) -> None:
+    def __init__(
+        self,
+        repos: GraphRepos,
+        update_node: UpdateNode,
+        choice_lists: ChoiceListSource | None = None,
+    ) -> None:
         self._repos = repos
         self._update_node = update_node
+        self._choice_lists = choice_lists
 
     async def get(
         self, item_id: uuid.UUID, *, scope: ContentFilter
@@ -102,8 +127,10 @@ class GraphItemFields:
         if node_type is not None:
             typed = await with_inherited(self._repos, node_type, scope=scope)
             schema = typed.effective_schema or typed.attributes_schema
-            reserved |= _add_fields(fields, schema)
-        reserved |= _add_fields(fields, node.extra_schema, own=True)
+            resolved = await resolve_choice_lists(schema, self._choice_lists)
+            reserved |= _add_fields(fields, resolved)
+        own = await resolve_choice_lists(node.extra_schema, self._choice_lists)
+        reserved |= _add_fields(fields, own, own=True)
         return ItemSnapshot(
             name=node.name,
             description=node.description,
@@ -163,6 +190,7 @@ class SessionItemValues:
 def get_enrichment_item_fields(
     repos: Annotated[GraphRepos, Depends(get_graph_repos)],
     update_node: Annotated[UpdateNode, Depends(get_update_node_use_case)],
+    choice_lists: Annotated[PresetChoiceListSource, Depends(get_choice_list_source)],
 ) -> GraphItemFields:
     """Provide the item reader and writer for a request."""
-    return GraphItemFields(repos, update_node)
+    return GraphItemFields(repos, update_node, choice_lists)

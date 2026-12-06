@@ -49477,6 +49477,21 @@
         "title": "NameLookup",
         "description": "What happens to an item found by name when the person has none called that."
       },
+      "NewFieldKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "longtext",
+          "number",
+          "date",
+          "partialdate",
+          "url",
+          "tags",
+          "list"
+        ],
+        "title": "NewFieldKind",
+        "description": "The kinds a field added from a review can have: none that needs choices."
+      },
       "NewFieldRequest": {
         "properties": {
           "key": {
@@ -49492,7 +49507,7 @@
             "description": "The field's name."
           },
           "kind": {
-            "$ref": "#/components/schemas/TargetKind",
+            "$ref": "#/components/schemas/NewFieldKind",
             "description": "The kind of value it holds, one of the value's `new_kinds`."
           }
         },
@@ -52820,7 +52835,7 @@
           },
           "new_kinds": {
             "items": {
-              "$ref": "#/components/schemas/TargetKind"
+              "$ref": "#/components/schemas/NewFieldKind"
             },
             "type": "array",
             "title": "New Kinds",
@@ -54754,21 +54769,6 @@
           }
         ]
       },
-      "TargetKind": {
-        "type": "string",
-        "enum": [
-          "text",
-          "longtext",
-          "number",
-          "date",
-          "partialdate",
-          "url",
-          "tags",
-          "list"
-        ],
-        "title": "TargetKind",
-        "description": "The kinds of field a converted value can be written to."
-      },
       "TransferPermission": {
         "type": "string",
         "enum": [
@@ -54974,7 +54974,7 @@
           },
           "new_kinds": {
             "items": {
-              "$ref": "#/components/schemas/TargetKind"
+              "$ref": "#/components/schemas/NewFieldKind"
             },
             "type": "array",
             "title": "New Kinds",

@@ -9,10 +9,11 @@ and an unregistered kind converts nothing.
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Final
 
 from app.shared_kernel.dates import read_date
+from app.shared_kernel.text import fold
 
 MAX_TAGS: Final = 50
 MAX_TAG_LENGTH: Final = 64
@@ -21,6 +22,28 @@ MAX_ORDERED_ITEMS: Final = 200
 _WEB_ADDRESS = re.compile(r"https?://[^\s]+")
 
 type Converter = Callable[[object], object | None]
+
+
+def _chosen(value: object, options: Sequence[str]) -> list[str]:
+    """The options `value`, or the entries of a list, names; each once, in order."""
+    named = {fold(option): option for option in options}
+    entries = value if isinstance(value, list) else [value]
+    found = (named.get(fold(text)) for entry in entries if (text := _words(entry)))
+    return list(dict.fromkeys(option for option in found if option is not None))
+
+
+def to_choice(value: object, options: Sequence[str]) -> str | None:
+    """The one option `value` names, ignoring case and accents, or `None`.
+
+    A list that names two options is not one choice.
+    """
+    chosen = _chosen(value, options)
+    return chosen[0] if len(chosen) == 1 else None
+
+
+def to_choices(value: object, options: Sequence[str]) -> list[str] | None:
+    """The options `value` names, or `None`; what names none is left out."""
+    return _chosen(value, options)[:MAX_ORDERED_ITEMS] or None
 
 
 class ConverterRegistry:
