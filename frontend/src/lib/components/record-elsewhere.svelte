@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Search } from '@lucide/svelte';
+	import { RefreshCw } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 	import {
 		findSourceRecordElsewhere,
 		type LookupGroupResponse,
@@ -15,9 +16,10 @@
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 
-	// The same record at the person's other sources (#1043). Asked for with a button, never on
-	// opening the page, as it sends a request to each of them. Draw it keyed by the record, so
-	// another record starts afresh.
+	// The same record at the person's other sources (#1043), asked for as the page opens: only
+	// records a shared id confirms are shown, so there is nothing for a person to look for. A
+	// source that could not be asked can be tried again. Draw it keyed by the record, so another
+	// record starts afresh.
 	let {
 		provider,
 		kind,
@@ -43,7 +45,12 @@
 	let asking = $state(false);
 	let failure = $state<string | null>(null);
 	// A source that could not be asked is worth another try.
-	const retry = $derived(groups === null || groups.some((group) => group.failure));
+	const retry = $derived(groups?.some((group) => group.failure) ?? false);
+
+	onMount(() => {
+		// A record the page already holds the answer for is not asked again.
+		if (groups === null) void find();
+	});
 
 	async function find() {
 		if (asking) return;
@@ -75,8 +82,8 @@
 			aria-disabled={asking}
 			onclick={find}
 		>
-			<Search class="size-4" aria-hidden="true" />
-			Find at your other sources
+			<RefreshCw class="size-4" aria-hidden="true" />
+			Try your other sources again
 		</Button>
 	{/if}
 	<div aria-live="polite" class="text-sm text-muted-foreground empty:hidden">
@@ -84,8 +91,6 @@
 			Asking your other sources…
 		{:else if failure}
 			{failure}
-		{:else if groups?.length === 0}
-			Your other sources don't know this one.
 		{/if}
 	</div>
 	{#each groups ?? [] as group (group.provider)}
