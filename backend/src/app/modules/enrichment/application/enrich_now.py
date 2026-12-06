@@ -16,6 +16,7 @@ from app.modules.enrichment.application.auto_link_item import (
     AutoLinkItem,
     AutoLinkItemCommand,
 )
+from app.modules.enrichment.application.match_by_name import link_by_name
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.read_all_sources import (
     SourceReader,
@@ -110,16 +111,30 @@ class EnrichNow(
         )
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields
+        self._registry = registry
+        self._settings = settings
+        self._item_types = item_types
 
     async def _handle(self, command: EnrichNowCommand, actor: Actor) -> EnrichNowResult:
         """Link what is certain, read every source, and write the empty fields."""
         scope = self.scope(actor)
-        linked = await self._linker.handle(
-            AutoLinkItemCommand(item_id=command.item_id), actor
-        )
+        link = AutoLinkItemCommand(item_id=command.item_id)
+        linked = await self._linker.handle(link, actor)
         item = await self._item_fields.get(command.item_id, scope=scope)
         if item is None:
             raise ItemNotFoundError(f"Item {command.item_id} not found")
+        # Matched by name, a record's ids can then find the item at the others.
+        if await link_by_name(
+            self._uow,
+            self._registry,
+            self._settings,
+            self._item_types,
+            command.item_id,
+            item,
+            actor,
+            scope,
+        ):
+            linked = await self._linker.handle(link, actor)
         async with self._uow as repos:
             found = await self._reader.read(
                 repos, command.item_id, records={}, mappings={}, scope=scope

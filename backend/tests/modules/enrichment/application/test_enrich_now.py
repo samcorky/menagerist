@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -35,13 +36,17 @@ from app.modules.enrichment.application.enrich_now import (
     EnrichNowResult,
     EnrichOutcome,
 )
+from app.modules.enrichment.application.match_by_name import link_by_name
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
-from app.modules.enrichment.domain.errors import ItemNotFoundError
-from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    ProviderUnavailableError,
+)
+from app.modules.enrichment.domain.provider import Candidate, ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -65,6 +70,9 @@ FIELDS = {
 }
 WIKI = {"year": "1999", "length": 136, "aka": ["Matrix", "The One"]}
 FILMS = {"year": "1999-03-31", "length": 150, "aka": ["matrix", "MTRX"]}
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 MAPPING = {"year": "year", "length": "length", "aka": "aka"}
 
@@ -290,3 +298,174 @@ async def test_an_item_without_fields_is_not_found() -> None:
 
     with pytest.raises(ItemNotFoundError):
         await world.enrich()
+
+
+class _NameOnly(InMemoryEnrichmentProvider):
+    """A source that can be searched by name but cannot look a record up by id."""
+
+    async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
+        return []
+
+
+def _named(key: str, title: str) -> InMemoryEnrichmentProvider:
+    info = ProviderInfo(
+        key=key, label=key.title(), kinds=(RecordKind(key="movie", label="Movies"),)
+    )
+    provider = _NameOnly(info, {"movie": {f"{key}-1": (title, FILMS)}})
+    provider.identifiers[f"{key}-1"] = ("imdb:tt0133093",)
+    return provider
+
+
+async def _shared_world(films: InMemoryEnrichmentProvider | None = None) -> _World:
+    """Matched at `wiki`, whose record shares an id with the one at `films`."""
+    world = _World()
+    world.registry = ProviderRegistry(
+        [_named("wiki", "The Matrix"), films or _named("films", "The Matrix")]
+    )
+    await world.set_up()
+    async with world.uow as repos:
+        link = await repos.links.get_for_item(
+            ITEM, "wiki", scope=InMemoryAccessGuard().scope_for(ALICE)
+        )
+        assert link is not None
+        link.know(("imdb:tt0133093",))
+        await world.uow.commit()
+    return world
+
+
+async def test_a_source_is_matched_by_name_where_an_id_vouches_for_it() -> None:
+    """The name finds a record, and the id another match shares confirms it."""
+    world = await _shared_world()
+
+    result = await world.enrich()
+
+    assert result.filled_by.keys() == {"wiki", "films"}
+    assert "films" not in result.review
+
+
+async def test_a_name_with_nothing_to_vouch_for_it_is_left_to_a_review() -> None:
+    """No id and no year, so the one result is only a possibility."""
+    world = _World()
+    world.registry = ProviderRegistry(
+        [_named("wiki", "The Matrix"), _named("films", "The Matrix")]
+    )
+    await world.set_up(linked=())
+
+    result = await world.enrich()
+
+    assert result.outcome is EnrichOutcome.NEEDS_REVIEW
+    assert result.review["films"] == "No match at Films yet."
+
+
+class _Down(InMemoryEnrichmentProvider):
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        raise ProviderUnavailableError("down")
+
+
+async def test_a_source_that_cannot_be_searched_is_skipped() -> None:
+    """The rest still fill."""
+    info = ProviderInfo(
+        key="films", label="Films", kinds=(RecordKind(key="movie", label="Movies"),)
+    )
+    world = await _shared_world(_Down(info, {"movie": {"films-1": ("M", FILMS)}}))
+
+    result = await world.enrich()
+
+    assert result.filled_by.keys() == {"wiki"}
+    assert result.review["films"] == "No match at Films yet."
+
+
+class _Racing(_NameOnly):
+    """Finds its record, and the item is matched here before the search returns."""
+
+    world: _World
+
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        found = await super().search(kind, text, limit=limit, offset=offset)
+        async with self.world.uow as repos:
+            await repos.links.add(
+                EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "films-1", {})
+            )
+            await self.world.uow.commit()
+        return found
+
+
+async def test_a_match_made_while_searching_is_not_replaced() -> None:
+    """Only one link per source is ever kept."""
+    base = _named("films", "The Matrix")
+    racing = _Racing(base.info, {"movie": {"films-1": ("The Matrix", FILMS)}})
+    racing.identifiers = base.identifiers
+    world = await _shared_world(racing)
+    racing.world = world
+
+    result = await world.enrich()
+
+    assert "films" in result.filled_by
+
+
+async def test_an_item_with_no_name_is_not_searched() -> None:
+    """There is nothing to search for."""
+    world = await _shared_world()
+    item = await world.item()
+    nameless = ItemSnapshot(
+        name=" ",
+        description=None,
+        tags=[],
+        attributes=item.attributes,
+        version=item.version,
+        fields=FIELDS,
+    )
+    scope = InMemoryAccessGuard().scope_for(ALICE)
+
+    made = await link_by_name(
+        world.uow,
+        world.registry,
+        world.settings,
+        world.item_types,
+        ITEM,
+        nameless,
+        ALICE,
+        scope,
+    )
+
+    assert made == 0
+
+
+async def test_an_item_that_cannot_be_seen_is_not_matched_by_name() -> None:
+    """Another person's item is as good as missing."""
+    world = await _shared_world()
+
+    with pytest.raises(ItemNotFoundError):
+        await link_by_name(
+            world.uow,
+            world.registry,
+            world.settings,
+            world.item_types,
+            uuid.uuid4(),
+            await world.item(),
+            ALICE,
+            InMemoryAccessGuard().scope_for(ALICE),
+        )
+
+
+async def test_an_untyped_item_is_not_matched_by_name() -> None:
+    """With no type there are no sources to search."""
+    world = await _shared_world()
+    world.item_types.add_item(ALICE.id, ITEM, ItemType(type=None))
+
+    made = await link_by_name(
+        world.uow,
+        world.registry,
+        world.settings,
+        world.item_types,
+        ITEM,
+        await world.item(),
+        ALICE,
+        InMemoryAccessGuard().scope_for(ALICE),
+    )
+
+    assert made == 0

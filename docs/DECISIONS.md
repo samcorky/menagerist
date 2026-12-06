@@ -2715,3 +2715,6 @@ another source field already has, or tags.
 - Only an empty field is written, a list too: a value a person typed, or a list they started, is
   never replaced or added to. A field a source differs on is listed as skipped for the review.
 - It writes through the same apply as a review, so one undo token takes the whole go back.
+- A name alone never makes a source certain. A search result counts when it shares an id with a
+  record the item is already matched to, or is the only result with the item's name and says the
+  item's year. The year is the first one in a date field of the item; with none, only an id counts.
