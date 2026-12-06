@@ -21,10 +21,10 @@ const link = {
 	applied_at: null
 };
 
-test('the people a source links are connected, and the ones not yours are left alone', async ({
-	page,
-	request
-}) => {
+async function setUp(
+	page: import('./fixtures').Page,
+	request: import('@playwright/test').APIRequestContext
+) {
 	const filmType = await makeItemType(request, uniqueName('Film'));
 	const personType = await makeItemType(request, uniqueName('Person'));
 	const film = await makeItem(request, 'Dune', filmType.slug);
@@ -98,6 +98,14 @@ test('the people a source links are connected, and the ones not yours are left a
 			}
 		})
 	);
+	return { film, zendaya, slug, personType };
+}
+
+test('the people a source links are connected, and the ones not yours are left alone', async ({
+	page,
+	request
+}) => {
+	const { film, zendaya, slug } = await setUp(page, request);
 	await page.goto(`/items/${film.id}`);
 
 	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
@@ -121,4 +129,37 @@ test('the people a source links are connected, and the ones not yours are left a
 	expect((await edges.json()) as unknown[]).toEqual([
 		expect.objectContaining({ source_id: film.id, target_id: zendaya.id, type: slug })
 	]);
+});
+
+test('ticking one that is not yours creates it, matched to its record, and connects it', async ({
+	page,
+	request
+}) => {
+	const { film, slug } = await setUp(page, request);
+	await page.route('**/api/v1/enrichment/items/*/links/tmdb', (route) =>
+		route.fulfill({
+			json: {
+				external_id: '2',
+				kind: 'person',
+				fetched_at: '2026-12-05T12:00:00Z',
+				applied_at: null
+			}
+		})
+	);
+	await page.goto(`/items/${film.id}`);
+
+	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await dialog.getByRole('checkbox', { name: 'Create and connect Timothée Chalamet' }).click();
+	await dialog.getByRole('button', { name: 'Connect (2)' }).click();
+
+	await expect(page.getByText('Created 1 record and connected 2 records')).toBeVisible();
+	const made = await request.get('/api/v1/nodes', { params: { q: 'Timothée Chalamet' } });
+	const [created] = (await made.json()) as { id: string }[];
+	expect(created).toBeDefined();
+	const edges = await request.get('/api/v1/edges', { params: { node_id: film.id } });
+	const found = (await edges.json()) as { target_id: string; type: string }[];
+	expect(found.map((edge) => edge.target_id)).toContain(created.id);
+	expect(found.every((edge) => edge.type === slug)).toBe(true);
+	await request.delete(`/api/v1/nodes/${created.id}`);
 });
