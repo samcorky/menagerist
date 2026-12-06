@@ -122,7 +122,8 @@ test('a linked record of yours that is not yet connected can be connected', asyn
 	}
 	await cast.getByRole('button', { name: 'Connect Dune to Zendaya' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Connect to Zendaya' });
-	await expect(dialog.getByLabel('Dune')).toHaveValue(slug);
+	// Other connection types may fit these items too, so the one made here is chosen.
+	await dialog.getByLabel('Dune').selectOption(slug);
 	await expect(dialog.getByRole('option', { name: 'Stars' })).toBeAttached();
 	if (process.env.SHOTS_DIR) {
 		await page.screenshot({ path: `${process.env.SHOTS_DIR}/connect-desktop.png` });
