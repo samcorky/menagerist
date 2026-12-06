@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { ArrowLeft, ExternalLink } from '@lucide/svelte';
 	import { untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		lookUpSourceRecord,
 		type LookupGroupResponse,
@@ -25,6 +26,9 @@
 		haveLine,
 		recordQuery,
 		shownGroups,
+		cutNote,
+		showAllLabel,
+		visibleRecords,
 		type RecordFilter
 	} from '$lib/source-record-view';
 	import LinkYours from '$lib/components/link-yours.svelte';
@@ -53,6 +57,8 @@
 	const filter = $derived(chosenFilter(page.url.searchParams.get('show')));
 
 	let view = $state<SourceRecordResponse | null>(null);
+	// The groups opened to show every record, not only the first few.
+	const openedGroups = new SvelteSet<string>();
 	let loading = $state(true);
 	let failure = $state<string | null>(null);
 	let notFound = $state(false);
@@ -103,6 +109,7 @@
 		failure = null;
 		notFound = false;
 		view = null;
+		openedGroups.clear();
 		elsewhere = null;
 		const result = await lookUpSourceRecord({
 			path: { provider: address.provider, kind: address.kind, external_id: address.id }
@@ -333,7 +340,7 @@
 						<ul
 							class="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible"
 						>
-							{#each group.records as record (record.external_id)}
+							{#each visibleRecords(group.records, openedGroups.has(group.key)) as record (record.external_id)}
 								<li
 									class="w-[85%] shrink-0 snap-start overflow-hidden rounded-xl border bg-card sm:w-auto"
 								>
@@ -360,6 +367,21 @@
 								</li>
 							{/each}
 						</ul>
+						{#if showAllLabel(group.records.length, openedGroups.has(group.key))}
+							<Button
+								variant="outline"
+								size="sm"
+								class="self-start pointer-coarse:min-h-11"
+								onclick={() => openedGroups.add(group.key)}
+							>
+								{showAllLabel(group.records.length, openedGroups.has(group.key))}
+							</Button>
+						{/if}
+						{#if cutNote(group.records.length, group.total)}
+							<p class="text-xs text-muted-foreground">
+								{cutNote(group.records.length, group.total)}
+							</p>
+						{/if}
 						{#if lookOnly(group)}
 							<p class="text-xs text-muted-foreground">
 								None of your item types takes {group.kind_label.toLowerCase()} from {view.provider_label}

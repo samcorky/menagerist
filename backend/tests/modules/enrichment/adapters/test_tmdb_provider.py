@@ -792,6 +792,57 @@ async def test_a_person_s_page_lists_their_films_and_series_most_known_first() -
     assert "The Tonight Show Starring Jimmy Fallon" not in shows
 
 
+async def test_a_person_s_page_lists_every_film_not_only_the_first_few() -> None:
+    """A filmography longer than a page of the best is listed whole."""
+    body = fixture("record_person")
+    cast = [
+        {
+            "id": 1000 + n,
+            "media_type": "movie",
+            "title": f"Film {n}",
+            "release_date": "2000-01-01",
+            "character": f"Part {n}",
+            "vote_count": 500 - n,
+        }
+        for n in range(45)
+    ]
+    body["combined_credits"] = {"cast": cast, "crew": []}
+    http = world(person__6384=body)
+
+    page = await provider(http).record("person", "6384")
+
+    films = groups(page)["films"].records
+    assert len(films) == 45
+    assert films[0].title == "Film 0"
+    assert groups(page)["films"].total is None
+
+
+async def test_a_filmography_beyond_a_page_says_how_long_it_is() -> None:
+    """Only the first are listed, and the count says there are more."""
+    body = fixture("record_person")
+    body["combined_credits"] = {
+        "cast": [
+            {
+                "id": 1000 + n,
+                "media_type": "movie",
+                "title": f"Film {n}",
+                "release_date": "2000-01-01",
+                "character": f"Part {n}",
+                "vote_count": 900 - n,
+            }
+            for n in range(520)
+        ],
+        "crew": [],
+    }
+    http = world(person__6384=body)
+
+    page = await provider(http).record("person", "6384")
+
+    films = groups(page)["films"]
+    assert len(films.records) == 500
+    assert films.total == 520
+
+
 async def test_a_series_page_lists_who_created_it_and_its_cast() -> None:
     """Created by, then the cast with the parts they play."""
     http = world(tv__1396=fixture("record_tv"))

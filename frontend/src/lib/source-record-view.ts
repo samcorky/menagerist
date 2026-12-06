@@ -54,3 +54,21 @@ export function haveLine(group: Linked): string {
 	if (mine === total) return `You have all ${total}`;
 	return `You have ${mine} of ${total}`;
 }
+
+/** How many records of a group show before the rest are asked for. */
+export const GROUP_SHOWN = 20;
+
+/** The records of a group to draw: all of them once opened, otherwise the first few. */
+export function visibleRecords<R>(records: readonly R[], opened: boolean): R[] {
+	return opened ? [...records] : records.slice(0, GROUP_SHOWN);
+}
+
+/** The button's words for a group with more than it shows, or null when it shows all. */
+export function showAllLabel(total: number, opened: boolean): string | null {
+	return opened || total <= GROUP_SHOWN ? null : `Show all ${total}`;
+}
+
+/** A line saying a group is cut short, when the source has more than it listed. */
+export function cutNote(listed: number, total: number | null | undefined): string | null {
+	return total != null && total > listed ? `Showing the first ${listed} of ${total}.` : null;
+}

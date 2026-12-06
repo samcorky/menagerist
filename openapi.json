@@ -52760,6 +52760,18 @@
             "type": "array",
             "title": "Records",
             "description": "The records, best first, each with the items matched to it."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "How many the source has, when `records` is only the first of them; null when it is all of them."
           }
         },
         "type": "object",
