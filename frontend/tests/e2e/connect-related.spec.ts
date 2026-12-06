@@ -21,6 +21,12 @@ const link = {
 	applied_at: null
 };
 
+/** Other connection types may fit these items too: when the person can choose, pick this one. */
+async function chooseWay(dialog: import('@playwright/test').Locator, slug: string) {
+	const choice = dialog.getByLabel('How Cast connect');
+	if ((await choice.count()) > 0) await choice.selectOption(slug);
+}
+
 async function setUp(
 	page: import('./fixtures').Page,
 	request: import('@playwright/test').APIRequestContext
@@ -114,6 +120,7 @@ test('the people a source links are connected, and the ones not yours are left a
 	await expect(
 		dialog.getByRole('checkbox', { name: 'Create and connect Timothée Chalamet' })
 	).not.toBeChecked();
+	await chooseWay(dialog, slug);
 	await expect(dialog.getByRole('button', { name: 'Connect (1)' })).toBeEnabled();
 	if (process.env.SHOTS_DIR) {
 		await page.screenshot({ path: `${process.env.SHOTS_DIR}/related-desktop.png` });
@@ -150,6 +157,7 @@ test('ticking one that is not yours creates it, matched to its record, and conne
 
 	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await chooseWay(dialog, slug);
 	await dialog.getByRole('checkbox', { name: 'Create and connect Timothée Chalamet' }).click();
 	await dialog.getByRole('button', { name: 'Connect (2)' }).click();
 
