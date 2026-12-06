@@ -273,6 +273,37 @@ async def test_a_source_with_nothing_that_fits_is_left_to_a_review() -> None:
     assert result.filled_by == {"films": 3}
 
 
+async def test_a_field_takes_the_value_of_the_source_ranked_for_it() -> None:
+    """The type order is the default; a rank puts the other source first for a field."""
+    world = _World()
+    await world.set_up(linked=("wiki", "films"))
+    async with world.uow as repos:
+        await repos.type_sources.replace_for_type(
+            FILM.id,
+            [
+                TypeSource.create(ALICE.id, FILM.id, "wiki", "movie", MAPPING, 0),
+                TypeSource.create(
+                    ALICE.id,
+                    FILM.id,
+                    "films",
+                    "movie",
+                    MAPPING,
+                    1,
+                    field_rank={"length": 0},
+                ),
+            ],
+            owner_id=ALICE.id,
+        )
+        await world.uow.commit()
+
+    await world.enrich()
+
+    attributes = (await world.item()).attributes
+    assert attributes["length"] == 150
+    # Not ranked, so the first source's year, completed by the fuller date that agrees.
+    assert attributes["year"] == "1999-03-31"
+
+
 async def test_the_whole_go_is_undone_with_its_token() -> None:
     """The item goes back to how it was."""
     world = _World()

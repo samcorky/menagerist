@@ -23739,7 +23739,10 @@
                     "mapping": {
                       "release_year": "year"
                     },
-                    "enabled": true
+                    "enabled": true,
+                    "field_rank": {
+                      "year": 0
+                    }
                   }
                 ]
               }
@@ -23949,7 +23952,10 @@
                     "mapping": {
                       "release_year": "year"
                     },
-                    "enabled": true
+                    "enabled": true,
+                    "field_rank": {
+                      "year": 0
+                    }
                   }
                 ]
               }
@@ -54674,6 +54680,15 @@
             "type": "object",
             "title": "Mapping",
             "description": "Each field name of the source, sent to a field key of the type. May be left empty and filled in when matching."
+          },
+          "field_rank": {
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "object",
+            "title": "Field Rank",
+            "description": "Fields this source is preferred for, each with its place from 0 among the sources that name it. A field no source names takes the source order."
           }
         },
         "additionalProperties": false,
@@ -55277,6 +55292,14 @@
             "type": "boolean",
             "title": "Enabled",
             "description": "Whether an administrator has the source turned on. A source that is off is kept, and offered again when it is turned back on."
+          },
+          "field_rank": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Field Rank",
+            "description": "Fields this source is preferred for, each with its place from 0 among the sources that name it. A field no source names takes the source order."
           }
         },
         "type": "object",
@@ -55286,13 +55309,17 @@
           "kind",
           "kind_label",
           "mapping",
-          "enabled"
+          "enabled",
+          "field_rank"
         ],
         "title": "TypeSourceResponse",
         "description": "A source an item type is enriched from.",
         "examples": [
           {
             "enabled": true,
+            "field_rank": {
+              "year": 0
+            },
             "kind": "movie",
             "kind_label": "Movies",
             "mapping": {

@@ -30,6 +30,7 @@ class TypeSourceView:
     kind_label: str
     mapping: dict[str, str]
     enabled: bool
+    field_rank: dict[str, int]
 
 
 async def own_or_inherited(
@@ -60,6 +61,7 @@ async def view_of(
             kind_label=source.kind,
             mapping=dict(source.mapping),
             enabled=False,
+            field_rank=dict(source.field_rank),
         )
     kind = provider.info.kind(source.kind)
     return TypeSourceView(
@@ -69,6 +71,7 @@ async def view_of(
         kind_label=kind.label if kind else source.kind,
         mapping=dict(source.mapping),
         enabled=await settings.is_enabled(source.provider),
+        field_rank=dict(source.field_rank),
     )
 
 

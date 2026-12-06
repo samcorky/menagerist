@@ -4,7 +4,11 @@ import uuid
 
 import pytest
 
-from app.modules.enrichment.domain.type_source import MAX_MAPPING_ENTRIES, TypeSource
+from app.modules.enrichment.domain.type_source import (
+    MAX_MAPPING_ENTRIES,
+    TypeSource,
+    field_order,
+)
 from app.shared_kernel.errors import ValidationError
 
 OWNER = uuid.uuid4()
@@ -68,3 +72,57 @@ def test_a_mapping_is_limited_in_size() -> None:
 
     with pytest.raises(ValidationError):
         _source(mapping=too_many)
+
+
+def _ranked(provider: str, position: int, **rank: int) -> TypeSource:
+    return _source(provider=provider, position=position, field_rank=rank)
+
+
+def test_a_source_keeps_the_fields_it_is_ranked_for() -> None:
+    """The ranks chosen are the ranks kept, as their own copy."""
+    rank = {"born": 0}
+    source = _source(field_rank=rank)
+    rank["died"] = 1
+
+    assert source.field_rank == {"born": 0}
+
+
+@pytest.mark.parametrize("bad", [{" ": 0}, {"born": -1}])
+def test_a_rank_needs_a_field_and_a_place_from_zero(bad: dict[str, int]) -> None:
+    """A blank field or a negative place is refused."""
+    with pytest.raises(ValidationError):
+        _source(field_rank=bad)
+
+
+def test_a_source_is_ranked_for_a_limited_number_of_fields() -> None:
+    """The same limit as a mapping."""
+    with pytest.raises(ValidationError):
+        _source(field_rank={f"f{n}": 0 for n in range(MAX_MAPPING_ENTRIES + 1)})
+
+
+def test_a_ranked_source_comes_first_for_its_field_only() -> None:
+    """The type's order stands for every field nobody ranks."""
+    sources = [
+        _ranked("wiki", 0),
+        _ranked("tmdb", 1, born=0),
+        _ranked("books", 2),
+    ]
+
+    assert field_order(sources) == {"born": ["tmdb", "wiki", "books"]}
+
+
+def test_several_ranked_sources_go_by_their_places_then_the_rest() -> None:
+    """Places order those that name the field; the others follow the type's order."""
+    sources = [
+        _ranked("wiki", 0),
+        _ranked("tmdb", 1, born=1),
+        _ranked("books", 2, born=0),
+        _ranked("films", 3),
+    ]
+
+    assert field_order(sources) == {"born": ["books", "tmdb", "wiki", "films"]}
+
+
+def test_sources_that_rank_nothing_leave_the_order_to_the_type() -> None:
+    """No field is named, so there is nothing to say."""
+    assert field_order([_ranked("wiki", 0), _ranked("tmdb", 1)]) == {}

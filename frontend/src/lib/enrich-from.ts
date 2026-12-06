@@ -15,6 +15,8 @@ export type SourceRow = {
 	provider: string;
 	kind: string;
 	mapping: Record<string, string>;
+	/** The fields this source is preferred for, each with its place among those that name it. */
+	fieldRank: Record<string, number>;
 	/** Whether an administrator has the source turned on. */
 	enabled: boolean;
 };
@@ -24,6 +26,7 @@ export function rowsFromSources(sources: TypeSourceResponse[]): SourceRow[] {
 		provider: s.provider,
 		kind: s.kind,
 		mapping: { ...s.mapping },
+		fieldRank: { ...s.field_rank },
 		enabled: s.enabled
 	}));
 }
@@ -41,7 +44,7 @@ export function availableProviders(
 export function addSource(rows: SourceRow[], provider: EnrichmentProviderResponse): SourceRow[] {
 	if (rows.some((r) => r.provider === provider.key)) return rows;
 	const kind = provider.kinds[0]?.key ?? '';
-	return [...rows, { provider: provider.key, kind, mapping: {}, enabled: true }];
+	return [...rows, { provider: provider.key, kind, mapping: {}, fieldRank: {}, enabled: true }];
 }
 
 export function setKind(rows: SourceRow[], provider: string, kind: string): SourceRow[] {
@@ -89,7 +92,8 @@ export function sourcesRequest(rows: SourceRow[], fieldKeys?: ReadonlySet<string
 		sources: rows.map((r) => ({
 			provider: r.provider,
 			kind: r.kind,
-			mapping: Object.fromEntries(Object.entries(r.mapping).filter(([, target]) => kept(target)))
+			mapping: Object.fromEntries(Object.entries(r.mapping).filter(([, target]) => kept(target))),
+			field_rank: Object.fromEntries(Object.entries(r.fieldRank).filter(([target]) => kept(target)))
 		}))
 	};
 }
