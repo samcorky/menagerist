@@ -44,11 +44,15 @@ async function shot(page: Page, name: string) {
 	await page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` });
 }
 
-async function open(page: Page, itemId: string, answer: unknown, linked = true) {
+async function open(
+	page: Page,
+	itemId: string,
+	answer: unknown,
+	linked = true,
+	shown: unknown[] = sources(linked)
+) {
 	const asked: string[] = [];
-	await page.route('**/enrichment/items/*/sources', (route) =>
-		route.fulfill({ json: sources(linked) })
-	);
+	await page.route('**/enrichment/items/*/sources', (route) => route.fulfill({ json: shown }));
 	await page.route('**/enrichment/items/*/enrich', (route) => {
 		asked.push(route.request().method());
 		return route.fulfill({ json: answer });
@@ -150,4 +154,41 @@ test('on a phone the button and the toast fit the screen', async ({ page, reques
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual(390);
 	await shot(page, 'enrich-now-phone');
+});
+
+const several = [
+	{ ...sources(true)[0], provider: 'wikidata', provider_label: 'Wikidata' },
+	sources(true)[0],
+	{ ...sources(false)[0], provider: 'open_library', provider_label: 'Open Library' }
+];
+
+test('with several sources one button fills from those that are certain', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const asked = await open(
+		page,
+		item.id,
+		{
+			...FILLED,
+			applied: ['year', 'length', 'tagline', 'rating', 'studio'],
+			skipped: [],
+			filled_by: { wikidata: 2, tmdb: 3 },
+			review: { open_library: 'No match at Open Library yet.' }
+		},
+		true,
+		several
+	);
+
+	await expect(page.getByRole('button', { name: 'Enrich', exact: true })).toHaveCount(1);
+	await expect(page.getByRole('button', { name: 'Fill in from all sources' })).toBeVisible();
+	await page.getByRole('button', { name: 'Enrich', exact: true }).click();
+
+	await expect(page.locator('[data-sonner-toast]').first()).toContainText(
+		'Filled 5 fields from TMDB and Wikidata'
+	);
+	expect(asked).toEqual(['POST']);
+	await shot(page, 'enrich-now-several');
 });
