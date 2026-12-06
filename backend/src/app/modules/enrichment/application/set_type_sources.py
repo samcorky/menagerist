@@ -38,6 +38,7 @@ class SourceChoice:
     provider: str
     kind: str
     mapping: dict[str, str] = field(default_factory=dict)
+    field_rank: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(kw_only=True)
@@ -90,6 +91,10 @@ class SetTypeSources(
             if unknown:
                 msg = f"The type has no field called '{unknown[0]}'."
                 raise ValidationError(msg)
+            ranked = sorted(set(choice.field_rank) - allowed)
+            if ranked:
+                msg = f"The type has no field called '{ranked[0]}'."
+                raise ValidationError(msg)
             sources.append(
                 TypeSource.create(
                     actor.id,
@@ -98,6 +103,7 @@ class SetTypeSources(
                     choice.kind,
                     choice.mapping,
                     position=place,
+                    field_rank=choice.field_rank,
                 )
             )
         async with self._uow as repos:

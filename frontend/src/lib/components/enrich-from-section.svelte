@@ -15,6 +15,7 @@
 		showSection,
 		type SourceRow
 	} from '$lib/enrich-from';
+	import { preferredFor, preferSource, sharedTargets, sourcesFor } from '$lib/field-order';
 	import { forgetMapping, setMapping, type MappingTarget } from '$lib/saved-mappings';
 
 	// The "Enrich from" part of the item type editor: which outside sources fill in this type's
@@ -44,6 +45,8 @@
 	const offered = $derived(availableProviders(providers, rows));
 	const providerOf = (key: string) => providers.find((p) => p.key === key);
 	const nameOf = (key: string) => providerOf(key)?.label ?? names[key] ?? key;
+	const shared = $derived(sharedTargets(rows));
+	const labelOf = (key: string) => targets.find((t) => t.key === key)?.label ?? key;
 </script>
 
 {#if showSection(providers, rows)}
@@ -110,6 +113,34 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if shared.length > 0}
+			<div class="space-y-1.5 rounded-xl border px-3 py-2" data-testid="field-order">
+				<p class="text-sm font-medium">Where these fields come from</p>
+				<p class="text-xs text-muted-foreground">
+					More than one source gives these. The first source in the list wins unless you choose one.
+				</p>
+				<ul class="space-y-1.5">
+					{#each shared as target (target)}
+						<li class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+							<span class="min-w-32 flex-1 truncate">{labelOf(target)}</span>
+							<NativeSelect.Root
+								class="w-48"
+								aria-label="Preferred source for {labelOf(target)}"
+								value={preferredFor(rows, target)}
+								onchange={(e) => (rows = preferSource(rows, target, e.currentTarget.value))}
+							>
+								<NativeSelect.Option value="">First in the list</NativeSelect.Option>
+								{#each sourcesFor(rows, target) as source (source.provider)}
+									<NativeSelect.Option value={source.provider}>
+										{nameOf(source.provider)}
+									</NativeSelect.Option>
+								{/each}
+							</NativeSelect.Root>
+						</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 		{#if offered.length > 0}
 			<NativeSelect.Root

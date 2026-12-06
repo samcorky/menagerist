@@ -2720,3 +2720,15 @@ another source field already has, or tags.
   the only result with the item's exact name. Where the item holds a year (the first one in a date
   field), the result must also be of that year, which is how remakes are told apart; the year is
   read from the first line a source gives, not a summary that may mention other years.
+
+---
+
+## A field can name the source that wins for it (2026-12-06)
+
+- A type's source order is the default for every field. A source can also be ranked for a field it
+  names: those that name it go first, by their places, and the rest follow the type's order.
+- The rank is stored on each source (`field_rank`, field key to place from 0), so it moves with the
+  source and needs no table of its own.
+- The editor offers one preferred source per field, only for fields two sources or more send
+  somewhere. It is held as that source's place 0 for the field.
+- The order decides which source's value a review proposes and which one-click enrich fills.

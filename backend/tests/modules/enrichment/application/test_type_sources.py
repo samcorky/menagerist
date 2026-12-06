@@ -235,6 +235,32 @@ async def test_a_mapping_to_a_field_the_type_lacks_is_refused(
         await world.choose(FILM.id, choice)
 
 
+async def test_a_rank_is_saved_and_read_back(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Where a source goes first for a field is kept with the source."""
+    world = _World(films, books, enabled=["films"])
+    choice = SourceChoice(provider="films", kind="movie", field_rank={"name": 0})
+
+    await world.choose(FILM.id, choice)
+
+    saved = await world.repos.type_sources.list_for_type(
+        FILM.id, scope=InMemoryAccessGuard().scope_for(ALICE)
+    )
+    assert [source.field_rank for source in saved] == [{"name": 0}]
+
+
+async def test_a_rank_for_a_field_the_type_lacks_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A source can only be preferred for fields the type has."""
+    world = _World(films, books, enabled=["films"])
+    choice = SourceChoice(provider="films", kind="movie", field_rank={"missing": 0})
+
+    with pytest.raises(ValidationError):
+        await world.choose(FILM.id, choice)
+
+
 async def test_two_sources_from_one_provider_are_refused(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:

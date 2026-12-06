@@ -41,6 +41,7 @@ const saved: TypeSourceResponse[] = [
 		kind: 'movie',
 		kind_label: 'Movies',
 		mapping: { released: 'year' },
+		field_rank: {},
 		enabled: true
 	},
 	{
@@ -49,6 +50,7 @@ const saved: TypeSourceResponse[] = [
 		kind: 'x',
 		kind_label: 'x',
 		mapping: {},
+		field_rank: {},
 		enabled: false
 	}
 ];
@@ -56,8 +58,14 @@ const saved: TypeSourceResponse[] = [
 describe('rowsFromSources', () => {
 	it('keeps what was chosen, the mapping included, and whether the source is on', () => {
 		expect(rowsFromSources(saved)).toEqual([
-			{ provider: 'films', kind: 'movie', mapping: { released: 'year' }, enabled: true },
-			{ provider: 'gone', kind: 'x', mapping: {}, enabled: false }
+			{
+				provider: 'films',
+				kind: 'movie',
+				mapping: { released: 'year' },
+				fieldRank: {},
+				enabled: true
+			},
+			{ provider: 'gone', kind: 'x', mapping: {}, fieldRank: {}, enabled: false }
 		]);
 	});
 });
@@ -72,7 +80,7 @@ describe('availableProviders', () => {
 describe('addSource', () => {
 	it('starts on the first kind the source searches', () => {
 		expect(addSource([], films)).toEqual([
-			{ provider: 'films', kind: 'movie', mapping: {}, enabled: true }
+			{ provider: 'films', kind: 'movie', mapping: {}, fieldRank: {}, enabled: true }
 		]);
 	});
 
@@ -84,8 +92,14 @@ describe('addSource', () => {
 
 describe('setKind and removeSource', () => {
 	const rows: SourceRow[] = [
-		{ provider: 'films', kind: 'movie', mapping: { released: 'year' }, enabled: true },
-		{ provider: 'books', kind: 'book', mapping: {}, enabled: true }
+		{
+			provider: 'films',
+			kind: 'movie',
+			mapping: { released: 'year' },
+			fieldRank: {},
+			enabled: true
+		},
+		{ provider: 'books', kind: 'book', mapping: {}, fieldRank: {}, enabled: true }
 	];
 
 	it('changes the kind of one source and leaves the rest', () => {
@@ -104,6 +118,7 @@ describe('moveSource', () => {
 		provider,
 		kind: 'x',
 		mapping: {},
+		fieldRank: {},
 		enabled: true
 	}));
 	const order = (list: SourceRow[]) => list.map((r) => r.provider).join('');
@@ -153,7 +168,7 @@ describe('sourcesChanged', () => {
 describe('sourcesRequest', () => {
 	it('sends every source, keeping the mapping', () => {
 		expect(sourcesRequest(rowsFromSources([saved[0]]))).toEqual({
-			sources: [{ provider: 'films', kind: 'movie', mapping: { released: 'year' } }]
+			sources: [{ provider: 'films', kind: 'movie', mapping: { released: 'year' }, field_rank: {} }]
 		});
 	});
 
