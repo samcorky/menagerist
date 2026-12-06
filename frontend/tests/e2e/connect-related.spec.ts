@@ -23,6 +23,7 @@ const link = {
 
 /** Other connection types may fit these items too: when the person can choose, pick this one. */
 async function chooseWay(dialog: import('@playwright/test').Locator, slug: string) {
+	await dialog.getByRole('heading', { name: 'Cast' }).waitFor();
 	const choice = dialog.getByLabel('How Cast connect');
 	if ((await choice.count()) > 0) await choice.selectOption(slug);
 }
