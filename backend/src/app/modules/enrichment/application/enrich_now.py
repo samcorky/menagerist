@@ -160,7 +160,7 @@ class EnrichNow(
         review = _why_not_used(found, linked.choose)
         # A source with nothing that fits has no mapping, so it gives no row.
         mapped = [values for values in found.values if values.mapping]
-        rows = combine(mapped, item, given=found.given).rows
+        rows = combine(mapped, item, given=found.given, order=found.order).rows
         fill = [row for row in rows if _fillable(row)]
         skipped = [row.target for row in rows if _differs(row)]
         matched = [
