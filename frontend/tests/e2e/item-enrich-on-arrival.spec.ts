@@ -16,7 +16,12 @@ const LINK = {
 	applied_at: null as string | null
 };
 
-async function itemWith(page: import('./fixtures').Page, link: typeof LINK | null) {
+async function itemWith(
+	page: import('./fixtures').Page,
+	link: typeof LINK | null,
+	rows: unknown[] = [],
+	fields: Record<string, string> = {}
+) {
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({
 			json: [
@@ -37,14 +42,17 @@ async function itemWith(page: import('./fixtures').Page, link: typeof LINK | nul
 	await page.route('**/enrichment/items/*/review', (route) =>
 		route.fulfill({
 			json: {
-				rows: [],
+				rows,
 				external_id: '603',
 				kind: 'movie',
 				linked: true,
 				attribution: null,
 				can_apply: true,
 				version: 'v1',
-				fields: {}
+				fields,
+				own_fields: [],
+				taken_keys: [],
+				choice_offers: []
 			}
 		})
 	);
@@ -122,4 +130,47 @@ test('a matched source on an item links to its record', async ({ page, request }
 		'href',
 		'/sources/tmdb/movie/603'
 	);
+});
+
+test('a row says why it goes where it does when that is not the same name', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const row = (source_field: string, target: string, basis: string, value: string) => ({
+		source_field,
+		value,
+		target,
+		converted: value,
+		current: null,
+		status: 'new',
+		ticked: true,
+		options: [target],
+		new_kinds: [],
+		basis
+	});
+	await itemWith(
+		page,
+		LINK,
+		[
+			row('title', 'name', 'same_name', 'The Matrix'),
+			row('author', 'written_by', 'similar_name', 'The Wachowskis'),
+			row('runtime', 'minutes', 'chosen', '136')
+		],
+		{ name: 'Name', written_by: 'Authors', minutes: 'Minutes' }
+	);
+
+	await page.goto(`/items/${item.id}?enrich=tmdb`);
+
+	const why = page.getByRole('dialog', { name: 'Fill in from TMDB' }).getByTestId('review-row-why');
+	await expect(why).toHaveText(['Similar name: Authors', 'Your saved choice']);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/why-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/why-phone.png` });
+	}
 });

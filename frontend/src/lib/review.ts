@@ -131,3 +131,14 @@ export function rowStatusWords(row: ReviewRowResponse): string {
 	if (row.target === 'tags' && row.status === 'new') return 'Adds to the tags';
 	return statusWords(row.status);
 }
+
+/**
+ * Why a field was put where it is, when that is not the obvious same name: a choice kept for
+ * the type, or a similar name. Said so a surprising choice can be understood and changed.
+ */
+export function basisWords(row: ReviewRowResponse, fields: Record<string, string>): string | null {
+	if (row.target === null) return null;
+	if (row.basis === 'chosen') return 'Your saved choice';
+	if (row.basis === 'similar_name') return `Similar name: ${fields[row.target] ?? row.target}`;
+	return null;
+}

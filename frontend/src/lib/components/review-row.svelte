@@ -4,7 +4,7 @@
 	import NewFieldForm from '$lib/components/new-field-form.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import type { NewFieldKind } from '$lib/new-field';
-	import { rowStatusWords, sourceFieldName, valueText } from '$lib/review';
+	import { basisWords, rowStatusWords, sourceFieldName, valueText } from '$lib/review';
 
 	// One field of the record: whether to use it, what the item holds, what would be written and
 	// where it goes. Wide screens lay it out as a row of a table, narrow ones as a card.
@@ -37,6 +37,7 @@
 	const id = $props.id();
 	const name = $derived(sourceFieldName(row.source_field));
 	const placed = $derived(row.target !== null);
+	const why = $derived(basisWords(row, fields));
 	const now = $derived(valueText(row.current));
 	// With nowhere to go the source's own value is shown, so the person can see what is left out.
 	const incoming = $derived(placed ? valueText(row.converted) : valueText(row.value));
@@ -58,6 +59,9 @@
 		<div class="min-w-0">
 			<p class="truncate text-sm font-medium">{name}</p>
 			<p class="text-xs text-muted-foreground">{rowStatusWords(row)}</p>
+			{#if why}
+				<p class="text-xs text-muted-foreground" data-testid="review-row-why">{why}</p>
+			{/if}
 		</div>
 	</div>
 	<div class="min-w-0 text-sm">

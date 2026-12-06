@@ -517,6 +517,7 @@ def test_a_review_shows_each_field_against_the_item_and_changes_nothing(
             "ticked": True,
             "options": ["name", "year"],
             "new_kinds": ["number", "text", "partialdate"],
+            "basis": "same_name",
         }
     ]
     assert offered[0]["link"] is None
