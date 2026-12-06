@@ -4,6 +4,7 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
+		enrichItem,
 		listItemSources,
 		suggestItemMatches,
 		unlinkItemFromRecord,
@@ -12,6 +13,7 @@
 		type LookupGroupResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
+	import { announceApplied } from '$lib/undo-enrichment';
 	import CombinedReviewDialog from '$lib/components/combined-review-dialog.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
@@ -23,6 +25,7 @@
 		canCombine,
 		canSuggest,
 		enrichLabel,
+		enrichSummary,
 		gaveLine,
 		linkedTo,
 		withLink,
@@ -70,6 +73,7 @@
 	let reviewOpen = $state(false);
 	let combinedOpen = $state(false);
 	let unlinking = $state<string | null>(null);
+	let enriching = $state(false);
 	// What the sources without a link answered, once asked; asking sends them a request each, so
 	// it happens only after the person links one, or on the button.
 	let suggestions = $state<LookupGroupResponse[] | null>(null);
@@ -168,6 +172,45 @@
 			toast.success(`Linked to ${record.title} at ${group.provider_label}`);
 		}
 		linking = false;
+	}
+
+	/** Where a person goes to see what the sources hold: all of them, or the one there is. */
+	function review() {
+		const linked = sources.filter(linkedTo);
+		if (canCombine(sources)) combinedOpen = true;
+		else if (linked.length === 1) openReview(linked[0], null);
+		else if (sources.length > 0) openDialog(sources[0], 'choose');
+	}
+
+	/**
+	 * Fill the item's empty fields from every source that is certain, with one click. What is not
+	 * certain, or a value the item already holds, is left for the review.
+	 */
+	async function enrichNow() {
+		const id = nodeId;
+		enriching = true;
+		const result = await enrichItem({ path: { node_id: id } });
+		enriching = false;
+		if (id !== nodeId) return;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		// It may have matched sources, so what is shown and what each gave are read again.
+		handleChanged();
+		const words = enrichSummary(result.data, sources);
+		if (result.data.outcome === 'filled') {
+			announceApplied(id, result.data.applied.length, result.data.undo_id, handleChanged, {
+				...words,
+				onReview: review
+			});
+			return;
+		}
+		toast.info(words.title, {
+			description: words.description,
+			cancel: { label: 'Review', onClick: review }
+		});
 	}
 
 	function handleChanged() {
@@ -277,16 +320,27 @@
 					</li>
 				{/each}
 			</ul>
-			{#if canCombine(sources)}
+			<div class="mt-3 flex flex-wrap items-center gap-2">
 				<Button
 					size="sm"
-					class="mt-3 pointer-coarse:min-h-11"
-					onclick={() => (combinedOpen = true)}
+					class="pointer-coarse:min-h-11"
+					aria-disabled={enriching}
+					onclick={() => !enriching && void enrichNow()}
 				>
 					<WandSparkles class="size-4" aria-hidden="true" />
-					Fill in from all sources
+					{enriching ? 'Enriching…' : 'Enrich'}
 				</Button>
-			{/if}
+				{#if canCombine(sources)}
+					<Button
+						variant="outline"
+						size="sm"
+						class="pointer-coarse:min-h-11"
+						onclick={() => (combinedOpen = true)}
+					>
+						Fill in from all sources
+					</Button>
+				{/if}
+			</div>
 			{#if canSuggest(sources)}
 				<div class="mt-3 flex flex-wrap items-center gap-2">
 					{#if suggestions === null || offered.some((group) => group.failure)}

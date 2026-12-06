@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemSourceResponse } from '$lib/api/client';
+import type { EnrichNowResponse, ItemSourceResponse } from '$lib/api/client';
 import {
 	actionsFor,
 	canCombine,
@@ -7,6 +7,7 @@ import {
 	enrichLabel,
 	linkedTo,
 	canSuggest,
+	enrichSummary,
 	searchLabel,
 	searchStart,
 	withLink,
@@ -170,5 +171,82 @@ describe('what a source gave', () => {
 
 	it('goes with the link', () => {
 		expect(withoutLink([source], 'wikidata')[0].gave).toEqual([]);
+	});
+});
+
+describe('enrichSummary', () => {
+	const result = (over: Partial<EnrichNowResponse> = {}): EnrichNowResponse => ({
+		outcome: 'filled',
+		applied: ['born', 'died', 'place'],
+		skipped: [],
+		filled_by: { films: 3 },
+		review: {},
+		undo_id: 'u',
+		...over
+	});
+	const sources = [
+		source(),
+		source({ provider: 'wiki', provider_label: 'Wikidata' }),
+		source({ provider: 'books', provider_label: 'Open Library' })
+	];
+
+	it('says how many fields were filled and from which source', () => {
+		expect(enrichSummary(result(), sources)).toEqual({
+			title: 'Filled 3 fields from Film database',
+			description: undefined
+		});
+		expect(enrichSummary(result({ applied: ['born'] }), sources).title).toBe(
+			'Filled 1 field from Film database'
+		);
+	});
+
+	it('lists the sources, the one that gave most first', () => {
+		const both = result({ filled_by: { films: 1, wiki: 2 } });
+		expect(enrichSummary(both, sources).title).toBe(
+			'Filled 3 fields from Wikidata and Film database'
+		);
+		const three = result({ filled_by: { films: 1, wiki: 2, books: 3 } });
+		expect(enrichSummary(three, sources).title).toBe(
+			'Filled 3 fields from Open Library, Wikidata and Film database'
+		);
+	});
+
+	it('names a source it no longer knows by its key', () => {
+		expect(enrichSummary(result({ filled_by: { gone: 3 } }), sources).title).toBe(
+			'Filled 3 fields from gone'
+		);
+	});
+
+	it('says what was left alone', () => {
+		expect(enrichSummary(result({ skipped: ['name'] }), sources).description).toBe(
+			'1 field differs and was left alone.'
+		);
+		expect(enrichSummary(result({ skipped: ['a', 'b'] }), sources).description).toBe(
+			'2 fields differ and were left alone.'
+		);
+	});
+
+	it('says when there was nothing to fill', () => {
+		expect(
+			enrichSummary(result({ outcome: 'nothing_to_fill', applied: [], undo_id: null }), sources)
+		).toEqual({ title: 'Nothing new to fill in', description: undefined });
+	});
+
+	it('says why no source was certain', () => {
+		const none = result({
+			outcome: 'needs_review',
+			applied: [],
+			filled_by: {},
+			undo_id: null,
+			review: {
+				films: 'No match at Film database yet.',
+				wiki: 'Wikidata has no saved mapping yet.'
+			}
+		});
+		expect(enrichSummary(none, sources)).toEqual({
+			title: "Couldn't be sure of a match",
+			description: 'No match at Film database yet. Wikidata has no saved mapping yet.'
+		});
+		expect(enrichSummary({ ...none, review: {} }, sources).description).toBeUndefined();
 	});
 });
