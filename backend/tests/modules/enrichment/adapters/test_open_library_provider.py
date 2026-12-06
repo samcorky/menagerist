@@ -1003,6 +1003,7 @@ async def test_an_author_s_page_lists_their_books_best_known_first() -> None:
     assert (books.key, books.label, books.kind) == ("books", "Books", "book")
     assert books.records[0].title == "Charlie and the Chocolate Factory"
     assert len(books.records) == 8
+    assert books.total == 550
 
 
 async def test_a_book_s_page_for_an_id_that_is_not_an_edition_asks_nothing() -> None:
@@ -1083,3 +1084,33 @@ async def test_ids_open_library_cannot_look_up_ask_nothing(
 
     assert await provider(http).find(kind, ids) == []
     assert http.requests == []
+
+
+async def test_an_author_s_books_ask_for_a_hundred() -> None:
+    """A prolific author's page lists far more than the short list on a book's page."""
+    http = SearchesByQuery()
+    http.reply(author_url(DAHL), served(author_url(DAHL), fixture("author_full.json")))
+    http.searches[f"author_key:{DAHL}"] = fixture("record_author_books.json")
+
+    await provider(http).record("author", DAHL)
+
+    [asked] = [r for r in http.requests if r.url == SEARCH_URL]
+    assert asked.params["limit"] == 100
+
+
+async def test_an_author_s_books_say_nothing_is_cut_when_all_are_listed() -> None:
+    """With the count missing, or no more than shown, there is no total to report."""
+    listed = json.loads(fixture("record_author_books.json"))
+    del listed["numFound"]
+    counts = [listed, {**listed, "numFound": len(listed["docs"])}]
+    for body in counts:
+        http = SearchesByQuery()
+        http.reply(
+            author_url(DAHL), served(author_url(DAHL), fixture("author_full.json"))
+        )
+        http.searches[f"author_key:{DAHL}"] = json.dumps(body).encode()
+
+        page = await provider(http).record("author", DAHL)
+
+        [books] = page.related
+        assert books.total is None
