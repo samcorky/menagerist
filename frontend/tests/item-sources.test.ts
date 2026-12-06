@@ -11,6 +11,7 @@ import {
 	enrichLabel,
 	linkedTo,
 	canSuggest,
+	relatedLabel,
 	enrichSummary,
 	fieldsToUpdate,
 	updateLine,
@@ -122,7 +123,7 @@ describe('actionsFor', () => {
 	});
 
 	it('offers Enrich and Unlink for one that is matched', () => {
-		expect(actionsFor(source({ link }))).toEqual(['enrich', 'unlink']);
+		expect(actionsFor(source({ link }))).toEqual(['enrich', 'related', 'unlink']);
 	});
 });
 
@@ -320,5 +321,13 @@ describe('updateLine', () => {
 	it('counts the fields, one or more', () => {
 		expect(updateLine(1)).toBe('Your sources have something to add to 1 field.');
 		expect(updateLine(3)).toBe('Your sources have something to add to 3 fields.');
+	});
+});
+
+describe('relatedLabel', () => {
+	it('names the source whose linked records are offered', () => {
+		expect(relatedLabel(source({ provider_label: 'TMDB' }))).toBe(
+			'Connect what TMDB links to this'
+		);
 	});
 });
