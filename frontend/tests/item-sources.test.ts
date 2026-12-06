@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemSourceResponse } from '$lib/api/client';
+import type { EnrichNowResponse, ItemSourceResponse } from '$lib/api/client';
 import {
 	actionsFor,
 	canCombine,
@@ -7,6 +7,7 @@ import {
 	enrichLabel,
 	linkedTo,
 	canSuggest,
+	enrichSummary,
 	searchLabel,
 	searchStart,
 	withLink,
@@ -170,5 +171,114 @@ describe('what a source gave', () => {
 
 	it('goes with the link', () => {
 		expect(withoutLink([source], 'wikidata')[0].gave).toEqual([]);
+	});
+});
+
+describe('enrichSummary', () => {
+	const result = (over: Partial<EnrichNowResponse> = {}): EnrichNowResponse => ({
+		outcome: 'filled',
+		linked: [],
+		applied: ['born', 'died', 'place'],
+		skipped: [],
+		filled_by: { films: 3 },
+		review: {},
+		undo_id: 'u',
+		...over
+	});
+	const sources = [
+		source(),
+		source({ provider: 'wiki', provider_label: 'Wikidata' }),
+		source({ provider: 'books', provider_label: 'Open Library' })
+	];
+
+	it('says how many fields were filled and from which source', () => {
+		expect(enrichSummary(result(), sources)).toEqual({
+			title: 'Filled 3 fields from Film database',
+			description: undefined
+		});
+		expect(enrichSummary(result({ applied: ['born'] }), sources).title).toBe(
+			'Filled 1 field from Film database'
+		);
+	});
+
+	it('lists the sources, the one that gave most first', () => {
+		const both = result({ filled_by: { films: 1, wiki: 2 } });
+		expect(enrichSummary(both, sources).title).toBe(
+			'Filled 3 fields from Wikidata and Film database'
+		);
+		const three = result({ filled_by: { films: 1, wiki: 2, books: 3 } });
+		expect(enrichSummary(three, sources).title).toBe(
+			'Filled 3 fields from Open Library, Wikidata and Film database'
+		);
+	});
+
+	it('names a source it no longer knows by its key', () => {
+		expect(enrichSummary(result({ filled_by: { gone: 3 } }), sources).title).toBe(
+			'Filled 3 fields from gone'
+		);
+	});
+
+	it('says what was left alone', () => {
+		expect(enrichSummary(result({ skipped: ['name'] }), sources).description).toBe(
+			'1 field differs and was left alone.'
+		);
+		expect(enrichSummary(result({ skipped: ['a', 'b'] }), sources).description).toBe(
+			'2 fields differ and were left alone.'
+		);
+	});
+
+	it('says when there was nothing to fill', () => {
+		expect(
+			enrichSummary(result({ outcome: 'nothing_to_fill', applied: [], undo_id: null }), sources)
+		).toEqual({ title: 'Nothing new to fill in', description: undefined });
+	});
+
+	it('says why a source gave nothing, even when others filled', () => {
+		const reasons = { wiki: "Nothing from Wikidata fits this type's fields." };
+		expect(enrichSummary(result({ review: reasons }), sources).description).toBe(reasons.wiki);
+		expect(
+			enrichSummary(
+				result({ outcome: 'nothing_to_fill', applied: [], undo_id: null, review: reasons }),
+				sources
+			).description
+		).toBe(reasons.wiki);
+	});
+
+	it('says which sources it linked, even when there was nothing to fill', () => {
+		const linked = result({
+			outcome: 'nothing_to_fill',
+			linked: ['films', 'wiki', 'books'],
+			applied: [],
+			undo_id: null,
+			skipped: ['name']
+		});
+		expect(enrichSummary(linked, sources)).toEqual({
+			title: 'Linked to Film database, Wikidata and Open Library',
+			description: 'Nothing new to fill in. 1 field differs and was left alone.'
+		});
+	});
+
+	it('mentions the links beside what it filled', () => {
+		expect(enrichSummary(result({ linked: ['wiki'] }), sources).description).toBe(
+			'Linked to Wikidata.'
+		);
+	});
+
+	it('says why no source was certain', () => {
+		const none = result({
+			outcome: 'needs_review',
+			applied: [],
+			filled_by: {},
+			undo_id: null,
+			review: {
+				films: 'No match at Film database yet.',
+				wiki: 'Wikidata has no saved mapping yet.'
+			}
+		});
+		expect(enrichSummary(none, sources)).toEqual({
+			title: "Couldn't be sure of a match",
+			description: 'No match at Film database yet. Wikidata has no saved mapping yet.'
+		});
+		expect(enrichSummary({ ...none, review: {} }, sources).description).toBeUndefined();
 	});
 });

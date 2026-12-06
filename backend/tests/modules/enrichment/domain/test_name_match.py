@@ -56,11 +56,22 @@ def test_the_only_one_with_the_name_and_year_is_certain() -> None:
     assert certain_by_name([right, other], "the matrix", "1999", set()) is right
 
 
-def test_a_name_with_no_year_is_not_certain() -> None:
-    """A name alone can be the wrong thing."""
-    only = _film("a", "The Matrix", "1999")
+def test_the_only_result_with_the_name_is_certain_without_a_year() -> None:
+    """Something with no year, such as a person, is told by its exact name."""
+    right = _film("a", "Arnold Schwarzenegger", "Actor")
+    other = _film("b", "Arnold Schwarzenegger Jr.", "Actor")
 
-    assert certain_by_name([only], "The Matrix", None, set()) is None
+    assert (
+        certain_by_name([other, right], "arnold schwarzenegger", None, set()) is right
+    )
+
+
+def test_two_results_with_the_name_and_no_year_are_not_certain() -> None:
+    """Nothing tells them apart, so a person has to choose."""
+    one = _film("a", "Heat", "1995")
+    two = _film("b", "Heat", "1986")
+
+    assert certain_by_name([one, two], "Heat", None, set()) is None
 
 
 def test_a_year_that_differs_is_not_certain() -> None:
@@ -70,7 +81,22 @@ def test_a_year_that_differs_is_not_certain() -> None:
     assert certain_by_name([remake], "The Matrix", "1999", set()) is None
 
 
-def test_two_results_with_the_name_are_not_certain() -> None:
+def test_the_year_picks_between_results_with_the_same_name() -> None:
+    """Remakes share a name; only one is of the item's year."""
+    old = _film("a", "Dune", "1984")
+    new = _film("b", "Dune", "2021")
+
+    assert certain_by_name([old, new], "Dune", "2021", set()) is new
+
+
+def test_a_year_only_in_a_later_line_does_not_count() -> None:
+    """A summary mentioning the year is not the year the record is from."""
+    sequel = _film("a", "Dune", "2024", "Follows the 2021 film")
+
+    assert certain_by_name([sequel], "Dune", "2021", set()) is None
+
+
+def test_two_results_with_the_name_and_year_are_not_certain() -> None:
     """Even both saying the year, a person has to choose."""
     one = _film("a", "Dune", "1984")
     two = _film("b", "Dune", "1984")

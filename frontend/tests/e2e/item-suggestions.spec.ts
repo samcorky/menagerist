@@ -81,49 +81,60 @@ async function open(
 	return { card: page.getByTestId('item-sources'), calls };
 }
 
+/** Match the item at TMDB through the search, which then looks for it at the other sources. */
+async function linkFirst(page: Page, card: ReturnType<Page['getByTestId']>) {
+	await page.route('**/enrichment/items/*/search', (route) =>
+		route.fulfill({
+			json: [{ external_id: '5576', title: 'Val Kilmer', details: [], image_url: null, url: null }]
+		})
+	);
+	await card.getByRole('button', { name: 'Link to a record at TMDB' }).click();
+	await page.getByRole('button', { name: 'Link Val Kilmer', exact: true }).click();
+}
+
 const both = () => [
 	suggestion('wikidata', 'Wikidata', 'Q191084'),
 	suggestion('open_library', 'Open Library', 'OL1A')
 ];
 
-test('suggestions are asked for with a button, then linked together', async ({ page, request }) => {
-	const { card, calls } = await open(page, request, true, both);
-	const find = card.getByRole('button', { name: 'Find at your other sources' });
-	await expect(find).toBeVisible();
+test('after linking, the other sources are offered and linked together', async ({
+	page,
+	request
+}) => {
+	const { card, calls } = await open(page, request, false, both);
 	expect(calls.asked).toBe(0);
 
-	await find.click();
+	await linkFirst(page, card);
 	await expect(card.getByText('Also found at Wikidata: Val Kilmer')).toBeVisible();
 	await expect(card.getByText('Also found at Open Library: Val Kilmer')).toBeVisible();
-	expect(calls.links).toEqual([]);
+	expect(calls.links).toEqual(['tmdb:5576']);
 
 	await card.getByRole('button', { name: 'Link all' }).click();
 
 	await expect(card.getByRole('button', { name: /^Unlink from/ })).toHaveCount(3);
-	expect(calls.links).toEqual(['wikidata:Q191084', 'open_library:OL1A']);
+	expect(calls.links).toEqual(['tmdb:5576', 'wikidata:Q191084', 'open_library:OL1A']);
 	await expect(card.getByText(/Also found at/)).toHaveCount(0);
-	await expect(find).toHaveCount(0);
 });
 
 test('one suggestion is linked by itself', async ({ page, request }) => {
-	const { card, calls } = await open(page, request, true, () => [
+	const { card, calls } = await open(page, request, false, () => [
 		suggestion('wikidata', 'Wikidata', 'Q191084'),
 		suggestion('open_library', 'Open Library', null, 'Open Library could not be reached.')
 	]);
-	await card.getByRole('button', { name: 'Find at your other sources' }).click();
+	await linkFirst(page, card);
 	await expect(card.getByText('Open Library could not be reached.')).toBeVisible();
 	await expect(card.getByRole('button', { name: 'Link all' })).toHaveCount(0);
 
 	await card.getByRole('button', { name: 'Link Val Kilmer at Wikidata' }).click();
 
 	await expect(card.getByRole('button', { name: 'Unlink from Wikidata' })).toBeVisible();
-	expect(calls.links).toEqual(['wikidata:Q191084']);
+	expect(calls.links).toEqual(['tmdb:5576', 'wikidata:Q191084']);
 });
 
 test('when no source knows the record it says so', async ({ page, request }) => {
-	const { card } = await open(page, request, true, () => []);
+	const { card } = await open(page, request, false, () => []);
 
-	await card.getByRole('button', { name: 'Find at your other sources' }).click();
+	await linkFirst(page, card);
 
 	await expect(card.getByText("Your other sources don't know this one.")).toBeVisible();
 });
@@ -132,31 +143,5 @@ test('an item linked nowhere has nothing to go on', async ({ page, request }) =>
 	const { card, calls } = await open(page, request, false, both);
 
 	await expect(card.getByText('Not linked to a record yet')).toHaveCount(3);
-	await expect(card.getByRole('button', { name: 'Find at your other sources' })).toHaveCount(0);
 	expect(calls.asked).toBe(0);
-});
-
-test('linking through the search then looks for the rest', async ({ page, request }) => {
-	await page.route('**/enrichment/items/*/search', (route) =>
-		route.fulfill({
-			json: [
-				{
-					external_id: '5576',
-					title: 'Val Kilmer',
-					details: [],
-					image_url: null,
-					url: null
-				}
-			]
-		})
-	);
-	const { card, calls } = await open(page, request, false, () => [
-		suggestion('wikidata', 'Wikidata', 'Q191084')
-	]);
-
-	await card.getByRole('button', { name: 'Link to a record at TMDB' }).click();
-	await page.getByRole('button', { name: 'Link Val Kilmer', exact: true }).click();
-
-	await expect(card.getByText('Also found at Wikidata: Val Kilmer')).toBeVisible();
-	expect(calls.asked).toBe(1);
 });

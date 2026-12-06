@@ -1,4 +1,8 @@
-import type { ItemSourceLinkResponse, ItemSourceResponse } from '$lib/api/client';
+import type {
+	EnrichNowResponse,
+	ItemSourceLinkResponse,
+	ItemSourceResponse
+} from '$lib/api/client';
 import { formatDay } from '$lib/format-date';
 
 // What the item page shows for the outside sources its type is enriched from: for each, whether
@@ -77,4 +81,59 @@ export function actionsFor(source: ItemSourceResponse): ('link' | 'enrich' | 'un
 /** The name of the Enrich action for a source, which is also its accessible name. */
 export function enrichLabel(source: ItemSourceResponse): string {
 	return `Enrich from ${source.provider_label}`;
+}
+
+function plural(count: number, one: string, many: string): string {
+	return count === 1 ? `1 ${one}` : `${count} ${many}`;
+}
+
+/** Names as a list a person reads: "A", "A and B", "A, B and C". */
+function listed(names: string[]): string {
+	if (names.length < 2) return names.join('');
+	return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** The labels of sources by their keys, as a list a person reads. */
+function labelled(providers: string[], sources: ItemSourceResponse[]): string {
+	return listed(providers.map((p) => sources.find((s) => s.provider === p)?.provider_label ?? p));
+}
+
+/**
+ * What to tell a person after enriching in one click: which sources it matched, how much was
+ * filled and from where, what was left alone because the item holds something different, or why
+ * nothing was certain.
+ */
+export function enrichSummary(
+	result: EnrichNowResponse,
+	sources: ItemSourceResponse[]
+): { title: string; description?: string } {
+	const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' ') || undefined;
+	const matched = result.linked.length
+		? `Linked to ${labelled(result.linked, sources)}.`
+		: undefined;
+	const left = result.skipped.length
+		? `${plural(result.skipped.length, 'field differs', 'fields differ')} and ${
+				result.skipped.length === 1 ? 'was' : 'were'
+			} left alone.`
+		: undefined;
+	const why = Object.values(result.review).join(' ') || undefined;
+	if (result.outcome === 'filled') {
+		const names = Object.entries(result.filled_by)
+			.filter(([, count]) => count > 0)
+			.sort((a, b) => b[1] - a[1])
+			.map(([provider]) => provider);
+		return {
+			title: `Filled ${plural(result.applied.length, 'field', 'fields')} from ${labelled(names, sources)}`,
+			description: joined(matched, left, why)
+		};
+	}
+	if (result.outcome === 'nothing_to_fill') {
+		return result.linked.length
+			? {
+					title: `Linked to ${labelled(result.linked, sources)}`,
+					description: joined('Nothing new to fill in.', left, why)
+				}
+			: { title: 'Nothing new to fill in', description: joined(left, why) };
+	}
+	return { title: "Couldn't be sure of a match", description: why };
 }
