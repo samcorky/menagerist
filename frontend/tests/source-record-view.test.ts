@@ -6,7 +6,11 @@ import {
 	filterCounts,
 	haveLine,
 	recordQuery,
-	shownGroups
+	shownGroups,
+	GROUP_SHOWN,
+	cutNote,
+	showAllLabel,
+	visibleRecords
 } from '$lib/source-record-view';
 
 const record = (id: string, items: string[] = [], editions: string[] = []) => ({
@@ -83,5 +87,33 @@ describe('source record view', () => {
 		expect(editionOf(record('b', [], ['i2', 'i3']))).toBe('i2');
 		expect(editionOf(record('a', ['i1'], ['i2']))).toBeNull();
 		expect(editionOf(record('c'))).toBeNull();
+	});
+});
+
+describe('a group longer than a page', () => {
+	const records = Array.from({ length: 45 }, (_, n) => n);
+
+	it('shows the first few until it is opened', () => {
+		expect(visibleRecords(records, false)).toHaveLength(GROUP_SHOWN);
+		expect(visibleRecords(records, true)).toHaveLength(45);
+		expect(visibleRecords([1, 2], false)).toEqual([1, 2]);
+	});
+
+	it('offers to show all only while there is more', () => {
+		expect(showAllLabel(45, false)).toBe('Show all 45');
+		expect(showAllLabel(45, true)).toBeNull();
+		expect(showAllLabel(GROUP_SHOWN, false)).toBeNull();
+	});
+});
+
+describe('a group cut short by the source', () => {
+	it('says how many were listed of how many there are', () => {
+		expect(cutNote(500, 612)).toBe('Showing the first 500 of 612.');
+	});
+
+	it('says nothing when all are listed or the count is unknown', () => {
+		expect(cutNote(45, null)).toBeNull();
+		expect(cutNote(45, undefined)).toBeNull();
+		expect(cutNote(45, 45)).toBeNull();
 	});
 });

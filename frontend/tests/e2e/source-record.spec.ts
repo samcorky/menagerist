@@ -395,3 +395,53 @@ test('a record your item is already linked to offers no link', async ({ page }) 
 	await expect(page.getByRole('button', { name: 'Open Dune' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Link your item/ })).toHaveCount(0);
 });
+
+for (const width of [1280, 390]) {
+	test(`a long filmography shows the first few and the rest on request at ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await mock(page);
+		const record = dune([], []);
+		const films = Array.from({ length: 45 }, (_, n) => ({
+			external_id: String(5000 + n),
+			title: `Film ${n + 1}`,
+			details: [`${2000 + (n % 20)} · Part ${n + 1}`],
+			image_url: `/api/v1/enrichment/providers/tmdb/images/f${n}.jpg`,
+			url: `https://www.themoviedb.org/movie/${5000 + n}`,
+			item_ids: [] as string[],
+			edition_item_ids: [] as string[]
+		}));
+		record.groups = [
+			{
+				key: 'films',
+				label: 'Films',
+				kind: 'movie',
+				kind_label: 'Films',
+				type_ids: [],
+				records: films,
+				total: 612
+			} as (typeof record.groups)[number]
+		];
+		await page.route(
+			'**/api/v1/enrichment/sources/tmdb/kinds/movie/records/438631/lookup',
+			(route) => route.fulfill({ json: record })
+		);
+		await page.goto('/sources/tmdb/movie/438631');
+
+		const group = page.getByRole('region', { name: 'Films' });
+		await expect(group.getByRole('listitem')).toHaveCount(20);
+		await group.getByRole('button', { name: 'Show all 45' }).scrollIntoViewIfNeeded();
+		if (process.env.SHOTS_DIR) {
+			await page.screenshot({
+				path: `${process.env.SHOTS_DIR}/credits-collapsed-${width}.png`
+			});
+		}
+
+		await group.getByRole('button', { name: 'Show all 45' }).click();
+
+		await expect(group.getByText('Showing the first 45 of 612.')).toBeVisible();
+		await expect(group.getByRole('listitem')).toHaveCount(45);
+		await expect(group.getByRole('button', { name: /Show all/ })).toHaveCount(0);
+	});
+}

@@ -82,6 +82,8 @@ class RelatedRecords:
     label: str
     kind: str
     records: tuple[Candidate, ...]
+    # How many the source has when `records` is only the first of them; None when whole.
+    total: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -1496,6 +1496,11 @@ class RelatedGroupResponse(BaseModel):
     records: list[LookupRecordResponse] = Field(
         description="The records, best first, each with the items matched to it."
     )
+    total: int | None = Field(
+        default=None,
+        description="How many the source has, when `records` is only the first of "
+        + "them; null when it is all of them.",
+    )
 
 
 class SourcePictureResponse(BaseModel):
@@ -1578,6 +1583,7 @@ class SourceRecordResponse(BaseModel):
                     kind_label=group.kind_label,
                     type_ids=list(group.type_ids),
                     records=[_looked_up(r, view.provider) for r in group.records],
+                    total=group.total,
                 )
                 for group in view.groups
             ],
