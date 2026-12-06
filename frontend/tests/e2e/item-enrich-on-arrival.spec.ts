@@ -28,6 +28,7 @@ async function itemWith(page: import('./fixtures').Page, link: typeof LINK | nul
 					link,
 					attribution: null,
 					website: null,
+					gave: [],
 					search_hint: null
 				}
 			]

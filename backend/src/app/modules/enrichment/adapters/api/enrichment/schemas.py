@@ -247,6 +247,7 @@ ITEM_SOURCE_EXAMPLE: dict[str, Any] = {
     "link": ITEM_SOURCE_LINK_EXAMPLE,
     "attribution": "This application uses TMDB and the TMDB APIs.",
     "search_hint": "Or paste a TMDB link, or tmdb: and its number.",
+    "gave": ["Year", "Directors"],
 }
 
 
@@ -286,6 +287,9 @@ class ItemSourceResponse(BaseModel):
     search_hint: str | None = Field(
         description="What else its search understands, such as a link, if it says."
     )
+    gave: list[str] = Field(
+        description="The names of the item's fields that still hold what it gave."
+    )
 
     @classmethod
     def from_domain(cls, source: ItemSource) -> ItemSourceResponse:
@@ -298,6 +302,7 @@ class ItemSourceResponse(BaseModel):
             kind_label=source.kind_label,
             attribution=source.attribution,
             search_hint=source.search_hint,
+            gave=list(source.gave),
             link=None
             if link is None
             else ItemSourceLinkResponse(

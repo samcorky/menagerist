@@ -345,6 +345,7 @@ const dunesSources = (linked: boolean) => [
 			? { external_id: '438631', kind: 'movie', fetched_at: '2026-12-01T12:00:00Z' }
 			: null,
 		attribution: null,
+		gave: [],
 		search_hint: null
 	}
 ];

@@ -21,6 +21,7 @@ const source = (provider: string, label: string) => ({
 	},
 	attribution: null,
 	website: null,
+	gave: [],
 	search_hint: null
 });
 
@@ -225,4 +226,30 @@ test('backing out of a new field leaves it to be asked for again', async ({ page
 	await expect(place).toHaveValue('');
 	await place.selectOption({ label: 'Add to this item…' });
 	await expect(dialog.getByLabel('Field name')).toBeVisible();
+});
+
+test('the sources card says what each source gave (#965)', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [
+				{ ...source('wikidata', 'Wikidata'), gave: ['Description', 'Year'] },
+				source('tmdb', 'TMDB')
+			]
+		})
+	);
+
+	await page.goto(`/items/${item.id}`);
+
+	const card = page.getByTestId('item-sources');
+	await expect(card.getByText('Gave: Description, Year')).toBeVisible();
+	await expect(card.getByText(/^Gave:/)).toHaveCount(1);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await card.screenshot({ path: `${shots}/gave-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(600);
+		await card.screenshot({ path: `${shots}/gave-phone.png` });
+	}
 });

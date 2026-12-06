@@ -33,6 +33,7 @@ def _to_domain(model: EnrichmentLinkModel) -> EnrichmentLink:
         identifiers=tuple(model.identifiers),
         given=dict(model.given),
         own_mapping=dict(model.own_mapping),
+        targets=dict(model.targets),
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -51,6 +52,7 @@ def _to_model(link: EnrichmentLink) -> EnrichmentLinkModel:
         identifiers=list(link.identifiers),
         given=dict(link.given),
         own_mapping=dict(link.own_mapping),
+        targets=dict(link.targets),
         created_at=link.created_at,
         updated_at=link.updated_at,
     )

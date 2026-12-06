@@ -246,6 +246,7 @@ test('duplicating as a type with sources says what you have and looks for the co
 					link: null,
 					attribution: null,
 					website: null,
+					gave: [],
 					search_hint: null
 				}
 			]

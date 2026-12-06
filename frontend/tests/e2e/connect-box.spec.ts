@@ -245,6 +245,7 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 		link: null,
 		attribution: `Data from ${label}`,
 		website: null,
+		gave: [],
 		search_hint: null
 	});
 	const record = (id: string, title: string) => ({

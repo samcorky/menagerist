@@ -23,6 +23,7 @@
 		canCombine,
 		canSuggest,
 		enrichLabel,
+		gaveLine,
 		linkedTo,
 		withLink,
 		withoutLink,
@@ -36,6 +37,7 @@
 		nodeId,
 		nodeName,
 		typeSlug,
+		itemVersion = null,
 		reviewOnOpen = null,
 		onreviewopened = () => {},
 		onchanged = () => {}
@@ -44,6 +46,8 @@
 		nodeName: string;
 		/** Changes when the item's type does, to read the sources again. */
 		typeSlug: string | null;
+		/** Changes when the item does, as what each source gave may have changed with it. */
+		itemVersion?: string | null;
 		/**
 		 * The source whose review to open as soon as the sources are read, for an item that was just
 		 * made from a record at that source. Nothing opens for a source the item has no link to.
@@ -83,8 +87,14 @@
 
 	$effect(() => {
 		void typeSlug;
+		void nodeId;
 		suggestions = null;
 		asking = false;
+	});
+
+	$effect(() => {
+		void typeSlug;
+		void itemVersion;
 		void load(nodeId);
 	});
 
@@ -196,6 +206,9 @@
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium">{source.provider_label}</p>
 							<p class="text-xs text-muted-foreground">{words.status}</p>
+							{#if gaveLine(source)}
+								<p class="text-xs break-words text-muted-foreground">{gaveLine(source)}</p>
+							{/if}
 							{#if source.link}
 								<a
 									href={resolve('/sources/[provider]/[kind]/[id]', {

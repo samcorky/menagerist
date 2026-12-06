@@ -1,6 +1,7 @@
 """Choosing which sources enrich an item type, and what an item is offered."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
@@ -16,6 +17,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 )
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
 )
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
@@ -38,6 +42,8 @@ from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
     SourceChoice,
 )
+from app.modules.enrichment.domain.combined_review import entry_key
+from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
@@ -45,6 +51,7 @@ from app.modules.enrichment.domain.errors import (
     UnknownProviderError,
     UnknownRecordKindError,
 )
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -52,6 +59,7 @@ from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ForbiddenError, ValidationError
+from app.shared_kernel.field_hash import value_hash
 
 if TYPE_CHECKING:
     from app.modules.enrichment.adapters.providers.in_memory_provider import (
@@ -111,8 +119,9 @@ class _World:
         self.get = GetTypeSources(
             self.repos, guard, registry, self.settings, self.item_types
         )
+        self.items = InMemoryItemFields()
         self.list = ListItemSources(
-            self.repos, guard, registry, self.settings, self.item_types
+            self.repos, guard, registry, self.settings, self.item_types, self.items
         )
 
     async def choose(
@@ -331,7 +340,12 @@ async def test_a_provider_that_has_gone_is_not_offered_and_shows_as_off(
         world.repos, InMemoryAccessGuard(), registry, world.settings, world.item_types
     )
     items = ListItemSources(
-        world.repos, InMemoryAccessGuard(), registry, world.settings, world.item_types
+        world.repos,
+        InMemoryAccessGuard(),
+        registry,
+        world.settings,
+        world.item_types,
+        world.items,
     )
 
     [view] = await reads.handle(GetTypeSourcesQuery(type_id=FILM.id), ALICE)
@@ -369,3 +383,44 @@ async def test_a_mapping_may_send_a_field_to_the_items_name_description_or_tags(
 
     [view] = await world.get.handle(GetTypeSourcesQuery(type_id=FILM.id), ALICE)
     assert view.mapping == choice.mapping
+
+
+async def test_each_source_says_which_fields_still_hold_what_it_gave(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A value since changed is no longer the source's; a list keeps its entries."""
+    world = _World(films, books, enabled=["films"])
+    await world.choose(FILM.id, _movie())
+    world.items.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="The Matrix",
+            description="Mine",
+            tags=[],
+            attributes={"year": 1999, "cast": ["Reeves", "Me"]},
+            version=datetime(2026, 12, 5, tzinfo=UTC),
+            fields={
+                "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+                "description": FieldInfo(kind=TargetKind.LONGTEXT, label="About"),
+                "year": FieldInfo(kind=TargetKind.NUMBER, label="Year"),
+                "cast": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Cast"),
+            },
+        ),
+    )
+    link = EnrichmentLink.create(
+        ALICE.id,
+        ITEM,
+        "films",
+        "movie",
+        "m1",
+        {"release_year": value_hash(1999), "overview": value_hash("Theirs")},
+    )
+    link.attribute({"release_year": "year", "overview": "description", "x": "name"})
+    link.remember({"cast": [entry_key("Reeves")]})
+    await world.repos.links.add(link)
+
+    [source] = await world.list.handle(ListItemSourcesQuery(item_id=ITEM), ALICE)
+
+    assert source.gave == ("Year", "Cast")
+    assert link.targets == {"release_year": "year", "overview": "description"}
