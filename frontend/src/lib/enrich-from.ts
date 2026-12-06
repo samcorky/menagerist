@@ -3,10 +3,12 @@ import type {
 	RecordKindResponse,
 	TypeSourceResponse
 } from '$lib/api/client';
+import { archivedKeys } from '$lib/schema-meta';
+import type { AttributesSchema } from '$lib/schema-types';
 
 // The "Enrich from" choices of an item type: which outside sources fill in its items, and the
-// kind of record each searches. The field mapping travels with each choice untouched; it is
-// proposed and edited when a match is reviewed, not here.
+// kind of record each searches. The field mapping travels with each choice; it is made when a
+// match is reviewed, and changed or forgotten in the editor (`saved-mappings.ts`).
 
 /** One source a type is enriched from, as the editor holds it. */
 export type SourceRow = {
@@ -76,11 +78,26 @@ export function sourcesChanged(before: SourceRow[], after: SourceRow[]): boolean
 	return JSON.stringify(before) !== JSON.stringify(after);
 }
 
-/** The body that replaces a type's whole list. */
-export function sourcesRequest(rows: SourceRow[]) {
+/**
+ * The body that replaces a type's whole list. Given the type's field keys, a mapping to a field
+ * it no longer has is left out, as the server refuses the list otherwise.
+ */
+export function sourcesRequest(rows: SourceRow[], fieldKeys?: ReadonlySet<string>) {
+	const kept = (target: string) =>
+		!fieldKeys || fieldKeys.has(target) || ['name', 'description', 'tags'].includes(target);
 	return {
-		sources: rows.map((r) => ({ provider: r.provider, kind: r.kind, mapping: r.mapping }))
+		sources: rows.map((r) => ({
+			provider: r.provider,
+			kind: r.kind,
+			mapping: Object.fromEntries(Object.entries(r.mapping).filter(([, target]) => kept(target)))
+		}))
 	};
+}
+
+/** The field keys a type's items can be sent to, as the server counts them. */
+export function liveFieldKeys(schema: AttributesSchema | null): Set<string> {
+	const archived = archivedKeys(schema);
+	return new Set(Object.keys(schema?.properties ?? {}).filter((key) => !archived.has(key)));
 }
 
 /** Whether the section appears: only when there is a source to choose or one already chosen. */

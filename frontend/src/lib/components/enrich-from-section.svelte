@@ -2,6 +2,7 @@
 	import { ChevronDown, ChevronUp, X } from '@lucide/svelte';
 	import type { EnrichmentProviderResponse } from '$lib/api/client';
 	import IconButton from '$lib/components/icon-button.svelte';
+	import SourceMappings from '$lib/components/source-mappings.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import {
@@ -14,6 +15,7 @@
 		showSection,
 		type SourceRow
 	} from '$lib/enrich-from';
+	import { forgetMapping, setMapping, type MappingTarget } from '$lib/saved-mappings';
 
 	// The "Enrich from" part of the item type editor: which outside sources fill in this type's
 	// items, and the kind of record each searches (a Movie type picks "Movies", an Actor type
@@ -23,6 +25,7 @@
 		rows = $bindable([] as SourceRow[]),
 		providers,
 		names,
+		targets,
 		inheritsFrom = null
 	}: {
 		/** What is chosen for the type. */
@@ -31,6 +34,8 @@
 		providers: EnrichmentProviderResponse[];
 		/** What each chosen source is called, for those that are off and so not in `providers`. */
 		names: Record<string, string>;
+		/** The fields a saved mapping can point at. */
+		targets: readonly MappingTarget[];
 		/** The parent type's name, when this type is a subtype that has chosen no source. */
 		inheritsFrom?: string | null;
 	} = $props();
@@ -93,6 +98,15 @@
 						>
 							<X />
 						</IconButton>
+						{#if Object.keys(row.mapping).length > 0}
+							<SourceMappings
+								sourceName={nameOf(row.provider)}
+								mapping={row.mapping}
+								{targets}
+								onchange={(field, target) => (rows = setMapping(rows, row.provider, field, target))}
+								onforget={(field) => (rows = forgetMapping(rows, row.provider, field))}
+							/>
+						{/if}
 					</li>
 				{/each}
 			</ul>

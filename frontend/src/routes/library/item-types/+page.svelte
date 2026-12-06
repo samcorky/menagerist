@@ -49,7 +49,9 @@
 	import { readSchemaMeta, withSchemaMeta } from '$lib/schema-meta';
 	import ParentTypeField from '$lib/components/parent-type-field.svelte';
 	import EnrichFromSection from '$lib/components/enrich-from-section.svelte';
+	import { mappingTargets } from '$lib/saved-mappings';
 	import {
+		liveFieldKeys,
 		rowsFromSources,
 		sourcesChanged,
 		sourcesRequest,
@@ -287,7 +289,10 @@
 				if (sourcesChanged(savedSources, sourceRows)) {
 					const chosen = await setTypeSources({
 						path: { node_type_id: id },
-						body: sourcesRequest(sourceRows)
+						body: sourcesRequest(
+							sourceRows,
+							liveFieldKeys(result.data.effective_schema as AttributesSchema | null)
+						)
 					});
 					if (chosen.error || !chosen.data) {
 						// The type is saved; the editor stays open so the sources can be tried again.
@@ -741,6 +746,11 @@
 		bind:rows={sourceRows}
 		{providers}
 		names={sourceNames}
+		targets={mappingTargets(
+			schema,
+			(allTypes.find((t) => t.slug === parent)?.attributes_schema as AttributesSchema | null) ??
+				null
+		)}
 		inheritsFrom={parent ? typeLabelOf(parent) : null}
 	/>
 	<TypeAppearanceFields
