@@ -343,17 +343,6 @@
 			</div>
 			{#if canSuggest(sources)}
 				<div class="mt-3 flex flex-wrap items-center gap-2">
-					{#if suggestions === null || offered.some((group) => group.failure)}
-						<Button
-							variant="outline"
-							size="sm"
-							class="pointer-coarse:min-h-11"
-							aria-disabled={asking}
-							onclick={() => !asking && void suggest()}
-						>
-							Find at your other sources
-						</Button>
-					{/if}
 					{#if linkable.length > 1}
 						<Button
 							size="sm"
