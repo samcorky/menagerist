@@ -49,6 +49,8 @@
 
 	let thumbLoaded = $state(false);
 	let fullLoaded = $state(false);
+	// A source's picture that cannot be served (an author with no photo) gives way to the icon.
+	let sourceFailed = $state(false);
 	let providers = $state<EnrichmentProviderResponse[]>([]);
 
 	$effect(() => {
@@ -59,6 +61,7 @@
 		void nodeId; // reactive dependency - reset when nodeId changes
 		thumbLoaded = false;
 		fullLoaded = false;
+		sourceFailed = false;
 	});
 
 	// A cached picture can finish before the page is listening for it.
@@ -103,7 +106,12 @@
 	</span>
 {/snippet}
 
-{#snippet picture(src: string, source: string | null = null, mark: string | null = null)}
+{#snippet picture(
+	src: string,
+	source: string | null = null,
+	mark: string | null = null,
+	onfail: (() => void) | null = null
+)}
 	<div class="grid {cls}">
 		{#if !thumbLoaded}
 			{@render waiting(true)}
@@ -119,6 +127,7 @@
 			loading="lazy"
 			decoding="async"
 			onload={() => (thumbLoaded = true)}
+			onerror={() => onfail?.()}
 			{@attach ifLoaded(() => (thumbLoaded = true))}
 		/>
 		{@render sourceBadge(source)}
@@ -131,8 +140,8 @@
 {#if thumbnailUrl !== undefined}
 	{#if thumbnailUrl}
 		{@render picture(thumbnailUrl)}
-	{:else if sourcePicture}
-		{@render picture(sourcePicture.url, null, sourcePicture.provider)}
+	{:else if sourcePicture && !sourceFailed}
+		{@render picture(sourcePicture.url, null, sourcePicture.provider, () => (sourceFailed = true))}
 	{:else}
 		{@render children?.()}
 	{/if}

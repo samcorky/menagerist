@@ -51,6 +51,7 @@
 			<NodeCover
 				nodeId={itemId}
 				thumbnailUrl={other?.cover_thumbnail_url ?? null}
+				sourcePicture={other?.source_picture ?? null}
 				class="size-full"
 			>
 				<div class="flex size-full items-center justify-center">
