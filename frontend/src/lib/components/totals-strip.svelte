@@ -71,7 +71,8 @@
 
 	const automatic = $derived(automaticTotals(catalogue, typeSlugs));
 	const totals = $derived(shownTotals(chosen, automatic));
-	const choices = $derived(totalChoices(catalogue));
+	// Only the fields of the types the items are of, and of any total already chosen.
+	const choices = $derived(totalChoices(catalogue, typeSlugs, chosen ?? []));
 	const hasItems = $derived(itemCount > 0);
 	// Counting items is always possible, so it alone does not make the strip worth showing.
 	const hasFields = $derived(countAlone || choices.some((c) => c.kind !== ITEMS_KIND));

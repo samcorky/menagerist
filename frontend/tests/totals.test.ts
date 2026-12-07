@@ -124,6 +124,31 @@ describe('totalChoices and functionsFor', () => {
 		expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'en-GB')));
 	});
 
+	it('offers only the fields of the types the collection holds, and the parents of subtypes', () => {
+		const names = (types: string[]) =>
+			totalChoices(catalogue, types)
+				.filter((c) => c.kind !== ITEMS_KIND)
+				.map((c) => c.label);
+
+		expect(names(['book'])).toEqual(['Pages (Book)', 'Price (Book)']);
+		// A subtype's items hold their parent's fields, so those are offered too.
+		expect(names(['documentary'])).toContain('Price (Film)');
+		expect(names(['documentary'])).not.toContain('Pages (Book)');
+		expect(names(['film', 'book'])).toContain('Pages (Book)');
+	});
+
+	it('offers only counting items when no type is on the collection', () => {
+		expect(totalChoices(catalogue, []).map((c) => c.value)).toEqual([ITEMS_KIND]);
+	});
+
+	it('still offers the field of a total that is already chosen, wherever its type is', () => {
+		const chosen = [{ fn: 'sum', type: 'film', key: 'price' }] as const;
+		const labels = totalChoices(catalogue, ['book'], chosen).map((c) => c.label);
+
+		expect(labels).toContain('Price (Film)');
+		expect(labels).not.toContain('Runtime (Film)');
+	});
+
 	it('ends with counting items, which needs no field', () => {
 		const choices = totalChoices(catalogue);
 		const last = choices[choices.length - 1];
