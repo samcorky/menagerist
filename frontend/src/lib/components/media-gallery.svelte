@@ -2,6 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import {
 		X,
+		ChevronDown,
 		File as FileIcon,
 		Star,
 		Pencil,
@@ -22,6 +23,8 @@
 	} from '$lib/api/client';
 	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Attachment from '$lib/components/ui/attachment/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -30,6 +33,13 @@
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import FileDrop from './file-drop.svelte';
 	import MediaViewer from './media-viewer.svelte';
+	import {
+		deleteOutcome,
+		deleteQuestion,
+		FILES_OPEN_KEY,
+		filesOpenFrom,
+		selectionLabel
+	} from '$lib/media-selection';
 
 	let {
 		nodeId,
@@ -45,6 +55,8 @@
 		name: string;
 		progress: 'uploading' | 'error';
 		previewUrl?: string;
+		/** Why it failed, shown on the card. */
+		message?: string;
 	};
 
 	let assets = $state<NodeMediaItemResponse[]>([]);
@@ -59,6 +71,32 @@
 
 	let viewerOpen = $state(false);
 	let viewerIndex = $state(0);
+
+	// Select mode: tick several files to download or delete them together.
+	let selecting = $state(false);
+	const picked = new SvelteSet<string>();
+	let bulkDeleteOpen = $state(false);
+	let bulkBusy = $state(false);
+
+	// Whether the Files section is open is remembered for the person, not per item.
+	let filesOpen = $state(readFilesOpen());
+
+	function readFilesOpen() {
+		try {
+			return filesOpenFrom(localStorage.getItem(FILES_OPEN_KEY));
+		} catch {
+			return true;
+		}
+	}
+
+	function rememberFilesOpen(open: boolean) {
+		filesOpen = open;
+		try {
+			localStorage.setItem(FILES_OPEN_KEY, open ? 'open' : 'closed');
+		} catch {
+			// Not remembered, which only means it starts open next time.
+		}
+	}
 
 	function makeUploadId() {
 		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -151,8 +189,11 @@
 			});
 
 			if (result.error || !result.data) {
-				uploading = uploading.map((u) => (u.id === entry.id ? { ...u, progress: 'error' } : u));
-				toast.error(`Failed to upload ${file.name}`, { description: uploadErrorMessage(result) });
+				const message = uploadErrorMessage(result);
+				uploading = uploading.map((u) =>
+					u.id === entry.id ? { ...u, progress: 'error', message } : u
+				);
+				toast.error(`Failed to upload ${file.name}`, { description: message });
 			} else {
 				uploading = uploading.filter((u) => u.id !== entry.id);
 				if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
@@ -263,6 +304,47 @@
 		if (renameTarget) renameInput?.focus();
 	});
 
+	function removeUpload(entry: UploadingEntry) {
+		if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
+		uploading = uploading.filter((u) => u.id !== entry.id);
+	}
+
+	function togglePick(asset: NodeMediaItemResponse, on: boolean) {
+		if (on) picked.add(asset.id);
+		else picked.delete(asset.id);
+	}
+
+	function endSelecting() {
+		selecting = false;
+		picked.clear();
+	}
+
+	function downloadPicked() {
+		const chosen = displayAssets.filter((asset) => picked.has(asset.id));
+		// A short gap between files, as browsers hold back a burst of downloads.
+		chosen.forEach((asset, position) => setTimeout(() => downloadAsset(asset), position * 250));
+	}
+
+	async function confirmBulkDelete() {
+		const chosen = displayAssets.filter((asset) => picked.has(asset.id));
+		bulkBusy = true;
+		let failed = 0;
+		let coverChanged = false;
+		for (const asset of chosen) {
+			const result = await deleteMedia({ path: { asset_id: asset.id } });
+			if (result.error) failed += 1;
+			else if (coverIds.has(asset.id)) coverChanged = true;
+		}
+		await loadMedia();
+		bulkBusy = false;
+		bulkDeleteOpen = false;
+		const outcome = deleteOutcome(chosen.length, failed);
+		if (outcome.ok) toast.success(outcome.text);
+		else toast.error(outcome.text);
+		endSelecting();
+		if (coverChanged) oncoverchange?.();
+	}
+
 	function openViewer(asset: NodeMediaItemResponse) {
 		viewerIndex = Math.max(
 			displayImages.findIndex((image) => image.id === asset.id),
@@ -293,6 +375,27 @@
 			{/each}
 		</div>
 	{:else if displayImages.length > 0 || displayFiles.length > 0 || uploading.length > 0}
+		<!-- Select mode: tick files to act on several at once -->
+		{#if displayAssets.length > 0}
+			<div class="flex flex-wrap items-center justify-end gap-2" data-testid="media-toolbar">
+				{#if selecting}
+					<span class="mr-auto text-sm font-medium" aria-live="polite">
+						{selectionLabel(picked.size)}
+					</span>
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => displayAssets.forEach((asset) => picked.add(asset.id))}
+					>
+						Select all
+					</Button>
+					<Button variant="outline" size="sm" onclick={endSelecting}>Cancel</Button>
+				{:else}
+					<Button variant="outline" size="sm" onclick={() => (selecting = true)}>Select</Button>
+				{/if}
+			</div>
+		{/if}
+
 		<!-- Images: media cards in a grid -->
 		{#if displayImages.length > 0 || uploadingImages.length > 0}
 			<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -304,17 +407,32 @@
 						<Attachment.Content>
 							<Attachment.Title>{u.name}</Attachment.Title>
 							<Attachment.Description>
-								{u.progress === 'error' ? 'Upload failed' : 'Uploading…'}
+								{u.progress === 'error' ? (u.message ?? 'Upload failed') : 'Uploading…'}
 							</Attachment.Description>
 						</Attachment.Content>
+						{#if u.progress === 'error'}
+							<Attachment.Actions>
+								<Attachment.Action
+									onclick={() => removeUpload(u)}
+									aria-label="Remove failed upload {u.name}"
+								>
+									<X />
+								</Attachment.Action>
+							</Attachment.Actions>
+						{/if}
 					</Attachment.Root>
 				{/each}
 
 				{#each displayImages as asset (asset.id)}
-					<Attachment.Root orientation="vertical" state="done" class="w-full">
+					<Attachment.Root
+						orientation="vertical"
+						state="done"
+						class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
+					>
 						<Attachment.Trigger
-							onclick={() => openViewer(asset)}
-							aria-label="View {asset.filename}"
+							onclick={() =>
+								selecting ? togglePick(asset, !picked.has(asset.id)) : openViewer(asset)}
+							aria-label={selecting ? `Select ${asset.filename}` : `View ${asset.filename}`}
 						/>
 						<Attachment.Media variant="image">
 							<img
@@ -323,107 +441,193 @@
 								loading="lazy"
 							/>
 						</Attachment.Media>
-						<Attachment.Content>
-							<Attachment.Title>{asset.filename}</Attachment.Title>
-							<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
-						</Attachment.Content>
-						<Attachment.Actions>
-							<Attachment.Action
-								onclick={() => (coverIds.has(asset.id) ? removeCover(asset) : setCover(asset))}
-								aria-pressed={coverIds.has(asset.id)}
-								aria-label={coverIds.has(asset.id)
-									? `Remove cover for ${asset.filename}`
-									: `Set as cover ${asset.filename}`}
-								class={coverIds.has(asset.id) ? 'text-primary' : undefined}
-							>
-								<Star class={coverIds.has(asset.id) ? 'fill-current' : ''} />
-							</Attachment.Action>
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger>
-									{#snippet child({ props })}
-										<Attachment.Action {...props} aria-label="More actions for {asset.filename}">
-											<MoreVertical />
-										</Attachment.Action>
-									{/snippet}
-								</DropdownMenu.Trigger>
-								<DropdownMenu.Content align="end">
-									<DropdownMenu.Item onSelect={() => startRename(asset)}>
-										<Pencil class="size-4" />
-										Rename
-									</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
-										<Download class="size-4" />
-										Download
-									</DropdownMenu.Item>
-									<DropdownMenu.Item variant="destructive" onSelect={() => (deleteTarget = asset)}>
-										<Trash2 class="size-4" />
-										Delete
-									</DropdownMenu.Item>
-								</DropdownMenu.Content>
-							</DropdownMenu.Root>
-						</Attachment.Actions>
+						{#if selecting}
+							<Checkbox
+								class="absolute top-3.5 right-3.5 z-10 bg-background"
+								checked={picked.has(asset.id)}
+								onCheckedChange={(on) => togglePick(asset, on === true)}
+								aria-label="Select {asset.filename}"
+							/>
+						{/if}
+						<div class="flex w-full min-w-0 items-start gap-1">
+							<Attachment.Content>
+								<Attachment.Title>{asset.filename}</Attachment.Title>
+								<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
+								{#if coverIds.has(asset.id)}
+									<span
+										data-testid="cover-badge"
+										class="flex items-center gap-0.5 text-xs font-medium text-foreground"
+									>
+										<Star class="size-3 fill-current" aria-hidden="true" />Cover
+									</span>
+								{/if}
+							</Attachment.Content>
+							{#if !selecting}
+								<DropdownMenu.Root>
+									<DropdownMenu.Trigger>
+										{#snippet child({ props })}
+											<Button
+												{...props}
+												variant="ghost"
+												size="icon"
+												class="relative z-20 size-7 shrink-0"
+												aria-label="More actions for {asset.filename}"
+											>
+												<MoreVertical />
+											</Button>
+										{/snippet}
+									</DropdownMenu.Trigger>
+									<DropdownMenu.Content align="end">
+										<DropdownMenu.Item onSelect={() => openViewer(asset)}>Open</DropdownMenu.Item>
+										<DropdownMenu.Item
+											onSelect={() =>
+												coverIds.has(asset.id) ? removeCover(asset) : setCover(asset)}
+										>
+											<Star class="size-4" />
+											{coverIds.has(asset.id) ? 'Remove as cover' : 'Set as cover'}
+										</DropdownMenu.Item>
+										<DropdownMenu.Item onSelect={() => startRename(asset)}>
+											<Pencil class="size-4" />
+											Rename
+										</DropdownMenu.Item>
+										<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
+											<Download class="size-4" />
+											Download
+										</DropdownMenu.Item>
+										<DropdownMenu.Item
+											variant="destructive"
+											onSelect={() => (deleteTarget = asset)}
+										>
+											<Trash2 class="size-4" />
+											Delete
+										</DropdownMenu.Item>
+									</DropdownMenu.Content>
+								</DropdownMenu.Root>
+							{/if}
+						</div>
 					</Attachment.Root>
 				{/each}
 			</div>
 		{/if}
 
-		<!-- Other files: smaller rows below -->
+		<!-- Other files: smaller rows below, in a section that can be folded away -->
 		{#if displayFiles.length > 0 || uploadingFiles.length > 0}
-			<div class="flex flex-col gap-2">
-				{#each uploadingFiles as u (u.id)}
-					<Attachment.Root size="sm" state={u.progress} class="w-full">
-						<Attachment.Media>
-							{#if u.progress === 'error'}
-								<X class="text-destructive" />
-							{:else}
-								<Spinner />
-							{/if}
-						</Attachment.Media>
-						<Attachment.Content>
-							<Attachment.Title>{u.name}</Attachment.Title>
-							<Attachment.Description>
-								{u.progress === 'error' ? 'Upload failed' : 'Uploading…'}
-							</Attachment.Description>
-						</Attachment.Content>
-					</Attachment.Root>
-				{/each}
-
-				{#each displayFiles as asset (asset.id)}
-					<Attachment.Root size="sm" state="done" class="w-full">
-						<Attachment.Media>
-							<FileIcon />
-						</Attachment.Media>
-						<Attachment.Content>
-							<Attachment.Title>{asset.filename}</Attachment.Title>
-							<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
-						</Attachment.Content>
-						<Attachment.Actions>
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger>
-									{#snippet child({ props })}
-										<Attachment.Action {...props} aria-label="More actions for {asset.filename}">
-											<MoreVertical />
+			<Collapsible.Root open={filesOpen} onOpenChange={rememberFilesOpen}>
+				<Collapsible.Trigger
+					class="flex items-center gap-1.5 rounded-md py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none pointer-coarse:min-h-11"
+					data-testid="files-toggle"
+				>
+					<ChevronDown class="size-4 transition-transform {filesOpen ? '' : '-rotate-90'}" />
+					Files ({displayFiles.length + uploadingFiles.length})
+				</Collapsible.Trigger>
+				<Collapsible.Content class="-m-1 p-1 pt-2">
+					<div class="flex flex-col gap-2">
+						{#each uploadingFiles as u (u.id)}
+							<Attachment.Root size="sm" state={u.progress} class="w-full">
+								<Attachment.Media>
+									{#if u.progress === 'error'}
+										<X class="text-destructive" />
+									{:else}
+										<Spinner />
+									{/if}
+								</Attachment.Media>
+								<Attachment.Content>
+									<Attachment.Title>{u.name}</Attachment.Title>
+									<Attachment.Description>
+										{u.progress === 'error' ? (u.message ?? 'Upload failed') : 'Uploading…'}
+									</Attachment.Description>
+								</Attachment.Content>
+								{#if u.progress === 'error'}
+									<Attachment.Actions>
+										<Attachment.Action
+											onclick={() => removeUpload(u)}
+											aria-label="Remove failed upload {u.name}"
+										>
+											<X />
 										</Attachment.Action>
-									{/snippet}
-								</DropdownMenu.Trigger>
-								<DropdownMenu.Content align="end">
-									<DropdownMenu.Item onSelect={() => startRename(asset)}>
-										<Pencil class="size-4" />
-										Rename
-									</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
-										<Download class="size-4" />
-										Download
-									</DropdownMenu.Item>
-									<DropdownMenu.Item variant="destructive" onSelect={() => (deleteTarget = asset)}>
-										<Trash2 class="size-4" />
-										Delete
-									</DropdownMenu.Item>
-								</DropdownMenu.Content>
-							</DropdownMenu.Root>
-						</Attachment.Actions>
-					</Attachment.Root>
-				{/each}
+									</Attachment.Actions>
+								{/if}
+							</Attachment.Root>
+						{/each}
+
+						{#each displayFiles as asset (asset.id)}
+							<Attachment.Root
+								size="sm"
+								state="done"
+								class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
+							>
+								{#if selecting}
+									<Checkbox
+										class="shrink-0 bg-background"
+										checked={picked.has(asset.id)}
+										onCheckedChange={(on) => togglePick(asset, on === true)}
+										aria-label="Select {asset.filename}"
+									/>
+								{/if}
+								<Attachment.Media>
+									<FileIcon />
+								</Attachment.Media>
+								<Attachment.Content>
+									<Attachment.Title>{asset.filename}</Attachment.Title>
+									<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
+								</Attachment.Content>
+								{#if !selecting}
+									<Attachment.Actions>
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Attachment.Action
+														{...props}
+														aria-label="More actions for {asset.filename}"
+													>
+														<MoreVertical />
+													</Attachment.Action>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												<DropdownMenu.Item onSelect={() => startRename(asset)}>
+													<Pencil class="size-4" />
+													Rename
+												</DropdownMenu.Item>
+												<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
+													<Download class="size-4" />
+													Download
+												</DropdownMenu.Item>
+												<DropdownMenu.Item
+													variant="destructive"
+													onSelect={() => (deleteTarget = asset)}
+												>
+													<Trash2 class="size-4" />
+													Delete
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									</Attachment.Actions>
+								{/if}
+							</Attachment.Root>
+						{/each}
+					</div>
+				</Collapsible.Content>
+			</Collapsible.Root>
+		{/if}
+
+		{#if selecting}
+			<div
+				data-testid="media-bulk-bar"
+				class="sticky bottom-2 z-10 flex items-center justify-end gap-2 rounded-2xl border bg-background p-2 shadow-sm"
+			>
+				<span class="mr-auto pl-2 text-sm">{selectionLabel(picked.size)}</span>
+				<Button variant="outline" size="sm" disabled={picked.size === 0} onclick={downloadPicked}>
+					<Download /> Download
+				</Button>
+				<Button
+					variant="destructive"
+					size="sm"
+					disabled={picked.size === 0}
+					onclick={() => (bulkDeleteOpen = true)}
+				>
+					<Trash2 /> Delete
+				</Button>
 			</div>
 		{/if}
 	{:else}
@@ -479,4 +683,17 @@
 		if (!v) deleteTarget = null;
 	}}
 	onConfirm={confirmDelete}
+/>
+
+<ConfirmDialog
+	open={bulkDeleteOpen}
+	title={deleteQuestion(picked.size)}
+	description="They will be permanently deleted."
+	busy={bulkBusy}
+	busyLabel="Deleting…"
+	confirmLabel="Delete"
+	onOpenChange={(v) => {
+		if (!v && !bulkBusy) bulkDeleteOpen = false;
+	}}
+	onConfirm={confirmBulkDelete}
 />

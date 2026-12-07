@@ -61,6 +61,10 @@ test('a picture opens in the viewer, and the arrow keys move between pictures', 
 	await expect(viewer.getByRole('button', { name: 'Next picture' })).toHaveCount(0);
 	if (process.env.SHOTS_DIR) {
 		await page.screenshot({ path: `${process.env.SHOTS_DIR}/viewer-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/viewer-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
 	}
 });
 
@@ -111,7 +115,9 @@ test('the cover is set from the viewer', async ({ page, request }) => {
 	await viewer.getByRole('button', { name: 'Set as cover' }).first().click();
 	await expect(viewer.getByRole('button', { name: 'Remove as cover' }).first()).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(page.getByRole('button', { name: `Remove cover for ${name}` })).toBeVisible();
+	await expect(
+		page.locator('[data-slot="attachment"]').filter({ hasText: name }).getByTestId('cover-badge')
+	).toBeVisible();
 });
 
 test('a picture is deleted from the viewer, which then shows the next', async ({

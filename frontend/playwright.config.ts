@@ -53,6 +53,8 @@ function instanceEnv(name: string, extraEnv: Record<string, string> = {}) {
 		// The same goes for searches (120 a minute): item lists, counts and Home's totals all
 		// count, so a busy shard could use it up and a later spec read a 429 as a failure.
 		MENAGERIST_RATE_LIMIT_SEARCH_PER_MINUTE: '0',
+		// And for uploads: media specs attach several pictures to an item in a row.
+		MENAGERIST_RATE_LIMIT_UPLOADS_PER_MINUTE: '0',
 		...extraEnv
 	};
 }

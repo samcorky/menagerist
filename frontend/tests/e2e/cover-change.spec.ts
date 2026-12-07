@@ -7,6 +7,16 @@ const { makeItem, cleanUp } = ownedData();
 
 test.afterEach(({ request }) => cleanUp(request));
 
+/** The card in the Files gallery for a file. */
+const card = (page: import('./fixtures').Page, file: string) =>
+	page.locator('[data-slot="attachment"]').filter({ hasText: file });
+
+/** Open a file's More menu and choose an item from it. */
+async function chooseFromMenu(page: import('./fixtures').Page, file: string, item: string) {
+	await page.getByRole('button', { name: `More actions for ${file}` }).click();
+	await page.getByRole('menuitem', { name: item }).click();
+}
+
 const picture = (name: string) => readFileSync(new URL(`./assets/${name}`, import.meta.url));
 
 async function attach(
@@ -33,14 +43,14 @@ test('a cover set from the gallery replaces the one shown above it', async ({ pa
 	await page.goto(`/items/${item.id}`);
 
 	// The gallery has read the item's media, so the cover above has too.
-	await expect(page.getByRole('button', { name: 'Remove cover for front.jpg' })).toBeVisible();
+	await expect(card(page, 'front.jpg').getByTestId('cover-badge')).toBeVisible();
 	// The cover's picture is the one the gallery's front.jpg points at; its address says which.
 	const shown = page.getByTestId('item-cover').locator('img').first();
 	await expect(shown).toHaveAttribute('src', /\/api\/v1\/media\/[^/]+\//);
 	const before = await shown.getAttribute('src');
 
-	await page.getByRole('button', { name: 'Set as cover back.jpg' }).click();
-	await expect(page.getByRole('button', { name: 'Remove cover for back.jpg' })).toBeVisible();
+	await chooseFromMenu(page, 'back.jpg', 'Set as cover');
+	await expect(card(page, 'back.jpg').getByTestId('cover-badge')).toBeVisible();
 
 	// Without a reload, the picture above is the other one.
 	await expect(page.getByTestId('item-cover').locator('img').first()).not.toHaveAttribute(
@@ -55,7 +65,7 @@ test('removing the cover in the gallery brings back the placeholder', async ({ p
 	await page.goto(`/items/${item.id}`);
 	await expect(page.getByTestId('item-cover').locator('img').first()).toBeVisible();
 
-	await page.getByRole('button', { name: 'Remove cover for front.jpg' }).click();
+	await chooseFromMenu(page, 'front.jpg', 'Remove as cover');
 
 	await expect(page.getByTestId('cover-placeholder')).toBeVisible();
 });
