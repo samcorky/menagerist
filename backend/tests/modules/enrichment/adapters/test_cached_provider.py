@@ -699,3 +699,19 @@ async def test_a_cached_record_keeps_its_picture() -> None:
 
     assert inner.calls == 1
     assert again.image == first_id
+
+
+def test_a_record_kept_before_pictures_were_remembered_is_read_again() -> None:
+    """Its picture is unknown, not absent, so the cache does not answer for it."""
+    from app.modules.enrichment.adapters.providers.cached_provider import _record
+
+    old: dict[str, JsonValue] = {
+        "external_id": "x",
+        "kind": "book",
+        "fields": {},
+        "identifiers": [],
+    }
+
+    assert _record(old) is None
+    assert _record({**old, "image": None}) is not None
+    assert _record({**old, "image": "OL1A"}) is not None

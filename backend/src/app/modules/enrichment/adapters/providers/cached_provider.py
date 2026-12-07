@@ -389,14 +389,17 @@ def _record(value: JsonValue) -> EnrichedRecord | None:
         and isinstance(fields, dict)
     ):
         return None
+    # A record kept before pictures were remembered says nothing about its picture, so
+    # it is read again rather than taken to have none.
+    if "image" not in value:
+        return None
     # A record kept before identifiers were stored has none until it is fetched again.
     shared = value.get("identifiers")
-    image = value.get("image")
+    image = value["image"]
     return EnrichedRecord(
         external_id=external_id,
         kind=kind,
         fields=fields,
         identifiers=_strings(shared),
-        # A record kept before pictures were remembered has none until fetched again.
         image=image if isinstance(image, str) else None,
     )

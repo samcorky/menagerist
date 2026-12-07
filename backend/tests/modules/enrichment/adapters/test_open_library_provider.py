@@ -1160,3 +1160,15 @@ async def test_a_fetched_book_names_its_first_real_cover() -> None:
 
     assert record.image is not None
     assert record.image.isdigit()
+
+
+async def test_an_author_with_a_photo_names_it_and_one_without_does_not() -> None:
+    """The reference is the author's own id, as a search result's is."""
+    http = InMemoryOutboundHttp()
+    with_photo = {"type": {"key": "/type/author"}, "name": "A", "photos": [-1, 6789]}
+    without = {"type": {"key": "/type/author"}, "name": "B"}
+    http.reply(author_url("OL2A"), served(author_url("OL2A"), with_photo))
+    http.reply(author_url("OL3A"), served(author_url("OL3A"), without))
+
+    assert (await provider(http).fetch("author", "OL2A")).image == "OL2A"
+    assert (await provider(http).fetch("author", "OL3A")).image is None
