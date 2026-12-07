@@ -89,7 +89,7 @@
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import { appearanceOf, inheritedFromParent } from '$lib/type-inheritance';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
-	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
+	import SourceCover from '$lib/components/source-cover.svelte';
 	import NodeCover from '$lib/components/node-cover.svelte';
 	import { itemPreviewFor } from '$lib/item-preview';
 	import NodeSummary from '$lib/components/node-summary.svelte';
@@ -1011,7 +1011,7 @@
 							class="w-full overflow-hidden rounded-xl border bg-card"
 							hiRes
 						>
-							<CoverPlaceholder
+							<SourceCover
 								nodeId={node.id}
 								icon={typeLook.icon}
 								colour={typeLook.colour}
