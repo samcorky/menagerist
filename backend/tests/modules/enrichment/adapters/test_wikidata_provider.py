@@ -654,3 +654,9 @@ async def test_a_records_ids_include_the_numbers_other_sources_use() -> None:
     record = await WikidataProvider(works()).fetch("movie", TOP_GUN)
 
     assert "tmdbmovie:744" in record.identifiers
+
+
+async def test_it_offers_no_large_picture_either() -> None:
+    """There is no picture at this source, large or small."""
+    with pytest.raises(NotFoundError):
+        await WikidataProvider(Wikidata()).large_image("anything")

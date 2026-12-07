@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 # The pictures a source may serve: no vector images, which can carry script.
 PICTURE_TYPES: Final = frozenset({"image/jpeg", "image/png", "image/gif"})
 MAX_PICTURE_BYTES: Final = 1_048_576
+# A picture a person chooses to keep is larger than one shown in a list.
+MAX_LARGE_PICTURE_BYTES: Final = 5_242_880
 
 
 def strings(value: object) -> list[str]:

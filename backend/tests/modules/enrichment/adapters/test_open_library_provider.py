@@ -1114,3 +1114,41 @@ async def test_an_author_s_books_say_nothing_is_cut_when_all_are_listed() -> Non
 
         [books] = page.related
         assert books.total is None
+
+
+LARGE_COVER_URL = "https://covers.openlibrary.org/b/id/9705237-L.jpg"
+LARGE_PHOTO_URL = "https://covers.openlibrary.org/a/olid/OL26320A-L.jpg"
+
+
+async def test_a_cover_to_keep_is_the_large_one() -> None:
+    """The large cover comes back as the bytes and type the archive sent."""
+    http = InMemoryOutboundHttp()
+    http.reply(LARGE_COVER_URL, picture(b"large cover"))
+
+    image = await provider(http).large_image("9705237")
+
+    assert image == ProviderImage(content_type="image/jpeg", data=b"large cover")
+    assert [r.url for r in http.requests] == [LARGE_COVER_URL]
+
+
+async def test_an_author_photo_to_keep_is_the_large_one() -> None:
+    """An author's photo is fetched large too, and a missing one is not a picture."""
+    http = InMemoryOutboundHttp()
+    http.reply(LARGE_PHOTO_URL, picture(b"large photo"))
+
+    image = await provider(http).large_image("OL26320A")
+
+    assert image.data == b"large photo"
+    assert [r.url for r in http.requests] == [LARGE_PHOTO_URL]
+
+
+@pytest.mark.parametrize("ref", ["", "abc", "12.5", "-1", "9705237-L.jpg", "1" * 13])
+async def test_no_large_cover_is_asked_for_by_a_reference_that_is_not_a_cover_id(
+    ref: str,
+) -> None:
+    """The same rule as for the medium cover."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).large_image(ref)
+    assert http.requests == []

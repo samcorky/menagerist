@@ -19,6 +19,7 @@ import structlog
 from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
 from app.modules.enrichment.adapters.providers._values import (
+    MAX_LARGE_PICTURE_BYTES,
     MAX_PICTURE_BYTES,
     first_string,
     picture_type,
@@ -89,6 +90,7 @@ _EDITION_ID: Final = re.compile(_OLID)
 # An author id is the same, ending in A. It is also the reference to the author photo.
 _AUTHOR_ID: Final = re.compile(r"OL[0-9]{1,12}A")
 _AUTHOR_PHOTO_URL: Final = "https://covers.openlibrary.org/a/olid/{id}-M.jpg"
+_LARGE_AUTHOR_PHOTO_URL: Final = "https://covers.openlibrary.org/a/olid/{id}-L.jpg"
 _AUTHOR_SEARCH_FIELDS: Final = (
     "key,name,birth_date,death_date,top_work,work_count,alternate_names"
 )
@@ -461,10 +463,30 @@ class OpenLibraryProvider:
             ProviderUnavailableError: If the cover cannot be fetched, or is not a
                 picture.
         """
+        return await self._cover(
+            ref, _AUTHOR_PHOTO_URL, _THUMBNAIL_URL, MAX_IMAGE_BYTES
+        )
+
+    async def large_image(self, ref: str) -> ProviderImage:
+        """Return the large cover for the cover id `ref`, or the large author photo.
+
+        Raises:
+            NotFoundError: If `ref` is not a cover id, or there is no such cover.
+            ProviderUnavailableError: If the cover cannot be fetched, or is not a
+                picture.
+        """
+        return await self._cover(
+            ref, _LARGE_AUTHOR_PHOTO_URL, _COVER_URL, MAX_LARGE_PICTURE_BYTES
+        )
+
+    async def _cover(
+        self, ref: str, photo_url: str, cover_url: str, max_bytes: int
+    ) -> ProviderImage:
+        """Fetch the cover or author photo `ref` names, from the given addresses."""
         if _AUTHOR_ID.fullmatch(ref):
-            url, params = _AUTHOR_PHOTO_URL.format(id=ref), {"default": "false"}
+            url, params = photo_url.format(id=ref), {"default": "false"}
         elif _COVER_REF.fullmatch(ref):
-            url, params = _THUMBNAIL_URL.format(id=ref), None
+            url, params = cover_url.format(id=ref), None
         else:
             raise NotFoundError("Open Library has no such cover.")
         try:
@@ -474,7 +496,7 @@ class OpenLibraryProvider:
                 params=params,
                 # Covers are served from the Internet Archive after a redirect.
                 host=None,
-                max_bytes=MAX_IMAGE_BYTES,
+                max_bytes=max_bytes,
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:
