@@ -234,3 +234,47 @@ test('a card whose source picture cannot be served shows the type icon instead',
 	await expect(card.getByTestId('source-picture-mark')).toHaveCount(0);
 	await expect(card.locator('img')).toHaveCount(0);
 });
+
+test('opening an item from a card keeps its picture on screen while the page loads', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const person = await makeItem(request, 'Arnold Schwarzenegger', type.slug);
+	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+		route.fulfill({ body: PIXEL, contentType: 'image/png' })
+	);
+	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
+		const response = await route.fetch();
+		const items = (await response.json()) as { id: string }[];
+		await route.fulfill({
+			response,
+			json: items.map((item) =>
+				item.id === person.id
+					? {
+							...item,
+							source_picture: {
+								provider: 'tmdb',
+								ref: 'poster.jpg',
+								url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg'
+							}
+						}
+					: item
+			)
+		});
+	});
+	// The page's own lookups are held back, so only what the card knew can be on screen.
+	await page.route('**/enrichment/items/*/sources', () => new Promise(() => {}));
+	await page.goto('/items');
+
+	await page
+		.getByRole('link', { name: /Arnold Schwarzenegger/ })
+		.first()
+		.click();
+
+	await expect(page.getByTestId('source-picture')).toBeVisible();
+	await expect(page.getByTestId('source-picture').locator('img')).toHaveAttribute(
+		'src',
+		/images\/poster\.jpg$/
+	);
+});

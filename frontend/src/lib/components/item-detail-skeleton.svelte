@@ -18,9 +18,9 @@
 	aria-hidden="true"
 >
 	<div data-testid="item-cover" class="lg:col-start-1 lg:row-span-2 lg:row-start-1">
-		{#if preview?.cover_thumbnail_url}
+		{#if preview?.cover_thumbnail_url ?? preview?.source_picture?.url}
 			<img
-				src={preview.cover_thumbnail_url}
+				src={preview.cover_thumbnail_url ?? preview.source_picture?.url}
 				alt=""
 				class="w-full rounded-xl border bg-card object-contain"
 			/>

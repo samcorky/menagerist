@@ -1016,6 +1016,7 @@
 								nodeId={node.id}
 								icon={typeLook.icon}
 								colour={typeLook.colour}
+								initial={itemPreviewFor(nodeId)?.source_picture ?? null}
 								onuploaded={() => coverVersion++}
 							/>
 						</NodeCover>
