@@ -382,3 +382,109 @@ async def test_create_edges_does_not_recheck_targets_already_connected() -> None
     )
 
     assert result.skipped == [targets[0].id]
+
+
+def _parts_type() -> EdgeType:
+    return EdgeType.create(
+        owner_id=uuid.UUID(int=1),
+        slug="stars",
+        label="Stars",
+        attributes_schema={
+            "type": "object",
+            "properties": {
+                "part": {"type": "string"},
+                "billing": {"type": "integer"},
+            },
+        },
+    )
+
+
+async def test_create_edges_gives_each_target_its_own_attributes() -> None:
+    """Values for one target sit over the shared ones, and others keep the shared."""
+    repos, source, targets = await _repos_with_source_and_targets(3)
+    await repos.edge_types.add(_parts_type())
+
+    result = await CreateEdges(InMemoryUnitOfWork(repos), InMemoryAccessGuard()).handle(
+        CreateEdgesCommand(
+            source_id=source.id,
+            target_ids=[t.id for t in targets],
+            type="stars",
+            attributes={"billing": 1},
+            attributes_by_target={
+                targets[0].id: {"part": "Marty McFly"},
+                targets[1].id: {"part": "Doc Brown", "billing": 2},
+            },
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert [e.attributes for e in result.created] == [
+        {"billing": 1, "part": "Marty McFly"},
+        {"billing": 2, "part": "Doc Brown"},
+        {"billing": 1},
+    ]
+
+
+async def test_create_edges_checks_each_targets_attributes_before_writing() -> None:
+    """One target's bad value refuses the whole call, so none are made."""
+    repos, source, targets = await _repos_with_source_and_targets(2)
+    await repos.edge_types.add(_parts_type())
+
+    with pytest.raises(InvalidAttributesError):
+        await CreateEdges(InMemoryUnitOfWork(repos), InMemoryAccessGuard()).handle(
+            CreateEdgesCommand(
+                source_id=source.id,
+                target_ids=[t.id for t in targets],
+                type="stars",
+                attributes_by_target={targets[1].id: {"billing": "first"}},
+            ),
+            SYSTEM_ACTOR,
+        )
+
+    made = await repos.edges.list_for_node(
+        source.id, scope=ContentFilter.everyone(), after=None, limit=10
+    )
+    assert made == []
+
+
+async def test_create_edges_ignores_attributes_for_a_target_not_in_the_call() -> None:
+    """A stray target id in the per-target values is not an error and makes nothing."""
+    repos, source, targets = await _repos_with_source_and_targets(1)
+    await repos.edge_types.add(_parts_type())
+
+    result = await CreateEdges(InMemoryUnitOfWork(repos), InMemoryAccessGuard()).handle(
+        CreateEdgesCommand(
+            source_id=source.id,
+            target_ids=[targets[0].id],
+            type="stars",
+            attributes_by_target={uuid.uuid4(): {"part": "Biff Tannen"}},
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert [e.attributes for e in result.created] == [{}]
+
+
+async def test_create_edges_still_checks_shared_values_when_all_are_connected() -> None:
+    """Bad shared values are refused even if every target is skipped as connected."""
+    repos, source, targets = await _repos_with_source_and_targets(1)
+    await repos.edge_types.add(_parts_type())
+    await repos.edges.add(
+        Edge.create(
+            owner_id=uuid.UUID(int=1),
+            source_id=source.id,
+            target_id=targets[0].id,
+            type="stars",
+        )
+    )
+
+    with pytest.raises(InvalidAttributesError):
+        await CreateEdges(InMemoryUnitOfWork(repos), InMemoryAccessGuard()).handle(
+            CreateEdgesCommand(
+                source_id=source.id,
+                target_ids=[targets[0].id],
+                type="stars",
+                attributes={"billing": "first"},
+            ),
+            SYSTEM_ACTOR,
+        )

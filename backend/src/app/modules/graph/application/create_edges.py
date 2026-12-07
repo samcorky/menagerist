@@ -42,7 +42,8 @@ _PAGE_SIZE = 100
 class CreateEdgesCommand:
     """Request to connect one source node to several targets with the same type.
 
-    Attributes apply to every created edge. A target already connected to the
+    Attributes apply to every created edge, and `attributes_by_target` adds values for
+    one target's edge over them (each person's part). A target already connected to the
     source by an edge of the same type is skipped, not duplicated. With `reverse`,
     `source_id` is the shared node and each target starts its own edge into it
     ("these twelve, each stored in Box 3").
@@ -52,6 +53,7 @@ class CreateEdgesCommand:
     target_ids: list[uuid.UUID]
     type: str
     attributes: dict[str, Any] = field(default_factory=dict)
+    attributes_by_target: dict[uuid.UUID, dict[str, Any]] = field(default_factory=dict)
     reverse: bool = False
 
 
@@ -61,6 +63,23 @@ class CreateEdgesResult:
 
     created: list[Edge]
     skipped: list[uuid.UUID]
+
+
+def _attributes_for(
+    command: CreateEdgesCommand, target_id: uuid.UUID
+) -> dict[str, Any]:
+    """The values for the edge to `target_id`: the shared ones, then its own."""
+    return {**command.attributes, **command.attributes_by_target.get(target_id, {})}
+
+
+def _check_attributes(
+    schema: dict[str, Any], command: CreateEdgesCommand, targets: list[uuid.UUID]
+) -> None:
+    """Check the values each new edge will carry against the type's `schema`."""
+    if not targets:
+        validate_attributes(schema, command.attributes)
+    for target_id in targets:
+        validate_attributes(schema, _attributes_for(command, target_id))
 
 
 def _endpoints(
@@ -171,7 +190,7 @@ class CreateEdges(
                     schema = await resolve_choice_lists(
                         edge_type.attributes_schema, self._choice_lists
                     )
-                    validate_attributes(schema, command.attributes)
+                    _check_attributes(schema, command, list(new_targets))
 
             created: list[Edge] = []
             run_id = uuid.uuid7()
@@ -186,7 +205,7 @@ class CreateEdges(
                     source_id=start,
                     target_id=end,
                     type=command.type,
-                    attributes=command.attributes,
+                    attributes=_attributes_for(command, target_id),
                 )
                 await repos.edges.add(edge)
                 await record_connected(

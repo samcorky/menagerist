@@ -411,3 +411,25 @@ def test_a_connection_outside_the_type_limits_is_a_400_naming_the_types() -> Non
         assert "joins only person at its target" in refused.json()["detail"]
         assert "Aliens" in refused.json()["detail"]
     assert allowed.status_code == 201
+
+
+def test_create_edges_batch_gives_each_target_its_own_values() -> None:
+    """`attributes_by_target` puts a value on one target's connection only."""
+    client = TestClient(_app_with_in_memory_graph())
+    source = _create_node(client, name="Film", type_="film")
+    a = _create_node(client, name="A", type_="person")
+    b = _create_node(client, name="B", type_="person")
+
+    response = client.post(
+        "/api/v1/edges/batch",
+        json={
+            "source_id": source["id"],
+            "target_ids": [a["id"], b["id"]],
+            "type": "pictured-with",
+            "attributes_by_target": {a["id"]: {"note": "left"}},
+        },
+    )
+
+    assert response.status_code == 201
+    made = {e["target_id"]: e["attributes"] for e in response.json()["created"]}
+    assert made == {a["id"]: {"note": "left"}, b["id"]: {}}

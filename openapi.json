@@ -45875,6 +45875,18 @@
             "title": "Attributes",
             "description": "Field values given to every new connection."
           },
+          "attributes_by_target": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Attributes By Target",
+            "description": "Field values for one target's connection, added over the shared ones. Targets not listed get only the shared values."
+          },
           "reverse": {
             "type": "boolean",
             "title": "Reverse",
@@ -45890,7 +45902,7 @@
           "type"
         ],
         "title": "CreateEdgesRequest",
-        "description": "Request body for connecting one source to several targets at once.\n\nAttributes apply to every edge. A target already connected to the source\nby an edge of the same type is skipped, not duplicated.",
+        "description": "Request body for connecting one source to several targets at once.\n\nAttributes apply to every edge, and `attributes_by_target` adds values for one\ntarget's edge over them. A target already connected to the source\nby an edge of the same type is skipped, not duplicated.",
         "examples": [
           {
             "attributes": {},
