@@ -16,6 +16,7 @@
 	import { parentsByType } from '$lib/connection-limits';
 	import { createItemsFromRecords, madeItems } from '$lib/create-from-records';
 	import { asApplied, fetchAllEdgeTypes } from '$lib/edge-types';
+	import { detailField, detailValues, textFields } from '$lib/link-detail';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { readPages } from '$lib/paging';
 	import { connectedTo, waysToConnect, type Way } from '$lib/record-connect';
@@ -64,6 +65,9 @@
 	// By group: the connection chosen, the type to create missing ones as, and what is shown.
 	let wayFor = $state<Record<string, string>>({});
 	let createAs = $state<Record<string, string>>({});
+	// By group: whether the source's detail about each link is kept, and the field it goes in.
+	let keepDetail = $state<Record<string, boolean>>({});
+	let detailIn = $state<Record<string, string>>({});
 	const ticked = new SvelteSet<string>();
 	const opened = new SvelteSet<string>();
 	let seq = 0;
@@ -80,7 +84,13 @@
 				parents
 			);
 			const creatable = group.type_ids.flatMap((tid) => itemTypes.find((t) => t.id === tid) ?? []);
-			return { group, offers, ways, creatable };
+			const fields = textFields(
+				asApplied(edgeTypes).find((type) => type.slug === (wayOf(group.key, ways)?.slug ?? '')) ?? {
+					attributes_schema: null
+				}
+			);
+			const hasDetail = group.records.some((record) => record.link_detail);
+			return { group, offers, ways, creatable, fields, hasDetail };
 		})
 	);
 
@@ -118,7 +128,9 @@
 		connected = connectedTo(edges.rows, itemId);
 		const first: Record<string, string> = {};
 		const made: Record<string, string> = {};
+		const keep: Record<string, boolean> = {};
 		for (const group of record.data.groups) {
+			keep[group.key] = true;
 			const offers = offersFor(group.records, itemId, connected);
 			for (const key of startingTicks(offers)) ticked.add(`${group.key}:${key}`);
 			made[group.key] = group.type_ids[0] ?? '';
@@ -126,6 +138,8 @@
 		}
 		createAs = made;
 		wayFor = first;
+		keepDetail = keep;
+		detailIn = {};
 	}
 
 	function wayOf(key: string, ways: Way[]): Way | null {
@@ -161,6 +175,9 @@
 				continue;
 			}
 			const targets = chosen.flatMap((offer) => (offer.itemId ? [offer.itemId] : []));
+			const entries = chosen.flatMap((offer) =>
+				offer.itemId ? [{ itemId: offer.itemId, detail: offer.record.link_detail }] : []
+			);
 			const toCreate = chosen.filter((offer) => offer.state === 'missing');
 			const typeSlug = itemTypes.find((t) => t.id === createAs[entry.group.key])?.slug;
 			if (toCreate.length > 0 && typeSlug) {
@@ -172,14 +189,22 @@
 				const made = madeItems(outcomes);
 				createdCount += made.length;
 				targets.push(...made.map((item) => item.id));
+				for (const outcome of outcomes) {
+					if (outcome.status !== 'failed')
+						entries.push({ itemId: outcome.item.id, detail: outcome.candidate.link_detail });
+				}
 			}
 			if (targets.length === 0) continue;
+			const field = keepDetail[entry.group.key]
+				? detailField(entry.fields, detailIn[entry.group.key])
+				: null;
 			const result = await createEdges({
 				body: {
 					source_id: itemId,
 					target_ids: targets,
 					type: way.slug,
-					reverse: way.sourceId !== itemId
+					reverse: way.sourceId !== itemId,
+					attributes_by_target: field ? detailValues(entries, field) : undefined
 				}
 			});
 			if (result.error || !result.data) {
@@ -212,7 +237,7 @@
 			{:else if groups.length === 0}
 				<p class="text-sm text-muted-foreground">The source doesn't link anything to this.</p>
 			{/if}
-			{#each groups as { group, offers, ways, creatable } (group.key)}
+			{#each groups as { group, offers, ways, creatable, fields, hasDetail } (group.key)}
 				{@const shown = opened.has(group.key) ? offers : offers.slice(0, MOST_SHOWN)}
 				<section aria-label={group.label} class="space-y-2">
 					<div class="flex flex-wrap items-center justify-between gap-2">
@@ -279,6 +304,30 @@
 						<p class="text-xs text-muted-foreground">
 							Showing the first {group.records.length} of {group.total}.
 						</p>
+					{/if}
+					{#if hasDetail && fields.length > 0}
+						<div class="flex flex-wrap items-center gap-2 text-sm">
+							<Checkbox
+								id="{id}-{group.key}-keep"
+								checked={keepDetail[group.key]}
+								onCheckedChange={(on) => (keepDetail[group.key] = on === true)}
+							/>
+							<label for="{id}-{group.key}-keep">Keep what the source says about each in</label>
+							{#if fields.length === 1}
+								<span class="font-medium">{fields[0].title}</span>
+							{:else}
+								<NativeSelect.Root
+									aria-label="Field for what the source says about {group.label}"
+									bind:value={detailIn[group.key]}
+									class="w-auto"
+								>
+									<NativeSelect.Option value="">Choose a field</NativeSelect.Option>
+									{#each fields as field (field.key)}
+										<NativeSelect.Option value={field.key}>{field.title}</NativeSelect.Option>
+									{/each}
+								</NativeSelect.Root>
+							{/if}
+						</div>
 					{/if}
 					{#if creatable.length > 1 && offers.some((o) => o.state === 'missing')}
 						<div class="flex items-center gap-2 text-sm">

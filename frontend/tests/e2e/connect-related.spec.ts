@@ -30,7 +30,8 @@ async function chooseWay(dialog: import('@playwright/test').Locator, slug: strin
 
 async function setUp(
 	page: import('./fixtures').Page,
-	request: import('@playwright/test').APIRequestContext
+	request: import('@playwright/test').APIRequestContext,
+	withPart = false
 ) {
 	const filmType = await makeItemType(request, uniqueName('Film'));
 	const personType = await makeItemType(request, uniqueName('Person'));
@@ -46,7 +47,15 @@ async function setUp(
 			reverse_label: 'Stars in',
 			directional: true,
 			source_types: [filmType.slug],
-			target_types: [personType.slug]
+			target_types: [personType.slug],
+			attributes_schema: withPart
+				? {
+						type: 'object',
+						properties: {
+							part: { type: 'string', title: 'Part played', 'x-menagerist': { kind: 'text' } }
+						}
+					}
+				: undefined
 		}
 	});
 	expect(made.status(), await made.text()).toBe(201);
@@ -73,6 +82,7 @@ async function setUp(
 		external_id: id,
 		title,
 		details: [role],
+		link_detail: role,
 		image_url: null,
 		url: null,
 		item_ids: items,
@@ -171,4 +181,44 @@ test('ticking one that is not yours creates it, matched to its record, and conne
 	expect(found.map((edge) => edge.target_id)).toContain(created.id);
 	expect(found.every((edge) => edge.type === slug)).toBe(true);
 	await request.delete(`/api/v1/nodes/${created.id}`);
+});
+
+test('what the source says about each link is kept in a field of the connection', async ({
+	page,
+	request
+}) => {
+	const { film, zendaya, slug } = await setUp(page, request, true);
+	await page.goto(`/items/${film.id}`);
+
+	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await chooseWay(dialog, slug);
+	await expect(dialog.getByText('Part played')).toBeVisible();
+	await expect(dialog.getByLabel('Keep what the source says about each in')).toBeChecked();
+	await dialog.getByRole('button', { name: 'Connect (1)' }).click();
+
+	await expect(page.getByText('Connected 1 record')).toBeVisible();
+	const edges = await request.get('/api/v1/edges', { params: { node_id: film.id } });
+	expect((await edges.json()) as unknown[]).toEqual([
+		expect.objectContaining({
+			target_id: zendaya.id,
+			type: slug,
+			attributes: { part: 'Chani' }
+		})
+	]);
+});
+
+test('the detail is left off when its tick is cleared', async ({ page, request }) => {
+	const { film, slug } = await setUp(page, request, true);
+	await page.goto(`/items/${film.id}`);
+
+	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await chooseWay(dialog, slug);
+	await dialog.getByLabel('Keep what the source says about each in').click();
+	await dialog.getByRole('button', { name: 'Connect (1)' }).click();
+
+	await expect(page.getByText('Connected 1 record')).toBeVisible();
+	const edges = await request.get('/api/v1/edges', { params: { node_id: film.id } });
+	expect(((await edges.json()) as { attributes: object }[])[0].attributes).toEqual({});
 });
