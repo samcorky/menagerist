@@ -41,6 +41,8 @@ class StageMediaCommand:
     stream: "AsyncIterator[bytes]"
     sniffed_content_type: str | None = field(default=None)
     max_size: int | None = field(default=None)
+    source_provider: str | None = field(default=None)
+    source_ref: str | None = field(default=None)
 
 
 class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset]):
@@ -101,6 +103,8 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
             content_type=trusted_content_type,
             size=size,
             sha256=sha256,
+            source_provider=command.source_provider,
+            source_ref=command.source_ref,
         )
 
         if (

@@ -236,3 +236,36 @@ async def test_a_set_is_stored_changed_and_read_back(
         AttachmentTarget.NODE, node_id, scope=ContentFilter.everyone()
     )
     assert (moved.field_key, moved.attribute_key) == ("receipts", AttachmentKey.COVER)
+
+
+async def test_where_a_kept_picture_came_from_is_stored_and_read_back(
+    db_session: AsyncSession,
+) -> None:
+    """The source and its picture survive the round trip; a person's upload has none."""
+    repo = SqlAlchemyMediaAssetRepository(db_session)
+    kept = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="TMDB poster.jpg",
+        content_type="image/jpeg",
+        size=1,
+        sha256="k",
+        source_provider="tmdb",
+        source_ref="poster.jpg",
+    )
+    own = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="mine.jpg",
+        content_type="image/jpeg",
+        size=1,
+        sha256="m",
+    )
+    await repo.add(kept)
+    await repo.add(own)
+
+    found = await repo.get(kept.id, scope=ContentFilter.everyone())
+    mine = await repo.get(own.id, scope=ContentFilter.everyone())
+
+    assert found is not None
+    assert (found.source_provider, found.source_ref) == ("tmdb", "poster.jpg")
+    assert mine is not None
+    assert (mine.source_provider, mine.source_ref) == (None, None)

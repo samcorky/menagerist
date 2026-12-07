@@ -71,6 +71,8 @@ class MediaItemPictures:
                 target_id=item_id,
                 field_key=field_key,
                 max_size=self._settings.max_upload_size,
+                source_provider=picture.provider,
+                source_ref=picture.ref,
             ),
             actor,
         )

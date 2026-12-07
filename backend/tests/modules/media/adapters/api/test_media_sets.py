@@ -139,3 +139,16 @@ def test_moving_a_file_that_is_not_attached_there_is_a_404() -> None:
     )
 
     assert response.status_code == 404
+
+
+def test_a_listed_file_says_where_it_came_from_when_it_came_from_a_source() -> None:
+    """Files a person uploaded have no source; the field is there for the others."""
+    client = _client()
+    item_id = uuid.uuid4()
+    asset = _stage(client)
+    _attach(client, asset, item_id)
+
+    [listed] = client.get(f"/api/v1/nodes/{item_id}/media").json()
+
+    assert listed["source_provider"] is None
+    assert listed["source_ref"] is None
