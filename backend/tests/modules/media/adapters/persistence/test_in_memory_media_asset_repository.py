@@ -155,3 +155,29 @@ async def test_existing_ids_reports_only_rows_that_exist() -> None:
 
     assert await repo.existing_ids({kept.id, missing}) == {kept.id}
     assert await repo.existing_ids(set()) == set()
+
+
+async def test_it_says_which_sources_have_kept_pictures_whoever_owns_them() -> None:
+    """Only the sources a kept file names are listed, once each, for any owner."""
+    repo = InMemoryMediaAssetRepository()
+
+    def asset(owner: uuid.UUID, provider: str | None) -> MediaAsset:
+        return MediaAsset.create(
+            owner_id=owner,
+            filename="f.jpg",
+            content_type="image/jpeg",
+            size=1,
+            sha256="x",
+            source_provider=provider,
+            source_ref="ref" if provider else None,
+        )
+
+    for owner, provider in [
+        (SYSTEM_ACTOR.id, "tmdb"),
+        (uuid.uuid4(), "tmdb"),
+        (uuid.uuid4(), "open_library"),
+        (SYSTEM_ACTOR.id, None),
+    ]:
+        await repo.add(asset(owner, provider))
+
+    assert await repo.source_providers() == frozenset({"tmdb", "open_library"})

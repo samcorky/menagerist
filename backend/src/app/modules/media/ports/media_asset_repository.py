@@ -63,6 +63,14 @@ class MediaAssetRepository(Protocol):
         """Hard-delete the asset record."""
         ...
 
+    async def source_providers(self) -> frozenset[str]:
+        """Return the keys of the sources any kept picture came from, for any owner.
+
+        System-level and unscoped: it says only that a source has kept files, so
+        that its credit is shown while they exist.
+        """
+        ...
+
     async def existing_ids(self, asset_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
         """Return which of `asset_ids` have a row, for any owner.
 

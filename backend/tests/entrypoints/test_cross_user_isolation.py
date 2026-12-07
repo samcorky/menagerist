@@ -1636,6 +1636,9 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
     ("/api/v1/enrichment/providers", "bare"): (
         "no source is turned on by default, so nobody is offered one"
     ),
+    ("/api/v1/enrichment/credits", "bare"): (
+        "no source is on by default and nothing is kept from one, so none is owed"
+    ),
     **{
         (template, "bare"): "no type has a source until someone chooses one"
         for template in (

@@ -269,3 +269,27 @@ async def test_where_a_kept_picture_came_from_is_stored_and_read_back(
     assert (found.source_provider, found.source_ref) == ("tmdb", "poster.jpg")
     assert mine is not None
     assert (mine.source_provider, mine.source_ref) == (None, None)
+
+
+async def test_the_sources_with_kept_pictures_are_listed_once_each(
+    db_session: AsyncSession,
+) -> None:
+    """The real query: distinct sources over every owner, never own uploads."""
+    repo = SqlAlchemyMediaAssetRepository(db_session)
+    for provider in ("tmdb", "tmdb", "open_library", None):
+        await repo.add(
+            MediaAsset.create(
+                owner_id=SYSTEM_ACTOR.id,
+                filename="f.jpg",
+                content_type="image/jpeg",
+                size=1,
+                sha256="s",
+                source_provider=provider,
+                source_ref="r" if provider else None,
+            )
+        )
+
+    found = await repo.source_providers()
+
+    assert {"tmdb", "open_library"} <= found
+    assert None not in found
