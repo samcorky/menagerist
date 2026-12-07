@@ -10,6 +10,10 @@ from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
     GraphItemFields,
     get_enrichment_item_fields,
 )
+from app.entrypoints.api.shared.bridges.enrichment_item_pictures import (
+    MediaItemPictures,
+    get_enrichment_item_pictures,
+)
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     GraphItemTypes,
     get_enrichment_item_types,
@@ -48,6 +52,7 @@ from app.modules.enrichment.application.look_up_source_record import LookUpSourc
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import SuggestItemMatches
@@ -120,6 +125,16 @@ def get_get_candidate_image_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> GetCandidateImage:
     return GetCandidateImage(guard, registry, settings)
+
+
+def get_save_source_picture_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    pictures: Annotated[MediaItemPictures, Depends(get_enrichment_item_pictures)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> SaveSourcePicture:
+    return SaveSourcePicture(guard, registry, settings, pictures, item_types)
 
 
 def get_enrichment_uow(

@@ -117,7 +117,11 @@ from app.modules.enrichment.domain.enrichment_run import (
     ItemResult,
     RunKind,
 )
-from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.provider import (
+    ProviderImage,
+    ProviderInfo,
+    RecordKind,
+)
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.examples.adapters.api.dependencies import (
     get_example_repos,
@@ -582,6 +586,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
+    "SaveSourcePictureRequest": lambda s: {
+        "json": {"provider": "films", "ref": "poster", "as_cover": False}
+    },
     "StartRunRequest": lambda s: {"json": {"kind": "link", "item_ids": [s.item]}},
     "ApplyReviewRequest": lambda s: {
         "json": {
@@ -792,6 +799,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
         for route in (
             ("POST", "/api/v1/enrichment/items/{node_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/pictures"),
             ("POST", "/api/v1/enrichment/items/{node_id}/review"),
             ("POST", "/api/v1/enrichment/items/{node_id}/apply"),
             ("POST", "/api/v1/enrichment/items/{node_id}/comparison"),
@@ -1245,8 +1253,12 @@ class World:
                 key="films",
                 label="Films",
                 kinds=(RecordKind(key="movie", label="Movies"),),
+                pictures_saveable=True,
             ),
             {"movie": {"m1": ("Xenomorph", {"title": "Xenomorph"})}},
+        )
+        films.large_images["poster"] = ProviderImage(
+            content_type="image/jpeg", data=TINY_JPEG
         )
         o = self.app.dependency_overrides
         o[get_provider_registry] = lambda: ProviderRegistry([films])

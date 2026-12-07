@@ -41,6 +41,10 @@ class ProviderDisabledError(ConflictError):
     """Raised when a provider exists but an administrator has not turned it on."""
 
 
+class PicturesNotSavableError(ConflictError):
+    """Raised when a source's terms do not let its pictures be kept."""
+
+
 class UnknownRecordKindError(ValidationError):
     """Raised when a provider does not search the kind of record asked for."""
 
