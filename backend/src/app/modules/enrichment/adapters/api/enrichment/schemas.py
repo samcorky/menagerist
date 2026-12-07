@@ -85,6 +85,7 @@ PROVIDER_EXAMPLE: dict[str, Any] = {
     ],
     "attribution": "This application uses TMDB and the TMDB APIs.",
     "website": "https://www.themoviedb.org",
+    "pictures_saveable": True,
 }
 
 
@@ -123,6 +124,10 @@ class EnrichmentProviderResponse(BaseModel):
     website: str | None = Field(
         description="Where the source lives on the web, for its credit to link to."
     )
+    pictures_saveable: bool = Field(
+        description="Whether the source's terms let its pictures be saved as an "
+        + "item's own media. When false they are only shown live."
+    )
 
     @classmethod
     def from_domain(cls, info: ProviderInfo) -> EnrichmentProviderResponse:
@@ -134,6 +139,7 @@ class EnrichmentProviderResponse(BaseModel):
             kinds=[RecordKindResponse.from_domain(kind) for kind in info.kinds],
             attribution=info.attribution,
             website=info.website,
+            pictures_saveable=info.pictures_saveable,
         )
 
 

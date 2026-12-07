@@ -114,6 +114,8 @@ _INFO: Final = ProviderInfo(
         RecordKind(key="author", label="Authors"),
     ),
     needs_api_key=False,
+    # Its covers are offered to be saved with an item (#364).
+    pictures_saveable=True,
     attribution=(
         "Book and author data and covers come from Open Library, an open catalogue "
         + "run by the Internet Archive."

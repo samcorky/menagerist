@@ -946,3 +946,8 @@ async def test_ids_tmdb_cannot_look_up_ask_nothing(
 
     assert await provider(http, token=None).find(kind, ids) == []
     assert http.requests == []
+
+
+def test_tmdb_says_its_pictures_may_be_saved() -> None:
+    """Its terms treat a picture as they treat text, which is already kept."""
+    assert provider(world()).info.pictures_saveable is True

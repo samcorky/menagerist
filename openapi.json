@@ -23301,7 +23301,8 @@
                       }
                     ],
                     "attribution": "This application uses TMDB and the TMDB APIs.",
-                    "website": "https://www.themoviedb.org"
+                    "website": "https://www.themoviedb.org",
+                    "pictures_saveable": true
                   }
                 ]
               }
@@ -47231,6 +47232,11 @@
             ],
             "title": "Website",
             "description": "Where the source lives on the web, for its credit to link to."
+          },
+          "pictures_saveable": {
+            "type": "boolean",
+            "title": "Pictures Saveable",
+            "description": "Whether the source's terms let its pictures be saved as an item's own media. When false they are only shown live."
           }
         },
         "type": "object",
@@ -47240,7 +47246,8 @@
           "needs_api_key",
           "kinds",
           "attribution",
-          "website"
+          "website",
+          "pictures_saveable"
         ],
         "title": "EnrichmentProviderResponse",
         "description": "An outside source an administrator has turned on.",
@@ -47260,6 +47267,7 @@
             ],
             "label": "The Movie Database",
             "needs_api_key": true,
+            "pictures_saveable": true,
             "website": "https://www.themoviedb.org"
           }
         ]
