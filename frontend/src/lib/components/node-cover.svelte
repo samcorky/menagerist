@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { listNodeMedia } from '$lib/api/client';
+	import { listNodeMedia, type EnrichmentProviderResponse } from '$lib/api/client';
+	import { enrichmentProviders } from '$lib/provider-labels';
+	import { sourceLabel } from '$lib/source-pictures';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 
 	let {
@@ -32,13 +34,20 @@
 						full: cover.content_url ?? cover.thumbnail_url ?? null,
 						// The thumbnail's size gives the picture's shape before any of it loads.
 						width: cover.thumbnail_width ?? undefined,
-						height: cover.thumbnail_height ?? undefined
+						height: cover.thumbnail_height ?? undefined,
+						// A cover kept from a source says which, so it is not taken for a photo.
+						source: cover.source_provider ?? null
 					};
 				})
 	);
 
 	let thumbLoaded = $state(false);
 	let fullLoaded = $state(false);
+	let providers = $state<EnrichmentProviderResponse[]>([]);
+
+	$effect(() => {
+		if (hiRes) void enrichmentProviders().then((list) => (providers = list));
+	});
 
 	$effect(() => {
 		void nodeId; // reactive dependency - reset when nodeId changes
@@ -66,7 +75,18 @@
 	/>
 {/snippet}
 
-{#snippet picture(src: string)}
+{#snippet sourceBadge(key: string | null | undefined)}
+	{#if hiRes && key}
+		<span
+			data-testid="cover-source"
+			class="pointer-events-none z-10 col-start-1 row-start-1 m-2 inline-flex h-6 items-center self-start justify-self-start rounded-full bg-black/80 px-2.5 text-xs font-medium text-white"
+		>
+			{sourceLabel(providers, key)}
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet picture(src: string, source: string | null = null)}
 	<div class="grid {cls}">
 		{#if !thumbLoaded}
 			{@render waiting(true)}
@@ -84,6 +104,7 @@
 			onload={() => (thumbLoaded = true)}
 			{@attach ifLoaded(() => (thumbLoaded = true))}
 		/>
+		{@render sourceBadge(source)}
 	</div>
 {/snippet}
 
@@ -130,9 +151,10 @@
 						{@attach ifLoaded(() => (fullLoaded = true))}
 						loading="eager"
 					/>
+					{@render sourceBadge(cover.source)}
 				</div>
 			{:else}
-				{@render picture(cover.full ?? cover.thumb)}
+				{@render picture(cover.full ?? cover.thumb, cover.source)}
 			{/if}
 		{:else}
 			{@render children?.()}

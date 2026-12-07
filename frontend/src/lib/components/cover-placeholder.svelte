@@ -44,12 +44,20 @@
 <div data-testid="cover-placeholder" class="space-y-2">
 	{#if picture}
 		<figure data-testid="source-picture" class="space-y-1">
-			<img
-				src={picture.src}
-				alt=""
-				class="w-full rounded-xl border bg-muted/30 object-cover"
-				loading="lazy"
-			/>
+			<div class="relative">
+				<img
+					src={picture.src}
+					alt=""
+					class="w-full rounded-xl border bg-muted/30 object-cover"
+					loading="lazy"
+				/>
+				<span
+					data-testid="source-picture-badge"
+					class="pointer-events-none absolute top-2.5 left-2.5 inline-flex h-6 items-center rounded-full bg-black/80 px-2.5 text-xs font-medium text-white"
+				>
+					{picture.credit}
+				</span>
+			</div>
 			<figcaption class="text-xs text-muted-foreground">
 				Picture from
 				{#if picture.href}

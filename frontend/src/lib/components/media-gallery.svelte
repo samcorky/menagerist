@@ -22,6 +22,7 @@
 		setMediaSet,
 		clearMediaCover,
 		updateMedia,
+		type EnrichmentProviderResponse,
 		type NodeMediaItemResponse
 	} from '$lib/api/client';
 	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
@@ -36,6 +37,9 @@
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import FileDrop from './file-drop.svelte';
 	import MediaViewer from './media-viewer.svelte';
+	import SourcePictures from './source-pictures.svelte';
+	import { enrichmentProviders } from '$lib/provider-labels';
+	import { sourceLabel } from '$lib/source-pictures';
 	import {
 		acceptAttribute,
 		acceptsFile,
@@ -87,6 +91,12 @@
 	let renameValue = $state('');
 	let renameSaving = $state(false);
 	let renameInput = $state<HTMLInputElement | null>(null);
+
+	// The sources that are on: to name where a kept picture came from, and to offer its siblings.
+	let providers = $state<EnrichmentProviderResponse[]>([]);
+	$effect(() => {
+		void enrichmentProviders().then((list) => (providers = list));
+	});
 
 	let viewerOpen = $state(false);
 	let viewerIndex = $state(0);
@@ -515,6 +525,14 @@
 								{asset.filename}
 							</Attachment.Title>
 							<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
+							{#if asset.source_provider}
+								<span
+									class="block truncate text-xs text-muted-foreground"
+									data-testid="file-source"
+								>
+									From {sourceLabel(providers, asset.source_provider)}
+								</span>
+							{/if}
 							{#if coverIds.has(asset.id)}
 								<span
 									data-testid="cover-badge"
@@ -816,6 +834,19 @@
 	{:else}
 		<p class="text-center text-xs text-muted-foreground">No files attached yet.</p>
 	{/if}
+
+	<SourcePictures
+		{nodeId}
+		{sets}
+		assets={displayAssets}
+		{providers}
+		{counts}
+		hasCover={coverIds.size > 0}
+		onsaved={async (asCover) => {
+			await loadMedia();
+			if (asCover) oncoverchange?.();
+		}}
+	/>
 </div>
 
 <MediaViewer
