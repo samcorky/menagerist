@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 from app.shared_kernel.progress import ProgressSnapshot
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from datetime import timedelta
     from pathlib import Path
 
@@ -36,16 +35,9 @@ class LocalProgressStore:
     what ages a snapshot out.
     """
 
-    def __init__(
-        self,
-        root: Path,
-        operation: str,
-        *,
-        clock: Callable[[], float] = time.time,
-    ) -> None:
+    def __init__(self, root: Path, operation: str) -> None:
         self._directory = root / PROGRESS_DIRECTORY
         self._path = self._directory / f"{operation}.json"
-        self._clock = clock
 
     async def write(self, snapshot: ProgressSnapshot) -> None:
         """Replace the file in one rename so a reader never sees half a snapshot."""
@@ -63,7 +55,7 @@ class LocalProgressStore:
 
     def _read(self, max_age: float) -> ProgressSnapshot | None:
         try:
-            age = self._clock() - self._path.stat().st_mtime
+            age = time.time() - self._path.stat().st_mtime
             if age > max_age:
                 return None
             return decode(self._path.read_bytes())
