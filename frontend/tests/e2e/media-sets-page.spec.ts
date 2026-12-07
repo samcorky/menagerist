@@ -233,3 +233,22 @@ test('a file dropped anywhere on a set goes into it', async ({ page, request }) 
 	);
 	expect(dropped?.field_key).toBe('receipts');
 });
+
+test('the + beside a set name opens the file chooser for that set', async ({ page, request }) => {
+	const { id } = await setUp(request);
+	await page.goto(`/items/${id}`);
+	await section(page, 'Receipt scans').waitFor();
+
+	const chooser = page.waitForEvent('filechooser');
+	await page.getByRole('button', { name: 'Add files to Receipt scans' }).click();
+	await (
+		await chooser
+	).setFiles({ name: 'plus.txt', mimeType: 'text/plain', buffer: Buffer.from('plus') });
+
+	await expect(page.getByRole('button', { name: 'More actions for plus.txt' })).toBeVisible();
+	const listed = await request.get(`/api/v1/nodes/${id}/media`);
+	const added = ((await listed.json()) as { filename: string; field_key: string | null }[]).find(
+		(m) => m.filename === 'plus.txt'
+	);
+	expect(added?.field_key).toBe('receipts');
+});

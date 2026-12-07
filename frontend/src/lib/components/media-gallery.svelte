@@ -3,6 +3,7 @@
 	import {
 		X,
 		ChevronDown,
+		Plus,
 		FolderInput,
 		File as FileIcon,
 		Star,
@@ -376,6 +377,18 @@
 		toast.success(`Moved to ${setFor(sets, key)?.label ?? 'Photos'}`);
 	}
 
+	// The + beside a set's name opens the file chooser for it, with no drop zone in the way.
+	function chooseFiles(fieldKey: string | null, accept: string | undefined) {
+		const input = document.createElement('input');
+		input.type = 'file';
+		input.multiple = true;
+		if (accept) input.accept = accept;
+		input.onchange = () => {
+			if (input.files) void uploadFiles(input.files, fieldKey);
+		};
+		input.click();
+	}
+
 	function removeUpload(entry: UploadingEntry) {
 		if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
 		uploading = uploading.filter((u) => u.id !== entry.id);
@@ -443,12 +456,9 @@
 	fileUploads: UploadingEntry[],
 	dropTile: Snippet | null = null
 )}
-	<!-- Images: media cards in a grid, with a card-sized place to add more first -->
+	<!-- Images: media cards in a grid, with a card-sized place to add more last -->
 	{#if images.length > 0 || imageUploads.length > 0 || dropTile}
 		<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
-			{#if dropTile}
-				<div class="w-30 max-w-full">{@render dropTile()}</div>
-			{/if}
 			{#each imageUploads as u (u.id)}
 				<Attachment.Root orientation="vertical" state={u.progress} class="w-full">
 					<Attachment.Media variant="image">
@@ -564,6 +574,9 @@
 					</div>
 				</Attachment.Root>
 			{/each}
+			{#if dropTile}
+				<div class="w-30 max-w-full">{@render dropTile()}</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -742,12 +755,25 @@
 							void uploadFiles(e.dataTransfer.files, key);
 						}}
 					>
-						<h3 class="text-sm font-semibold">
-							{group.set?.label ?? 'Photos'}
-							<span class="font-normal text-muted-foreground">
-								({group.files.length}{group.set?.max ? ` of ${group.set.max}` : ''})
-							</span>
-						</h3>
+						<div class="flex items-center justify-between gap-2">
+							<h3 class="text-sm font-semibold">
+								{group.set?.label ?? 'Photos'}
+								<span class="font-normal text-muted-foreground">
+									({group.files.length}{group.set?.max ? ` of ${group.set.max}` : ''})
+								</span>
+							</h3>
+							<Button
+								variant="ghost"
+								size="icon"
+								class="size-7 pointer-coarse:size-11"
+								aria-label="Add files to {group.set?.label ?? 'Photos'}"
+								title="Add files"
+								disabled={group.set ? roomIn(group.set, counts[group.set.key] ?? 0) === 0 : false}
+								onclick={() => chooseFiles(key, acceptAttribute(group.set))}
+							>
+								<Plus />
+							</Button>
+						</div>
 						{#snippet dropTile()}
 							<FileDrop
 								tile
