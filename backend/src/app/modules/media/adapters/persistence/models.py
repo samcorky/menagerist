@@ -51,3 +51,5 @@ class MediaAttachmentModel(IdentifiableMixin, TimestampedMixin, Base):
     target_type: Mapped[str] = mapped_column(index=True)
     target_id: Mapped[uuid.UUID] = mapped_column(index=True)
     attribute_key: Mapped[str | None]
+    # The media field (set) the file belongs to; none is the item's default set.
+    field_key: Mapped[str | None] = mapped_column(default=None)

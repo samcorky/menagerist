@@ -58,6 +58,7 @@ class SqlAlchemyMediaAttachmentRepository:
             attribute_key=AttachmentKey(row.attribute_key)
             if row.attribute_key
             else None,
+            field_key=row.field_key,
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
@@ -69,6 +70,7 @@ class SqlAlchemyMediaAttachmentRepository:
             target_type=attachment.target_type.value,
             target_id=attachment.target_id,
             attribute_key=attachment.attribute_key,
+            field_key=attachment.field_key,
             created_at=attachment.created_at,
             updated_at=attachment.updated_at,
         )
@@ -170,6 +172,7 @@ class SqlAlchemyMediaAttachmentRepository:
         if row is None:
             return
         row.attribute_key = attachment.attribute_key
+        row.field_key = attachment.field_key
         row.updated_at = attachment.updated_at
         await self._session.flush()
 

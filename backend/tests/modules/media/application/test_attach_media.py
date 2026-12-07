@@ -203,3 +203,30 @@ async def test_attach_without_key_is_allowed_when_target_has_cover() -> None:
         )
         == 2
     )
+
+
+async def test_an_asset_is_attached_into_the_set_it_is_given() -> None:
+    """The command's set is kept on the attachment; without one it has none."""
+    use_case, assets, _, _ = _make_use_case()
+    asset = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="box.jpg",
+        content_type="image/jpeg",
+        size=10,
+        sha256="b",
+    )
+    asset.promote()
+    await assets.add(asset)
+    node_id = uuid.uuid4()
+
+    kept = await use_case.handle(
+        AttachMediaCommand(
+            asset_id=asset.id,
+            target_type=AttachmentTarget.NODE,
+            target_id=node_id,
+            field_key="box-photos",
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert kept.field_key == "box-photos"

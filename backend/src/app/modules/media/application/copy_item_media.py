@@ -113,6 +113,7 @@ class CopyItemMedia(CommandHandler[MediaUnitOfWork, CopyItemMediaCommand, int]):
                             target_type=AttachmentTarget.NODE,
                             target_id=command.target_id,
                             attribute_key=attachment.attribute_key,
+                            field_key=attachment.field_key,
                         )
                     )
                     added += 1

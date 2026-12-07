@@ -113,3 +113,25 @@ async def test_list_node_media_excludes_other_nodes() -> None:
 
     assert len(result) == 1
     assert result[0].asset.id == asset_a.id
+
+
+async def test_list_node_media_says_which_set_each_belongs_to() -> None:
+    """Each result carries its set, or none for the default set."""
+    use_case, assets, attachments = _make_use_case()
+    node_id = uuid.uuid4()
+    boxed, loose = _make_asset("box.jpg"), _make_asset("loose.jpg")
+    await assets.add(boxed)
+    await assets.add(loose)
+    await attachments.add(
+        MediaAttachment.for_node(
+            asset_id=boxed.id, node_id=node_id, field_key="box-photos"
+        )
+    )
+    await attachments.add(MediaAttachment.for_node(asset_id=loose.id, node_id=node_id))
+
+    result = await use_case.handle(ListNodeMediaQuery(node_id=node_id), SYSTEM_ACTOR)
+
+    assert {item.asset.filename: item.field_key for item in result} == {
+        "box.jpg": "box-photos",
+        "loose.jpg": None,
+    }

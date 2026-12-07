@@ -38,6 +38,7 @@ from app.modules.media.adapters.api.dependencies import (
     get_orphan_media_use_case,
     get_promote_media_use_case,
     get_set_media_cover_use_case,
+    get_set_media_set_use_case,
     get_stage_media_use_case,
     get_update_media_use_case,
     get_upload_and_attach_use_case,
@@ -56,6 +57,7 @@ from app.modules.media.adapters.api.media.schemas import (
     MediaAssetResponse,
     MediaAttachmentResponse,
     NodeMediaItemResponse,
+    SetRequest,
     UpdateMediaRequest,
 )
 from app.modules.media.application.attach_media import AttachMedia
@@ -73,6 +75,7 @@ from app.modules.media.application.promote_media import (
     PromoteMediaCommand,
 )
 from app.modules.media.application.set_media_cover import SetMediaCover
+from app.modules.media.application.set_media_set import SetMediaSet
 from app.modules.media.application.stage_media import StageMedia, StageMediaCommand
 from app.modules.media.application.update_media import UpdateMedia
 from app.modules.media.application.upload_and_attach_media import (
@@ -189,6 +192,13 @@ async def upload_and_attach_media(
         AttachmentKey | None,
         Form(description="The slot it fills, such as `cover`; none for a plain one."),
     ] = None,
+    field_key: Annotated[
+        str | None,
+        Form(
+            description="The set it belongs to: the key of one of the item type's "
+            + "media fields; none for the item's default set."
+        ),
+    ] = None,
 ) -> MediaAttachmentResponse:
     """Stream a file to storage and attach it to a graph entity in one request."""
     sniffed_content_type, stream = await sniff_and_rechain(_chunks(file))
@@ -201,6 +211,7 @@ async def upload_and_attach_media(
             target_type=target_type,
             target_id=target_id,
             attribute_key=attribute_key,
+            field_key=field_key,
             max_size=settings.max_upload_size,
         ),
         actor,
@@ -463,6 +474,32 @@ async def set_media_cover(
 ) -> MediaAttachmentResponse:
     """Mark the asset's attachment as cover, atomically clearing any previous cover."""
     attachment = await use_case.handle(payload.to_set_command(asset_id), actor)
+    return MediaAttachmentResponse.from_domain(attachment)
+
+
+@router.put(
+    "/{asset_id}/attachments/set",
+    response_model=MediaAttachmentResponse,
+    operation_id="set_media_set",
+    responses={
+        **error_response(
+            MediaAssetNotFoundError,
+            detail="Media asset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+        ),
+        **error_response(
+            MediaAttachmentNotFoundError,
+            detail="No attachment found for the given asset + target",
+        ),
+    },
+)
+async def set_media_set(
+    asset_id: AssetId,
+    payload: SetRequest,
+    use_case: Annotated[SetMediaSet, Depends(get_set_media_set_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> MediaAttachmentResponse:
+    """Move the asset's attachment into a set of the item's media, or out of any."""
+    attachment = await use_case.handle(payload.to_command(asset_id), actor)
     return MediaAttachmentResponse.from_domain(attachment)
 
 

@@ -205,3 +205,34 @@ async def test_cover_assets_stay_inside_the_scope(db_session: AsyncSession) -> N
         )
         == {}
     )
+
+
+async def test_a_set_is_stored_changed_and_read_back(
+    db_session: AsyncSession,
+) -> None:
+    """The set survives a round trip, a move is saved, and a cover can be in one."""
+    repo = SqlAlchemyMediaAttachmentRepository(db_session)
+    node_id = uuid.uuid7()
+    asset = await _asset(db_session)
+    attachment = MediaAttachment.for_node(
+        asset_id=asset.id,
+        node_id=node_id,
+        attribute_key=AttachmentKey.COVER,
+        field_key="box-photos",
+    )
+    await repo.add(attachment)
+
+    [stored] = await repo.list_for_target(
+        AttachmentTarget.NODE, node_id, scope=ContentFilter.everyone()
+    )
+    assert (stored.field_key, stored.attribute_key) == (
+        "box-photos",
+        AttachmentKey.COVER,
+    )
+
+    stored.move_to_set("receipts")
+    await repo.update(stored)
+    [moved] = await repo.list_for_target(
+        AttachmentTarget.NODE, node_id, scope=ContentFilter.everyone()
+    )
+    assert (moved.field_key, moved.attribute_key) == ("receipts", AttachmentKey.COVER)

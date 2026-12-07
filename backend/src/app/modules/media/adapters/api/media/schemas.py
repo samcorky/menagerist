@@ -8,6 +8,7 @@ from app.modules.media.application.attach_media import AttachMediaCommand
 from app.modules.media.application.clear_media_cover import ClearMediaCoverCommand
 from app.modules.media.application.detach_media import DetachMediaCommand
 from app.modules.media.application.set_media_cover import SetMediaCoverCommand
+from app.modules.media.application.set_media_set import SetMediaSetCommand
 from app.modules.media.application.update_media import UpdateMediaCommand
 from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.media.domain.media_attachment import AttachmentKey, AttachmentTarget
@@ -36,6 +37,11 @@ class AttachMediaRequest(RequestModel):
         default=None,
         description="The slot it fills, such as `cover`; none for a plain attachment.",
     )
+    field_key: str | None = Field(
+        default=None,
+        description="The set it belongs to: the key of one of the item type's media "
+        + "fields; none for the item's default set.",
+    )
 
     def to_command(self, asset_id: uuid.UUID) -> AttachMediaCommand:
         """Convert this request into an `AttachMediaCommand` for `asset_id`."""
@@ -44,6 +50,7 @@ class AttachMediaRequest(RequestModel):
             target_type=self.target_type,
             target_id=self.target_id,
             attribute_key=self.attribute_key,
+            field_key=self.field_key,
         )
 
 
@@ -100,6 +107,38 @@ class CoverRequest(RequestModel):
             asset_id=asset_id,
             target_type=self.target_type,
             target_id=self.target_id,
+        )
+
+
+class SetRequest(RequestModel):
+    """Which set of an item's media to move a file into."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "target_type": "node",
+                    "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                    "field_key": "receipts",
+                }
+            ]
+        }
+    )
+
+    target_type: AttachmentTarget = Field(description="What the asset is attached to.")
+    target_id: uuid.UUID = Field(description="The id of what it is attached to.")
+    field_key: str | None = Field(
+        description="The key of the media field whose set it moves into; null for the "
+        + "item's default set."
+    )
+
+    def to_command(self, asset_id: uuid.UUID) -> SetMediaSetCommand:
+        """Convert this request into a `SetMediaSetCommand` for `asset_id`."""
+        return SetMediaSetCommand(
+            asset_id=asset_id,
+            target_type=self.target_type,
+            target_id=self.target_id,
+            field_key=self.field_key,
         )
 
 
@@ -183,7 +222,9 @@ class NodeMediaItemResponse(BaseModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "examples": [{**_EXAMPLE, "attribute_key": "cover"}],
+            "examples": [
+                {**_EXAMPLE, "attribute_key": "cover", "field_key": "box-photos"}
+            ],
         }
     )
 
@@ -208,12 +249,20 @@ class NodeMediaItemResponse(BaseModel):
     attribute_key: AttachmentKey | None = Field(
         description="The slot it fills on the item, such as `cover`; null if none."
     )
+    field_key: str | None = Field(
+        description="The set it is in: the key of one of the item type's media "
+        + "fields; null for the item's default set."
+    )
 
     @classmethod
     def from_domain(cls, item: NodeMediaItem) -> NodeMediaItemResponse:
         """Build a response from a `NodeMediaItem`."""
         base = MediaAssetResponse.from_domain(item.asset)
-        return cls(**base.model_dump(), attribute_key=item.attribute_key)
+        return cls(
+            **base.model_dump(),
+            attribute_key=item.attribute_key,
+            field_key=item.field_key,
+        )
 
 
 class MediaAttachmentResponse(BaseModel):
@@ -228,6 +277,7 @@ class MediaAttachmentResponse(BaseModel):
                     "target_type": "node",
                     "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                     "attribute_key": "cover",
+                    "field_key": "box-photos",
                     "created_at": "2026-09-07T10:00:00Z",
                 }
             ]
@@ -241,6 +291,10 @@ class MediaAttachmentResponse(BaseModel):
     attribute_key: AttachmentKey | None = Field(
         description="The slot it fills, such as `cover`; null for a plain attachment."
     )
+    field_key: str | None = Field(
+        description="The set it is in: the key of one of the item type's media "
+        + "fields; null for the item's default set."
+    )
     created_at: datetime = Field(description="When it was attached.")
 
     @classmethod
@@ -252,5 +306,6 @@ class MediaAttachmentResponse(BaseModel):
             target_type=attachment.target_type.value,
             target_id=attachment.target_id,
             attribute_key=attachment.attribute_key,
+            field_key=attachment.field_key,
             created_at=attachment.created_at,
         )

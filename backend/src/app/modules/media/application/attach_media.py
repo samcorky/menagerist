@@ -38,6 +38,7 @@ class AttachMediaCommand:
     target_type: AttachmentTarget
     target_id: uuid.UUID
     attribute_key: AttachmentKey | None = field(default=None)
+    field_key: str | None = field(default=None)
 
 
 class AttachMedia(CommandHandler[MediaUnitOfWork, AttachMediaCommand, MediaAttachment]):
@@ -100,6 +101,7 @@ class AttachMedia(CommandHandler[MediaUnitOfWork, AttachMediaCommand, MediaAttac
                 target_type=command.target_type,
                 target_id=command.target_id,
                 attribute_key=command.attribute_key,
+                field_key=command.field_key,
             )
             await repos.attachments.add(attachment)
             await self._uow.commit()

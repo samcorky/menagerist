@@ -154,6 +154,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "media.OrphanMedia": "media:item:write",
     "media.PromoteMedia": "media:item:write",
     "media.SetMediaCover": "media:item:write",
+    "media.SetMediaSet": "media:item:write",
     "media.StageMedia": "media:item:write",
     "media.UpdateMedia": "media:item:write",
     "media.UploadAndAttachMedia": "media:item:write",

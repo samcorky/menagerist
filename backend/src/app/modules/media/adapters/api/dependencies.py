@@ -28,6 +28,7 @@ from app.modules.media.application.list_node_media import ListNodeMedia
 from app.modules.media.application.orphan_media import OrphanMedia
 from app.modules.media.application.promote_media import PromoteMedia
 from app.modules.media.application.set_media_cover import SetMediaCover
+from app.modules.media.application.set_media_set import SetMediaSet
 from app.modules.media.application.stage_media import StageMedia
 from app.modules.media.application.update_media import UpdateMedia
 from app.modules.media.application.upload_and_attach_media import UploadAndAttachMedia
@@ -143,6 +144,13 @@ def get_set_media_cover_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> SetMediaCover:
     return SetMediaCover(uow, guard)
+
+
+def get_set_media_set_use_case(
+    uow: Annotated[MediaUnitOfWork, Depends(get_media_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> SetMediaSet:
+    return SetMediaSet(uow, guard)
 
 
 def get_clear_media_cover_use_case(

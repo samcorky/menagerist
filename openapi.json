@@ -14517,6 +14517,13 @@
                 },
                 "description": "Clear media cover with the id from this response."
               },
+              "SetMediaSet": {
+                "operationId": "set_media_set",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Set media set with the id from this response."
+              },
               "PromoteMedia": {
                 "operationId": "promote_media",
                 "parameters": {
@@ -14767,6 +14774,7 @@
                   "asset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "attribute_key": "cover",
                   "created_at": "2026-09-07T10:00:00Z",
+                  "field_key": "box-photos",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
                   "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "target_type": "node"
@@ -15160,6 +15168,13 @@
                 },
                 "description": "Clear media cover with the id from this response."
               },
+              "SetMediaSet": {
+                "operationId": "set_media_set",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Set media set with the id from this response."
+              },
               "PromoteMedia": {
                 "operationId": "promote_media",
                 "parameters": {
@@ -15459,6 +15474,13 @@
                   "asset_id": "$response.body#/id"
                 },
                 "description": "Clear media cover with the id from this response."
+              },
+              "SetMediaSet": {
+                "operationId": "set_media_set",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Set media set with the id from this response."
               },
               "PromoteMedia": {
                 "operationId": "promote_media",
@@ -16309,6 +16331,7 @@
                   "asset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "attribute_key": "cover",
                   "created_at": "2026-09-07T10:00:00Z",
+                  "field_key": "box-photos",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
                   "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "target_type": "node"
@@ -16782,6 +16805,7 @@
                   "asset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "attribute_key": "cover",
                   "created_at": "2026-09-07T10:00:00Z",
+                  "field_key": "box-photos",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
                   "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
                   "target_type": "node"
@@ -17157,6 +17181,220 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/cover"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "media:item:write"
+      }
+    },
+    "/api/v1/media/{asset_id}/attachments/set": {
+      "put": {
+        "tags": [
+          "v1",
+          "Media"
+        ],
+        "summary": "Set Media Set",
+        "description": "Move the asset's attachment into a set of the item's media, or out of any.\n\n**Requires permission:** `media:item:write`",
+        "operationId": "set_media_set",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The media asset's id.",
+              "title": "Asset Id"
+            },
+            "description": "The media asset's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaAttachmentResponse"
+                },
+                "example": {
+                  "asset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "attribute_key": "cover",
+                  "created_at": "2026-09-07T10:00:00Z",
+                  "field_key": "box-photos",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
+                  "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                  "target_type": "node"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested media attachment record does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "MediaAttachmentNotFoundError",
+                  "status": 404,
+                  "detail": "No attachment found for the given asset + target",
+                  "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attachments/set"
                     }
                   }
                 }
@@ -17669,6 +17907,7 @@
                     "content_type": "image/jpeg",
                     "content_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/content",
                     "created_at": "2026-09-07T10:00:00Z",
+                    "field_key": "box-photos",
                     "filename": "cover.jpg",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -43293,6 +43532,18 @@
               }
             ],
             "description": "The slot it fills, such as `cover`; none for a plain attachment."
+          },
+          "field_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Key",
+            "description": "The set it belongs to: the key of one of the item type's media fields; none for the item's default set."
           }
         },
         "additionalProperties": false,
@@ -49888,6 +50139,18 @@
             ],
             "description": "The slot it fills, such as `cover`; null for a plain attachment."
           },
+          "field_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Key",
+            "description": "The set it is in: the key of one of the item type's media fields; null for the item's default set."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -49902,6 +50165,7 @@
           "target_type",
           "target_id",
           "attribute_key",
+          "field_key",
           "created_at"
         ],
         "title": "MediaAttachmentResponse",
@@ -49911,6 +50175,7 @@
             "asset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "attribute_key": "cover",
             "created_at": "2026-09-07T10:00:00Z",
+            "field_key": "box-photos",
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
             "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
             "target_type": "node"
@@ -50855,6 +51120,18 @@
               }
             ],
             "description": "The slot it fills on the item, such as `cover`; null if none."
+          },
+          "field_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Key",
+            "description": "The set it is in: the key of one of the item type's media fields; null for the item's default set."
           }
         },
         "type": "object",
@@ -50871,7 +51148,8 @@
           "thumbnail_height",
           "created_at",
           "updated_at",
-          "attribute_key"
+          "attribute_key",
+          "field_key"
         ],
         "title": "NodeMediaItemResponse",
         "description": "A media asset with its attachment slot label, as returned by list_node_media.",
@@ -50881,6 +51159,7 @@
             "content_type": "image/jpeg",
             "content_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/content",
             "created_at": "2026-09-07T10:00:00Z",
+            "field_key": "box-photos",
             "filename": "cover.jpg",
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -54384,6 +54663,48 @@
         "title": "SetOwnAvatarBody",
         "description": "The multipart form for `set_own_avatar`."
       },
+      "SetRequest": {
+        "properties": {
+          "target_type": {
+            "$ref": "#/components/schemas/AttachmentTarget",
+            "description": "What the asset is attached to."
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id",
+            "description": "The id of what it is attached to."
+          },
+          "field_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Key",
+            "description": "The key of the media field whose set it moves into; null for the item's default set."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_type",
+          "target_id",
+          "field_key"
+        ],
+        "title": "SetRequest",
+        "description": "Which set of an item's media to move a file into.",
+        "examples": [
+          {
+            "field_key": "receipts",
+            "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+            "target_type": "node"
+          }
+        ]
+      },
       "SetTypeSourcesRequest": {
         "properties": {
           "sources": {
@@ -56258,6 +56579,18 @@
               }
             ],
             "description": "The slot it fills, such as `cover`; none for a plain one."
+          },
+          "field_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Key",
+            "description": "The set it belongs to: the key of one of the item type's media fields; none for the item's default set."
           }
         },
         "type": "object",
