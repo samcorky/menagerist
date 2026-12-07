@@ -348,3 +348,33 @@ async def test_cover_upload_is_refused_before_staging_when_cover_exists() -> Non
 
     assert assets._assets == {}
     assert storage._files == {}
+
+
+async def test_a_file_kept_from_a_source_carries_where_it_came_from() -> None:
+    """The source named on the command is recorded on the file, not on the upload."""
+    uow, assets, _, storage = _make_uow_and_repos()
+    use_case = UploadAndAttachMedia(
+        uow,
+        InMemoryAccessGuard(),
+        storage,
+        _AllowAllPolicy(),
+        InMemoryImageProcessor(),
+        _AllowAllTargets(),
+    )
+
+    attachment = await use_case.handle(
+        UploadAndAttachMediaCommand(
+            filename="TMDB poster.jpg",
+            content_type="image/jpeg",
+            stream=_stream(b"img"),
+            target_type=AttachmentTarget.NODE,
+            target_id=uuid.uuid4(),
+            source_provider="tmdb",
+            source_ref="poster.jpg",
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    asset = await assets.get(attachment.asset_id, scope=ContentFilter.everyone())
+    assert asset is not None
+    assert (asset.source_provider, asset.source_ref) == ("tmdb", "poster.jpg")

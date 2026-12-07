@@ -14445,6 +14445,8 @@
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                   "size": 204800,
+                  "source_provider": "tmdb",
+                  "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -15084,6 +15086,8 @@
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                   "size": 204800,
+                  "source_provider": "tmdb",
+                  "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -15410,6 +15414,8 @@
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                   "size": 204800,
+                  "source_provider": "tmdb",
+                  "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -17452,6 +17458,8 @@
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                   "size": 204800,
+                  "source_provider": "tmdb",
+                  "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -17678,6 +17686,8 @@
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                   "size": 204800,
+                  "source_provider": "tmdb",
+                  "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -17912,6 +17922,8 @@
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                     "size": 204800,
+                    "source_provider": "tmdb",
+                    "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                     "status": "attached",
                     "thumbnail_height": 240,
                     "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -50298,6 +50310,30 @@
             "title": "Thumbnail Height",
             "description": "The thumbnail's height in pixels, upright; null if not known."
           },
+          "source_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Provider",
+            "description": "The key of the source it was kept from, such as `tmdb`; null for a file a person uploaded."
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref",
+            "description": "The source's reference to the picture it was kept from; null for a file a person uploaded."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -50323,6 +50359,8 @@
           "thumbnail_url",
           "thumbnail_width",
           "thumbnail_height",
+          "source_provider",
+          "source_ref",
           "created_at",
           "updated_at"
         ],
@@ -50337,6 +50375,8 @@
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             "size": 204800,
+            "source_provider": "tmdb",
+            "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
             "status": "attached",
             "thumbnail_height": 240,
             "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
@@ -51340,6 +51380,30 @@
             "title": "Thumbnail Height",
             "description": "The thumbnail's height in pixels, upright; null if not known."
           },
+          "source_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Provider",
+            "description": "The key of the source it was kept from, such as `tmdb`; null for a file a person uploaded."
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref",
+            "description": "The source's reference to the picture it was kept from; null for a file a person uploaded."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -51388,6 +51452,8 @@
           "thumbnail_url",
           "thumbnail_width",
           "thumbnail_height",
+          "source_provider",
+          "source_ref",
           "created_at",
           "updated_at",
           "attribute_key",
@@ -51406,6 +51472,8 @@
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             "size": 204800,
+            "source_provider": "tmdb",
+            "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
             "status": "attached",
             "thumbnail_height": 240,
             "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",

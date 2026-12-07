@@ -167,6 +167,8 @@ _EXAMPLE: dict[str, Any] = {
     "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
     "thumbnail_width": 320,
     "thumbnail_height": 240,
+    "source_provider": "tmdb",
+    "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
     "created_at": "2026-09-07T10:00:00Z",
     "updated_at": "2026-09-07T10:00:00Z",
 }
@@ -193,6 +195,14 @@ class MediaAssetResponse(BaseModel):
     thumbnail_height: int | None = Field(
         description="The thumbnail's height in pixels, upright; null if not known."
     )
+    source_provider: str | None = Field(
+        description="The key of the source it was kept from, such as `tmdb`; null for "
+        + "a file a person uploaded."
+    )
+    source_ref: str | None = Field(
+        description="The source's reference to the picture it was kept from; null for "
+        + "a file a person uploaded."
+    )
     created_at: datetime = Field(description="When it was uploaded.")
     updated_at: datetime = Field(description="When it last changed.")
 
@@ -212,6 +222,8 @@ class MediaAssetResponse(BaseModel):
             ),
             thumbnail_width=asset.thumbnail_width,
             thumbnail_height=asset.thumbnail_height,
+            source_provider=asset.source_provider,
+            source_ref=asset.source_ref,
             created_at=asset.created_at,
             updated_at=asset.updated_at,
         )
@@ -243,6 +255,14 @@ class NodeMediaItemResponse(BaseModel):
     )
     thumbnail_height: int | None = Field(
         description="The thumbnail's height in pixels, upright; null if not known."
+    )
+    source_provider: str | None = Field(
+        description="The key of the source it was kept from, such as `tmdb`; null for "
+        + "a file a person uploaded."
+    )
+    source_ref: str | None = Field(
+        description="The source's reference to the picture it was kept from; null for "
+        + "a file a person uploaded."
     )
     created_at: datetime = Field(description="When it was uploaded.")
     updated_at: datetime = Field(description="When it last changed.")

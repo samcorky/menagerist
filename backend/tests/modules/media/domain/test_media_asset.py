@@ -252,3 +252,34 @@ def test_orphan_raises_if_already_orphaned() -> None:
 
     with pytest.raises(ValidationError, match="cannot orphan"):
         asset.orphan()
+
+
+def test_an_asset_has_no_source_unless_it_came_from_one() -> None:
+    """A file a person uploads carries no source."""
+    asset = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="mine.jpg",
+        content_type="image/jpeg",
+        size=1,
+        sha256="a",
+    )
+
+    assert (asset.source_provider, asset.source_ref) == (None, None)
+
+
+def test_an_asset_kept_from_a_source_remembers_which_and_its_copy_does_too() -> None:
+    """The source follows the file, so a duplicated item still credits it."""
+    asset = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="TMDB poster.jpg",
+        content_type="image/jpeg",
+        size=1,
+        sha256="a",
+        source_provider="tmdb",
+        source_ref="poster.jpg",
+    )
+
+    copy = asset.duplicate(owner_id=SYSTEM_ACTOR.id)
+
+    assert (asset.source_provider, asset.source_ref) == ("tmdb", "poster.jpg")
+    assert (copy.source_provider, copy.source_ref) == ("tmdb", "poster.jpg")

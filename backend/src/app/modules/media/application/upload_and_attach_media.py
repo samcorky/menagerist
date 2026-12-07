@@ -45,6 +45,8 @@ class UploadAndAttachMediaCommand:
     field_key: str | None = field(default=None)
     sniffed_content_type: str | None = field(default=None)
     max_size: int | None = field(default=None)
+    source_provider: str | None = field(default=None)
+    source_ref: str | None = field(default=None)
 
 
 class UploadAndAttachMedia(
@@ -101,6 +103,8 @@ class UploadAndAttachMedia(
                     stream=command.stream,
                     sniffed_content_type=command.sniffed_content_type,
                     max_size=command.max_size,
+                    source_provider=command.source_provider,
+                    source_ref=command.source_ref,
                 ),
                 actor,
             )

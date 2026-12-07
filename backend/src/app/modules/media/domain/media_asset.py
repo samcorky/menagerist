@@ -44,6 +44,10 @@ class MediaAsset(Identifiable, Owned, Timestamped):
     # picture's. None for an asset with no thumbnail, or one made before it was kept.
     thumbnail_width: int | None = None
     thumbnail_height: int | None = None
+    # Where the file came from when a person kept a source's picture (the source's key
+    # and its reference to the picture), so it can be credited. None for own uploads.
+    source_provider: str | None = None
+    source_ref: str | None = None
 
     def __post_init__(self) -> None:
         """Validate invariants after construction."""
@@ -60,6 +64,8 @@ class MediaAsset(Identifiable, Owned, Timestamped):
         content_type: str,
         size: int,
         sha256: str,
+        source_provider: str | None = None,
+        source_ref: str | None = None,
     ) -> MediaAsset:
         """Create a new staged media asset."""
         now = datetime.now(UTC)
@@ -70,6 +76,8 @@ class MediaAsset(Identifiable, Owned, Timestamped):
             content_type=content_type,
             size=size,
             sha256=sha256,
+            source_provider=source_provider,
+            source_ref=source_ref,
             status=MediaStatus.STAGED,
             created_at=now,
             updated_at=now,
@@ -93,6 +101,8 @@ class MediaAsset(Identifiable, Owned, Timestamped):
             thumbnail_sha256=self.thumbnail_sha256,
             thumbnail_width=self.thumbnail_width,
             thumbnail_height=self.thumbnail_height,
+            source_provider=self.source_provider,
+            source_ref=self.source_ref,
             created_at=now,
             updated_at=now,
         )
