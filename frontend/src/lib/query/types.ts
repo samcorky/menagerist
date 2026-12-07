@@ -29,8 +29,16 @@ export type DescriptionCondition = {
 };
 /** Both operators need a value (1 to 200 characters). */
 export type NameCondition = { kind: 'name'; op: '~' | '='; value: string };
-/** Whether the item has media; `type` narrows it to images or documents. */
-export type MediaCondition = { kind: 'media'; mode: 'has' | 'none'; type?: MediaType };
+/**
+ * Whether the item has media; `type` narrows it to images or documents, and `field` to one set of
+ * its media (the key of a media field). With neither it counts any media.
+ */
+export type MediaCondition = {
+	kind: 'media';
+	mode: 'has' | 'none';
+	type?: MediaType;
+	field?: string;
+};
 /**
  * One of (`any`, the default) or none of (`none`) the types in `in`, 1 to 50 slugs. With no
  * `in` it means every type: `any` has an item type and `none` has no item type. With some,

@@ -20,6 +20,8 @@ export type RelationshipInfo = {
 
 export type SummaryLookup = {
 	typeLabel(slug: string): string;
+	/** The label of a media set by its key; when absent the key is shown as words. */
+	mediaSetLabel?(key: string): string | null;
 	fieldLabel(type: string, key: string): string;
 	/** The label of a field on any item type; when absent the key is used. */
 	itemFieldLabel?(kind: string, key: string): string | null;
@@ -224,10 +226,17 @@ function listText(items: unknown): string {
 const MEDIA_WORDS = { image: 'an image', document: 'a document' } as const;
 const GONE = 'a collection that no longer exists';
 
-function describeMedia(c: Extract<Condition, { kind: 'media' }>): string {
+/** A set's key as words, for a set no item type names any more: "receipt-scans" is "Receipt scans". */
+function humaniseKey(key: string): string {
+	const words = key.replace(/[-_]+/g, ' ');
+	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function describeMedia(c: Extract<Condition, { kind: 'media' }>, lookup: SummaryLookup): string {
 	const type = c.type === 'image' || c.type === 'document' ? c.type : null;
-	if (c.mode === 'none') return `Has no ${type ?? 'media'}`;
-	return `Has ${type ? MEDIA_WORDS[type] : 'media'}`;
+	const where = c.field ? ` in ${lookup.mediaSetLabel?.(c.field) ?? humaniseKey(c.field)}` : '';
+	if (c.mode === 'none') return `Has no ${type ?? 'media'}${where}`;
+	return `Has ${type ? MEDIA_WORDS[type] : 'media'}${where}`;
 }
 
 function describeCollection(
@@ -310,7 +319,7 @@ function describe(c: Condition, lookup: SummaryLookup): string {
 			return operatorTakesValue(c.op) ? `${subject} ${op} “${c.value ?? ''}”` : `${subject} ${op}`;
 		}
 		case 'media':
-			return describeMedia(c);
+			return describeMedia(c, lookup);
 		case 'collection':
 			return describeCollection(c, lookup);
 		case 'connection':

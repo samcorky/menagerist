@@ -67,10 +67,14 @@ def _where(*children: dict[str, Any], op: str = "and") -> dict[str, Any]:
     return {"v": 1, "where": {"op": op, "children": list(children)}}
 
 
-def _media(mode: str, kind: str | None = None) -> dict[str, Any]:
+def _media(
+    mode: str, kind: str | None = None, field: str | None = None
+) -> dict[str, Any]:
     cond: dict[str, Any] = {"kind": "media", "mode": mode}
     if kind is not None:
         cond["type"] = kind
+    if field is not None:
+        cond["field"] = field
     return cond
 
 
@@ -108,14 +112,15 @@ MANUAL: dict[uuid.UUID, tuple[uuid.UUID, set[str], bool]] = {
 }
 
 # Attachments: item -> (asset owner, content type, status, attribute key).
-ATTACHMENTS: dict[str, tuple[uuid.UUID, str, str, str | None]] = {
-    "photo": (ALICE, "image/png", "attached", None),
-    "doc": (ALICE, "application/pdf", "attached", None),
-    "signed": (ALICE, "image/jpeg", "attached", "signature"),
-    "staged": (ALICE, "image/png", "staged", None),
-    "orphaned": (ALICE, "image/png", "orphaned", None),
-    "foreign": (BOB, "image/png", "attached", None),
-    "bobs": (BOB, "image/png", "attached", None),
+# (owner, content type, status, slot such as the cover, set the file is in)
+ATTACHMENTS: dict[str, tuple[uuid.UUID, str, str, str | None, str | None]] = {
+    "photo": (ALICE, "image/png", "attached", None, "box"),
+    "doc": (ALICE, "application/pdf", "attached", None, "receipts"),
+    "signed": (ALICE, "image/jpeg", "attached", "signature", "box"),
+    "staged": (ALICE, "image/png", "staged", None, "box"),
+    "orphaned": (ALICE, "image/png", "orphaned", None, "box"),
+    "foreign": (BOB, "image/png", "attached", None, "box"),
+    "bobs": (BOB, "image/png", "attached", None, "box"),
 }
 
 _ITEMS = [(name, ALICE) for name in sorted(ALL_ALICE)] + [("bobs", BOB)]
@@ -135,6 +140,42 @@ CASES: list[tuple[str, dict[str, Any], set[str], uuid.UUID]] = [
         ALICE,
     ),
     ("media has document", _where(_media("has", "document")), {"doc"}, ALICE),
+    (
+        "media has in a set counts only that set's ready files",
+        _where(_media("has", field="box")),
+        {"photo", "signed"},
+        ALICE,
+    ),
+    (
+        "media has in another set",
+        _where(_media("has", field="receipts")),
+        {"doc"},
+        ALICE,
+    ),
+    (
+        "media none in a set includes items with media only in other sets",
+        _where(_media("none", field="box")),
+        ALL_ALICE - {"photo", "signed"},
+        ALICE,
+    ),
+    (
+        "media has an image in a set",
+        _where(_media("has", "image", "box")),
+        {"photo", "signed"},
+        ALICE,
+    ),
+    (
+        "media has a document in the box set is nothing",
+        _where(_media("has", "document", "box")),
+        set(),
+        ALICE,
+    ),
+    (
+        "media in a set nobody has is nothing",
+        _where(_media("has", field="unused")),
+        set(),
+        ALICE,
+    ),
     (
         "media none image",
         _where(_media("none", "image")),
@@ -259,9 +300,13 @@ async def _seed_memory(provider: InMemoryExternalConditions) -> GraphRepos:
         ids[name] = node.id
         await nodes.add(node)
         if name in ATTACHMENTS:
-            asset_owner, content_type, status, _ = ATTACHMENTS[name]
+            asset_owner, content_type, status, _, field_key = ATTACHMENTS[name]
             provider.add_attachment(
-                node.id, owner_id=asset_owner, content_type=content_type, status=status
+                node.id,
+                owner_id=asset_owner,
+                content_type=content_type,
+                status=status,
+                field_key=field_key,
             )
     for cid, (owner, members, deleted) in MANUAL.items():
         provider.add_collection(
@@ -300,7 +345,7 @@ async def _seed_postgres(session: AsyncSession) -> GraphRepos:
         ids[name] = node.id
         await repos.nodes.add(node)
         if name in ATTACHMENTS:
-            asset_owner, content_type, status, key = ATTACHMENTS[name]
+            asset_owner, content_type, status, key, field_key = ATTACHMENTS[name]
             asset_id = uuid.uuid7()
             session.add(
                 MediaAssetModel(
@@ -323,6 +368,7 @@ async def _seed_postgres(session: AsyncSession) -> GraphRepos:
                     target_type="node",
                     target_id=node.id,
                     attribute_key=key,
+                    field_key=field_key,
                     created_at=NOW,
                     updated_at=NOW,
                 )

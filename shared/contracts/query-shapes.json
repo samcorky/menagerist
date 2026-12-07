@@ -1983,6 +1983,41 @@
       }
     },
     {
+      "name": "media has in a set",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": "receipts"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media none image in a set",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "none",
+              "type": "image",
+              "field": "box-photos"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
       "name": "collection any one",
       "query": {
         "v": 1,
@@ -6698,6 +6733,60 @@
             {
               "kind": "name",
               "value": "a"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media field not a key",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": "Not a key"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media field not text",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": 5
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media field empty",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": ""
             }
           ]
         },

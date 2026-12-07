@@ -59,11 +59,13 @@ class SqlExternalConditions:
         mode: Literal["has", "none"],
         type: Literal["image", "document"] | None,
         scope: ContentFilter,
+        field: str | None = None,
     ) -> ColumnElement[bool]:
         """The item has (or has no) attached, ready media owned inside `scope`.
 
-        Any attribute key counts. Thumbnails are not separate assets, and staged
-        or orphaned assets are not ready, so none of them count.
+        Any attribute key counts, and with `field` only the files in that set.
+        Thumbnails are not separate assets, and staged or orphaned assets are not
+        ready, so none of them count.
         """
         conditions = [
             MediaAssetModel.id == MediaAttachmentModel.asset_id,
@@ -72,6 +74,8 @@ class SqlExternalConditions:
             MediaAssetModel.status == MediaStatus.ATTACHED.value,
             owned_by(MediaAssetModel, scope.user_id),
         ]
+        if field is not None:
+            conditions.append(MediaAttachmentModel.field_key == field)
         if type == "image":
             conditions.append(MediaAssetModel.content_type.like(_IMAGE))
         elif type == "document":
@@ -83,7 +87,7 @@ class SqlExternalConditions:
         )
         return has_media if mode == "has" else not_(has_media)
 
-    def media_matches(self, *_args: object) -> bool:
+    def media_matches(self, *_args: object, **_kwargs: object) -> bool:
         """Not available: the in-memory evaluator has its own source."""
         raise NotImplementedError
 

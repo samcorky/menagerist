@@ -25,6 +25,7 @@
 		toWidget,
 		valueShape,
 		withCollectionIds,
+		withMediaSet,
 		withMediaType,
 		type BuilderView,
 		type RelativeMode
@@ -55,6 +56,16 @@
 	} = $props();
 
 	const label = $derived(`${name}, value`);
+
+	// The sets a media row can narrow to. A set the types no longer define stays listed while a
+	// row still names it, so the row never silently changes.
+	const mediaSetChoices = $derived.by(() => {
+		const known = view.catalogue.mediaSets;
+		const named = condition.kind === 'media' ? condition.field : undefined;
+		return named && !known.some((set) => set.key === named)
+			? [...known, { key: named, label: named }]
+			: known;
+	});
 	const DATE_PROP: JsonSchemaProperty = { title: 'Date', type: 'string', format: 'date' };
 
 	const field = $derived(fieldOf(condition, view.catalogue));
@@ -373,6 +384,19 @@
 				<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
 			{/each}
 		</NativeSelect.Root>
+		{#if mediaSetChoices.length > 0}
+			<NativeSelect.Root
+				class="w-fit max-w-full [&_select]:h-9"
+				aria-label="{name}, set"
+				value={condition.field ?? ''}
+				onchange={(e) => onchange(withMediaSet(condition, e.currentTarget.value || null), false)}
+			>
+				<NativeSelect.Option value="">in any set</NativeSelect.Option>
+				{#each mediaSetChoices as option (option.key)}
+					<NativeSelect.Option value={option.key}>in {option.label}</NativeSelect.Option>
+				{/each}
+			</NativeSelect.Root>
+		{/if}
 	{:else if condition.kind === 'collection'}
 		<div role="group" aria-label={label} class="flex flex-wrap gap-2">
 			{#each chosenCollections as id (id)}

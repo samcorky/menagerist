@@ -857,6 +857,7 @@ class WorldExternalConditions:
         mode: str,
         type: str | None,
         scope: ContentFilter,
+        field: str | None = None,
     ) -> bool:
         """Whether the item has ready media owned inside `scope`."""
         assets = self._media.assets._assets  # type: ignore[attr-defined]
@@ -868,6 +869,7 @@ class WorldExternalConditions:
                 and asset is not None
                 and asset.status == "attached"
                 and scope.covers(asset.owner_id)
+                and (field is None or attachment.field_key == field)
                 and (
                     type is None
                     or asset.content_type.startswith("image/") == (type == "image")

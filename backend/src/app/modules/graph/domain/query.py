@@ -49,6 +49,8 @@ _DATE_OPERATORS: Final = frozenset({"=", ">", ">=", "<", "<=", "between"})
 _GROUP_OPS: Final = ("and", "or", "not")
 _SORT_BYS: Final = frozenset({"name", "created", "updated", "edited", "field"})
 _MEDIA_TYPES: Final = frozenset({"image", "document"})
+# A set of an item's media is named by a media field's key, as the media module checks.
+_SET_KEY: Final = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _BETWEEN_LENGTH: Final = 2
 _REL: Final = re.compile(r"([+-]?[0-9]{1,3})([dwmy])")
 _INF: Final = float("inf")
@@ -160,11 +162,14 @@ class TagCondition:
 class MediaCondition:
     """The item has (`has`) or lacks (`none`) ready media of the caller's own.
 
-    `type` narrows to images or to everything else (documents).
+    `type` narrows to images or to everything else (documents). `field` narrows to one
+    set of the item's media: the key of one of its type's media fields. The default set
+    has no key, so it cannot be asked for alone.
     """
 
     mode: Literal["has", "none"]
     type: Literal["image", "document"] | None = None
+    field: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -654,9 +659,16 @@ def _media(data: Mapping[str, object], path: str) -> MediaCondition:
     if kind is not None and (not isinstance(kind, str) or kind not in _MEDIA_TYPES):
         msg = "'type' must be image or document."
         raise InvalidQueryError(msg, path=path)
+    field = data.get("field")
+    if field is not None and (
+        not isinstance(field, str) or _SET_KEY.fullmatch(field) is None
+    ):
+        msg = "'field' must be the key of a media field."
+        raise InvalidQueryError(msg, path=path)
     return MediaCondition(
         mode=cast("Literal['has', 'none']", mode),
         type=cast("Literal['image', 'document'] | None", kind),
+        field=field,
     )
 
 
@@ -831,7 +843,7 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "type": frozenset({"kind", "mode", "in"}),
     "favourite": frozenset({"kind", "value"}),
     "tag": frozenset({"kind", "mode", "tags"}),
-    "media": frozenset({"kind", "mode", "type"}),
+    "media": frozenset({"kind", "mode", "type", "field"}),
     "collection": frozenset({"kind", "mode", "in"}),
     "connection": frozenset(
         {"kind", "mode", "relationship", "direction", "item", "where", "depth"}
