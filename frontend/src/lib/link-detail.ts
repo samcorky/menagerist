@@ -1,4 +1,5 @@
 import type { EdgeTypeResponse } from '$lib/api/client';
+import { readHighlights } from '$lib/schema-meta';
 
 // What a source says about a record's link (the part played, the job done) kept on the connection
 // made from it (#1185). Nothing here knows what the detail means: it goes into one of the
@@ -46,4 +47,12 @@ export function detailValues(
 	return Object.fromEntries(
 		[...lines].map(([itemId, seen]) => [itemId, { [field]: seen.join(', ') }])
 	);
+}
+
+/** Whether the connection type shows `field` on a connection's card, as its own highlights say. */
+export function shownOnConnection(
+	type: Pick<EdgeTypeResponse, 'attributes_schema'>,
+	field: string
+): boolean {
+	return readHighlights(type.attributes_schema, 'connection').some((entry) => entry.key === field);
 }

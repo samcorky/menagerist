@@ -31,7 +31,8 @@ async function chooseWay(dialog: import('@playwright/test').Locator, slug: strin
 async function setUp(
 	page: import('./fixtures').Page,
 	request: import('@playwright/test').APIRequestContext,
-	withPart = false
+	withPart = false,
+	showPart = false
 ) {
 	const filmType = await makeItemType(request, uniqueName('Film'));
 	const personType = await makeItemType(request, uniqueName('Person'));
@@ -53,7 +54,8 @@ async function setUp(
 						type: 'object',
 						properties: {
 							part: { type: 'string', title: 'Part played', 'x-menagerist': { kind: 'text' } }
-						}
+						},
+						'x-menagerist': showPart ? { highlights: { connection: [{ key: 'part' }] } } : undefined
 					}
 				: undefined
 		}
@@ -195,6 +197,7 @@ test('what the source says about each link is kept in a field of the connection'
 	await chooseWay(dialog, slug);
 	await expect(dialog.getByText('Part played')).toBeVisible();
 	await expect(dialog.getByLabel('Keep what the source says about each in')).toBeChecked();
+	await expect(dialog.getByText('only shows it once the connection type highlights')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Connect (1)' }).click();
 
 	await expect(page.getByText('Connected 1 record')).toBeVisible();
@@ -221,4 +224,26 @@ test('the detail is left off when its tick is cleared', async ({ page, request }
 	await expect(page.getByText('Connected 1 record')).toBeVisible();
 	const edges = await request.get('/api/v1/edges', { params: { node_id: film.id } });
 	expect(((await edges.json()) as { attributes: object }[])[0].attributes).toEqual({});
+});
+
+test('a kept detail shows on the connection when its type highlights the field', async ({
+	page,
+	request
+}) => {
+	const { film, zendaya, slug } = await setUp(page, request, true, true);
+	await page.goto(`/items/${film.id}`);
+
+	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await chooseWay(dialog, slug);
+	await expect(dialog.getByText('only shows it once the connection type highlights')).toHaveCount(
+		0
+	);
+	await dialog.getByRole('button', { name: 'Connect (1)' }).click();
+	await expect(page.getByText('Connected 1 record')).toBeVisible();
+
+	await page.goto(`/items/${film.id}`);
+	await expect(page.getByText('Chani')).toBeVisible();
+	await page.goto(`/items/${zendaya.id}`);
+	await expect(page.getByText('Chani')).toBeVisible();
 });
