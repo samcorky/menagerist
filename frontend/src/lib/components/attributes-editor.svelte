@@ -18,7 +18,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { normalise, isSectionItem } from '$lib/layout';
-	import { coreForProp } from '$lib/field-types';
+	import { coreForProp, descriptorForProp } from '$lib/field-types';
 	import { describeConstraints, parseConstraints } from '$lib/field-types/text/constraints';
 	import { createSafeValidator } from '$lib/safe-validator';
 	import { friendlyClientError, topLevelKey } from '$lib/validation-messages';
@@ -333,91 +333,94 @@
 			? parseConstraints(prop as { pattern?: unknown; allOf?: unknown })
 			: null}
 	{@const rule = parsed && !parsed.custom ? describeConstraints(parsed.constraints) : null}
-	<div
-		class="-mx-2 flex flex-col gap-2 rounded-md p-2 transition-colors focus-within:bg-muted/40 sm:flex-row {prop.type ===
-		'array'
-			? 'sm:items-start'
-			: 'sm:items-center'}"
-		onfocusout={() => markTouched(key)}
-	>
-		<span class="w-full pt-1.5 text-sm text-muted-foreground sm:w-32 sm:shrink-0">
-			{prop.title || key}{#if isRequired}{#if isEmptyValue(getValue(key))}<span
-						class="ml-1 text-xs text-muted-foreground"
+	<!-- A media set holds files, not a value: the item page draws it, so the form has no row. -->
+	{#if descriptorForProp(prop)?.valueless !== true}
+		<div
+			class="-mx-2 flex flex-col gap-2 rounded-md p-2 transition-colors focus-within:bg-muted/40 sm:flex-row {prop.type ===
+			'array'
+				? 'sm:items-start'
+				: 'sm:items-center'}"
+			onfocusout={() => markTouched(key)}
+		>
+			<span class="w-full pt-1.5 text-sm text-muted-foreground sm:w-32 sm:shrink-0">
+				{prop.title || key}{#if isRequired}{#if isEmptyValue(getValue(key))}<span
+							class="ml-1 text-xs text-muted-foreground"
+						>
+							Recommended
+						</span>{:else}<span class="ml-0.5 text-muted-foreground">
+							*
+						</span>{/if}{/if}{#if overlay}<span
+						class="ml-1.5 rounded border border-input px-1.5 text-xs text-muted-foreground"
 					>
-						Recommended
-					</span>{:else}<span class="ml-0.5 text-muted-foreground">
-						*
-					</span>{/if}{/if}{#if overlay}<span
-					class="ml-1.5 rounded border border-input px-1.5 text-xs text-muted-foreground"
-				>
-					This item only
-				</span>{/if}{#if inheritedFrom?.keys.includes(key)}<span
-					class="mt-1 block w-fit max-w-full truncate rounded border border-input px-1.5 text-xs text-muted-foreground"
-				>
-					From {inheritedFrom.label}
-				</span>{/if}
-		</span>
-		<div class="flex flex-1 flex-col gap-1">
-			<div class="flex items-start gap-2">
-				<div
-					class="min-w-0 flex-1 rounded-md transition-colors duration-150 {error
-						? 'ring-1 ring-destructive/60'
-						: ''}"
-				>
-					{#if desc?.kind === 'text' && nodeType}
-						{@const currentValue = typeof getValue(key) === 'string' ? String(getValue(key)) : ''}
-						<SuggestInput
-							value={currentValue}
-							suggestions={valueSuggestions[key] ?? []}
-							oninput={(v) => {
-								setValue(key, v);
-								suggestValues(key, v);
+						This item only
+					</span>{/if}{#if inheritedFrom?.keys.includes(key)}<span
+						class="mt-1 block w-fit max-w-full truncate rounded border border-input px-1.5 text-xs text-muted-foreground"
+					>
+						From {inheritedFrom.label}
+					</span>{/if}
+			</span>
+			<div class="flex flex-1 flex-col gap-1">
+				<div class="flex items-start gap-2">
+					<div
+						class="min-w-0 flex-1 rounded-md transition-colors duration-150 {error
+							? 'ring-1 ring-destructive/60'
+							: ''}"
+					>
+						{#if desc?.kind === 'text' && nodeType}
+							{@const currentValue = typeof getValue(key) === 'string' ? String(getValue(key)) : ''}
+							<SuggestInput
+								value={currentValue}
+								suggestions={valueSuggestions[key] ?? []}
+								oninput={(v) => {
+									setValue(key, v);
+									suggestValues(key, v);
+								}}
+								onfocus={() => suggestValues(key, currentValue, 0)}
+								class="flex-1"
+								aria-label={prop.title || key}
+								aria-invalid={!!error}
+							/>
+						{:else if Widget}
+							<Widget
+								value={getValue(key)}
+								onChange={(v) => setValue(key, v)}
+								ariaLabel={prop.title || key}
+								{prop}
+							/>
+						{:else}
+							<Input
+								value={typeof getValue(key) === 'string' ? String(getValue(key)) : ''}
+								oninput={(e) => setValue(key, (e.target as HTMLInputElement).value)}
+								class="flex-1"
+								aria-label={prop.title || key}
+								aria-invalid={!!error}
+							/>
+						{/if}
+					</div>
+					{#if desc?.kind === 'text' && readPropMeta(prop).barcode === true}
+						<Button
+							type="button"
+							variant="outline"
+							size="icon"
+							class="shrink-0"
+							aria-label="Scan barcode into {prop.title || key}"
+							onclick={() => {
+								scanKey = key;
+								scannerOpen = true;
 							}}
-							onfocus={() => suggestValues(key, currentValue, 0)}
-							class="flex-1"
-							aria-label={prop.title || key}
-							aria-invalid={!!error}
-						/>
-					{:else if Widget}
-						<Widget
-							value={getValue(key)}
-							onChange={(v) => setValue(key, v)}
-							ariaLabel={prop.title || key}
-							{prop}
-						/>
-					{:else}
-						<Input
-							value={typeof getValue(key) === 'string' ? String(getValue(key)) : ''}
-							oninput={(e) => setValue(key, (e.target as HTMLInputElement).value)}
-							class="flex-1"
-							aria-label={prop.title || key}
-							aria-invalid={!!error}
-						/>
+						>
+							<ScanBarcode class="size-4" />
+						</Button>
 					{/if}
 				</div>
-				{#if desc?.kind === 'text' && readPropMeta(prop).barcode === true}
-					<Button
-						type="button"
-						variant="outline"
-						size="icon"
-						class="shrink-0"
-						aria-label="Scan barcode into {prop.title || key}"
-						onclick={() => {
-							scanKey = key;
-							scannerOpen = true;
-						}}
-					>
-						<ScanBarcode class="size-4" />
-					</Button>
+				{#if error}
+					<p class="text-xs text-destructive">{error}</p>
+				{:else if rule}
+					<p class="text-xs text-muted-foreground">{rule}</p>
 				{/if}
 			</div>
-			{#if error}
-				<p class="text-xs text-destructive">{error}</p>
-			{:else if rule}
-				<p class="text-xs text-muted-foreground">{rule}</p>
-			{/if}
 		</div>
-	</div>
+	{/if}
 {/snippet}
 
 <div class="space-y-2">

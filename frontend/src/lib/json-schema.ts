@@ -7,6 +7,8 @@ type JsonSchemaPropertyBase =
 	| { title: string; type: 'string'; enum: string[] }
 	| { title: string; type: 'number'; minimum?: number; maximum?: number; multipleOf?: number }
 	| { title: string; type: 'boolean' }
+	// A media set holds files, not a value: it has a place in the type, and nothing is stored.
+	| { title: string; type: 'null' }
 	| {
 			title: string;
 			type: 'array';
