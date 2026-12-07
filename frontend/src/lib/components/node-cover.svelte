@@ -10,6 +10,7 @@
 		class: cls = '',
 		hiRes = false,
 		thumbnailUrl,
+		sourcePicture = null,
 		children
 	}: {
 		nodeId: string;
@@ -20,6 +21,11 @@
 		 * cover. Leave it out where the cover is not known, and the item's media is asked for instead.
 		 */
 		thumbnailUrl?: string | null;
+		/**
+		 * For an item with no cover, the picture a source it is matched to offers. It is shown live,
+		 * not kept, and marked with its source so it is not taken for the person's own photo.
+		 */
+		sourcePicture?: { provider: string; url: string } | null;
 		children?: Snippet;
 	} = $props();
 
@@ -46,7 +52,7 @@
 	let providers = $state<EnrichmentProviderResponse[]>([]);
 
 	$effect(() => {
-		if (hiRes) void enrichmentProviders().then((list) => (providers = list));
+		if (hiRes || sourcePicture) void enrichmentProviders().then((list) => (providers = list));
 	});
 
 	$effect(() => {
@@ -86,7 +92,18 @@
 	{/if}
 {/snippet}
 
-{#snippet picture(src: string, source: string | null = null)}
+{#snippet smallSourceBadge(key: string)}
+	<span
+		data-testid="source-picture-mark"
+		title="Picture from {sourceLabel(providers, key)}"
+		class="pointer-events-none z-10 col-start-1 row-start-1 m-1 inline-flex size-4 items-center justify-center self-start justify-self-start rounded-full bg-black/80 text-[9px] leading-none font-semibold text-white uppercase"
+	>
+		<span aria-hidden="true">{sourceLabel(providers, key).charAt(0)}</span>
+		<span class="sr-only">Picture from {sourceLabel(providers, key)}</span>
+	</span>
+{/snippet}
+
+{#snippet picture(src: string, source: string | null = null, mark: string | null = null)}
 	<div class="grid {cls}">
 		{#if !thumbLoaded}
 			{@render waiting(true)}
@@ -105,12 +122,17 @@
 			{@attach ifLoaded(() => (thumbLoaded = true))}
 		/>
 		{@render sourceBadge(source)}
+		{#if mark}
+			{@render smallSourceBadge(mark)}
+		{/if}
 	</div>
 {/snippet}
 
 {#if thumbnailUrl !== undefined}
 	{#if thumbnailUrl}
 		{@render picture(thumbnailUrl)}
+	{:else if sourcePicture}
+		{@render picture(sourcePicture.url, null, sourcePicture.provider)}
 	{:else}
 		{@render children?.()}
 	{/if}

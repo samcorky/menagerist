@@ -104,3 +104,39 @@ test('an item whose source has no picture keeps its type icon', async ({ page, r
 	await expect(page.getByTestId('cover-placeholder')).toBeVisible();
 	await expect(page.getByTestId('source-picture')).toHaveCount(0);
 });
+
+test('a card in the items list shows the live picture, marked with its source', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const film = await makeItem(request, 'Back to the Future', type.slug);
+	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+		route.fulfill({ body: PIXEL, contentType: 'image/png' })
+	);
+	// The match is made through a real source in use; here the list answers with its picture.
+	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
+		const response = await route.fetch();
+		const items = (await response.json()) as { id: string }[];
+		await route.fulfill({
+			response,
+			json: items.map((item) =>
+				item.id === film.id
+					? {
+							...item,
+							source_picture: {
+								provider: 'tmdb',
+								ref: 'poster.jpg',
+								url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg'
+							}
+						}
+					: item
+			)
+		});
+	});
+	await page.goto('/items');
+
+	const card = page.getByRole('link', { name: /Back to the Future/ }).first();
+	await expect(card.locator('img[src$="/images/poster.jpg"]')).toBeVisible();
+	await expect(card.getByTestId('source-picture-mark')).toBeVisible();
+});

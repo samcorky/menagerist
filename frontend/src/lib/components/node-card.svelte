@@ -97,7 +97,12 @@
 {#snippet body()}
 	<!-- A small cover, or the item type's icon and colour when there is none. -->
 	<div class="size-12 shrink-0 overflow-hidden rounded-lg">
-		<NodeCover nodeId={item.id} thumbnailUrl={item.cover_thumbnail_url ?? null} class="size-12">
+		<NodeCover
+			nodeId={item.id}
+			thumbnailUrl={item.cover_thumbnail_url ?? null}
+			sourcePicture={item.source_picture ?? null}
+			class="size-12"
+		>
 			<TypeIcon icon={typeIcon} colour={typeColour} boxed class="size-12 rounded-lg text-2xl" />
 		</NodeCover>
 	</div>

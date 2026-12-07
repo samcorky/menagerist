@@ -96,6 +96,7 @@
 			<NodeCover
 				nodeId={item.id}
 				thumbnailUrl={item.cover_thumbnail_url ?? null}
+				sourcePicture={item.source_picture ?? null}
 				class="h-full w-full"
 			>
 				<div class="flex h-full w-full items-center justify-center bg-muted">
