@@ -1,5 +1,4 @@
 <script lang="ts">
-	import BackLayer from '$lib/components/back-layer.svelte';
 	import { onDestroy } from 'svelte';
 	import {
 		X,
@@ -30,6 +29,7 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import FileDrop from './file-drop.svelte';
+	import MediaViewer from './media-viewer.svelte';
 
 	let {
 		nodeId,
@@ -57,8 +57,8 @@
 	let renameSaving = $state(false);
 	let renameInput = $state<HTMLInputElement | null>(null);
 
-	let lightboxAsset = $state<NodeMediaItemResponse | null>(null);
-	let lightboxFullLoaded = $state(false);
+	let viewerOpen = $state(false);
+	let viewerIndex = $state(0);
 
 	function makeUploadId() {
 		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -66,10 +66,6 @@
 		}
 		return `${Date.now()}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`;
 	}
-
-	$effect(() => {
-		if (lightboxAsset) lightboxFullLoaded = false;
-	});
 
 	const displayAssets = $derived.by(() => {
 		const seen = new SvelteSet<string>();
@@ -267,6 +263,14 @@
 		if (renameTarget) renameInput?.focus();
 	});
 
+	function openViewer(asset: NodeMediaItemResponse) {
+		viewerIndex = Math.max(
+			displayImages.findIndex((image) => image.id === asset.id),
+			0
+		);
+		viewerOpen = true;
+	}
+
 	function isImage(asset: NodeMediaItemResponse) {
 		return asset.content_type.startsWith('image/');
 	}
@@ -309,7 +313,7 @@
 				{#each displayImages as asset (asset.id)}
 					<Attachment.Root orientation="vertical" state="done" class="w-full">
 						<Attachment.Trigger
-							onclick={() => (lightboxAsset = asset)}
+							onclick={() => openViewer(asset)}
 							aria-label="View {asset.filename}"
 						/>
 						<Attachment.Media variant="image">
@@ -427,70 +431,16 @@
 	{/if}
 </div>
 
-<!-- Lightbox -->
-{#if lightboxAsset}
-	{@const asset = lightboxAsset}
-	<BackLayer onclose={() => (lightboxAsset = null)} />
-	<div
-		class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Image viewer"
-		onclick={() => (lightboxAsset = null)}
-		onkeydown={(e) => e.key === 'Escape' && (lightboxAsset = null)}
-		tabindex="-1"
-	>
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a
-			href={asset.content_url}
-			download={asset.filename}
-			class="absolute top-4 right-16 rounded-full bg-white/10 p-2 text-white after:absolute after:-inset-2 after:content-[''] hover:bg-white/20"
-			aria-label="Download {asset.filename}"
-		>
-			<Download class="size-5" />
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		<button
-			type="button"
-			class="absolute top-4 right-4 rounded-full bg-white/10 p-2 text-white after:absolute after:-inset-2 after:content-[''] hover:bg-white/20"
-			onclick={() => (lightboxAsset = null)}
-			aria-label="Close"
-		>
-			<X class="size-5" />
-		</button>
-		<div
-			class="flex max-w-[90vw] flex-col items-center gap-2"
-			onclick={(e) => e.stopPropagation()}
-			role="presentation"
-		>
-			{#if asset.thumbnail_url && asset.content_url !== asset.thumbnail_url}
-				<div class="grid w-full">
-					<img
-						src={asset.thumbnail_url}
-						alt={asset.filename}
-						class="col-start-1 row-start-1 max-h-[85dvh] w-full object-contain"
-						aria-hidden="true"
-					/>
-					<img
-						src={asset.content_url}
-						alt={asset.filename}
-						class="col-start-1 row-start-1 max-h-[85dvh] w-full object-contain transition-opacity duration-500 {lightboxFullLoaded
-							? 'opacity-100'
-							: 'opacity-0'}"
-						onload={() => (lightboxFullLoaded = true)}
-					/>
-				</div>
-			{:else}
-				<img
-					src={asset.content_url}
-					alt={asset.filename}
-					class="max-h-[85dvh] w-full object-contain"
-				/>
-			{/if}
-			<p class="text-center text-sm text-white/60">{asset.filename}</p>
-		</div>
-	</div>
-{/if}
+<MediaViewer
+	bind:open={viewerOpen}
+	bind:index={viewerIndex}
+	items={displayImages}
+	{coverIds}
+	oncover={(asset) => (coverIds.has(asset.id) ? removeCover(asset) : setCover(asset))}
+	ondownload={downloadAsset}
+	onrename={startRename}
+	ondelete={(asset) => (deleteTarget = asset)}
+/>
 
 <ResponsiveDialog.Root
 	open={renameTarget !== null}
