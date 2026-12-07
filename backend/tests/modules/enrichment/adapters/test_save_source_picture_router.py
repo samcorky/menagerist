@@ -201,3 +201,43 @@ def test_a_source_that_is_off_is_listed_for_credit_while_files_kept_from_it_exis
     ]
     assert off.json()[0]["turned_off"] is True
     assert nothing.json() == []
+
+
+def test_refreshing_an_items_pictures_fills_in_a_match_that_has_none() -> None:
+    """The route answers quietly, and the link now names the record's picture."""
+    from app.modules.enrichment.adapters.api.dependencies import get_enrichment_uow
+    from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+        InMemoryEnrichmentLinkRepository,
+    )
+    from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+        InMemoryEnrichmentRunRepository,
+    )
+    from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+        InMemoryTypeSourceRepository,
+    )
+    from app.modules.enrichment.adapters.persistence.unit_of_work import (
+        create_in_memory_enrichment_uow,
+    )
+    from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+    from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+
+    client = _client(saveable=True, pictures=_Pictures())
+    provider = client.app.dependency_overrides[get_provider_registry]().get("films")  # type: ignore[attr-defined]
+    provider.images["m1"] = ProviderImage(content_type="image/jpeg", data=b"x")
+    repos = EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+        runs=InMemoryEnrichmentRunRepository(),
+    )
+    link = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
+    import asyncio
+
+    asyncio.run(repos.links.add(link))
+    client.app.dependency_overrides[get_enrichment_uow] = (  # type: ignore[attr-defined]
+        lambda: create_in_memory_enrichment_uow(repos)
+    )
+
+    response = client.post(f"/api/v1/enrichment/items/{ITEM}/pictures/refresh")
+
+    assert response.status_code == 204, response.text
+    assert link.image == "m1"

@@ -134,7 +134,7 @@
 									class="aspect-square w-full object-cover"
 								/>
 								<span
-									class="absolute top-1.5 left-1.5 inline-flex min-h-5 max-w-[calc(100%-0.75rem)] items-center rounded-2xl bg-black/80 px-2 py-0.5 text-xs leading-tight font-medium text-white"
+									class="absolute top-1.5 left-1.5 block max-w-[calc(100%-0.75rem)] truncate rounded-full bg-black/80 px-2 py-0.5 text-xs leading-4 font-medium text-white"
 								>
 									{offer.label}
 								</span>
