@@ -235,6 +235,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "media.OrphanMedia",
         "media.PromoteMedia",
         "media.SetMediaCover",
+        "media.SetMediaSet",
         "media.StageMedia",
         "media.UpdateMedia",
         "media.UploadAndAttachMedia",

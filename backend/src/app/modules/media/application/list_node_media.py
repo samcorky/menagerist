@@ -30,6 +30,7 @@ class NodeMediaItem:
 
     asset: MediaAsset
     attribute_key: AttachmentKey | None
+    field_key: str | None = None
 
 
 class ListNodeMedia(QueryHandler[MediaRepos, ListNodeMediaQuery, list[NodeMediaItem]]):
@@ -50,7 +51,11 @@ class ListNodeMedia(QueryHandler[MediaRepos, ListNodeMediaQuery, list[NodeMediaI
             asset = await self._repos.assets.get(att.asset_id, scope=scope)
             if asset is not None:
                 results.append(
-                    NodeMediaItem(asset=asset, attribute_key=att.attribute_key)
+                    NodeMediaItem(
+                        asset=asset,
+                        attribute_key=att.attribute_key,
+                        field_key=att.field_key,
+                    )
                 )
         logger.debug("node media listed", node_id=query.node_id, count=len(results))
         return results

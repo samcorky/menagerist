@@ -49,7 +49,13 @@ class _Setup:
         self.target = uuid.uuid7()
         self.targets.add_target(AttachmentTarget.NODE, self.target, SYSTEM_ACTOR.id)
 
-    async def attach(self, *, cover: bool = False, data: bytes = b"jpeg") -> MediaAsset:
+    async def attach(
+        self,
+        *,
+        cover: bool = False,
+        data: bytes = b"jpeg",
+        field_key: str | None = None,
+    ) -> MediaAsset:
         asset = MediaAsset.create(
             owner_id=SYSTEM_ACTOR.id,
             filename="f.jpg",
@@ -67,6 +73,7 @@ class _Setup:
                 asset_id=asset.id,
                 node_id=self.source,
                 attribute_key=AttachmentKey.COVER if cover else None,
+                field_key=field_key,
             )
         )
         return asset
@@ -236,3 +243,15 @@ async def test_unknown_target_is_refused() -> None:
             SYSTEM_ACTOR,
         )
     assert len(setup.storage._files) == 1
+
+
+async def test_a_copy_keeps_the_set_each_picture_was_in() -> None:
+    """The copy has the same sets as the original, so it looks the same."""
+    setup = _Setup()
+    await setup.attach(field_key="box-photos")
+    await setup.attach()
+
+    await _copy(setup, attachments=True, cover=False)
+
+    copied = await setup.on_target()
+    assert sorted(a.field_key or "" for a in copied) == ["", "box-photos"]

@@ -655,6 +655,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
         "json": {"target_type": "node", "target_id": s.item2}
     },
     "CoverRequest": lambda s: {"json": {"target_type": "node", "target_id": s.item}},
+    "SetRequest": lambda s: {
+        "json": {"target_type": "node", "target_id": s.item, "field_key": "box-photos"}
+    },
     "UploadAndAttachMediaBody": lambda s: {
         "files": {"file": ("c.jpg", TINY_JPEG, "image/jpeg")},
         "data": {"target_type": "node", "target_id": s.item},

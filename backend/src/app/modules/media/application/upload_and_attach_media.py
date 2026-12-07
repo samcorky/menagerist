@@ -42,6 +42,7 @@ class UploadAndAttachMediaCommand:
     target_type: AttachmentTarget
     target_id: uuid.UUID
     attribute_key: AttachmentKey | None = field(default=None)
+    field_key: str | None = field(default=None)
     sniffed_content_type: str | None = field(default=None)
     max_size: int | None = field(default=None)
 
@@ -117,6 +118,7 @@ class UploadAndAttachMedia(
                     target_type=command.target_type,
                     target_id=command.target_id,
                     attribute_key=command.attribute_key,
+                    field_key=command.field_key,
                 ),
                 actor,
             )
