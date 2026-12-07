@@ -64,7 +64,8 @@ _REVERSE_DESCRIPTION = (
 class CreateEdgesRequest(RequestModel):
     """Request body for connecting one source to several targets at once.
 
-    Attributes apply to every edge. A target already connected to the source
+    Attributes apply to every edge, and `attributes_by_target` adds values for one
+    target's edge over them. A target already connected to the source
     by an edge of the same type is skipped, not duplicated.
     """
 
@@ -90,6 +91,11 @@ class CreateEdgesRequest(RequestModel):
     attributes: dict[str, Any] = Field(
         description="Field values given to every new connection.", default_factory=dict
     )
+    attributes_by_target: dict[uuid.UUID, dict[str, Any]] = Field(
+        description="Field values for one target's connection, added over the shared "
+        + "ones. Targets not listed get only the shared values.",
+        default_factory=dict,
+    )
     reverse: bool = Field(
         default=False,
         description=_REVERSE_DESCRIPTION,
@@ -102,6 +108,7 @@ class CreateEdgesRequest(RequestModel):
             target_ids=self.target_ids,
             type=self.type,
             attributes=self.attributes,
+            attributes_by_target=self.attributes_by_target,
             reverse=self.reverse,
         )
 
