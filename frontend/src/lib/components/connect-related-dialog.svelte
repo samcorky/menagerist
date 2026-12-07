@@ -16,7 +16,7 @@
 	import { parentsByType } from '$lib/connection-limits';
 	import { createItemsFromRecords, madeItems } from '$lib/create-from-records';
 	import { asApplied, fetchAllEdgeTypes } from '$lib/edge-types';
-	import { detailField, detailValues, textFields } from '$lib/link-detail';
+	import { detailField, detailValues, shownOnConnection, textFields } from '$lib/link-detail';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { readPages } from '$lib/paging';
 	import { connectedTo, waysToConnect, type Way } from '$lib/record-connect';
@@ -84,13 +84,15 @@
 				parents
 			);
 			const creatable = group.type_ids.flatMap((tid) => itemTypes.find((t) => t.id === tid) ?? []);
-			const fields = textFields(
-				asApplied(edgeTypes).find((type) => type.slug === (wayOf(group.key, ways)?.slug ?? '')) ?? {
-					attributes_schema: null
-				}
-			);
+			const wayType = asApplied(edgeTypes).find(
+				(type) => type.slug === (wayOf(group.key, ways)?.slug ?? '')
+			) ?? { attributes_schema: null };
+			const fields = textFields(wayType);
 			const hasDetail = group.records.some((record) => record.link_detail);
-			return { group, offers, ways, creatable, fields, hasDetail };
+			// A detail is kept either way, but the card only shows the fields its type highlights.
+			const field = detailField(fields, detailIn[group.key]);
+			const unseen = field !== null && !shownOnConnection(wayType, field);
+			return { group, offers, ways, creatable, fields, hasDetail, unseen };
 		})
 	);
 
@@ -237,7 +239,7 @@
 			{:else if groups.length === 0}
 				<p class="text-sm text-muted-foreground">The source doesn't link anything to this.</p>
 			{/if}
-			{#each groups as { group, offers, ways, creatable, fields, hasDetail } (group.key)}
+			{#each groups as { group, offers, ways, creatable, fields, hasDetail, unseen } (group.key)}
 				{@const shown = opened.has(group.key) ? offers : offers.slice(0, MOST_SHOWN)}
 				<section aria-label={group.label} class="space-y-2">
 					<div class="flex flex-wrap items-center justify-between gap-2">
@@ -328,6 +330,12 @@
 								</NativeSelect.Root>
 							{/if}
 						</div>
+						{#if unseen && keepDetail[group.key]}
+							<p class="text-xs text-muted-foreground">
+								It is kept, but the connection only shows it once the connection type highlights
+								that field.
+							</p>
+						{/if}
 					{/if}
 					{#if creatable.length > 1 && offers.some((o) => o.state === 'missing')}
 						<div class="flex items-center gap-2 text-sm">

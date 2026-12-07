@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EdgeTypeResponse } from '$lib/api/client';
-import { detailField, detailValues, textFields } from '$lib/link-detail';
+import { detailField, detailValues, shownOnConnection, textFields } from '$lib/link-detail';
 
 const withFields = (properties: Record<string, unknown> | null) =>
 	({
@@ -81,5 +81,24 @@ describe('detailValues', () => {
 				'part'
 			)
 		).toEqual({ a: { part: 'Nick Rivers, Singer' } });
+	});
+});
+
+describe('shownOnConnection', () => {
+	const schema = (highlighted: string[]) => ({
+		type: 'object',
+		properties: { part: text('Part played'), note: text('Note') },
+		'x-menagerist': { highlights: { connection: highlighted.map((key) => ({ key })) } }
+	});
+	const typeWith = (highlighted: string[]) =>
+		({ attributes_schema: schema(highlighted) }) as unknown as EdgeTypeResponse;
+
+	it('is true when the connection type highlights the field for connections', () => {
+		expect(shownOnConnection(typeWith(['part']), 'part')).toBe(true);
+	});
+
+	it('is false when it highlights other fields or none', () => {
+		expect(shownOnConnection(typeWith(['note']), 'part')).toBe(false);
+		expect(shownOnConnection(typeWith([]), 'part')).toBe(false);
 	});
 });
