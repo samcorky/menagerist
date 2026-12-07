@@ -35,6 +35,7 @@ class InMemoryEnrichmentProvider:
         self._has_api_key = has_api_key
         self._records = records
         self.images: dict[str, ProviderImage] = {}
+        self.large_images: dict[str, ProviderImage] = {}
         # The address of a record's own page, by id, for the records that have one.
         self.urls: dict[str, str] = {}
         # The ids other sources share, by record id, for the records that have them.
@@ -130,6 +131,15 @@ class InMemoryEnrichmentProvider:
         """Return the picture held under `ref`, or raise `NotFoundError`."""
         self.calls += 1
         found = self.images.get(ref)
+        if found is None:
+            msg = f"There is no picture '{ref}' at '{self._info.label}'."
+            raise NotFoundError(msg)
+        return found
+
+    async def large_image(self, ref: str) -> ProviderImage:
+        """Return the large picture under `ref`, or the small one when there is none."""
+        self.calls += 1
+        found = self.large_images.get(ref) or self.images.get(ref)
         if found is None:
             msg = f"There is no picture '{ref}' at '{self._info.label}'."
             raise NotFoundError(msg)

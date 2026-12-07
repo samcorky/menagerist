@@ -191,6 +191,15 @@ class CachedProvider:
             await self._pause(exc.retry_after)
             raise
 
+    async def large_image(self, ref: str) -> ProviderImage:
+        """Return the larger picture, passed on as `image` is: never kept or counted."""
+        await self._hold()
+        try:
+            return await self._provider.large_image(ref)
+        except ProviderUnavailableError as exc:
+            await self._pause(exc.retry_after)
+            raise
+
     async def _recorded[T](self, call: Awaitable[T]) -> T:
         """Await a call to the source and record how it went."""
         try:

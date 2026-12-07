@@ -660,3 +660,29 @@ async def test_a_lookup_by_shared_id_is_cached_and_waits_its_turn() -> None:
         await cached.search("book", "other")
     with pytest.raises(ProviderBusyError):
         await cached.find("book", ("isbn:9780000000002",))
+
+
+async def test_a_large_picture_is_passed_on_and_never_counted_or_kept() -> None:
+    """Like the small one, it is not a lookup and is not stored here."""
+    store = Recording()
+    cached, inner = build(store, the_policy=policy(per_second=1))
+    inner.images["9705237"] = ProviderImage(content_type="image/jpeg", data=b"small")
+    inner.large_images["9705237"] = ProviderImage(
+        content_type="image/jpeg", data=b"large"
+    )
+
+    first = await cached.large_image("9705237")
+    second = await cached.large_image("9705237")
+
+    assert first == second == ProviderImage(content_type="image/jpeg", data=b"large")
+    assert store.puts == []
+    with pytest.raises(NotFoundError):
+        await cached.large_image("missing")
+
+
+async def test_a_provider_with_no_large_picture_gives_the_small_one() -> None:
+    """The in-memory provider falls back to the picture it holds under the reference."""
+    cached, inner = build(Recording())
+    inner.images["abc"] = ProviderImage(content_type="image/png", data=b"small")
+
+    assert (await cached.large_image("abc")).data == b"small"

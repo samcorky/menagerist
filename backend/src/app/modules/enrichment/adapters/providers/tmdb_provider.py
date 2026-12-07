@@ -22,6 +22,7 @@ import structlog
 from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
 from app.modules.enrichment.adapters.providers._values import (
+    MAX_LARGE_PICTURE_BYTES,
     MAX_PICTURE_BYTES,
     picture_type,
     string_or_none,
@@ -65,6 +66,8 @@ _SITE: Final = "https://www.themoviedb.org"
 # Posters and profile photos at a width that suits a result row; TMDB documents this
 # base address and its sizes, and serves them without the token.
 _PICTURE_URL: Final = "https://image.tmdb.org/t/p/w185/{ref}"
+# The size kept as a person's own: sharp at the width of the cover on an item page.
+_LARGE_PICTURE_URL: Final = "https://image.tmdb.org/t/p/w780/{ref}"
 _PICTURE_HOST: Final = "image.tmdb.org"
 # A picture's file name without its leading slash: the only thing put in the address.
 _PICTURE_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,60}\.(?:jpg|png)")
@@ -291,14 +294,27 @@ class TmdbProvider:
             NotFoundError: If `ref` is not a picture name, or there is no such picture.
             ProviderUnavailableError: If it cannot be fetched, or is not a picture.
         """
+        return await self._picture(ref, _PICTURE_URL, MAX_PICTURE_BYTES)
+
+    async def large_image(self, ref: str) -> ProviderImage:
+        """Return the same poster or photo at the larger size worth keeping.
+
+        Raises:
+            NotFoundError: If `ref` is not a picture name, or there is no such picture.
+            ProviderUnavailableError: If it cannot be fetched, or is not a picture.
+        """
+        return await self._picture(ref, _LARGE_PICTURE_URL, MAX_LARGE_PICTURE_BYTES)
+
+    async def _picture(self, ref: str, url: str, max_bytes: int) -> ProviderImage:
+        """Fetch picture `ref` from `url`, never sending the token."""
         if not _PICTURE_REF.fullmatch(ref):
             raise NotFoundError("TMDB has no such picture.")
         try:
             response = await checked_get(
                 self._http,
-                _PICTURE_URL.format(ref=ref),
+                url.format(ref=ref),
                 host=_PICTURE_HOST,
-                max_bytes=MAX_PICTURE_BYTES,
+                max_bytes=max_bytes,
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
         except OutboundReplyError as exc:

@@ -311,6 +311,14 @@ class WikidataProvider:
         msg = f"Wikidata offers no picture '{ref}'."
         raise NotFoundError(msg)
 
+    async def large_image(self, ref: str) -> ProviderImage:
+        """Refuse: this source offers no pictures.
+
+        Raises:
+            NotFoundError: Always.
+        """
+        return await self.image(ref)
+
     async def _candidates(
         self, kind: str, wanted: _Kind, ids: list[str]
     ) -> list[Candidate]:

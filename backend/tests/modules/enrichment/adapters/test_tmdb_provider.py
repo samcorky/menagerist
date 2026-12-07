@@ -951,3 +951,55 @@ async def test_ids_tmdb_cannot_look_up_ask_nothing(
 def test_tmdb_says_its_pictures_may_be_saved() -> None:
     """Its terms treat a picture as they treat text, which is already kept."""
     assert provider(world()).info.pictures_saveable is True
+
+
+LARGE_PICTURE = "https://image.tmdb.org/t/p/w780/{ref}"
+
+
+async def test_it_returns_a_poster_at_the_size_worth_keeping() -> None:
+    """A poster to save is fetched larger than the small one a result shows."""
+    http = InMemoryOutboundHttp()
+    url = LARGE_PICTURE.format(ref="abc123.jpg")
+    http.reply(
+        url,
+        OutboundResponse(
+            url=url, status=200, headers={"content-type": "image/jpeg"}, body=b"big"
+        ),
+    )
+
+    found = await provider(http).large_image("abc123.jpg")
+
+    assert found == ProviderImage(content_type="image/jpeg", data=b"big")
+    assert [r.url for r in http.requests] == [url]
+    assert "Authorization" not in http.requests[0].headers
+
+
+@pytest.mark.parametrize("ref", ["", "../abc.jpg", "a/b.jpg", "abc.svg"])
+async def test_it_asks_for_no_large_picture_by_a_name_that_is_not_plain(
+    ref: str,
+) -> None:
+    """The same rule as for the small picture: nothing odd is ever requested."""
+    http = InMemoryOutboundHttp()
+
+    with pytest.raises(NotFoundError):
+        await provider(http).large_image(ref)
+    assert http.requests == []
+
+
+async def test_it_reports_a_large_picture_that_is_not_there_or_not_an_image() -> None:
+    """A missing one is not found; one that is not a picture is unavailable."""
+    http = InMemoryOutboundHttp()
+    gone = LARGE_PICTURE.format(ref="gone.jpg")
+    odd = LARGE_PICTURE.format(ref="odd.jpg")
+    http.reply(gone, OutboundResponse(url=gone, status=404))
+    http.reply(
+        odd,
+        OutboundResponse(
+            url=odd, status=200, headers={"content-type": "text/html"}, body=b"<p>"
+        ),
+    )
+
+    with pytest.raises(NotFoundError):
+        await provider(http).large_image("gone.jpg")
+    with pytest.raises(ProviderUnavailableError):
+        await provider(http).large_image("odd.jpg")

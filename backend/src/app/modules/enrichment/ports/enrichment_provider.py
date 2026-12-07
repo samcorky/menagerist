@@ -67,3 +67,16 @@ class EnrichmentProvider(Protocol):
                 picture.
         """
         ...
+
+    async def large_image(self, ref: str) -> ProviderImage:
+        """Return the same picture at the size worth keeping, as a person's own.
+
+        `image` is the small version a result shows; this is the larger one, fetched
+        only when a person chooses to keep a picture (see
+        `ProviderInfo.pictures_saveable`).
+
+        Raises:
+            NotFoundError: If the reference is not one the source gave, or it has no
+                picture.
+        """
+        ...
