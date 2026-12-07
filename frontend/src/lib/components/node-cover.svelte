@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { listNodeMedia, type EnrichmentProviderResponse } from '$lib/api/client';
 	import { enrichmentProviders } from '$lib/provider-labels';
 	import { sourceLabel } from '$lib/source-pictures';
@@ -57,8 +57,13 @@
 		if (hiRes || sourcePicture) void enrichmentProviders().then((list) => (providers = list));
 	});
 
+	// Start again only when the component is given another item. Resetting on the first run would
+	// wipe a picture that had already loaded (one from the browser's cache finishes before this
+	// runs), and it would then stay hidden for good.
+	let shownFor = untrack(() => nodeId);
 	$effect(() => {
-		void nodeId; // reactive dependency - reset when nodeId changes
+		if (nodeId === shownFor) return;
+		shownFor = nodeId;
 		thumbLoaded = false;
 		fullLoaded = false;
 		sourceFailed = false;

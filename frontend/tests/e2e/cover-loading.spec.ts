@@ -61,3 +61,46 @@ test('keeps the loading state until the cover image has loaded', async ({ page, 
 	await expect(loading(page)).toHaveCount(0, { timeout: DELAY_MS * 4 });
 	await expect(page.getByTestId('item-cover').locator('img').first()).toHaveCSS('opacity', '1');
 });
+
+// A 60x90 red PNG, so a cover that is drawn is told from the grey placeholder at a glance.
+const RED = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAADwAAABaCAIAAABrM6JiAAAAb0lEQVR4nO3OQQnAQBAAsZVTEfXPyToP/ewUAhGQOe/zO7M+kA6TlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpj1wYf0BblduYnaL9ELAAAAAElFTkSuQmCC',
+	'base64'
+);
+
+test('a stored cover that loads at once is drawn on a card, not left on the placeholder', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Book'));
+	for (const name of ['Cover one', 'Cover two']) {
+		const item = await makeItem(request, name, type.slug);
+		const up = await request.post('/api/v1/media/attachments', {
+			multipart: {
+				file: { name: 'a.png', mimeType: 'image/png', buffer: RED },
+				target_type: 'node',
+				target_id: item.id,
+				attribute_key: 'cover'
+			}
+		});
+		expect(up.ok(), await up.text()).toBe(true);
+	}
+	// Lists pass through the test's route, as the reproduction that found this did.
+	await page.route(/\/api\/v1\/nodes(\/search)?\?/, async (route) => {
+		const response = await route.fetch();
+		await route.fulfill({ response, json: await response.json() });
+	});
+	await page.setViewportSize({ width: 860, height: 800 });
+	await page.goto('/items');
+	await page.getByRole('button', { name: /grid/i }).first().click();
+	await page.getByPlaceholder(/search your items/i).fill('cover');
+	await expect(page.getByText('Cover one').first()).toBeVisible();
+	await page.waitForTimeout(1500);
+
+	// Neither may stay hidden behind its placeholder.
+	const pictures = page.locator('img[src$="/thumbnail"]');
+	await expect(pictures).toHaveCount(2);
+	for (const picture of await pictures.all()) {
+		await expect(picture).toHaveCSS('opacity', '1');
+	}
+});
