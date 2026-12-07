@@ -449,40 +449,43 @@
 								aria-label="Select {asset.filename}"
 							/>
 						{/if}
-						<Attachment.Content>
-							<Attachment.Title>{asset.filename}</Attachment.Title>
-							<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
-							{#if coverIds.has(asset.id)}
-								<span
-									data-testid="cover-badge"
-									class="flex items-center gap-0.5 text-xs font-medium text-foreground"
-								>
-									<Star class="size-3 fill-current" aria-hidden="true" />Cover
-								</span>
-							{/if}
-						</Attachment.Content>
-						{#if !selecting}
-							<Attachment.Actions>
-								<Attachment.Action
-									onclick={() => (coverIds.has(asset.id) ? removeCover(asset) : setCover(asset))}
-									aria-pressed={coverIds.has(asset.id)}
-									aria-label={coverIds.has(asset.id)
-										? `Remove cover for ${asset.filename}`
-										: `Set as cover ${asset.filename}`}
-									class={coverIds.has(asset.id) ? 'text-primary' : undefined}
-								>
-									<Star class={coverIds.has(asset.id) ? 'fill-current' : ''} />
-								</Attachment.Action>
+						<div class="flex w-full min-w-0 items-start gap-1">
+							<Attachment.Content>
+								<Attachment.Title>{asset.filename}</Attachment.Title>
+								<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
+								{#if coverIds.has(asset.id)}
+									<span
+										data-testid="cover-badge"
+										class="flex items-center gap-0.5 text-xs font-medium text-foreground"
+									>
+										<Star class="size-3 fill-current" aria-hidden="true" />Cover
+									</span>
+								{/if}
+							</Attachment.Content>
+							{#if !selecting}
 								<DropdownMenu.Root>
 									<DropdownMenu.Trigger>
 										{#snippet child({ props })}
-											<Attachment.Action {...props} aria-label="More actions for {asset.filename}">
+											<Button
+												{...props}
+												variant="ghost"
+												size="icon"
+												class="relative z-20 size-7 shrink-0"
+												aria-label="More actions for {asset.filename}"
+											>
 												<MoreVertical />
-											</Attachment.Action>
+											</Button>
 										{/snippet}
 									</DropdownMenu.Trigger>
 									<DropdownMenu.Content align="end">
 										<DropdownMenu.Item onSelect={() => openViewer(asset)}>Open</DropdownMenu.Item>
+										<DropdownMenu.Item
+											onSelect={() =>
+												coverIds.has(asset.id) ? removeCover(asset) : setCover(asset)}
+										>
+											<Star class="size-4" />
+											{coverIds.has(asset.id) ? 'Remove as cover' : 'Set as cover'}
+										</DropdownMenu.Item>
 										<DropdownMenu.Item onSelect={() => startRename(asset)}>
 											<Pencil class="size-4" />
 											Rename
@@ -500,8 +503,8 @@
 										</DropdownMenu.Item>
 									</DropdownMenu.Content>
 								</DropdownMenu.Root>
-							</Attachment.Actions>
-						{/if}
+							{/if}
+						</div>
 					</Attachment.Root>
 				{/each}
 			</div>

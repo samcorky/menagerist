@@ -115,7 +115,9 @@ test('the cover is set from the viewer', async ({ page, request }) => {
 	await viewer.getByRole('button', { name: 'Set as cover' }).first().click();
 	await expect(viewer.getByRole('button', { name: 'Remove as cover' }).first()).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(page.getByRole('button', { name: `Remove cover for ${name}` })).toBeVisible();
+	await expect(
+		page.locator('[data-slot="attachment"]').filter({ hasText: name }).getByTestId('cover-badge')
+	).toBeVisible();
 });
 
 test('a picture is deleted from the viewer, which then shows the next', async ({

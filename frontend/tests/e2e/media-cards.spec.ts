@@ -61,8 +61,14 @@ test('the cover is marked with a badge on its card', async ({ page, request }) =
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}
 
-	await page.getByRole('button', { name: 'Set as cover back.jpg' }).click();
-	await expect(page.getByRole('button', { name: 'Remove cover for back.jpg' })).toBeVisible();
+	await page.getByRole('button', { name: 'More actions for back.jpg' }).click();
+	await page.getByRole('menuitem', { name: 'Set as cover' }).click();
+	await expect(
+		page
+			.locator('[data-slot="attachment"]')
+			.filter({ hasText: 'back.jpg' })
+			.getByTestId('cover-badge')
+	).toBeVisible();
 	await expect(page.getByTestId('cover-badge')).toHaveCount(1);
 });
 
