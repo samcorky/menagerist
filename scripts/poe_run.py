@@ -805,6 +805,16 @@ def npm(*args: str) -> None:
     )
 
 
+def npm_in(directory: str, *args: str) -> None:
+    """Poe entry point: run ``npm`` in ``directory`` (relative to the repository root).
+
+    Poe's own ``cmd`` cannot start the ``npm.cmd`` shim Windows installs. A task outside
+    ``frontend/`` finds npm as :func:`npm` does and passes the full path instead.
+    """
+    executable = shutil.which("npm") or "npm"
+    sys.exit(subprocess.call([executable, *args], cwd=ROOT / directory))
+
+
 def main(
     task: str, mode: str = "", workers: str = "", files: list[str] | None = None
 ) -> None:

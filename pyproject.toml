@@ -181,7 +181,7 @@ help = "Fail when openapi.json is not a valid OpenAPI document"
 deps = ["sync-backend"]
 
 [tool.poe.groups.setup.tasks.sync-api-lint]
-cmd = "npm ci --prefix scripts/api-lint"
+script = "scripts.poe_run:npm_in('scripts/api-lint', 'ci')"
 help = "Install the OpenAPI linter (scripts/api-lint, kept apart from the frontend's dependencies)"
 
 [tool.poe.groups.quality.tasks.lint-schema]
