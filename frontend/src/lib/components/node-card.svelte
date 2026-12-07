@@ -22,6 +22,7 @@
 		categoryLabel,
 		categoryParent,
 		typeIcon,
+		showSourcePicture = true,
 		typeColour,
 		match,
 		isExample = false,
@@ -37,6 +38,8 @@
 		categoryParent?: string | null;
 		/** The item type's icon and colour, shown when the item has no cover. */
 		typeIcon?: string | null;
+		/** Whether the type lets a source's picture stand in when the item has no cover. */
+		showSourcePicture?: boolean;
 		typeColour?: string | null;
 		match?: MatchContext | null;
 		isExample?: boolean;
@@ -100,7 +103,7 @@
 		<NodeCover
 			nodeId={item.id}
 			thumbnailUrl={item.cover_thumbnail_url ?? null}
-			sourcePicture={item.source_picture ?? null}
+			sourcePicture={showSourcePicture ? (item.source_picture ?? null) : null}
 			class="size-12"
 		>
 			<TypeIcon icon={typeIcon} colour={typeColour} boxed class="size-12 rounded-lg text-2xl" />

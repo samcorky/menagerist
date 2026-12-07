@@ -87,7 +87,8 @@
 	import { asApplied } from '$lib/edge-types';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
-	import { appearanceOf, inheritedFromParent } from '$lib/type-inheritance';
+	import { appearanceOf, inheritedFromParent, showsSourcePicture } from '$lib/type-inheritance';
+	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
 	import { mediaSetsOf } from '$lib/media-sets';
 	import SourceCover from '$lib/components/source-cover.svelte';
@@ -930,6 +931,7 @@
 						itemId={otherNodeId(edge)}
 						{other}
 						look={itemTypeLook(other?.type, nodeTypes)}
+						showSourcePicture={showsSourcePicture(other?.type, nodeTypes)}
 						doesNotFit={other !== undefined &&
 							!fitsLimits(
 								et,
@@ -1012,13 +1014,22 @@
 							class="w-full overflow-hidden rounded-xl border bg-card"
 							hiRes
 						>
-							<SourceCover
-								nodeId={node.id}
-								icon={typeLook.icon}
-								colour={typeLook.colour}
-								initial={itemPreviewFor(nodeId)?.source_picture ?? null}
-								onuploaded={() => coverVersion++}
-							/>
+							{#if showsSourcePicture(node.type, nodeTypes)}
+								<SourceCover
+									nodeId={node.id}
+									icon={typeLook.icon}
+									colour={typeLook.colour}
+									initial={itemPreviewFor(nodeId)?.source_picture ?? null}
+									onuploaded={() => coverVersion++}
+								/>
+							{:else}
+								<CoverPlaceholder
+									nodeId={node.id}
+									icon={typeLook.icon}
+									colour={typeLook.colour}
+									onuploaded={() => coverVersion++}
+								/>
+							{/if}
 						</NodeCover>
 					{/key}
 				{/if}

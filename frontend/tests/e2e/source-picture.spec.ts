@@ -278,3 +278,54 @@ test('opening an item from a card keeps its picture on screen while the page loa
 		/images\/poster\.jpg$/
 	);
 });
+
+test('a type that turns the source picture off keeps its icon on cards and its page', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const turned = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				$schema: 'https://json-schema.org/draft/2020-12/schema',
+				type: 'object',
+				properties: {},
+				'x-menagerist': { source_picture: false }
+			}
+		}
+	});
+	expect(turned.status(), await turned.text()).toBe(200);
+	const person = await makeItem(request, 'Arnold Schwarzenegger', type.slug);
+	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+		route.fulfill({ body: PIXEL, contentType: 'image/png' })
+	);
+	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
+		const response = await route.fetch();
+		const items = (await response.json()) as { id: string }[];
+		await route.fulfill({
+			response,
+			json: items.map((item) =>
+				item.id === person.id
+					? {
+							...item,
+							source_picture: {
+								provider: 'tmdb',
+								ref: 'poster.jpg',
+								url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg'
+							}
+						}
+					: item
+			)
+		});
+	});
+	await page.goto('/items');
+
+	const card = page.getByRole('link', { name: /Arnold Schwarzenegger/ }).first();
+	await expect(card).toBeVisible();
+	await expect(card.locator('img')).toHaveCount(0);
+	await expect(card.getByTestId('source-picture-mark')).toHaveCount(0);
+
+	await card.click();
+	await expect(page.getByTestId('cover-placeholder')).toBeVisible();
+	await expect(page.getByTestId('source-picture')).toHaveCount(0);
+});

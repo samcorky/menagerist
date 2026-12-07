@@ -1,4 +1,4 @@
-import { archivedKeys } from '$lib/schema-meta';
+import { archivedKeys, readSchemaMeta } from '$lib/schema-meta';
 
 export type AppearanceType = {
 	slug: string;
@@ -22,6 +22,28 @@ export function appearanceOf(
 		icon: type?.icon ?? parent?.icon ?? null,
 		colour: type?.colour ?? parent?.colour ?? null
 	};
+}
+
+/**
+ * Whether a card of this type shows the picture a source offers when the item has no cover of
+ * its own (#1228). On unless the type, or failing that its parent, turned it off: a subtype's own
+ * choice wins, and one that made none takes its parent's.
+ */
+export function showsSourcePicture(
+	slug: string | null | undefined,
+	types: readonly {
+		slug: string;
+		parent?: string | null;
+		attributes_schema?: object | null;
+	}[]
+): boolean {
+	const type = slug ? types.find((t) => t.slug === slug) : undefined;
+	const parent = type?.parent ? types.find((t) => t.slug === type.parent) : undefined;
+	for (const candidate of [type, parent]) {
+		const choice = readSchemaMeta(candidate?.attributes_schema).source_picture;
+		if (typeof choice === 'boolean') return choice;
+	}
+	return true;
 }
 
 /** What the "Subtype of" picker reads from an item type or a connection type. */

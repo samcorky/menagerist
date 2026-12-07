@@ -241,3 +241,43 @@ test('a field takes its value from the source chosen for it', async ({ page, req
 	expect(ranks).toEqual({ tmdb: {}, open_library: { born: 0 } });
 	await request.delete(`/api/v1/node-types/${type.id}`);
 });
+
+test('a type can stop its cards showing a source picture, and a subtype follows it', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Book'));
+	const set = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
+		data: { sources: [{ provider: 'open_library', kind: 'book' }] }
+	});
+	expect(set.ok(), await set.text()).toBe(true);
+	await page.goto('/library/item-types');
+
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: type.label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	const box = dialog.getByRole('checkbox', { name: /Show a source's picture/ });
+	await expect(box).toBeChecked();
+	await box.click();
+	await expect(box).not.toBeChecked();
+	await dialog.getByRole('button', { name: /^Save/ }).click();
+	await expect(dialog).toBeHidden();
+
+	const saved = await request.get(`/api/v1/node-types/${type.id}`);
+	const body = (await saved.json()) as {
+		attributes_schema: { 'x-menagerist'?: { source_picture?: boolean } } | null;
+	};
+	expect(body.attributes_schema?.['x-menagerist']?.source_picture).toBe(false);
+
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: type.label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	await expect(
+		page.getByRole('dialog').getByRole('checkbox', { name: /Show a source's picture/ })
+	).not.toBeChecked();
+});

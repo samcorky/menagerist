@@ -19,6 +19,7 @@
 		categoryLabel,
 		categoryParent,
 		typeIcon,
+		showSourcePicture = true,
 		typeColour,
 		match,
 		isExample = false,
@@ -34,6 +35,8 @@
 		categoryParent?: string | null;
 		/** The item type's icon and colour, for the tile shown when there is no cover. */
 		typeIcon?: string | null;
+		/** Whether the type lets a source's picture stand in when the item has no cover. */
+		showSourcePicture?: boolean;
 		typeColour?: string | null;
 		match?: MatchContext | null;
 		isExample?: boolean;
@@ -96,7 +99,7 @@
 			<NodeCover
 				nodeId={item.id}
 				thumbnailUrl={item.cover_thumbnail_url ?? null}
-				sourcePicture={item.source_picture ?? null}
+				sourcePicture={showSourcePicture ? (item.source_picture ?? null) : null}
 				class="h-full w-full"
 			>
 				<div class="flex h-full w-full items-center justify-center bg-muted">
