@@ -4,17 +4,21 @@
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { uploadCover } from '$lib/node-cover-upload';
+	import type { SourcePicture } from '$lib/source-picture';
 
 	// Stands in for a missing cover: the item's type icon and colour, and a way to add a photo.
 	let {
 		nodeId,
 		icon,
 		colour,
+		picture = null,
 		onuploaded
 	}: {
 		nodeId: string;
 		icon?: string | null;
 		colour?: string | null;
+		/** The source's picture, shown live until the person adds their own. */
+		picture?: SourcePicture | null;
 		onuploaded?: () => void;
 	} = $props();
 
@@ -38,11 +42,34 @@
 </script>
 
 <div data-testid="cover-placeholder" class="space-y-2">
-	<div
-		class="flex aspect-[4/3] items-center justify-center rounded-xl border bg-muted/30 lg:aspect-[3/4]"
-	>
-		<TypeIcon {icon} {colour} boxed class="size-24 rounded-3xl text-6xl" />
-	</div>
+	{#if picture}
+		<figure data-testid="source-picture" class="space-y-1">
+			<img
+				src={picture.src}
+				alt=""
+				class="w-full rounded-xl border bg-muted/30 object-cover"
+				loading="lazy"
+			/>
+			<figcaption class="text-xs text-muted-foreground">
+				Picture from
+				{#if picture.href}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- the source's own site, not an app route -->
+					<a href={picture.href} target="_blank" rel="noopener noreferrer" class="underline">
+						{picture.credit}
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{:else}
+					{picture.credit}
+				{/if}
+			</figcaption>
+		</figure>
+	{:else}
+		<div
+			class="flex aspect-[4/3] items-center justify-center rounded-xl border bg-muted/30 lg:aspect-[3/4]"
+		>
+			<TypeIcon {icon} {colour} boxed class="size-24 rounded-3xl text-6xl" />
+		</div>
+	{/if}
 	<FileDrop
 		onFiles={add}
 		multiple={false}

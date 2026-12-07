@@ -1,0 +1,49 @@
+<script lang="ts">
+	import { listItemSources, lookUpSourceRecord } from '$lib/api/client';
+	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
+	import { linkedSources, pictureOf, type SourcePicture } from '$lib/source-picture';
+
+	// The cover of an item with no picture of its own: the picture of the record it is matched to,
+	// shown live and credited to its source (#1082), or the type's icon when there is none, the
+	// source is off or it cannot be reached. Adding a photo replaces it.
+	let {
+		nodeId,
+		icon,
+		colour,
+		onuploaded
+	}: {
+		nodeId: string;
+		icon?: string | null;
+		colour?: string | null;
+		onuploaded?: () => void;
+	} = $props();
+
+	let picture = $state<SourcePicture | null>(null);
+
+	$effect(() => {
+		const id = nodeId;
+		picture = null;
+		let current = true;
+		void (async () => {
+			const sources = await listItemSources({ path: { node_id: id } });
+			for (const source of linkedSources(sources.data ?? [])) {
+				if (!source.link) continue;
+				const record = await lookUpSourceRecord({
+					path: {
+						provider: source.provider,
+						kind: source.link.kind,
+						external_id: source.link.external_id
+					}
+				});
+				const found = record.data ? pictureOf(record.data) : null;
+				if (found && current) {
+					picture = found;
+					return;
+				}
+			}
+		})();
+		return () => (current = false);
+	});
+</script>
+
+<CoverPlaceholder {nodeId} {icon} {colour} {picture} {onuploaded} />
