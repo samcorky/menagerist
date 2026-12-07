@@ -3,6 +3,7 @@
 	import { errorMessage } from '$lib/api/errors';
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
+	import { holdShape, rememberShape } from '$lib/cover-shape';
 	import { uploadCover } from '$lib/node-cover-upload';
 	import type { SourcePicture } from '$lib/source-picture';
 
@@ -48,8 +49,13 @@
 				<img
 					src={picture.src}
 					alt=""
+					style={holdShape(nodeId)}
 					class="w-full rounded-xl border bg-muted/30 object-cover"
 					loading="lazy"
+					onload={(e) => {
+						const img = e.currentTarget as HTMLImageElement;
+						rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
+					}}
 				/>
 				<span
 					data-testid="source-picture-badge"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { listItemSources, lookUpSourceRecord } from '$lib/api/client';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import { enrichmentProviders } from '$lib/provider-labels';
@@ -27,20 +28,28 @@
 		onuploaded?: () => void;
 	} = $props();
 
-	let picture = $state<SourcePicture | null>(null);
-
+	// The card's picture is drawn on the first render, with its source named as its key reads;
+	// the lookups below give it the source's own name and a link, and swap in the larger one.
+	let picture = $state<SourcePicture | null>(
+		untrack(() =>
+			initial ? { src: initial.url, credit: sourceLabel([], initial.provider), href: null } : null
+		)
+	);
 	$effect(() => {
 		const id = nodeId;
 		const known = initial;
-		picture = null;
 		let current = true;
-		void (async () => {
-			if (known) {
-				const providers = await enrichmentProviders();
-				if (current && picture === null) {
-					picture = { src: known.url, credit: sourceLabel(providers, known.provider), href: null };
+		// Keep what the card showed until the lookups give the real one; otherwise start empty.
+		if (!known) picture = null;
+		// The card named its source as its key reads; the real name replaces it as soon as known.
+		if (known) {
+			void enrichmentProviders().then((providers) => {
+				if (current && picture !== null && picture.href === null) {
+					picture = { ...picture, credit: sourceLabel(providers, known.provider) };
 				}
-			}
+			});
+		}
+		void (async () => {
 			const sources = await listItemSources({ path: { node_id: id } });
 			for (const source of linkedSources(sources.data ?? [])) {
 				if (!source.link) continue;

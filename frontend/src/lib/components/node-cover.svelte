@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { listNodeMedia, type EnrichmentProviderResponse } from '$lib/api/client';
+	import { holdShape, rememberShape } from '$lib/cover-shape';
 	import { enrichmentProviders } from '$lib/provider-labels';
 	import { sourceLabel } from '$lib/source-pictures';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
@@ -69,22 +70,35 @@
 		sourceFailed = false;
 	});
 
-	// A cached picture can finish before the page is listening for it.
+	// A cached picture can finish before the page is listening for it. Whenever a picture is
+	// known to have loaded its shape is kept, so the page that opens it can hold that space.
 	function ifLoaded(done: () => void) {
 		return (img: HTMLImageElement) => {
-			if (img.complete && img.naturalWidth > 0) done();
+			if (img.complete && img.naturalWidth > 0) {
+				rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
+				done();
+			}
 		};
 	}
+	const noteShape = (target: Element) => {
+		const img = target as HTMLImageElement;
+		rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
+	};
 
 	// The loading state fills the space the picture will take, so nothing jumps when it arrives.
 	// Until the cover's shape is known, it guesses one.
-	const waitingClass = $derived(hiRes ? 'aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]' : '');
+	// Where the person has already seen the picture (on a card), its own shape is held instead.
+	const seen = $derived(hiRes ? holdShape(nodeId) : undefined);
+	const waitingClass = $derived(
+		hiRes ? (seen ? 'w-full rounded-xl' : 'aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]') : ''
+	);
 </script>
 
 <!-- `sized`: the pictures carry their width and height, so they hold the space themselves. -->
 {#snippet waiting(overlay: boolean, sized = false)}
 	<Skeleton
 		data-testid="cover-loading"
+		style={overlay || sized ? undefined : seen}
 		class="{overlay ? 'col-start-1 row-start-1 size-full' : cls} {sized ? '' : waitingClass}"
 	/>
 {/snippet}
@@ -131,7 +145,10 @@
 				: 'opacity-0'}"
 			loading="lazy"
 			decoding="async"
-			onload={() => (thumbLoaded = true)}
+			onload={(e) => {
+				noteShape(e.currentTarget);
+				thumbLoaded = true;
+			}}
 			onerror={() => onfail?.()}
 			{@attach ifLoaded(() => (thumbLoaded = true))}
 		/>
@@ -172,7 +189,10 @@
 								: 'opacity-100 blur-sm'
 							: 'opacity-0'}"
 						aria-hidden="true"
-						onload={() => (thumbLoaded = true)}
+						onload={(e) => {
+							noteShape(e.currentTarget);
+							thumbLoaded = true;
+						}}
 						{@attach ifLoaded(() => (thumbLoaded = true))}
 					/>
 					<img
@@ -183,7 +203,10 @@
 						class="col-start-1 row-start-1 w-full object-contain transition-opacity duration-500 {fullLoaded
 							? 'opacity-100'
 							: 'opacity-0'}"
-						onload={() => (fullLoaded = true)}
+						onload={(e) => {
+							noteShape(e.currentTarget);
+							fullLoaded = true;
+						}}
 						{@attach ifLoaded(() => (fullLoaded = true))}
 						loading="eager"
 					/>
