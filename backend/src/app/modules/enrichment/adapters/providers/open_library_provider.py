@@ -64,8 +64,10 @@ MAX_TEXT: Final = 200
 # A lookup asks one record more than it shows, to know whether there are more.
 _MAX_LIMIT: Final = 40
 _MAX_SUBJECTS: Final = 20
-# How many records a group on a record's page shows.
+# How many records a group on a book's page shows, and on an author's page, which a
+# prolific author fills many times over.
 _RELATED_LENGTH: Final = 20
+_AUTHOR_BOOKS_LENGTH: Final = 100
 _SEARCH_FIELDS: Final = ",".join(
     (
         "key",
@@ -246,7 +248,7 @@ class OpenLibraryProvider:
         ]
         if authors:
             first = authors[0]
-            books = await self._books_by(first.external_id)
+            books, _total = await self._books_by(first.external_id, _RELATED_LENGTH)
             this_work = string_or_none(work.get("key"))
             related.append(
                 RelatedRecords(
@@ -285,7 +287,8 @@ class OpenLibraryProvider:
         found = _author_candidate({**body, "key": f"/authors/{olid}"})
         if found is None:
             raise _unreadable("author has no name")
-        books = tuple(book for _key, book in await self._books_by(olid))
+        listed, found_books = await self._books_by(olid, _AUTHOR_BOOKS_LENGTH)
+        books = tuple(book for _key, book in listed)
         fields = _author_fields(body, olid)
         return SourceRecord(
             record=replace(
@@ -302,7 +305,11 @@ class OpenLibraryProvider:
             related=(
                 (
                     RelatedRecords(
-                        key="books", label="Books", kind="book", records=books
+                        key="books",
+                        label="Books",
+                        kind="book",
+                        records=books,
+                        total=found_books if found_books > len(books) else None,
                     ),
                 )
                 if books
@@ -310,24 +317,32 @@ class OpenLibraryProvider:
             ),
         )
 
-    async def _books_by(self, author: str) -> list[tuple[str | None, Candidate]]:
-        """An author's books with the most editions first, each with its work's key."""
+    async def _books_by(
+        self, author: str, length: int
+    ) -> tuple[list[tuple[str | None, Candidate]], int]:
+        """An author's first `length` books, best known first, and how many there are.
+
+        Each comes with its work's key.
+        """
         response = await self._request(
             "/search.json",
             {
                 "q": f"author_key:{author}",
                 "sort": "editions",
-                "limit": _RELATED_LENGTH,
+                "limit": length,
                 "fields": _SEARCH_FIELDS,
             },
         )
-        docs = _body(response).get("docs")
+        body = _body(response)
+        docs = body.get("docs")
         listed = docs if isinstance(docs, list) else []
-        return [
+        counted = body.get("numFound")
+        books = [
             (string_or_none(doc.get("key")), found)
             for doc in listed
             if isinstance(doc, dict) and (found := _candidate(doc)) is not None
         ]
+        return books, counted if isinstance(counted, int) else len(books)
 
     async def _find_authors(
         self, query: str, limit: int, offset: int
