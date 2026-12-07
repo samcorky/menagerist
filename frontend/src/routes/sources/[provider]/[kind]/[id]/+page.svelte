@@ -6,7 +6,9 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
+		listEdges,
 		lookUpSourceRecord,
+		type EdgeResponse,
 		type LookupGroupResponse,
 		type LookupRecordResponse,
 		type NodeTypeResponse,
@@ -18,6 +20,8 @@
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { lookOnly, recordAction } from '$lib/lookup-view';
 	import { loadItemTypes } from '$lib/palette-sources';
+	import { readPages } from '$lib/paging';
+	import { connectedTo, soleItem } from '$lib/record-connect';
 	import { recordLines } from '$lib/record-lines';
 	import {
 		chosenFilter,
@@ -31,6 +35,7 @@
 		visibleRecords,
 		type RecordFilter
 	} from '$lib/source-record-view';
+	import ConnectRecord from '$lib/components/connect-record.svelte';
 	import LinkYours from '$lib/components/link-yours.svelte';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
@@ -74,6 +79,11 @@
 	const pictures = $derived(
 		(view?.pictures ?? []).filter((picture) => !broken.includes(picture.image_url))
 	);
+	// The item this record is, if it is exactly one, and the items it is already connected to: a
+	// linked record that is yours too, and not yet connected, can be connected from here (#368).
+	const ownItem = $derived(soleItem(view?.record.item_ids ?? []));
+	// Null until read, so nothing is offered that turns out to be connected already.
+	let connected = $state<ReadonlySet<string> | null>(null);
 	let seq = 0;
 	const skeleton = delayedLoading();
 	$effect(() => skeleton.set(loading));
@@ -102,6 +112,26 @@
 		const address = { provider, kind, id };
 		untrack(() => void load(address));
 	});
+
+	$effect(() => {
+		const own = ownItem;
+		connected = null;
+		if (!own) return;
+		void readPages<EdgeResponse>((after) =>
+			listEdges({ query: { node_id: own, after, limit: 100 } })
+		).then(({ rows, ok }) => {
+			// A failed read offers nothing, rather than offering what may be connected already.
+			if (own === ownItem && ok) connected = connectedTo(rows, own);
+		});
+	});
+
+	/** The item of a related record that could be connected to this record's item, if any. */
+	function connectable(record: LookupRecordResponse): string | null {
+		const other = soleItem(record.item_ids);
+		return connected && other && ownItem && other !== ownItem && !connected.has(other)
+			? other
+			: null;
+	}
 
 	async function load(address: { provider: string; kind: string; id: string }) {
 		const mine = ++seq;
@@ -352,16 +382,31 @@
 										withPictures
 									>
 										{#snippet action({ describedby, stretch })}
-											<RecordAction
-												action={recordAction(group, record)}
-												title={record.title}
-												{types}
-												{describedby}
-												{stretch}
-												busy={adding}
-												onopen={open}
-												onadd={(type) => view && void add(record, view.provider, type)}
-											/>
+											{@const other = connectable(record)}
+											<span class="flex flex-wrap items-center justify-end gap-1">
+												<RecordAction
+													action={recordAction(group, record)}
+													title={record.title}
+													{types}
+													{describedby}
+													{stretch}
+													busy={adding}
+													onopen={open}
+													onadd={(type) => view && void add(record, view.provider, type)}
+												/>
+												{#if other && ownItem && view}
+													<span class="relative z-10">
+														<ConnectRecord
+															ownId={ownItem}
+															otherId={other}
+															ownTitle={view.record.title}
+															title={record.title}
+															onconnected={(id) =>
+																(connected = new Set([...(connected ?? []), id]))}
+														/>
+													</span>
+												{/if}
+											</span>
 										{/snippet}
 									</SourceRecordCard>
 								</li>
