@@ -17,6 +17,8 @@ import {
 	withCollectionMode,
 	withCollectionOperator,
 	withMediaMode,
+	withMediaCover,
+	withMediaSet,
 	withMediaType,
 	withOperator,
 	withSubject,
@@ -26,7 +28,7 @@ import { DESCRIPTION_OPERATORS, NAME_OPERATORS, operatorsForCondition } from '$l
 import { linkedNarrow, LINKED_TOO_LARGE_MESSAGE } from '$lib/query/narrow';
 import { fitsLimits } from '$lib/query/limits';
 import { mapWarnings, parseQueryPath } from '$lib/query/warnings';
-import { summaryLookup } from '$lib/query/fields';
+import { buildCatalogue, summaryLookup } from '$lib/query/fields';
 import { MAX_COLLECTION_IDS, type Condition, type Query } from '$lib/query/types';
 import { catalogue } from './query-builder-fixtures';
 
@@ -266,6 +268,133 @@ describe('builder: operator and mode edits', () => {
 			mode: 'has',
 			type: 'document'
 		});
+	});
+
+	it('narrows a media row to one set, and back to all of them', () => {
+		const c: Condition = { kind: 'media', mode: 'has', type: 'image' };
+		expect(withMediaSet(c, 'receipts')).toEqual({
+			kind: 'media',
+			mode: 'has',
+			type: 'image',
+			field: 'receipts'
+		});
+		expect(withMediaSet({ ...c, field: 'receipts' }, null)).toEqual(c);
+		expect(withMediaMode({ ...c, field: 'receipts' }, 'none')).toEqual({
+			kind: 'media',
+			mode: 'none',
+			type: 'image',
+			field: 'receipts'
+		});
+	});
+
+	it('writes and reads a media row that names a set', () => {
+		const query: Query = {
+			v: 1,
+			where: {
+				op: 'and',
+				children: [{ kind: 'media', mode: 'none', field: 'receipts' }]
+			},
+			sort: []
+		};
+		expect(decodeQuery(encodeQuery(query))).toEqual(query);
+		const bad = {
+			...query,
+			where: { op: 'and', children: [{ kind: 'media', mode: 'has', field: 'Not a key' }] }
+		};
+		expect(decodeQuery(JSON.stringify(bad))).toBeNull();
+	});
+
+	it("lists the media sets the item types define, once each, for the filter's set choice", () => {
+		const set = (title: string) => ({
+			type: 'null',
+			title,
+			'x-menagerist': { kind: 'media' }
+		});
+		const withSets = buildCatalogue([
+			{
+				slug: 'box',
+				label: 'Box',
+				attributes_schema: {
+					type: 'object',
+					properties: { receipts: set('Receipt scans'), photos: set('Photos of the box') }
+				}
+			},
+			{
+				slug: 'tin',
+				label: 'Tin',
+				attributes_schema: { type: 'object', properties: { receipts: set('Receipts') } }
+			}
+		]);
+		expect(withSets.mediaSets).toEqual([
+			{ key: 'receipts', label: 'Receipt scans' },
+			{ key: 'photos', label: 'Photos of the box' }
+		]);
+		expect(summaryLookup(withSets).mediaSetLabel?.('receipts')).toBe('Receipt scans');
+		expect(
+			describeCondition({ kind: 'media', mode: 'has', field: 'receipts' }, summaryLookup(withSets))
+		).toBe('Has media in Receipt scans');
+	});
+
+	it('narrows a media row to the cover, to the other files, or to any file', () => {
+		const c: Condition = { kind: 'media', mode: 'none', field: 'box' };
+		expect(withMediaCover(c, true)).toEqual({
+			kind: 'media',
+			mode: 'none',
+			field: 'box',
+			cover: true
+		});
+		expect(withMediaCover(c, false)).toEqual({
+			kind: 'media',
+			mode: 'none',
+			field: 'box',
+			cover: false
+		});
+		expect(withMediaCover({ ...c, cover: true }, null)).toEqual(c);
+	});
+
+	it('writes and reads a media row about the cover, and refuses one that is not true or false', () => {
+		for (const cover of [true, false]) {
+			const query: Query = {
+				v: 1,
+				where: { op: 'and', children: [{ kind: 'media', mode: 'has', cover }] },
+				sort: []
+			};
+			expect(decodeQuery(encodeQuery(query))).toEqual(query);
+		}
+		for (const cover of ['yes', 1, null]) {
+			const bad = {
+				v: 1,
+				where: { op: 'and', children: [{ kind: 'media', mode: 'has', cover }] },
+				sort: []
+			};
+			expect(decodeQuery(JSON.stringify(bad))).toBeNull();
+		}
+	});
+
+	it('says a media row about the cover in words', () => {
+		const lookup = summaryLookup(catalogue);
+		expect(describeCondition({ kind: 'media', mode: 'has', cover: true }, lookup)).toBe(
+			'Has a cover'
+		);
+		expect(describeCondition({ kind: 'media', mode: 'none', cover: true }, lookup)).toBe(
+			'Has no cover'
+		);
+		expect(describeCondition({ kind: 'media', mode: 'has', cover: false }, lookup)).toBe(
+			'Has media other than the cover'
+		);
+		expect(
+			describeCondition({ kind: 'media', mode: 'none', field: 'box', cover: true }, lookup)
+		).toBe('Has no cover in Box');
+	});
+
+	it('says a media row in words, with its set', () => {
+		const lookup = summaryLookup(catalogue);
+		expect(describeCondition({ kind: 'media', mode: 'none', field: 'receipt-scans' }, lookup)).toBe(
+			'Has no media in Receipt scans'
+		);
+		expect(
+			describeCondition({ kind: 'media', mode: 'has', type: 'image', field: 'box' }, lookup)
+		).toBe('Has an image in Box');
 	});
 
 	it('sets the collection mode and ids without duplicates, capped at 50', () => {

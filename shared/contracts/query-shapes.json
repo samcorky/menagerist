@@ -1983,6 +1983,93 @@
       }
     },
     {
+      "name": "media has in a set",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": "receipts"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media none image in a set",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "none",
+              "type": "image",
+              "field": "box-photos"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media has the cover",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "cover": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media none the cover",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "none",
+              "cover": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media has a file other than the cover in a set",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": "box",
+              "cover": false
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
       "name": "collection any one",
       "query": {
         "v": 1,
@@ -6698,6 +6785,96 @@
             {
               "kind": "name",
               "value": "a"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media field not a key",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": "Not a key"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media field not text",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": 5
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media field empty",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": ""
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media cover not a boolean",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "cover": "yes"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media cover is a number",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "cover": 1
             }
           ]
         },

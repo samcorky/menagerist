@@ -325,6 +325,20 @@ export function withMediaType(c: Condition, type: MediaType | null): Condition {
 	return type === null ? rest : { ...rest, type };
 }
 
+/** Narrow a media row to the cover (true), to the other files (false), or to any file (null). */
+export function withMediaCover(c: Condition, cover: boolean | null): Condition {
+	if (c.kind !== 'media') return c;
+	const { cover: _old, ...rest } = c;
+	return cover === null ? rest : { ...rest, cover };
+}
+
+/** Narrow a media row to one set of an item's media (a media field's key); null means any. */
+export function withMediaSet(c: Condition, field: string | null): Condition {
+	if (c.kind !== 'media') return c;
+	const { field: _old, ...rest } = c;
+	return field === null ? rest : { ...rest, field };
+}
+
 export const CONNECTION_MODES = [
 	{ value: 'exists', label: 'Has a connection' },
 	{ value: 'none', label: 'Has no connection' },

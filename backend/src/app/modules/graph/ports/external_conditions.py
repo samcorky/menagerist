@@ -24,8 +24,10 @@ class ExternalConditions(Protocol):
         mode: Literal["has", "none"],
         type: Literal["image", "document"] | None,
         scope: ContentFilter,
+        field: str | None = None,
+        cover: bool | None = None,
     ) -> SqlPredicate:
-        """SQL: the item has (or has no) ready media of the given type."""
+        """SQL: the item has (or has no) ready media of the given type, set and slot."""
         ...
 
     def media_matches(
@@ -34,6 +36,8 @@ class ExternalConditions(Protocol):
         mode: Literal["has", "none"],
         type: Literal["image", "document"] | None,
         scope: ContentFilter,
+        field: str | None = None,
+        cover: bool | None = None,
     ) -> bool:
         """Python: the same test for one item."""
         ...

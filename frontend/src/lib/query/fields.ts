@@ -2,6 +2,7 @@ import { coreForProp, getDescriptor } from '$lib/field-types';
 import { readPropMeta, withPropMeta } from '$lib/schema-meta';
 import type { JsonSchemaProperty } from '$lib/schema-types';
 import type { ItemField } from '$lib/item-fields';
+import { mediaSetsOf } from '$lib/media-sets';
 import { typeNames } from '$lib/type-names';
 import { operatorsForKind } from './operators';
 import type { SummaryLookup } from './summary';
@@ -69,6 +70,8 @@ export type Catalogue = {
 	itemFields: readonly ItemField[] | null;
 	/** The person's saved single fields; null until read, or when the read failed. */
 	savedFields: readonly SavedField[] | null;
+	/** The media sets the item types define, once each by key, for a media row to narrow to. */
+	mediaSets: readonly { key: string; label: string }[];
 };
 
 /** The most rows the server returns; a listing this long may be missing fields. */
@@ -113,7 +116,11 @@ export function buildCatalogue(
 	savedFields: readonly SavedField[] | null = null
 ): Catalogue {
 	const fields: FieldInfo[] = [];
+	const mediaSets = new Map<string, string>();
 	for (const t of itemTypes) {
+		for (const set of mediaSetsOf(t.effective_schema ?? t.attributes_schema)) {
+			if (!mediaSets.has(set.key)) mediaSets.set(set.key, set.label);
+		}
 		for (const [key, prop] of propertiesOf(t.effective_schema ?? t.attributes_schema)) {
 			const kind = kindOf(prop);
 			if (!kind) continue;
@@ -141,7 +148,8 @@ export function buildCatalogue(
 		fields,
 		loaded,
 		itemFields,
-		savedFields
+		savedFields,
+		mediaSets: [...mediaSets].map(([key, label]) => ({ key, label }))
 	};
 }
 
@@ -415,6 +423,7 @@ export function summaryLookup(
 		collectionName,
 		...connections,
 		typeLabel: (slug) => typeLabel(catalogue, slug),
+		mediaSetLabel: (key) => catalogue.mediaSets.find((set) => set.key === key)?.label ?? null,
 		fieldLabel: (type, key) => findField(catalogue, type, key)?.label ?? key,
 		itemFieldLabel: (kind, key) => findItemField(catalogue, kind, key)?.label ?? key,
 		savedFieldLabel: (origin, subKey) => findSavedField(catalogue, origin, subKey)?.label ?? null,

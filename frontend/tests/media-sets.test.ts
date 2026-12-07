@@ -3,6 +3,7 @@ import '$lib/field-types';
 import { descriptorForProp, fieldFromProperty, propertyFromField } from '$lib/field-types';
 import type { JsonSchemaProperty } from '$lib/json-schema';
 import { getDescriptor } from '$lib/field-types/registry';
+import { isHighlightable, normaliseHighlights } from '$lib/highlights';
 import {
 	acceptAttribute,
 	acceptsFile,
@@ -61,6 +62,17 @@ describe('the media set field kind', () => {
 		expect(written.type).toBe('null');
 		expect(written.title).toBe('Photos of the box');
 		expect(written['x-menagerist']).toMatchObject({ kind: 'media', display: 'images' });
+	});
+});
+
+describe('a media set on a card', () => {
+	it('cannot be picked as a highlighted field, and a stale highlight naming one is dropped', () => {
+		const box = schema.properties.box as unknown as JsonSchemaProperty;
+		expect(isHighlightable(box)).toBe(false);
+		const properties = schema.properties as unknown as Record<string, JsonSchemaProperty>;
+		expect(normaliseHighlights([{ key: 'box' }, { key: 'name' }], properties)).toEqual([
+			{ key: 'name' }
+		]);
 	});
 });
 

@@ -22,6 +22,9 @@ import {
 	operatorTakesValue
 } from './operators';
 
+// A media set is named by a media field's key, as the server checks it.
+const SET_KEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
 function toBase64Url(text: string): string {
 	let binary = '';
 	for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
@@ -280,10 +283,19 @@ function condition(data: Rec): Condition | null {
 		case 'name':
 			return textCondition(data);
 		case 'media': {
-			const { mode, type } = data;
+			const { mode, type, field, cover } = data;
 			if (mode !== 'has' && mode !== 'none') return null;
-			if (type === undefined) return { kind: 'media', mode };
-			return type === 'image' || type === 'document' ? { kind: 'media', mode, type } : null;
+			// A set is named by a media field's key, as the server checks.
+			if (field !== undefined && (typeof field !== 'string' || !SET_KEY.test(field))) return null;
+			if (type !== undefined && type !== 'image' && type !== 'document') return null;
+			if (cover !== undefined && typeof cover !== 'boolean') return null;
+			return {
+				kind: 'media',
+				mode,
+				...(type === undefined ? {} : { type }),
+				...(field === undefined ? {} : { field }),
+				...(cover === undefined ? {} : { cover })
+			};
 		}
 		case 'collection': {
 			const { mode } = data;
