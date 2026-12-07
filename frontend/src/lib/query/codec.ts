@@ -283,16 +283,18 @@ function condition(data: Rec): Condition | null {
 		case 'name':
 			return textCondition(data);
 		case 'media': {
-			const { mode, type, field } = data;
+			const { mode, type, field, cover } = data;
 			if (mode !== 'has' && mode !== 'none') return null;
 			// A set is named by a media field's key, as the server checks.
 			if (field !== undefined && (typeof field !== 'string' || !SET_KEY.test(field))) return null;
 			if (type !== undefined && type !== 'image' && type !== 'document') return null;
+			if (cover !== undefined && typeof cover !== 'boolean') return null;
 			return {
 				kind: 'media',
 				mode,
 				...(type === undefined ? {} : { type }),
-				...(field === undefined ? {} : { field })
+				...(field === undefined ? {} : { field }),
+				...(cover === undefined ? {} : { cover })
 			};
 		}
 		case 'collection': {

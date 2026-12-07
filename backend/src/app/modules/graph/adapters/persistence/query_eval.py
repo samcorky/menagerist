@@ -305,7 +305,12 @@ def _media_matches(node: Node, condition: MediaCondition, env: QueryEnv) -> bool
     if env.external is None:
         return False
     return env.external.media_matches(
-        node.id, condition.mode, condition.type, env.scope, condition.field
+        node.id,
+        condition.mode,
+        condition.type,
+        env.scope,
+        condition.field,
+        condition.cover,
     )
 
 

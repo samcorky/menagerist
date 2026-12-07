@@ -22,6 +22,7 @@ class _Attachment:
     content_type: str
     status: str
     field_key: str | None
+    attribute_key: str | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,6 +51,7 @@ class InMemoryExternalConditions:
         content_type: str = "image/png",
         status: str = READY,
         field_key: str | None = None,
+        attribute_key: str | None = None,
     ) -> None:
         """Attach an asset owned by `owner_id` to an item, in a set if given."""
         self._attachments.append(
@@ -59,6 +61,7 @@ class InMemoryExternalConditions:
                 content_type=content_type,
                 status=status,
                 field_key=field_key,
+                attribute_key=attribute_key,
             )
         )
 
@@ -85,6 +88,7 @@ class InMemoryExternalConditions:
         type: Literal["image", "document"] | None,
         scope: ContentFilter,
         field: str | None = None,
+        cover: bool | None = None,
     ) -> SqlPredicate:
         """Not supported: the in-memory evaluator uses `media_matches`."""
         raise NotImplementedError
@@ -96,6 +100,7 @@ class InMemoryExternalConditions:
         type: Literal["image", "document"] | None,
         scope: ContentFilter,
         field: str | None = None,
+        cover: bool | None = None,
     ) -> bool:
         """Whether the item has (or has none of) the caller's ready media."""
         found = any(
@@ -103,6 +108,7 @@ class InMemoryExternalConditions:
             and a.status == READY
             and scope.covers(a.owner_id)
             and (field is None or a.field_key == field)
+            and (cover is None or (a.attribute_key == "cover") == cover)
             and (
                 type is None or a.content_type.startswith("image/") == (type == "image")
             )

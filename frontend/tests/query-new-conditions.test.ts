@@ -17,6 +17,7 @@ import {
 	withCollectionMode,
 	withCollectionOperator,
 	withMediaMode,
+	withMediaCover,
 	withMediaSet,
 	withMediaType,
 	withOperator,
@@ -332,6 +333,58 @@ describe('builder: operator and mode edits', () => {
 		expect(
 			describeCondition({ kind: 'media', mode: 'has', field: 'receipts' }, summaryLookup(withSets))
 		).toBe('Has media in Receipt scans');
+	});
+
+	it('narrows a media row to the cover, to the other files, or to any file', () => {
+		const c: Condition = { kind: 'media', mode: 'none', field: 'box' };
+		expect(withMediaCover(c, true)).toEqual({
+			kind: 'media',
+			mode: 'none',
+			field: 'box',
+			cover: true
+		});
+		expect(withMediaCover(c, false)).toEqual({
+			kind: 'media',
+			mode: 'none',
+			field: 'box',
+			cover: false
+		});
+		expect(withMediaCover({ ...c, cover: true }, null)).toEqual(c);
+	});
+
+	it('writes and reads a media row about the cover, and refuses one that is not true or false', () => {
+		for (const cover of [true, false]) {
+			const query: Query = {
+				v: 1,
+				where: { op: 'and', children: [{ kind: 'media', mode: 'has', cover }] },
+				sort: []
+			};
+			expect(decodeQuery(encodeQuery(query))).toEqual(query);
+		}
+		for (const cover of ['yes', 1, null]) {
+			const bad = {
+				v: 1,
+				where: { op: 'and', children: [{ kind: 'media', mode: 'has', cover }] },
+				sort: []
+			};
+			expect(decodeQuery(JSON.stringify(bad))).toBeNull();
+		}
+	});
+
+	it('says a media row about the cover in words', () => {
+		const lookup = summaryLookup(catalogue);
+		expect(describeCondition({ kind: 'media', mode: 'has', cover: true }, lookup)).toBe(
+			'Has a cover'
+		);
+		expect(describeCondition({ kind: 'media', mode: 'none', cover: true }, lookup)).toBe(
+			'Has no cover'
+		);
+		expect(describeCondition({ kind: 'media', mode: 'has', cover: false }, lookup)).toBe(
+			'Has media other than the cover'
+		);
+		expect(
+			describeCondition({ kind: 'media', mode: 'none', field: 'box', cover: true }, lookup)
+		).toBe('Has no cover in Box');
 	});
 
 	it('says a media row in words, with its set', () => {

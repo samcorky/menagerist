@@ -2018,6 +2018,58 @@
       }
     },
     {
+      "name": "media has the cover",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "cover": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media none the cover",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "none",
+              "cover": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media has a file other than the cover in a set",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "field": "box",
+              "cover": false
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
       "name": "collection any one",
       "query": {
         "v": 1,
@@ -6787,6 +6839,42 @@
               "kind": "media",
               "mode": "has",
               "field": ""
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media cover not a boolean",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "cover": "yes"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "media cover is a number",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "media",
+              "mode": "has",
+              "cover": 1
             }
           ]
         },

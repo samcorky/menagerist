@@ -29,6 +29,9 @@ export const monthQuery = (): Query =>
 
 export const photoQuery = (): Query => where({ kind: 'media', mode: 'has' });
 export const noPhotoQuery = (): Query => where({ kind: 'media', mode: 'none' });
+/** Items with photos or files but none of them the cover. */
+export const noCoverQuery = (): Query =>
+	where({ kind: 'media', mode: 'has' }, { kind: 'media', mode: 'none', cover: true });
 export const noDescriptionQuery = (): Query => where({ kind: 'description', op: 'empty' });
 
 /** Items in no collection of the person's own, however many collections there are. */
@@ -46,6 +49,7 @@ export type TidyRow = { id: string; label: string; query: Query };
 export function tidyRows(): TidyRow[] {
 	return [
 		{ id: 'no-photo', label: 'No photo', query: noPhotoQuery() },
+		{ id: 'no-cover', label: 'Photos but no cover', query: noCoverQuery() },
 		{ id: 'no-description', label: 'No description', query: noDescriptionQuery() },
 		{ id: 'no-collection', label: 'Not in any collection', query: notInCollectionQuery() },
 		{ id: 'no-type', label: 'No item type', query: noTypeQuery() }

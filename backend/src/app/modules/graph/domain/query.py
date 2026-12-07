@@ -164,12 +164,15 @@ class MediaCondition:
 
     `type` narrows to images or to everything else (documents). `field` narrows to one
     set of the item's media: the key of one of its type's media fields. The default set
-    has no key, so it cannot be asked for alone.
+    has no key, so it cannot be asked for alone. `cover` narrows to the file that is the
+    item's cover (true) or to the files that are not (false); with neither, any file
+    counts.
     """
 
     mode: Literal["has", "none"]
     type: Literal["image", "document"] | None = None
     field: str | None = None
+    cover: bool | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -665,10 +668,15 @@ def _media(data: Mapping[str, object], path: str) -> MediaCondition:
     ):
         msg = "'field' must be the key of a media field."
         raise InvalidQueryError(msg, path=path)
+    cover = data.get("cover")
+    if cover is not None and not isinstance(cover, bool):
+        msg = "'cover' must be true or false."
+        raise InvalidQueryError(msg, path=path)
     return MediaCondition(
         mode=cast("Literal['has', 'none']", mode),
         type=cast("Literal['image', 'document'] | None", kind),
         field=field,
+        cover=cover,
     )
 
 
@@ -843,7 +851,7 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "type": frozenset({"kind", "mode", "in"}),
     "favourite": frozenset({"kind", "value"}),
     "tag": frozenset({"kind", "mode", "tags"}),
-    "media": frozenset({"kind", "mode", "type", "field"}),
+    "media": frozenset({"kind", "mode", "type", "field", "cover"}),
     "collection": frozenset({"kind", "mode", "in"}),
     "connection": frozenset(
         {"kind", "mode", "relationship", "direction", "item", "where", "depth"}

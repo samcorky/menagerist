@@ -25,6 +25,7 @@
 		toWidget,
 		valueShape,
 		withCollectionIds,
+		withMediaCover,
 		withMediaSet,
 		withMediaType,
 		type BuilderView,
@@ -383,6 +384,23 @@
 			{#each MEDIA_TYPES as option (option.value)}
 				<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
 			{/each}
+		</NativeSelect.Root>
+		<NativeSelect.Root
+			class="w-fit max-w-full [&_select]:h-9"
+			aria-label="{name}, cover"
+			value={condition.cover === undefined ? '' : condition.cover ? 'cover' : 'other'}
+			onchange={(e) =>
+				onchange(
+					withMediaCover(
+						condition,
+						e.currentTarget.value === '' ? null : e.currentTarget.value === 'cover'
+					),
+					false
+				)}
+		>
+			<NativeSelect.Option value="">any file</NativeSelect.Option>
+			<NativeSelect.Option value="cover">the cover</NativeSelect.Option>
+			<NativeSelect.Option value="other">other than the cover</NativeSelect.Option>
 		</NativeSelect.Root>
 		{#if mediaSetChoices.length > 0}
 			<NativeSelect.Root

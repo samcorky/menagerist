@@ -235,8 +235,12 @@ function humaniseKey(key: string): string {
 function describeMedia(c: Extract<Condition, { kind: 'media' }>, lookup: SummaryLookup): string {
 	const type = c.type === 'image' || c.type === 'document' ? c.type : null;
 	const where = c.field ? ` in ${lookup.mediaSetLabel?.(c.field) ?? humaniseKey(c.field)}` : '';
-	if (c.mode === 'none') return `Has no ${type ?? 'media'}${where}`;
-	return `Has ${type ? MEDIA_WORDS[type] : 'media'}${where}`;
+	// "the cover" is one file, so it reads as "a cover"; the rest as "media other than the cover".
+	if (c.cover === true) return `${c.mode === 'none' ? 'Has no' : 'Has a'} cover${where}`;
+	const what = type ? MEDIA_WORDS[type] : 'media';
+	const other = c.cover === false ? ' other than the cover' : '';
+	if (c.mode === 'none') return `Has no ${type ?? 'media'}${other}${where}`;
+	return `Has ${what}${other}${where}`;
 }
 
 function describeCollection(

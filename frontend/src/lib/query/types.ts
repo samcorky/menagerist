@@ -38,6 +38,8 @@ export type MediaCondition = {
 	mode: 'has' | 'none';
 	type?: MediaType;
 	field?: string;
+	/** True: only the item's cover; false: only the files that are not the cover. */
+	cover?: boolean;
 };
 /**
  * One of (`any`, the default) or none of (`none`) the types in `in`, 1 to 50 slugs. With no

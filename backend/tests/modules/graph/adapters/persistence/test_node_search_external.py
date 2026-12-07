@@ -68,13 +68,18 @@ def _where(*children: dict[str, Any], op: str = "and") -> dict[str, Any]:
 
 
 def _media(
-    mode: str, kind: str | None = None, field: str | None = None
+    mode: str,
+    kind: str | None = None,
+    field: str | None = None,
+    cover: bool | None = None,
 ) -> dict[str, Any]:
     cond: dict[str, Any] = {"kind": "media", "mode": mode}
     if kind is not None:
         cond["type"] = kind
     if field is not None:
         cond["field"] = field
+    if cover is not None:
+        cond["cover"] = cover
     return cond
 
 
@@ -114,7 +119,7 @@ MANUAL: dict[uuid.UUID, tuple[uuid.UUID, set[str], bool]] = {
 # Attachments: item -> (asset owner, content type, status, attribute key).
 # (owner, content type, status, slot such as the cover, set the file is in)
 ATTACHMENTS: dict[str, tuple[uuid.UUID, str, str, str | None, str | None]] = {
-    "photo": (ALICE, "image/png", "attached", None, "box"),
+    "photo": (ALICE, "image/png", "attached", "cover", "box"),
     "doc": (ALICE, "application/pdf", "attached", None, "receipts"),
     "signed": (ALICE, "image/jpeg", "attached", "signature", "box"),
     "staged": (ALICE, "image/png", "staged", None, "box"),
@@ -167,6 +172,36 @@ CASES: list[tuple[str, dict[str, Any], set[str], uuid.UUID]] = [
     (
         "media has a document in the box set is nothing",
         _where(_media("has", "document", "box")),
+        set(),
+        ALICE,
+    ),
+    (
+        "media has the cover",
+        _where(_media("has", cover=True)),
+        {"photo"},
+        ALICE,
+    ),
+    (
+        "media none the cover includes items whose files are not the cover",
+        _where(_media("none", cover=True)),
+        ALL_ALICE - {"photo"},
+        ALICE,
+    ),
+    (
+        "media has a file other than the cover",
+        _where(_media("has", cover=False)),
+        {"doc", "signed"},
+        ALICE,
+    ),
+    (
+        "media has pictures but no cover",
+        _where(_media("has", "image"), _media("none", cover=True)),
+        {"signed"},
+        ALICE,
+    ),
+    (
+        "media has the cover in a set it is not in is nothing",
+        _where(_media("has", field="receipts", cover=True)),
         set(),
         ALICE,
     ),
@@ -300,13 +335,14 @@ async def _seed_memory(provider: InMemoryExternalConditions) -> GraphRepos:
         ids[name] = node.id
         await nodes.add(node)
         if name in ATTACHMENTS:
-            asset_owner, content_type, status, _, field_key = ATTACHMENTS[name]
+            asset_owner, content_type, status, key, field_key = ATTACHMENTS[name]
             provider.add_attachment(
                 node.id,
                 owner_id=asset_owner,
                 content_type=content_type,
                 status=status,
                 field_key=field_key,
+                attribute_key=key,
             )
     for cid, (owner, members, deleted) in MANUAL.items():
         provider.add_collection(

@@ -423,7 +423,11 @@ def _media(condition: MediaCondition, env: QueryEnv) -> _Bool:
     if env.external is None:
         return false()
     predicate: _Bool = env.external.media_predicate(
-        condition.mode, condition.type, env.scope, condition.field
+        condition.mode,
+        condition.type,
+        env.scope,
+        condition.field,
+        condition.cover,
     )
     return predicate
 

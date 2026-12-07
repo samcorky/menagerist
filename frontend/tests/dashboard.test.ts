@@ -79,13 +79,28 @@ describe('queries that need no list', () => {
 });
 
 describe('tidyRows', () => {
-	it('always lists all four rows, with no collection or type lists to build', () => {
+	it('always lists every row, with no collection or type lists to build', () => {
 		expect(tidyRows().map((r) => r.id)).toEqual([
 			'no-photo',
+			'no-cover',
 			'no-description',
 			'no-collection',
 			'no-type'
 		]);
+	});
+});
+
+describe('the no-cover row', () => {
+	it('is photos but no cover: an item with media, none of it the cover', () => {
+		const row = tidyRows().find((r) => r.id === 'no-cover');
+		expect(row?.label).toBe('Photos but no cover');
+		expect(row?.query.where).toEqual({
+			op: 'and',
+			children: [
+				{ kind: 'media', mode: 'has' },
+				{ kind: 'media', mode: 'none', cover: true }
+			]
+		});
 	});
 });
 
