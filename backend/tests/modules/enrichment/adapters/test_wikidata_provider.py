@@ -91,6 +91,8 @@ def test_it_describes_itself_as_a_key_free_source() -> None:
     assert (info.key, info.label, info.needs_api_key) == ("wikidata", "Wikidata", False)
     assert [kind.key for kind in info.kinds] == ["movie", "tv", "book", "person"]
     assert WikidataProvider(Wikidata()).has_api_key is False
+    # Commons pictures may be copied while their credit stays with the copy.
+    assert info.pictures_saveable is True
 
 
 async def test_a_name_searches_people_only() -> None:

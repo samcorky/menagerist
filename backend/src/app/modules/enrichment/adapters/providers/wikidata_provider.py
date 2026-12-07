@@ -169,9 +169,9 @@ _INFO: Final = ProviderInfo(
         RecordKind(key="person", label="People"),
     ),
     needs_api_key=False,
-    # Its pictures are Wikimedia Commons files, each under its own licence and credit,
-    # which are not read yet, so none is offered to be saved.
-    pictures_saveable=False,
+    # Its pictures are Wikimedia Commons files, whose licences let them be copied as
+    # long as the credit stays with the copy, which a saved picture keeps.
+    pictures_saveable=True,
     attribution=(
         "Data from Wikidata, a free knowledge base, available under CC0. Wikidata "
         + "and its logo are trademarks of the Wikimedia Foundation, which does not "
