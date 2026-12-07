@@ -324,6 +324,8 @@ function describe(c: Condition, lookup: SummaryLookup): string {
 		}
 		case 'media':
 			return describeMedia(c, lookup);
+		case 'source_picture':
+			return c.mode === 'none' ? 'No source has a picture for it' : 'A source has a picture for it';
 		case 'collection':
 			return describeCollection(c, lookup);
 		case 'connection':

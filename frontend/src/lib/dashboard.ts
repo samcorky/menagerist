@@ -32,6 +32,9 @@ export const noPhotoQuery = (): Query => where({ kind: 'media', mode: 'none' });
 /** Items with photos or files but none of them the cover. */
 export const noCoverQuery = (): Query =>
 	where({ kind: 'media', mode: 'has' }, { kind: 'media', mode: 'none', cover: true });
+/** Items a source has a picture for but that have no cover of their own. */
+export const sourcePictureQuery = (): Query =>
+	where({ kind: 'source_picture', mode: 'has' }, { kind: 'media', mode: 'none', cover: true });
 export const noDescriptionQuery = (): Query => where({ kind: 'description', op: 'empty' });
 
 /** Items in no collection of the person's own, however many collections there are. */
@@ -50,6 +53,11 @@ export function tidyRows(): TidyRow[] {
 	return [
 		{ id: 'no-photo', label: 'No photo', query: noPhotoQuery() },
 		{ id: 'no-cover', label: 'Photos but no cover', query: noCoverQuery() },
+		{
+			id: 'source-picture',
+			label: 'Source picture, no cover of your own',
+			query: sourcePictureQuery()
+		},
 		{ id: 'no-description', label: 'No description', query: noDescriptionQuery() },
 		{ id: 'no-collection', label: 'Not in any collection', query: notInCollectionQuery() },
 		{ id: 'no-type', label: 'No item type', query: noTypeQuery() }

@@ -751,11 +751,25 @@ describe('content rows: name, description, media and collection', () => {
 			.replace(/<[^>]*>/g, ' ')
 			.replace(/\s+/g, ' ');
 
-	it('offers the four new subjects under Content', () => {
+	it('offers the content subjects under Content', () => {
 		const html = row({ kind: 'text', q: '' });
 		expect(html).toContain('aria-label="Condition 1, field"');
 		const items = GENERAL_SUBJECTS.filter((s) => s.group === 'Content').map((s) => s.label);
-		expect(items).toEqual(['In collection', 'Connection', 'Media', 'Name', 'Description']);
+		expect(items).toEqual([
+			'In collection',
+			'Connection',
+			'Media',
+			'Source picture',
+			'Name',
+			'Description'
+		]);
+	});
+
+	it('shows a source picture row with has and has no, and nothing more to fill in', () => {
+		const html = row({ kind: 'source_picture', mode: 'none' });
+		expect(optionText(html, 'Condition 1, operator')).toMatch(/has.*has no/s);
+		expect(html).toContain('aria-label="Condition 1, operator"');
+		expect(html).not.toContain('aria-label="Condition 1, value"');
 	});
 
 	it('shows a contains/is empty operator and a text box for a description', () => {

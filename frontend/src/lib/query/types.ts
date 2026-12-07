@@ -17,6 +17,7 @@ export type Condition =
 	| DescriptionCondition
 	| NameCondition
 	| MediaCondition
+	| SourcePictureCondition
 	| CollectionCondition
 	| ConnectionCondition
 	| FieldCondition;
@@ -41,6 +42,11 @@ export type MediaCondition = {
 	/** True: only the item's cover; false: only the files that are not the cover. */
 	cover?: boolean;
 };
+/**
+ * Whether a source has offered the item a picture, the one shown live on its card when it has
+ * no cover of its own. It says nothing of the person's own files.
+ */
+export type SourcePictureCondition = { kind: 'source_picture'; mode: 'has' | 'none' };
 /**
  * One of (`any`, the default) or none of (`none`) the types in `in`, 1 to 50 slugs. With no
  * `in` it means every type: `any` has an item type and `none` has no item type. With some,

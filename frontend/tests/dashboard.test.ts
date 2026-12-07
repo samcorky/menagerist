@@ -84,6 +84,7 @@ describe('tidyRows', () => {
 		expect(tidyRows().map((r) => r.id)).toEqual([
 			'no-photo',
 			'no-cover',
+			'source-picture',
 			'no-description',
 			'no-collection',
 			'no-type'
@@ -185,5 +186,19 @@ describe('stillNeedPhoto', () => {
 		[-3, '0 still need one']
 	])('words %i as "%s"', (missing, line) => {
 		expect(stillNeedPhoto(missing)).toBe(line);
+	});
+});
+
+describe('the source picture row', () => {
+	it('is items a source has a picture for and that have no cover of their own', () => {
+		const row = tidyRows().find((r) => r.id === 'source-picture');
+		expect(row?.label).toBe('Source picture, no cover of your own');
+		expect(row?.query.where).toEqual({
+			op: 'and',
+			children: [
+				{ kind: 'source_picture', mode: 'has' },
+				{ kind: 'media', mode: 'none', cover: true }
+			]
+		});
 	});
 });

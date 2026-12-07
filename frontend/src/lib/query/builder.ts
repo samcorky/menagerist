@@ -67,6 +67,7 @@ export type Subject =
 	| 'collection'
 	| 'connection'
 	| 'media'
+	| 'source_picture'
 	| 'name'
 	| 'description';
 
@@ -81,6 +82,7 @@ const SUBJECT_LABELS: Record<Exclude<Subject, 'blank'>, string> = {
 	collection: 'In collection',
 	connection: 'Connection',
 	media: 'Media',
+	source_picture: 'Source picture',
 	name: 'Name',
 	description: 'Description'
 };
@@ -89,6 +91,7 @@ const CONTENT_SUBJECTS: ReadonlySet<string> = new Set([
 	'collection',
 	'connection',
 	'media',
+	'source_picture',
 	'name',
 	'description'
 ]);
@@ -172,6 +175,8 @@ export function conditionFor(subject: string, catalogue: Catalogue): Condition {
 			return { kind: 'name', op: '~', value: '' };
 		case 'media':
 			return { kind: 'media', mode: 'has' };
+		case 'source_picture':
+			return { kind: 'source_picture', mode: 'has' };
 		case 'collection':
 			return { kind: 'collection', mode: 'any', in: [] };
 		case 'connection':
@@ -315,7 +320,7 @@ export function withTypeOperator(c: Condition, operator: string): Condition {
 }
 
 export function withMediaMode(c: Condition, mode: 'has' | 'none'): Condition {
-	return c.kind === 'media' ? { ...c, mode } : c;
+	return c.kind === 'media' || c.kind === 'source_picture' ? { ...c, mode } : c;
 }
 
 /** Narrow a media row to images or documents; null means any media. */
@@ -707,6 +712,7 @@ export function conditionProblem(c: Condition, catalogue: Catalogue): string | n
 				return [...words].length > MAX_TEXT_LENGTH ? 'Use 200 characters or fewer.' : null;
 			}
 			case 'media':
+			case 'source_picture':
 				return null;
 			case 'connection':
 				return c.mode === 'to' && !c.item ? 'Choose an item.' : null;
