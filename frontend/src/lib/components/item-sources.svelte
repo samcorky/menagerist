@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ArrowRight, Link as LinkIcon, Unlink, WandSparkles } from '@lucide/svelte';
+	import { ArrowRight, Link as LinkIcon, Network, Unlink, WandSparkles } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
@@ -18,6 +18,7 @@
 	import CombinedReviewDialog from '$lib/components/combined-review-dialog.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
+	import ConnectRelatedDialog from '$lib/components/connect-related-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -30,6 +31,7 @@
 		fieldsToUpdate,
 		gaveLine,
 		linkedTo,
+		relatedLabel,
 		updateLine,
 		withLink,
 		withoutLink,
@@ -75,6 +77,9 @@
 	let reviewRecord = $state<string | null>(null);
 	let reviewOpen = $state(false);
 	let combinedOpen = $state(false);
+	// The source whose linked records are offered; kept after the dialog closes.
+	let relatedSource = $state<ItemSourceResponse | null>(null);
+	let relatedOpen = $state(false);
 	// How many fields the sources could fill in; found in the background, so the card is never held up.
 	let toUpdate = $state(0);
 	let unlinking = $state<string | null>(null);
@@ -301,6 +306,17 @@
 								>
 									<WandSparkles />
 								</IconButton>
+							{:else if action === 'related'}
+								<IconButton
+									labelOnTouch={false}
+									label={relatedLabel(source)}
+									onclick={() => {
+										relatedSource = source;
+										relatedOpen = true;
+									}}
+								>
+									<Network />
+								</IconButton>
 							{:else}
 								<IconButton
 									labelOnTouch={false}
@@ -408,6 +424,18 @@
 		itemId={nodeId}
 		onOpenChange={(open) => (combinedOpen = open)}
 		onChanged={handleChanged}
+	/>
+{/if}
+
+{#if relatedSource?.link}
+	<ConnectRelatedDialog
+		open={relatedOpen}
+		itemId={nodeId}
+		provider={relatedSource.provider}
+		kind={relatedSource.link.kind}
+		externalId={relatedSource.link.external_id}
+		onOpenChange={(open) => (relatedOpen = open)}
+		ondone={() => onchanged()}
 	/>
 {/if}
 
