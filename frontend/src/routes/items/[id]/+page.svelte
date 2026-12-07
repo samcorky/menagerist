@@ -1039,7 +1039,9 @@
 					<Card.Header class="flex flex-row items-start justify-between gap-4 space-y-0">
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
-								<Card.Title class="font-heading text-xl">{node?.name ?? ''}</Card.Title>
+								<Card.Title class="min-w-0 font-heading text-xl [overflow-wrap:anywhere]">
+									{node?.name ?? ''}
+								</Card.Title>
 								{#if isExample}
 									<Badge variant="outline" class="text-muted-foreground">Example</Badge>
 								{/if}
