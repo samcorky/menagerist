@@ -75,6 +75,7 @@ class LinkItem(CommandHandler[EnrichmentUnitOfWork, LinkItemCommand, EnrichmentL
                 {},
             )
             link.know(record.identifiers)
+            link.see_picture(record.image)
             await repos.links.add(link)
             await self._uow.commit()
         logger.debug("item linked", item_id=command.item_id, provider=command.provider)

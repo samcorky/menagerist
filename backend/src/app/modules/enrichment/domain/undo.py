@@ -38,6 +38,7 @@ class LinkState:
     fields: dict[str, str]
     fetched_at: datetime
     identifiers: tuple[str, ...] = ()
+    image: str | None = None
     given: dict[str, list[str]] = field(default_factory=dict)
     own_mapping: dict[str, str] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
@@ -63,6 +64,7 @@ class LinkUndo:
                 "fields": dict(state.fields),
                 "fetched_at": state.fetched_at.isoformat(),
                 "identifiers": list(state.identifiers),
+                "image": state.image,
                 "given": {k: list[JsonValue](v) for k, v in state.given.items()},
                 "own_mapping": dict(state.own_mapping),
                 "targets": dict(state.targets),
@@ -83,6 +85,8 @@ class LinkUndo:
                 fields=dict(state["fields"]),
                 fetched_at=datetime.fromisoformat(state["fetched_at"]),
                 identifiers=tuple(state["identifiers"]),
+                # An undo kept before pictures were remembered has none.
+                image=state.get("image"),
                 given={k: list(v) for k, v in state["given"].items()},
                 own_mapping=dict(state["own_mapping"]),
                 targets=dict(state["targets"]),

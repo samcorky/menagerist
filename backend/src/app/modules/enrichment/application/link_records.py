@@ -46,6 +46,7 @@ async def record_on_link(
             fields=dict(link.fields),
             fetched_at=link.fetched_at,
             identifiers=link.identifiers,
+            image=link.image,
             given=dict(link.given),
             own_mapping=dict(link.own_mapping),
             targets=dict(link.targets),
@@ -61,6 +62,7 @@ async def record_on_link(
             hashes,
         )
         made.know(record.identifiers)
+        made.see_picture(record.image)
         made.remember(given or {})
         made.place(placed or {}, own=own)
         made.attribute(placed or {})
@@ -70,6 +72,7 @@ async def record_on_link(
             source.kind, record.external_id, hashes, previous_id=previous_id
         )
         link.know(record.identifiers)
+        link.see_picture(record.image)
         link.remember(given or {})
         link.place(placed or {}, own=own)
         link.attribute(placed or {})

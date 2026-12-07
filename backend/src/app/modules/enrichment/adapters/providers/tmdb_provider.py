@@ -205,6 +205,7 @@ class TmdbProvider:
                     (f"tmdb{kind}", external_id),
                 ]
             ),
+            image=_picture_ref(body.get(_PICTURE_KEYS[kind])),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:

@@ -34,6 +34,9 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
     fields: dict[str, str]
     fetched_at: datetime
     identifiers: tuple[str, ...] = ()
+    # The source's reference to a picture of the record (`image` of its candidate), so a
+    # card can show it without asking the source; None when the record has none.
+    image: str | None = None
     # By list field, the digest of every entry this source has given the item.
     given: dict[str, list[str]] = field(default_factory=dict)
     # Where this source's fields go among the item's own fields, by source field. The
@@ -116,6 +119,11 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         with self.changing():
             self.identifiers = tuple(sorted(set(identifiers)))
 
+    def see_picture(self, image: str | None) -> None:
+        """Keep the picture the record offers, or forget it when there is none."""
+        with self.changing():
+            self.image = image
+
     def remember(self, given: Mapping[str, Iterable[str]]) -> None:
         """Keep the digests of the list entries the source has given, each once.
 
@@ -170,6 +178,7 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         self.fields = dict(state.fields)
         self.fetched_at = state.fetched_at
         self.identifiers = state.identifiers
+        self.image = state.image
         self.given = dict(state.given)
         self.own_mapping = dict(state.own_mapping)
         self.targets = dict(state.targets)

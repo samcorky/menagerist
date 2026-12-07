@@ -1152,3 +1152,11 @@ async def test_no_large_cover_is_asked_for_by_a_reference_that_is_not_a_cover_id
     with pytest.raises(NotFoundError):
         await provider(http).large_image(ref)
     assert http.requests == []
+
+
+async def test_a_fetched_book_names_its_first_real_cover() -> None:
+    """The cover reference is a number, as a search result's is."""
+    record = await provider(fox_world()).fetch("book", FOX)
+
+    assert record.image is not None
+    assert record.image.isdigit()

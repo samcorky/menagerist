@@ -222,6 +222,7 @@ class OpenLibraryProvider:
             kind="book",
             fields=fields,
             identifiers=_book_identifiers(fields, work),
+            image=_cover_ref(edition.get("covers")),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:

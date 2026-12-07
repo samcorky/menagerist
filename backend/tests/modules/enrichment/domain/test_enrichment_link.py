@@ -131,3 +131,44 @@ def test_a_list_with_none_of_its_entries_left_is_no_longer_the_sources() -> None
     )
 
     assert link.gave(item) == []
+
+
+def test_a_link_keeps_the_picture_its_record_offered() -> None:
+    """It is what a card shows when the item has no cover of its own."""
+    link = _link()
+    assert link.image is None
+    before = link.updated_at
+
+    link.see_picture("poster.jpg")
+
+    assert link.image == "poster.jpg"
+    assert link.updated_at >= before
+
+
+def test_a_record_without_a_picture_takes_the_remembered_one_away() -> None:
+    """A source that no longer has a picture is not shown as having one."""
+    link = _link()
+    link.see_picture("poster.jpg")
+
+    link.see_picture(None)
+
+    assert link.image is None
+
+
+def test_restoring_a_link_puts_its_picture_back() -> None:
+    """An undone apply to another record takes that record's picture away."""
+    from app.modules.enrichment.domain.undo import LinkState
+
+    link = _link()
+    state = LinkState(
+        kind="movie",
+        external_id="tt1",
+        fields={},
+        fetched_at=link.fetched_at,
+        image="poster.jpg",
+    )
+    link.see_picture("other.jpg")
+
+    link.restore(state)
+
+    assert link.image == "poster.jpg"
