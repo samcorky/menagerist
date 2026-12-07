@@ -265,3 +265,21 @@ async def test_where_the_items_own_fields_take_a_sources_values_is_kept(
     (found,) = await repository.list_for_item(ITEM, scope=ContentFilter.of(ME))
 
     assert found.own_mapping == {"authors": "writer"}
+
+
+async def test_a_links_picture_is_kept(repository: EnrichmentLinkRepository) -> None:
+    """Saved with the link, read back, and forgotten when the record has none."""
+    link = _link()
+    link.see_picture("poster.jpg")
+    await repository.add(link)
+    scope = ContentFilter.of(ME)
+
+    stored = await repository.get_for_item(ITEM, "open_library", scope=scope)
+    assert stored is not None
+    assert stored.image == "poster.jpg"
+
+    stored.see_picture(None)
+    await repository.save(stored)
+    again = await repository.get_for_item(ITEM, "open_library", scope=scope)
+    assert again is not None
+    assert again.image is None

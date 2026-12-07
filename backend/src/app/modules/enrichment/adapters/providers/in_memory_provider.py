@@ -92,6 +92,7 @@ class InMemoryEnrichmentProvider:
             kind=kind,
             fields=entry[1],
             identifiers=self.identifiers.get(external_id, ()),
+            image=external_id if external_id in self.images else None,
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:

@@ -686,3 +686,16 @@ async def test_a_provider_with_no_large_picture_gives_the_small_one() -> None:
     inner.images["abc"] = ProviderImage(content_type="image/png", data=b"small")
 
     assert (await cached.large_image("abc")).data == b"small"
+
+
+async def test_a_cached_record_keeps_its_picture() -> None:
+    """A record answered from the cache still says which picture it has."""
+    cached, inner = build()
+    first_id = next(iter(RECORDS["book"]))
+    inner.images[first_id] = ProviderImage(content_type="image/jpeg", data=b"x")
+
+    await cached.fetch("book", first_id)
+    again = await cached.fetch("book", first_id)
+
+    assert inner.calls == 1
+    assert again.image == first_id

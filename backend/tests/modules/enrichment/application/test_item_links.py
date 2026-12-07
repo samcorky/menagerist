@@ -39,6 +39,7 @@ from app.modules.enrichment.domain.errors import (
     SourceNotUsedError,
     UnknownProviderError,
 )
+from app.modules.enrichment.domain.provider import ProviderImage
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -304,3 +305,18 @@ async def test_another_persons_item_is_not_found_for_all_three(
         await world.unlink.handle(
             UnlinkItemCommand(item_id=ITEM, provider="films"), BOB
         )
+
+
+async def test_linking_keeps_the_picture_the_record_offers(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """So a card can show it without asking the source."""
+    films.images["m1"] = ProviderImage(content_type="image/jpeg", data=b"x")
+    world = _World(films, books, enabled=["films"])
+    await world.set_up()
+
+    link = await world.link.handle(
+        LinkItemCommand(item_id=ITEM, provider="films", external_id="m1"), ALICE
+    )
+
+    assert link.image == "m1"

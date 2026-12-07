@@ -1003,3 +1003,14 @@ async def test_it_reports_a_large_picture_that_is_not_there_or_not_an_image() ->
         await provider(http).large_image("gone.jpg")
     with pytest.raises(ProviderUnavailableError):
         await provider(http).large_image("odd.jpg")
+
+
+async def test_a_fetched_record_names_its_picture_by_reference() -> None:
+    """The reference is the file name, as a search result's is, never a URL."""
+    http = world(movie__603=fixture("movie"))
+
+    record = await provider(http).fetch("movie", "603")
+
+    assert record.image is not None
+    assert "/" not in record.image
+    assert record.image.endswith(".jpg")

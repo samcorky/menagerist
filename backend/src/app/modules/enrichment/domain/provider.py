@@ -120,12 +120,14 @@ class EnrichedRecord:
 
     `identifiers` are its ids that other sources share (`imdb:tt0133093`), from
     `record_identifiers`, so the same thing at another source can be recognised.
+    `image` is the source's reference to a picture of it, as a candidate's is.
     """
 
     external_id: str
     kind: str
     fields: Mapping[str, Any]
     identifiers: tuple[str, ...] = ()
+    image: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
