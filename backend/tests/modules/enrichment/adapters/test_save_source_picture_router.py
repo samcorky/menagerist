@@ -12,6 +12,9 @@ from app.entrypoints.api.shared.bridges.enrichment_item_pictures import (
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     get_enrichment_item_types,
 )
+from app.entrypoints.api.shared.bridges.enrichment_kept_pictures import (
+    get_enrichment_kept_pictures,
+)
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.modules.enrichment.adapters.api.dependencies import (
     get_provider_registry,
@@ -147,3 +150,54 @@ def test_a_picture_the_source_lacks_is_not_found() -> None:
 
     assert response.status_code == 404
     assert pictures.saved == []
+
+
+class _Kept:
+    def __init__(self, *keys: str) -> None:
+        self._keys = frozenset(keys)
+
+    async def providers(self) -> frozenset[str]:
+        return self._keys
+
+
+def _credits_client(enabled: list[str], kept: _Kept) -> TestClient:
+    films = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="films",
+            label="Film database",
+            kinds=(RecordKind(key="movie", label="Films"),),
+            attribution="Film data from the Film database.",
+            website="https://films.example",
+        ),
+        {"movie": {}},
+    )
+    app = create_app()
+    app.dependency_overrides[get_provider_registry] = lambda: ProviderRegistry([films])
+    app.dependency_overrides[get_provider_settings] = lambda: InMemoryProviderSettings(
+        enabled
+    )
+    app.dependency_overrides[get_current_actor] = lambda: ALICE
+    app.dependency_overrides[get_enrichment_kept_pictures] = lambda: kept
+    return TestClient(app)
+
+
+def test_a_source_that_is_off_is_listed_for_credit_while_files_kept_from_it_exist() -> (
+    None
+):
+    """The credits list says which sources are owed one, and which are turned off."""
+    on = _credits_client(["films"], _Kept()).get("/api/v1/enrichment/credits")
+    off = _credits_client([], _Kept("films")).get("/api/v1/enrichment/credits")
+    nothing = _credits_client([], _Kept()).get("/api/v1/enrichment/credits")
+
+    assert on.status_code == 200
+    assert on.json() == [
+        {
+            "key": "films",
+            "label": "Film database",
+            "attribution": "Film data from the Film database.",
+            "website": "https://films.example",
+            "turned_off": False,
+        }
+    ]
+    assert off.json()[0]["turned_off"] is True
+    assert nothing.json() == []

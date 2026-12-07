@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.apply_review import ApplyResult
     from app.modules.enrichment.application.enrich_now import EnrichNowResult
     from app.modules.enrichment.application.list_item_sources import ItemSource
+    from app.modules.enrichment.application.list_source_credits import SourceCredit
     from app.modules.enrichment.application.look_up_records import (
         LookedUpRecord,
         LookupGroup,
@@ -557,6 +558,44 @@ class LookupGroupResponse(BaseModel):
             ],
             failure=group.failure,
             has_more=group.has_more,
+        )
+
+
+class SourceCreditResponse(BaseModel):
+    """A source that is owed a credit, and whether it is turned off."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "key": "tmdb",
+                    "label": "TMDB",
+                    "attribution": "This application uses TMDB and the TMDB APIs.",
+                    "website": "https://www.themoviedb.org",
+                    "turned_off": False,
+                }
+            ]
+        }
+    )
+
+    key: str = Field(description="Stable key of the source.")
+    label: str = Field(description="What the source is called.")
+    attribution: str = Field(description="The credit the source asks to be shown.")
+    website: str | None = Field(description="Where the source lives on the web.")
+    turned_off: bool = Field(
+        description="Whether the source is turned off and credited only for the "
+        + "pictures already kept from it."
+    )
+
+    @classmethod
+    def from_domain(cls, credit: SourceCredit) -> SourceCreditResponse:
+        """Build from a source owed a credit."""
+        return cls(
+            key=credit.info.key,
+            label=credit.info.label,
+            attribution=credit.info.attribution or "",
+            website=credit.info.website,
+            turned_off=credit.turned_off,
         )
 
 

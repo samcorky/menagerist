@@ -144,6 +144,15 @@ class SqlAlchemyMediaAssetRepository:
         result = await self._session.execute(stmt)
         return [asset_to_domain(m) for m in result.scalars()]
 
+    async def source_providers(self) -> frozenset[str]:
+        """Return the keys of the sources any kept picture came from."""
+        result = await self._session.execute(
+            select(MediaAssetModel.source_provider)
+            .where(MediaAssetModel.source_provider.is_not(None))
+            .distinct()
+        )
+        return frozenset(row for row in result.scalars() if row)
+
     async def list_originals(self, *, scope: ContentFilter) -> list[StoredOriginal]:
         """Return the stored original of every asset in `scope`, in any status."""
         logger.debug("listing stored media originals")

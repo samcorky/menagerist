@@ -176,6 +176,7 @@ NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
         "delete": "removes an asset the use case already fetched through a scope",
         "claim_orphaned": _CLAIM,
         "existing_ids": "system-only existence check by id for the stray-file sweep",
+        "source_providers": "system-only: which sources have kept files, for credits",
     },
     MediaAttachmentRepository: {
         "lock_target": "takes a lock and returns nothing",

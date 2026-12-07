@@ -1,8 +1,12 @@
-import type { EnrichmentProviderResponse, VersionDetailResponse } from '$lib/api/client';
+import type {
+	EnrichmentProviderResponse,
+	SourceCreditResponse,
+	VersionDetailResponse
+} from '$lib/api/client';
 import { formatDateTime } from '$lib/format-date';
 
-// The credit each outside source asks to be shown while it is used. The server lists only the
-// sources an administrator has turned on, so a source that is off is never credited.
+// The credit each outside source asks to be shown while it is used. A source that is off is
+// still credited while a picture kept from it exists (`SourceCreditResponse.turned_off`).
 
 export type Credit = {
 	key: string;
@@ -11,6 +15,8 @@ export type Credit = {
 	logo: string | null;
 	/** Where the source lives, for its name to link to. */
 	website: string | null;
+	/** The source is off and is credited only for the pictures already kept from it. */
+	turnedOff: boolean;
 };
 
 // A source's approved logo, where its terms ask for one: a file in `credit-logos` named for the
@@ -25,6 +31,18 @@ const LOGOS = new Map(
 	Object.entries(LOGO_FILES).map(([path, url]) => [path.replace(/^.*\/(.+)\.svg$/, '$1'), url])
 );
 
+/** The credits the server says are owed: the sources that are on and any kept from while off. */
+export function creditsFromList(credits: readonly SourceCreditResponse[]): Credit[] {
+	return credits.map((c) => ({
+		key: c.key,
+		label: c.label,
+		notice: c.attribution,
+		logo: LOGOS.get(c.key) ?? null,
+		website: c.website,
+		turnedOff: c.turned_off
+	}));
+}
+
 export function creditsFor(providers: EnrichmentProviderResponse[]): Credit[] {
 	return providers.flatMap((p) =>
 		p.attribution
@@ -34,7 +52,8 @@ export function creditsFor(providers: EnrichmentProviderResponse[]): Credit[] {
 						label: p.label,
 						notice: p.attribution,
 						logo: LOGOS.get(p.key) ?? null,
-						website: p.website ?? null
+						website: p.website ?? null,
+						turnedOff: false
 					}
 				]
 			: []

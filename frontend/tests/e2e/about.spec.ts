@@ -70,6 +70,34 @@ test('TMDB and Open Library are credited while they are turned on, and not once 
 	});
 });
 
+test('a source that is turned off is still credited while pictures kept from it exist', async ({
+	page
+}) => {
+	// A kept picture needs a real source to fetch it from, so the server's answer is stood in for.
+	await page.route('**/api/v1/enrichment/credits', (route) =>
+		route.fulfill({
+			json: [
+				{
+					key: 'tmdb',
+					label: 'TMDB',
+					attribution: 'This application uses TMDB and the TMDB APIs but is not endorsed by TMDB.',
+					website: 'https://www.themoviedb.org',
+					turned_off: true
+				}
+			]
+		})
+	);
+
+	await openAbout(page, async () => {
+		const credits = page.getByTestId('about-credits');
+		await expect(credits).toContainText('This application uses TMDB', { timeout: 3000 });
+		await expect(credits.getByRole('img', { name: 'TMDB logo' })).toBeVisible();
+		await expect(credits.getByTestId('credit-turned-off')).toContainText(
+			'pictures kept from it are still here'
+		);
+	});
+});
+
 test('About is reached from the settings page', async ({ page }) => {
 	await page.goto('/settings');
 

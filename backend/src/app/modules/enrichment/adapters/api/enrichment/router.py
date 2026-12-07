@@ -21,6 +21,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_link_item_use_case,
     get_list_enrichment_providers_use_case,
     get_list_item_sources_use_case,
+    get_list_source_credits_use_case,
     get_list_source_records_use_case,
     get_look_up_records_use_case,
     get_look_up_source_record_use_case,
@@ -66,6 +67,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     SaveSourcePictureRequest,
     SearchSourceRequest,
     SetTypeSourcesRequest,
+    SourceCreditResponse,
     SourceRecordResponse,
     SourceRecordsPageResponse,
     SourceSearchRequest,
@@ -97,6 +99,10 @@ from app.modules.enrichment.application.list_enrichment_providers import (
 from app.modules.enrichment.application.list_item_sources import (
     ListItemSources,
     ListItemSourcesQuery,
+)
+from app.modules.enrichment.application.list_source_credits import (
+    ListSourceCredits,
+    ListSourceCreditsQuery,
 )
 from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
@@ -170,6 +176,24 @@ async def list_enrichment_providers(
     """
     infos = await use_case.handle(ListEnrichmentProvidersQuery(), actor)
     return [EnrichmentProviderResponse.from_domain(info) for info in infos]
+
+
+@router.get(
+    "/credits",
+    response_model=list[SourceCreditResponse],
+    operation_id="list_source_credits",
+)
+async def list_source_credits(
+    use_case: Annotated[ListSourceCredits, Depends(get_list_source_credits_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[SourceCreditResponse]:
+    """List the sources owed a credit, in the order of their keys.
+
+    Those turned on, and those turned off while a picture kept from them still exists,
+    so a source is credited for what it supplied for as long as that is on the server.
+    """
+    credits = await use_case.handle(ListSourceCreditsQuery(), actor)
+    return [SourceCreditResponse.from_domain(credit) for credit in credits]
 
 
 @router.get(

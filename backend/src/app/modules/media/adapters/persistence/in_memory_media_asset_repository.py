@@ -84,6 +84,12 @@ class InMemoryMediaAssetRepository:
             if scope.covers(a.owner_id)
         ]
 
+    async def source_providers(self) -> frozenset[str]:
+        """Return the keys of the sources any kept picture came from."""
+        return frozenset(
+            a.source_provider for a in self._assets.values() if a.source_provider
+        )
+
     async def delete(self, asset_id: uuid.UUID) -> None:
         """Hard-delete the asset record."""
         self._assets.pop(asset_id, None)

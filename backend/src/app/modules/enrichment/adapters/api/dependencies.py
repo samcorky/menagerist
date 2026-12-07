@@ -18,6 +18,10 @@ from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     GraphItemTypes,
     get_enrichment_item_types,
 )
+from app.entrypoints.api.shared.bridges.enrichment_kept_pictures import (
+    MediaKeptPictures,
+    get_enrichment_kept_pictures,
+)
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.enrichment.adapters.persistence.short_lived_source_health_log import (
     ShortLivedSourceHealthLog,
@@ -46,6 +50,7 @@ from app.modules.enrichment.application.list_enrichment_providers import (
     ListEnrichmentProviders,
 )
 from app.modules.enrichment.application.list_item_sources import ListItemSources
+from app.modules.enrichment.application.list_source_credits import ListSourceCredits
 from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.look_up_source_record import LookUpSourceRecord
@@ -125,6 +130,15 @@ def get_get_candidate_image_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> GetCandidateImage:
     return GetCandidateImage(guard, registry, settings)
+
+
+def get_list_source_credits_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    kept: Annotated[MediaKeptPictures, Depends(get_enrichment_kept_pictures)],
+) -> ListSourceCredits:
+    return ListSourceCredits(guard, registry, settings, kept)
 
 
 def get_save_source_picture_use_case(

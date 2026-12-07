@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { EnrichmentProviderResponse } from '$lib/api/client';
+import type { EnrichmentProviderResponse, SourceCreditResponse } from '$lib/api/client';
 import type { VersionDetailResponse } from '$lib/api/client';
-import { buildRows, creditsFor, productName } from '$lib/about';
+import { buildRows, creditsFor, creditsFromList, productName } from '$lib/about';
 
 const provider = (over: Partial<EnrichmentProviderResponse>): EnrichmentProviderResponse => ({
 	key: 'films',
@@ -14,6 +14,32 @@ const provider = (over: Partial<EnrichmentProviderResponse>): EnrichmentProvider
 	...over
 });
 
+const owed = (over: Partial<SourceCreditResponse>): SourceCreditResponse => ({
+	key: 'films',
+	label: 'Film database',
+	attribution: 'Data from the film database.',
+	website: null,
+	turned_off: false,
+	...over
+});
+
+describe('creditsFromList', () => {
+	it('credits each source the server says is owed one, with its words and logo', () => {
+		const [credit, other] = creditsFromList([
+			owed({ key: 'tmdb', label: 'TMDB', attribution: 'T' }),
+			owed({ key: 'films' })
+		]);
+		expect(credit).toMatchObject({ key: 'tmdb', notice: 'T', turnedOff: false });
+		expect(credit.logo).toBeTruthy();
+		expect(other.logo).toBeNull();
+	});
+
+	it('marks a source that is turned off but still credited for the pictures kept from it', () => {
+		const [credit] = creditsFromList([owed({ turned_off: true })]);
+		expect(credit.turnedOff).toBe(true);
+	});
+});
+
 describe('creditsFor', () => {
 	it('credits a source that asks for it, with the words it gave', () => {
 		const [credit] = creditsFor([provider({ attribution: 'Data from the film database.' })]);
@@ -22,7 +48,8 @@ describe('creditsFor', () => {
 			label: 'Film database',
 			notice: 'Data from the film database.',
 			logo: null,
-			website: null
+			website: null,
+			turnedOff: false
 		});
 	});
 
