@@ -26,6 +26,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_look_up_source_record_use_case,
     get_review_all_sources_use_case,
     get_review_item_use_case,
+    get_save_source_picture_use_case,
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
     get_suggest_item_matches_use_case,
@@ -61,6 +62,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LookUpRequest,
     ReviewRequest,
     ReviewResponse,
+    SavedSourcePictureResponse,
+    SaveSourcePictureRequest,
     SearchSourceRequest,
     SetTypeSourcesRequest,
     SourceRecordResponse,
@@ -103,6 +106,7 @@ from app.modules.enrichment.application.look_up_source_record import (
 )
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import (
@@ -113,6 +117,7 @@ from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
+    PicturesNotSavableError,
     ProviderDisabledError,
     ProviderUnavailableError,
     SourceNotUsedError,
@@ -499,6 +504,42 @@ async def suggest_item_matches(
     """
     groups = await use_case.handle(SuggestItemMatchesQuery(item_id=node_id), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
+
+
+@router.post(
+    "/items/{node_id}/pictures",
+    response_model=SavedSourcePictureResponse,
+    status_code=201,
+    operation_id="save_source_picture",
+    responses={
+        **error_response(
+            ProviderDisabledError,
+            detail="The enrichment source 'tmdb' is not turned on.",
+        ),
+        **error_response(
+            PicturesNotSavableError,
+            detail="TMDB's terms do not allow saving its pictures.",
+        ),
+        **error_response(NotFoundError, detail="TMDB has no such picture."),
+        **error_response(
+            ProviderUnavailableError,
+            detail="The source could not be reached. Try again in a moment.",
+        ),
+    },
+)
+async def save_source_picture(
+    node_id: NodeId,
+    payload: SaveSourcePictureRequest,
+    use_case: Annotated[SaveSourcePicture, Depends(get_save_source_picture_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> SavedSourcePictureResponse:
+    """Keep a source's picture as the item's own file, at the size worth keeping.
+
+    Only for a source whose terms allow its pictures to be kept. The file is checked as
+    any upload is, and can be put in one of the item's sets and made its cover.
+    """
+    asset_id = await use_case.handle(payload.to_command(node_id), actor)
+    return SavedSourcePictureResponse(asset_id=asset_id)
 
 
 @router.put(

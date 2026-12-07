@@ -28,6 +28,9 @@ from app.modules.enrichment.application.look_up_records import (
 from app.modules.enrichment.application.read_all_sources import SourceStatus
 from app.modules.enrichment.application.review_all_sources import ReviewAllSourcesQuery
 from app.modules.enrichment.application.review_item import ReviewItemQuery
+from app.modules.enrichment.application.save_source_picture import (
+    SaveSourcePictureCommand,
+)
 from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
 from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
@@ -555,6 +558,59 @@ class LookupGroupResponse(BaseModel):
             failure=group.failure,
             has_more=group.has_more,
         )
+
+
+class SaveSourcePictureRequest(RequestModel):
+    """A source's picture to keep as the item's own file."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "tmdb",
+                    "ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
+                    "field_key": "box",
+                    "as_cover": True,
+                }
+            ]
+        },
+    )
+
+    provider: str = Field(description="Key of the source the picture is from.")
+    ref: str = Field(description="The source's reference to the picture.")
+    field_key: str | None = Field(
+        default=None,
+        description="The set to keep it in: the key of one of the item type's media "
+        + "fields; none for the item's default set.",
+    )
+    as_cover: bool = Field(
+        default=False, description="Whether it becomes the item's cover."
+    )
+
+    def to_command(self, item_id: uuid.UUID) -> SaveSourcePictureCommand:
+        """Convert to the application command."""
+        return SaveSourcePictureCommand(
+            item_id=item_id,
+            provider=self.provider,
+            ref=self.ref,
+            field_key=self.field_key,
+            as_cover=self.as_cover,
+        )
+
+
+class SavedSourcePictureResponse(BaseModel):
+    """The file a source's picture became."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"asset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"}]
+        }
+    )
+
+    asset_id: uuid.UUID = Field(
+        description="The new file's id, as in the item's media."
+    )
 
 
 class LinkItemRequest(RequestModel):

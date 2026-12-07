@@ -1,0 +1,149 @@
+"""POST /enrichment/items/{id}/pictures keeps a source's picture as the item's own."""
+
+import uuid
+from typing import TYPE_CHECKING
+
+from starlette.testclient import TestClient
+
+from app.entrypoints.api import create_app
+from app.entrypoints.api.shared.bridges.enrichment_item_pictures import (
+    get_enrichment_item_pictures,
+)
+from app.entrypoints.api.shared.bridges.enrichment_item_types import (
+    get_enrichment_item_types,
+)
+from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.modules.enrichment.adapters.api.dependencies import (
+    get_provider_registry,
+    get_provider_settings,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.provider import (
+    ProviderImage,
+    ProviderInfo,
+    RecordKind,
+)
+from app.modules.enrichment.ports.item_types import ItemType
+from app.shared_kernel.actor import Actor
+
+if TYPE_CHECKING:
+    from app.modules.enrichment.ports.item_pictures import SavedPicture
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+ITEM = uuid.UUID(int=0x10)
+FILE = uuid.UUID(int=0xF1)
+
+
+class _Pictures:
+    def __init__(self) -> None:
+        self.saved: list[tuple[uuid.UUID, SavedPicture, str | None, bool]] = []
+
+    async def save(
+        self,
+        actor: Actor,
+        item_id: uuid.UUID,
+        picture: SavedPicture,
+        *,
+        field_key: str | None,
+        as_cover: bool,
+    ) -> uuid.UUID:
+        self.saved.append((item_id, picture, field_key, as_cover))
+        return FILE
+
+
+def _client(*, saveable: bool, pictures: _Pictures) -> TestClient:
+    provider = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="films",
+            label="Film database",
+            kinds=(RecordKind(key="movie", label="Films"),),
+            pictures_saveable=saveable,
+        ),
+        {"movie": {"m1": ("Back to the Future", {})}},
+    )
+    provider.large_images["poster"] = ProviderImage(
+        content_type="image/jpeg", data=b"large"
+    )
+    app = create_app()
+    app.dependency_overrides[get_provider_registry] = lambda: ProviderRegistry(
+        [provider]
+    )
+    app.dependency_overrides[get_provider_settings] = lambda: InMemoryProviderSettings(
+        ["films"]
+    )
+    app.dependency_overrides[get_current_actor] = lambda: ALICE
+    app.dependency_overrides[get_enrichment_item_pictures] = lambda: pictures
+    items = InMemoryItemTypes()
+    items.add_item(ALICE.id, ITEM, ItemType(type=None))
+    app.dependency_overrides[get_enrichment_item_types] = lambda: items
+    return TestClient(app)
+
+
+def test_a_picture_is_saved_to_the_item_and_the_new_file_is_named() -> None:
+    """The reply says which file was made; the picture goes in as asked."""
+    pictures = _Pictures()
+
+    response = _client(saveable=True, pictures=pictures).post(
+        f"/api/v1/enrichment/items/{ITEM}/pictures",
+        json={
+            "provider": "films",
+            "ref": "poster",
+            "field_key": "box",
+            "as_cover": True,
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json() == {"asset_id": str(FILE)}
+    [(item_id, picture, field_key, as_cover)] = pictures.saved
+    assert (item_id, field_key, as_cover) == (ITEM, "box", True)
+    assert picture.data == b"large"
+    assert picture.filename == "Film database poster.jpg"
+
+
+def test_the_set_and_cover_are_optional() -> None:
+    """Without them the picture goes in the default set, not as the cover."""
+    pictures = _Pictures()
+
+    response = _client(saveable=True, pictures=pictures).post(
+        f"/api/v1/enrichment/items/{ITEM}/pictures",
+        json={"provider": "films", "ref": "poster"},
+    )
+
+    assert response.status_code == 201
+    assert pictures.saved[0][2:] == (None, False)
+
+
+def test_a_source_that_does_not_allow_saving_is_a_conflict() -> None:
+    """Its pictures can be shown but not kept."""
+    pictures = _Pictures()
+
+    response = _client(saveable=False, pictures=pictures).post(
+        f"/api/v1/enrichment/items/{ITEM}/pictures",
+        json={"provider": "films", "ref": "poster"},
+    )
+
+    assert response.status_code == 409
+    assert pictures.saved == []
+
+
+def test_a_picture_the_source_lacks_is_not_found() -> None:
+    """A missing picture is a 404, and nothing is kept."""
+    pictures = _Pictures()
+
+    response = _client(saveable=True, pictures=pictures).post(
+        f"/api/v1/enrichment/items/{ITEM}/pictures",
+        json={"provider": "films", "ref": "gone"},
+    )
+
+    assert response.status_code == 404
+    assert pictures.saved == []
