@@ -12,6 +12,7 @@
 		hiRes = false,
 		thumbnailUrl,
 		sourcePicture = null,
+		preview = null,
 		children
 	}: {
 		nodeId: string;
@@ -27,6 +28,12 @@
 		 * not kept, and marked with its source so it is not taken for the person's own photo.
 		 */
 		sourcePicture?: { provider: string; url: string } | null;
+		/**
+		 * The cover thumbnail the person has already seen (on the card they opened this from). With
+		 * `hiRes` it stays on screen, blurred, while the item's media is read and the full picture
+		 * loads, and the sharp picture fades in over it, so nothing is replaced on the way.
+		 */
+		preview?: string | null;
 		children?: Snippet;
 	} = $props();
 
@@ -169,7 +176,23 @@
 	{/if}
 {:else}
 	{#await mediaPromise}
-		{@render waiting(false)}
+		{#if hiRes && preview}
+			<div class="grid {cls}">
+				<img
+					src={preview}
+					alt=""
+					class="col-start-1 row-start-1 w-full object-contain blur-sm"
+					aria-hidden="true"
+					onload={(e) => {
+						noteShape(e.currentTarget);
+						thumbLoaded = true;
+					}}
+					{@attach ifLoaded(() => (thumbLoaded = true))}
+				/>
+			</div>
+		{:else}
+			{@render waiting(false)}
+		{/if}
 	{:then cover}
 		{#if cover?.thumb}
 			{#if hiRes && cover.full !== cover.thumb}
@@ -183,10 +206,8 @@
 						width={cover.width}
 						height={cover.height}
 						alt=""
-						class="col-start-1 row-start-1 w-full object-contain transition-[filter,opacity] duration-500 {thumbLoaded
-							? fullLoaded
-								? 'opacity-100'
-								: 'opacity-100 blur-sm'
+						class="col-start-1 row-start-1 w-full object-contain blur-sm {thumbLoaded
+							? 'opacity-100'
 							: 'opacity-0'}"
 						aria-hidden="true"
 						onload={(e) => {

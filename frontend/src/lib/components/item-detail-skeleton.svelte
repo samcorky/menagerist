@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { holdShape } from '$lib/cover-shape';
 	import type { ItemPreview } from '$lib/item-preview';
 
 	/**
@@ -19,13 +20,19 @@
 >
 	<div data-testid="item-cover" class="lg:col-start-1 lg:row-span-2 lg:row-start-1">
 		{#if preview?.cover_thumbnail_url ?? preview?.source_picture?.url}
-			<img
-				src={preview.cover_thumbnail_url ?? preview.source_picture?.url}
-				alt=""
-				class="w-full rounded-xl border bg-card object-contain"
-			/>
+			<!-- Blurred as the page's own cover is while its sharp picture loads, so there is no pop. -->
+			<div class="overflow-hidden rounded-xl border bg-card">
+				<img
+					src={preview.cover_thumbnail_url ?? preview.source_picture?.url}
+					alt=""
+					class="w-full object-contain blur-sm"
+				/>
+			</div>
 		{:else}
-			<Skeleton class="aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]" />
+			<Skeleton
+				style={preview ? holdShape(preview.id) : undefined}
+				class="aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]"
+			/>
 		{/if}
 	</div>
 

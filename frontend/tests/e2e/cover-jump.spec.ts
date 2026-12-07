@@ -16,9 +16,13 @@ const RED = Buffer.from(
 	'base64'
 );
 
-/** The heights the cover column takes over a few seconds, each change once. */
-async function heights(page: Page): Promise<number[]> {
+/**
+ * The heights the cover column takes over a few seconds, each change once, and whether the grey
+ * loading placeholder was ever drawn in it.
+ */
+async function watchCover(page: Page): Promise<{ seen: number[]; placeholder: boolean }> {
 	const seen: number[] = [];
+	let placeholder = false;
 	const start = Date.now();
 	while (Date.now() - start < 3500) {
 		const height = await page
@@ -29,9 +33,14 @@ async function heights(page: Page): Promise<number[]> {
 			.catch(() => 0);
 		// A column with nothing in it yet is not a cover; only a drawn one is measured.
 		if (height > 50 && seen[seen.length - 1] !== height) seen.push(height);
+		placeholder ||= await page
+			.locator('[data-testid="item-cover"] [data-testid="cover-loading"]')
+			.count()
+			.then((n) => n > 0)
+			.catch(() => false);
 		await page.waitForTimeout(30);
 	}
-	return seen;
+	return { seen, placeholder };
 }
 
 test('opening an item from its card does not change the height of its cover', async ({
@@ -68,8 +77,10 @@ test('opening an item from its card does not change the height of its cover', as
 		.getByRole('link', { name: /Cover holds still/ })
 		.first()
 		.click();
-	const seen = await heights(page);
+	const { seen, placeholder } = await watchCover(page);
 
+	// The card's thumbnail stays up while the page loads, and the full picture fades in over it.
+	expect(placeholder).toBe(false);
 	expect(seen.length).toBeGreaterThan(0);
 	// The cover is two by three, so about 480 tall in a 320 wide column; none of the stages
 	// guessed a different shape and none of them changed it afterwards.
