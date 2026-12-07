@@ -32,6 +32,7 @@ from app.modules.graph.domain.query import (
     QueryWarning,
     RelationshipInfo,
     ResolvedQuery,
+    SourcePictureCondition,
     parse_query,
     walk_conditions,
 )
@@ -109,7 +110,7 @@ async def prepare_query(
         warnings.extend(
             QueryWarning(path, "That cannot be checked here.")
             for path, condition in walk_conditions(expansion.where)
-            if isinstance(condition, MediaCondition)
+            if isinstance(condition, MediaCondition | SourcePictureCondition)
             or (
                 isinstance(condition, CollectionCondition)
                 and any(

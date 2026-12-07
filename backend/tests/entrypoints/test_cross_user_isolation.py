@@ -860,6 +860,14 @@ class WorldExternalConditions:
         """Not used by the in-memory evaluator."""
         raise NotImplementedError
 
+    def source_picture_predicate(self, *_args: object) -> object:
+        """Not used by the in-memory evaluator."""
+        raise NotImplementedError
+
+    def source_picture_matches(self, *_args: object) -> bool:
+        """No match in this world offers a picture."""
+        return False
+
     def media_matches(
         self,
         node_id: uuid.UUID,

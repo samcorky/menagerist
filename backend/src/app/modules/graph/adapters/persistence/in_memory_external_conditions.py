@@ -26,6 +26,13 @@ class _Attachment:
 
 
 @dataclass(frozen=True, kw_only=True)
+class _SourcePicture:
+    node_id: uuid.UUID
+    owner_id: uuid.UUID
+    image: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
 class _Collection:
     owner_id: uuid.UUID
     members: frozenset[uuid.UUID]
@@ -41,6 +48,7 @@ class InMemoryExternalConditions:
 
     def __init__(self) -> None:
         self._attachments: list[_Attachment] = []
+        self._source_pictures: list[_SourcePicture] = []
         self._collections: dict[uuid.UUID, _Collection] = {}
 
     def add_attachment(
@@ -81,6 +89,30 @@ class InMemoryExternalConditions:
             definition=definition,
             deleted=deleted,
         )
+
+    def add_source_picture(
+        self, node_id: uuid.UUID, *, owner_id: uuid.UUID, image: str | None
+    ) -> None:
+        """Match an item to a source's record, which offers `image` (or none)."""
+        self._source_pictures.append(
+            _SourcePicture(node_id=node_id, owner_id=owner_id, image=image)
+        )
+
+    def source_picture_predicate(
+        self, mode: Literal["has", "none"], scope: ContentFilter
+    ) -> SqlPredicate:
+        """Not supported: the in-memory evaluator uses `source_picture_matches`."""
+        raise NotImplementedError
+
+    def source_picture_matches(
+        self, node_id: uuid.UUID, mode: Literal["has", "none"], scope: ContentFilter
+    ) -> bool:
+        """Whether a match of the caller's to a source offers the item a picture."""
+        found = any(
+            p.node_id == node_id and p.image and scope.covers(p.owner_id)
+            for p in self._source_pictures
+        )
+        return found == (mode == "has")
 
     def media_predicate(
         self,

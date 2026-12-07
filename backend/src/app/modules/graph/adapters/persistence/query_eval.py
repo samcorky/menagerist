@@ -40,6 +40,7 @@ from app.modules.graph.domain.query import (
     SmartTarget,
     SortKey,
     SortValue,
+    SourcePictureCondition,
     StaleTarget,
     TagCondition,
     TextCondition,
@@ -301,6 +302,14 @@ def _name_matches(node: Node, condition: NameCondition) -> bool:
     return fold(condition.value) == fold(node.name)
 
 
+def _source_picture_matches(
+    node: Node, condition: SourcePictureCondition, env: QueryEnv
+) -> bool:
+    if env.external is None:
+        return False
+    return env.external.source_picture_matches(node.id, condition.mode, env.scope)
+
+
 def _media_matches(node: Node, condition: MediaCondition, env: QueryEnv) -> bool:
     if env.external is None:
         return False
@@ -424,6 +433,8 @@ def _item_condition(
         return node.favourite == condition.value
     if isinstance(condition, MediaCondition):
         return _media_matches(node, condition, env)
+    if isinstance(condition, SourcePictureCondition):
+        return _source_picture_matches(node, condition, env)
     if isinstance(condition, CollectionCondition):
         return _collection_matches(node, condition, ctx, env)
     if isinstance(condition, ConnectionCondition):
@@ -435,6 +446,7 @@ _ITEM_CONDITIONS = (
     TypeCondition,
     FavouriteCondition,
     MediaCondition,
+    SourcePictureCondition,
     CollectionCondition,
     ConnectionCondition,
 )

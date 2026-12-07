@@ -176,6 +176,18 @@ class MediaCondition:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SourcePictureCondition:
+    """A source has (`has`) or has not (`none`) offered a picture for the item.
+
+    It is the picture shown live on a card when the item has no cover of its own,
+    which only a match to a source's record can give. It says nothing of the person's
+    own files.
+    """
+
+    mode: Literal["has", "none"]
+
+
+@dataclass(frozen=True, kw_only=True)
 class ManualTarget:
     """A manual collection, matched by its membership rows."""
 
@@ -304,6 +316,7 @@ type Condition = (
     | FavouriteCondition
     | TagCondition
     | MediaCondition
+    | SourcePictureCondition
     | CollectionCondition
     | ConnectionCondition
     | DateCondition
@@ -680,6 +693,14 @@ def _media(data: Mapping[str, object], path: str) -> MediaCondition:
     )
 
 
+def _source_picture(data: Mapping[str, object], path: str) -> SourcePictureCondition:
+    mode = data.get("mode")
+    if not isinstance(mode, str) or mode not in {"has", "none"}:
+        msg = "'mode' must be has or none."
+        raise InvalidQueryError(msg, path=path)
+    return SourcePictureCondition(mode=cast("Literal['has', 'none']", mode))
+
+
 def _collection_id(raw: object, path: str) -> uuid.UUID:
     try:
         if isinstance(raw, str):
@@ -852,6 +873,7 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "favourite": frozenset({"kind", "value"}),
     "tag": frozenset({"kind", "mode", "tags"}),
     "media": frozenset({"kind", "mode", "type", "field", "cover"}),
+    "source_picture": frozenset({"kind", "mode"}),
     "collection": frozenset({"kind", "mode", "in"}),
     "connection": frozenset(
         {"kind", "mode", "relationship", "direction", "item", "where", "depth"}
@@ -886,6 +908,7 @@ _CONDITION_PARSERS: Final[
     "favourite": _favourite,
     "tag": _tag,
     "media": _media,
+    "source_picture": _source_picture,
     "collection": _collection,
     "date": _date,
     "field": _field,

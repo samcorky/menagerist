@@ -20,6 +20,7 @@ from app.modules.collections.adapters.persistence.membership_repository import (
     SqlAlchemyMembershipRepository,
 )
 from app.modules.collections.domain.collection import Collection, Membership
+from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
 from app.modules.graph.adapters.persistence.in_memory_external_conditions import (
     InMemoryExternalConditions,
 )
@@ -114,6 +115,13 @@ MANUAL: dict[uuid.UUID, tuple[uuid.UUID, set[str], bool]] = {
     C_B: (ALICE, {"doc", "bobs"}, False),
     C_BOB: (BOB, {"photo", "bare", "doc"}, False),
     C_GONE: (ALICE, {"photo"}, True),
+}
+
+# Matches to a source's record: item -> (whose link, the picture the source offered).
+SOURCE_PICTURES: dict[str, tuple[uuid.UUID, str | None]] = {
+    "bare": (ALICE, "poster.jpg"),
+    "doc": (ALICE, None),
+    "foreign": (BOB, "theirs.jpg"),
 }
 
 # Attachments: item -> (asset owner, content type, status, attribute key).
@@ -323,6 +331,33 @@ CASES: list[tuple[str, dict[str, Any], set[str], uuid.UUID]] = [
         ALICE,
     ),
     ("nobody else sees Alice's collection", _where(_in("any", C_A)), set(), BOB),
+    (
+        "a source offered a picture",
+        _where({"kind": "source_picture", "mode": "has"}),
+        {"bare"},
+        ALICE,
+    ),
+    (
+        "no source offered a picture",
+        _where({"kind": "source_picture", "mode": "none"}),
+        ALL_ALICE - {"bare"},
+        ALICE,
+    ),
+    (
+        "a source's picture and no cover of one's own",
+        _where(
+            {"kind": "source_picture", "mode": "has"},
+            _media("none", cover=True),
+        ),
+        {"bare"},
+        ALICE,
+    ),
+    (
+        "another person's match is not counted",
+        _where({"kind": "source_picture", "mode": "has"}),
+        set(),
+        BOB,
+    ),
 ]
 
 
@@ -344,6 +379,8 @@ async def _seed_memory(provider: InMemoryExternalConditions) -> GraphRepos:
                 field_key=field_key,
                 attribute_key=key,
             )
+    for name, (link_owner, image) in SOURCE_PICTURES.items():
+        provider.add_source_picture(ids[name], owner_id=link_owner, image=image)
     for cid, (owner, members, deleted) in MANUAL.items():
         provider.add_collection(
             cid,
@@ -409,6 +446,22 @@ async def _seed_postgres(session: AsyncSession) -> GraphRepos:
                     updated_at=NOW,
                 )
             )
+    for name, (link_owner, image) in SOURCE_PICTURES.items():
+        session.add(
+            EnrichmentLinkModel(
+                id=uuid.uuid7(),
+                owner_id=link_owner,
+                item_id=ids[name],
+                provider="films",
+                kind="movie",
+                external_id=f"x-{name}",
+                fields={},
+                fetched_at=NOW,
+                image=image,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
     collections = SqlAlchemyCollectionRepository(session)
     memberships = SqlAlchemyMembershipRepository(session)
     definitions: dict[uuid.UUID, tuple[uuid.UUID, dict[str, Any] | None, bool]] = {

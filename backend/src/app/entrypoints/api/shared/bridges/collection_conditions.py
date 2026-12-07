@@ -18,6 +18,7 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
     build_collections_repos,
 )
 from app.modules.collections.domain.collection import CollectionKind
+from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
 from app.modules.graph.adapters.persistence.models import NodeModel
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.graph.ports.collection_definitions import (
@@ -94,6 +95,27 @@ class SqlExternalConditions:
             .where(*conditions)
         )
         return has_media if mode == "has" else not_(has_media)
+
+    def source_picture_predicate(
+        self, mode: Literal["has", "none"], scope: ContentFilter
+    ) -> ColumnElement[bool]:
+        """A match of the caller's to a source's record offers the item a picture.
+
+        One `EXISTS` on the link's item id; the picture is the reference kept when the
+        item was matched, so no source is asked.
+        """
+        offered = exists(
+            select(1).where(
+                EnrichmentLinkModel.item_id == NodeModel.id,
+                EnrichmentLinkModel.image.is_not(None),
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+        )
+        return offered if mode == "has" else not_(offered)
+
+    def source_picture_matches(self, *_args: object) -> bool:
+        """Not available: the in-memory evaluator has its own source."""
+        raise NotImplementedError
 
     def media_matches(self, *_args: object, **_kwargs: object) -> bool:
         """Not available: the in-memory evaluator has its own source."""
