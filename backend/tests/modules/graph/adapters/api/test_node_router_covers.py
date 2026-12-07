@@ -100,3 +100,44 @@ def test_a_random_pick_gives_its_cover_thumbnail() -> None:
 
     assert picked["id"] == with_cover
     assert picked["cover_thumbnail_url"] == _THUMBNAIL
+
+
+def test_an_item_with_no_cover_carries_the_picture_a_source_offers() -> None:
+    """Lists, searches and the random pick say which, so a card can show it live."""
+    client, covers = _client()
+    with_cover, bare = _make_two(client)
+    covers.set(uuid.UUID(with_cover), _THUMBNAIL)
+    covers.set_source_picture(uuid.UUID(with_cover), "films", "own.jpg")
+    covers.set_source_picture(uuid.UUID(bare), "films", "poster.jpg")
+
+    listed = {n["id"]: n for n in client.get("/api/v1/nodes").json()}
+    searched = {
+        n["id"]: n
+        for n in client.post(
+            "/api/v1/nodes/search", json={"query": {"v": 1, "where": None}}
+        ).json()["items"]
+    }
+
+    expected = {
+        "provider": "films",
+        "ref": "poster.jpg",
+        "url": "/images/films/poster.jpg",
+    }
+    assert listed[bare]["source_picture"] == expected
+    assert searched[bare]["source_picture"] == expected
+    # A cover the person has wins, so the source is not even asked about it.
+    assert listed[with_cover]["source_picture"] is None
+    assert [with_cover] not in [
+        ids for ids in covers.asked_pictures if with_cover in ids
+    ]
+
+
+def test_a_random_pick_without_a_cover_carries_a_source_picture() -> None:
+    """The surprise-me pick shows a source's picture too when it has no cover."""
+    client, covers = _client()
+    only = client.post("/api/v1/nodes", json={"name": "Alien"}).json()["id"]
+    covers.set_source_picture(uuid.UUID(only), "films", "poster.jpg")
+
+    picked = client.get("/api/v1/nodes/random").json()
+
+    assert picked["source_picture"]["ref"] == "poster.jpg"

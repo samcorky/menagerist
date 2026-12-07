@@ -51718,6 +51718,17 @@
             "title": "Edited At",
             "description": "When its owner last worked on it; null if they never have, as for an item only imported."
           },
+          "source_picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeSourcePictureResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an item with no cover, the picture a source it is matched to offers, shown live and not stored. Only lists, searches and the random pick fill it in; null if there is none, the item has a cover, or this response does not say."
+          },
           "cover_thumbnail_url": {
             "anyOf": [
               {
@@ -52038,6 +52049,40 @@
         ],
         "title": "NodeSort",
         "description": "What a list of items can be sorted by: fields of the response."
+      },
+      "NodeSourcePictureResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source that offers the picture."
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "The source's reference to the picture."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where the app serves the small picture from."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "ref",
+          "url"
+        ],
+        "title": "NodeSourcePictureResponse",
+        "description": "A picture a source offers for an item, shown live and credited to it.",
+        "examples": [
+          {
+            "provider": "tmdb",
+            "ref": "abc123.jpg",
+            "url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg"
+          }
+        ]
       },
       "NodeTypeCountResponse": {
         "properties": {

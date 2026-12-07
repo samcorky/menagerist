@@ -1,5 +1,3 @@
-from collections.abc import AsyncIterator
-from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
@@ -22,23 +20,17 @@ from app.entrypoints.api.shared.bridges.enrichment_kept_pictures import (
     MediaKeptPictures,
     get_enrichment_kept_pictures,
 )
-from app.entrypoints.api.shared.settings_reader import get_settings_reader
-from app.modules.enrichment.adapters.persistence.short_lived_source_health_log import (
-    ShortLivedSourceHealthLog,
+
+# Re-exported: they moved to `shared_dependencies`; callers and tests name them here.
+from app.modules.enrichment.adapters.api.shared_dependencies import (
+    get_enrichment_repos as get_enrichment_repos,
+    get_provider_registry as get_provider_registry,
+    get_provider_settings as get_provider_settings,
+    get_source_health_log as get_source_health_log,
 )
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
-    build_enrichment_repos,
     create_enrichment_uow,
 )
-from app.modules.enrichment.adapters.platform.reader_provider_settings import (
-    ReaderProviderSettings,
-)
-from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
-from app.modules.enrichment.adapters.providers.open_library_provider import (
-    OpenLibraryProvider,
-)
-from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
-from app.modules.enrichment.adapters.providers.wikidata_provider import WikidataProvider
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.enrich_now import EnrichNow
@@ -64,56 +56,14 @@ from app.modules.enrichment.application.suggest_item_matches import SuggestItemM
 from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
-from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
 )
-from app.platform.config import get_tmdb_settings
 from app.platform.database import get_session_factory
-from app.platform.outbound_http import outbound_http
 from app.platform.short_lived_store import get_short_lived_store
 from app.shared_kernel.access_guard import AccessGuard
 from app.shared_kernel.short_lived_store import ShortLivedStore
-
-
-@lru_cache(maxsize=1)
-def get_provider_registry() -> ProviderRegistry:
-    """The providers this server has, built once per process.
-
-    Each takes the shared outbound client and stays off until an administrator turns it
-    on. Each is wrapped in the cache and the throttle, so no source is asked faster
-    than its setting or asked the same thing twice. TMDB needs the owner's access token
-    from the deployment settings and says so when a lookup is asked for without one.
-    MusicBrainz is added here by its own issue.
-    """
-    store = get_short_lived_store()
-    settings = get_provider_settings()
-    http = outbound_http()
-    token = get_tmdb_settings().read_token
-    health = get_source_health_log()
-    return ProviderRegistry(
-        [
-            CachedProvider(OpenLibraryProvider(http), store, settings, health),
-            CachedProvider(WikidataProvider(http), store, settings, health),
-            CachedProvider(
-                TmdbProvider(http, token.get_secret_value() if token else None),
-                store,
-                settings,
-                health,
-            ),
-        ]
-    )
-
-
-def get_source_health_log() -> SourceHealthLog:
-    """The record of how each source has been answering, in the shared store."""
-    return ShortLivedSourceHealthLog(get_short_lived_store())
-
-
-def get_provider_settings() -> ProviderSettings:
-    """Which providers the administrator turned on, read from the instance settings."""
-    return ReaderProviderSettings(get_settings_reader)
 
 
 def get_list_enrichment_providers_use_case(
@@ -158,16 +108,6 @@ def get_enrichment_uow(
 ) -> EnrichmentUnitOfWork:
     """Return a unit of work over the enrichment tables, for commands."""
     return create_enrichment_uow(session_factory)
-
-
-async def get_enrichment_repos(
-    session_factory: Annotated[
-        async_sessionmaker[AsyncSession], Depends(get_session_factory)
-    ],
-) -> AsyncIterator[EnrichmentRepos]:
-    """Return a read-only repository bundle over the enrichment tables."""
-    async with session_factory() as session:
-        yield build_enrichment_repos(session)
 
 
 def get_set_type_sources_use_case(

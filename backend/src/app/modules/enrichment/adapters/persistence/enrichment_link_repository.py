@@ -114,6 +114,26 @@ class SqlAlchemyEnrichmentLinkRepository:
         model = (await self._session.execute(statement)).scalar_one_or_none()
         return None if model is None else _to_domain(model)
 
+    async def list_pictured(
+        self, item_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, list[EnrichmentLink]]:
+        """Return each item's links that offer a picture, ordered by provider."""
+        if not item_ids:
+            return {}
+        statement = (
+            select(EnrichmentLinkModel)
+            .where(
+                EnrichmentLinkModel.item_id.in_(list(item_ids)),
+                EnrichmentLinkModel.image.is_not(None),
+                owned_by(EnrichmentLinkModel, scope.user_id),
+            )
+            .order_by(EnrichmentLinkModel.provider)
+        )
+        found: dict[uuid.UUID, list[EnrichmentLink]] = {}
+        for model in (await self._session.execute(statement)).scalars():
+            found.setdefault(model.item_id, []).append(_to_domain(model))
+        return found
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:

@@ -57,6 +57,17 @@ class InMemoryEnrichmentLinkRepository:
             None,
         )
 
+    async def list_pictured(
+        self, item_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, list[EnrichmentLink]]:
+        """Return each item's links that offer a picture, ordered by provider."""
+        wanted = set(item_ids)
+        found: dict[uuid.UUID, list[EnrichmentLink]] = {}
+        for link in sorted(self._links.values(), key=lambda link: link.provider):
+            if link.item_id in wanted and link.image and scope.covers(link.owner_id):
+                found.setdefault(link.item_id, []).append(link)
+        return found
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:

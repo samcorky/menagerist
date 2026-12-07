@@ -283,3 +283,36 @@ async def test_a_links_picture_is_kept(repository: EnrichmentLinkRepository) -> 
     again = await repository.get_for_item(ITEM, "open_library", scope=scope)
     assert again is not None
     assert again.image is None
+
+
+async def test_the_links_with_a_picture_are_read_for_several_items_at_once(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """Only links that offer a picture, by item, in provider order, for the owner."""
+    other = uuid.uuid4()
+    bare = uuid.uuid4()
+    pictured = _link(provider="tmdb", external_id="1")
+    pictured.see_picture("p.jpg")
+    second = _link(provider="open_library", external_id="2")
+    second.see_picture("77")
+    elsewhere = _link(item=other, provider="tmdb", external_id="3")
+    elsewhere.see_picture("o.jpg")
+    for link in (
+        pictured,
+        second,
+        elsewhere,
+        _link(item=bare, provider="tmdb", external_id="4"),
+    ):
+        await repository.add(link)
+
+    mine = await repository.list_pictured(
+        [ITEM, other, bare], scope=ContentFilter.of(ME)
+    )
+    yours = await repository.list_pictured([ITEM], scope=ContentFilter.of(YOU))
+
+    assert {k: [(x.provider, x.image) for x in v] for k, v in mine.items()} == {
+        ITEM: [("open_library", "77"), ("tmdb", "p.jpg")],
+        other: [("tmdb", "o.jpg")],
+    }
+    assert yours == {}
+    assert await repository.list_pictured([], scope=ContentFilter.of(ME)) == {}
