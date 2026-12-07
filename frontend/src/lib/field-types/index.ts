@@ -19,6 +19,7 @@ import './quantity/quantity';
 import './money/money';
 import './list/list';
 import './checklist/checklist';
+import './media/media';
 import './opaque/opaque';
 // Core-only kinds have no schema-editor half.
 import './cron/cron';

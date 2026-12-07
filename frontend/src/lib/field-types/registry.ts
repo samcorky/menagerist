@@ -27,6 +27,11 @@ export type FieldAuthoring = {
 	selectable?: boolean;
 	/** Presentation settings offered in the schema editor; widgets read them from the property. */
 	displayOptions?: DisplayOption[];
+	/**
+	 * A kind that holds no value (a media set): it has a place among a type's fields, but no
+	 * form input, no column, no mapping target and nothing to search or show on a card.
+	 */
+	valueless?: boolean;
 	/** Whether attribute search reads values of this type. Defaults to true. */
 	searchable?: boolean;
 	/** Whether a field of this type may be shown on cards. Defaults to false. */
@@ -110,7 +115,10 @@ export function propertyFromField(f: EditorField): JsonSchemaProperty {
 	const desc = registry.get(f.kind);
 	if (!desc) return { title: f.label, type: 'string' };
 	const prop = desc.toSchema(f);
-	return f.kind === 'opaque' ? prop : withPropMeta(prop, { ...f.meta, kind: f.kind });
+	// What the kind itself wrote into the metadata wins over what the field carried from load.
+	return f.kind === 'opaque'
+		? prop
+		: withPropMeta(prop, { ...f.meta, ...readPropMeta(prop), kind: f.kind });
 }
 
 /** Remove all registrations - for use in tests only. */
