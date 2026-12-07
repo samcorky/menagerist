@@ -142,6 +142,10 @@ test('a card in the items list shows the live picture, marked with its source', 
 	const card = page.getByRole('link', { name: /Back to the Future/ }).first();
 	await expect(card.locator('img[src$="/images/poster.jpg"]')).toBeVisible();
 	await expect(card.getByTestId('source-picture-mark')).toBeVisible();
+	if (process.env.SHOTS_DIR) {
+		await page.waitForTimeout(600);
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/source-picture-card.png` });
+	}
 });
 
 test("a connection card shows the other item's live picture, marked with its source", async ({
@@ -189,6 +193,10 @@ test("a connection card shows the other item's live picture, marked with its sou
 	const card = page.getByTestId('connection-card').filter({ hasText: 'Coraline' });
 	await expect(card.locator('img[src$="/images/poster.jpg"]')).toBeVisible();
 	await expect(card.getByTestId('source-picture-mark')).toBeVisible();
+	if (process.env.SHOTS_DIR) {
+		await page.waitForTimeout(600);
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/source-picture-connection.png` });
+	}
 });
 
 test('a card whose source picture cannot be served shows the type icon instead', async ({
