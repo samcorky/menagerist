@@ -1014,3 +1014,60 @@ async def test_a_fetched_record_names_its_picture_by_reference() -> None:
     assert record.image is not None
     assert "/" not in record.image
     assert record.image.endswith(".jpg")
+
+
+def _aggregate(count: int) -> dict[str, Any]:
+    """A series' whole-run cast: `count` people, each with the parts played."""
+    return {
+        "cast": [
+            {
+                "id": 9000 + n,
+                "name": f"Actor {n}",
+                "order": n,
+                "profile_path": None,
+                "roles": [
+                    {"character": f"Alpha {n}", "episode_count": 3},
+                    {"character": f"Zed {n}", "episode_count": 9},
+                ],
+            }
+            for n in reversed(range(count))
+        ]
+    }
+
+
+async def test_a_series_cast_is_its_whole_run_not_just_the_latest_season() -> None:
+    """TMDB's plain credits are one season's; the whole run's are asked for as well."""
+    body = {**fixture("tv"), "aggregate_credits": _aggregate(12)}
+    http = world(tv__1396=body)
+
+    fields = (await provider(http).fetch("tv", "1396")).fields
+
+    # In billing order, up to the usual length, from the whole run.
+    assert fields["cast"] == [f"Actor {n}" for n in range(10)]
+    assert http.requests[0].params["append_to_response"] == (
+        "credits,aggregate_credits,external_ids"
+    )
+
+
+async def test_a_series_without_a_whole_run_cast_falls_back_to_its_credits() -> None:
+    """An empty or missing aggregate changes nothing about what was there."""
+    plain = (await provider(world(tv__1396=fixture("tv"))).fetch("tv", "1396")).fields
+    empty = {**fixture("tv"), "aggregate_credits": {"cast": []}}
+    same = (await provider(world(tv__1396=empty)).fetch("tv", "1396")).fields
+
+    assert same["cast"] == plain["cast"]
+    assert plain["cast"]
+
+
+async def test_a_series_page_lists_the_whole_run_cast_with_the_parts_played() -> None:
+    """The related cast group draws from the whole run, most played part first."""
+    body = {**fixture("record_tv"), "aggregate_credits": _aggregate(25)}
+    http = world(tv__1396=body)
+
+    page = await provider(http).record("tv", "1396")
+
+    [cast] = [g for g in page.related if g.key == "cast"]
+    assert [p.title for p in cast.records][:3] == ["Actor 0", "Actor 1", "Actor 2"]
+    assert len(cast.records) == 20  # the group's usual length
+    # The part played most often comes first, and the rest follow.
+    assert cast.records[0].link_detail == "Zed 0, Alpha 0"
