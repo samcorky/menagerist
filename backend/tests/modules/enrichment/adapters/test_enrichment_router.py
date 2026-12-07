@@ -1223,3 +1223,47 @@ def test_a_new_field_is_reviewed_and_applied(
 
     assert review["own_fields"] == ["alias"]
     assert applied.status_code == 200, applied.text
+
+
+def test_a_larger_picture_can_be_asked_for_to_look_at_and_is_not_kept(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """`size=large` gives the source's bigger version, served as the small is."""
+    films.images["m1"] = ProviderImage(content_type="image/png", data=b"small")
+    films.large_images["m1"] = ProviderImage(content_type="image/jpeg", data=b"large")
+    client = _client(["films"], films, books)
+
+    small = client.get("/api/v1/enrichment/providers/films/images/m1")
+    large = client.get("/api/v1/enrichment/providers/films/images/m1?size=large")
+
+    assert small.content == b"small"
+    assert large.content == b"large"
+    assert large.headers["content-type"] == "image/jpeg"
+    assert large.headers["cache-control"] == "private, max-age=86400"
+
+
+def test_a_picture_size_that_is_not_one_of_the_two_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Only small and large exist."""
+    films.images["m1"] = ProviderImage(content_type="image/png", data=b"small")
+
+    response = _client(["films"], films, books).get(
+        "/api/v1/enrichment/providers/films/images/m1?size=huge"
+    )
+
+    assert response.status_code == 422
+
+
+def test_a_larger_picture_of_a_source_that_is_off_is_refused(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The same rule as the small one: a source nobody turned on is not asked."""
+    films.large_images["m1"] = ProviderImage(content_type="image/jpeg", data=b"large")
+
+    response = _client([], films, books).get(
+        "/api/v1/enrichment/providers/films/images/m1?size=large"
+    )
+
+    assert response.status_code == 409
+    assert films.calls == 0

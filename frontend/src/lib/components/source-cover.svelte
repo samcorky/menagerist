@@ -2,7 +2,7 @@
 	import { listItemSources, lookUpSourceRecord } from '$lib/api/client';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import { enrichmentProviders } from '$lib/provider-labels';
-	import { linkedSources, pictureOf, type SourcePicture } from '$lib/source-picture';
+	import { larger, linkedSources, pictureOf, type SourcePicture } from '$lib/source-picture';
 	import { sourceLabel } from '$lib/source-pictures';
 
 	// The cover of an item with no picture of its own: the picture of the record it is matched to,
@@ -53,7 +53,8 @@
 				});
 				const found = record.data ? pictureOf(record.data) : null;
 				if (found && current) {
-					picture = found;
+					// The page shows it big, so it asks for the source's larger version.
+					picture = { ...found, src: larger(found.src) };
 					return;
 				}
 			}

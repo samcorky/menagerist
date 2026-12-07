@@ -91,6 +91,8 @@ test("a matched item with no picture shows its source's, credited to the source"
 		'https://www.themoviedb.org/movie/105'
 	);
 	await expect(page.getByTestId('cover-placeholder')).toContainText('Add a photo');
+	// The page shows it big, so it asks for the source's larger version once it knows the record.
+	await expect(figure.locator('img')).toHaveAttribute('src', /images\/poster\.jpg\?size=large$/);
 	if (process.env.SHOTS_DIR) {
 		await page.screenshot({ path: `${process.env.SHOTS_DIR}/source-picture-desktop.png` });
 		await page.setViewportSize({ width: 360, height: 740 });

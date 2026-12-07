@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemSourceResponse, SourceRecordResponse } from '$lib/api/client';
-import { linkedSources, pictureOf } from '$lib/source-picture';
+import { larger, linkedSources, pictureOf } from '$lib/source-picture';
 
 const source = (provider: string, linked: boolean) =>
 	({
@@ -58,5 +58,18 @@ describe('pictureOf', () => {
 
 	it('is none when the source has no picture', () => {
 		expect(pictureOf(view(null))).toBeNull();
+	});
+});
+
+describe('larger', () => {
+	it('asks the server for the bigger version of the same picture', () => {
+		expect(larger('/api/v1/enrichment/providers/tmdb/images/p.jpg')).toBe(
+			'/api/v1/enrichment/providers/tmdb/images/p.jpg?size=large'
+		);
+	});
+
+	it('adds to an address that already has a query, and never asks twice', () => {
+		expect(larger('/x?a=1')).toBe('/x?a=1&size=large');
+		expect(larger('/x?size=large')).toBe('/x?size=large');
 	});
 });

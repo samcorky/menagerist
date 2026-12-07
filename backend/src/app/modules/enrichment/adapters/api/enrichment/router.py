@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.parameters import NodeId, NodeTypeId
@@ -232,6 +232,13 @@ async def get_candidate_image(
     ref: ImageRef,
     use_case: Annotated[GetCandidateImage, Depends(get_get_candidate_image_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
+    size: Annotated[
+        Literal["small", "large"],
+        Query(
+            description="`large` is the source's bigger version, to look at on an "
+            + "item's page. It is shown live and not kept, like the small one."
+        ),
+    ] = "small",
 ) -> Response:
     """Return the picture a search result offered, such as a book's cover.
 
@@ -239,7 +246,8 @@ async def get_candidate_image(
     shares the allowance of the other small images. The browser may keep it for a day.
     """
     image = await use_case.handle(
-        GetCandidateImageQuery(provider=provider, ref=ref), actor
+        GetCandidateImageQuery(provider=provider, ref=ref, large=size == "large"),
+        actor,
     )
     return Response(
         content=image.data,

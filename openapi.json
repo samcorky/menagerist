@@ -23849,6 +23849,22 @@
               "title": "Ref"
             },
             "description": "The source's reference to a picture, from a search result."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "small",
+                "large"
+              ],
+              "type": "string",
+              "description": "`large` is the source's bigger version, to look at on an item's page. It is shown live and not kept, like the small one.",
+              "default": "small",
+              "title": "Size"
+            },
+            "description": "`large` is the source's bigger version, to look at on an item's page. It is shown live and not kept, like the small one."
           }
         ],
         "responses": {
