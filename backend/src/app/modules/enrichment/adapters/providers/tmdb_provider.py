@@ -714,6 +714,7 @@ def _person(entry: dict[str, object], roles: list[str]) -> Candidate | None:
         image=_picture_ref(entry.get("profile_path")),
         url=f"{_SITE}/person/{number}",
         identifiers=identifiers([("tmdbperson", str(number))]),
+        link_detail=role or None,
     )
 
 

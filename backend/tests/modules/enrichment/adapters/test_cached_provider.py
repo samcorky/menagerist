@@ -476,6 +476,7 @@ def with_page(inner: InMemoryEnrichmentProvider) -> SourceRecord:
                     image="b2",
                     url="https://example.org/B2",
                     identifiers=("isbn:9780441172696",),
+                    link_detail="The second book",
                 ),
             ),
         ),

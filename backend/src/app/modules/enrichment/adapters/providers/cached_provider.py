@@ -278,6 +278,7 @@ def _stored(candidate: Candidate) -> JsonValue:
         "image": candidate.image,
         "url": candidate.url,
         "identifiers": list(candidate.identifiers),
+        "link_detail": candidate.link_detail,
     }
 
 
@@ -292,6 +293,7 @@ def _candidate(entry: JsonValue) -> Candidate | None:
         entry.get("image"),
     )
     url = entry.get("url")
+    link_detail = entry.get("link_detail")
     if (
         not isinstance(external_id, str)
         or not isinstance(title, str)
@@ -310,6 +312,8 @@ def _candidate(entry: JsonValue) -> Candidate | None:
         image=image,
         url=url,
         identifiers=_strings(entry.get("identifiers")),
+        # A result kept before this was stored has none until it is fetched again.
+        link_detail=link_detail if isinstance(link_detail, str) else None,
     )
 
 

@@ -59,6 +59,9 @@ class Candidate:
     at it there before choosing; it is always on the source's own site.
     `identifiers` are the ids other sources share that the search already gave (a
     book's ISBN), so the result can be recognised as an item matched elsewhere.
+    `link_detail` is what the source says about the record's link to the record it is
+    listed under (the part an actor played, a writer's job), kept apart from `details`
+    so it can be stored on a connection. It is None when the source says nothing.
     """
 
     external_id: str
@@ -67,6 +70,7 @@ class Candidate:
     image: str | None = None
     url: str | None = None
     identifiers: tuple[str, ...] = ()
+    link_detail: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
