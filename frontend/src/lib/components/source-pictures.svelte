@@ -109,10 +109,10 @@
 				<p class="text-xs text-muted-foreground">
 					Shown live from where they come from. They are not yours until you keep one.
 				</p>
-				<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+				<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 					{#each offers as offer (`${offer.provider}:${offer.ref}`)}
 						<div
-							class="flex w-30 max-w-full flex-col gap-1.5 rounded-2xl border bg-card p-2"
+							class="flex w-full min-w-0 flex-col gap-1.5 rounded-2xl border bg-card p-2"
 							data-testid="source-picture-card"
 						>
 							<div class="relative overflow-hidden rounded-xl bg-muted/40">
@@ -137,7 +137,7 @@
 									<Button
 										size="sm"
 										variant="outline"
-										class="h-7 w-full px-2 text-xs pointer-coarse:h-11"
+										class="h-auto min-h-7 w-full px-2 py-1 text-xs leading-tight whitespace-normal pointer-coarse:min-h-11"
 										disabled={busy !== null}
 										onclick={() => keep(offer, null, true)}
 									>
@@ -150,11 +150,11 @@
 													{...props}
 													size="sm"
 													variant="ghost"
-													class="h-7 w-full px-2 text-xs pointer-coarse:h-11"
+													class="h-auto min-h-7 w-full px-2 py-1 text-xs leading-tight whitespace-normal pointer-coarse:min-h-11"
 													aria-label="More ways to keep the {offer.label} picture"
 													disabled={busy !== null}
 												>
-													Add to…
+													Add to <ChevronDown class="size-3" aria-hidden="true" />
 												</Button>
 											{/snippet}
 										</DropdownMenu.Trigger>
