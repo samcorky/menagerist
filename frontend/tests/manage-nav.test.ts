@@ -196,6 +196,7 @@ describe('main destinations', () => {
 				needs_api_key: true,
 				attribution: null,
 				website: null,
+				pictures_saveable: false,
 				kinds: []
 			}
 		]);

@@ -20,6 +20,7 @@ const films = {
 	needs_api_key: true,
 	attribution: null,
 	website: null,
+	pictures_saveable: false,
 	kinds: [
 		{ key: 'movie', label: 'Movies' },
 		{ key: 'person', label: 'People' }
@@ -31,6 +32,7 @@ const books = {
 	needs_api_key: false,
 	attribution: null,
 	website: null,
+	pictures_saveable: false,
 	kinds: [{ key: 'book', label: 'Books' }]
 };
 
