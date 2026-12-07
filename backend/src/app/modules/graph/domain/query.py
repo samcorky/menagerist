@@ -449,6 +449,9 @@ class ResolvedQuery:
     and `visible_items` the `to` items that exist in scope. A connection naming
     anything else is stale and matches nothing.
 
+    `source_providers` names the sources that are turned on, for the conditions about a
+    source's picture: a picture from a source that is off is not counted.
+
     `families` maps a parent item type to its subtypes. Type and field conditions are
     already widened to cover them; an ordering by a parent's field reads them too.
     """
@@ -461,6 +464,9 @@ class ResolvedQuery:
     relationships: Mapping[str, RelationshipInfo] = field(default_factory=dict)
     visible_items: frozenset[uuid.UUID] = frozenset()
     families: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    # The sources that are turned on, read only when a source picture condition needs
+    # them; None leaves a match's source unchecked.
+    source_providers: frozenset[str] | None = None
 
 
 def walk_conditions(

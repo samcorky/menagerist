@@ -860,6 +860,10 @@ class WorldExternalConditions:
         """Not used by the in-memory evaluator."""
         raise NotImplementedError
 
+    async def enabled_sources(self) -> frozenset[str] | None:
+        """No source is checked in this world."""
+        return None
+
     def source_picture_predicate(self, *_args: object) -> object:
         """Not used by the in-memory evaluator."""
         raise NotImplementedError

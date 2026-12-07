@@ -117,12 +117,15 @@ MANUAL: dict[uuid.UUID, tuple[uuid.UUID, set[str], bool]] = {
     C_GONE: (ALICE, {"photo"}, True),
 }
 
-# Matches to a source's record: item -> (whose link, the picture the source offered).
-SOURCE_PICTURES: dict[str, tuple[uuid.UUID, str | None]] = {
-    "bare": (ALICE, "poster.jpg"),
-    "doc": (ALICE, None),
-    "foreign": (BOB, "theirs.jpg"),
+# Matches to a source's record: item -> (whose link, the picture offered, the source).
+SOURCE_PICTURES: dict[str, tuple[uuid.UUID, str | None, str]] = {
+    "bare": (ALICE, "poster.jpg", "films"),
+    "doc": (ALICE, None, "films"),
+    "foreign": (BOB, "theirs.jpg", "films"),
+    "staged": (ALICE, "old.jpg", "books"),
 }
+# The sources that are turned on; "books" is off.
+ENABLED_SOURCES = frozenset({"films"})
 
 # Attachments: item -> (asset owner, content type, status, attribute key).
 # (owner, content type, status, slot such as the cover, set the file is in)
@@ -332,13 +335,13 @@ CASES: list[tuple[str, dict[str, Any], set[str], uuid.UUID]] = [
     ),
     ("nobody else sees Alice's collection", _where(_in("any", C_A)), set(), BOB),
     (
-        "a source offered a picture",
+        "a source that is on offered a picture; one that is off does not count",
         _where({"kind": "source_picture", "mode": "has"}),
         {"bare"},
         ALICE,
     ),
     (
-        "no source offered a picture",
+        "no source that is on offered a picture",
         _where({"kind": "source_picture", "mode": "none"}),
         ALL_ALICE - {"bare"},
         ALICE,
@@ -379,8 +382,11 @@ async def _seed_memory(provider: InMemoryExternalConditions) -> GraphRepos:
                 field_key=field_key,
                 attribute_key=key,
             )
-    for name, (link_owner, image) in SOURCE_PICTURES.items():
-        provider.add_source_picture(ids[name], owner_id=link_owner, image=image)
+    provider.enable_sources(ENABLED_SOURCES)
+    for name, (link_owner, image, source) in SOURCE_PICTURES.items():
+        provider.add_source_picture(
+            ids[name], owner_id=link_owner, image=image, provider=source
+        )
     for cid, (owner, members, deleted) in MANUAL.items():
         provider.add_collection(
             cid,
@@ -409,8 +415,12 @@ class _NoTypes:
         return Page(items=[])
 
 
+async def _enabled() -> frozenset[str]:
+    return ENABLED_SOURCES
+
+
 async def _seed_postgres(session: AsyncSession) -> GraphRepos:
-    repos = build_search_graph_repos(session)
+    repos = build_search_graph_repos(session, enabled_sources=_enabled)
     ids: dict[str, uuid.UUID] = {}
     for name, owner in _ITEMS:
         node = Node.create(owner_id=owner, name=name, type="thing")
@@ -446,13 +456,13 @@ async def _seed_postgres(session: AsyncSession) -> GraphRepos:
                     updated_at=NOW,
                 )
             )
-    for name, (link_owner, image) in SOURCE_PICTURES.items():
+    for name, (link_owner, image, source) in SOURCE_PICTURES.items():
         session.add(
             EnrichmentLinkModel(
                 id=uuid.uuid7(),
                 owner_id=link_owner,
                 item_id=ids[name],
-                provider="films",
+                provider=source,
                 kind="movie",
                 external_id=f"x-{name}",
                 fields={},

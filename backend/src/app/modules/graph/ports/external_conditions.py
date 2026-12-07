@@ -42,14 +42,25 @@ class ExternalConditions(Protocol):
         """Python: the same test for one item."""
         ...
 
+    async def enabled_sources(self) -> frozenset[str] | None:
+        """The keys of the sources that are turned on; None when that is not known."""
+        ...
+
     def source_picture_predicate(
-        self, mode: Literal["has", "none"], scope: ContentFilter
+        self,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
     ) -> SqlPredicate:
-        """SQL: a source has (or has not) offered a picture for the item."""
+        """SQL: a source (of `providers`, when given) has offered the item a picture."""
         ...
 
     def source_picture_matches(
-        self, node_id: uuid.UUID, mode: Literal["has", "none"], scope: ContentFilter
+        self,
+        node_id: uuid.UUID,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
     ) -> bool:
         """Python: the same test for one item."""
         ...
