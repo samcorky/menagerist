@@ -1,5 +1,5 @@
 import { pickEmptyLine } from '$lib/empty-lines';
-import { withFilter } from '$lib/query/items-page';
+import { formatCount, withFilter } from '$lib/query/items-page';
 import type { Group, Node, Query } from '$lib/query/types';
 
 const all = (...children: Node[]): Group => ({ op: 'and', children });
@@ -79,6 +79,12 @@ export function greeting(hour: number, seed?: string): string {
 }
 
 /** A whole-number share, 0 with nothing to divide by and never above 100. */
+/** What the "With a photo" tile says about the items still without one: "1 still needs one". */
+export function stillNeedPhoto(missing: number): string {
+	const count = Math.max(0, missing);
+	return `${formatCount(count, false)} still ${count === 1 ? 'needs' : 'need'} one`;
+}
+
 export function percent(part: number, total: number): number {
 	if (total <= 0) return 0;
 	return Math.min(100, Math.round((part / total) * 100));

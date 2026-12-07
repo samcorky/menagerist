@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	stillNeedPhoto,
 	editedQuery,
 	everythingQuery,
 	favouriteQuery,
@@ -172,5 +173,17 @@ describe('formatPercent', () => {
 	it('is the plain rounded share otherwise', () => {
 		expect(formatPercent(232, 1284)).toBe('18%');
 		expect(formatPercent(9, 3)).toBe('100%');
+	});
+});
+
+describe('stillNeedPhoto', () => {
+	it.each([
+		[0, '0 still need one'],
+		[1, '1 still needs one'],
+		[2, '2 still need one'],
+		[1200, '1,200 still need one'],
+		[-3, '0 still need one']
+	])('words %i as "%s"', (missing, line) => {
+		expect(stillNeedPhoto(missing)).toBe(line);
 	});
 });

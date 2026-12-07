@@ -24,6 +24,7 @@
 		greeting,
 		itemsHref,
 		noPhotoQuery,
+		stillNeedPhoto,
 		tidyRows
 	} from '$lib/dashboard';
 	import { pickEmptyLine } from '$lib/empty-lines';
@@ -397,9 +398,7 @@
 					'stat-photo',
 					'With a photo',
 					formatPercent(s.withPhoto.total, s.items),
-					s.withPhoto.capped
-						? 'most have one'
-						: `${formatCount(Math.max(0, s.items - s.withPhoto.total), false)} still need one`,
+					s.withPhoto.capped ? 'most have one' : stillNeedPhoto(s.items - s.withPhoto.total),
 					resolve(itemsHref(noPhotoQuery()) as '/items')
 				)}
 			</div>
