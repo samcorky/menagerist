@@ -10,6 +10,7 @@ const provider = (over: Partial<EnrichmentProviderResponse>): EnrichmentProvider
 	kinds: [],
 	attribution: null,
 	website: null,
+	pictures_saveable: false,
 	...over
 });
 

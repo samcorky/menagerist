@@ -31,6 +31,9 @@ class ProviderInfo:
     # it asks for beside them. Declared per provider by #895; until then every source
     # is treated as allowing storage.
     storage_allowed: bool = True
+    # Whether the source's terms let its pictures be saved as an item's own media.
+    # Opt-in: a source says yes explicitly, so one not yet checked is never offered.
+    pictures_saveable: bool = False
     attribution: str | None = None
     # Where the source lives on the web, so its credit can link to it.
     website: str | None = None

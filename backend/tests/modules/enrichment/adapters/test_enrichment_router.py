@@ -112,6 +112,7 @@ def test_it_lists_the_sources_that_are_on_with_what_they_search(
             ],
             "attribution": None,
             "website": None,
+            "pictures_saveable": False,
         }
     ]
 
@@ -136,6 +137,7 @@ def test_open_library_is_listed_only_when_turned_on() -> None:
                 + "catalogue run by the Internet Archive."
             ),
             "website": "https://openlibrary.org",
+            "pictures_saveable": True,
         }
     ]
 

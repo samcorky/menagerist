@@ -3,8 +3,9 @@
 Uses TMDB's version 3 API with the owner's own "API Read Access Token", sent as a bearer
 token and never logged. TMDB's terms allow personal, non-commercial use only and ask for
 a credit line wherever its data shows, so the provider declares one (`ProviderInfo
-.attribution`). Pictures are served live through `image` and are never saved: a
-result's poster is read when shown, and a fetched record carries no picture address.
+.attribution`). Pictures are served live through `image`: a result's poster is read
+when shown, and a fetched record carries no picture address. Whether one may be saved
+as an item's own media is `ProviderInfo.pictures_saveable`, which TMDB declares.
 
 A search also finds a record by its number: a pasted themoviedb.org address, `tmdb:603`
 or a bare `603` (see `tmdb_identifiers`), so a person who knows the record skips the
@@ -98,6 +99,9 @@ _INFO: Final = ProviderInfo(
         RecordKind(key="collection", label="Film collections"),
     ),
     needs_api_key=True,
+    # Its terms treat a picture as any other content: the six-month limit on keeping it
+    # is the risk already accepted for the text values a person applies (DECISIONS.md).
+    pictures_saveable=True,
     attribution=(
         "This application uses TMDB and the TMDB APIs but is not endorsed, "
         + "certified, or otherwise approved by TMDB."
