@@ -19,9 +19,21 @@ register({
 			label: 'Takes',
 			choices: [
 				{ value: 'any', label: 'Any files' },
-				{ value: 'images', label: 'Pictures only' }
+				{ value: 'images', label: 'Pictures only' },
+				{ value: 'video', label: 'Videos only' },
+				{ value: 'audio', label: 'Audio only' },
+				{ value: 'documents', label: 'Documents only' }
 			],
 			default: 'any'
+		},
+		{
+			key: 'max',
+			label: 'Holds',
+			choices: [
+				{ value: 'none', label: 'Any number' },
+				...[1, 2, 3, 5, 10, 20, 50].map((n) => ({ value: String(n), label: `Up to ${n}` }))
+			],
+			default: 'none'
 		},
 		{
 			key: 'cover',
@@ -33,12 +45,12 @@ register({
 			default: 'yes'
 		}
 	],
-	// `display` (what it takes) is kept in the metadata by the editor; the cover setting is
-	// editor state, so it is written here.
+	// `display` (what it takes) is kept in the metadata by the editor; the cover setting and the
+	// limit are editor state, so they are written here.
 	toSchema: (f) =>
 		withPropMeta(
 			{ title: f.label, type: 'null' as const },
-			{ cover: String(f.config?.cover ?? 'yes') }
+			{ cover: String(f.config?.cover ?? 'yes'), max: String(f.config?.max ?? 'none') }
 		),
 	fromSchema: (key, prop, required) =>
 		prop.type === 'null' && readPropMeta(prop).kind === 'media'
@@ -49,7 +61,10 @@ register({
 					required,
 					options: [],
 					subFields: [],
-					config: { cover: String(readPropMeta(prop).cover ?? 'yes') }
+					config: {
+						cover: String(readPropMeta(prop).cover ?? 'yes'),
+						max: String(readPropMeta(prop).max ?? 'none')
+					}
 				}
 			: null,
 	InputWidget: MediaInput

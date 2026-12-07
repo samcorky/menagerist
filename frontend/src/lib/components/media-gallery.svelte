@@ -36,7 +36,10 @@
 	import FileDrop from './file-drop.svelte';
 	import MediaViewer from './media-viewer.svelte';
 	import {
+		acceptAttribute,
 		acceptsFile,
+		roomIn,
+		takesWords,
 		coverAllowed,
 		destinations,
 		groupBySet,
@@ -144,6 +147,17 @@
 
 	// With sets, each has its own section. The viewer walks the pictures in the order shown.
 	const groups = $derived(groupBySet(sets, displayAssets));
+	// How many files each set holds, uploads under way included, for its limit.
+	const counts = $derived(
+		Object.fromEntries(
+			groups.flatMap((group) => {
+				const key = group.set?.key;
+				return key
+					? [[key, group.files.length + uploading.filter((u) => u.fieldKey === key).length]]
+					: [];
+			})
+		) as Record<string, number>
+	);
 	const viewerImages = $derived(groups.flatMap((group) => group.files.filter(isImage)));
 
 	async function loadMedia() {
@@ -177,9 +191,16 @@
 	async function uploadFiles(files: FileList | File[], fieldKey: string | null = null) {
 		const target = setFor(sets, fieldKey);
 		const all = Array.from(files);
-		const list = all.filter((f) => acceptsFile(target, f.type));
-		if (list.length < all.length) {
-			toast.error(`${target?.label ?? 'This set'} takes pictures only`, {
+		const fitting = all.filter((f) => acceptsFile(target, f.type));
+		if (fitting.length < all.length) {
+			toast.error(`${target?.label ?? 'This set'} takes ${takesWords(target)} only`, {
+				description: 'The other files were left out.'
+			});
+		}
+		const room = roomIn(target, target ? (counts[target.key] ?? 0) : 0);
+		const list = room === Infinity ? fitting : fitting.slice(0, room);
+		if (list.length < fitting.length) {
+			toast.error(`${target?.label} holds up to ${target?.max}`, {
 				description: 'The other files were left out.'
 			});
 		}
@@ -334,6 +355,11 @@
 	});
 
 	async function moveToSet(asset: NodeMediaItemResponse, key: string | null) {
+		const into = setFor(sets, key);
+		if (into && roomIn(into, counts[into.key] ?? 0) === 0) {
+			toast.error(`${into.label} holds up to ${into.max}`);
+			return;
+		}
 		// A picture that is the cover cannot go into a set that never supplies one.
 		if (coverIds.has(asset.id) && !coverAllowed(setFor(sets, key))) await removeCover(asset);
 		const result = await setMediaSet({
@@ -469,7 +495,9 @@
 					{/if}
 					<div class="flex w-full min-w-0 items-start gap-1">
 						<Attachment.Content>
-							<Attachment.Title>{asset.filename}</Attachment.Title>
+							<Attachment.Title class="line-clamp-2 break-words whitespace-normal">
+								{asset.filename}
+							</Attachment.Title>
 							<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
 							{#if coverIds.has(asset.id)}
 								<span
@@ -514,7 +542,7 @@
 										<Download class="size-4" />
 										Download
 									</DropdownMenu.Item>
-									{#each destinations(sets, asset) as dest (dest.key ?? 'default')}
+									{#each destinations(sets, asset, counts) as dest (dest.key ?? 'default')}
 										<DropdownMenu.Item onSelect={() => moveToSet(asset, dest.key)}>
 											<FolderInput class="size-4" />
 											Move to {dest.label}
@@ -616,7 +644,7 @@
 												<Download class="size-4" />
 												Download
 											</DropdownMenu.Item>
-											{#each destinations(sets, asset) as dest (dest.key ?? 'default')}
+											{#each destinations(sets, asset, counts) as dest (dest.key ?? 'default')}
 												<DropdownMenu.Item onSelect={() => moveToSet(asset, dest.key)}>
 													<FolderInput class="size-4" />
 													Move to {dest.label}
@@ -687,11 +715,15 @@
 				>
 					<h3 class="text-sm font-semibold">
 						{group.set?.label ?? 'Photos'}
-						<span class="font-normal text-muted-foreground">({group.files.length})</span>
+						<span class="font-normal text-muted-foreground">
+							({group.files.length}{group.set?.max ? ` of ${group.set.max}` : ''})
+						</span>
 					</h3>
 					<FileDrop
+						compact
 						onFiles={(picked) => uploadFiles(picked, key)}
-						accept={group.set?.imagesOnly ? 'image/*' : undefined}
+						accept={acceptAttribute(group.set)}
+						disabled={group.set ? roomIn(group.set, counts[group.set.key] ?? 0) === 0 : false}
 					/>
 					{@render groupContent(
 						group.files.filter(isImage),

@@ -11,6 +11,7 @@
 		id,
 		label,
 		camera = false,
+		compact = false,
 		ref = $bindable(null)
 	}: {
 		onFiles: (files: FileList | File[]) => void;
@@ -25,6 +26,8 @@
 		 * (the gallery or files). Elsewhere `capture` does nothing, so the drop zone stays.
 		 */
 		camera?: boolean;
+		/** A single slim line, for where several drop zones share a page. */
+		compact?: boolean;
 		ref?: HTMLDivElement | null;
 	} = $props();
 
@@ -98,7 +101,9 @@
 		role="button"
 		aria-disabled={disabled}
 		tabindex={disabled ? -1 : 0}
-		class="relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed py-6 text-sm transition-colors {dragOver
+		class="relative flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed text-sm transition-colors {compact
+			? 'flex-row gap-2 py-2.5 pointer-coarse:min-h-11'
+			: 'flex-col gap-2 py-6'} {dragOver
 			? 'border-primary bg-primary/5'
 			: 'border-border hover:border-primary/50 hover:bg-muted/40'}"
 		ondragover={(e) => {

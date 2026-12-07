@@ -157,3 +157,56 @@ test('a file is added straight into a set, and a pictures-only set turns away ot
 	);
 	expect(sleeve?.field_key).toBe('box');
 });
+
+test('a set takes one kind of file and holds a set number of them', async ({ page, request }) => {
+	const label = uniqueName('Limited');
+	const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+	const made = await request.post('/api/v1/node-types', {
+		data: {
+			slug,
+			label,
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					notes: {
+						type: 'null',
+						title: 'Notes',
+						'x-menagerist': { kind: 'media', display: 'documents', max: '2' }
+					}
+				}
+			}
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	typeIds.push(((await made.json()) as { id: string }).id);
+	const item = await request.post('/api/v1/nodes', { data: { name: 'Limited item', type: slug } });
+	const id = ((await item.json()) as { id: string }).id;
+	itemIds.push(id);
+	await page.goto(`/items/${id}`);
+	const notes = section(page, 'Notes');
+	await expect(notes.getByRole('heading', { name: /Notes\s*\(0 of 2\)/ })).toBeVisible();
+	const input = notes.locator('input[type="file"]');
+
+	// Only documents go in.
+	await input.setInputFiles({
+		name: 'sleeve.jpg',
+		mimeType: 'image/jpeg',
+		buffer: picture('cover-landscape.jpg')
+	});
+	await expect(page.getByText('Notes takes documents only')).toBeVisible();
+
+	// Three at once: the room for two is used, and the rest are said to be left out.
+	const text = (name: string) => ({
+		name,
+		mimeType: 'text/plain',
+		buffer: Buffer.from(name)
+	});
+	await input.setInputFiles([text('a.txt'), text('b.txt'), text('c.txt')]);
+	await expect(page.getByText('Notes holds up to 2')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'More actions for b.txt' })).toBeVisible();
+	await expect(notes.getByRole('heading', { name: /Notes\s*\(2 of 2\)/ })).toBeVisible();
+	await expect(page.getByText('c.txt')).toHaveCount(0);
+
+	// A full set takes no more.
+	await expect(input).toBeDisabled();
+});

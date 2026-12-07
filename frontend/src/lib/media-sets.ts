@@ -6,17 +6,36 @@ import { readSchemaMeta } from '$lib/schema-meta';
 // names it by the field's key, and a file with no key, or one the type no longer has, is in the
 // default set, so a type losing a set never hides or deletes its files.
 
+/** What a set takes: any file, or one kind of file. */
+export type SetKind = 'any' | 'images' | 'video' | 'audio' | 'documents';
+
+export type FileKind = Exclude<SetKind, 'any'> | 'other';
+
 export type MediaSet = {
 	key: string;
 	label: string;
-	/** Whether the set takes pictures only. */
-	imagesOnly: boolean;
+	/** What it takes: any file, or pictures, video, audio or documents only. */
+	accepts: SetKind;
+	/** The most files it holds, or null for no limit. */
+	max: number | null;
 	/** Whether a picture in the set may be the item's cover. */
 	canBeCover: boolean;
 };
 
 /** The set every item has: files with no set, or one that has gone. */
 export const DEFAULT_SET = { label: 'Photos' } as const;
+
+const SET_KINDS: readonly SetKind[] = ['any', 'images', 'video', 'audio', 'documents'];
+
+function setKindOf(value: unknown): SetKind {
+	return SET_KINDS.find((kind) => kind === value) ?? 'any';
+}
+
+/** A limit is a whole number above zero, written as text by the editor; anything else is none. */
+function limitOf(value: unknown): number | null {
+	const number = typeof value === 'number' ? value : Number(value);
+	return Number.isInteger(number) && number > 0 ? number : null;
+}
 
 type SchemaLike =
 	{ properties?: Record<string, unknown>; [member: string]: unknown } | null | undefined;
@@ -38,7 +57,8 @@ export function mediaSetsOf(schema: SchemaLike): MediaSet[] {
 			{
 				key,
 				label: typeof title === 'string' && title ? title : key,
-				imagesOnly: meta.display === 'images',
+				accepts: setKindOf(meta.display),
+				max: limitOf(meta.max),
 				canBeCover: meta.cover !== 'no'
 			}
 		];
@@ -79,9 +99,63 @@ export function groupBySet<T extends { field_key?: string | null }>(
 	return groups;
 }
 
-/** Whether a set takes a file of this type: a pictures-only set takes pictures alone. */
+const DOCUMENT_TYPES = [
+	'application/pdf',
+	'application/msword',
+	'application/rtf',
+	'application/vnd.ms-',
+	'application/vnd.openxmlformats-officedocument.',
+	'application/vnd.oasis.opendocument.'
+];
+
+/** Which kind of file a media type is: a picture, video, audio, a document, or something else. */
+export function fileKind(contentType: string): FileKind {
+	if (contentType.startsWith('image/')) return 'images';
+	if (contentType.startsWith('video/')) return 'video';
+	if (contentType.startsWith('audio/')) return 'audio';
+	if (contentType.startsWith('text/') || DOCUMENT_TYPES.some((t) => contentType.startsWith(t))) {
+		return 'documents';
+	}
+	return 'other';
+}
+
+/** Whether a set takes a file of this media type. */
 export function acceptsFile(set: MediaSet | null, contentType: string): boolean {
-	return !set?.imagesOnly || contentType.startsWith('image/');
+	return !set || set.accepts === 'any' || fileKind(contentType) === set.accepts;
+}
+
+const WORDS: Record<SetKind, string> = {
+	any: 'any files',
+	images: 'pictures',
+	video: 'videos',
+	audio: 'audio files',
+	documents: 'documents'
+};
+
+/** What a set takes, for a message: "pictures", "videos", "any files". */
+export function takesWords(set: MediaSet | null): string {
+	return WORDS[set?.accepts ?? 'any'];
+}
+
+/** The `accept` for the set's file chooser, or undefined when any file will do. */
+export function acceptAttribute(set: MediaSet | null): string | undefined {
+	switch (set?.accepts) {
+		case 'images':
+			return 'image/*';
+		case 'video':
+			return 'video/*';
+		case 'audio':
+			return 'audio/*';
+		case 'documents':
+			return 'application/pdf,text/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf';
+		default:
+			return undefined;
+	}
+}
+
+/** How many more files a set can hold: unlimited for the default set or one with no limit. */
+export function roomIn(set: MediaSet | null, count: number): number {
+	return set?.max == null ? Infinity : Math.max(set.max - count, 0);
 }
 
 /** Whether a picture in this set may be the item's cover. The default set always may. */
@@ -94,14 +168,15 @@ export type Destination = { key: string | null; label: string };
 /** Where a file can be moved: every other set that takes it, and the default set from any set. */
 export function destinations(
 	sets: readonly MediaSet[],
-	file: { content_type: string; field_key?: string | null }
+	file: { content_type: string; field_key?: string | null },
+	counts: Readonly<Record<string, number>> = {}
 ): Destination[] {
 	if (sets.length === 0) return [];
 	const current = setKeyFor(sets, file.field_key);
 	const options: Destination[] = [
 		{ key: null, label: DEFAULT_SET.label },
 		...sets
-			.filter((set) => acceptsFile(set, file.content_type))
+			.filter((set) => acceptsFile(set, file.content_type) && roomIn(set, counts[set.key] ?? 0) > 0)
 			.map((set) => ({ key: set.key, label: set.label }))
 	];
 	return options.filter((option) => option.key !== current);

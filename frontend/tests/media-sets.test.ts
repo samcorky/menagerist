@@ -4,7 +4,11 @@ import { descriptorForProp, fieldFromProperty, propertyFromField } from '$lib/fi
 import type { JsonSchemaProperty } from '$lib/json-schema';
 import { getDescriptor } from '$lib/field-types/registry';
 import {
+	acceptAttribute,
 	acceptsFile,
+	fileKind,
+	roomIn,
+	takesWords,
 	coverAllowed,
 	DEFAULT_SET,
 	destinations,
@@ -26,7 +30,7 @@ const schema = {
 		receipts: {
 			type: 'null',
 			title: 'Receipt scans',
-			'x-menagerist': { kind: 'media', display: 'any', cover: 'no' }
+			'x-menagerist': { kind: 'media', display: 'any', cover: 'no', max: '3' }
 		},
 		old: {
 			type: 'null',
@@ -78,8 +82,8 @@ describe('editing a media set', () => {
 describe('mediaSetsOf', () => {
 	it("lists a type's sets in field order with their rules, leaving out archived ones", () => {
 		expect(mediaSetsOf(schema)).toEqual([
-			{ key: 'box', label: 'Photos of the box', imagesOnly: true, canBeCover: true },
-			{ key: 'receipts', label: 'Receipt scans', imagesOnly: false, canBeCover: false }
+			{ key: 'box', label: 'Photos of the box', accepts: 'images', max: null, canBeCover: true },
+			{ key: 'receipts', label: 'Receipt scans', accepts: 'any', max: 3, canBeCover: false }
 		]);
 	});
 
@@ -116,7 +120,7 @@ describe('mediaSetsOf', () => {
 			properties: { a: { type: 'null', title: 'A', 'x-menagerist': { kind: 'media' } } }
 		};
 		expect(mediaSetsOf(bare)).toEqual([
-			{ key: 'a', label: 'A', imagesOnly: false, canBeCover: true }
+			{ key: 'a', label: 'A', accepts: 'any', max: null, canBeCover: true }
 		]);
 	});
 });
@@ -178,6 +182,83 @@ describe('groupBySet', () => {
 	});
 });
 
+describe('fileKind', () => {
+	it('sorts a file by its media type', () => {
+		expect(fileKind('image/png')).toBe('images');
+		expect(fileKind('video/mp4')).toBe('video');
+		expect(fileKind('audio/mpeg')).toBe('audio');
+		expect(fileKind('application/pdf')).toBe('documents');
+		expect(fileKind('text/plain')).toBe('documents');
+		expect(
+			fileKind('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+		).toBe('documents');
+		expect(fileKind('application/zip')).toBe('other');
+	});
+});
+
+describe('a set that takes one kind of file', () => {
+	const only = (accepts: string) =>
+		mediaSetsOf({
+			type: 'object',
+			properties: {
+				s: { type: 'null', title: 'S', 'x-menagerist': { kind: 'media', display: accepts } }
+			}
+		})[0];
+
+	it('takes that kind and turns the rest away', () => {
+		expect(acceptsFile(only('video'), 'video/mp4')).toBe(true);
+		expect(acceptsFile(only('video'), 'image/png')).toBe(false);
+		expect(acceptsFile(only('audio'), 'audio/mpeg')).toBe(true);
+		expect(acceptsFile(only('documents'), 'application/pdf')).toBe(true);
+		expect(acceptsFile(only('documents'), 'application/zip')).toBe(false);
+		expect(acceptsFile(only('any'), 'application/zip')).toBe(true);
+	});
+
+	it('says what it takes, in words, and what the file chooser should offer', () => {
+		expect(takesWords(only('images'))).toBe('pictures');
+		expect(takesWords(only('video'))).toBe('videos');
+		expect(takesWords(only('audio'))).toBe('audio files');
+		expect(takesWords(only('documents'))).toBe('documents');
+		expect(takesWords(only('any'))).toBe('any files');
+		expect(acceptAttribute(only('images'))).toBe('image/*');
+		expect(acceptAttribute(only('video'))).toBe('video/*');
+		expect(acceptAttribute(only('any'))).toBeUndefined();
+		expect(acceptAttribute(null)).toBeUndefined();
+		expect(acceptAttribute(only('documents'))).toContain('application/pdf');
+	});
+
+	it('reads an unknown setting as taking any file', () => {
+		expect(only('holograms').accepts).toBe('any');
+	});
+});
+
+describe('roomIn', () => {
+	const [, receipts] = mediaSetsOf(schema);
+
+	it('says how many more a set can hold, with no limit for the default set or an unlimited one', () => {
+		expect(roomIn(receipts, 1)).toBe(2);
+		expect(roomIn(receipts, 3)).toBe(0);
+		expect(roomIn(receipts, 9)).toBe(0);
+		expect(roomIn(null, 99)).toBe(Infinity);
+		expect(roomIn(mediaSetsOf(schema)[0], 99)).toBe(Infinity);
+	});
+});
+
+describe('a limit that is not a whole number above zero', () => {
+	it('is read as no limit', () => {
+		const limited = (max: unknown) =>
+			mediaSetsOf({
+				type: 'object',
+				properties: { s: { type: 'null', title: 'S', 'x-menagerist': { kind: 'media', max } } }
+			})[0].max;
+		expect(limited('5')).toBe(5);
+		expect(limited('0')).toBeNull();
+		expect(limited('lots')).toBeNull();
+		expect(limited('none')).toBeNull();
+		expect(limited(undefined)).toBeNull();
+	});
+});
+
 describe('acceptsFile', () => {
 	it('lets a pictures-only set take pictures alone, and any other set anything', () => {
 		const [box, receipts] = mediaSetsOf(schema);
@@ -207,6 +288,16 @@ describe('destinations', () => {
 		]);
 		expect(destinations(sets, file('b', 'application/pdf', null)).map((d) => d.key)).toEqual([
 			'receipts'
+		]);
+	});
+
+	it('leaves out a set that is already full', () => {
+		const counts = { receipts: 3 };
+		expect(
+			destinations(sets, file('b', 'application/pdf', null), counts).map((d) => d.key)
+		).toEqual([]);
+		expect(destinations(sets, file('c', 'image/jpeg', 'box'), counts).map((d) => d.key)).toEqual([
+			null
 		]);
 	});
 
