@@ -25,7 +25,7 @@ async function matched(
 	image: string | null
 ) {
 	const type = await makeItemType(request, uniqueName('Film'));
-	const film = await makeItem(request, 'Back to the Future', type.slug);
+	const film = await makeItem(request, uniqueName('Back to the Future'), type.slug);
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({
 			json: [
@@ -115,7 +115,7 @@ test('a card in the items list shows the live picture, marked with its source', 
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
-	const film = await makeItem(request, 'Back to the Future', type.slug);
+	const film = await makeItem(request, uniqueName('Back to the Future'), type.slug);
 	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
@@ -141,7 +141,7 @@ test('a card in the items list shows the live picture, marked with its source', 
 	});
 	await page.goto('/items');
 
-	const card = page.getByRole('link', { name: /Back to the Future/ }).first();
+	const card = page.getByRole('link', { name: film.name }).first();
 	await expect(card.locator('img[src$="/images/poster.jpg"]')).toBeVisible();
 	await expect(card.getByTestId('source-picture-mark')).toBeVisible();
 	if (process.env.SHOTS_DIR) {
@@ -155,8 +155,8 @@ test("a connection card shows the other item's live picture, marked with its sou
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Book'));
-	const book = await makeItem(request, 'Coraline', type.slug);
-	const author = await makeItem(request, 'Neil Gaiman', type.slug);
+	const book = await makeItem(request, uniqueName('Coraline'), type.slug);
+	const author = await makeItem(request, uniqueName('Neil Gaiman'), type.slug);
 	const label = uniqueName('Wrote');
 	const created = await request.post('/api/v1/edge-types', {
 		data: { slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'), label, directional: true }
@@ -206,7 +206,7 @@ test('a card whose source picture cannot be served shows the type icon instead',
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Person'));
-	const person = await makeItem(request, 'Neil Gaiman', type.slug);
+	const person = await makeItem(request, uniqueName('Neil Gaiman'), type.slug);
 	await page.route('**/api/v1/enrichment/providers/openlibrary/images/*', (route) =>
 		route.fulfill({ status: 404, json: { title: 'Not found' } })
 	);
@@ -231,7 +231,7 @@ test('a card whose source picture cannot be served shows the type icon instead',
 	});
 	await page.goto('/items');
 
-	const card = page.getByRole('link', { name: /Neil Gaiman/ }).first();
+	const card = page.getByRole('link', { name: person.name }).first();
 	await expect(card).toBeVisible();
 	await expect(card.getByTestId('source-picture-mark')).toHaveCount(0);
 	await expect(card.locator('img')).toHaveCount(0);
@@ -242,7 +242,7 @@ test('opening an item from a card keeps its picture on screen while the page loa
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Person'));
-	const person = await makeItem(request, 'Arnold Schwarzenegger', type.slug);
+	const person = await makeItem(request, uniqueName('Arnold Schwarzenegger'), type.slug);
 	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
@@ -269,10 +269,7 @@ test('opening an item from a card keeps its picture on screen while the page loa
 	await page.route('**/enrichment/items/*/sources', () => new Promise(() => {}));
 	await page.goto('/items');
 
-	await page
-		.getByRole('link', { name: /Arnold Schwarzenegger/ })
-		.first()
-		.click();
+	await page.getByRole('link', { name: person.name }).first().click();
 
 	await expect(page.getByTestId('source-picture')).toBeVisible();
 	await expect(page.getByTestId('source-picture').locator('img')).toHaveAttribute(
@@ -297,7 +294,7 @@ test('a type that turns the source picture off keeps its icon on cards and its p
 		}
 	});
 	expect(turned.status(), await turned.text()).toBe(200);
-	const person = await makeItem(request, 'Arnold Schwarzenegger', type.slug);
+	const person = await makeItem(request, uniqueName('Arnold Schwarzenegger'), type.slug);
 	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
@@ -322,7 +319,7 @@ test('a type that turns the source picture off keeps its icon on cards and its p
 	});
 	await page.goto('/items');
 
-	const card = page.getByRole('link', { name: /Arnold Schwarzenegger/ }).first();
+	const card = page.getByRole('link', { name: person.name }).first();
 	await expect(card).toBeVisible();
 	await expect(card.locator('img')).toHaveCount(0);
 	await expect(card.getByTestId('source-picture-mark')).toHaveCount(0);

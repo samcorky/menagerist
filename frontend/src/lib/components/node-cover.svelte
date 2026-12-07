@@ -30,8 +30,8 @@
 		sourcePicture?: { provider: string; url: string } | null;
 		/**
 		 * The cover thumbnail the person has already seen (on the card they opened this from). With
-		 * `hiRes` it stays on screen, blurred, while the item's media is read and the full picture
-		 * loads, and the sharp picture fades in over it, so nothing is replaced on the way.
+		 * `hiRes` it stays on screen while the item's media is read and the full picture loads, and
+		 * the full picture fades in over it, so nothing is replaced on the way.
 		 */
 		preview?: string | null;
 		children?: Snippet;
@@ -181,7 +181,7 @@
 				<img
 					src={preview}
 					alt=""
-					class="col-start-1 row-start-1 w-full object-contain blur-sm"
+					class="col-start-1 row-start-1 w-full object-contain"
 					aria-hidden="true"
 					onload={(e) => {
 						noteShape(e.currentTarget);
@@ -206,7 +206,7 @@
 						width={cover.width}
 						height={cover.height}
 						alt=""
-						class="col-start-1 row-start-1 w-full object-contain blur-sm {thumbLoaded
+						class="col-start-1 row-start-1 w-full object-contain {thumbLoaded
 							? 'opacity-100'
 							: 'opacity-0'}"
 						aria-hidden="true"

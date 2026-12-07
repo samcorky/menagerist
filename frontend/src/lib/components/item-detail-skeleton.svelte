@@ -2,6 +2,7 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { holdShape } from '$lib/cover-shape';
+	import { HERO_NAME } from '$lib/cover-transition';
 	import type { ItemPreview } from '$lib/item-preview';
 
 	/**
@@ -20,12 +21,12 @@
 >
 	<div data-testid="item-cover" class="lg:col-start-1 lg:row-span-2 lg:row-start-1">
 		{#if preview?.cover_thumbnail_url ?? preview?.source_picture?.url}
-			<!-- Blurred as the page's own cover is while its sharp picture loads, so there is no pop. -->
-			<div class="overflow-hidden rounded-xl border bg-card">
+			<!-- The card's picture morphs into this one as the page opens, so it is the same picture. -->
+			<div class="overflow-hidden rounded-xl border bg-card" style:view-transition-name={HERO_NAME}>
 				<img
 					src={preview.cover_thumbnail_url ?? preview.source_picture?.url}
 					alt=""
-					class="w-full object-contain blur-sm"
+					class="w-full object-contain"
 				/>
 			</div>
 		{:else}

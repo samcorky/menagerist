@@ -48,7 +48,7 @@ test('opening an item from its card does not change the height of its cover', as
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Book'));
-	const item = await makeItem(request, 'Cover holds still', type.slug);
+	const item = await makeItem(request, uniqueName('Cover holds still'), type.slug);
 	const up = await request.post('/api/v1/media/attachments', {
 		multipart: {
 			file: { name: 'a.png', mimeType: 'image/png', buffer: RED },
@@ -73,10 +73,7 @@ test('opening an item from its card does not change the height of its cover', as
 		await route.continue();
 	});
 
-	await page
-		.getByRole('link', { name: /Cover holds still/ })
-		.first()
-		.click();
+	await page.getByRole('link', { name: item.name }).first().click();
 	const { seen, placeholder } = await watchCover(page);
 
 	// The card's thumbnail stays up while the page loads, and the full picture fades in over it.

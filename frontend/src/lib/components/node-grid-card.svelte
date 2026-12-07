@@ -5,6 +5,7 @@
 	import type { MatchContext } from '$lib/search-context';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import NodeCover from './node-cover.svelte';
+	import { takeHero } from '$lib/cover-transition';
 	import { rememberItemPreview } from '$lib/item-preview';
 	import TypeIcon from './type-icon.svelte';
 	import NodeSummary from './node-summary.svelte';
@@ -95,7 +96,7 @@
 		]}
 	>
 		<!-- Cover image, or the item type's icon and colour (§7b) -->
-		<div class="min-h-0 flex-1 overflow-hidden">
+		<div data-cover-hero class="min-h-0 flex-1 overflow-hidden">
 			<NodeCover
 				nodeId={item.id}
 				thumbnailUrl={item.cover_thumbnail_url ?? null}
@@ -179,7 +180,10 @@
 	<a
 		href={resolve('/items/[id]', { id: item.id })}
 		class={['group block', onlongpress && 'select-none [-webkit-touch-callout:none]']}
-		onclick={() => rememberItemPreview(item)}
+		onclick={(e) => {
+			rememberItemPreview(item);
+			takeHero(e.currentTarget);
+		}}
 		onclickcapture={(e) => {
 			if (press?.swallowClick()) {
 				e.preventDefault();

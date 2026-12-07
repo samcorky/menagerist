@@ -73,7 +73,8 @@ test('a stored cover that loads at once is drawn on a card, not left on the plac
 	request
 }) => {
 	const type = await makeItemType(request, uniqueName('Book'));
-	for (const name of ['Cover one', 'Cover two']) {
+	const prefix = uniqueName('Shown cover');
+	for (const name of [`${prefix} one`, `${prefix} two`]) {
 		const item = await makeItem(request, name, type.slug);
 		const up = await request.post('/api/v1/media/attachments', {
 			multipart: {
@@ -93,8 +94,8 @@ test('a stored cover that loads at once is drawn on a card, not left on the plac
 	await page.setViewportSize({ width: 860, height: 800 });
 	await page.goto('/items');
 	await page.getByRole('button', { name: /grid/i }).first().click();
-	await page.getByPlaceholder(/search your items/i).fill('cover');
-	await expect(page.getByText('Cover one').first()).toBeVisible();
+	await page.getByPlaceholder(/search your items/i).fill(prefix);
+	await expect(page.getByText(`${prefix} one`).first()).toBeVisible();
 	await page.waitForTimeout(1500);
 
 	// Neither may stay hidden behind its placeholder.
