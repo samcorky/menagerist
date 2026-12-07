@@ -210,3 +210,26 @@ test('a set takes one kind of file and holds a set number of them', async ({ pag
 	// A full set takes no more.
 	await expect(input).toBeDisabled();
 });
+
+test('a file dropped anywhere on a set goes into it', async ({ page, request }) => {
+	const { id } = await setUp(request);
+	await page.goto(`/items/${id}`);
+	const receipts = section(page, 'Receipt scans');
+	await receipts.waitFor();
+
+	const data = await page.evaluateHandle(() => {
+		const transfer = new DataTransfer();
+		transfer.items.add(new File(['dropped'], 'dropped.txt', { type: 'text/plain' }));
+		return transfer;
+	});
+	// Dropped on the heading, away from the tile.
+	await receipts.getByRole('heading').dispatchEvent('drop', { dataTransfer: data });
+
+	await expect(page.getByRole('button', { name: 'More actions for dropped.txt' })).toBeVisible();
+	await expect(receipts.getByText('dropped.txt')).toBeVisible();
+	const listed = await request.get(`/api/v1/nodes/${id}/media`);
+	const dropped = ((await listed.json()) as { filename: string; field_key: string | null }[]).find(
+		(m) => m.filename === 'dropped.txt'
+	);
+	expect(dropped?.field_key).toBe('receipts');
+});

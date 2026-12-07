@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, type Snippet } from 'svelte';
 	import {
 		X,
 		ChevronDown,
@@ -95,6 +95,8 @@
 	const picked = new SvelteSet<string>();
 	let bulkDeleteOpen = $state(false);
 	let bulkBusy = $state(false);
+	// The set a file is being dragged over, so the whole area can show it will take it.
+	let dragOverSet = $state<string | null>(null);
 
 	// Whether the Files section is open is remembered for the person, not per item.
 	let filesOpen = $state(readFilesOpen());
@@ -438,11 +440,15 @@
 	images: NodeMediaItemResponse[],
 	imageUploads: UploadingEntry[],
 	files: NodeMediaItemResponse[],
-	fileUploads: UploadingEntry[]
+	fileUploads: UploadingEntry[],
+	dropTile: Snippet | null = null
 )}
-	<!-- Images: media cards in a grid -->
-	{#if images.length > 0 || imageUploads.length > 0}
+	<!-- Images: media cards in a grid, with a card-sized place to add more first -->
+	{#if images.length > 0 || imageUploads.length > 0 || dropTile}
 		<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+			{#if dropTile}
+				<div class="w-30 max-w-full">{@render dropTile()}</div>
+			{/if}
 			{#each imageUploads as u (u.id)}
 				<Attachment.Root orientation="vertical" state={u.progress} class="w-full">
 					<Attachment.Media variant="image">
@@ -713,24 +719,51 @@
 					data-testid="media-set"
 					class="space-y-3"
 				>
-					<h3 class="text-sm font-semibold">
-						{group.set?.label ?? 'Photos'}
-						<span class="font-normal text-muted-foreground">
-							({group.files.length}{group.set?.max ? ` of ${group.set.max}` : ''})
-						</span>
-					</h3>
-					<FileDrop
-						compact
-						onFiles={(picked) => uploadFiles(picked, key)}
-						accept={acceptAttribute(group.set)}
-						disabled={group.set ? roomIn(group.set, counts[group.set.key] ?? 0) === 0 : false}
-					/>
-					{@render groupContent(
-						group.files.filter(isImage),
-						uploadingImages.filter((u) => u.fieldKey === key),
-						group.files.filter((f) => !isImage(f)),
-						uploadingFiles.filter((u) => u.fieldKey === key)
-					)}
+					<!-- The whole set takes a drop; the tile is where a person looks, or taps, to add. -->
+					<div
+						role="presentation"
+						data-testid="media-set-drop"
+						class="space-y-3 rounded-2xl transition-shadow {dragOverSet === (key ?? 'default')
+							? 'ring-2 ring-primary/40 ring-offset-4'
+							: ''}"
+						ondragover={(e) => {
+							if (!e.dataTransfer?.types.includes('Files')) return;
+							e.preventDefault();
+							dragOverSet = key ?? 'default';
+						}}
+						ondragleave={(e) => {
+							if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dragOverSet = null;
+						}}
+						ondrop={(e) => {
+							dragOverSet = null;
+							// The tile handles a drop on itself; this takes the rest of the area.
+							if (e.defaultPrevented || !e.dataTransfer?.files.length) return;
+							e.preventDefault();
+							void uploadFiles(e.dataTransfer.files, key);
+						}}
+					>
+						<h3 class="text-sm font-semibold">
+							{group.set?.label ?? 'Photos'}
+							<span class="font-normal text-muted-foreground">
+								({group.files.length}{group.set?.max ? ` of ${group.set.max}` : ''})
+							</span>
+						</h3>
+						{#snippet dropTile()}
+							<FileDrop
+								tile
+								onFiles={(picked) => uploadFiles(picked, key)}
+								accept={acceptAttribute(group.set)}
+								disabled={group.set ? roomIn(group.set, counts[group.set.key] ?? 0) === 0 : false}
+							/>
+						{/snippet}
+						{@render groupContent(
+							group.files.filter(isImage),
+							uploadingImages.filter((u) => u.fieldKey === key),
+							group.files.filter((f) => !isImage(f)),
+							uploadingFiles.filter((u) => u.fieldKey === key),
+							dropTile
+						)}
+					</div>
 				</section>
 			{/each}
 		{/if}
