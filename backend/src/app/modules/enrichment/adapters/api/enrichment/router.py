@@ -25,6 +25,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_list_source_records_use_case,
     get_look_up_records_use_case,
     get_look_up_source_record_use_case,
+    get_refresh_source_pictures_use_case,
     get_review_all_sources_use_case,
     get_review_item_use_case,
     get_save_source_picture_use_case,
@@ -109,6 +110,10 @@ from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.look_up_source_record import (
     LookUpSourceRecord,
     LookUpSourceRecordQuery,
+)
+from app.modules.enrichment.application.refresh_source_pictures import (
+    RefreshSourcePictures,
+    RefreshSourcePicturesCommand,
 )
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
@@ -628,6 +633,32 @@ async def unlink_item_from_record(
     no link to it is not an error.
     """
     await use_case.handle(UnlinkItemCommand(item_id=node_id, provider=provider), actor)
+
+
+@router.post(
+    "/items/{node_id}/pictures/refresh",
+    status_code=204,
+    operation_id="refresh_source_pictures",
+    responses={
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+    },
+)
+async def refresh_source_pictures(
+    node_id: NodeId,
+    use_case: Annotated[
+        RefreshSourcePictures, Depends(get_refresh_source_pictures_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> None:
+    """Remember the picture each of the item's matches offers, where none is kept yet.
+
+    For a match made before pictures were remembered, so its card can show one. The
+    source is read here; nothing from the client is trusted. A source that is off or
+    cannot answer is skipped, and an item with nothing to fill in is not an error.
+    """
+    await use_case.handle(RefreshSourcePicturesCommand(item_id=node_id), actor)
 
 
 @router.post(

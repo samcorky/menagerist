@@ -46,6 +46,9 @@ from app.modules.enrichment.application.list_source_credits import ListSourceCre
 from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
 from app.modules.enrichment.application.look_up_source_record import LookUpSourceRecord
+from app.modules.enrichment.application.refresh_source_pictures import (
+    RefreshSourcePictures,
+)
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
@@ -206,6 +209,16 @@ def get_link_item_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
 ) -> LinkItem:
     return LinkItem(uow, guard, registry, settings, item_types)
+
+
+def get_refresh_source_pictures_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> RefreshSourcePictures:
+    return RefreshSourcePictures(uow, guard, registry, settings, item_types)
 
 
 def get_unlink_item_use_case(
