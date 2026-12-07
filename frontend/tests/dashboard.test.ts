@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	stillNeedPhoto,
+	typeCountWithShare,
 	editedQuery,
 	everythingQuery,
 	favouriteQuery,
@@ -200,5 +201,22 @@ describe('the source picture row', () => {
 				{ kind: 'media', mode: 'none', cover: true }
 			]
 		});
+	});
+});
+
+describe('typeCountWithShare', () => {
+	it('puts the share of all the items beside the count', () => {
+		expect(typeCountWithShare(323, 333)).toBe('323 · 97%');
+		expect(typeCountWithShare(1200, 2400)).toBe('1,200 · 50%');
+	});
+
+	it('does not round a small share to nothing, or a nearly-all one to everything', () => {
+		expect(typeCountWithShare(1, 1000)).toBe('1 · <1%');
+		expect(typeCountWithShare(999, 1000)).toBe('999 · >99%');
+	});
+
+	it('shows only the count while the total is not known', () => {
+		expect(typeCountWithShare(5, null)).toBe('5');
+		expect(typeCountWithShare(5, 0)).toBe('5');
 	});
 });

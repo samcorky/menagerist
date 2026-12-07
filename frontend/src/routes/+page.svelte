@@ -25,7 +25,8 @@
 		itemsHref,
 		noPhotoQuery,
 		stillNeedPhoto,
-		tidyRows
+		tidyRows,
+		typeCountWithShare
 	} from '$lib/dashboard';
 	import { pickEmptyLine } from '$lib/empty-lines';
 	import { itemActivity } from '$lib/item-activity';
@@ -573,8 +574,13 @@
 											<TypeIcon icon={look.icon} colour={look.colour} />
 											<span class="truncate">{row.label}</span>
 										</span>
-										<span class="text-muted-foreground tabular-nums">
-											{formatCount(row.count, false)}
+										<span
+											class="shrink-0 text-muted-foreground tabular-nums"
+											data-testid="type-count"
+										>
+											{typeCountWithShare(row.count, items)}<span class="sr-only">
+												of all your items
+											</span>
 										</span>
 									</span>
 									<span class="mt-1 block h-1.5 rounded-full bg-muted">
@@ -591,6 +597,12 @@
 							</li>
 						{/each}
 					</ul>
+					{#if items !== null}
+						<p class="text-xs text-muted-foreground" data-testid="type-share-note">
+							Shares are of all {formatCount(items, false)}
+							{items === 1 ? 'item' : 'items'}, including any with no item type.
+						</p>
+					{/if}
 					{#if usedTypes.length > 6}
 						<p class="text-xs text-muted-foreground">+{usedTypes.length - 6} more in use.</p>
 					{/if}

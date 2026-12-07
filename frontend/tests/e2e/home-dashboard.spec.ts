@@ -67,6 +67,28 @@ test('the source picture row opens the list it counts', async ({ page, request }
 	await expect(page.getByText('No items match these filters')).toBeVisible();
 });
 
+test('each type shows its share of all the items beside its count, and what it is of', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Dash share'));
+	for (let i = 0; i < 20; i++) await makeItem(request, uniqueName(`Dash share ${i}`), type.slug);
+	// Items with no type count in the total, so no typed share is a whole 100%.
+	await makeItem(request, uniqueName('Dash untyped'));
+	await page.goto('/');
+
+	const row = page.locator('main').getByRole('link', { name: new RegExp(`^${type.label}`) });
+	await expect(row.getByTestId('type-count')).toHaveText(/^[\d,]+ · (<1|\d+|>99)%/);
+	await expect(row.getByTestId('type-count')).toContainText('of all your items');
+	await expect(page.getByTestId('type-share-note')).toContainText(
+		'including any with no item type'
+	);
+	// One line on a phone too: the name gives way, the count and share stay whole.
+	await page.setViewportSize({ width: 360, height: 740 });
+	const box = await row.getByTestId('type-count').boundingBox();
+	expect(box?.height ?? 0).toBeLessThan(24);
+});
+
 test('blocks fold away and stay folded after a reload', async ({ page, request }) => {
 	await makeItem(request, uniqueName('Dash fold'));
 	await page.goto('/');
