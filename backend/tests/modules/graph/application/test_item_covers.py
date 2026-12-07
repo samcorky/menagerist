@@ -91,3 +91,44 @@ async def test_a_search_carries_the_cover_of_each_item_that_has_one() -> None:
     )
 
     assert result.covers == {with_cover.id: "/api/v1/media/abc/thumbnail"}
+
+
+async def test_only_items_without_a_cover_are_asked_for_a_source_picture() -> None:
+    """A cover the person has wins, so the source is not asked about that item."""
+    repos, with_cover, bare, covers = await _world()
+    covers.set_source_picture(with_cover.id, "films", "own.jpg")
+    covers.set_source_picture(bare.id, "films", "poster.jpg")
+    use_case = ListNodes(repos, InMemoryAccessGuard(), item_covers=covers)
+
+    result = await use_case.handle(ListNodesQuery(), SYSTEM_ACTOR)
+
+    assert list(result.source_pictures) == [bare.id]
+    assert covers.asked_pictures == [[bare.id]]
+
+
+async def test_a_page_where_every_item_has_a_cover_asks_for_no_source_pictures() -> (
+    None
+):
+    """Nothing to look up, so the source is not called."""
+    repos, _, bare, covers = await _world()
+    covers.set(bare.id, "/api/v1/media/two/thumbnail")
+    use_case = ListNodes(repos, InMemoryAccessGuard(), item_covers=covers)
+
+    await use_case.handle(ListNodesQuery(), SYSTEM_ACTOR)
+
+    assert covers.asked_pictures == []
+
+
+async def test_a_search_carries_the_source_picture_of_an_item_without_a_cover() -> None:
+    """A search page gets them the same way."""
+    repos, _, bare, covers = await _world()
+    covers.set_source_picture(bare.id, "films", "poster.jpg")
+    use_case = SearchNodes(
+        repos, InMemoryAccessGuard(), item_covers=covers, today=lambda: date(2026, 1, 1)
+    )
+
+    result = await use_case.handle(
+        SearchNodesQuery(query={"v": 1, "where": None}, limit=10), SYSTEM_ACTOR
+    )
+
+    assert list(result.source_pictures) == [bare.id]

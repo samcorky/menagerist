@@ -399,6 +399,8 @@ class OpenLibraryProvider:
                     ("olauthor", olid),
                 ]
             ),
+            # The photo is read by the author's own id, so that is the reference.
+            image=olid if _cover_ref(body.get("photos")) else None,
         )
 
     async def _edition(

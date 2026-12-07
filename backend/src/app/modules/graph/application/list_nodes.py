@@ -34,7 +34,7 @@ from app.modules.graph.ports.collection_members import (
     ManualSource,
     SmartSource,
 )
-from app.modules.graph.ports.item_covers import ItemCovers  # noqa: TC001
+from app.modules.graph.ports.item_covers import ItemCovers, SourcePicture
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access import Access, Content
 
@@ -97,6 +97,8 @@ class ListNodesResult:
     total: int
     total_capped: bool = False
     covers: dict[uuid.UUID, str] = field(default_factory=dict)
+    # For an item with no cover, the picture a source offers, to show live.
+    source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
     next: PageCursor | None = None
 
 
@@ -384,7 +386,9 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         covers = await self._item_covers.thumbnails(
             [node.id for node in result.items], actor
         )
-        return replace(result, covers=covers)
+        bare = [node.id for node in result.items if node.id not in covers]
+        pictures = await self._item_covers.source_pictures(bare, actor) if bare else {}
+        return replace(result, covers=covers, source_pictures=pictures)
 
     async def _handle(self, query: ListNodesQuery, actor: Actor) -> ListNodesResult:
         """Return a page of nodes and total count matching the query."""

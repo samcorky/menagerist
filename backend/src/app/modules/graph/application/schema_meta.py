@@ -264,6 +264,8 @@ def _check_root_meta(root: object) -> None:
         isinstance(version, bool) or not isinstance(version, int)
     ):
         raise InvalidSchemaError(f"{NAMESPACE}/version must be an integer")
+    if "source_picture" in root and not isinstance(root["source_picture"], bool):
+        raise InvalidSchemaError(f"{NAMESPACE}/source_picture must be true or false")
     for member in ("layout", "required"):
         if member in root and not isinstance(root[member], list):
             raise InvalidSchemaError(f"{NAMESPACE}/{member} must be an array")

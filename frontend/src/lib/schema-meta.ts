@@ -27,6 +27,8 @@ export type SchemaMeta = {
 		connection?: HighlightEntry[];
 		[list: string]: unknown;
 	};
+	/** Whether cards show a source's picture for an item with no cover; on unless `false`. */
+	source_picture?: boolean;
 	/** Unknown members are preserved on round-trip. */
 	[member: string]: unknown;
 };
@@ -39,6 +41,20 @@ export function readSchemaMeta(schema: object | null | undefined): SchemaMeta {
 /** Return a copy of `schema` with `patch` merged into its root metadata. */
 export function withSchemaMeta<T extends object>(schema: T, patch: SchemaMeta): T {
 	return { ...schema, [NAMESPACE]: { ...readSchemaMeta(schema), ...patch } };
+}
+
+/**
+ * Return a copy of `schema` with the source picture choice set. It is stored only when it differs
+ * from `inherited` (what the type would do with no choice of its own: on, or its parent's), so a
+ * type that agrees with its parent keeps taking whatever the parent chooses later.
+ */
+export function withSourcePicture<T extends object>(schema: T, show: boolean, inherited = true): T {
+	const meta = { ...readSchemaMeta(schema) };
+	if (show === inherited) delete meta.source_picture;
+	else meta.source_picture = show;
+	const { [NAMESPACE]: _drop, ...rest } = schema as Record<string, unknown>;
+	void _drop;
+	return (Object.keys(meta).length > 0 ? { ...rest, [NAMESPACE]: meta } : rest) as T;
 }
 
 /** A stored highlight list, in order. Malformed entries are skipped. */

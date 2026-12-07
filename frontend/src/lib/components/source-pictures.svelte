@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { Check, ChevronDown, FolderInput } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
+	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		listItemSources,
 		lookUpSourceRecord,
+		refreshSourcePictures,
 		saveSourcePicture,
 		type EnrichmentProviderResponse,
 		type NodeMediaItemResponse,
@@ -44,7 +46,12 @@
 	let open = $state<boolean | null>(null);
 	let busy = $state<string | null>(null);
 
-	const offers = $derived(offersFrom(views, providers, assets));
+	// A picture the source cannot serve (an author with no photo) is not offered to be kept.
+	const unreadable = new SvelteSet<string>();
+	const keyOf = (offer: SourcePictureOffer) => `${offer.provider}:${offer.ref}`;
+	const offers = $derived(
+		offersFrom(views, providers, assets).filter((offer) => !unreadable.has(keyOf(offer)))
+	);
 	const expanded = $derived(open ?? !hasCover);
 	const setsTaking = $derived(
 		sets.filter((set) => acceptsFile(set, 'image/jpeg') && roomIn(set, counts[set.key] ?? 0) > 0)
@@ -56,6 +63,9 @@
 		void (async () => {
 			const sources = await listItemSources({ path: { node_id: id } });
 			const linked = (sources.data ?? []).filter((source) => source.link !== null);
+			// A match made before pictures were remembered gets its picture now, so its card can show
+			// it. The server reads it from the source itself; a failure changes nothing here.
+			if (linked.length > 0) void refreshSourcePictures({ path: { node_id: id } });
 			const found = await Promise.all(
 				linked.map((source) =>
 					lookUpSourceRecord({
@@ -120,10 +130,11 @@
 									src={offer.src}
 									alt=""
 									loading="lazy"
+									onerror={() => unreadable.add(keyOf(offer))}
 									class="aspect-square w-full object-cover"
 								/>
 								<span
-									class="absolute top-1.5 left-1.5 inline-flex h-5 items-center rounded-full bg-black/80 px-2 text-xs font-medium text-white"
+									class="absolute top-1.5 left-1.5 block max-w-[calc(100%-0.75rem)] truncate rounded-full bg-black/80 px-2 py-0.5 text-xs leading-4 font-medium text-white"
 								>
 									{offer.label}
 								</span>

@@ -2499,6 +2499,59 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "source picture has",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture",
+              "mode": "has"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "source picture none",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture",
+              "mode": "none"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "source picture none with no cover of the persons own",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture",
+              "mode": "has"
+            },
+            {
+              "kind": "media",
+              "mode": "none",
+              "cover": true
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [
@@ -7686,6 +7739,74 @@
             }
           ]
         }
+      }
+    },
+    {
+      "name": "source picture mode missing",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "source picture mode unknown",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture",
+              "mode": "some"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "source picture mode is not text",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture",
+              "mode": 1
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "source picture takes no type",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_picture",
+              "mode": "has",
+              "type": "image"
+            }
+          ]
+        },
+        "sort": []
       }
     }
   ]

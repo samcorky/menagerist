@@ -46,7 +46,7 @@
 	import SchemaEditor from '$lib/components/schema-editor.svelte';
 	import ItemTypeExtraDetails from '$lib/components/item-type-extra-details.svelte';
 	import SubtypeSharedFields from '$lib/components/subtype-shared-fields.svelte';
-	import { readSchemaMeta, withSchemaMeta } from '$lib/schema-meta';
+	import { readSchemaMeta, withSchemaMeta, withSourcePicture } from '$lib/schema-meta';
 	import ParentTypeField from '$lib/components/parent-type-field.svelte';
 	import EnrichFromSection from '$lib/components/enrich-from-section.svelte';
 	import { mappingTargets } from '$lib/saved-mappings';
@@ -60,7 +60,7 @@
 	import ParentChangeDialog from '$lib/components/parent-change-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { parentChangeQuestion, type ParentChangeQuestion } from '$lib/parent-change';
-	import { appearanceOf } from '$lib/type-inheritance';
+	import { appearanceOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { inFamilyOrder, withFamilies } from '$lib/type-names';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { settleSchema } from '$lib/schema-editor-items';
@@ -238,6 +238,26 @@
 		sourceNames = Object.fromEntries(loaded.map((s) => [s.provider, s.provider_label]));
 		savedSources = rowsFromSources(loaded);
 		sourceRows = rowsFromSources(loaded);
+	}
+
+	const EMPTY_SCHEMA: AttributesSchema = {
+		$schema: 'https://json-schema.org/draft/2020-12/schema',
+		type: 'object',
+		properties: {}
+	};
+
+	// Whether cards of this type show a source's picture when an item has no cover: its own choice,
+	// else its parent's, else on (#1228). A choice is stored only where it differs from what the
+	// type would do anyway.
+	const inheritedShowsPicture = $derived(parent ? showsSourcePicture(parent, allTypes) : true);
+	const ownShowsPicture = $derived.by(() => {
+		const own = readSchemaMeta(schema).source_picture;
+		return typeof own === 'boolean' ? own : inheritedShowsPicture;
+	});
+	function setShowsPicture(show: boolean) {
+		schema = withSourcePicture(schema ?? EMPTY_SCHEMA, show, inheritedShowsPicture);
+		// The editor reads the schema's settings when it opens, so it is opened again with this one.
+		schemaRevision += 1;
 	}
 
 	const typeLabelOf = (slug: string | null) =>
@@ -752,6 +772,8 @@
 				null
 		)}
 		inheritsFrom={parent ? typeLabelOf(parent) : null}
+		showPicture={ownShowsPicture}
+		onshowpicturechange={setShowsPicture}
 	/>
 	<TypeAppearanceFields
 		bind:icon

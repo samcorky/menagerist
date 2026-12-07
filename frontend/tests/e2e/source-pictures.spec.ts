@@ -136,6 +136,23 @@ test('each matched source offers its pictures, with a badge, and a locked one on
 	expect(saved).toEqual([{ provider: 'tmdb', ref: 'poster.jpg', field_key: null, as_cover: true }]);
 });
 
+test('a picture its source cannot serve is not offered', async ({ page, request }) => {
+	await mockSources(page);
+	// Registered after the mock's, so it answers first: the locked source has no photo to give.
+	await page.route('**/api/v1/enrichment/providers/*/images/*', (route) =>
+		route.request().url().includes('/providers/locked/')
+			? route.fulfill({ status: 404, json: { title: 'Not found' } })
+			: route.fulfill({ body: PIXEL, contentType: 'image/png' })
+	);
+	const item = await withItem(request);
+	await page.goto(`/items/${item.id}`);
+
+	await expect(page.getByTestId('source-picture-card')).toHaveCount(1);
+	await expect(page.getByTestId('source-picture-card').filter({ hasText: 'Locked' })).toHaveCount(
+		0
+	);
+});
+
 test('a picture is added to the photos without being made the cover', async ({ page, request }) => {
 	const saved = await mockSources(page);
 	const item = await withItem(request);

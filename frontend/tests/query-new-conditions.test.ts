@@ -81,6 +81,8 @@ describe('decoder: media and collection', () => {
 	it.each([
 		{ kind: 'media', mode: 'has' },
 		{ kind: 'media', mode: 'none', type: 'document' },
+		{ kind: 'source_picture', mode: 'has' },
+		{ kind: 'source_picture', mode: 'none' },
 		{ kind: 'collection', mode: 'any', in: [A] },
 		{ kind: 'collection', mode: 'none', in: [A, B] }
 	])('keeps %j', (c) => {
@@ -91,6 +93,9 @@ describe('decoder: media and collection', () => {
 		{ kind: 'media' },
 		{ kind: 'media', mode: 'some' },
 		{ kind: 'media', mode: 'has', type: 'video' },
+		{ kind: 'source_picture' },
+		{ kind: 'source_picture', mode: 'some' },
+		{ kind: 'source_picture', mode: 'has', type: 'image' },
 		{ kind: 'collection', mode: 'all', in: [A] },
 		{ kind: 'collection', mode: 'any', in: [] },
 		{ kind: 'collection', mode: 'any', in: A },
@@ -154,6 +159,8 @@ describe('describeCondition: new kinds', () => {
 		[{ kind: 'media', mode: 'has', type: 'image' }, 'Has an image'],
 		[{ kind: 'media', mode: 'has', type: 'document' }, 'Has a document'],
 		[{ kind: 'media', mode: 'none' }, 'Has no media'],
+		[{ kind: 'source_picture', mode: 'has' }, 'A source has a picture for it'],
+		[{ kind: 'source_picture', mode: 'none' }, 'No source has a picture for it'],
 		[{ kind: 'media', mode: 'none', type: 'image' }, 'Has no image'],
 		[{ kind: 'collection', mode: 'any', in: [A] }, 'In Watchlist'],
 		[{ kind: 'collection', mode: 'none', in: [A] }, 'Not in Watchlist'],

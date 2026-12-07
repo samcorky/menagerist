@@ -19,6 +19,8 @@ class GetCandidateImageQuery:
 
     provider: str
     ref: str
+    # The source's larger version, to look at: still shown live, never kept.
+    large: bool = False
 
 
 class GetCandidateImage(UseCase[GetCandidateImageQuery, "ProviderImage"]):
@@ -48,4 +50,6 @@ class GetCandidateImage(UseCase[GetCandidateImageQuery, "ProviderImage"]):
         provider = await self._registry.require_enabled(
             self._settings, request.provider
         )
+        if request.large:
+            return await provider.large_image(request.ref)
         return await provider.image(request.ref)

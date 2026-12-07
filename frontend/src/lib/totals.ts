@@ -141,16 +141,22 @@ function readField(field: FieldInfo, fn: TotalFunction): Total {
 	return origin ? { fn, origin } : { fn, type: field.type, key: field.key };
 }
 
+/** The types the items are of, with the parent of each subtype, since its items hold those fields. */
+function typesPresent(catalogue: Catalogue, typeSlugs: readonly string[]): Set<string> {
+	const present = new Set(typeSlugs);
+	for (const t of catalogue.types) {
+		if (t.parent && present.has(t.slug)) present.add(t.parent);
+	}
+	return present;
+}
+
 /**
  * The totals to show when the person has not chosen: up to three money fields added up and two
  * number fields averaged, from the item types in the collection (a type counts when it or one
  * of its subtypes has items). An empty collection, or one with nothing to total, shows none.
  */
 export function automaticTotals(catalogue: Catalogue, typeSlugs: readonly string[]): Total[] {
-	const present = new Set(typeSlugs);
-	for (const t of catalogue.types) {
-		if (t.parent && present.has(t.slug)) present.add(t.parent);
-	}
+	const present = typesPresent(catalogue, typeSlugs);
 	const picked: Total[] = [];
 	const seen = new Set<string>();
 	const take = (kind: string, fn: TotalFunction, limit: number) => {
@@ -194,11 +200,23 @@ export type TotalChoice = {
 	field: Pick<Total, 'type' | 'key' | 'origin'>;
 };
 
-/** The fields a total can be taken of, labelled "Price (Film)", for the Add a total menu. */
-export function totalChoices(catalogue: Catalogue): TotalChoice[] {
+/**
+ * The fields a total can be taken of, labelled "Price (Film)", for the Add a total menu. With
+ * `typeSlugs` only the fields of the item types the items are of are offered (a collection of
+ * books is not asked about film budgets), together with any field a `chosen` total already
+ * reads, so one the person set up never loses its option. Without it, every field.
+ */
+export function totalChoices(
+	catalogue: Catalogue,
+	typeSlugs?: readonly string[],
+	chosen: readonly Total[] = []
+): TotalChoice[] {
+	const present = typeSlugs === undefined ? null : typesPresent(catalogue, typeSlugs);
+	const kept = new Set(chosen.map((total) => totalField(total, catalogue)).filter(Boolean));
 	const choices: TotalChoice[] = [];
 	for (const field of ownFields(catalogue)) {
 		if (functionsFor(field.kind).length === 0) continue;
+		if (present && !present.has(field.type) && !kept.has(field)) continue;
 		choices.push({
 			value: `${field.type}/${field.key}`,
 			label: `${field.label} (${field.typeLabel})`,

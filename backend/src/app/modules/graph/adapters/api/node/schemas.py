@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from app.modules.graph.application.search_nodes import SearchNodesResult
     from app.modules.graph.domain.aggregate import MeasureValue
     from app.modules.graph.domain.node import Node
+    from app.modules.graph.ports.item_covers import SourcePicture
 
 # Written out, not an alias, so the schema lists the functions inline.
 _Function = Literal["count", "sum", "avg", "min", "max", "distinct"]
@@ -344,6 +345,26 @@ class PromoteExtraSchemaFieldRequest(RequestModel):
     node_type_id: uuid.UUID = Field(description="The item type to move the field to.")
 
 
+class NodeSourcePictureResponse(BaseModel):
+    """A picture a source offers for an item, shown live and credited to it."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "tmdb",
+                    "ref": "abc123.jpg",
+                    "url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                }
+            ]
+        }
+    )
+
+    provider: str = Field(description="Key of the source that offers the picture.")
+    ref: str = Field(description="The source's reference to the picture.")
+    url: str = Field(description="Where the app serves the small picture from.")
+
+
 class NodeResponse(BaseModel):
     """A node as returned by the API."""
 
@@ -372,6 +393,13 @@ class NodeResponse(BaseModel):
         description="When its owner last worked on it; null if they never have, as "
         + "for an item only imported."
     )
+    source_picture: NodeSourcePictureResponse | None = Field(
+        description="For an item with no cover, the picture a source it is matched to "
+        + "offers, shown live and not stored. Only lists, searches and the random pick "
+        + "fill it in; null if there is none, the item has a cover, or this response "
+        + "does not say.",
+        default=None,
+    )
     cover_thumbnail_url: str | None = Field(
         description="Where to fetch its cover's thumbnail. Only lists, searches and "
         + "the random pick fill it in, so a card can show its picture without a "
@@ -381,11 +409,24 @@ class NodeResponse(BaseModel):
 
     @classmethod
     def from_domain(
-        cls, node: Node, *, cover_thumbnail_url: str | None = None
+        cls,
+        node: Node,
+        *,
+        cover_thumbnail_url: str | None = None,
+        source_picture: SourcePicture | None = None,
     ) -> NodeResponse:
         """Build a response from a domain `Node`."""
         return cls(
             cover_thumbnail_url=cover_thumbnail_url,
+            source_picture=(
+                None
+                if source_picture is None
+                else NodeSourcePictureResponse(
+                    provider=source_picture.provider,
+                    ref=source_picture.ref,
+                    url=source_picture.url,
+                )
+            ),
             id=node.id,
             name=node.name,
             type=node.type,
@@ -555,7 +596,9 @@ class NodeSearchResponse(BaseModel):
         return cls(
             items=[
                 NodeResponse.from_domain(
-                    node, cover_thumbnail_url=result.covers.get(node.id)
+                    node,
+                    cover_thumbnail_url=result.covers.get(node.id),
+                    source_picture=result.source_pictures.get(node.id),
                 )
                 for node in result.items
             ],

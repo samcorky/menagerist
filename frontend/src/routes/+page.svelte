@@ -24,6 +24,7 @@
 		greeting,
 		itemsHref,
 		noPhotoQuery,
+		stillNeedPhoto,
 		tidyRows
 	} from '$lib/dashboard';
 	import { pickEmptyLine } from '$lib/empty-lines';
@@ -60,7 +61,7 @@
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { colourClasses } from '$lib/type-appearance';
-	import { appearanceOf } from '$lib/type-inheritance';
+	import { appearanceOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { typeLook } from '$lib/item-type-look';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { effectiveSchema } from '$lib/node-types';
@@ -232,6 +233,7 @@
 					categoryLabel={typeBySlug.get(item.type ?? '')?.label}
 					typeIcon={typeBySlug.get(item.type ?? '')?.icon}
 					typeColour={typeBySlug.get(item.type ?? '')?.colour}
+					showSourcePicture={showsSourcePicture(item.type, types)}
 				/>
 			</div>
 		{/each}
@@ -397,9 +399,7 @@
 					'stat-photo',
 					'With a photo',
 					formatPercent(s.withPhoto.total, s.items),
-					s.withPhoto.capped
-						? 'most have one'
-						: `${formatCount(Math.max(0, s.items - s.withPhoto.total), false)} still need one`,
+					s.withPhoto.capped ? 'most have one' : stillNeedPhoto(s.items - s.withPhoto.total),
 					resolve(itemsHref(noPhotoQuery()) as '/items')
 				)}
 			</div>
@@ -443,7 +443,7 @@
 							<li>
 								<a
 									href={resolve(itemsHref(result.row.query) as '/items')}
-									class="flex min-h-10 items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
+									class="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
 								>
 									<span>{result.row.label}</span>
 									<span class="flex items-center gap-1 font-medium tabular-nums">
@@ -610,9 +610,10 @@
 									href={resolve('/items/[id]', { id: item.id })}
 									class="flex min-h-10 items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
 								>
-									<span class="flex min-w-0 flex-1 items-center gap-2">
+									<!-- The time drops to its own line when the name and type cannot both be read beside it. -->
+									<span class="flex min-w-0 flex-1 basis-52 items-center gap-2">
 										<span class="truncate">{item.name}</span>
-										<ItemTypeBadge look={typeLook(item.type, types)} compact class="max-w-1/2" />
+										<ItemTypeBadge look={typeLook(item.type, types)} compact class="max-w-[45%]" />
 									</span>
 									<span class="shrink-0 text-xs text-muted-foreground">
 										{itemActivity(item)}

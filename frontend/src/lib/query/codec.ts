@@ -297,6 +297,13 @@ function condition(data: Rec): Condition | null {
 				...(cover === undefined ? {} : { cover })
 			};
 		}
+		case 'source_picture': {
+			// Nothing narrows it: any other key is refused, as the server does.
+			const { kind: _kind, mode, ...rest } = data;
+			if (mode !== 'has' && mode !== 'none') return null;
+			if (Object.keys(rest).length > 0) return null;
+			return { kind: 'source_picture', mode };
+		}
 		case 'collection': {
 			const { mode } = data;
 			if (mode !== 'any' && mode !== 'none') return null;

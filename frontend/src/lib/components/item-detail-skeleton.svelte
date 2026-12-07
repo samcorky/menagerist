@@ -1,6 +1,8 @@
 <script lang="ts">
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { holdShape } from '$lib/cover-shape';
+	import { HERO_NAME } from '$lib/cover-transition';
 	import type { ItemPreview } from '$lib/item-preview';
 
 	/**
@@ -18,14 +20,20 @@
 	aria-hidden="true"
 >
 	<div data-testid="item-cover" class="lg:col-start-1 lg:row-span-2 lg:row-start-1">
-		{#if preview?.cover_thumbnail_url}
-			<img
-				src={preview.cover_thumbnail_url}
-				alt=""
-				class="w-full rounded-xl border bg-card object-contain"
-			/>
+		{#if preview?.cover_thumbnail_url ?? preview?.source_picture?.url}
+			<!-- The card's picture morphs into this one as the page opens, so it is the same picture. -->
+			<div class="overflow-hidden rounded-xl border bg-card" style:view-transition-name={HERO_NAME}>
+				<img
+					src={preview.cover_thumbnail_url ?? preview.source_picture?.url}
+					alt=""
+					class="w-full object-contain"
+				/>
+			</div>
 		{:else}
-			<Skeleton class="aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]" />
+			<Skeleton
+				style={preview ? holdShape(preview.id) : undefined}
+				class="aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]"
+			/>
 		{/if}
 	</div>
 

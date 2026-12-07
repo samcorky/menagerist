@@ -36,6 +36,31 @@ describe('NodeCover with a thumbnail the list supplied', () => {
 	});
 });
 
+describe('NodeCover with a picture a source offers', () => {
+	const offered = { provider: 'tmdb', url: '/api/v1/enrichment/providers/tmdb/images/p.jpg' };
+
+	it('draws it, marked with its source, when the item has no cover of its own', () => {
+		const out = html({ thumbnailUrl: null, sourcePicture: offered });
+		expect(out).toMatch(/<img[^>]*src="\/api\/v1\/enrichment\/providers\/tmdb\/images\/p.jpg"/);
+		expect(out).toContain('data-testid="source-picture-mark"');
+		expect(out).toContain('Picture from Tmdb');
+		expect(out).not.toContain('data-testid="fallback"');
+		expect(listNodeMedia).not.toHaveBeenCalled();
+	});
+
+	it('puts the cover the person has first, with no mark', () => {
+		const out = html({ thumbnailUrl: '/api/v1/media/a/thumbnail', sourcePicture: offered });
+		expect(out).toContain('/api/v1/media/a/thumbnail');
+		expect(out).not.toContain('images/p.jpg');
+		expect(out).not.toContain('source-picture-mark');
+	});
+
+	it('keeps the fallback when the source offers nothing', () => {
+		const out = html({ thumbnailUrl: null, sourcePicture: null });
+		expect(out).toContain('data-testid="fallback"');
+	});
+});
+
 describe('NodeCover on its own', () => {
 	it('asks for the item media when no thumbnail is supplied', () => {
 		html();

@@ -50,6 +50,23 @@ for (const label of ['Not in any collection', 'No item type']) {
 	});
 }
 
+// A source's picture needs a match to a real source, which a test run has none of, so nothing
+// matches here: the row counts none and opens the list filtered the same way.
+test('the source picture row opens the list it counts', async ({ page, request }) => {
+	await makeItem(request, uniqueName('Dash loose'));
+	await page.goto('/');
+	const row = page.getByRole('link', { name: /^Source picture, no cover of your own/ });
+	await expect(row).toBeVisible();
+	await expect(row).toContainText('0');
+
+	await row.click();
+
+	await expect(page).toHaveURL(/\/items\?.*f=/);
+	await expect(page.getByText('A source has a picture for it')).toBeVisible();
+	await expect(page.getByText('Has no cover')).toBeVisible();
+	await expect(page.getByText('No items match these filters')).toBeVisible();
+});
+
 test('blocks fold away and stay folded after a reload', async ({ page, request }) => {
 	await makeItem(request, uniqueName('Dash fold'));
 	await page.goto('/');

@@ -5,6 +5,7 @@
 	import type { MatchContext } from '$lib/search-context';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import NodeCover from './node-cover.svelte';
+	import { takeHero } from '$lib/cover-transition';
 	import { rememberItemPreview } from '$lib/item-preview';
 	import TypeIcon from './type-icon.svelte';
 	import NodeSummary from './node-summary.svelte';
@@ -19,6 +20,7 @@
 		categoryLabel,
 		categoryParent,
 		typeIcon,
+		showSourcePicture = true,
 		typeColour,
 		match,
 		isExample = false,
@@ -34,6 +36,8 @@
 		categoryParent?: string | null;
 		/** The item type's icon and colour, for the tile shown when there is no cover. */
 		typeIcon?: string | null;
+		/** Whether the type lets a source's picture stand in when the item has no cover. */
+		showSourcePicture?: boolean;
 		typeColour?: string | null;
 		match?: MatchContext | null;
 		isExample?: boolean;
@@ -92,10 +96,11 @@
 		]}
 	>
 		<!-- Cover image, or the item type's icon and colour (§7b) -->
-		<div class="min-h-0 flex-1 overflow-hidden">
+		<div data-cover-hero class="min-h-0 flex-1 overflow-hidden">
 			<NodeCover
 				nodeId={item.id}
 				thumbnailUrl={item.cover_thumbnail_url ?? null}
+				sourcePicture={showSourcePicture ? (item.source_picture ?? null) : null}
 				class="h-full w-full"
 			>
 				<div class="flex h-full w-full items-center justify-center bg-muted">
@@ -175,7 +180,10 @@
 	<a
 		href={resolve('/items/[id]', { id: item.id })}
 		class={['group block', onlongpress && 'select-none [-webkit-touch-callout:none]']}
-		onclick={() => rememberItemPreview(item)}
+		onclick={(e) => {
+			rememberItemPreview(item);
+			takeHero(e.currentTarget);
+		}}
 		onclickcapture={(e) => {
 			if (press?.swallowClick()) {
 				e.preventDefault();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	showsSourcePicture,
 	appearanceOf,
 	inheritedFieldRows,
 	inheritedFromParent,
@@ -147,5 +148,33 @@ describe('inheritedKeys', () => {
 		expect(inheritedKeys({ attributes_schema: { type: 'object', properties: {} } })).toEqual([]);
 		expect(inheritedKeys(null)).toEqual([]);
 		expect(inheritedKeys(undefined)).toEqual([]);
+	});
+});
+
+describe('showsSourcePicture', () => {
+	const off = { 'x-menagerist': { source_picture: false } };
+	const on = { 'x-menagerist': { source_picture: true } };
+	const types = [
+		{ slug: 'film', attributes_schema: off },
+		{ slug: 'cult-film', parent: 'film', attributes_schema: {} },
+		{ slug: 'box-set', parent: 'film', attributes_schema: on },
+		{ slug: 'person', attributes_schema: {} },
+		{ slug: 'bare' }
+	];
+
+	it('is on unless a type turns it off', () => {
+		expect(showsSourcePicture('person', types)).toBe(true);
+		expect(showsSourcePicture('bare', types)).toBe(true);
+		expect(showsSourcePicture('film', types)).toBe(false);
+	});
+
+	it('takes the parents choice for a subtype that made none, and its own when it did', () => {
+		expect(showsSourcePicture('cult-film', types)).toBe(false);
+		expect(showsSourcePicture('box-set', types)).toBe(true);
+	});
+
+	it('is on for an item with no type or one that is not loaded', () => {
+		expect(showsSourcePicture(null, types)).toBe(true);
+		expect(showsSourcePicture('gone', types)).toBe(true);
 	});
 });

@@ -160,7 +160,9 @@
 	/** Show all operators, but flag the ones that a field cannot use. */
 	const operators = $derived.by((): { value: string; label: string }[] => {
 		if (condition.kind === 'tag') return TAG_MODES.map((m) => ({ ...m }));
-		if (condition.kind === 'media') return MEDIA_MODES.map((m) => ({ ...m }));
+		if (condition.kind === 'media' || condition.kind === 'source_picture') {
+			return MEDIA_MODES.map((m) => ({ ...m }));
+		}
 		if (condition.kind === 'collection') return COLLECTION_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'type') return TYPE_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'connection') return CONNECTION_MODES.map((m) => ({ ...m }));
@@ -189,7 +191,10 @@
 			? collectionOperator(condition)
 			: condition.kind === 'type'
 				? typeOperator(condition)
-				: condition.kind === 'tag' || condition.kind === 'media' || condition.kind === 'connection'
+				: condition.kind === 'tag' ||
+					  condition.kind === 'media' ||
+					  condition.kind === 'source_picture' ||
+					  condition.kind === 'connection'
 					? condition.mode
 					: 'op' in condition
 						? condition.op
@@ -207,7 +212,7 @@
 		if (condition.kind === 'tag') {
 			const mode = TAG_MODES.find((m) => m.value === value)?.value ?? 'any';
 			view.update(path, { ...condition, mode });
-		} else if (condition.kind === 'media') {
+		} else if (condition.kind === 'media' || condition.kind === 'source_picture') {
 			view.update(path, withMediaMode(condition, value === 'none' ? 'none' : 'has'));
 		} else if (condition.kind === 'collection') {
 			view.update(path, withCollectionOperator(condition, value));

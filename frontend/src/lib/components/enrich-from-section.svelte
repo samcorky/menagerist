@@ -2,6 +2,7 @@
 	import { ChevronDown, ChevronUp, X } from '@lucide/svelte';
 	import type { EnrichmentProviderResponse } from '$lib/api/client';
 	import IconButton from '$lib/components/icon-button.svelte';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import SourceMappings from '$lib/components/source-mappings.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
@@ -27,7 +28,9 @@
 		providers,
 		names,
 		targets,
-		inheritsFrom = null
+		inheritsFrom = null,
+		showPicture = true,
+		onshowpicturechange
 	}: {
 		/** What is chosen for the type. */
 		rows?: SourceRow[];
@@ -39,6 +42,10 @@
 		targets: readonly MappingTarget[];
 		/** The parent type's name, when this type is a subtype that has chosen no source. */
 		inheritsFrom?: string | null;
+		/** Whether cards show a source's picture for an item with no cover of its own. */
+		showPicture?: boolean;
+		/** Called with the new choice; the type's schema holds it. */
+		onshowpicturechange?: (show: boolean) => void;
 	} = $props();
 
 	const id = $props.id();
@@ -159,6 +166,24 @@
 					<NativeSelect.Option value={provider.key}>{provider.label}</NativeSelect.Option>
 				{/each}
 			</NativeSelect.Root>
+		{/if}
+		{#if (rows.length > 0 || inheritsFrom) && onshowpicturechange}
+			<div class="flex items-start gap-2 pt-1 text-sm" data-testid="show-source-picture">
+				<Checkbox
+					id="{id}-picture"
+					class="mt-0.5"
+					checked={showPicture}
+					onCheckedChange={(on) => onshowpicturechange(on === true)}
+				/>
+				<div class="space-y-0.5">
+					<label for="{id}-picture" class="font-medium">
+						Show a source's picture when an item has no cover
+					</label>
+					<p class="text-xs text-muted-foreground">
+						Cards and the item page show it live, credited to its source. It is not kept.
+					</p>
+				</div>
+			</div>
 		{/if}
 		<p id="{id}-hint" class="text-xs text-muted-foreground">
 			{#if rows.length === 0 && inheritsFrom}

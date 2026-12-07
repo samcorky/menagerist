@@ -73,6 +73,7 @@ from app.modules.graph.domain.query import (
     ResolvedQuery,
     SmartTarget,
     SortKey,
+    SourcePictureCondition,
     StaleTarget,
     TagCondition,
     TextCondition,
@@ -432,6 +433,18 @@ def _media(condition: MediaCondition, env: QueryEnv) -> _Bool:
     return predicate
 
 
+def _source_picture(
+    condition: SourcePictureCondition, ctx: ResolvedQuery, env: QueryEnv
+) -> _Bool:
+    """Never NULL; with no external source nothing has a source picture."""
+    if env.external is None:
+        return false()
+    predicate: _Bool = env.external.source_picture_predicate(
+        condition.mode, env.scope, ctx.source_providers
+    )
+    return predicate
+
+
 def _collection(
     condition: CollectionCondition, ctx: ResolvedQuery, env: QueryEnv
 ) -> _Bool:
@@ -598,6 +611,8 @@ def _item_condition(condition: Condition, ctx: ResolvedQuery, env: QueryEnv) -> 
         return favourite_clause(env.scope.user_id, condition.value)
     if isinstance(condition, MediaCondition):
         return _media(condition, env)
+    if isinstance(condition, SourcePictureCondition):
+        return _source_picture(condition, ctx, env)
     if isinstance(condition, CollectionCondition):
         return _collection(condition, ctx, env)
     if isinstance(condition, ConnectionCondition):
@@ -609,6 +624,7 @@ _ITEM_CONDITIONS = (
     TypeCondition,
     FavouriteCondition,
     MediaCondition,
+    SourcePictureCondition,
     CollectionCondition,
     ConnectionCondition,
 )

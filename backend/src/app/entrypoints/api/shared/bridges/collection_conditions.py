@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import ColumnElement, exists, not_, select
 
+from app.entrypoints.api.shared.bridges.enabled_sources import enabled_source_keys
 from app.modules.collections.adapters.persistence.models import (
     CollectionMemberModel,
     CollectionModel,
@@ -18,6 +19,7 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
     build_collections_repos,
 )
 from app.modules.collections.domain.collection import CollectionKind
+from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
 from app.modules.graph.adapters.persistence.models import NodeModel
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.graph.ports.collection_definitions import (
@@ -35,7 +37,7 @@ from app.shared_kernel.paging import PageRequest
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
+    from collections.abc import Awaitable, Callable, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,7 +50,7 @@ _PAGE = 200
 
 
 class SqlExternalConditions:
-    """SQL predicates for the media and manual-collection search conditions.
+    """SQL predicates for the media, source picture and manual-collection conditions.
 
     Only the SQL side lives here: Postgres is the only SQL engine, and the
     in-memory evaluator uses `InMemoryExternalConditions` instead.
@@ -94,6 +96,40 @@ class SqlExternalConditions:
             .where(*conditions)
         )
         return has_media if mode == "has" else not_(has_media)
+
+    def __init__(
+        self, enabled_sources: Callable[[], Awaitable[frozenset[str]]] | None = None
+    ) -> None:
+        self._enabled_sources = enabled_sources
+
+    async def enabled_sources(self) -> frozenset[str] | None:
+        """The sources that are turned on, or None when this was not told how to ask."""
+        return None if self._enabled_sources is None else await self._enabled_sources()
+
+    def source_picture_predicate(
+        self,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
+    ) -> ColumnElement[bool]:
+        """A match of the caller's to a source's record offers the item a picture.
+
+        One `EXISTS` on the link's item id; the picture is the reference kept when the
+        item was matched, so no source is asked.
+        """
+        tests = [
+            EnrichmentLinkModel.item_id == NodeModel.id,
+            EnrichmentLinkModel.image.is_not(None),
+            owned_by(EnrichmentLinkModel, scope.user_id),
+        ]
+        if providers is not None:
+            tests.append(EnrichmentLinkModel.provider.in_(providers))
+        offered = exists(select(1).where(*tests))
+        return offered if mode == "has" else not_(offered)
+
+    def source_picture_matches(self, *_args: object) -> bool:
+        """Not available: the in-memory evaluator has its own source."""
+        raise NotImplementedError
 
     def media_matches(self, *_args: object, **_kwargs: object) -> bool:
         """Not available: the in-memory evaluator has its own source."""
@@ -166,9 +202,18 @@ class CollectionsDefinitions:
             request = PageRequest(after=page.next, limit=_PAGE)
 
 
-def build_search_graph_repos(session: AsyncSession) -> GraphRepos:
-    """Graph repositories whose searches understand media and collection conditions."""
-    external = SqlExternalConditions()
+def build_search_graph_repos(
+    session: AsyncSession,
+    *,
+    enabled_sources: Callable[[], Awaitable[frozenset[str]]]
+    | None = enabled_source_keys,
+) -> GraphRepos:
+    """Graph repositories whose searches understand media and collection conditions.
+
+    `enabled_sources` says which sources are turned on, so a picture offered by one that
+    is off is not counted; asked only by a search about source pictures.
+    """
+    external = SqlExternalConditions(enabled_sources)
     return build_graph_repos(
         session,
         external=external,

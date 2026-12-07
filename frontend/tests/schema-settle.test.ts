@@ -81,3 +81,23 @@ describe('settleSchema', () => {
 		expect(settleSchema(settled)).toEqual(settled);
 	});
 });
+
+describe('a type with no fields', () => {
+	const empty = {
+		$schema: 'https://json-schema.org/draft/2020-12/schema',
+		type: 'object',
+		properties: {},
+		'x-menagerist': { source_picture: false }
+	} as unknown as AttributesSchema;
+
+	it('keeps a setting that is not about fields, such as the source picture choice', () => {
+		const written = whatTheEditorWrites(empty);
+		expect(written).not.toBeNull();
+		expect(readSchemaMeta(written).source_picture).toBe(false);
+		expect(written?.properties).toEqual({});
+	});
+
+	it('still has no schema when there is no such setting', () => {
+		expect(whatTheEditorWrites({ ...empty, 'x-menagerist': {} })).toBeNull();
+	});
+});

@@ -510,7 +510,9 @@ async def get_random_node(
         actor,
     )
     return NodeResponse.from_domain(
-        picked.node, cover_thumbnail_url=picked.cover_thumbnail_url
+        picked.node,
+        cover_thumbnail_url=picked.cover_thumbnail_url,
+        source_picture=picked.source_picture,
     )
 
 
@@ -829,7 +831,11 @@ async def list_nodes(
         response.headers["Total-Count-Capped"] = "true"
 
     return [
-        NodeResponse.from_domain(node, cover_thumbnail_url=result.covers.get(node.id))
+        NodeResponse.from_domain(
+            node,
+            cover_thumbnail_url=result.covers.get(node.id),
+            source_picture=result.source_pictures.get(node.id),
+        )
         for node in result.items
     ]
 

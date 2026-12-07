@@ -17,6 +17,7 @@
 		itemId,
 		other,
 		look,
+		showSourcePicture = true,
 		doesNotFit = false,
 		attributes,
 		schema,
@@ -27,6 +28,8 @@
 		itemId: string;
 		other: NodeResponse | undefined;
 		look: TypeLook | null;
+		/** Whether the type lets a source's picture stand in when the item has no cover. */
+		showSourcePicture?: boolean;
 		doesNotFit?: boolean;
 		/** The connection's own details, and the fields its relationship gives them. */
 		attributes: Record<string, unknown>;
@@ -51,6 +54,7 @@
 			<NodeCover
 				nodeId={itemId}
 				thumbnailUrl={other?.cover_thumbnail_url ?? null}
+				sourcePicture={showSourcePicture ? (other?.source_picture ?? null) : null}
 				class="size-full"
 			>
 				<div class="flex size-full items-center justify-center">

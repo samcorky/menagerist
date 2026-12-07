@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	stillNeedPhoto,
 	editedQuery,
 	everythingQuery,
 	favouriteQuery,
@@ -83,6 +84,7 @@ describe('tidyRows', () => {
 		expect(tidyRows().map((r) => r.id)).toEqual([
 			'no-photo',
 			'no-cover',
+			'source-picture',
 			'no-description',
 			'no-collection',
 			'no-type'
@@ -172,5 +174,31 @@ describe('formatPercent', () => {
 	it('is the plain rounded share otherwise', () => {
 		expect(formatPercent(232, 1284)).toBe('18%');
 		expect(formatPercent(9, 3)).toBe('100%');
+	});
+});
+
+describe('stillNeedPhoto', () => {
+	it.each([
+		[0, '0 still need one'],
+		[1, '1 still needs one'],
+		[2, '2 still need one'],
+		[1200, '1,200 still need one'],
+		[-3, '0 still need one']
+	])('words %i as "%s"', (missing, line) => {
+		expect(stillNeedPhoto(missing)).toBe(line);
+	});
+});
+
+describe('the source picture row', () => {
+	it('is items a source has a picture for and that have no cover of their own', () => {
+		const row = tidyRows().find((r) => r.id === 'source-picture');
+		expect(row?.label).toBe('Source picture, no cover of your own');
+		expect(row?.query.where).toEqual({
+			op: 'and',
+			children: [
+				{ kind: 'source_picture', mode: 'has' },
+				{ kind: 'media', mode: 'none', cover: true }
+			]
+		});
 	});
 });

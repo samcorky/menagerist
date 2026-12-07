@@ -6,6 +6,16 @@ import type { ItemSourceResponse, SourceRecordResponse } from '$lib/api/client';
 
 export type SourcePicture = { src: string; credit: string; href: string | null };
 
+/**
+ * The address of the larger version of a picture the server serves from a source. The item page
+ * shows the picture at about twice what a card does, so the small one would be soft. It is the
+ * same picture, still shown live and not kept.
+ */
+export function larger(src: string): string {
+	if (src.includes('size=')) return src;
+	return `${src}${src.includes('?') ? '&' : '?'}size=large`;
+}
+
 /** The sources an item is matched to, in the order the item's type lists them. */
 export function linkedSources(sources: readonly ItemSourceResponse[]): ItemSourceResponse[] {
 	return sources.filter((source) => source.link !== null);

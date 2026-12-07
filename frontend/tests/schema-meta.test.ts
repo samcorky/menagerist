@@ -10,7 +10,8 @@ import {
 	readSchemaMeta,
 	validationSchema,
 	withPropMeta,
-	withSchemaMeta
+	withSchemaMeta,
+	withSourcePicture
 } from '../src/lib/schema-meta';
 import type { AttributesSchema } from '../src/lib/schema-types';
 
@@ -163,5 +164,28 @@ describe('mergeAttributeSchemas', () => {
 		const type = schema({ condition: { title: 'Condition', type: 'string' } });
 		const extra = schema({ condition: { title: 'Condition 2', type: 'string' } });
 		expect(() => mergeAttributeSchemas(type, extra)).toThrow();
+	});
+});
+
+describe('withSourcePicture', () => {
+	const base = { type: 'object' as const, properties: {} };
+
+	it('stores a choice that differs from what the type would do anyway', () => {
+		const off = withSourcePicture(base, false);
+		expect(readSchemaMeta(off).source_picture).toBe(false);
+		const on = withSourcePicture(base, true, false);
+		expect(readSchemaMeta(on).source_picture).toBe(true);
+	});
+
+	it('removes the choice when it agrees with what is inherited, and keeps other settings', () => {
+		const set = withSchemaMeta(base, { version: 1, source_picture: false });
+		const back = withSourcePicture(set, true);
+		expect('source_picture' in readSchemaMeta(back)).toBe(false);
+		expect(readSchemaMeta(back).version).toBe(1);
+	});
+
+	it('leaves no empty settings behind', () => {
+		const back = withSourcePicture(withSourcePicture(base, false), true);
+		expect(back).toEqual(base);
 	});
 });

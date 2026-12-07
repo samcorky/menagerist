@@ -3,6 +3,26 @@
 import uuid
 
 from app.entrypoints.api.shared.bridges.item_covers import MediaItemCovers
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
+from app.modules.enrichment.application.list_source_pictures import ListSourcePictures
+from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.modules.media.adapters.persistence.in_memory_media_asset_repository import (
     InMemoryMediaAssetRepository,
 )
@@ -14,6 +34,30 @@ from app.modules.media.domain.media_asset import MediaAsset
 from app.modules.media.domain.media_attachment import AttachmentKey, MediaAttachment
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
+
+
+async def _pictures(
+    links: list[EnrichmentLink] | None = None, enabled: list[str] | None = None
+) -> ListSourcePictures:
+    repos = EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+        runs=InMemoryEnrichmentRunRepository(),
+    )
+    films = InMemoryEnrichmentProvider(
+        ProviderInfo(
+            key="films", label="Films", kinds=(RecordKind(key="movie", label="Films"),)
+        ),
+        {"movie": {}},
+    )
+    for link in links or []:
+        await repos.links.add(link)
+    return ListSourcePictures(
+        repos,
+        InMemoryAccessGuard(),
+        ProviderRegistry([films]),
+        InMemoryProviderSettings(enabled or []),
+    )
 
 
 async def _cover(
@@ -47,6 +91,7 @@ async def test_gives_the_thumbnail_url_of_each_cover() -> None:
     covers = MediaItemCovers(
         make_in_memory_repos(assets=assets, attachments=attachments),
         InMemoryAccessGuard(),
+        await _pictures(),
     )
     node_id = uuid.uuid4()
     asset = await _cover(assets, attachments, node_id, thumbnail=True)
@@ -63,8 +108,27 @@ async def test_leaves_out_a_cover_with_no_thumbnail() -> None:
     covers = MediaItemCovers(
         make_in_memory_repos(assets=assets, attachments=attachments),
         InMemoryAccessGuard(),
+        await _pictures(),
     )
     node_id = uuid.uuid4()
     await _cover(assets, attachments, node_id, thumbnail=False)
 
     assert await covers.thumbnails([node_id], SYSTEM_ACTOR) == {}
+
+
+async def test_gives_the_served_address_of_a_source_picture() -> None:
+    """The graph is told where to load it from, never the source's own address."""
+    node_id = uuid.uuid4()
+    link = EnrichmentLink.create(SYSTEM_ACTOR.id, node_id, "films", "movie", "m1", {})
+    link.see_picture("poster.jpg")
+    covers = MediaItemCovers(
+        make_in_memory_repos(),
+        InMemoryAccessGuard(),
+        await _pictures([link], ["films"]),
+    )
+
+    found = await covers.source_pictures([node_id, uuid.uuid4()], SYSTEM_ACTOR)
+
+    assert list(found) == [node_id]
+    assert found[node_id].provider == "films"
+    assert found[node_id].url == "/api/v1/enrichment/providers/films/images/poster.jpg"

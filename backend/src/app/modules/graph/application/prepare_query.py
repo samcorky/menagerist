@@ -32,6 +32,7 @@ from app.modules.graph.domain.query import (
     QueryWarning,
     RelationshipInfo,
     ResolvedQuery,
+    SourcePictureCondition,
     parse_query,
     walk_conditions,
 )
@@ -109,7 +110,7 @@ async def prepare_query(
         warnings.extend(
             QueryWarning(path, "That cannot be checked here.")
             for path, condition in walk_conditions(expansion.where)
-            if isinstance(condition, MediaCondition)
+            if isinstance(condition, MediaCondition | SourcePictureCondition)
             or (
                 isinstance(condition, CollectionCondition)
                 and any(
@@ -118,6 +119,17 @@ async def prepare_query(
                 )
             )
         )
+    # Which sources are on is asked once, and only for a query that is about a source's
+    # picture, so every other search pays nothing for it.
+    source_providers = (
+        await repos.external.enabled_sources()
+        if repos.external is not None
+        and any(
+            isinstance(condition, SourcePictureCondition)
+            for _, condition in walk_conditions(expansion.where)
+        )
+        else None
+    )
     resolved = ResolvedQuery(
         query=Query(where=expansion.where, sort=parsed.sort),
         field_kinds={**resolution.kinds, **expansion.kinds},
@@ -131,6 +143,7 @@ async def prepare_query(
         relationships=connections.relationships,
         visible_items=connections.visible_items,
         families=families,
+        source_providers=source_providers,
     )
     return resolved, warnings
 

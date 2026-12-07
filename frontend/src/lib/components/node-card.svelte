@@ -6,6 +6,7 @@
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import NodeCover from './node-cover.svelte';
+	import { takeHero } from '$lib/cover-transition';
 	import { rememberItemPreview } from '$lib/item-preview';
 	import NodeSummary from './node-summary.svelte';
 	import TypeIcon from './type-icon.svelte';
@@ -22,6 +23,7 @@
 		categoryLabel,
 		categoryParent,
 		typeIcon,
+		showSourcePicture = true,
 		typeColour,
 		match,
 		isExample = false,
@@ -37,6 +39,8 @@
 		categoryParent?: string | null;
 		/** The item type's icon and colour, shown when the item has no cover. */
 		typeIcon?: string | null;
+		/** Whether the type lets a source's picture stand in when the item has no cover. */
+		showSourcePicture?: boolean;
 		typeColour?: string | null;
 		match?: MatchContext | null;
 		isExample?: boolean;
@@ -96,8 +100,13 @@
 
 {#snippet body()}
 	<!-- A small cover, or the item type's icon and colour when there is none. -->
-	<div class="size-12 shrink-0 overflow-hidden rounded-lg">
-		<NodeCover nodeId={item.id} thumbnailUrl={item.cover_thumbnail_url ?? null} class="size-12">
+	<div data-cover-hero class="size-12 shrink-0 overflow-hidden rounded-lg">
+		<NodeCover
+			nodeId={item.id}
+			thumbnailUrl={item.cover_thumbnail_url ?? null}
+			sourcePicture={showSourcePicture ? (item.source_picture ?? null) : null}
+			class="size-12"
+		>
 			<TypeIcon icon={typeIcon} colour={typeColour} boxed class="size-12 rounded-lg text-2xl" />
 		</NodeCover>
 	</div>
@@ -166,7 +175,10 @@
 				{...props}
 				class={[props.class, onlongpress && 'select-none [-webkit-touch-callout:none]']}
 				href={resolve('/items/[id]', { id: item.id })}
-				onclick={() => rememberItemPreview(item)}
+				onclick={(e) => {
+					rememberItemPreview(item);
+					takeHero(e.currentTarget);
+				}}
 				onclickcapture={(e) => {
 					if (press?.swallowClick()) {
 						e.preventDefault();

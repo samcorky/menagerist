@@ -179,6 +179,22 @@
 	animation-name: page-fade-in;
 }
 
+/* The card's picture becomes the page's cover: one picture changing place, not two sliding. */
+::view-transition-group(item-cover) {
+	animation-duration: 280ms;
+	animation-timing-function: ease;
+}
+/* The two snapshots are cropped differently, so the old one is gone quickly: the page's picture
+   takes over while the group is still moving, rather than both showing at once. */
+::view-transition-old(item-cover),
+::view-transition-new(item-cover) {
+	height: 100%;
+	object-fit: cover;
+}
+::view-transition-old(item-cover) {
+	animation: 120ms ease both page-fade-out;
+}
+
 ::view-transition-old(site-header),
 ::view-transition-new(site-header),
 ::view-transition-old(site-nav),

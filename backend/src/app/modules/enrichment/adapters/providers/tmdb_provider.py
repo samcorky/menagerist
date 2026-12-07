@@ -72,7 +72,8 @@ _PICTURE_HOST: Final = "image.tmdb.org"
 # A picture's file name without its leading slash: the only thing put in the address.
 _PICTURE_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,60}\.(?:jpg|png)")
 _RECORD_ID: Final = re.compile(r"[1-9][0-9]{0,8}")
-MAX_BODY_BYTES: Final = 1_048_576
+# A long-running series' whole-run cast alone can pass a megabyte.
+MAX_BODY_BYTES: Final = 4_194_304
 MAX_TEXT: Final = 200
 # A lookup asks one record more than it shows, to know whether there are more.
 _MAX_LIMIT: Final = 40
@@ -128,7 +129,7 @@ _PICTURE_KEYS: Final = {
 }
 _EXTRA: Final = {
     "movie": "credits,external_ids",
-    "tv": "credits,external_ids",
+    "tv": "credits,aggregate_credits,external_ids",
     "person": "combined_credits,external_ids",
     "collection": "",
 }
@@ -527,15 +528,39 @@ def _fields(kind: str, doc: dict[str, object]) -> dict[str, object]:
     return fields
 
 
+def _cast_entries(doc: dict[str, object]) -> list[dict[str, object]]:
+    """The cast in billing order, from the whole run of a series where TMDB has it.
+
+    A series' plain `credits` are its latest season's, so a long-running show shows a
+    handful. `aggregate_credits` list everyone across every season, each with the parts
+    played; one such part is named `character`, the most played first, so a film's and a
+    series' entries read alike.
+    """
+    whole = _list(_object(doc.get("aggregate_credits")).get("cast"))
+    if whole:
+        entries = [_with_character(entry) for entry in whole]
+    else:
+        entries = _list(_object(doc.get("credits")).get("cast"))
+    return sorted(entries, key=lambda c: whole_number(c.get("order")) or 0)
+
+
+def _with_character(entry: dict[str, object]) -> dict[str, object]:
+    """A whole-run cast entry with its parts joined as the `character` it played."""
+    roles = sorted(
+        _list(entry.get("roles")),
+        key=lambda role: -(whole_number(role.get("episode_count")) or 0),
+    )
+    parts = list(
+        dict.fromkeys(c for r in roles if (c := string_or_none(r.get("character"))))
+    )
+    return {**entry, "character": ", ".join(parts)} if parts else entry
+
+
 def _credits(doc: dict[str, object]) -> tuple[list[str], list[str]]:
     """The cast's names in billing order, and the directors."""
     credits_ = doc.get("credits")
     credits_ = credits_ if isinstance(credits_, dict) else {}
-    cast = credits_.get("cast")
-    ordered = sorted(
-        (c for c in cast if isinstance(c, dict)) if isinstance(cast, list) else [],
-        key=lambda c: whole_number(c.get("order")) or 0,
-    )
+    ordered = _cast_entries(doc)
     crew = credits_.get("crew")
     directors = [
         name
@@ -769,8 +794,7 @@ def _people(
 
 def _cast(doc: dict[str, object]) -> RelatedRecords:
     """A film's or series' cast in billing order, with the parts they play."""
-    cast = _list(_object(doc.get("credits")).get("cast"))
-    cast.sort(key=lambda c: whole_number(c.get("order")) or 0)
+    cast = _cast_entries(doc)
     people = (_person(c, [string_or_none(c.get("character")) or ""]) for c in cast)
     return RelatedRecords(
         key="cast",

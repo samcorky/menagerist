@@ -800,6 +800,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("POST", "/api/v1/enrichment/items/{node_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
             ("POST", "/api/v1/enrichment/items/{node_id}/pictures"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/pictures/refresh"),
             ("POST", "/api/v1/enrichment/items/{node_id}/review"),
             ("POST", "/api/v1/enrichment/items/{node_id}/apply"),
             ("POST", "/api/v1/enrichment/items/{node_id}/comparison"),
@@ -858,6 +859,18 @@ class WorldExternalConditions:
     def collection_predicate(self, *_args: object) -> object:
         """Not used by the in-memory evaluator."""
         raise NotImplementedError
+
+    async def enabled_sources(self) -> frozenset[str] | None:
+        """No source is checked in this world."""
+        return None
+
+    def source_picture_predicate(self, *_args: object) -> object:
+        """Not used by the in-memory evaluator."""
+        raise NotImplementedError
+
+    def source_picture_matches(self, *_args: object) -> bool:
+        """No match in this world offers a picture."""
+        return False
 
     def media_matches(
         self,

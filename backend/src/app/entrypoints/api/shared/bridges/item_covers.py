@@ -5,6 +5,18 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.modules.enrichment.adapters.api.enrichment.schemas import IMAGE_PATH
+from app.modules.enrichment.adapters.api.shared_dependencies import (
+    get_enrichment_repos,
+    get_provider_registry,
+    get_provider_settings,
+)
+from app.modules.enrichment.application.list_source_pictures import (
+    ListSourcePictures,
+    ListSourcePicturesQuery,
+)
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos  # noqa: TC001
+from app.modules.graph.ports.item_covers import SourcePicture
 from app.modules.media.adapters.api.dependencies import get_media_repos
 from app.modules.media.adapters.api.media.schemas import MediaAssetResponse
 from app.modules.media.application.list_node_covers import (
@@ -24,8 +36,14 @@ if TYPE_CHECKING:
 class MediaItemCovers:
     """Finds each item's cover through the media use case, in one lookup."""
 
-    def __init__(self, repos: MediaRepos, guard: AccessGuard) -> None:
+    def __init__(
+        self,
+        repos: MediaRepos,
+        guard: AccessGuard,
+        pictures: ListSourcePictures,
+    ) -> None:
         self._covers = ListNodeCovers(repos, guard)
+        self._pictures = pictures
 
     async def thumbnails(
         self, item_ids: Sequence[uuid.UUID], actor: Actor
@@ -43,10 +61,33 @@ class MediaItemCovers:
         }
         return {item_id: url for item_id, url in urls.items() if url is not None}
 
+    async def source_pictures(
+        self, item_ids: Sequence[uuid.UUID], actor: Actor
+    ) -> dict[uuid.UUID, SourcePicture]:
+        """Return the picture a turned-on source offers for each item that has one."""
+        found = await self._pictures.handle(
+            ListSourcePicturesQuery(item_ids=item_ids), actor
+        )
+        return {
+            item_id: SourcePicture(
+                provider=picture.provider,
+                ref=picture.ref,
+                url=f"{IMAGE_PATH}/{picture.provider}/images/{picture.ref}",
+            )
+            for item_id, picture in found.items()
+        }
+
 
 def get_item_covers(
     repos: Annotated[MediaRepos, Depends(get_media_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    enrichment: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
 ) -> MediaItemCovers:
     """Provide the cover source for a request."""
-    return MediaItemCovers(repos, guard)
+    return MediaItemCovers(
+        repos,
+        guard,
+        ListSourcePictures(
+            enrichment, guard, get_provider_registry(), get_provider_settings()
+        ),
+    )

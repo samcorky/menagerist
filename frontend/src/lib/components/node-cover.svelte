@@ -1,6 +1,7 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { listNodeMedia, type EnrichmentProviderResponse } from '$lib/api/client';
+	import { holdShape, rememberShape } from '$lib/cover-shape';
 	import { enrichmentProviders } from '$lib/provider-labels';
 	import { sourceLabel } from '$lib/source-pictures';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
@@ -10,6 +11,8 @@
 		class: cls = '',
 		hiRes = false,
 		thumbnailUrl,
+		sourcePicture = null,
+		preview = null,
 		children
 	}: {
 		nodeId: string;
@@ -20,6 +23,17 @@
 		 * cover. Leave it out where the cover is not known, and the item's media is asked for instead.
 		 */
 		thumbnailUrl?: string | null;
+		/**
+		 * For an item with no cover, the picture a source it is matched to offers. It is shown live,
+		 * not kept, and marked with its source so it is not taken for the person's own photo.
+		 */
+		sourcePicture?: { provider: string; url: string } | null;
+		/**
+		 * The cover thumbnail the person has already seen (on the card they opened this from). With
+		 * `hiRes` it stays on screen while the item's media is read and the full picture loads, and
+		 * the full picture fades in over it, so nothing is replaced on the way.
+		 */
+		preview?: string | null;
 		children?: Snippet;
 	} = $props();
 
@@ -43,34 +57,55 @@
 
 	let thumbLoaded = $state(false);
 	let fullLoaded = $state(false);
+	// A source's picture that cannot be served (an author with no photo) gives way to the icon.
+	let sourceFailed = $state(false);
 	let providers = $state<EnrichmentProviderResponse[]>([]);
 
 	$effect(() => {
-		if (hiRes) void enrichmentProviders().then((list) => (providers = list));
+		if (hiRes || sourcePicture) void enrichmentProviders().then((list) => (providers = list));
 	});
 
+	// Start again only when the component is given another item. Resetting on the first run would
+	// wipe a picture that had already loaded (one from the browser's cache finishes before this
+	// runs), and it would then stay hidden for good.
+	let shownFor = untrack(() => nodeId);
 	$effect(() => {
-		void nodeId; // reactive dependency - reset when nodeId changes
+		if (nodeId === shownFor) return;
+		shownFor = nodeId;
 		thumbLoaded = false;
 		fullLoaded = false;
+		sourceFailed = false;
 	});
 
-	// A cached picture can finish before the page is listening for it.
+	// A cached picture can finish before the page is listening for it. Whenever a picture is
+	// known to have loaded its shape is kept, so the page that opens it can hold that space.
 	function ifLoaded(done: () => void) {
 		return (img: HTMLImageElement) => {
-			if (img.complete && img.naturalWidth > 0) done();
+			if (img.complete && img.naturalWidth > 0) {
+				rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
+				done();
+			}
 		};
 	}
+	const noteShape = (target: Element) => {
+		const img = target as HTMLImageElement;
+		rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
+	};
 
 	// The loading state fills the space the picture will take, so nothing jumps when it arrives.
 	// Until the cover's shape is known, it guesses one.
-	const waitingClass = $derived(hiRes ? 'aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]' : '');
+	// Where the person has already seen the picture (on a card), its own shape is held instead.
+	const seen = $derived(hiRes ? holdShape(nodeId) : undefined);
+	const waitingClass = $derived(
+		hiRes ? (seen ? 'w-full rounded-xl' : 'aspect-[4/3] w-full rounded-xl lg:aspect-[3/4]') : ''
+	);
 </script>
 
 <!-- `sized`: the pictures carry their width and height, so they hold the space themselves. -->
 {#snippet waiting(overlay: boolean, sized = false)}
 	<Skeleton
 		data-testid="cover-loading"
+		style={overlay || sized ? undefined : seen}
 		class="{overlay ? 'col-start-1 row-start-1 size-full' : cls} {sized ? '' : waitingClass}"
 	/>
 {/snippet}
@@ -86,7 +121,23 @@
 	{/if}
 {/snippet}
 
-{#snippet picture(src: string, source: string | null = null)}
+{#snippet smallSourceBadge(key: string)}
+	<span
+		data-testid="source-picture-mark"
+		title="Picture from {sourceLabel(providers, key)}"
+		class="pointer-events-none z-10 col-start-1 row-start-1 m-1 inline-flex size-4 items-center justify-center self-start justify-self-start rounded-full bg-black/80 text-[9px] leading-none font-semibold text-white uppercase"
+	>
+		<span aria-hidden="true">{sourceLabel(providers, key).charAt(0)}</span>
+		<span class="sr-only">Picture from {sourceLabel(providers, key)}</span>
+	</span>
+{/snippet}
+
+{#snippet picture(
+	src: string,
+	source: string | null = null,
+	mark: string | null = null,
+	onfail: (() => void) | null = null
+)}
 	<div class="grid {cls}">
 		{#if !thumbLoaded}
 			{@render waiting(true)}
@@ -101,22 +152,47 @@
 				: 'opacity-0'}"
 			loading="lazy"
 			decoding="async"
-			onload={() => (thumbLoaded = true)}
+			onload={(e) => {
+				noteShape(e.currentTarget);
+				thumbLoaded = true;
+			}}
+			onerror={() => onfail?.()}
 			{@attach ifLoaded(() => (thumbLoaded = true))}
 		/>
 		{@render sourceBadge(source)}
+		{#if mark}
+			{@render smallSourceBadge(mark)}
+		{/if}
 	</div>
 {/snippet}
 
 {#if thumbnailUrl !== undefined}
 	{#if thumbnailUrl}
 		{@render picture(thumbnailUrl)}
+	{:else if sourcePicture && !sourceFailed}
+		{@render picture(sourcePicture.url, null, sourcePicture.provider, () => (sourceFailed = true))}
 	{:else}
 		{@render children?.()}
 	{/if}
 {:else}
 	{#await mediaPromise}
-		{@render waiting(false)}
+		{#if hiRes && preview}
+			<div class="grid {cls}">
+				<img
+					src={preview}
+					alt=""
+					class="col-start-1 row-start-1 w-full object-contain"
+					aria-hidden="true"
+					onload={(e) => {
+						noteShape(e.currentTarget);
+						thumbLoaded = true;
+					}}
+					{@attach ifLoaded(() => (thumbLoaded = true))}
+				/>
+			</div>
+		{:else}
+			{@render waiting(false)}
+		{/if}
 	{:then cover}
 		{#if cover?.thumb}
 			{#if hiRes && cover.full !== cover.thumb}
@@ -130,13 +206,14 @@
 						width={cover.width}
 						height={cover.height}
 						alt=""
-						class="col-start-1 row-start-1 w-full object-contain transition-[filter,opacity] duration-500 {thumbLoaded
-							? fullLoaded
-								? 'opacity-100'
-								: 'opacity-100 blur-sm'
+						class="col-start-1 row-start-1 w-full object-contain {thumbLoaded
+							? 'opacity-100'
 							: 'opacity-0'}"
 						aria-hidden="true"
-						onload={() => (thumbLoaded = true)}
+						onload={(e) => {
+							noteShape(e.currentTarget);
+							thumbLoaded = true;
+						}}
 						{@attach ifLoaded(() => (thumbLoaded = true))}
 					/>
 					<img
@@ -147,7 +224,10 @@
 						class="col-start-1 row-start-1 w-full object-contain transition-opacity duration-500 {fullLoaded
 							? 'opacity-100'
 							: 'opacity-0'}"
-						onload={() => (fullLoaded = true)}
+						onload={(e) => {
+							noteShape(e.currentTarget);
+							fullLoaded = true;
+						}}
 						{@attach ifLoaded(() => (fullLoaded = true))}
 						loading="eager"
 					/>

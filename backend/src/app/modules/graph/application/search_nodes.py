@@ -19,7 +19,7 @@ from app.modules.graph.domain.query import (
     QueryWarning,
     SortKey,
 )
-from app.modules.graph.ports.item_covers import ItemCovers  # noqa: TC001
+from app.modules.graph.ports.item_covers import ItemCovers, SourcePicture
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access import Access, Content
 
@@ -86,6 +86,7 @@ class SearchNodesResult:
     next_cursor: str | None
     warnings: list[QueryWarning]
     covers: dict[uuid.UUID, str] = field(default_factory=dict)
+    source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
 
 
 class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult]):
@@ -148,8 +149,15 @@ class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult])
             if self._item_covers is not None and items
             else {}
         )
+        bare = [node.id for node in items if node.id not in covers]
+        pictures = (
+            await self._item_covers.source_pictures(bare, actor)
+            if self._item_covers is not None and bare
+            else {}
+        )
         return SearchNodesResult(
             covers=covers,
+            source_pictures=pictures,
             items=items,
             total=total,
             total_capped=counted > self._total_cap,

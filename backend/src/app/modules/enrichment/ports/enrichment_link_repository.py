@@ -43,6 +43,15 @@ class EnrichmentLinkRepository(Protocol):
         """Return every link the item has, ordered by provider."""
         ...
 
+    async def list_pictured(
+        self, item_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, list[EnrichmentLink]]:
+        """Return each item's links that offer a picture, ordered by provider.
+
+        One read for every item. An item with no such link is absent.
+        """
+        ...
+
     async def list_for_record(
         self, provider: str, external_id: str, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:
