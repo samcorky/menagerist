@@ -4,38 +4,39 @@
 	import {
 		getAbout,
 		getVersionDetail,
-		listEnrichmentProviders,
+		listSourceCredits,
 		type AboutResponse,
-		type EnrichmentProviderResponse,
+		type SourceCreditResponse,
 		type VersionDetailResponse
 	} from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
 	import BackButton from '$lib/components/back-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
-	import { buildRows, creditsFor, productName } from '$lib/about';
+	import { buildRows, creditsFromList, productName } from '$lib/about';
 
 	// What this install is and where its source lives, and the credit each outside source asks
-	// for while it is turned on. A source that is off is not used, so it is not credited.
+	// for while it is used: those that are on, and those turned off while a picture kept from
+	// them still exists, since the credit goes with what the source supplied.
 	let about = $state<AboutResponse | null>(null);
-	let providers = $state<EnrichmentProviderResponse[]>([]);
+	let owed = $state<SourceCreditResponse[]>([]);
 	let build = $state<VersionDetailResponse | null>(null);
 	let loaded = $state(false);
 
-	const credits = $derived(creditsFor(providers));
+	const credits = $derived(creditsFromList(owed));
 	const rows = $derived(build ? buildRows(build) : []);
 
 	onMount(async () => {
 		// The build is for people who may read diagnostics; asking anyone else would only be refused.
-		const [aboutResult, providersResult, buildResult] = await Promise.all([
+		const [aboutResult, creditsResult, buildResult] = await Promise.all([
 			getAbout(),
-			listEnrichmentProviders(),
+			listSourceCredits(),
 			auth.can('system:diagnostics:read') ? getVersionDetail() : undefined
 		]);
 		build = buildResult?.data ?? null;
 		about = aboutResult.data ?? null;
 		// Without the permission to list sources there is simply nothing to credit here.
-		providers = providersResult.data ?? [];
+		owed = creditsResult.data ?? [];
 		loaded = true;
 	});
 </script>
@@ -123,6 +124,11 @@
 								{/if}
 							</p>
 							<p class="text-sm text-muted-foreground">{credit.notice}</p>
+							{#if credit.turnedOff}
+								<p class="text-xs text-muted-foreground" data-testid="credit-turned-off">
+									Turned off, and credited because pictures kept from it are still here.
+								</p>
+							{/if}
 						</div>
 					</li>
 				{/each}
