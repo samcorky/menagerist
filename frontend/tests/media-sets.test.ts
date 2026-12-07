@@ -3,7 +3,16 @@ import '$lib/field-types';
 import { descriptorForProp, fieldFromProperty, propertyFromField } from '$lib/field-types';
 import type { JsonSchemaProperty } from '$lib/json-schema';
 import { getDescriptor } from '$lib/field-types/registry';
-import { DEFAULT_SET, mediaSetsOf, setFor, setKeyFor } from '$lib/media-sets';
+import {
+	acceptsFile,
+	coverAllowed,
+	DEFAULT_SET,
+	destinations,
+	groupBySet,
+	mediaSetsOf,
+	setFor,
+	setKeyFor
+} from '$lib/media-sets';
 
 const schema = {
 	type: 'object',
@@ -125,5 +134,83 @@ describe('setFor and setKeyFor', () => {
 
 	it('names the default set', () => {
 		expect(DEFAULT_SET.label).toBe('Photos');
+	});
+});
+
+const file = (id: string, type: string, key: string | null) => ({
+	id,
+	content_type: type,
+	field_key: key
+});
+
+describe('groupBySet', () => {
+	const sets = mediaSetsOf(schema);
+
+	it('puts each file in its set, the default set first, then the sets in order', () => {
+		const groups = groupBySet(sets, [
+			file('a', 'image/jpeg', 'receipts'),
+			file('b', 'image/jpeg', null),
+			file('c', 'image/jpeg', 'box'),
+			file('d', 'image/jpeg', 'receipts')
+		]);
+
+		expect(groups.map((g) => [g.set?.key ?? null, g.files.map((f) => f.id)])).toEqual([
+			[null, ['b']],
+			['box', ['c']],
+			['receipts', ['a', 'd']]
+		]);
+	});
+
+	it('keeps a file whose set has gone in the default set', () => {
+		const [fallback] = groupBySet(sets, [file('a', 'image/jpeg', 'gone')]);
+		expect(fallback.set).toBeNull();
+		expect(fallback.files.map((f) => f.id)).toEqual(['a']);
+	});
+
+	it('lists every set even when empty, so each can be added to', () => {
+		expect(groupBySet(sets, []).map((g) => g.set?.key ?? null)).toEqual([null, 'box', 'receipts']);
+	});
+
+	it('is one group of the default set when a type has no sets', () => {
+		const groups = groupBySet([], [file('a', 'image/jpeg', null), file('b', 'image/jpeg', 'x')]);
+		expect(groups).toHaveLength(1);
+		expect(groups[0].files).toHaveLength(2);
+	});
+});
+
+describe('acceptsFile', () => {
+	it('lets a pictures-only set take pictures alone, and any other set anything', () => {
+		const [box, receipts] = mediaSetsOf(schema);
+		expect(acceptsFile(box, 'image/png')).toBe(true);
+		expect(acceptsFile(box, 'application/pdf')).toBe(false);
+		expect(acceptsFile(receipts, 'application/pdf')).toBe(true);
+		expect(acceptsFile(null, 'application/pdf')).toBe(true);
+	});
+});
+
+describe('coverAllowed', () => {
+	it('is true for the default set and any set that can supply it', () => {
+		const [box, receipts] = mediaSetsOf(schema);
+		expect(coverAllowed(null)).toBe(true);
+		expect(coverAllowed(box)).toBe(true);
+		expect(coverAllowed(receipts)).toBe(false);
+	});
+});
+
+describe('destinations', () => {
+	const sets = mediaSetsOf(schema);
+
+	it('offers every other set the file fits, and the default set when it is in one', () => {
+		expect(destinations(sets, file('a', 'image/jpeg', 'box')).map((d) => d.key)).toEqual([
+			null,
+			'receipts'
+		]);
+		expect(destinations(sets, file('b', 'application/pdf', null)).map((d) => d.key)).toEqual([
+			'receipts'
+		]);
+	});
+
+	it('offers nothing when the type has no sets', () => {
+		expect(destinations([], file('a', 'image/jpeg', null))).toEqual([]);
 	});
 });

@@ -3,6 +3,7 @@
 	import {
 		X,
 		ChevronDown,
+		FolderInput,
 		File as FileIcon,
 		Star,
 		Pencil,
@@ -17,6 +18,7 @@
 		uploadAndAttachMedia,
 		deleteMedia,
 		setMediaCover,
+		setMediaSet,
 		clearMediaCover,
 		updateMedia,
 		type NodeMediaItemResponse
@@ -34,6 +36,14 @@
 	import FileDrop from './file-drop.svelte';
 	import MediaViewer from './media-viewer.svelte';
 	import {
+		acceptsFile,
+		coverAllowed,
+		destinations,
+		groupBySet,
+		setFor,
+		type MediaSet
+	} from '$lib/media-sets';
+	import {
 		deleteOutcome,
 		deleteQuestion,
 		FILES_OPEN_KEY,
@@ -43,9 +53,12 @@
 
 	let {
 		nodeId,
+		sets = [],
 		oncoverchange
 	}: {
 		nodeId: string;
+		/** The item type's media sets, in order. With none, the item has one gallery. */
+		sets?: readonly MediaSet[];
 		/** Called after the item's cover changes here (set, removed, deleted or uploaded as one). */
 		oncoverchange?: () => void;
 	} = $props();
@@ -54,6 +67,8 @@
 		id: string;
 		name: string;
 		progress: 'uploading' | 'error';
+		/** The set it is going into: a media field's key, or null for the default set. */
+		fieldKey: string | null;
 		previewUrl?: string;
 		/** Why it failed, shown on the card. */
 		message?: string;
@@ -127,6 +142,10 @@
 	const uploadingImages = $derived(uploading.filter((u) => u.previewUrl !== undefined));
 	const uploadingFiles = $derived(uploading.filter((u) => u.previewUrl === undefined));
 
+	// With sets, each has its own section. The viewer walks the pictures in the order shown.
+	const groups = $derived(groupBySet(sets, displayAssets));
+	const viewerImages = $derived(groups.flatMap((group) => group.files.filter(isImage)));
+
 	async function loadMedia() {
 		loading = true;
 		const result = await listNodeMedia({ path: { node_id: nodeId } });
@@ -155,22 +174,31 @@
 		await Promise.all(Array.from({ length: poolSize }, () => runNext()));
 	}
 
-	async function uploadFiles(files: FileList | File[]) {
-		const list = Array.from(files);
+	async function uploadFiles(files: FileList | File[], fieldKey: string | null = null) {
+		const target = setFor(sets, fieldKey);
+		const all = Array.from(files);
+		const list = all.filter((f) => acceptsFile(target, f.type));
+		if (list.length < all.length) {
+			toast.error(`${target?.label ?? 'This set'} takes pictures only`, {
+				description: 'The other files were left out.'
+			});
+		}
 		if (list.length === 0) return;
 
 		const entries: UploadingEntry[] = list.map((f) => ({
 			id: makeUploadId(),
 			name: f.name,
 			progress: 'uploading',
+			fieldKey,
 			...(f.type.startsWith('image/') ? { previewUrl: URL.createObjectURL(f) } : {})
 		}));
 		uploading = [...uploading, ...entries];
 
 		const hasExistingCover = coverIds.size > 0;
-		const firstImageIndex = hasExistingCover
-			? -1
-			: list.findIndex((f) => f.type.startsWith('image/'));
+		const firstImageIndex =
+			hasExistingCover || !coverAllowed(target)
+				? -1
+				: list.findIndex((f) => f.type.startsWith('image/'));
 		const attributeKeys: ('cover' | undefined)[] = list.map((_, i) =>
 			i === firstImageIndex ? 'cover' : undefined
 		);
@@ -184,6 +212,7 @@
 					file,
 					target_type: 'node',
 					target_id: nodeId,
+					...(fieldKey ? { field_key: fieldKey } : {}),
 					...(attributeKey ? { attribute_key: attributeKey } : {})
 				}
 			});
@@ -304,6 +333,21 @@
 		if (renameTarget) renameInput?.focus();
 	});
 
+	async function moveToSet(asset: NodeMediaItemResponse, key: string | null) {
+		// A picture that is the cover cannot go into a set that never supplies one.
+		if (coverIds.has(asset.id) && !coverAllowed(setFor(sets, key))) await removeCover(asset);
+		const result = await setMediaSet({
+			path: { asset_id: asset.id },
+			body: { target_type: 'node', target_id: nodeId, field_key: key }
+		});
+		if (result.error) {
+			toast.error("Couldn't move it", { description: errorMessage(result.error) });
+			return;
+		}
+		assets = assets.map((a) => (a.id === asset.id ? { ...a, field_key: key } : a));
+		toast.success(`Moved to ${setFor(sets, key)?.label ?? 'Photos'}`);
+	}
+
 	function removeUpload(entry: UploadingEntry) {
 		if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
 		uploading = uploading.filter((u) => u.id !== entry.id);
@@ -347,7 +391,7 @@
 
 	function openViewer(asset: NodeMediaItemResponse) {
 		viewerIndex = Math.max(
-			displayImages.findIndex((image) => image.id === asset.id),
+			viewerImages.findIndex((image) => image.id === asset.id),
 			0
 		);
 		viewerOpen = true;
@@ -364,8 +408,243 @@
 	}
 </script>
 
+{#snippet groupContent(
+	images: NodeMediaItemResponse[],
+	imageUploads: UploadingEntry[],
+	files: NodeMediaItemResponse[],
+	fileUploads: UploadingEntry[]
+)}
+	<!-- Images: media cards in a grid -->
+	{#if images.length > 0 || imageUploads.length > 0}
+		<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+			{#each imageUploads as u (u.id)}
+				<Attachment.Root orientation="vertical" state={u.progress} class="w-full">
+					<Attachment.Media variant="image">
+						<img src={u.previewUrl} alt={u.name} class="opacity-60" />
+					</Attachment.Media>
+					<Attachment.Content>
+						<Attachment.Title>{u.name}</Attachment.Title>
+						<Attachment.Description>
+							{u.progress === 'error' ? (u.message ?? 'Upload failed') : 'Uploading…'}
+						</Attachment.Description>
+					</Attachment.Content>
+					{#if u.progress === 'error'}
+						<Attachment.Actions>
+							<Attachment.Action
+								onclick={() => removeUpload(u)}
+								aria-label="Remove failed upload {u.name}"
+							>
+								<X />
+							</Attachment.Action>
+						</Attachment.Actions>
+					{/if}
+				</Attachment.Root>
+			{/each}
+
+			{#each images as asset (asset.id)}
+				<Attachment.Root
+					orientation="vertical"
+					state="done"
+					class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
+				>
+					<Attachment.Trigger
+						onclick={() =>
+							selecting ? togglePick(asset, !picked.has(asset.id)) : openViewer(asset)}
+						aria-label={selecting ? `Select ${asset.filename}` : `View ${asset.filename}`}
+					/>
+					<Attachment.Media variant="image">
+						<img
+							src={asset.thumbnail_url ?? asset.content_url}
+							alt={asset.filename}
+							loading="lazy"
+						/>
+					</Attachment.Media>
+					{#if selecting}
+						<Checkbox
+							class="absolute top-3.5 right-3.5 z-10 bg-background"
+							checked={picked.has(asset.id)}
+							onCheckedChange={(on) => togglePick(asset, on === true)}
+							aria-label="Select {asset.filename}"
+						/>
+					{/if}
+					<div class="flex w-full min-w-0 items-start gap-1">
+						<Attachment.Content>
+							<Attachment.Title>{asset.filename}</Attachment.Title>
+							<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
+							{#if coverIds.has(asset.id)}
+								<span
+									data-testid="cover-badge"
+									class="flex items-center gap-0.5 text-xs font-medium text-foreground"
+								>
+									<Star class="size-3 fill-current" aria-hidden="true" />Cover
+								</span>
+							{/if}
+						</Attachment.Content>
+						{#if !selecting}
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger>
+									{#snippet child({ props })}
+										<Button
+											{...props}
+											variant="ghost"
+											size="icon"
+											class="relative z-20 size-7 shrink-0"
+											aria-label="More actions for {asset.filename}"
+										>
+											<MoreVertical />
+										</Button>
+									{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content align="end">
+									<DropdownMenu.Item onSelect={() => openViewer(asset)}>Open</DropdownMenu.Item>
+									{#if coverAllowed(setFor(sets, asset.field_key)) || coverIds.has(asset.id)}
+										<DropdownMenu.Item
+											onSelect={() =>
+												coverIds.has(asset.id) ? removeCover(asset) : setCover(asset)}
+										>
+											<Star class="size-4" />
+											{coverIds.has(asset.id) ? 'Remove as cover' : 'Set as cover'}
+										</DropdownMenu.Item>
+									{/if}
+									<DropdownMenu.Item onSelect={() => startRename(asset)}>
+										<Pencil class="size-4" />
+										Rename
+									</DropdownMenu.Item>
+									<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
+										<Download class="size-4" />
+										Download
+									</DropdownMenu.Item>
+									{#each destinations(sets, asset) as dest (dest.key ?? 'default')}
+										<DropdownMenu.Item onSelect={() => moveToSet(asset, dest.key)}>
+											<FolderInput class="size-4" />
+											Move to {dest.label}
+										</DropdownMenu.Item>
+									{/each}
+									<DropdownMenu.Item variant="destructive" onSelect={() => (deleteTarget = asset)}>
+										<Trash2 class="size-4" />
+										Delete
+									</DropdownMenu.Item>
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
+						{/if}
+					</div>
+				</Attachment.Root>
+			{/each}
+		</div>
+	{/if}
+
+	<!-- Other files: smaller rows below, in a section that can be folded away -->
+	{#if files.length > 0 || fileUploads.length > 0}
+		<Collapsible.Root open={filesOpen} onOpenChange={rememberFilesOpen}>
+			<Collapsible.Trigger
+				class="flex items-center gap-1.5 rounded-md py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none pointer-coarse:min-h-11"
+				data-testid="files-toggle"
+			>
+				<ChevronDown class="size-4 transition-transform {filesOpen ? '' : '-rotate-90'}" />
+				Files ({files.length + fileUploads.length})
+			</Collapsible.Trigger>
+			<Collapsible.Content class="-m-1 p-1 pt-2">
+				<div class="flex flex-col gap-2">
+					{#each fileUploads as u (u.id)}
+						<Attachment.Root size="sm" state={u.progress} class="w-full">
+							<Attachment.Media>
+								{#if u.progress === 'error'}
+									<X class="text-destructive" />
+								{:else}
+									<Spinner />
+								{/if}
+							</Attachment.Media>
+							<Attachment.Content>
+								<Attachment.Title>{u.name}</Attachment.Title>
+								<Attachment.Description>
+									{u.progress === 'error' ? (u.message ?? 'Upload failed') : 'Uploading…'}
+								</Attachment.Description>
+							</Attachment.Content>
+							{#if u.progress === 'error'}
+								<Attachment.Actions>
+									<Attachment.Action
+										onclick={() => removeUpload(u)}
+										aria-label="Remove failed upload {u.name}"
+									>
+										<X />
+									</Attachment.Action>
+								</Attachment.Actions>
+							{/if}
+						</Attachment.Root>
+					{/each}
+
+					{#each files as asset (asset.id)}
+						<Attachment.Root
+							size="sm"
+							state="done"
+							class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
+						>
+							{#if selecting}
+								<Checkbox
+									class="shrink-0 bg-background"
+									checked={picked.has(asset.id)}
+									onCheckedChange={(on) => togglePick(asset, on === true)}
+									aria-label="Select {asset.filename}"
+								/>
+							{/if}
+							<Attachment.Media>
+								<FileIcon />
+							</Attachment.Media>
+							<Attachment.Content>
+								<Attachment.Title>{asset.filename}</Attachment.Title>
+								<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
+							</Attachment.Content>
+							{#if !selecting}
+								<Attachment.Actions>
+									<DropdownMenu.Root>
+										<DropdownMenu.Trigger>
+											{#snippet child({ props })}
+												<Attachment.Action
+													{...props}
+													aria-label="More actions for {asset.filename}"
+												>
+													<MoreVertical />
+												</Attachment.Action>
+											{/snippet}
+										</DropdownMenu.Trigger>
+										<DropdownMenu.Content align="end">
+											<DropdownMenu.Item onSelect={() => startRename(asset)}>
+												<Pencil class="size-4" />
+												Rename
+											</DropdownMenu.Item>
+											<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
+												<Download class="size-4" />
+												Download
+											</DropdownMenu.Item>
+											{#each destinations(sets, asset) as dest (dest.key ?? 'default')}
+												<DropdownMenu.Item onSelect={() => moveToSet(asset, dest.key)}>
+													<FolderInput class="size-4" />
+													Move to {dest.label}
+												</DropdownMenu.Item>
+											{/each}
+											<DropdownMenu.Item
+												variant="destructive"
+												onSelect={() => (deleteTarget = asset)}
+											>
+												<Trash2 class="size-4" />
+												Delete
+											</DropdownMenu.Item>
+										</DropdownMenu.Content>
+									</DropdownMenu.Root>
+								</Attachment.Actions>
+							{/if}
+						</Attachment.Root>
+					{/each}
+				</div>
+			</Collapsible.Content>
+		</Collapsible.Root>
+	{/if}
+{/snippet}
+
 <div class="space-y-4">
-	<FileDrop onFiles={uploadFiles} />
+	{#if sets.length === 0}
+		<FileDrop onFiles={(picked) => uploadFiles(picked)} />
+	{/if}
 
 	<!-- Loading skeleton -->
 	{#if loading}
@@ -374,7 +653,7 @@
 				<div class="aspect-square animate-pulse rounded-2xl bg-muted"></div>
 			{/each}
 		</div>
-	{:else if displayImages.length > 0 || displayFiles.length > 0 || uploading.length > 0}
+	{:else if sets.length > 0 || displayImages.length > 0 || displayFiles.length > 0 || uploading.length > 0}
 		<!-- Select mode: tick files to act on several at once -->
 		{#if displayAssets.length > 0}
 			<div class="flex flex-wrap items-center justify-end gap-2" data-testid="media-toolbar">
@@ -396,219 +675,32 @@
 			</div>
 		{/if}
 
-		<!-- Images: media cards in a grid -->
-		{#if displayImages.length > 0 || uploadingImages.length > 0}
-			<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
-				{#each uploadingImages as u (u.id)}
-					<Attachment.Root orientation="vertical" state={u.progress} class="w-full">
-						<Attachment.Media variant="image">
-							<img src={u.previewUrl} alt={u.name} class="opacity-60" />
-						</Attachment.Media>
-						<Attachment.Content>
-							<Attachment.Title>{u.name}</Attachment.Title>
-							<Attachment.Description>
-								{u.progress === 'error' ? (u.message ?? 'Upload failed') : 'Uploading…'}
-							</Attachment.Description>
-						</Attachment.Content>
-						{#if u.progress === 'error'}
-							<Attachment.Actions>
-								<Attachment.Action
-									onclick={() => removeUpload(u)}
-									aria-label="Remove failed upload {u.name}"
-								>
-									<X />
-								</Attachment.Action>
-							</Attachment.Actions>
-						{/if}
-					</Attachment.Root>
-				{/each}
-
-				{#each displayImages as asset (asset.id)}
-					<Attachment.Root
-						orientation="vertical"
-						state="done"
-						class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
-					>
-						<Attachment.Trigger
-							onclick={() =>
-								selecting ? togglePick(asset, !picked.has(asset.id)) : openViewer(asset)}
-							aria-label={selecting ? `Select ${asset.filename}` : `View ${asset.filename}`}
-						/>
-						<Attachment.Media variant="image">
-							<img
-								src={asset.thumbnail_url ?? asset.content_url}
-								alt={asset.filename}
-								loading="lazy"
-							/>
-						</Attachment.Media>
-						{#if selecting}
-							<Checkbox
-								class="absolute top-3.5 right-3.5 z-10 bg-background"
-								checked={picked.has(asset.id)}
-								onCheckedChange={(on) => togglePick(asset, on === true)}
-								aria-label="Select {asset.filename}"
-							/>
-						{/if}
-						<div class="flex w-full min-w-0 items-start gap-1">
-							<Attachment.Content>
-								<Attachment.Title>{asset.filename}</Attachment.Title>
-								<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
-								{#if coverIds.has(asset.id)}
-									<span
-										data-testid="cover-badge"
-										class="flex items-center gap-0.5 text-xs font-medium text-foreground"
-									>
-										<Star class="size-3 fill-current" aria-hidden="true" />Cover
-									</span>
-								{/if}
-							</Attachment.Content>
-							{#if !selecting}
-								<DropdownMenu.Root>
-									<DropdownMenu.Trigger>
-										{#snippet child({ props })}
-											<Button
-												{...props}
-												variant="ghost"
-												size="icon"
-												class="relative z-20 size-7 shrink-0"
-												aria-label="More actions for {asset.filename}"
-											>
-												<MoreVertical />
-											</Button>
-										{/snippet}
-									</DropdownMenu.Trigger>
-									<DropdownMenu.Content align="end">
-										<DropdownMenu.Item onSelect={() => openViewer(asset)}>Open</DropdownMenu.Item>
-										<DropdownMenu.Item
-											onSelect={() =>
-												coverIds.has(asset.id) ? removeCover(asset) : setCover(asset)}
-										>
-											<Star class="size-4" />
-											{coverIds.has(asset.id) ? 'Remove as cover' : 'Set as cover'}
-										</DropdownMenu.Item>
-										<DropdownMenu.Item onSelect={() => startRename(asset)}>
-											<Pencil class="size-4" />
-											Rename
-										</DropdownMenu.Item>
-										<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
-											<Download class="size-4" />
-											Download
-										</DropdownMenu.Item>
-										<DropdownMenu.Item
-											variant="destructive"
-											onSelect={() => (deleteTarget = asset)}
-										>
-											<Trash2 class="size-4" />
-											Delete
-										</DropdownMenu.Item>
-									</DropdownMenu.Content>
-								</DropdownMenu.Root>
-							{/if}
-						</div>
-					</Attachment.Root>
-				{/each}
-			</div>
-		{/if}
-
-		<!-- Other files: smaller rows below, in a section that can be folded away -->
-		{#if displayFiles.length > 0 || uploadingFiles.length > 0}
-			<Collapsible.Root open={filesOpen} onOpenChange={rememberFilesOpen}>
-				<Collapsible.Trigger
-					class="flex items-center gap-1.5 rounded-md py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none pointer-coarse:min-h-11"
-					data-testid="files-toggle"
+		{#if sets.length === 0}
+			{@render groupContent(displayImages, uploadingImages, displayFiles, uploadingFiles)}
+		{:else}
+			{#each groups as group (group.set?.key ?? 'default')}
+				{@const key = group.set?.key ?? null}
+				<section
+					aria-label={group.set?.label ?? 'Photos'}
+					data-testid="media-set"
+					class="space-y-3"
 				>
-					<ChevronDown class="size-4 transition-transform {filesOpen ? '' : '-rotate-90'}" />
-					Files ({displayFiles.length + uploadingFiles.length})
-				</Collapsible.Trigger>
-				<Collapsible.Content class="-m-1 p-1 pt-2">
-					<div class="flex flex-col gap-2">
-						{#each uploadingFiles as u (u.id)}
-							<Attachment.Root size="sm" state={u.progress} class="w-full">
-								<Attachment.Media>
-									{#if u.progress === 'error'}
-										<X class="text-destructive" />
-									{:else}
-										<Spinner />
-									{/if}
-								</Attachment.Media>
-								<Attachment.Content>
-									<Attachment.Title>{u.name}</Attachment.Title>
-									<Attachment.Description>
-										{u.progress === 'error' ? (u.message ?? 'Upload failed') : 'Uploading…'}
-									</Attachment.Description>
-								</Attachment.Content>
-								{#if u.progress === 'error'}
-									<Attachment.Actions>
-										<Attachment.Action
-											onclick={() => removeUpload(u)}
-											aria-label="Remove failed upload {u.name}"
-										>
-											<X />
-										</Attachment.Action>
-									</Attachment.Actions>
-								{/if}
-							</Attachment.Root>
-						{/each}
-
-						{#each displayFiles as asset (asset.id)}
-							<Attachment.Root
-								size="sm"
-								state="done"
-								class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
-							>
-								{#if selecting}
-									<Checkbox
-										class="shrink-0 bg-background"
-										checked={picked.has(asset.id)}
-										onCheckedChange={(on) => togglePick(asset, on === true)}
-										aria-label="Select {asset.filename}"
-									/>
-								{/if}
-								<Attachment.Media>
-									<FileIcon />
-								</Attachment.Media>
-								<Attachment.Content>
-									<Attachment.Title>{asset.filename}</Attachment.Title>
-									<Attachment.Description>{formatSize(asset.size)}</Attachment.Description>
-								</Attachment.Content>
-								{#if !selecting}
-									<Attachment.Actions>
-										<DropdownMenu.Root>
-											<DropdownMenu.Trigger>
-												{#snippet child({ props })}
-													<Attachment.Action
-														{...props}
-														aria-label="More actions for {asset.filename}"
-													>
-														<MoreVertical />
-													</Attachment.Action>
-												{/snippet}
-											</DropdownMenu.Trigger>
-											<DropdownMenu.Content align="end">
-												<DropdownMenu.Item onSelect={() => startRename(asset)}>
-													<Pencil class="size-4" />
-													Rename
-												</DropdownMenu.Item>
-												<DropdownMenu.Item onSelect={() => downloadAsset(asset)}>
-													<Download class="size-4" />
-													Download
-												</DropdownMenu.Item>
-												<DropdownMenu.Item
-													variant="destructive"
-													onSelect={() => (deleteTarget = asset)}
-												>
-													<Trash2 class="size-4" />
-													Delete
-												</DropdownMenu.Item>
-											</DropdownMenu.Content>
-										</DropdownMenu.Root>
-									</Attachment.Actions>
-								{/if}
-							</Attachment.Root>
-						{/each}
-					</div>
-				</Collapsible.Content>
-			</Collapsible.Root>
+					<h3 class="text-sm font-semibold">
+						{group.set?.label ?? 'Photos'}
+						<span class="font-normal text-muted-foreground">({group.files.length})</span>
+					</h3>
+					<FileDrop
+						onFiles={(picked) => uploadFiles(picked, key)}
+						accept={group.set?.imagesOnly ? 'image/*' : undefined}
+					/>
+					{@render groupContent(
+						group.files.filter(isImage),
+						uploadingImages.filter((u) => u.fieldKey === key),
+						group.files.filter((f) => !isImage(f)),
+						uploadingFiles.filter((u) => u.fieldKey === key)
+					)}
+				</section>
+			{/each}
 		{/if}
 
 		{#if selecting}
@@ -638,7 +730,7 @@
 <MediaViewer
 	bind:open={viewerOpen}
 	bind:index={viewerIndex}
-	items={displayImages}
+	items={viewerImages}
 	{coverIds}
 	oncover={(asset) => (coverIds.has(asset.id) ? removeCover(asset) : setCover(asset))}
 	ondownload={downloadAsset}

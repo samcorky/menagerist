@@ -89,6 +89,7 @@
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import { appearanceOf, inheritedFromParent } from '$lib/type-inheritance';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
+	import { mediaSetsOf } from '$lib/media-sets';
 	import SourceCover from '$lib/components/source-cover.svelte';
 	import NodeCover from '$lib/components/node-cover.svelte';
 	import { itemPreviewFor } from '$lib/item-preview';
@@ -1504,7 +1505,11 @@
 						</Card.Header>
 						<Card.Content>
 							{#key coverVersion}
-								<MediaGallery {nodeId} oncoverchange={() => headerCoverVersion++} />
+								<MediaGallery
+									{nodeId}
+									sets={mediaSetsOf(nodeSchema)}
+									oncoverchange={() => headerCoverVersion++}
+								/>
 							{/key}
 						</Card.Content>
 					</Card.Root>
