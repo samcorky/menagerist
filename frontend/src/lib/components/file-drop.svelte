@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Camera, Images, Upload } from '@lucide/svelte';
+	import { Camera, Images, Plus, Upload } from '@lucide/svelte';
 	import { coarsePointer } from '$lib/viewport.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 
@@ -11,6 +11,8 @@
 		id,
 		label,
 		camera = false,
+		compact = false,
+		tile = false,
 		ref = $bindable(null)
 	}: {
 		onFiles: (files: FileList | File[]) => void;
@@ -25,6 +27,10 @@
 		 * (the gallery or files). Elsewhere `capture` does nothing, so the drop zone stays.
 		 */
 		camera?: boolean;
+		/** A single slim line, for where several drop zones share a page. */
+		compact?: boolean;
+		/** A card-sized square to sit among a grid of cards, beside the pictures it adds to. */
+		tile?: boolean;
 		ref?: HTMLDivElement | null;
 	} = $props();
 
@@ -98,7 +104,11 @@
 		role="button"
 		aria-disabled={disabled}
 		tabindex={disabled ? -1 : 0}
-		class="relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed py-6 text-sm transition-colors {dragOver
+		class="relative flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed text-sm transition-colors {tile
+			? 'h-full min-h-36 w-full flex-col gap-1 rounded-2xl p-2 text-center text-xs'
+			: compact
+				? 'flex-row gap-2 py-2.5 pointer-coarse:min-h-11'
+				: 'flex-col gap-2 py-6'} {dragOver
 			? 'border-primary bg-primary/5'
 			: 'border-border hover:border-primary/50 hover:bg-muted/40'}"
 		ondragover={(e) => {
@@ -109,9 +119,20 @@
 		ondrop={handleDrop}
 		onkeydown={(e) => !disabled && e.key === 'Enter' && fileInputEl?.click()}
 	>
-		<Upload class="size-5 text-muted-foreground" />
+		{#if tile}
+			<Plus class="size-6 text-muted-foreground" />
+		{:else}
+			<Upload class="size-5 text-muted-foreground" />
+		{/if}
 		<span class="text-muted-foreground">
-			{#if label}
+			{#if tile}
+				<span class="block font-medium text-foreground">
+					{label ?? (multiple ? 'Add files' : 'Add a file')}
+				</span>
+				{#if !coarsePointer.current}
+					<span class="block">or drop here</span>
+				{/if}
+			{:else if label}
 				<span class="text-foreground underline underline-offset-2">{label}</span>
 			{:else}
 				Drop {multiple ? 'files' : 'a file'} here or

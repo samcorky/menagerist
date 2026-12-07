@@ -60,6 +60,7 @@ test('a media set takes any file or pictures only, and can be kept from the cove
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Takes').selectOption({ label: 'Pictures only' });
 	await dialog.getByLabel('Cover').selectOption({ label: 'Never the cover' });
+	await dialog.getByLabel('Holds').selectOption({ label: 'Up to 3' });
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByText('Item type updated')).toBeVisible();
 
@@ -69,7 +70,12 @@ test('a media set takes any file or pictures only, and can be kept from the cove
 		attributes_schema: { properties: Record<string, Record<string, unknown>> };
 	}[];
 	const [prop] = Object.values(type.attributes_schema.properties);
-	expect(prop['x-menagerist']).toMatchObject({ kind: 'media', display: 'images', cover: 'no' });
+	expect(prop['x-menagerist']).toMatchObject({
+		kind: 'media',
+		display: 'images',
+		cover: 'no',
+		max: '3'
+	});
 
 	await request.delete(`/api/v1/node-types/${type.id}`);
 });
