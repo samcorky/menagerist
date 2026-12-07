@@ -7,6 +7,7 @@ from app.modules.graph.application.schema_meta import (
     archived_keys,
     check_meta_shape,
     check_schema_definition,
+    effective_schema,
     merge_attribute_schemas,
     required_keys,
     validation_schema,
@@ -115,6 +116,8 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
         {"x-menagerist": {"layout": {}}},
         {"x-menagerist": {"required": "a"}},
         {"x-menagerist": {"required": [1]}},
+        {"x-menagerist": {"source_picture": "no"}},
+        {"x-menagerist": {"source_picture": 0}},
         {"properties": {"a": {"x-menagerist": "no"}}},
         {"properties": {"a": {"x-menagerist": {"kind": 1}}}},
         {"properties": {"a": {"x-menagerist": {"archived": "yes"}}}},
@@ -397,3 +400,24 @@ def test_merge_attribute_schemas_result_validates_identically_to_hand_written() 
     )
     assert merged is not None
     assert archived_keys(merged) == {"old"}
+
+
+def test_a_type_may_turn_off_the_source_picture_on_its_cards() -> None:
+    """A boolean is accepted either way."""
+    check_meta_shape({"x-menagerist": {"source_picture": False}})
+    check_meta_shape({"x-menagerist": {"source_picture": True}})
+
+
+def test_a_subtype_takes_its_parents_source_picture_choice_unless_it_sets_one() -> None:
+    """The same rule as any other setting: the subtype's, else the parent's."""
+    parent = {"type": "object", "x-menagerist": {"source_picture": False}}
+    silent = {"type": "object"}
+    own = {"type": "object", "x-menagerist": {"source_picture": True}}
+
+    inherited = effective_schema(parent, silent)
+    chosen = effective_schema(parent, own)
+
+    assert inherited is not None
+    assert inherited["x-menagerist"]["source_picture"] is False
+    assert chosen is not None
+    assert chosen["x-menagerist"]["source_picture"] is True
