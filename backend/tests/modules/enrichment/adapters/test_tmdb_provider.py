@@ -748,6 +748,12 @@ async def test_a_film_s_page_lists_its_people_and_its_collection() -> None:
         "1190668",
     )
     assert first.url == "https://www.themoviedb.org/person/1190668"
+    # What the link says (the part played) is kept apart from the lines that tell
+    # records apart.
+    assert first.link_detail == "Paul Atreides"
+    jobs = {r.title: r.link_detail for r in found["writers"].records}
+    assert jobs["Frank Herbert"] == "Novel"
+    assert found["directors"].records[0].link_detail is None
     assert first.image == "dFxpwRpmzpVfP1zjluH68DeQhyj.jpg"
     [collection] = found["collection"].records
     assert (collection.title, collection.external_id) == ("Dune Collection", "726871")

@@ -387,6 +387,11 @@ class CandidateResponse(BaseModel):
         default=None,
         description="The record's own page at the source, to look at before choosing.",
     )
+    link_detail: str | None = Field(
+        default=None,
+        description="What the source says about this record's link to the record it is "
+        + "listed under (the part played, the job done), when it says anything.",
+    )
 
     @classmethod
     def from_domain(cls, candidate: Candidate, provider: str) -> CandidateResponse:
@@ -396,6 +401,7 @@ class CandidateResponse(BaseModel):
             title=candidate.title,
             details=list(candidate.details),
             url=candidate.url,
+            link_detail=candidate.link_detail,
             image_url=(
                 None
                 if candidate.image is None

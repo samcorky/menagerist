@@ -44581,6 +44581,18 @@
             ],
             "title": "Url",
             "description": "The record's own page at the source, to look at before choosing."
+          },
+          "link_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Detail",
+            "description": "What the source says about this record's link to the record it is listed under (the part played, the job done), when it says anything."
           }
         },
         "type": "object",
@@ -49496,6 +49508,18 @@
             ],
             "title": "Url",
             "description": "The record's own page at the source, to look at before choosing."
+          },
+          "link_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Detail",
+            "description": "What the source says about this record's link to the record it is listed under (the part played, the job done), when it says anything."
           },
           "item_ids": {
             "items": {
