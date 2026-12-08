@@ -36,13 +36,12 @@ async function seed(request: import('@playwright/test').APIRequestContext) {
 		}
 	});
 	expect(patched.ok(), await patched.text()).toBeTruthy();
-	const slug = uniqueName('Written by')
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-');
+	const label = uniqueName('Written by');
+	const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 	const made = await request.post('/api/v1/edge-types', {
 		data: {
 			slug,
-			label: 'Written by',
+			label,
 			reverse_label: 'Wrote',
 			directional: true,
 			source_types: [bookType.slug],
@@ -59,7 +58,21 @@ async function seed(request: import('@playwright/test').APIRequestContext) {
 		itemIds.push(item.id);
 		return item;
 	};
-	return { bookType, authorType, create };
+	return { bookType, authorType, create, label };
+}
+
+/**
+ * Connect the name beside a field. Other specs' connection types, with no limits, also fit these
+ * items when they run at the same time, and the name then offers a choice instead of one button.
+ */
+async function connectName(page: import('./fixtures').Page, label: string) {
+	const offer = page.getByTestId('connect-name').first();
+	await expect(offer).toBeVisible();
+	if ((await offer.evaluate((el) => el.tagName)) === 'SELECT') {
+		await offer.selectOption({ label });
+	} else {
+		await offer.click();
+	}
 }
 
 test('a name that is one of your items links to it, each name in a list on its own', async ({
@@ -112,7 +125,7 @@ test('a name matching an item of a type the item is not connected to stays plain
 });
 
 test('a linked name offers to connect, and connects only when asked', async ({ page, request }) => {
-	const { bookType, authorType, create } = await seed(request);
+	const { bookType, authorType, create, label } = await seed(request);
 	const dahl = uniqueName('Roald Dahl');
 	const author = await create(dahl, authorType.slug);
 	const book = await create(uniqueName('Matilda'), bookType.slug, { writer: dahl });
@@ -127,7 +140,7 @@ test('a linked name offers to connect, and connects only when asked', async ({ p
 			.length;
 	expect(await edgesOf()).toBe(0);
 
-	await connect.click();
+	await connectName(page, label);
 
 	await expect(page.getByTestId('connection-card')).toHaveCount(1);
 	await expect(page.getByTestId('connect-name')).toHaveCount(0);
