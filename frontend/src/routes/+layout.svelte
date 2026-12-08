@@ -18,7 +18,7 @@
 	import { TooltipProvider } from '$lib/components/ui/tooltip/index.js';
 	import AppSidebar from '$lib/components/app-sidebar.svelte';
 	import { sidebar } from '$lib/sidebar.svelte';
-	import { isManageRoute } from '$lib/manage-nav';
+	import { isManageRoute, navigationPeers } from '$lib/manage-nav';
 	import { isTextEntry } from '$lib/text-entry';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { PAGE_ALIGN, type PageAlignSource } from '$lib/page-context';
@@ -111,7 +111,7 @@
 		if (!document.startViewTransition || !animatesNavigation(navigation)) return;
 		// The CSS reads the direction to slide the pages the way the user travelled.
 		const root = document.documentElement;
-		root.dataset.navDirection = navigationDirection(navigation);
+		root.dataset.navDirection = navigationDirection(navigation, navigationPeers());
 		return new Promise((done) => {
 			const transition = document.startViewTransition(async () => {
 				done();

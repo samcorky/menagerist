@@ -199,6 +199,16 @@ export function manageGroups(can: ManagePermissionCheck): ManageGroup[] {
 	];
 }
 
+/**
+ * Every place the app's navigation lists, for the page change to treat as peers: switching
+ * between them is not a step in or out, so it fades rather than slides. Whatever the account may
+ * see, since the address says where it goes, not who is going.
+ */
+export function navigationPeers(): ReadonlySet<string> {
+	const entries = [...mainDestinations, ...manageGroups(() => true).flatMap((g) => g.items)];
+	return new Set([...entries.map((item) => item.href), '/settings', '/admin']);
+}
+
 /** The hub pages themselves, which list the entries below them rather than being one. */
 const HUB_HREFS: Record<ManageHub, string> = { settings: '/settings', admin: '/admin' };
 

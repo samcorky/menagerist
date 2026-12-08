@@ -6,6 +6,7 @@ import {
 	mainDestinations,
 	isManageRoute,
 	manageGroups,
+	navigationPeers,
 	visibleDestinations,
 	type ManagePermissionCheck
 } from '$lib/manage-nav';
@@ -222,5 +223,30 @@ describe('what changes the sources', () => {
 		['enrichment', false]
 	])('%s changes which sources are on: %s', (key, expected) => {
 		expect(changesSources(key)).toBe(expected);
+	});
+});
+
+describe('navigationPeers', () => {
+	it('holds every destination the navigation lists, and the two hubs', () => {
+		const peers = navigationPeers();
+		for (const item of mainDestinations) expect(peers.has(item.href)).toBe(true);
+		for (const group of manageGroups(() => true)) {
+			for (const item of group.items) expect(peers.has(item.href)).toBe(true);
+		}
+		expect(peers.has('/settings')).toBe(true);
+		expect(peers.has('/admin')).toBe(true);
+	});
+
+	it('does not hold a page inside a destination, such as one item or one collection', () => {
+		const peers = navigationPeers();
+		expect(peers.has('/items/123')).toBe(false);
+		expect(peers.has('/collections/shelf')).toBe(false);
+	});
+
+	it('includes destinations the account may not see, since the address says where, not who', () => {
+		const withoutAdmin = [...manageGroups(() => false).flatMap((g) => g.items)].map((i) => i.href);
+		const peers = navigationPeers();
+		expect([...peers]).toEqual(expect.arrayContaining(['/admin/users']));
+		expect(withoutAdmin).not.toContain('/admin/users');
 	});
 });

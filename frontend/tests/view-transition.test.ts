@@ -96,3 +96,61 @@ describe('navigationDirection', () => {
 		);
 	});
 });
+
+describe('navigationDirection between peers', () => {
+	const peers = new Set(['/items', '/library/item-types', '/library/saved-fields', '/admin/users']);
+
+	it('only fades when both ends are destinations, since they are peers and not steps', () => {
+		expect(
+			navigationDirection(
+				{
+					type: 'link',
+					from: at(null, '/library/item-types'),
+					to: at(null, '/library/saved-fields')
+				},
+				peers
+			)
+		).toBe('fade');
+		expect(
+			navigationDirection(
+				{ type: 'link', from: at(null, '/admin/users'), to: at(null, '/library/item-types') },
+				peers
+			)
+		).toBe('fade');
+	});
+
+	it('still slides into a page that is not a destination, from one that is', () => {
+		expect(
+			navigationDirection(
+				{ type: 'link', from: at(null, '/library/item-types'), to: at(null, '/items/123') },
+				peers
+			)
+		).toBe('forward');
+	});
+
+	it('still slides from a page that is not a destination, to one that is', () => {
+		expect(
+			navigationDirection(
+				{ type: 'link', from: at(null, '/items/123'), to: at(null, '/library/item-types') },
+				peers
+			)
+		).toBe('forward');
+	});
+
+	it('slides when the start is unknown, and keeps Back as a slide back', () => {
+		expect(
+			navigationDirection({ type: 'goto', from: null, to: at(null, '/library/item-types') }, peers)
+		).toBe('forward');
+		expect(
+			navigationDirection(
+				{
+					type: 'popstate',
+					delta: -1,
+					from: at(null, '/library/item-types'),
+					to: at(null, '/library/saved-fields')
+				},
+				peers
+			)
+		).toBe('back');
+	});
+});

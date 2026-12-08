@@ -27,16 +27,24 @@ export function animatesNavigation(navigation: {
 const TOP_LEVEL_PATHS = new Set(['/', '/items', '/collections', '/settings']);
 
 /**
- * How the page change should move. Back through history slides the way the user went; opening a
- * top-level destination from the nav is a switch between peers, so it only fades, as left and
- * right would imply an order they do not have. Every other navigation, Forward included, is a
- * step on.
+ * How the page change should move. Back through history slides the way the user went. A switch
+ * between destinations (two of the places the nav bar and sidebar list: `peers`) only fades, as
+ * left and right would imply an order they do not have, and so does opening one of the top-level
+ * four from anywhere. Every other navigation, Forward included, is a step on: into an item, a
+ * collection or a settings group, from a list or a destination.
  */
-export function navigationDirection(navigation: {
-	type: OnNavigate['type'];
-	delta?: number;
-	to?: { url: { pathname: string } } | null;
-}): 'forward' | 'back' | 'fade' {
+export function navigationDirection(
+	navigation: {
+		type: OnNavigate['type'];
+		delta?: number;
+		from?: { url: { pathname: string } } | null;
+		to?: { url: { pathname: string } } | null;
+	},
+	peers: ReadonlySet<string> = TOP_LEVEL_PATHS
+): 'forward' | 'back' | 'fade' {
 	if (navigation.type === 'popstate') return (navigation.delta ?? 0) < 0 ? 'back' : 'forward';
-	return TOP_LEVEL_PATHS.has(navigation.to?.url.pathname ?? '') ? 'fade' : 'forward';
+	const to = navigation.to?.url.pathname ?? '';
+	const from = navigation.from?.url.pathname ?? '';
+	if (TOP_LEVEL_PATHS.has(to)) return 'fade';
+	return peers.has(to) && peers.has(from) ? 'fade' : 'forward';
 }
