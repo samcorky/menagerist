@@ -26,6 +26,7 @@ from app.modules.enrichment.domain.new_fields import NewField
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
+from app.modules.enrichment.ports.item_pictures import HeldPictures, ItemPictures
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -56,6 +57,19 @@ class ReviewAllSourcesQuery:
 
 
 @dataclass(frozen=True, kw_only=True)
+class OfferedPicture:
+    """A picture a source offers for the record it was read from.
+
+    `saved` is whether the item already holds a copy of it.
+    """
+
+    provider: str
+    label: str
+    ref: str
+    saved: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class AllSourcesReview:
     """What the sources say about an item, field by field."""
 
@@ -68,6 +82,10 @@ class AllSourcesReview:
     taken_keys: list[str]
     # By source, what could be added as a choice.
     choice_offers: dict[str, list[ChoiceOffer]]
+    # The pictures of sources whose terms let them be kept, one for each record read.
+    pictures: list[OfferedPicture]
+    # Whether the item has a cover, which a picture kept as the cover would replace.
+    has_cover: bool = False
 
 
 class ReviewAllSources(
@@ -90,10 +108,12 @@ class ReviewAllSources(
         settings: ProviderSettings,
         item_types: ItemTypes,
         item_fields: ItemFields,
+        pictures: ItemPictures,
     ) -> None:
         super().__init__(repos, guard)
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields
+        self._pictures = pictures
 
     async def _handle(
         self, query: ReviewAllSourcesQuery, actor: Actor
@@ -113,6 +133,14 @@ class ReviewAllSources(
             scope=scope,
         )
         review = combine(found.values, item, given=found.given, order=found.order)
+        offered = [
+            read for read in found.read if read.pictures_saveable and read.record.image
+        ]
+        held = (
+            await self._pictures.held(actor, query.item_id)
+            if offered
+            else HeldPictures()
+        )
         return AllSourcesReview(
             rows=review.rows,
             unmapped=review.unmapped,
@@ -127,4 +155,16 @@ class ReviewAllSources(
                 )
                 for values in found.values
             },
+            pictures=[
+                OfferedPicture(
+                    provider=read.source.provider,
+                    label=read.label,
+                    ref=read.record.image,
+                    saved=(read.source.provider, read.record.image)
+                    in held.from_sources,
+                )
+                for read in offered
+                if read.record.image
+            ],
+            has_cover=held.has_cover,
         )

@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import type { CombinedReviewResponse, CombinedRowResponse } from '$lib/api/client';
+import type {
+	CombinedReviewResponse,
+	CombinedRowResponse,
+	OfferedPictureResponse
+} from '$lib/api/client';
 import {
+	appliedWords,
 	applyComparisonBody,
 	choicesFor,
+	NO_PICTURES,
+	pictureKey,
 	outcomeWords,
 	shownValue,
 	sourceNote,
 	splitRows,
 	tickAllEmpty,
-	tickedCount
+	tickedCount,
+	tickedPictures,
+	withCover,
+	withPictureTick
 } from '$lib/combined-review';
 
 const row = (over: Partial<CombinedRowResponse> = {}): CombinedRowResponse => ({
@@ -43,7 +53,9 @@ const review = (rows: CombinedRowResponse[]): CombinedReviewResponse => ({
 	fields: { length: 'Length', aka: 'Also known as' },
 	own_fields: [],
 	taken_keys: ['aka', 'length'],
-	choice_offers: []
+	choice_offers: [],
+	pictures: [],
+	has_cover: false
 });
 
 const labels = { wiki: 'Wikidata', films: 'TMDB' };
@@ -153,5 +165,71 @@ describe('words', () => {
 		expect(sourceNote({ ...state, status: 'unavailable', message: 'It did not answer.' })).toBe(
 			'TMDB: It did not answer.'
 		);
+	});
+});
+
+describe('pictures', () => {
+	const offered = (provider: string, saved = false): OfferedPictureResponse => ({
+		provider,
+		label: provider,
+		ref: `${provider}-1`,
+		image_url: `/api/v1/enrichment/providers/${provider}/images/${provider}-1`,
+		saved
+	});
+	const withPictures = (hasCover: boolean) => ({
+		...review([]),
+		pictures: [offered('openlibrary'), offered('wiki')],
+		has_cover: hasCover
+	});
+	const openlibrary = offered('openlibrary');
+	const wiki = offered('wiki');
+
+	it('names a picture by its source and reference', () => {
+		expect(pictureKey(openlibrary)).toBe('openlibrary:openlibrary-1');
+	});
+
+	it('makes the first picture ticked the cover when the item has none', () => {
+		const first = withPictureTick(withPictures(false), NO_PICTURES, openlibrary, true);
+		expect(first).toEqual({
+			ticks: { 'openlibrary:openlibrary-1': true },
+			cover: 'openlibrary:openlibrary-1'
+		});
+		const second = withPictureTick(withPictures(false), first, wiki, true);
+		expect(second.cover).toBe('openlibrary:openlibrary-1');
+	});
+
+	it('leaves the cover an item has alone unless the person picks one', () => {
+		const ticked = withPictureTick(withPictures(true), NO_PICTURES, openlibrary, true);
+		expect(ticked.cover).toBeNull();
+		expect(withCover(ticked, pictureKey(openlibrary)).cover).toBe('openlibrary:openlibrary-1');
+	});
+
+	it('unticking the cover picture leaves no cover picked', () => {
+		const ticked = withPictureTick(withPictures(false), NO_PICTURES, openlibrary, true);
+		expect(withPictureTick(withPictures(false), ticked, openlibrary, false).cover).toBeNull();
+	});
+
+	it('lists the ticked pictures in the order offered', () => {
+		const choices = {
+			ticks: { 'wiki:wiki-1': true, 'openlibrary:openlibrary-1': true },
+			cover: null
+		};
+		expect(tickedPictures(withPictures(false), choices).map((p) => p.provider)).toEqual([
+			'openlibrary',
+			'wiki'
+		]);
+	});
+
+	it('sends the ticked pictures, the cover one marked, and nothing when none are ticked', () => {
+		const choices = { ticks: { 'wiki:wiki-1': true }, cover: 'wiki:wiki-1' };
+		const body = applyComparisonBody(withPictures(false), none, {}, {}, [], [], choices);
+		expect(body.pictures).toEqual([{ provider: 'wiki', ref: 'wiki-1', as_cover: true }]);
+		expect(applyComparisonBody(withPictures(false), none, {}, {})).not.toHaveProperty('pictures');
+	});
+
+	it('says what an apply did', () => {
+		expect(appliedWords(1, 0)).toBe('Filled in 1 field');
+		expect(appliedWords(3, 1)).toBe('Filled in 3 fields and kept 1 picture');
+		expect(appliedWords(0, 2)).toBe('Kept 2 pictures');
 	});
 });

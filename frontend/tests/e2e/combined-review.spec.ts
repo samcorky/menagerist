@@ -48,6 +48,8 @@ const REVIEW = {
 	own_fields: [],
 	taken_keys: ['length', 'name', 'year'],
 	choice_offers: [],
+	pictures: [],
+	has_cover: false,
 	sources: [
 		state('wikidata', 'Wikidata'),
 		state('tmdb', 'TMDB'),
@@ -96,17 +98,30 @@ const REVIEW = {
 	]
 };
 
-async function openReview(page: Page, itemId: string, applied: unknown[]) {
+async function openReview(
+	page: Page,
+	itemId: string,
+	applied: unknown[],
+	review: object = REVIEW,
+	result: object = {}
+) {
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({
 			json: [source('wikidata', 'Wikidata'), source('tmdb', 'TMDB')]
 		})
 	);
-	await page.route('**/enrichment/items/*/comparison', (route) => route.fulfill({ json: REVIEW }));
+	await page.route('**/enrichment/items/*/comparison', (route) => route.fulfill({ json: review }));
 	await page.route('**/enrichment/items/*/comparison/apply', (route) => {
 		applied.push(route.request().postDataJSON());
 		return route.fulfill({
-			json: { version: '2026-12-05T12:00:05Z', applied: ['length', 'year'], undo_id: 'u1' }
+			json: {
+				version: '2026-12-05T12:00:05Z',
+				applied: ['length', 'year'],
+				undo_id: 'u1',
+				pictures: 0,
+				problems: [],
+				...result
+			}
 		});
 	});
 	await page.goto(`/items/${itemId}`);
@@ -331,4 +346,107 @@ test('a value that is not a choice yet is added only when ticked (#965)', async 
 	await expect.poll(() => applied.length).toBe(1);
 	expect(applied[0]).toMatchObject({ new_choices: [{ target: 'genres', value: 'Western' }] });
 	expect(asked[0]).not.toHaveProperty('new_choices.0');
+});
+
+const PIXEL = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+	'base64'
+);
+
+const PICTURED = {
+	...REVIEW,
+	rows: [],
+	unmapped: [],
+	pictures: [
+		{
+			provider: 'open_library',
+			label: 'Open Library',
+			ref: 'cover-1',
+			image_url: '/api/v1/enrichment/providers/open_library/images/cover-1',
+			saved: false
+		},
+		{
+			provider: 'wikidata',
+			label: 'Wikidata',
+			ref: 'photo-1',
+			image_url: '/api/v1/enrichment/providers/wikidata/images/photo-1',
+			saved: true
+		}
+	]
+};
+
+async function openPictured(page: Page, itemId: string, applied: unknown[], review: object) {
+	await page.route('**/enrichment/providers/*/images/*', (route) =>
+		route.fulfill({ body: PIXEL, contentType: 'image/png' })
+	);
+	return openReview(page, itemId, applied, review, { applied: [], pictures: 1 });
+}
+
+test('the pictures sources offer are kept when ticked, the first as the cover of an item with none', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const applied: unknown[] = [];
+	const dialog = await openPictured(page, item.id, applied, PICTURED);
+
+	const pictures = dialog.getByTestId('review-pictures');
+	await expect(pictures).toContainText('A picture may carry its publisher');
+	await expect(pictures.getByTestId('review-picture')).toHaveCount(2);
+	// A copy the item already holds is not offered again.
+	await expect(pictures.getByText('Already saved')).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Apply (0)' })).toBeDisabled();
+
+	await pictures.getByLabel('Keep this picture').check();
+	await expect(pictures.getByLabel('Use as cover')).toBeChecked();
+	await expect(dialog.getByRole('button', { name: 'Apply (1)' })).toBeEnabled();
+	await dialog.getByRole('button', { name: 'Apply (1)' }).click();
+
+	await expect(page.getByText('Kept 1 picture')).toBeVisible();
+	expect(applied).toEqual([
+		{
+			version: REVIEW.version,
+			fields: [],
+			records: {},
+			mappings: {},
+			pictures: [{ provider: 'open_library', ref: 'cover-1', as_cover: true }]
+		}
+	]);
+});
+
+test('a picture does not replace a cover the item has unless that is chosen', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	const applied: unknown[] = [];
+	const dialog = await openPictured(page, item.id, applied, { ...PICTURED, has_cover: true });
+
+	const pictures = dialog.getByTestId('review-pictures');
+	await pictures.getByLabel('Keep this picture').check();
+	await expect(pictures.getByLabel('Use as cover instead')).not.toBeChecked();
+	await dialog.getByRole('button', { name: 'Apply (1)' }).click();
+	await expect(page.getByText('Kept 1 picture')).toBeVisible();
+	expect(applied).toHaveLength(1);
+	expect((applied[0] as { pictures: unknown[] }).pictures).toEqual([
+		{ provider: 'open_library', ref: 'cover-1', as_cover: false }
+	]);
+});
+
+test('a picture the source cannot serve is not offered', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await page.route('**/enrichment/providers/*/images/*', (route) =>
+		route.fulfill({ body: PIXEL, contentType: 'image/png' })
+	);
+	// The later route wins.
+	await page.route('**/enrichment/providers/open_library/images/*', (route) =>
+		route.fulfill({ status: 404 })
+	);
+	const dialog = await openReview(page, item.id, [], PICTURED);
+
+	await expect(dialog.getByTestId('review-picture')).toHaveCount(1);
+	await expect(dialog.getByText('Already saved')).toBeVisible();
 });

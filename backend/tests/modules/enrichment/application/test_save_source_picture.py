@@ -1,10 +1,12 @@
 """SaveSourcePicture: keep a source's picture as an item's own file."""
 
 import uuid
-from dataclasses import dataclass
 
 import pytest
 
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -30,7 +32,6 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     RecordKind,
 )
-from app.modules.enrichment.ports.item_pictures import SavedPicture
 from app.modules.enrichment.ports.item_types import ItemType
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
@@ -40,33 +41,6 @@ from app.shared_kernel.errors import ForbiddenError, NotFoundError
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 ITEM = uuid.UUID(int=0x10)
 KINDS = (RecordKind(key="movie", label="Films"),)
-
-
-@dataclass
-class _Saved:
-    item_id: uuid.UUID
-    picture: SavedPicture
-    field_key: str | None
-    as_cover: bool
-
-
-class _Pictures:
-    """Records what was kept, and answers with a made-up file id."""
-
-    def __init__(self) -> None:
-        self.saved: list[_Saved] = []
-
-    async def save(
-        self,
-        actor: Actor,
-        item_id: uuid.UUID,
-        picture: SavedPicture,
-        *,
-        field_key: str | None,
-        as_cover: bool,
-    ) -> uuid.UUID:
-        self.saved.append(_Saved(item_id, picture, field_key, as_cover))
-        return uuid.UUID(int=0xF1)
 
 
 def _provider(*, saveable: bool) -> InMemoryEnrichmentProvider:
@@ -88,7 +62,7 @@ def _provider(*, saveable: bool) -> InMemoryEnrichmentProvider:
 
 def _use_case(
     provider: InMemoryEnrichmentProvider,
-    pictures: _Pictures,
+    pictures: InMemoryItemPictures,
     *,
     enabled: bool = True,
     guard: InMemoryAccessGuard | None = None,
@@ -118,14 +92,14 @@ def _command(**over: object) -> SaveSourcePictureCommand:
 
 async def test_the_large_picture_is_kept_as_the_items_own_file() -> None:
     """What is saved is the large version, named for its source, with its type."""
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     file_id = await _use_case(_provider(saveable=True), pictures).handle(
         _command(field_key="box", as_cover=True), ALICE
     )
 
-    assert file_id == uuid.UUID(int=0xF1)
     [saved] = pictures.saved
+    assert file_id == saved.file_id
     assert saved.item_id == ITEM
     assert (saved.field_key, saved.as_cover) == ("box", True)
     assert saved.picture.data == b"large"
@@ -151,7 +125,7 @@ async def test_the_file_name_ends_as_its_type_does(
     provider.large_images["poster"] = ProviderImage(
         content_type=content_type, data=b"x"
     )
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     await _use_case(provider, pictures).handle(_command(), ALICE)
 
@@ -161,7 +135,7 @@ async def test_the_file_name_ends_as_its_type_does(
 async def test_a_source_that_does_not_allow_saving_is_never_asked() -> None:
     """Its pictures are shown, not kept, and the source is not even fetched from."""
     provider = _provider(saveable=False)
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     with pytest.raises(PicturesNotSavableError):
         await _use_case(provider, pictures).handle(_command(), ALICE)
@@ -172,7 +146,7 @@ async def test_a_source_that_does_not_allow_saving_is_never_asked() -> None:
 
 async def test_a_source_that_is_off_cannot_be_saved_from() -> None:
     """The same rule as showing its pictures."""
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     with pytest.raises(ProviderDisabledError):
         await _use_case(_provider(saveable=True), pictures, enabled=False).handle(
@@ -184,7 +158,7 @@ async def test_a_source_that_is_off_cannot_be_saved_from() -> None:
 
 async def test_a_picture_the_source_lacks_is_not_found_and_nothing_is_kept() -> None:
     """A missing picture is the source's not-found, passed on."""
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     with pytest.raises(NotFoundError):
         await _use_case(_provider(saveable=True), pictures).handle(
@@ -197,7 +171,7 @@ async def test_a_picture_the_source_lacks_is_not_found_and_nothing_is_kept() -> 
 async def test_saving_needs_the_permission_to_write_sources() -> None:
     """It is a write, so a read-only actor is refused."""
     guard = InMemoryAccessGuard(deny=True)
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     with pytest.raises(ForbiddenError):
         await _use_case(_provider(saveable=True), pictures, guard=guard).handle(
@@ -213,7 +187,7 @@ async def test_an_item_that_is_not_theirs_is_refused_before_the_source_is_asked(
 ):
     """Nothing is fetched for an item the person cannot see."""
     provider = _provider(saveable=True)
-    pictures = _Pictures()
+    pictures = InMemoryItemPictures()
 
     with pytest.raises(ItemNotFoundError):
         await _use_case(provider, pictures, owner=uuid.UUID(int=0xB2)).handle(

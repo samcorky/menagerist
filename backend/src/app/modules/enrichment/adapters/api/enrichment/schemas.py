@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Final
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedPicture,
     AcceptedValue,
     ApplyAllSourcesCommand,
 )
@@ -26,7 +27,10 @@ from app.modules.enrichment.application.look_up_records import (
     LookUpRecordsQuery,
 )
 from app.modules.enrichment.application.read_all_sources import SourceStatus
-from app.modules.enrichment.application.review_all_sources import ReviewAllSourcesQuery
+from app.modules.enrichment.application.review_all_sources import (
+    OfferedPicture,
+    ReviewAllSourcesQuery,
+)
 from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.save_source_picture import (
     SaveSourcePictureCommand,
@@ -1003,7 +1007,56 @@ COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
     "own_fields": [],
     "taken_keys": ["born", "name"],
     "choice_offers": [],
+    "pictures": [
+        {
+            "provider": "openlibrary",
+            "label": "Open Library",
+            "ref": "8231856-L",
+            "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+            "saved": False,
+        }
+    ],
+    "has_cover": False,
 }
+
+
+class OfferedPictureResponse(BaseModel):
+    """A picture a source offers for its record, which could be kept on the item."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "openlibrary",
+                    "label": "Open Library",
+                    "ref": "8231856-L",
+                    "image_url": (
+                        "/api/v1/enrichment/providers/openlibrary/images/8231856-L"
+                    ),
+                    "saved": False,
+                }
+            ]
+        }
+    )
+
+    provider: str = Field(description="Key of the source that offers it.")
+    label: str = Field(description="The source's name, for people.")
+    ref: str = Field(
+        description="The source's reference to the picture, to send back to keep it."
+    )
+    image_url: str = Field(description="Where to load the picture to look at.")
+    saved: bool = Field(description="Whether the item already holds a copy of it.")
+
+    @classmethod
+    def from_domain(cls, picture: OfferedPicture) -> OfferedPictureResponse:
+        """Build from an offered picture."""
+        return cls(
+            provider=picture.provider,
+            label=picture.label,
+            ref=picture.ref,
+            image_url=f"{IMAGE_PATH}/{picture.provider}/images/{picture.ref}",
+            saved=picture.saved,
+        )
 
 
 class CombinedReviewRequest(RequestModel):
@@ -1195,6 +1248,14 @@ class CombinedReviewResponse(BaseModel):
     choice_offers: list[ChoiceOfferResponse] = Field(
         description="Values that could be added as choices of a field."
     )
+    pictures: list[OfferedPictureResponse] = Field(
+        description="Pictures that sources whose terms allow it offer, to keep as the "
+        + "item's own files. Rights to a picture vary, and may be its publisher's."
+    )
+    has_cover: bool = Field(
+        description="Whether the item has a cover, which keeping a picture as the "
+        + "cover would replace. Only read when `pictures` is not empty."
+    )
 
     @classmethod
     def from_domain(cls, review: AllSourcesReview) -> CombinedReviewResponse:
@@ -1212,6 +1273,8 @@ class CombinedReviewResponse(BaseModel):
                 for provider, offers in review.choice_offers.items()
                 for found in ChoiceOfferResponse.of(provider, offers)
             ],
+            pictures=[OfferedPictureResponse.from_domain(p) for p in review.pictures],
+            has_cover=review.has_cover,
         )
 
 
@@ -1233,6 +1296,31 @@ class AcceptedValueRequest(RequestModel):
     )
 
 
+ACCEPTED_PICTURE_EXAMPLE: dict[str, Any] = {
+    "provider": "openlibrary",
+    "ref": "8231856-L",
+    "as_cover": False,
+}
+
+
+class AcceptedPictureRequest(RequestModel):
+    """A source picture the person ticked in a combined review."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [ACCEPTED_PICTURE_EXAMPLE]}
+    )
+
+    provider: str = Field(description="Key of the source that offers it.")
+    ref: str = Field(
+        description="The source's reference to the picture, from the review.",
+        max_length=500,
+    )
+    as_cover: bool = Field(
+        default=False,
+        description="Whether to make it the item's cover, replacing any it has.",
+    )
+
+
 class ApplyComparisonRequest(RequestModel):
     """The choices made in a review of all of an item's sources."""
 
@@ -1250,7 +1338,13 @@ class ApplyComparisonRequest(RequestModel):
 
     version: datetime = Field(description="The item's version from the review.")
     fields: list[AcceptedValueRequest] = Field(
-        description="The fields ticked.", max_length=100
+        description="The fields ticked. May be empty when pictures are ticked.",
+        max_length=100,
+    )
+    pictures: list[AcceptedPictureRequest] = Field(
+        default_factory=list,
+        description="The pictures ticked, to be kept as the item's own files.",
+        max_length=10,
     )
     records: dict[str, str] = Field(
         default_factory=dict,
@@ -1286,6 +1380,10 @@ class ApplyComparisonRequest(RequestModel):
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
             new_choices=[added.to_domain() for added in self.new_choices],
+            pictures=[
+                AcceptedPicture(provider=p.provider, ref=p.ref, as_cover=p.as_cover)
+                for p in self.pictures
+            ],
         )
 
 
@@ -1293,6 +1391,8 @@ APPLY_COMPARISON_EXAMPLE: dict[str, Any] = {
     "version": "2026-12-05T12:00:05Z",
     "applied": ["born"],
     "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+    "pictures": 1,
+    "problems": [],
 }
 
 
@@ -1308,12 +1408,23 @@ class ApplyComparisonResponse(BaseModel):
     undo_id: str | None = Field(
         description="A token to undo this with, or null if it cannot be undone."
     )
+    pictures: int = Field(
+        description="How many pictures were kept as the item's files."
+    )
+    problems: list[str] = Field(
+        description="Why each picture that could not be kept was not. The fields "
+        + "are written all the same."
+    )
 
     @classmethod
     def from_domain(cls, result: ApplyAllSourcesResult) -> ApplyComparisonResponse:
         """Build from a result."""
         return cls(
-            version=result.version, applied=result.applied, undo_id=result.undo_id
+            version=result.version,
+            applied=result.applied,
+            undo_id=result.undo_id,
+            pictures=result.pictures,
+            problems=result.problems,
         )
 
 

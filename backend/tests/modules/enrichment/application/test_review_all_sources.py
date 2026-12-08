@@ -17,6 +17,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
     InMemoryItemFields,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -129,6 +132,7 @@ class _World:
             InMemoryProviderSettings(list(keys if enabled is None else enabled)),
             item_types,
             items,
+            InMemoryItemPictures(),
         )
 
     async def set_up(self, *linked: str) -> None:

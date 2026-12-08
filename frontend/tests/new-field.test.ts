@@ -37,7 +37,7 @@ describe('pointingElsewhere', () => {
 });
 
 describe('applying', () => {
-	const empty = { version: 'v', rows: [] };
+	const empty = { version: 'v', rows: [], pictures: [] };
 
 	it('sends the new fields with a review of one source', () => {
 		const review = { ...empty, external_id: 'm1' } as unknown as Parameters<typeof applyBody>[0];

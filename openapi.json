@@ -27896,7 +27896,17 @@
                     "born",
                     "name"
                   ],
-                  "choice_offers": []
+                  "choice_offers": [],
+                  "pictures": [
+                    {
+                      "provider": "openlibrary",
+                      "label": "Open Library",
+                      "ref": "8231856-L",
+                      "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+                      "saved": false
+                    }
+                  ],
+                  "has_cover": false
                 }
               }
             }
@@ -28125,7 +28135,9 @@
                   "applied": [
                     "born"
                   ],
-                  "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp"
+                  "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+                  "pictures": 1,
+                  "problems": []
                 }
               }
             }
@@ -43908,6 +43920,42 @@
           }
         ]
       },
+      "AcceptedPictureRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source that offers it."
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Ref",
+            "description": "The source's reference to the picture, from the review."
+          },
+          "as_cover": {
+            "type": "boolean",
+            "title": "As Cover",
+            "description": "Whether to make it the item's cover, replacing any it has.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "ref"
+        ],
+        "title": "AcceptedPictureRequest",
+        "description": "A source picture the person ticked in a combined review.",
+        "examples": [
+          {
+            "as_cover": false,
+            "provider": "openlibrary",
+            "ref": "8231856-L"
+          }
+        ]
+      },
       "AcceptedValueRequest": {
         "properties": {
           "target": {
@@ -44249,7 +44297,16 @@
             "type": "array",
             "maxItems": 100,
             "title": "Fields",
-            "description": "The fields ticked."
+            "description": "The fields ticked. May be empty when pictures are ticked."
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/AcceptedPictureRequest"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Pictures",
+            "description": "The pictures ticked, to be kept as the item's own files."
           },
           "records": {
             "additionalProperties": {
@@ -44338,13 +44395,28 @@
             ],
             "title": "Undo Id",
             "description": "A token to undo this with, or null if it cannot be undone."
+          },
+          "pictures": {
+            "type": "integer",
+            "title": "Pictures",
+            "description": "How many pictures were kept as the item's files."
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Why each picture that could not be kept was not. The fields are written all the same."
           }
         },
         "type": "object",
         "required": [
           "version",
           "applied",
-          "undo_id"
+          "undo_id",
+          "pictures",
+          "problems"
         ],
         "title": "ApplyComparisonResponse",
         "description": "What applying a combined review wrote.",
@@ -44353,6 +44425,8 @@
             "applied": [
               "born"
             ],
+            "pictures": 1,
+            "problems": [],
             "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
             "version": "2026-12-05T12:00:05Z"
           }
@@ -46554,6 +46628,19 @@
             "type": "array",
             "title": "Choice Offers",
             "description": "Values that could be added as choices of a field."
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedPictureResponse"
+            },
+            "type": "array",
+            "title": "Pictures",
+            "description": "Pictures that sources whose terms allow it offer, to keep as the item's own files. Rights to a picture vary, and may be its publisher's."
+          },
+          "has_cover": {
+            "type": "boolean",
+            "title": "Has Cover",
+            "description": "Whether the item has a cover, which keeping a picture as the cover would replace. Only read when `pictures` is not empty."
           }
         },
         "type": "object",
@@ -46565,7 +46652,9 @@
           "fields",
           "own_fields",
           "taken_keys",
-          "choice_offers"
+          "choice_offers",
+          "pictures",
+          "has_cover"
         ],
         "title": "CombinedReviewResponse",
         "description": "What all of a type's sources say about an item, field by field.",
@@ -46576,7 +46665,17 @@
               "born": "Born",
               "name": "Name"
             },
+            "has_cover": false,
             "own_fields": [],
+            "pictures": [
+              {
+                "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+                "label": "Open Library",
+                "provider": "openlibrary",
+                "ref": "8231856-L",
+                "saved": false
+              }
+            ],
             "rows": [
               {
                 "chosen_from": [
@@ -52990,6 +53089,54 @@
             "provider": "tmdb",
             "source_field": "birthday",
             "value": "1964-09-02"
+          }
+        ]
+      },
+      "OfferedPictureResponse": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source that offers it."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "The source's name, for people."
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "The source's reference to the picture, to send back to keep it."
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "Where to load the picture to look at."
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "Whether the item already holds a copy of it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "label",
+          "ref",
+          "image_url",
+          "saved"
+        ],
+        "title": "OfferedPictureResponse",
+        "description": "A picture a source offers for its record, which could be kept on the item.",
+        "examples": [
+          {
+            "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+            "label": "Open Library",
+            "provider": "openlibrary",
+            "ref": "8231856-L",
+            "saved": false
           }
         ]
       },

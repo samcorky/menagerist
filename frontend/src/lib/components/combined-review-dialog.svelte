@@ -15,15 +15,24 @@
 	import CombinedRow from '$lib/components/combined-row.svelte';
 	import UnplacedValue from '$lib/components/unplaced-value.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import {
+		appliedWords,
 		applyComparisonBody,
 		choicesFor,
+		NO_PICTURES,
+		pictureKey,
 		sourceNote,
 		splitRows,
 		tickAllEmpty,
 		tickedCount,
-		type CombinedChoices
+		tickedPictures,
+		withCover,
+		withPictureTick,
+		type CombinedChoices,
+		type PictureChoices
 	} from '$lib/combined-review';
 	import { newField, pointingElsewhere, type NewFieldKind } from '$lib/new-field';
 	import { announceApplied } from '$lib/undo-enrichment';
@@ -54,6 +63,9 @@
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
 	let showSettled = $state(false);
+	let pictureChoices = $state<PictureChoices>(NO_PICTURES);
+	// A picture a source cannot serve is not offered to be kept.
+	const unreadable = new SvelteSet<string>();
 
 	// Only the latest read may land, so choosing quickly cannot show an older answer.
 	let requestId = 0;
@@ -68,6 +80,8 @@
 			newFields = [];
 			newChoices = [];
 			choices = { ticks: {}, picks: {} };
+			pictureChoices = NO_PICTURES;
+			unreadable.clear();
 			showSettled = false;
 			void load();
 		});
@@ -174,7 +188,15 @@
 		const count = tickedCount(review, choices.ticks);
 		const result = await applyItemComparison({
 			path: { node_id: itemId },
-			body: applyComparisonBody(review, choices, {}, mappings, newFields, newChoices)
+			body: applyComparisonBody(
+				review,
+				choices,
+				{},
+				mappings,
+				newFields,
+				newChoices,
+				pictureChoices
+			)
 		});
 		applying = false;
 		if (result.error || !result.data) {
@@ -191,7 +213,12 @@
 		}
 		onOpenChange(false);
 		onChanged();
-		announceApplied(itemId, count, result.data.undo_id, onChanged);
+		announceApplied(itemId, count, result.data.undo_id, onChanged, {
+			title: appliedWords(count, result.data.pictures)
+		});
+		for (const problem of result.data.problems) {
+			toast.warning("Couldn't keep a picture", { description: problem });
+		}
 	}
 
 	const labels = $derived(
@@ -203,7 +230,9 @@
 	);
 	const split = $derived(splitRows(review?.rows ?? []));
 	const shown = $derived(showSettled ? [...split.open, ...split.settled] : split.open);
-	const count = $derived(review ? tickedCount(review, choices.ticks) : 0);
+	const pictures = $derived((review?.pictures ?? []).filter((p) => !unreadable.has(pictureKey(p))));
+	const keptPictures = $derived(review ? tickedPictures(review, pictureChoices).length : 0);
+	const count = $derived((review ? tickedCount(review, choices.ticks) : 0) + keptPictures);
 	const hasEmpty = $derived(split.open.some((row) => row.status === 'new'));
 </script>
 
@@ -225,9 +254,9 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if review.rows.length === 0}
+				{#if review.rows.length === 0 && pictures.length === 0}
 					<p class="text-sm text-muted-foreground">Your sources have nothing to fill in.</p>
-				{:else if split.open.length === 0}
+				{:else if review.rows.length > 0 && split.open.length === 0}
 					<p class="text-sm text-muted-foreground">Everything is already as your sources say.</p>
 				{/if}
 				{#if shown.length > 0}
@@ -247,6 +276,70 @@
 							/>
 						{/each}
 					</ul>
+				{/if}
+				{#if pictures.length > 0 && review}
+					<section aria-label="Pictures" data-testid="review-pictures" class="space-y-2">
+						<h3 class="text-sm font-semibold">Pictures</h3>
+						<p class="text-xs text-muted-foreground">
+							Kept as the item's own photos, so they work offline. A picture may carry its
+							publisher's rights.
+						</p>
+						<ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+							{#each pictures as picture (pictureKey(picture))}
+								{@const key = pictureKey(picture)}
+								<li
+									class="flex min-w-0 flex-col gap-1.5 rounded-2xl border bg-card p-2"
+									data-testid="review-picture"
+								>
+									<div class="relative overflow-hidden rounded-xl bg-muted/40">
+										<img
+											src={picture.image_url}
+											alt=""
+											loading="lazy"
+											onerror={() => unreadable.add(key)}
+											class="aspect-square w-full object-cover"
+										/>
+										<span
+											class="absolute top-1.5 left-1.5 block max-w-[calc(100%-0.75rem)] truncate rounded-full bg-black/80 px-2 py-0.5 text-xs leading-4 font-medium text-white"
+										>
+											{picture.label}
+										</span>
+									</div>
+									{#if picture.saved}
+										<span class="px-1 text-xs text-muted-foreground">Already saved</span>
+									{:else}
+										<div class="flex items-center gap-2 pointer-coarse:min-h-11">
+											<Checkbox
+												id="keep-{key}"
+												checked={pictureChoices.ticks[key] === true}
+												onCheckedChange={(on) =>
+													(pictureChoices = withPictureTick(
+														review!,
+														pictureChoices,
+														picture,
+														on === true
+													))}
+											/>
+											<Label for="keep-{key}" class="text-xs">Keep this picture</Label>
+										</div>
+										{#if pictureChoices.ticks[key]}
+											<div class="flex items-center gap-2 pointer-coarse:min-h-11">
+												<Checkbox
+													id="cover-{key}"
+													checked={pictureChoices.cover === key}
+													onCheckedChange={(on) =>
+														(pictureChoices = withCover(pictureChoices, on === true ? key : null))}
+												/>
+												<Label for="cover-{key}" class="text-xs">
+													{review.has_cover ? 'Use as cover instead' : 'Use as cover'}
+												</Label>
+											</div>
+										{/if}
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</section>
 				{/if}
 				{#if split.settled.length > 0}
 					<Button

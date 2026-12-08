@@ -21,6 +21,9 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
 from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
     InMemoryItemFields,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -39,6 +42,7 @@ from app.modules.enrichment.application.enrich_now import (
 from app.modules.enrichment.application.match_by_name import link_by_name
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -116,6 +120,14 @@ class _World:
         )
         self.settings = InMemoryProviderSettings(["wiki", "films"])
         self.store = InMemoryShortLivedStore()
+        self.pictures = InMemoryItemPictures()
+        self.save_picture = SaveSourcePicture(
+            InMemoryAccessGuard(),
+            self.registry,
+            self.settings,
+            self.pictures,
+            self.item_types,
+        )
 
     async def set_up(
         self,
@@ -154,6 +166,8 @@ class _World:
             self.item_types,
             self.items,
             self.store,
+            self.pictures,
+            self.save_picture,
         ).handle(EnrichNowCommand(item_id=ITEM), actor)
 
     async def item(self) -> ItemSnapshot:
@@ -311,9 +325,13 @@ async def test_the_whole_go_is_undone_with_its_token() -> None:
     result = await world.enrich()
     assert result.undo_id is not None
 
-    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
-        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
-    )
+    await UndoReview(
+        world.uow,
+        InMemoryAccessGuard(),
+        world.items,
+        world.store,
+        InMemoryItemPictures(),
+    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
 
     assert (await world.item()).attributes == {}
 

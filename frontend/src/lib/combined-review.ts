@@ -4,6 +4,7 @@ import type {
 	CombinedRowResponse,
 	NewChoiceRequest,
 	NewFieldRequest,
+	OfferedPictureResponse,
 	SourceStateResponse
 } from '$lib/api/client';
 
@@ -58,13 +59,66 @@ export function tickedCount(
 	return review.rows.filter((row) => ticks[row.target]).length;
 }
 
+/** Which of the pictures sources offer are ticked, and which of those becomes the cover. */
+export type PictureChoices = {
+	/** Whether each picture is ticked, by `pictureKey`. */
+	ticks: Record<string, boolean>;
+	/** The picture to make the cover, or null to leave the item's cover as it is. */
+	cover: string | null;
+};
+
+export const NO_PICTURES: PictureChoices = { ticks: {}, cover: null };
+
+export const pictureKey = (picture: Pick<OfferedPictureResponse, 'provider' | 'ref'>) =>
+	`${picture.provider}:${picture.ref}`;
+
+/** The pictures offered that are ticked, in the order offered. */
+export function tickedPictures(
+	review: CombinedReviewResponse,
+	choices: PictureChoices
+): OfferedPictureResponse[] {
+	return review.pictures.filter((picture) => choices.ticks[pictureKey(picture)]);
+}
+
+/**
+ * Tick or untick a picture. The first one ticked becomes the cover when the item has none, and
+ * unticking the cover leaves it without one picked.
+ */
+export function withPictureTick(
+	review: CombinedReviewResponse,
+	choices: PictureChoices,
+	picture: OfferedPictureResponse,
+	on: boolean
+): PictureChoices {
+	const key = pictureKey(picture);
+	const ticks = { ...choices.ticks, [key]: on };
+	let cover = choices.cover;
+	if (!on && cover === key) cover = null;
+	if (on && cover === null && !review.has_cover) cover = key;
+	return { ticks, cover };
+}
+
+/** Make a ticked picture the cover, or with `null`, leave the item's cover as it is. */
+export function withCover(choices: PictureChoices, key: string | null): PictureChoices {
+	return { ...choices, cover: key };
+}
+
+/** What an apply did, in words: the fields filled and the pictures kept. */
+export function appliedWords(fields: number, pictures: number): string {
+	const filled = fields === 1 ? '1 field' : `${fields} fields`;
+	const kept = pictures === 1 ? '1 picture' : `${pictures} pictures`;
+	if (fields > 0 && pictures > 0) return `Filled in ${filled} and kept ${kept}`;
+	return pictures > 0 ? `Kept ${kept}` : `Filled in ${filled}`;
+}
+
 export function applyComparisonBody(
 	review: CombinedReviewResponse,
 	choices: CombinedChoices,
 	records: Record<string, string>,
 	mappings: Record<string, Record<string, string>>,
 	newFields: NewFieldRequest[] = [],
-	newChoices: NewChoiceRequest[] = []
+	newChoices: NewChoiceRequest[] = [],
+	pictures: PictureChoices = NO_PICTURES
 ): ApplyComparisonRequest {
 	const fields = review.rows
 		.filter((row) => choices.ticks[row.target])
@@ -72,13 +126,19 @@ export function applyComparisonBody(
 			const provider = choices.picks[row.target];
 			return provider ? { target: row.target, provider } : { target: row.target };
 		});
+	const kept = tickedPictures(review, pictures).map((picture) => ({
+		provider: picture.provider,
+		ref: picture.ref,
+		as_cover: pictures.cover === pictureKey(picture)
+	}));
 	return {
 		version: review.version,
 		fields,
 		records,
 		mappings,
 		...(newFields.length > 0 && { new_fields: newFields }),
-		...(newChoices.length > 0 && { new_choices: newChoices })
+		...(newChoices.length > 0 && { new_choices: newChoices }),
+		...(kept.length > 0 && { pictures: kept })
 	};
 }
 
