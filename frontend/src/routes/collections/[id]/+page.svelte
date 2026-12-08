@@ -512,6 +512,16 @@
 		return effectiveSchema(itemTypes.find((t) => t.slug === slug));
 	}
 
+	/**
+	 * Take a collection the server has just saved as the page's. A read begun before the save
+	 * would land after it with the old answer and put the old values back (a description just
+	 * emptied, a name just changed), so reads still on their way are dropped.
+	 */
+	function adopt(saved: CollectionResponse) {
+		collectionSeq += 1;
+		collection = saved;
+	}
+
 	// `id` is the address segment on the first load, then always the canonical id, so the ETag
 	// cache key is `/collection/<uuid>` for every later call. `quiet` keeps the skeleton away.
 	async function loadCollection(id: string, quiet = false) {
@@ -688,7 +698,7 @@
 		try {
 			const updated = await updateDefinition(id, definition);
 			if (id !== collection?.id) return;
-			collection = updated;
+			adopt(updated);
 			updateOpen = false;
 			clearNarrowing();
 			toast.success('Collection updated');
@@ -850,7 +860,7 @@
 		try {
 			const updated = await updateDefinition(id, next);
 			if (id !== collection?.id) return false;
-			collection = updated;
+			adopt(updated);
 			list.clear();
 			toast.success('Conditions saved');
 			return true;
@@ -1060,7 +1070,7 @@
 			}
 			return;
 		}
-		collection = result.data;
+		adopt(result.data);
 		showCanonicalAddress(result.data);
 		handleEditOpenChange(false);
 		toast.success('Collection saved');
@@ -1094,7 +1104,7 @@
 			}
 			return;
 		}
-		collection = result.data;
+		adopt(result.data);
 		editSlug = result.data.slug;
 		showCanonicalAddress(result.data);
 	}
@@ -1168,7 +1178,7 @@
 						{collection}
 						{catalogue}
 						typeSlugs={typeCounts.flatMap((t) => (t.type === null ? [] : [t.type]))}
-						onchange={(updated) => (collection = updated)}
+						onchange={adopt}
 					/>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">

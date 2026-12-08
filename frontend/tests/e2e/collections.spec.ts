@@ -505,6 +505,51 @@ test('clears and edits a collection description', async ({ page, request }) => {
 	await expect(page.getByText(description, { exact: true })).toHaveCount(0);
 });
 
+test('a read that began before a save cannot put the old description back', async ({
+	page,
+	request
+}) => {
+	const description = uniqueName('About');
+	const collection = await makeCollection(request, uniqueName('Raced'), description);
+	const { slug } = (await (await request.get(`/api/v1/collections/${collection.id}`)).json()) as {
+		slug: string;
+	};
+
+	// Opened by its slug, the page reads the collection again by its id once it has loaded
+	// (so later versions are kept under the id). That second read is answered at once with
+	// what the collection holds, and then held back before the page sees it.
+	const held: (() => void)[] = [];
+	await page.route(new RegExp(`/api/v1/collections/${collection.id}$`), async (route) => {
+		if (route.request().method() !== 'GET') return route.continue();
+		const response = await route.fetch();
+		await new Promise<void>((resolve) => held.push(resolve));
+		return route.fulfill({ response });
+	});
+	await page.goto(`/collections/${slug}`);
+	await expect(page.getByText(description, { exact: true })).toBeVisible();
+	await expect.poll(() => held.length).toBeGreaterThan(0);
+
+	// The description is saved while that read is on its way.
+	const edited = uniqueName('Edited about');
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit collection' });
+	await dialog.getByLabel('Description').fill(edited);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('Collection saved')).toBeVisible();
+	await expect(page.getByText(edited, { exact: true })).toBeVisible();
+
+	// Now the old answer lands. It was made before the save, so it must not be drawn.
+	const landed = page.waitForResponse(
+		(r) =>
+			r.request().method() === 'GET' && r.url().endsWith(`/api/v1/collections/${collection.id}`)
+	);
+	for (const release of held.splice(0)) release();
+	await landed;
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+	await expect(page.getByText(edited, { exact: true })).toBeVisible();
+	await expect(page.getByText(description, { exact: true })).toHaveCount(0);
+});
+
 test('adding an unknown item id reports unknown or deleted items', async ({ request }) => {
 	const collection = await makeCollection(request, uniqueName('Unknown'));
 	const res = await request.put(`/api/v1/collections/${collection.id}/items`, {
