@@ -122,7 +122,7 @@
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { listedIds, smartIds } from '$lib/gather-ids';
-	import { WandSparkles } from '@lucide/svelte';
+	import { Cable } from '@lucide/svelte';
 	import { auth } from '$lib/auth.svelte.js';
 	import { itemCount } from '$lib/bulk-actions';
 	import { PendingDeletes } from '$lib/pending-deletes.svelte';
@@ -1220,7 +1220,7 @@
 							variant="outline"
 							onclick={() => (linkingAll = true)}
 						>
-							<WandSparkles />
+							<Cable />
 						</IconButton>
 					{/if}
 					<IconButton label="Share" variant="outline" onclick={handleShare}>

@@ -13,6 +13,7 @@
 		thumbnailUrl,
 		sourcePicture = null,
 		preview = null,
+		previewSource = null,
 		fit = false,
 		children
 	}: {
@@ -35,6 +36,12 @@
 		 * the full picture fades in over it, so nothing is replaced on the way.
 		 */
 		preview?: string | null;
+		/**
+		 * For an item with no cover of its own, the source picture the card the person opened this
+		 * from showed. It stays on screen while the item's media is read, in the shape the page then
+		 * gives it, so the picture is not replaced by a loading state on the way.
+		 */
+		previewSource?: string | null;
 		/** Show a card-sized picture whole inside its space, not cropped to fill it (#1214). */
 		fit?: boolean;
 		children?: Snippet;
@@ -193,6 +200,16 @@
 						thumbLoaded = true;
 					}}
 					{@attach ifLoaded(() => (thumbLoaded = true))}
+				/>
+			</div>
+		{:else if hiRes && previewSource}
+			<div class="space-y-2">
+				<img
+					src={previewSource}
+					alt=""
+					aria-hidden="true"
+					style={holdShape(nodeId)}
+					class="w-full rounded-xl border bg-muted/30 object-cover"
 				/>
 			</div>
 		{:else}

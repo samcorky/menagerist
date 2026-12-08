@@ -61,7 +61,8 @@
 					alt=""
 					style={holdShape(nodeId)}
 					class="w-full rounded-xl border bg-muted/30 object-cover"
-					loading="lazy"
+					loading="eager"
+					decoding="sync"
 					onload={(e) => {
 						const img = e.currentTarget as HTMLImageElement;
 						rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
