@@ -39,6 +39,10 @@ export default defineConfig({
 				replacement: fileURLToPath(new URL('./tests/mocks/app-state.ts', import.meta.url))
 			},
 			{
+				find: '$app/paths',
+				replacement: fileURLToPath(new URL('./tests/mocks/app-paths.ts', import.meta.url))
+			},
+			{
 				find: '$app/navigation',
 				replacement: fileURLToPath(new URL('./tests/mocks/app-navigation.ts', import.meta.url))
 			},

@@ -88,6 +88,15 @@
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import {
+		linkNames,
+		namesIn,
+		provideNameLinks,
+		typesToLookIn,
+		type ResolvedName
+	} from '$lib/linked-names';
+	import { foldText } from '$lib/fold-text';
+	import LinkedName from '$lib/components/linked-name.svelte';
+	import {
 		appearanceOf,
 		connectionsComeFirst,
 		inheritedFromParent,
@@ -192,6 +201,55 @@
 	let tags = $state<string[]>([]);
 	let attributeRows = $state<AttributeRow[]>([]);
 	let extraSchema = $state<AttributesSchema | null>(null);
+
+	// Names in this item's text and list fields that are exactly one of the person's items of a
+	// type the item's connection types join it to. They show as links; nothing is written.
+	const namesInFields = $derived.by(() => {
+		const names: string[] = [];
+		for (const schema of [nodeSchema, extraSchema]) {
+			for (const [key, prop] of Object.entries(schema?.properties ?? {})) {
+				const value = attributeRows.find((row) => row.key === key)?.value;
+				names.push(...namesIn(coreForProp(prop)?.kind, value));
+			}
+		}
+		return [...new Set(names)].slice(0, 30);
+	});
+	const typesToLink = $derived(typesToLookIn(node?.type ?? null, edgeTypes, parentOfType));
+	let linkedNames = $state.raw(new Map<string, ResolvedName>());
+	$effect(() => {
+		const names = namesInFields;
+		const lookIn = typesToLink;
+		const self = nodeId;
+		const parents = parentOfType;
+		if (names.length === 0 || lookIn.length === 0) {
+			linkedNames = new Map();
+			return;
+		}
+		let current = true;
+		// Held back a moment, so typing in a field does not look up every keystroke.
+		const timer = setTimeout(async () => {
+			const answers = await Promise.all(names.map((q) => listNodes({ query: { q, limit: 50 } })));
+			if (!current) return;
+			const found = linkNames(
+				names,
+				answers.flatMap((a) => a.data ?? []),
+				lookIn,
+				self,
+				parents
+			);
+			linkedNames = new Map(
+				[...found].map(([key, item]) => [
+					key,
+					{ ...item, look: itemTypeLook(item.type, nodeTypes) }
+				])
+			);
+		}, 300);
+		return () => {
+			current = false;
+			clearTimeout(timer);
+		};
+	});
+	provideNameLinks((name) => linkedNames.get(foldText(name)));
 	let extraLayout = $derived(
 		extraSchema ? normalise(readSchemaMeta(extraSchema).layout, extraSchema.properties) : []
 	);
@@ -916,6 +974,8 @@
 				<div class="flex-1 text-sm">
 					{#if ViewWidget}
 						<ViewWidget value={rawValue} {prop} />
+					{:else if desc?.kind === 'text'}
+						<LinkedName name={String(rawValue)} />
 					{:else}
 						{String(rawValue)}
 					{/if}
