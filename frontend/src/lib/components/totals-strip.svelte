@@ -38,6 +38,7 @@
 		label = 'Totals',
 		canReset = true,
 		countAlone = false,
+		quietAdd = false,
 		query,
 		chosen,
 		catalogue,
@@ -54,6 +55,11 @@
 		canReset?: boolean;
 		/** Offer totals even where no field can be totalled, since items can always be counted. */
 		countAlone?: boolean;
+		/**
+		 * Where nothing can be totalled and none is shown, offer only a small "Add a total" button
+		 * (counting items, split by type or tag), not a totals area with nothing in it.
+		 */
+		quietAdd?: boolean;
 		/** The items the totals are taken over. */
 		query: Query;
 		/** The person's own totals, or null for the automatic ones. */
@@ -76,6 +82,10 @@
 	const hasItems = $derived(itemCount > 0);
 	// Counting items is always possible, so it alone does not make the strip worth showing.
 	const hasFields = $derived(countAlone || choices.some((c) => c.kind !== ITEMS_KIND));
+	// Whether a total can be added: a field to total, or (quietly) counting the items.
+	const canAdd = $derived(hasFields || quietAdd);
+	// Nothing to show and nothing to total but the count: only the button, no heading or text.
+	const quiet = $derived(quietAdd && !hasFields && totals.length === 0);
 
 	let editing = $state(false);
 	// What each shown total came to, by its key: removing one must not move the rest's values.
@@ -270,8 +280,8 @@
 	);
 </script>
 
-{#if hasItems && (totals.length > 0 || hasFields)}
-	<section aria-label={label} class="mt-3 flex flex-col gap-2">
+{#if hasItems && (totals.length > 0 || canAdd)}
+	<section aria-label={label} class="{quiet ? 'mt-1' : 'mt-3'} flex flex-col gap-2">
 		{#if title}
 			<h2 class="font-heading text-lg font-semibold">{title}</h2>
 		{/if}
@@ -325,7 +335,7 @@
 			{/each}
 			<div class="flex flex-wrap items-center gap-1 self-center">
 				{#if editing}
-					{#if hasFields && !full}
+					{#if canAdd && !full}
 						<Button variant="outline" size="sm" disabled={saving} onclick={openAdd}>
 							<Plus /> Add a total
 						</Button>
@@ -337,9 +347,11 @@
 					{/if}
 					<Button variant="ghost" size="sm" onclick={() => (editing = false)}>Done</Button>
 				{:else if totals.length === 0}
-					<p class="text-sm text-muted-foreground">No totals shown.</p>
-					{#if hasFields}
-						<Button variant="outline" size="sm" onclick={openAdd}>
+					{#if !quiet}
+						<p class="text-sm text-muted-foreground">No totals shown.</p>
+					{/if}
+					{#if canAdd}
+						<Button variant={quiet ? 'ghost' : 'outline'} size="sm" onclick={openAdd}>
 							<Plus /> Add a total
 						</Button>
 					{/if}

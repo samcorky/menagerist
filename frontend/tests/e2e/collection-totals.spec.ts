@@ -224,3 +224,41 @@ test('counts the items, split by tag, without choosing a field', async ({ page, 
 	await expect(split.locator('dd')).toHaveText(['3']);
 	await page.screenshot({ path: test.info().outputPath('totals-count-by-tag.png') });
 });
+
+test('a collection with nothing to total offers a quiet way to count its items by type', async ({
+	page,
+	request
+}) => {
+	// Untyped items: no field to total, so the strip used to be left out and there was no way in.
+	const collection = await makeCollection(request, uniqueName('Plain'));
+	const ids: string[] = [];
+	for (let i = 0; i < 2; i++) ids.push((await makeItem(request, uniqueName('Loose'))).id);
+	await addToCollection(request, collection.id, ids);
+	await page.goto(`/collections/${collection.id}`);
+
+	// Only a small button: no heading, no "No totals shown", no empty area.
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await expect(totals.getByRole('button', { name: 'Add a total' })).toBeVisible();
+	await expect(totals.getByText('No totals shown.')).toHaveCount(0);
+
+	await totals.getByRole('button', { name: 'Add a total' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a total' });
+	// The count of items is the only choice, since no field can be totalled.
+	await expect(dialog.getByLabel('Field').locator('option')).toHaveText(['Number of items']);
+	await dialog.getByLabel('Split by').selectOption('type');
+	await dialog.getByRole('button', { name: 'Add total' }).click();
+	await expect(page.getByText('Total added')).toBeVisible();
+
+	const split = totals.getByRole('group', { name: 'Items by item type' });
+	await expect(split.locator('dt')).toHaveText(['No item type']);
+	await expect(split.locator('dd')).toHaveText(['2']);
+
+	// It stays after a reload, and removing it leaves the quiet button again.
+	await page.reload();
+	await expect(totals.getByRole('group', { name: 'Items by item type' })).toBeVisible();
+	await totals.getByRole('button', { name: 'Edit totals' }).click();
+	await totals.getByRole('button', { name: /^Remove / }).click();
+	await totals.getByRole('button', { name: 'Done' }).click();
+	await expect(totals.getByRole('button', { name: 'Add a total' })).toBeVisible();
+	await expect(totals.getByText('No totals shown.')).toHaveCount(0);
+});
