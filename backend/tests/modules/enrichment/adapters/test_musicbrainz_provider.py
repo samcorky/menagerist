@@ -1051,3 +1051,20 @@ async def test_an_album_and_a_release_give_their_discogs_ids() -> None:
 
     assert "discogsmaster:24047" in group.identifiers
     assert "discogsrelease:9999" in release.identifiers
+
+
+async def test_a_record_is_found_by_the_discogs_or_viaf_page_it_links_to() -> None:
+    """The other databases' ids are looked up as the pages MusicBrainz holds."""
+    http = _address_http(_ARTIST_AT_ADDRESS)
+    provider = _provider(http)
+
+    await provider.find("artist", ["viaf:109557338"])
+    await provider.find("artist", ["discogsartist:82730"])
+    await provider.find("release_group", ["discogsmaster:24047"])
+
+    asked = [request.params["resource"] for request in http.requests]
+    assert asked == [
+        "https://viaf.org/viaf/109557338",
+        "https://www.discogs.com/artist/82730",
+        "https://www.discogs.com/master/24047",
+    ]

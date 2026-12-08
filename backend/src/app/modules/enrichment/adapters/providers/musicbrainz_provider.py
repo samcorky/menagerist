@@ -452,6 +452,11 @@ def _addresses(kind: str, known: Mapping[str, str]) -> list[str]:
     if wikidata:
         found.append(f"https://www.wikidata.org/wiki/{wikidata}")
     imdb = known.get("imdb", "")
+    if kind == "artist" and (viaf := known.get("viaf")):
+        found.append(f"https://viaf.org/viaf/{viaf}")
+    discogs = known.get(f"discogs{_DISCOGS_PAGES[kind][0]}")
+    if discogs:
+        found.append(f"https://www.discogs.com/{_DISCOGS_PAGES[kind][0]}/{discogs}")
     # An IMDb name page is a person's or a band's; an album has none.
     if kind == "artist" and imdb.startswith("nm"):
         found.append(f"https://www.imdb.com/name/{imdb}/")
