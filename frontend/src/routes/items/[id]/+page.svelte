@@ -87,7 +87,12 @@
 	import { asApplied } from '$lib/edge-types';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
-	import { appearanceOf, inheritedFromParent, showsSourcePicture } from '$lib/type-inheritance';
+	import {
+		appearanceOf,
+		connectionsComeFirst,
+		inheritedFromParent,
+		showsSourcePicture
+	} from '$lib/type-inheritance';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import MediaGallery from '$lib/components/media-gallery.svelte';
 	import { mediaSetsOf } from '$lib/media-sets';
@@ -147,6 +152,8 @@
 	// Changes when a connection is added or removed, so the trail and contents fetch again.
 	let reachKey = $derived(edges.map((e) => e.id).join());
 	let nodeSchema = $derived(effectiveSchema(nodeTypes.find((nt) => nt.slug === node?.type)));
+	// An item the connections say most about shows them before its fields (#1079).
+	const connectionsFirst = $derived(connectionsComeFirst(node?.type, nodeTypes));
 	let schemaLayout = $derived(
 		nodeSchema ? normalise(readSchemaMeta(nodeSchema).layout, nodeSchema.properties) : []
 	);
@@ -896,6 +903,61 @@
 	}
 </script>
 
+{#snippet viewFields()}
+	{#snippet attrField(key: string, prop: JsonSchemaProperty)}
+		{@const rawValue = attributeRows.find((r) => r.key === key)?.value}
+		{#if rawValue !== undefined}
+			{@const desc = coreForProp(prop)}
+			{@const ViewWidget = desc?.ViewWidget}
+			<div class="flex gap-2 {prop.type === 'array' ? 'items-start' : 'items-center'}">
+				<span class="w-32 shrink-0 pt-0.5 text-sm text-muted-foreground">
+					{prop.title || key}
+				</span>
+				<div class="flex-1 text-sm">
+					{#if ViewWidget}
+						<ViewWidget value={rawValue} {prop} />
+					{:else}
+						{String(rawValue)}
+					{/if}
+				</div>
+			</div>
+		{/if}
+	{/snippet}
+
+	{#if !loading && (schemaLayout.length > 0 || extraLayout.length > 0)}
+		<div class="space-y-2">
+			{#if nodeSchema && schemaLayout.length > 0}
+				{#each schemaLayout as layoutItem (isSectionItem(layoutItem) ? layoutItem.id : layoutItem.key)}
+					{#if isSectionItem(layoutItem)}
+						<div class="space-y-1.5 pt-1">
+							<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+								{layoutItem.section}
+							</p>
+							<div class="space-y-1.5 rounded-md border border-input/60 bg-muted/20 p-3">
+								{#each layoutItem.items as { key } (key)}
+									{#if key in nodeSchema.properties}
+										{@render attrField(key, nodeSchema.properties[key])}
+									{/if}
+								{/each}
+							</div>
+						</div>
+					{:else if layoutItem.key in nodeSchema.properties}
+						{@render attrField(layoutItem.key, nodeSchema.properties[layoutItem.key])}
+					{/if}
+				{/each}
+			{/if}
+
+			{#if extraSchema && extraLayout.length > 0}
+				{#each extraLayout as layoutItem (isSectionItem(layoutItem) ? layoutItem.id : layoutItem.key)}
+					{#if !isSectionItem(layoutItem) && layoutItem.key in extraSchema.properties}
+						{@render attrField(layoutItem.key, extraSchema.properties[layoutItem.key])}
+					{/if}
+				{/each}
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet connectionGroup(group: (typeof connectionGroups)[number], level: 'h3' | 'h4')}
 	{@const addable = edgeChoices.find(
 		(c) => c.typeSlug === group.slug && (!group.directed || c.reverse !== group.outgoing)
@@ -1198,66 +1260,8 @@
 									<TagList tags={node.tags} />
 								{/if}
 
-								{#snippet attrField(key: string, prop: JsonSchemaProperty)}
-									{@const rawValue = attributeRows.find((r) => r.key === key)?.value}
-									{#if rawValue !== undefined}
-										{@const desc = coreForProp(prop)}
-										{@const ViewWidget = desc?.ViewWidget}
-										<div
-											class="flex gap-2 {prop.type === 'array' ? 'items-start' : 'items-center'}"
-										>
-											<span class="w-32 shrink-0 pt-0.5 text-sm text-muted-foreground">
-												{prop.title || key}
-											</span>
-											<div class="flex-1 text-sm">
-												{#if ViewWidget}
-													<ViewWidget value={rawValue} {prop} />
-												{:else}
-													{String(rawValue)}
-												{/if}
-											</div>
-										</div>
-									{/if}
-								{/snippet}
-
-								{#if !loading && (schemaLayout.length > 0 || extraLayout.length > 0)}
-									<div class="space-y-2">
-										{#if nodeSchema && schemaLayout.length > 0}
-											{#each schemaLayout as layoutItem (isSectionItem(layoutItem) ? layoutItem.id : layoutItem.key)}
-												{#if isSectionItem(layoutItem)}
-													<div class="space-y-1.5 pt-1">
-														<p
-															class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-														>
-															{layoutItem.section}
-														</p>
-														<div
-															class="space-y-1.5 rounded-md border border-input/60 bg-muted/20 p-3"
-														>
-															{#each layoutItem.items as { key } (key)}
-																{#if key in nodeSchema.properties}
-																	{@render attrField(key, nodeSchema.properties[key])}
-																{/if}
-															{/each}
-														</div>
-													</div>
-												{:else if layoutItem.key in nodeSchema.properties}
-													{@render attrField(layoutItem.key, nodeSchema.properties[layoutItem.key])}
-												{/if}
-											{/each}
-										{/if}
-
-										{#if extraSchema && extraLayout.length > 0}
-											{#each extraLayout as layoutItem (isSectionItem(layoutItem) ? layoutItem.id : layoutItem.key)}
-												{#if !isSectionItem(layoutItem) && layoutItem.key in extraSchema.properties}
-													{@render attrField(
-														layoutItem.key,
-														extraSchema.properties[layoutItem.key]
-													)}
-												{/if}
-											{/each}
-										{/if}
-									</div>
+								{#if !connectionsFirst}
+									{@render viewFields()}
 								{/if}
 
 								{#if !loading && createdAt && updatedAt}
@@ -1508,6 +1512,16 @@
 						</form>
 					</Card.Content>
 				</Card.Root>
+				{#if connectionsFirst && mode !== 'edit' && !loading && (schemaLayout.length > 0 || extraLayout.length > 0)}
+					<Card.Root data-testid="item-fields-card">
+						<Card.Header>
+							<Card.Title class="font-heading">Details</Card.Title>
+						</Card.Header>
+						<Card.Content>
+							{@render viewFields()}
+						</Card.Content>
+					</Card.Root>
+				{/if}
 
 				{#if !loading}
 					<ItemCollections itemId={nodeId} />

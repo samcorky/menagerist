@@ -101,3 +101,15 @@ describe('a type with no fields', () => {
 		expect(whatTheEditorWrites({ ...empty, 'x-menagerist': {} })).toBeNull();
 	});
 });
+
+describe('a type with no fields and a connections-first choice', () => {
+	it('keeps the choice, as it does the source picture one', () => {
+		const empty = {
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			type: 'object',
+			properties: {},
+			'x-menagerist': { connections_first: true }
+		} as unknown as AttributesSchema;
+		expect(readSchemaMeta(whatTheEditorWrites(empty)).connections_first).toBe(true);
+	});
+});

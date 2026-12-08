@@ -23,6 +23,9 @@ _PROPERTY_BOOL_MEMBERS = (
     "barcode",
 )
 _PROPERTY_STR_MEMBERS = ("kind", "display")
+# Settings of the type as a whole that are on or off: whether its cards show a source's
+# picture, and whether its page shows connections before its fields.
+_ROOT_BOOL_MEMBERS = ("source_picture", "connections_first")
 MAX_CARD_HIGHLIGHTS = 3
 MAX_CONNECTION_HIGHLIGHTS = 2
 _HIGHLIGHT_LIMITS = {
@@ -254,6 +257,13 @@ def _check_property_meta(path: str, prop: object) -> None:
     _check_property_meta_shape(path, meta)
 
 
+def _check_root_flags(root: dict[str, Any]) -> None:
+    """The on/off settings of the type as a whole must be booleans."""
+    for flag in _ROOT_BOOL_MEMBERS:
+        if flag in root and not isinstance(root[flag], bool):
+            raise InvalidSchemaError(f"{NAMESPACE}/{flag} must be true or false")
+
+
 def _check_root_meta(root: object) -> None:
     if root is None:
         return
@@ -264,8 +274,7 @@ def _check_root_meta(root: object) -> None:
         isinstance(version, bool) or not isinstance(version, int)
     ):
         raise InvalidSchemaError(f"{NAMESPACE}/version must be an integer")
-    if "source_picture" in root and not isinstance(root["source_picture"], bool):
-        raise InvalidSchemaError(f"{NAMESPACE}/source_picture must be true or false")
+    _check_root_flags(root)
     for member in ("layout", "required"):
         if member in root and not isinstance(root[member], list):
             raise InvalidSchemaError(f"{NAMESPACE}/{member} must be an array")
