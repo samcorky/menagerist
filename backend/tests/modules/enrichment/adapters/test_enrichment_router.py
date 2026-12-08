@@ -52,6 +52,7 @@ from app.modules.enrichment.adapters.platform.in_memory_provider_settings import
 from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
+from app.modules.enrichment.application.look_up_records import MAX_KINDS
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -872,7 +873,7 @@ def test_a_lookup_naming_too_many_kinds_is_refused(
 ) -> None:
     """More kinds than the limit are refused at the door."""
     client = _sources_client(["films"], films, books)
-    kinds = [{"provider": "films", "kind": f"k{n}"} for n in range(13)]
+    kinds = [{"provider": "films", "kind": f"k{n}"} for n in range(MAX_KINDS + 1)]
 
     response = client.post(
         "/api/v1/enrichment/lookup", json={"text": "x", "kinds": kinds}

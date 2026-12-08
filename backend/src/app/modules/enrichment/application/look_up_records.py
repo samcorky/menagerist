@@ -26,8 +26,9 @@ if TYPE_CHECKING:
     from app.shared_kernel.content_filter import ContentFilter
 
 MAX_TEXT_LENGTH: Final = 200
-# Each source and kind asked is a request to an outside service, so a lookup names few.
-MAX_KINDS: Final = 12
+# Each source and kind asked is a request to an outside service, so a lookup names few;
+# this leaves room for every kind the sources offer (the Sources page asks for all).
+MAX_KINDS: Final = 24
 # A few of the best records of each kind; the rest of a kind is a list of its own.
 RESULTS_PER_KIND: Final = 5
 
