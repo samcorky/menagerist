@@ -11,6 +11,7 @@ from app.modules.graph.application.parent_type import plan_type_update, with_inh
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.domain.errors import InvalidSchemaError, NodeTypeNotFoundError
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.type_settings import TypeSettings
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
@@ -39,6 +40,8 @@ class UpdateNodeTypeCommand:
     clear_colour: bool = field(default=False)
     parent: str | None = field(default=None)
     clear_parent: bool = field(default=False)
+    # Replaces all of the type's own settings when given.
+    settings: TypeSettings | None = field(default=None)
     # What to do when the new parent defines a key the type does, and when the type
     # loses the fields it inherited: see `plan_parent_change`.
     on_clash: OnClash = field(default="refuse")
@@ -99,6 +102,7 @@ class UpdateNodeType(CommandHandler[GraphUnitOfWork, UpdateNodeTypeCommand, Node
                 icon=command.icon,
                 colour=command.colour,
                 parent=command.parent,
+                settings=command.settings,
             )
             if command.clear_icon:
                 node_type.clear_icon()

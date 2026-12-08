@@ -1,4 +1,5 @@
-import { archivedKeys, readSchemaMeta } from '$lib/schema-meta';
+import type { EffectiveTypeSettingsResponse } from '$lib/api/client';
+import { archivedKeys } from '$lib/schema-meta';
 
 export type AppearanceType = {
 	slug: string;
@@ -24,78 +25,69 @@ export function appearanceOf(
 	};
 }
 
-type FlagType = { slug: string; parent?: string | null; attributes_schema?: object | null };
+/**
+ * What an item type does once its parent's choices and the defaults apply: the server works it
+ * out as `effective_settings`, so nothing here has to follow the parent.
+ */
+export type TypeSettings = Pick<
+	EffectiveTypeSettingsResponse,
+	'source_picture' | 'connections_first' | 'card_fit' | 'card_style'
+>;
 
-/** An on/off setting of an item type: its own choice, else its parent's, else `fallback`. */
-function typeFlag(
+type SettingsType = { slug: string; effective_settings?: TypeSettings | null };
+
+/** The settings of a type that makes no choice, and so of an item with no type or an unknown one. */
+export const DEFAULT_TYPE_SETTINGS: TypeSettings = {
+	source_picture: true,
+	connections_first: false,
+	card_fit: 'fill',
+	card_style: 'standard'
+};
+
+/** The settings an item of the type with this slug follows. */
+export function settingsOf(
 	slug: string | null | undefined,
-	types: readonly FlagType[],
-	read: (meta: ReturnType<typeof readSchemaMeta>) => unknown,
-	fallback: boolean
-): boolean {
-	const type = slug ? types.find((t) => t.slug === slug) : undefined;
-	const parent = type?.parent ? types.find((t) => t.slug === type.parent) : undefined;
-	for (const candidate of [type, parent]) {
-		const choice = read(readSchemaMeta(candidate?.attributes_schema));
-		if (typeof choice === 'boolean') return choice;
-	}
-	return fallback;
+	types: readonly SettingsType[]
+): TypeSettings {
+	return (
+		(slug ? types.find((t) => t.slug === slug)?.effective_settings : null) ?? DEFAULT_TYPE_SETTINGS
+	);
 }
 
 /**
  * Whether a card of this type shows the picture a source offers when the item has no cover of
- * its own (#1228). On unless the type, or failing that its parent, turned it off: a subtype's own
- * choice wins, and one that made none takes its parent's.
+ * its own (#1228). On unless the type, or failing that its parent, turned it off.
  */
 export function showsSourcePicture(
 	slug: string | null | undefined,
-	types: readonly FlagType[]
+	types: readonly SettingsType[]
 ): boolean {
-	return typeFlag(slug, types, (meta) => meta.source_picture, true);
+	return settingsOf(slug, types).source_picture;
 }
 
-/** A word-valued setting of an item type: its own choice if it is one of `allowed`, else its parent's. */
-function typeChoice<T extends string>(
-	slug: string | null | undefined,
-	types: readonly FlagType[],
-	read: (meta: ReturnType<typeof readSchemaMeta>) => unknown,
-	allowed: readonly T[],
-	fallback: T
-): T {
-	const type = slug ? types.find((t) => t.slug === slug) : undefined;
-	const parent = type?.parent ? types.find((t) => t.slug === type.parent) : undefined;
-	for (const candidate of [type, parent]) {
-		const choice = read(readSchemaMeta(candidate?.attributes_schema));
-		const found = allowed.find((word) => word === choice);
-		if (found !== undefined) return found;
-	}
-	return fallback;
-}
-
-export type CardLook = { fit: 'fill' | 'fit'; style: 'standard' | 'picture' };
+export type CardLook = { fit: TypeSettings['card_fit']; style: TypeSettings['card_style'] };
 
 /**
  * How an item's card shows its picture (#1214): cropped to fill the card or whole inside it, and
- * as a standard card or the picture alone with the name over it. Each is the type's own choice,
- * else its parent's, else the plain, cropped card, so a type that says nothing looks as before.
+ * as a standard card or the picture alone with the name over it.
  */
-export function cardLookOf(slug: string | null | undefined, types: readonly FlagType[]): CardLook {
-	return {
-		fit: typeChoice(slug, types, (meta) => meta.card_fit, ['fill', 'fit'], 'fill'),
-		style: typeChoice(slug, types, (meta) => meta.card_style, ['standard', 'picture'], 'standard')
-	};
+export function cardLookOf(
+	slug: string | null | undefined,
+	types: readonly SettingsType[]
+): CardLook {
+	const { card_fit, card_style } = settingsOf(slug, types);
+	return { fit: card_fit, style: card_style };
 }
 
 /**
  * Whether an item of this type shows its connections before its fields (#1079), for an item the
- * connections say most about, such as a signature. Off unless the type, or its parent, turned it
- * on; a subtype's own choice wins.
+ * connections say most about, such as a signature.
  */
 export function connectionsComeFirst(
 	slug: string | null | undefined,
-	types: readonly FlagType[]
+	types: readonly SettingsType[]
 ): boolean {
-	return typeFlag(slug, types, (meta) => meta.connections_first, false);
+	return settingsOf(slug, types).connections_first;
 }
 
 /** What the "Subtype of" picker reads from an item type or a connection type. */

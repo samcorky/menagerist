@@ -1,6 +1,7 @@
 import pytest
 
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.type_settings import TypeSettings
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.errors import ValidationError
 
@@ -263,3 +264,16 @@ def test_update_refuses_to_make_a_type_its_own_parent_or_a_blank_one() -> None:
         nt.update(parent="  ")
 
     assert nt.parent == "memorabilia"
+
+
+def test_a_new_type_makes_no_choices_and_update_replaces_them_all() -> None:
+    """A type starts with no settings of its own; an update replaces them as a whole."""
+    nt = NodeType.create(owner_id=SYSTEM_ACTOR.id, slug="film", label="Film")
+    assert nt.settings == TypeSettings()
+
+    nt.update(settings=TypeSettings(card_fit="fit"))
+    nt.update(settings=TypeSettings(card_style="picture"))
+    assert nt.settings == TypeSettings(card_style="picture")
+
+    nt.update(label="Movie")
+    assert nt.settings == TypeSettings(card_style="picture")

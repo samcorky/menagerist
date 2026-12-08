@@ -20,6 +20,7 @@ from app.modules.graph.application.update_node_type import (
 )
 from app.modules.graph.domain.errors import InvalidSchemaError, NodeTypeNotFoundError
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.type_settings import TypeSettings
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -128,3 +129,29 @@ async def test_update_node_type_sets_and_clears_icon_and_colour() -> None:
         SYSTEM_ACTOR,
     )
     assert (cleared.icon, cleared.colour) == (None, None)
+
+
+async def test_update_node_type_replaces_the_settings_only_when_given() -> None:
+    """UpdateNodeType replaces all of the type's settings, or leaves them alone."""
+    uow, repos = _make_uow()
+    nt = NodeType.create(
+        owner_id=SYSTEM_ACTOR.id,
+        slug="poster",
+        label="Poster",
+        settings=TypeSettings(card_style="picture", card_fit="fit"),
+    )
+    await repos.node_types.add(nt)
+    use_case = UpdateNodeType(uow, InMemoryAccessGuard())
+
+    renamed = await use_case.handle(
+        UpdateNodeTypeCommand(node_type_id=nt.id, label="Posters"), SYSTEM_ACTOR
+    )
+    replaced = await use_case.handle(
+        UpdateNodeTypeCommand(
+            node_type_id=nt.id, settings=TypeSettings(connections_first=True)
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert renamed.settings == TypeSettings(card_style="picture", card_fit="fit")
+    assert replaced.settings == TypeSettings(connections_first=True)

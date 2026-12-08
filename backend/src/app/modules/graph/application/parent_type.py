@@ -15,6 +15,7 @@ from app.modules.graph.domain.errors import (
     NodeTypeHasSubtypesError,
 )
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.type_settings import effective_settings
 from app.shared_kernel.slug import slugify
 
 if TYPE_CHECKING:
@@ -223,16 +224,21 @@ async def resolve_effective_schema(
 async def with_inherited(
     repos: GraphRepos, node_type: NodeType, *, scope: ContentFilter
 ) -> NodeType:
-    """`node_type` reporting its effective schema and its parent's last change.
+    """`node_type` reporting its effective schema and settings and its parent's change.
 
-    A type with no parent inherits nothing, so it comes back as it is and the API
-    answers with its own schema. A subtype comes back as a copy carrying them.
+    A type with no parent inherits no fields, so the API answers with its own schema; it
+    still comes back with its settings resolved against the defaults. A subtype comes
+    back as a copy carrying everything it takes from its parent.
     """
-    if node_type.parent is None:
-        return node_type
     parent = await parent_of(repos, node_type, scope)
+    settings = effective_settings(
+        node_type.settings, parent.settings if parent else None
+    )
+    if node_type.parent is None:
+        return replace(node_type, effective_settings=settings)
     return replace(
         node_type,
+        effective_settings=settings,
         effective_schema=effective_schema(
             parent.attributes_schema if parent else None, node_type.attributes_schema
         ),

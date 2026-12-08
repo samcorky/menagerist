@@ -1,0 +1,89 @@
+import pytest
+
+from app.modules.graph.domain.type_settings import (
+    EffectiveTypeSettings,
+    TypeSettings,
+    effective_settings,
+)
+from app.shared_kernel.errors import ValidationError
+
+pytestmark = pytest.mark.fast
+
+
+def test_a_type_with_no_choices_gets_the_defaults() -> None:
+    """A type with no choices gets the defaults."""
+    assert effective_settings(TypeSettings()) == EffectiveTypeSettings(
+        source_picture=True,
+        connections_first=False,
+        card_fit="fill",
+        card_style="standard",
+    )
+
+
+def test_each_setting_is_own_choice_else_parents_else_default() -> None:
+    """Each setting is the type's choice, else its parent's, else the default."""
+    parent = TypeSettings(
+        connections_first=True,
+        card_fit="fit",
+        card_style="picture",
+        source_picture=False,
+    )
+    child = TypeSettings(card_fit="fill", source_picture=True)
+
+    result = effective_settings(child, parent)
+
+    assert result == EffectiveTypeSettings(
+        source_picture=True,
+        connections_first=True,
+        card_fit="fill",
+        card_style="picture",
+    )
+
+
+def test_a_false_choice_overrides_a_true_default_and_parent() -> None:
+    """A false choice overrides a true default and parent."""
+    own = TypeSettings(source_picture=False)
+    assert effective_settings(own).source_picture is False
+    assert (
+        effective_settings(
+            TypeSettings(connections_first=False), TypeSettings(connections_first=True)
+        ).connections_first
+        is False
+    )
+
+
+def test_only_the_choices_made_are_stored() -> None:
+    """Only the choices made are stored."""
+    settings = TypeSettings(card_style="picture", source_picture=False)
+
+    stored = settings.to_stored()
+
+    assert stored == {"source_picture": False, "card_style": "picture"}
+    assert TypeSettings.from_stored(stored) == settings
+    assert TypeSettings.from_stored(None) == TypeSettings()
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"card_style": "banner"}, "settings/card_style must be standard or picture"),
+        ({"card_fit": "stretch"}, "settings/card_fit must be fill or fit"),
+        (
+            {"connections_first": "yes"},
+            "settings/connections_first must be true or false",
+        ),
+        ({"source_picture": 1}, "settings/source_picture must be true or false"),
+    ],
+)
+def test_a_value_outside_what_a_setting_allows_is_refused(
+    kwargs: dict[str, object], message: str
+) -> None:
+    """A value outside what a setting allows is refused."""
+    with pytest.raises(ValidationError, match=message):
+        TypeSettings(**kwargs)  # type: ignore[arg-type]
+
+
+def test_a_setting_this_version_does_not_know_is_refused() -> None:
+    """A setting this version does not know is refused."""
+    with pytest.raises(ValidationError, match="settings has no sparkle"):
+        TypeSettings.from_stored({"sparkle": True})

@@ -27,14 +27,6 @@ export type SchemaMeta = {
 		connection?: HighlightEntry[];
 		[list: string]: unknown;
 	};
-	/** Whether cards show a source's picture for an item with no cover; on unless `false`. */
-	source_picture?: boolean;
-	/** Whether an item's page shows its connections before its fields; off unless `true`. */
-	connections_first?: boolean;
-	/** How a card shows a picture: cropped to `fill` the card (the default), or `fit` whole inside. */
-	card_fit?: 'fill' | 'fit';
-	/** A `standard` card, or `picture` only, with the name over it. */
-	card_style?: 'standard' | 'picture';
 	/** Unknown members are preserved on round-trip. */
 	[member: string]: unknown;
 };
@@ -47,63 +39,6 @@ export function readSchemaMeta(schema: object | null | undefined): SchemaMeta {
 /** Return a copy of `schema` with `patch` merged into its root metadata. */
 export function withSchemaMeta<T extends object>(schema: T, patch: SchemaMeta): T {
 	return { ...schema, [NAMESPACE]: { ...readSchemaMeta(schema), ...patch } };
-}
-
-/**
- * Return a copy of `schema` with the source picture choice set. It is stored only when it differs
- * from `inherited` (what the type would do with no choice of its own: on, or its parent's), so a
- * type that agrees with its parent keeps taking whatever the parent chooses later.
- */
-export function withSourcePicture<T extends object>(schema: T, show: boolean, inherited = true): T {
-	return withTypeFlag(schema, 'source_picture', show, inherited);
-}
-
-/**
- * Return a copy of `schema` with the connections-first choice set, stored only where it differs
- * from `inherited` (off, or its parent's), as for the source picture.
- */
-export function withConnectionsFirst<T extends object>(
-	schema: T,
-	first: boolean,
-	inherited = false
-): T {
-	return withTypeFlag(schema, 'connections_first', first, inherited);
-}
-
-/**
- * Return a copy of `schema` with how its cards show a picture set, each stored only where it
- * differs from `inherited` (the plain, cropped card, or its parent's).
- */
-export function withCardLook<T extends object>(
-	schema: T,
-	look: { fit: 'fill' | 'fit'; style: 'standard' | 'picture' },
-	inherited: { fit: 'fill' | 'fit'; style: 'standard' | 'picture' } = {
-		fit: 'fill',
-		style: 'standard'
-	}
-): T {
-	const meta = { ...readSchemaMeta(schema) };
-	if (look.fit === inherited.fit) delete meta.card_fit;
-	else meta.card_fit = look.fit;
-	if (look.style === inherited.style) delete meta.card_style;
-	else meta.card_style = look.style;
-	const { [NAMESPACE]: _drop, ...rest } = schema as Record<string, unknown>;
-	void _drop;
-	return (Object.keys(meta).length > 0 ? { ...rest, [NAMESPACE]: meta } : rest) as T;
-}
-
-function withTypeFlag<T extends object>(
-	schema: T,
-	key: 'source_picture' | 'connections_first',
-	value: boolean,
-	inherited: boolean
-): T {
-	const meta = { ...readSchemaMeta(schema) };
-	if (value === inherited) delete meta[key];
-	else meta[key] = value;
-	const { [NAMESPACE]: _drop, ...rest } = schema as Record<string, unknown>;
-	void _drop;
-	return (Object.keys(meta).length > 0 ? { ...rest, [NAMESPACE]: meta } : rest) as T;
 }
 
 /** A stored highlight list, in order. Malformed entries are skipped. */

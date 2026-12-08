@@ -22,15 +22,7 @@ async function typeWith(
 ) {
 	const type = await makeItemType(request, uniqueName('Poster'));
 	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
-		data: {
-			attributes_schema: {
-				$schema: 'https://json-schema.org/draft/2020-12/schema',
-				type: 'object',
-				properties: {},
-				'x-menagerist': { version: 1, ...meta }
-			},
-			...(parent ? { parent } : {})
-		}
+		data: { settings: meta, ...(parent ? { parent } : {}) }
 	});
 	expect(patched.ok(), await patched.text()).toBe(true);
 	return type;
@@ -129,9 +121,9 @@ test('the type editor sets both, stored only when they differ from the default',
 	await expect(dialog).toBeHidden();
 
 	const saved = (await (await request.get(`/api/v1/node-types/${type.id}`)).json()) as {
-		attributes_schema: { 'x-menagerist'?: Record<string, unknown> } | null;
+		settings: Record<string, unknown>;
 	};
-	expect(saved.attributes_schema?.['x-menagerist']).toMatchObject({
+	expect(saved.settings).toMatchObject({
 		card_style: 'picture',
 		card_fit: 'fit'
 	});

@@ -56,6 +56,7 @@ _ITEM_TYPE_KEYS = _TYPE_REQUIRED | {
     "icon",
     "colour",
     "parent",
+    "settings",
 }
 _RELATIONSHIP_TYPE_KEYS = _TYPE_REQUIRED | {
     "description",
@@ -140,7 +141,15 @@ def _item_type(raw: object, n: int) -> BundleItemType:
         parent=(
             None if entry.get("parent") is None else _ref_text(entry, "parent", where)
         ),
+        settings=_settings(entry, where),
     )
+
+
+def _settings(entry: Mapping[str, Any], where: str) -> dict[str, Any] | None:
+    settings = entry.get("settings")
+    if settings is not None and not isinstance(settings, dict):
+        raise InvalidBundleError(f"{where} settings must be an object")
+    return settings
 
 
 def _relationship_type(raw: object, n: int) -> BundleRelationshipType:
@@ -404,6 +413,7 @@ class MenageristBundleCodec:
                     "icon": t.icon,
                     "colour": t.colour,
                     "parent": t.parent,
+                    "settings": t.settings,
                 }
                 for t in bundle.item_types
             ],

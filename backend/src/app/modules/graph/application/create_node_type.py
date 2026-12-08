@@ -17,6 +17,7 @@ from app.modules.graph.domain.errors import (
     NodeTypeSlugConflictError,
 )
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.type_settings import TypeSettings
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
@@ -42,6 +43,7 @@ class CreateNodeTypeCommand:
     icon: str | None = field(default=None)
     colour: str | None = field(default=None)
     parent: str | None = field(default=None)
+    settings: TypeSettings | None = field(default=None)
 
 
 class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, NodeType]):
@@ -90,6 +92,7 @@ class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, Node
                 icon=command.icon,
                 colour=command.colour,
                 parent=command.parent,
+                settings=command.settings,
             )
             inherited = None
             if node_type.parent is not None:

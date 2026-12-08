@@ -5,6 +5,7 @@ from sqlalchemy import delete, select
 
 from app.modules.graph.adapters.persistence.models import NodeTypeModel
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.type_settings import TypeSettings
 from app.platform.keyset import keyset_page, text_column, timestamp_column
 from app.platform.orm_mixins import claim_rows, owned_by
 from app.platform.text_search import contains_any
@@ -44,6 +45,7 @@ def _to_domain(model: NodeTypeModel) -> NodeType:
         icon=model.icon,
         colour=model.colour,
         parent=model.parent,
+        settings=TypeSettings.from_stored(model.settings),
         created_at=model.created_at,
         updated_at=model.updated_at,
         deleted_at=model.deleted_at,
@@ -62,6 +64,7 @@ def _to_model(node_type: NodeType) -> NodeTypeModel:
         icon=node_type.icon,
         colour=node_type.colour,
         parent=node_type.parent,
+        settings=node_type.settings.to_stored(),
         created_at=node_type.created_at,
         updated_at=node_type.updated_at,
         deleted_at=node_type.deleted_at,

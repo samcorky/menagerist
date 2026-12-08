@@ -800,3 +800,111 @@ def test_promoting_what_cannot_move_is_a_400_and_an_unknown_type_a_404() -> None
     assert nothing.status_code == 400
     assert "No subtype" in nothing.json()["detail"]
     assert (missing.status_code, listing.status_code) == (404, 404)
+
+
+DEFAULT_SETTINGS = {
+    "source_picture": True,
+    "connections_first": False,
+    "card_fit": "fill",
+    "card_style": "standard",
+}
+
+
+def test_a_type_with_no_settings_answers_with_the_defaults() -> None:
+    """A type that makes no choices has empty settings and default effective ones."""
+    client = TestClient(_app_with_in_memory_graph())
+
+    created = client.post("/api/v1/node-types", json={"slug": "film", "label": "Film"})
+
+    body = created.json()
+    assert body["settings"] == {
+        "source_picture": None,
+        "connections_first": None,
+        "card_fit": None,
+        "card_style": None,
+    }
+    assert body["effective_settings"] == DEFAULT_SETTINGS
+
+
+def test_settings_round_trip_through_create_update_and_get() -> None:
+    """Settings are saved, replaced by an update, and left alone by other edits."""
+    client = TestClient(_app_with_in_memory_graph())
+    created = client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "poster",
+            "label": "Poster",
+            "settings": {"card_style": "picture", "source_picture": False},
+        },
+    ).json()
+    assert created["settings"]["card_style"] == "picture"
+    assert created["effective_settings"] == {
+        **DEFAULT_SETTINGS,
+        "card_style": "picture",
+        "source_picture": False,
+    }
+
+    renamed = client.patch(
+        f"/api/v1/node-types/{created['id']}", json={"label": "Posters"}
+    ).json()
+    assert renamed["settings"] == created["settings"]
+
+    replaced = client.patch(
+        f"/api/v1/node-types/{created['id']}",
+        json={"settings": {"card_fit": "fit"}},
+    ).json()
+    assert replaced["settings"] == {
+        "source_picture": None,
+        "connections_first": None,
+        "card_fit": "fit",
+        "card_style": None,
+    }
+    assert client.get(f"/api/v1/node-types/{created['id']}").json() == replaced
+
+
+def test_a_subtype_takes_what_its_parent_chooses_unless_it_chooses_itself() -> None:
+    """Effective settings: the subtype's choice, else the parent's, else the default."""
+    client = TestClient(_app_with_in_memory_graph())
+    client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "memorabilia",
+            "label": "Memorabilia",
+            "settings": {"connections_first": True, "card_fit": "fit"},
+        },
+    )
+    sub = client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "signed-print",
+            "label": "Signed print",
+            "parent": "memorabilia",
+            "settings": {"card_fit": "fill"},
+        },
+    ).json()
+
+    assert sub["effective_settings"] == {
+        **DEFAULT_SETTINGS,
+        "connections_first": True,
+        "card_fit": "fill",
+    }
+    listed = {t["slug"]: t for t in client.get("/api/v1/node-types").json()}
+    assert listed["signed-print"]["effective_settings"] == sub["effective_settings"]
+    assert listed["memorabilia"]["effective_settings"]["card_fit"] == "fit"
+
+
+def test_a_setting_outside_what_it_allows_is_refused() -> None:
+    """A word a setting does not allow, or a setting that does not exist, is a 422."""
+    client = TestClient(_app_with_in_memory_graph())
+
+    bad_word = client.post(
+        "/api/v1/node-types",
+        json={"slug": "a", "label": "A", "settings": {"card_style": "banner"}},
+    )
+    unknown = client.post(
+        "/api/v1/node-types",
+        json={"slug": "b", "label": "B", "settings": {"sparkle": True}},
+    )
+
+    assert bad_word.status_code == 422
+    assert unknown.status_code == 422

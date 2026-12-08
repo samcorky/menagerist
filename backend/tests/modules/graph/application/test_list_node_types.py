@@ -40,8 +40,7 @@ async def test_list_node_types_returns_all() -> None:
 
     results = (await use_case.handle(ListNodeTypesQuery(), SYSTEM_ACTOR)).items
 
-    assert film in results
-    assert book in results
+    assert {t.id for t in results} == {film.id, book.id}
 
 
 async def test_list_node_types_respects_limit() -> None:

@@ -25,6 +25,7 @@ from app.modules.graph.domain.errors import (
     InvalidSchemaError,
     NodeTypeSlugConflictError,
 )
+from app.modules.graph.domain.type_settings import TypeSettings
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -52,7 +53,9 @@ async def test_create_node_type_persists_and_commits() -> None:
         SYSTEM_ACTOR,
     )
 
-    assert await repos.node_types.get(nt.id, scope=ContentFilter.everyone()) is nt
+    stored = await repos.node_types.get(nt.id, scope=ContentFilter.everyone())
+    assert stored is not None
+    assert stored.id == nt.id
     assert uow.committed is True
 
 
@@ -124,10 +127,9 @@ async def test_create_node_type_succeeds_after_delete_of_same_slug() -> None:
     )
 
     assert second.id != first.id
-    assert (
-        await repos.node_types.get_by_slug("film", scope=ContentFilter.everyone())
-        is second
-    )
+    current = await repos.node_types.get_by_slug("film", scope=ContentFilter.everyone())
+    assert current is not None
+    assert current.id == second.id
 
     with pytest.raises(NodeTypeSlugConflictError):
         await CreateNodeType(uow, InMemoryAccessGuard()).handle(
@@ -185,3 +187,25 @@ async def test_create_node_type_keeps_an_icon_and_colour() -> None:
     stored = await repos.node_types.get(nt.id, scope=ContentFilter.everyone())
     assert stored is not None
     assert (stored.icon, stored.colour) == ("clapperboard", "red")
+
+
+async def test_create_node_type_keeps_the_settings_it_is_given() -> None:
+    """CreateNodeType stores the type's own settings."""
+    uow, repos = _make_uow()
+    use_case = CreateNodeType(uow, InMemoryAccessGuard())
+
+    result = await use_case.handle(
+        CreateNodeTypeCommand(
+            slug="poster",
+            label="Poster",
+            settings=TypeSettings(card_style="picture"),
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert result.settings == TypeSettings(card_style="picture")
+    assert result.effective_settings is not None
+    assert result.effective_settings.card_style == "picture"
+    stored = await repos.node_types.get(result.id, scope=ContentFilter.everyone())
+    assert stored is not None
+    assert stored.settings == TypeSettings(card_style="picture")

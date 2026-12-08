@@ -3948,9 +3948,18 @@
                     "colour": "red",
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A motion picture.",
+                    "effective_settings": {
+                      "card_fit": "fill",
+                      "card_style": "picture",
+                      "connections_first": false,
+                      "source_picture": true
+                    },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "label": "Film",
+                    "settings": {
+                      "card_style": "picture"
+                    },
                     "slug": "film",
                     "updated_at": "2026-08-23T10:14:44.465954Z"
                   }
@@ -9814,9 +9823,18 @@
                   "colour": "red",
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A motion picture.",
+                  "effective_settings": {
+                    "card_fit": "fill",
+                    "card_style": "picture",
+                    "connections_first": false,
+                    "source_picture": true
+                  },
                   "icon": "clapperboard",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "label": "Film",
+                  "settings": {
+                    "card_style": "picture"
+                  },
                   "slug": "film",
                   "updated_at": "2026-08-23T10:14:44.465954Z"
                 }
@@ -10154,9 +10172,18 @@
                     "colour": "red",
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A motion picture.",
+                    "effective_settings": {
+                      "card_fit": "fill",
+                      "card_style": "picture",
+                      "connections_first": false,
+                      "source_picture": true
+                    },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "label": "Film",
+                    "settings": {
+                      "card_style": "picture"
+                    },
                     "slug": "film",
                     "updated_at": "2026-08-23T10:14:44.465954Z"
                   }
@@ -10409,9 +10436,18 @@
                   "colour": "red",
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A motion picture.",
+                  "effective_settings": {
+                    "card_fit": "fill",
+                    "card_style": "picture",
+                    "connections_first": false,
+                    "source_picture": true
+                  },
                   "icon": "clapperboard",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "label": "Film",
+                  "settings": {
+                    "card_style": "picture"
+                  },
                   "slug": "film",
                   "updated_at": "2026-08-23T10:14:44.465954Z"
                 }
@@ -10689,9 +10725,18 @@
                   "colour": "red",
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A motion picture.",
+                  "effective_settings": {
+                    "card_fit": "fill",
+                    "card_style": "picture",
+                    "connections_first": false,
+                    "source_picture": true
+                  },
                   "icon": "clapperboard",
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "label": "Film",
+                  "settings": {
+                    "card_style": "picture"
+                  },
                   "slug": "film",
                   "updated_at": "2026-08-23T10:14:44.465954Z"
                 }
@@ -11226,9 +11271,18 @@
                     "colour": "red",
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A motion picture.",
+                    "effective_settings": {
+                      "card_fit": "fill",
+                      "card_style": "picture",
+                      "connections_first": false,
+                      "source_picture": true
+                    },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "label": "Film",
+                    "settings": {
+                      "card_style": "picture"
+                    },
                     "slug": "film",
                     "updated_at": "2026-08-23T10:14:44.465954Z"
                   }
@@ -11650,9 +11704,18 @@
                     "colour": "red",
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A motion picture.",
+                    "effective_settings": {
+                      "card_fit": "fill",
+                      "card_style": "picture",
+                      "connections_first": false,
+                      "source_picture": true
+                    },
                     "icon": "clapperboard",
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "label": "Film",
+                    "settings": {
+                      "card_style": "picture"
+                    },
                     "slug": "film",
                     "updated_at": "2026-08-23T10:14:44.465954Z"
                   },
@@ -45363,6 +45426,19 @@
             ],
             "title": "Parent",
             "description": "The `ref` of the item type this is a subtype of, which is in the same file and is not itself a subtype; null for a top-level type."
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings",
+            "description": "Its own choices about how it looks and behaves, as an item type's `settings` are; null for none."
           }
         },
         "additionalProperties": false,
@@ -47314,6 +47390,17 @@
             ],
             "title": "Parent",
             "description": "The slug of the top-level type this is a subtype of, such as `memorabilia`; null for a type with no parent. A type with subtypes cannot have a parent."
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypeSettingsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own choices about how it looks and behaves."
           }
         },
         "additionalProperties": false,
@@ -48263,6 +48350,55 @@
         ],
         "title": "EdgeTypeSort",
         "description": "What a list of connection types can be sorted by: fields of the response."
+      },
+      "EffectiveTypeSettingsResponse": {
+        "properties": {
+          "source_picture": {
+            "type": "boolean",
+            "title": "Source Picture",
+            "description": "Whether its cards show a picture from a source it is matched to when an item has no cover of its own. Default: on."
+          },
+          "connections_first": {
+            "type": "boolean",
+            "title": "Connections First",
+            "description": "Whether an item's page shows its connections before its fields. Default: off."
+          },
+          "card_fit": {
+            "type": "string",
+            "enum": [
+              "fill",
+              "fit"
+            ],
+            "title": "Card Fit",
+            "description": "`fill` crops a card's picture to fill it (the default); `fit` shows the whole picture inside it."
+          },
+          "card_style": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "picture"
+            ],
+            "title": "Card Style",
+            "description": "`standard` is the usual card (the default); `picture` is the picture alone, with the name over it, for an item that has a picture."
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_picture",
+          "connections_first",
+          "card_fit",
+          "card_style"
+        ],
+        "title": "EffectiveTypeSettingsResponse",
+        "description": "What an item type does once its parent's choices and the defaults apply.",
+        "examples": [
+          {
+            "card_fit": "fill",
+            "card_style": "picture",
+            "connections_first": false,
+            "source_picture": true
+          }
+        ]
       },
       "EnrichNowResponse": {
         "properties": {
@@ -52758,6 +52894,14 @@
             "title": "Parent",
             "description": "The slug of the top-level type this is a subtype of, such as `memorabilia`; null for a type with no parent. A type with subtypes cannot have a parent."
           },
+          "settings": {
+            "$ref": "#/components/schemas/TypeSettingsResponse",
+            "description": "Its own choices about how it looks and behaves."
+          },
+          "effective_settings": {
+            "$ref": "#/components/schemas/EffectiveTypeSettingsResponse",
+            "description": "What it does once its parent's choices and the defaults apply. Read-only; edit `settings`."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -52776,6 +52920,8 @@
           "id",
           "slug",
           "label",
+          "settings",
+          "effective_settings",
           "created_at",
           "updated_at"
         ],
@@ -52786,9 +52932,18 @@
             "colour": "red",
             "created_at": "2026-08-23T10:14:44.465954Z",
             "description": "A motion picture.",
+            "effective_settings": {
+              "card_fit": "fill",
+              "card_style": "picture",
+              "connections_first": false,
+              "source_picture": true
+            },
             "icon": "clapperboard",
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "label": "Film",
+            "settings": {
+              "card_style": "picture"
+            },
             "slug": "film",
             "updated_at": "2026-08-23T10:14:44.465954Z"
           }
@@ -53798,9 +53953,18 @@
               "colour": "red",
               "created_at": "2026-08-23T10:14:44.465954Z",
               "description": "A motion picture.",
+              "effective_settings": {
+                "card_fit": "fill",
+                "card_style": "picture",
+                "connections_first": false,
+                "source_picture": true
+              },
               "icon": "clapperboard",
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
               "label": "Film",
+              "settings": {
+                "card_style": "picture"
+              },
               "slug": "film",
               "updated_at": "2026-08-23T10:14:44.465954Z"
             }
@@ -53832,9 +53996,18 @@
               "colour": "red",
               "created_at": "2026-08-23T10:14:44.465954Z",
               "description": "A motion picture.",
+              "effective_settings": {
+                "card_fit": "fill",
+                "card_style": "picture",
+                "connections_first": false,
+                "source_picture": true
+              },
               "icon": "clapperboard",
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
               "label": "Film",
+              "settings": {
+                "card_style": "picture"
+              },
               "slug": "film",
               "updated_at": "2026-08-23T10:14:44.465954Z"
             },
@@ -56831,6 +57004,144 @@
         "title": "TransferPermission",
         "description": "Permissions for importing and exporting bundle files.\n\nExporting a file is `BUNDLE_READ`, so a read-only token can export. The\ntargets underneath still check the permission for each kind of thing a bundle\nholds, such as saving presets."
       },
+      "TypeSettingsRequest": {
+        "properties": {
+          "source_picture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Picture",
+            "description": "Whether its cards show a picture from a source it is matched to when an item has no cover of its own. Default: on."
+          },
+          "connections_first": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connections First",
+            "description": "Whether an item's page shows its connections before its fields. Default: off."
+          },
+          "card_fit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fill",
+                  "fit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Fit",
+            "description": "`fill` crops a card's picture to fill it (the default); `fit` shows the whole picture inside it."
+          },
+          "card_style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "picture"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Style",
+            "description": "`standard` is the usual card (the default); `picture` is the picture alone, with the name over it, for an item that has a picture."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TypeSettingsRequest",
+        "description": "The choices an item type makes about how it looks and behaves.\n\nSend only the choices the type makes itself; leave out, or send `null` for, any it\nleaves to its parent type and then to the default. Sending settings replaces all of\nthe type's own choices.",
+        "examples": [
+          {
+            "card_fit": "fit",
+            "card_style": "picture"
+          }
+        ]
+      },
+      "TypeSettingsResponse": {
+        "properties": {
+          "source_picture": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Picture",
+            "description": "Whether its cards show a picture from a source it is matched to when an item has no cover of its own. Default: on."
+          },
+          "connections_first": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connections First",
+            "description": "Whether an item's page shows its connections before its fields. Default: off."
+          },
+          "card_fit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fill",
+                  "fit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Fit",
+            "description": "`fill` crops a card's picture to fill it (the default); `fit` shows the whole picture inside it."
+          },
+          "card_style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "picture"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Style",
+            "description": "`standard` is the usual card (the default); `picture` is the picture alone, with the name over it, for an item that has a picture."
+          }
+        },
+        "type": "object",
+        "title": "TypeSettingsResponse",
+        "description": "The choices an item type makes itself; `null` leaves it to the parent.",
+        "examples": [
+          {
+            "card_style": "picture"
+          }
+        ]
+      },
       "TypeSourceResponse": {
         "properties": {
           "provider": {
@@ -57559,6 +57870,17 @@
             ],
             "title": "Parent",
             "description": "The slug of the top-level type this is a subtype of, such as `memorabilia`; null for a type with no parent. A type with subtypes cannot have a parent."
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypeSettingsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own choices about how it looks and behaves; replaces them all."
           },
           "on_clash": {
             "type": "string",

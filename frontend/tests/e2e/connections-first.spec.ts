@@ -16,10 +16,11 @@ const SCHEMA = (first?: boolean, withField = true) => ({
 	properties: withField ? { signed_by: { type: 'string', title: 'Signed by' } } : {},
 	'x-menagerist': {
 		version: 1,
-		...(withField ? { layout: [{ key: 'signed_by' }] } : {}),
-		...(first === undefined ? {} : { connections_first: first })
+		...(withField ? { layout: [{ key: 'signed_by' }] } : {})
 	}
 });
+
+const SETTINGS = (first?: boolean) => (first === undefined ? {} : { connections_first: first });
 
 async function itemOfType(
 	request: import('@playwright/test').APIRequestContext,
@@ -28,7 +29,11 @@ async function itemOfType(
 ) {
 	const type = await makeItemType(request, uniqueName('Signature'));
 	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
-		data: { attributes_schema: SCHEMA(first, !parent), ...(parent ? { parent } : {}) }
+		data: {
+			attributes_schema: SCHEMA(first, !parent),
+			settings: SETTINGS(first),
+			...(parent ? { parent } : {})
+		}
 	});
 	expect(patched.ok(), await patched.text()).toBe(true);
 	const item = await makeItem(request, uniqueName('Signed print'), type.slug);
@@ -115,7 +120,9 @@ test('the type editor sets it, and an untouched editor does not ask to discard',
 	await expect(dialog).toBeHidden();
 
 	const saved = (await (await request.get(`/api/v1/node-types/${type.id}`)).json()) as {
-		attributes_schema: { 'x-menagerist'?: { connections_first?: boolean } } | null;
+		settings: { connections_first: boolean | null };
+		effective_settings: { connections_first: boolean };
 	};
-	expect(saved.attributes_schema?.['x-menagerist']?.connections_first).toBe(true);
+	expect(saved.settings.connections_first).toBe(true);
+	expect(saved.effective_settings.connections_first).toBe(true);
 });

@@ -110,9 +110,10 @@ async def test_get_reports_the_fields_a_subtype_uses() -> None:
 
 
 async def test_a_top_level_type_inherits_nothing() -> None:
-    """With no parent nothing is derived: it comes back as stored.
+    """With no parent no fields are derived: the schema is as stored.
 
-    The API answers with the type's own schema as the effective one.
+    The API answers with the type's own schema as the effective one; its settings
+    are still resolved against the defaults.
     """
     _, repos = _uow()
     parent, _ = await _memorabilia_and_poster(repos)
@@ -121,7 +122,9 @@ async def test_a_top_level_type_inherits_nothing() -> None:
         GetNodeTypeQuery(node_type_id=parent.id), SYSTEM_ACTOR
     )
 
-    assert got is parent
+    assert got.id == parent.id
+    assert got.attributes_schema is parent.attributes_schema
+    assert got.effective_settings is not None
     assert got.effective_schema is None
     assert got.parent_updated_at is None
 

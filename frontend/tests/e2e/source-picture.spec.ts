@@ -285,12 +285,7 @@ test('a type that turns the source picture off keeps its icon on cards and its p
 	const type = await makeItemType(request, uniqueName('Person'));
 	const turned = await request.patch(`/api/v1/node-types/${type.id}`, {
 		data: {
-			attributes_schema: {
-				$schema: 'https://json-schema.org/draft/2020-12/schema',
-				type: 'object',
-				properties: {},
-				'x-menagerist': { source_picture: false }
-			}
+			settings: { source_picture: false }
 		}
 	});
 	expect(turned.status(), await turned.text()).toBe(200);

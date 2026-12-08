@@ -165,6 +165,7 @@ class BundleItemType:
     """An item type (a node type) the pack creates.
 
     `parent` is the ref of the item type this is a subtype of, in the same bundle.
+    `settings` holds the type's own choices about how it looks and behaves.
     """
 
     ref: str
@@ -176,6 +177,7 @@ class BundleItemType:
     icon: str | None = None
     colour: str | None = None
     parent: str | None = None
+    settings: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         """Reject a cover style outside the closed set."""
