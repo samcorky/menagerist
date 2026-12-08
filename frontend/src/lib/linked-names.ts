@@ -1,14 +1,27 @@
 import { getContext, hasContext, setContext } from 'svelte';
 import type { TypeLook } from '$lib/item-type-look';
 import type { EdgeTypeResponse } from '$lib/api/client';
+import type { ConnectionChoice } from '$lib/capture-connection';
+import { choiceText } from '$lib/capture-connection';
 import { allowsItemType, type ParentsByType } from '$lib/connection-limits';
 import { foldText } from '$lib/fold-text';
 
 /** The few things a linked name needs of the item it goes to. */
 export type LinkedItem = { id: string; name: string; type?: string | null };
 
-/** A linked name's item, with how its type looks, for the icon before the name. */
-export type ResolvedName = LinkedItem & { look: TypeLook | null };
+/** One way a name's item could be connected to the item the name is on. */
+export type Way = { key: string; label: string; typeSlug: string; reverse: boolean };
+
+/**
+ * A linked name's item, with how its type looks for the icon before the name, the ways it could
+ * be connected (none once it is, or where no connection type fits), and a call to make the one
+ * the person picks.
+ */
+export type ResolvedName = LinkedItem & {
+	look: TypeLook | null;
+	ways: Way[];
+	connect: (way: Way) => Promise<void>;
+};
 
 /** Looks a name up: the one item of the person's it names, or undefined (none, or several). */
 export type NameLinks = (name: string) => ResolvedName | undefined;
@@ -88,4 +101,32 @@ export function linkNames(
 		if (same.length === 1) links.set(key, same[0]);
 	}
 	return links;
+}
+
+/**
+ * The ways an item of `otherType` can be connected to the item the choices were made for: the
+ * choices whose far end allows it, none when the two are connected already.
+ */
+export function waysToConnect(
+	choices: readonly ConnectionChoice[],
+	otherType: string | null | undefined,
+	connected: boolean,
+	parents?: ParentsByType
+): Way[] {
+	if (connected) return [];
+	return choices
+		.filter((choice) => allowsItemType(choice.pickedTypes, otherType, parents))
+		.map((choice) => ({
+			key: choice.key,
+			label: choiceText(choice),
+			typeSlug: choice.typeSlug,
+			reverse: choice.reverse
+		}));
+}
+
+/** The ends of the connection `way` makes between the item the name is on and the one it names. */
+export function endsOf(way: Way, selfId: string, otherId: string) {
+	return way.reverse
+		? { source_id: otherId, target_id: selfId }
+		: { source_id: selfId, target_id: otherId };
 }

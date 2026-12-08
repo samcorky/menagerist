@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { linkNames, namesIn, typesToLookIn } from '../src/lib/linked-names';
+import { endsOf, linkNames, namesIn, typesToLookIn, waysToConnect } from '../src/lib/linked-names';
 
 const writtenBy = { source_types: ['book'], target_types: ['author'] };
 const publishedBy = { source_types: ['book'], target_types: ['publisher'] };
@@ -76,5 +76,42 @@ describe('linkNames', () => {
 		expect(linkNames(['Roald Dahl'], [film], ['author'], 'me').size).toBe(0);
 		expect(linkNames(['Roald Dahl'], [dahl], ['author'], 'a1').size).toBe(0);
 		expect(linkNames(['Roald Dahl'], [dahl], [], 'me').size).toBe(0);
+	});
+});
+
+describe('waysToConnect', () => {
+	const choice = (key: string, pickedTypes: string[], reverse = false) => ({
+		key,
+		typeSlug: key.split(':')[0],
+		reverse,
+		label: key.split(':')[0],
+		pickedTypes
+	});
+
+	it('offers the choices whose far end allows the item, each as a way', () => {
+		const ways = waysToConnect(
+			[choice('wrote:forward', ['author']), choice('printed:forward', ['publisher'])],
+			'author',
+			false
+		);
+		expect(ways).toEqual([
+			{ key: 'wrote:forward', label: 'wrote', typeSlug: 'wrote', reverse: false }
+		]);
+	});
+
+	it('offers every way for a choice with no limit, and none once connected', () => {
+		const choices = [choice('a:forward', []), choice('b:reverse', [], true)];
+		expect(waysToConnect(choices, 'author', false)).toHaveLength(2);
+		expect(waysToConnect(choices, 'author', true)).toEqual([]);
+	});
+
+	it('puts this item at the end the way says', () => {
+		expect(endsOf(waysToConnect([choice('a:forward', [])], 'x', false)[0], 'me', 'them')).toEqual({
+			source_id: 'me',
+			target_id: 'them'
+		});
+		expect(
+			endsOf(waysToConnect([choice('a:reverse', [], true)], 'x', false)[0], 'me', 'them')
+		).toEqual({ source_id: 'them', target_id: 'me' });
 	});
 });
