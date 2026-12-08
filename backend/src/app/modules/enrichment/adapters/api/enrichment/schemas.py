@@ -68,6 +68,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.read_all_sources import SourceState
     from app.modules.enrichment.application.review_all_sources import AllSourcesReview
     from app.modules.enrichment.application.review_item import ReviewResult
+    from app.modules.enrichment.application.take_back_field import TakeBackResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
     from app.modules.enrichment.application.undo_review import UndoResult
     from app.modules.enrichment.domain.combined_review import (
@@ -285,6 +286,7 @@ ITEM_SOURCE_EXAMPLE: dict[str, Any] = {
     "attribution": "This application uses TMDB and the TMDB APIs.",
     "search_hint": "Or paste a TMDB link, or tmdb: and its number.",
     "gave": ["Year", "Directors"],
+    "gave_keys": ["year", "directors"],
 }
 
 
@@ -327,6 +329,9 @@ class ItemSourceResponse(BaseModel):
     gave: list[str] = Field(
         description="The names of the item's fields that still hold what it gave."
     )
+    gave_keys: list[str] = Field(
+        description="The keys of those fields, in the same order, to take one back by."
+    )
 
     @classmethod
     def from_domain(cls, source: ItemSource) -> ItemSourceResponse:
@@ -340,6 +345,7 @@ class ItemSourceResponse(BaseModel):
             attribution=source.attribution,
             search_hint=source.search_hint,
             gave=list(source.gave),
+            gave_keys=list(source.gave_keys),
             link=None
             if link is None
             else ItemSourceLinkResponse(
@@ -1620,6 +1626,28 @@ class UndoReviewResponse(BaseModel):
     def from_domain(cls, result: UndoResult) -> UndoReviewResponse:
         """Build from the result of an undo."""
         return cls(version=result.version)
+
+
+TAKE_BACK_EXAMPLE: dict[str, Any] = {
+    "version": "2026-11-30T12:00:09Z",
+    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+}
+
+
+class TakeBackResponse(BaseModel):
+    """The item after one field was taken back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [TAKE_BACK_EXAMPLE]})
+
+    version: datetime = Field(description="The item's new version.")
+    undo_id: str | None = Field(
+        description="A token to put the field and the link back with."
+    )
+
+    @classmethod
+    def from_domain(cls, result: TakeBackResult) -> TakeBackResponse:
+        """Build from the result."""
+        return cls(version=result.version, undo_id=result.undo_id)
 
 
 class SourceSearchRequest(RequestModel):

@@ -449,4 +449,5 @@ async def test_each_source_says_which_fields_still_hold_what_it_gave(
     [source] = await world.list.handle(ListItemSourcesQuery(item_id=ITEM), ALICE)
 
     assert source.gave == ("Year", "Cast")
+    assert source.gave_keys == ("year", "cast")
     assert link.targets == {"release_year": "year", "overview": "description"}

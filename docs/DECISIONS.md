@@ -2767,3 +2767,17 @@ another source field already has, or tags.
 - The undo token also names the files an apply kept, and an undo deletes them. An apply of only
   pictures can be undone too.
 - The review says that a picture may carry its publisher's rights.
+
+---
+
+## Taking back what a source gave one field (2026-12-08)
+
+- The Sources card lists the fields that still hold what a source gave, each with a Take back
+  button. It clears just that field, and the same undo toast as an apply follows.
+- Only while the field still holds what the source gave. A value the person has edited since is
+  theirs and is refused (409); in a list, only the entries that source gave go, so entries the
+  person added, and ones another source gave, stay. A name is never cleared.
+- The link forgets that the source gave the field (its digest, target and given entries), so the
+  next review treats the field as new. Nothing else about the link changes.
+- Take back always clears; it does not restore an older value, which would need the before-value
+  kept far longer than the undo window.

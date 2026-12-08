@@ -210,6 +210,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "enrichment.LookUpRecords",
         "enrichment.SearchCandidates",
         "enrichment.SetTypeSources",
+        "enrichment.TakeBackField",
         "enrichment.UndoReview",
         "enrichment.UnlinkItem",
         "graph.GetNode",

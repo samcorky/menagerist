@@ -65,6 +65,14 @@ class StorageNotAllowedError(ConflictError):
     """Raised when a source's terms do not let its values be kept on an item."""
 
 
+class NothingToTakeBackError(ConflictError):
+    """Raised when a field no longer holds what a source gave it."""
+
+
+class LinkNotFoundError(NotFoundError):
+    """Raised when an item is not matched to a source."""
+
+
 class UndoUnavailableError(NotFoundError):
     """Raised when an undo has run out, was used, or is not for this item or person."""
 

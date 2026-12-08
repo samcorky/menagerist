@@ -3,7 +3,6 @@
 from typing import TYPE_CHECKING
 
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
-from app.modules.enrichment.domain.undo import LinkState
 
 if TYPE_CHECKING:
     import uuid
@@ -11,6 +10,7 @@ if TYPE_CHECKING:
 
     from app.modules.enrichment.domain.provider import EnrichedRecord
     from app.modules.enrichment.domain.type_source import TypeSource
+    from app.modules.enrichment.domain.undo import LinkState
     from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.content_filter import ContentFilter
@@ -37,21 +37,7 @@ async def record_on_link(
     on the link. Returns the link as it was before, or `None` if this made it.
     """
     link = await repos.links.get_for_item(item_id, source.provider, scope=scope)
-    before = (
-        None
-        if link is None
-        else LinkState(
-            kind=link.kind,
-            external_id=link.external_id,
-            fields=dict(link.fields),
-            fetched_at=link.fetched_at,
-            identifiers=link.identifiers,
-            image=link.image,
-            given=dict(link.given),
-            own_mapping=dict(link.own_mapping),
-            targets=dict(link.targets),
-        )
-    )
+    before = None if link is None else link.state()
     if link is None:
         made = EnrichmentLink.create(
             actor.id,

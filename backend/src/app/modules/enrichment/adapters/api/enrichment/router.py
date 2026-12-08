@@ -33,6 +33,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_search_candidates_use_case,
     get_set_type_sources_use_case,
     get_suggest_item_matches_use_case,
+    get_take_back_field_use_case,
     get_undo_review_use_case,
     get_unlink_item_use_case,
 )
@@ -47,6 +48,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LOOKUP_GROUP_EXAMPLE,
     PROVIDER_EXAMPLE,
     REVIEW_EXAMPLE,
+    TAKE_BACK_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
     UNDO_EXAMPLE,
     ApplyComparisonRequest,
@@ -74,6 +76,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     SourceRecordResponse,
     SourceRecordsPageResponse,
     SourceSearchRequest,
+    TakeBackResponse,
     TypeSourceResponse,
     UndoReviewRequest,
     UndoReviewResponse,
@@ -130,10 +133,16 @@ from app.modules.enrichment.application.suggest_item_matches import (
     SuggestItemMatches,
     SuggestItemMatchesQuery,
 )
+from app.modules.enrichment.application.take_back_field import (
+    TakeBackField,
+    TakeBackFieldCommand,
+)
 from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
+    LinkNotFoundError,
+    NothingToTakeBackError,
     PicturesNotSavableError,
     ProviderDisabledError,
     ProviderUnavailableError,
@@ -895,6 +904,53 @@ async def apply_review(
     """
     result = await use_case.handle(payload.to_command(node_id), actor)
     return ApplyReviewResponse.from_domain(result)
+
+
+@router.delete(
+    "/items/{node_id}/sources/{provider}/fields/{target}",
+    response_model=TakeBackResponse,
+    operation_id="take_back_source_field",
+    responses={
+        200: {"content": {"application/json": {"example": TAKE_BACK_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            LinkNotFoundError, detail="This item is not matched to 'wikidata'."
+        ),
+        **error_response(
+            NothingToTakeBackError,
+            detail="This field no longer holds what the source gave.",
+        ),
+    },
+)
+async def take_back_source_field(
+    node_id: NodeId,
+    provider: Annotated[str, Path(description="Key of the source.")],
+    target: Annotated[
+        str,
+        Path(
+            max_length=200,
+            description="The key of the item field to take back what the source gave.",
+        ),
+    ],
+    use_case: Annotated[TakeBackField, Depends(get_take_back_field_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> TakeBackResponse:
+    """Take back what one source gave one field, leaving everything else as it is.
+
+    Deletes what the source gave the item's field `target`.
+
+    Only while the field still holds what the source gave: a value the person has
+    changed since is theirs, and the answer is 409. A list loses only the entries the
+    source gave. The match forgets that the source gave the field, so the next review
+    sees it as new. The `undo_id` returned puts the field and the match back, as an
+    apply's does. A name cannot be taken back.
+    """
+    result = await use_case.handle(
+        TakeBackFieldCommand(item_id=node_id, provider=provider, target=target), actor
+    )
+    return TakeBackResponse.from_domain(result)
 
 
 @router.post(

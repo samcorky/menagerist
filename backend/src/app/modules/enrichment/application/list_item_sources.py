@@ -42,6 +42,8 @@ class ItemSource:
     search_hint: str | None
     # The names of the item's fields that still hold what this source gave.
     gave: tuple[str, ...] = ()
+    # The keys of those fields, in the same order, to take one back by.
+    gave_keys: tuple[str, ...] = ()
 
 
 class ListItemSources(
@@ -110,12 +112,21 @@ class ListItemSources(
                     attribution=provider.info.attribution,
                     search_hint=provider.info.search_hint,
                     gave=_gave(links.get(source.provider), snapshot),
+                    gave_keys=_gave_keys(links.get(source.provider), snapshot),
                 )
             )
         return offered
 
 
-def _gave(link: EnrichmentLink | None, item: ItemSnapshot | None) -> tuple[str, ...]:
+def _gave_keys(
+    link: EnrichmentLink | None, item: ItemSnapshot | None
+) -> tuple[str, ...]:
     if link is None or item is None:
         return ()
-    return tuple(item.fields[key].label for key in link.gave(item))
+    return tuple(link.gave(item))
+
+
+def _gave(link: EnrichmentLink | None, item: ItemSnapshot | None) -> tuple[str, ...]:
+    if item is None:
+        return ()
+    return tuple(item.fields[key].label for key in _gave_keys(link, item))
