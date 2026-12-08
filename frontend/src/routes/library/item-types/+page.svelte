@@ -48,6 +48,7 @@
 	import SubtypeSharedFields from '$lib/components/subtype-shared-fields.svelte';
 	import {
 		readSchemaMeta,
+		withCardLook,
 		withConnectionsFirst,
 		withSchemaMeta,
 		withSourcePicture
@@ -65,7 +66,13 @@
 	import ParentChangeDialog from '$lib/components/parent-change-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { parentChangeQuestion, type ParentChangeQuestion } from '$lib/parent-change';
-	import { appearanceOf, connectionsComeFirst, showsSourcePicture } from '$lib/type-inheritance';
+	import {
+		appearanceOf,
+		cardLookOf,
+		connectionsComeFirst,
+		showsSourcePicture
+	} from '$lib/type-inheritance';
+	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
 	import { inFamilyOrder, withFamilies } from '$lib/type-names';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { settleSchema } from '$lib/schema-editor-items';
@@ -276,6 +283,21 @@
 	});
 	function setConnectionsFirst(first: boolean) {
 		schema = withConnectionsFirst(schema ?? EMPTY_SCHEMA, first, inheritedConnectionsFirst);
+		schemaRevision += 1;
+	}
+
+	// How cards of this type show a picture (#1214): cropped or whole, standard or picture only. Each
+	// is its own choice, else its parent's, else the plain card, and stored only where it differs.
+	const inheritedCardLook = $derived(cardLookOf(parent, allTypes));
+	const ownCardLook = $derived.by(() => {
+		const meta = readSchemaMeta(schema);
+		return {
+			fit: meta.card_fit ?? inheritedCardLook.fit,
+			style: meta.card_style ?? inheritedCardLook.style
+		};
+	});
+	function setCardLook(patch: Partial<typeof ownCardLook>) {
+		schema = withCardLook(schema ?? EMPTY_SCHEMA, { ...ownCardLook, ...patch }, inheritedCardLook);
 		schemaRevision += 1;
 	}
 
@@ -813,6 +835,39 @@
 			<p class="text-xs text-muted-foreground">
 				For items the connections say most about, such as a signature: who signed it and what it is
 				on. The name and description stay first.
+			</p>
+		</div>
+	</div>
+	<div class="grid gap-3 sm:grid-cols-2" data-testid="card-look">
+		<div class="space-y-1.5">
+			<Label for="cat-card-style">Card style</Label>
+			<NativeSelect
+				id="cat-card-style"
+				value={ownCardLook.style}
+				onchange={(e) =>
+					setCardLook({ style: (e.target as HTMLSelectElement).value as 'standard' | 'picture' })}
+			>
+				<NativeSelectOption value="standard">Standard</NativeSelectOption>
+				<NativeSelectOption value="picture">Picture only</NativeSelectOption>
+			</NativeSelect>
+			<p class="text-xs text-muted-foreground">
+				Picture only fills the card with the picture and shows the name over it. Items without a
+				picture keep the standard card.
+			</p>
+		</div>
+		<div class="space-y-1.5">
+			<Label for="cat-card-fit">Card pictures</Label>
+			<NativeSelect
+				id="cat-card-fit"
+				value={ownCardLook.fit}
+				onchange={(e) =>
+					setCardLook({ fit: (e.target as HTMLSelectElement).value as 'fill' | 'fit' })}
+			>
+				<NativeSelectOption value="fill">Fill the card (cropped)</NativeSelectOption>
+				<NativeSelectOption value="fit">Show the whole picture</NativeSelectOption>
+			</NativeSelect>
+			<p class="text-xs text-muted-foreground">
+				Whole pictures suit posters and covers that should not be cropped.
 			</p>
 		</div>
 	</div>

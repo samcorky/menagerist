@@ -10,6 +10,7 @@ import {
 	readSchemaMeta,
 	validationSchema,
 	withPropMeta,
+	withCardLook,
 	withSchemaMeta,
 	withConnectionsFirst,
 	withSourcePicture
@@ -208,5 +209,29 @@ describe('withConnectionsFirst', () => {
 		const one = withConnectionsFirst(both, false);
 		expect(readSchemaMeta(one).source_picture).toBe(false);
 		expect('connections_first' in readSchemaMeta(one)).toBe(false);
+	});
+});
+
+describe('withCardLook', () => {
+	const base = { type: 'object' as const, properties: {} };
+
+	it('stores only the choices that differ from what is inherited', () => {
+		const next = withCardLook(base, { fit: 'fit', style: 'standard' });
+		expect(readSchemaMeta(next).card_fit).toBe('fit');
+		expect('card_style' in readSchemaMeta(next)).toBe(false);
+		const inherits = withCardLook(
+			base,
+			{ fit: 'fit', style: 'picture' },
+			{ fit: 'fit', style: 'picture' }
+		);
+		expect(inherits).toEqual(base);
+	});
+
+	it('removes a choice that goes back to the default and keeps other settings', () => {
+		const set = withSchemaMeta(base, { version: 1, card_fit: 'fit', card_style: 'picture' });
+		const back = withCardLook(set, { fit: 'fill', style: 'picture' });
+		expect('card_fit' in readSchemaMeta(back)).toBe(false);
+		expect(readSchemaMeta(back).card_style).toBe('picture');
+		expect(readSchemaMeta(back).version).toBe(1);
 	});
 });

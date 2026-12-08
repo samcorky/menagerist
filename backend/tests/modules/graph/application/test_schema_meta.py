@@ -120,6 +120,10 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
         {"x-menagerist": {"source_picture": 0}},
         {"x-menagerist": {"connections_first": "yes"}},
         {"x-menagerist": {"connections_first": 1}},
+        {"x-menagerist": {"card_fit": "stretch"}},
+        {"x-menagerist": {"card_fit": True}},
+        {"x-menagerist": {"card_style": "banner"}},
+        {"x-menagerist": {"card_style": 3}},
         {"properties": {"a": {"x-menagerist": "no"}}},
         {"properties": {"a": {"x-menagerist": {"kind": 1}}}},
         {"properties": {"a": {"x-menagerist": {"archived": "yes"}}}},
@@ -443,3 +447,26 @@ def test_a_subtype_takes_its_parents_connections_first_unless_it_sets_one() -> N
     assert inherited["x-menagerist"]["connections_first"] is True
     assert chosen is not None
     assert chosen["x-menagerist"]["connections_first"] is False
+
+
+def test_a_type_may_choose_how_its_cards_show_a_picture() -> None:
+    """Each known value is accepted."""
+    for fit in ("fill", "fit"):
+        check_meta_shape({"x-menagerist": {"card_fit": fit}})
+    for style in ("standard", "picture"):
+        check_meta_shape({"x-menagerist": {"card_style": style}})
+
+
+def test_a_subtype_takes_its_parents_card_look_unless_it_sets_one() -> None:
+    """The subtype's own choice wins, else the parent's, for each setting apart."""
+    parent = {
+        "type": "object",
+        "x-menagerist": {"card_fit": "fit", "card_style": "picture"},
+    }
+    own = {"type": "object", "x-menagerist": {"card_style": "standard"}}
+
+    merged = effective_schema(parent, own)
+
+    assert merged is not None
+    assert merged["x-menagerist"]["card_fit"] == "fit"
+    assert merged["x-menagerist"]["card_style"] == "standard"

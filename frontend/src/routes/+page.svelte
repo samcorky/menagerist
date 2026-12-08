@@ -62,7 +62,7 @@
 	import ItemTypeBadge from '$lib/components/item-type-badge.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { colourClasses } from '$lib/type-appearance';
-	import { appearanceOf, showsSourcePicture } from '$lib/type-inheritance';
+	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { typeLook } from '$lib/item-type-look';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { effectiveSchema } from '$lib/node-types';
@@ -235,6 +235,7 @@
 					typeIcon={typeBySlug.get(item.type ?? '')?.icon}
 					typeColour={typeBySlug.get(item.type ?? '')?.colour}
 					showSourcePicture={showsSourcePicture(item.type, types)}
+					look={cardLookOf(item.type, types)}
 				/>
 			</div>
 		{/each}

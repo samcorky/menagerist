@@ -97,7 +97,7 @@
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import { CUSTOM_SORT, SORT_CHOICES, sortChoiceOf, withSortChoice } from '$lib/query/sort-choices';
 	import { inFamilyOrder, typeNames } from '$lib/type-names';
-	import { appearanceOf, showsSourcePicture } from '$lib/type-inheritance';
+	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { matchContext } from '$lib/search-context';
 	import { normaliseQuery } from '$lib/search-palette';
 	import { registerShortcut } from '$lib/shortcuts.svelte';
@@ -779,6 +779,7 @@
 					categoryParent={typeName.parentOf(item.type)?.label}
 					typeIcon={appearanceOf(item.type, allCategories).icon}
 					showSourcePicture={showsSourcePicture(item.type, allCategories)}
+					look={cardLookOf(item.type, allCategories)}
 					typeColour={appearanceOf(item.type, allCategories).colour}
 					match={q ? matchContext(item, schemaOf(item.type), q) : null}
 					isExample={exampleItemIds.has(item.id)}
@@ -802,6 +803,7 @@
 					categoryParent={typeName.parentOf(item.type)?.label}
 					typeIcon={appearanceOf(item.type, allCategories).icon}
 					showSourcePicture={showsSourcePicture(item.type, allCategories)}
+					look={cardLookOf(item.type, allCategories)}
 					typeColour={appearanceOf(item.type, allCategories).colour}
 					match={q ? matchContext(item, schemaOf(item.type), q) : null}
 					isExample={exampleItemIds.has(item.id)}

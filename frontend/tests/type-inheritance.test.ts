@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	cardLookOf,
 	connectionsComeFirst,
 	showsSourcePicture,
 	appearanceOf,
@@ -205,5 +206,36 @@ describe('connectionsComeFirst', () => {
 	it('is off for an item with no type or one that is not loaded', () => {
 		expect(connectionsComeFirst(null, types)).toBe(false);
 		expect(connectionsComeFirst('gone', types)).toBe(false);
+	});
+});
+
+describe('cardLookOf', () => {
+	const look = (card_fit?: string, card_style?: string) => ({
+		'x-menagerist': { ...(card_fit ? { card_fit } : {}), ...(card_style ? { card_style } : {}) }
+	});
+	const types = [
+		{ slug: 'poster', attributes_schema: look('fit', 'picture') },
+		{ slug: 'plain-poster', parent: 'poster', attributes_schema: {} },
+		{ slug: 'detailed', parent: 'poster', attributes_schema: look('fill') },
+		{ slug: 'book', attributes_schema: {} },
+		{ slug: 'odd', attributes_schema: look('stretch', 'banner') },
+		{ slug: 'bare' }
+	];
+
+	it('is the plain, cropped card unless a type chooses otherwise', () => {
+		expect(cardLookOf('book', types)).toEqual({ fit: 'fill', style: 'standard' });
+		expect(cardLookOf('bare', types)).toEqual({ fit: 'fill', style: 'standard' });
+		expect(cardLookOf('poster', types)).toEqual({ fit: 'fit', style: 'picture' });
+	});
+
+	it('takes each setting from the subtype, else its parent, one at a time', () => {
+		expect(cardLookOf('plain-poster', types)).toEqual({ fit: 'fit', style: 'picture' });
+		expect(cardLookOf('detailed', types)).toEqual({ fit: 'fill', style: 'picture' });
+	});
+
+	it('ignores a word it does not know, and an item with no type or a type not loaded', () => {
+		expect(cardLookOf('odd', types)).toEqual({ fit: 'fill', style: 'standard' });
+		expect(cardLookOf(null, types)).toEqual({ fit: 'fill', style: 'standard' });
+		expect(cardLookOf('gone', types)).toEqual({ fit: 'fill', style: 'standard' });
 	});
 });

@@ -54,6 +54,38 @@ export function showsSourcePicture(
 	return typeFlag(slug, types, (meta) => meta.source_picture, true);
 }
 
+/** A word-valued setting of an item type: its own choice if it is one of `allowed`, else its parent's. */
+function typeChoice<T extends string>(
+	slug: string | null | undefined,
+	types: readonly FlagType[],
+	read: (meta: ReturnType<typeof readSchemaMeta>) => unknown,
+	allowed: readonly T[],
+	fallback: T
+): T {
+	const type = slug ? types.find((t) => t.slug === slug) : undefined;
+	const parent = type?.parent ? types.find((t) => t.slug === type.parent) : undefined;
+	for (const candidate of [type, parent]) {
+		const choice = read(readSchemaMeta(candidate?.attributes_schema));
+		const found = allowed.find((word) => word === choice);
+		if (found !== undefined) return found;
+	}
+	return fallback;
+}
+
+export type CardLook = { fit: 'fill' | 'fit'; style: 'standard' | 'picture' };
+
+/**
+ * How an item's card shows its picture (#1214): cropped to fill the card or whole inside it, and
+ * as a standard card or the picture alone with the name over it. Each is the type's own choice,
+ * else its parent's, else the plain, cropped card, so a type that says nothing looks as before.
+ */
+export function cardLookOf(slug: string | null | undefined, types: readonly FlagType[]): CardLook {
+	return {
+		fit: typeChoice(slug, types, (meta) => meta.card_fit, ['fill', 'fit'], 'fill'),
+		style: typeChoice(slug, types, (meta) => meta.card_style, ['standard', 'picture'], 'standard')
+	};
+}
+
 /**
  * Whether an item of this type shows its connections before its fields (#1079), for an item the
  * connections say most about, such as a signature. Off unless the type, or its parent, turned it
