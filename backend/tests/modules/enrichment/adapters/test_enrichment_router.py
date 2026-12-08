@@ -372,7 +372,7 @@ def test_an_item_is_searched_linked_and_unlinked_through_the_routes(
     unlinked = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
     again = client.delete(f"/api/v1/enrichment/items/{ITEM}/links/films")
 
-    assert [c["external_id"] for c in found.json()] == ["m1", "m2"]
+    assert [c["record"]["external_id"] for c in found.json()["records"]] == ["m1", "m2"]
     assert linked.status_code == 200
     assert (linked.json()["external_id"], linked.json()["kind"]) == ("m1", "movie")
     assert offered[0]["link"]["external_id"] == "m1"
@@ -392,9 +392,9 @@ def test_a_result_with_a_picture_says_where_to_load_it(
     found = client.post(
         f"/api/v1/enrichment/items/{ITEM}/search",
         json={"provider": "films", "text": "matrix"},
-    ).json()
+    ).json()["records"]
 
-    assert [c["image_url"] for c in found] == [
+    assert [c["record"]["image_url"] for c in found] == [
         "/api/v1/enrichment/providers/films/images/m1",
         None,
     ]
@@ -828,9 +828,9 @@ def test_a_result_says_where_the_record_lives_at_its_source(
     found = client.post(
         f"/api/v1/enrichment/items/{ITEM}/search",
         json={"provider": "films", "text": "matrix"},
-    ).json()
+    ).json()["records"]
 
-    assert [c["url"] for c in found] == [None, None]
+    assert [c["record"]["url"] for c in found] == [None, None]
 
 
 def test_a_lookup_can_name_the_kinds_to_look_in(

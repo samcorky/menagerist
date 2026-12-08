@@ -61,10 +61,17 @@ async function openDialog(
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) => route.fulfill({ json: results }));
+	await page.route('**/enrichment/items/*/search', (route) =>
+		route.fulfill({
+			json: {
+				records: results.map((record, n) => ({ record, other_items: n === 1 ? 2 : 0 })),
+				has_more: false
+			}
+		})
+	);
 	await page.goto(`/items/${item.id}`);
 	await page.getByRole('button', { name: /Link to a record at TMDB/ }).click();
-	await expect(page.getByRole('button', { name: 'Link Star Trek 1', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Choose Star Trek 1', exact: true })).toBeVisible();
 	return page.getByRole('dialog');
 }
 
@@ -92,7 +99,7 @@ for (const [name, size] of [
 		const scroller = list.locator('xpath=..');
 		await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
 		await expect(
-			dialog.getByRole('button', { name: 'Link Star Trek 15', exact: true })
+			dialog.getByRole('button', { name: 'Choose Star Trek 15', exact: true })
 		).toBeInViewport();
 		const after = await cancel.boundingBox();
 		expect(after?.y).toBe(before?.y);
@@ -131,6 +138,10 @@ test('each result links to its record at the source, and the link is not the cho
 	const popups: unknown[] = [];
 	page.on('popup', (popup) => popups.push(popup));
 	await dialog.getByText('Star Trek 2', { exact: true }).click({ force: true });
+	// It opens a look at the record first, and nothing is linked until that is confirmed.
+	await expect(dialog.getByRole('button', { name: 'Back to the results' })).toBeVisible();
+	expect(linked).toBe(false);
+	await dialog.getByRole('button', { name: 'Link this one' }).click();
 	await expect.poll(() => linked).toBe(true);
 	expect(popups).toEqual([]);
 });
@@ -188,16 +199,17 @@ test('the record a shared id identifies is shown first, once, and can be linked'
 
 	const pinned = dialog.getByRole('region', { name: SAME });
 	await expect(pinned.getByText('Star Trek 3', { exact: true })).toBeVisible();
-	await expect(dialog.getByRole('button', { name: 'Link Star Trek 3', exact: true })).toHaveCount(
+	await expect(dialog.getByRole('button', { name: 'Choose Star Trek 3', exact: true })).toHaveCount(
 		1
 	);
 	await expect(
-		dialog.getByRole('button', { name: /^Link Star Trek/ }).first()
-	).toHaveAccessibleName('Link Star Trek 3');
+		dialog.getByRole('button', { name: /^Choose Star Trek/ }).first()
+	).toHaveAccessibleName('Choose Star Trek 3');
 	// Nothing is linked until it is picked.
 	expect(sent).toBeNull();
 
-	await pinned.getByRole('button', { name: 'Link Star Trek 3' }).click();
+	await pinned.getByRole('button', { name: 'Choose Star Trek 3' }).click();
+	await dialog.getByRole('button', { name: 'Link this one' }).click();
 
 	await expect.poll(() => sent).toEqual({ external_id: '102' });
 });
@@ -210,7 +222,7 @@ for (const [name, records, failure] of [
 		await suggest(page, [...records], failure);
 		const dialog = await openDialog(page, request);
 
-		await expect(dialog.getByRole('button', { name: /^Link Star Trek/ })).toHaveCount(15);
+		await expect(dialog.getByRole('button', { name: /^Choose Star Trek/ })).toHaveCount(15);
 		await expect(dialog.getByRole('region', { name: SAME })).toHaveCount(0);
 		await expect(dialog.getByText('could not be reached')).toHaveCount(0);
 	});
@@ -224,6 +236,156 @@ test('an item linked nowhere has no shared id to ask by', async ({ page, request
 	});
 	const dialog = await openDialog(page, request, false);
 
-	await expect(dialog.getByRole('button', { name: /^Link Star Trek/ })).toHaveCount(15);
+	await expect(dialog.getByRole('button', { name: /^Choose Star Trek/ })).toHaveCount(15);
 	expect(asked).toBe(false);
+});
+
+test('a result says when other items are already matched to it', async ({ page, request }) => {
+	const dialog = await openDialog(page, request);
+
+	await expect(dialog.getByTestId('also-matched')).toHaveCount(1);
+	await expect(dialog.getByTestId('also-matched')).toHaveText('Also matched to 2 other items');
+});
+
+test('Show more reads the next page and adds it below, until the source has no more', async ({
+	page,
+	request
+}) => {
+	const dialog = await openDialog(page, request);
+	const offsets: number[] = [];
+	await page.route('**/enrichment/items/*/search', (route) => {
+		const { offset = 0 } = route.request().postDataJSON() as { offset?: number };
+		offsets.push(offset);
+		const records = offset
+			? [
+					{
+						record: { ...results[0], external_id: '900', title: 'Star Trek Beyond' },
+						other_items: 0
+					}
+				]
+			: results.slice(0, 2).map((record) => ({ record, other_items: 0 }));
+		return route.fulfill({ json: { records, has_more: offset === 0 } });
+	});
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await expect(dialog.getByText('Star Trek 2', { exact: true })).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Show more' }).click();
+
+	await expect(dialog.getByText('Star Trek Beyond', { exact: true })).toBeVisible();
+	await expect(dialog.getByText('Star Trek 1', { exact: true })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Show more' })).toBeHidden();
+	expect(offsets).toEqual([0, 2]);
+});
+
+test('reopening the dialog keeps what was last searched for', async ({ page, request }) => {
+	const dialog = await openDialog(page, request);
+	const box = dialog.getByLabel(/Search/).first();
+	await box.fill('Wrath of Khan');
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+
+	await page.getByRole('button', { name: /Link to a record at TMDB/ }).click();
+
+	await expect(
+		page
+			.getByRole('dialog')
+			.getByLabel(/Search/)
+			.first()
+	).toHaveValue('Wrath of Khan');
+});
+
+test('a picked record is looked at first, and Back returns to the same results', async ({
+	page,
+	request
+}) => {
+	const dialog = await openDialog(page, request);
+	await page.route('**/enrichment/sources/tmdb/kinds/movie/records/*/lookup', (route) =>
+		route.fulfill({
+			json: {
+				provider: 'tmdb',
+				provider_label: 'TMDB',
+				kind: 'movie',
+				kind_label: 'Films',
+				record: { ...results[0], item_ids: [], edition_item_ids: [] },
+				summary: 'The crew of the Enterprise meets a probe.',
+				type_ids: [],
+				related: []
+			}
+		})
+	);
+
+	await dialog.getByRole('button', { name: 'Choose Star Trek 1', exact: true }).click();
+	await expect(dialog.getByText('The crew of the Enterprise meets a probe.')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Back to the results' }).click();
+
+	await expect(
+		dialog.getByRole('button', { name: 'Choose Star Trek 2', exact: true })
+	).toBeVisible();
+});
+
+test('the arrow keys move from the search box through the results', async ({ page, request }) => {
+	const dialog = await openDialog(page, request);
+	await dialog
+		.getByLabel(/Search/)
+		.first()
+		.focus();
+
+	await page.keyboard.press('ArrowDown');
+	await expect(
+		dialog.getByRole('button', { name: 'Choose Star Trek 1', exact: true })
+	).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(
+		dialog.getByRole('button', { name: 'Choose Star Trek 2', exact: true })
+	).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect(
+		dialog.getByRole('button', { name: 'Choose Star Trek 1', exact: true })
+	).toBeFocused();
+});
+
+test('a pasted ISBN is named back, and a failed search can be tried again', async ({
+	page,
+	request
+}) => {
+	const dialog = await openDialog(page, request);
+	let calls = 0;
+	await page.route('**/enrichment/items/*/search', (route) => {
+		calls++;
+		return calls === 1
+			? route.fulfill({
+					status: 502,
+					contentType: 'application/problem+json',
+					json: { title: 'Bad gateway', detail: 'TMDB did not answer.', status: 502 }
+				})
+			: route.fulfill({ json: { records: [], has_more: false } });
+	});
+
+	await dialog
+		.getByLabel(/Search/)
+		.first()
+		.fill('978-0-441-17271-9');
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await expect(dialog.getByTestId('recognised')).toContainText('ISBN 9780441172719');
+	await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Try again' }).click();
+
+	await expect(dialog.getByText(/Nothing found at TMDB/)).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
+
+test('None of these closes the dialog without linking', async ({ page, request }) => {
+	const dialog = await openDialog(page, request);
+	let linked = false;
+	await page.route('**/enrichment/items/*/links/*', (route) => {
+		linked = true;
+		return route.abort();
+	});
+
+	await dialog.getByRole('button', { name: 'None of these' }).click();
+
+	await expect(dialog).toBeHidden();
+	expect(linked).toBe(false);
 });

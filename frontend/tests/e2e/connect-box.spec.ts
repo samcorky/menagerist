@@ -263,7 +263,14 @@ test('a newly created item is found at its sources, linked and filled in (#1149)
 	await page.route('**/enrichment/items/*/search', (route) => {
 		const body = route.request().postDataJSON() as { provider: string };
 		searched.push(body);
-		return route.fulfill({ json: [record(`${body.provider}-1`, `${name} at ${body.provider}`)] });
+		return route.fulfill({
+			json: {
+				records: [
+					{ record: record(`${body.provider}-1`, `${name} at ${body.provider}`), other_items: 0 }
+				],
+				has_more: false
+			}
+		});
 	});
 	await page.route('**/enrichment/items/*/links/*', (route) => {
 		const provider = route.request().url().split('/').pop()!;

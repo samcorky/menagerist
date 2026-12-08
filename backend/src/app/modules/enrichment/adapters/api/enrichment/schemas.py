@@ -35,7 +35,11 @@ from app.modules.enrichment.application.review_item import ReviewItemQuery
 from app.modules.enrichment.application.save_source_picture import (
     SaveSourcePictureCommand,
 )
-from app.modules.enrichment.application.search_candidates import SearchCandidatesQuery
+from app.modules.enrichment.application.search_candidates import (
+    CandidatePage,
+    FoundCandidate,
+    SearchCandidatesQuery,
+)
 from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
     SourceChoice,
@@ -381,11 +385,19 @@ class SearchSourceRequest(RequestModel):
     text: str = Field(
         description="What to look for: a title, a name, or a barcode or ISBN."
     )
+    offset: int = Field(
+        default=0,
+        ge=0,
+        description="How many results to skip, to read the page after those shown.",
+    )
 
     def to_query(self, item_id: uuid.UUID) -> SearchCandidatesQuery:
         """Convert to the application query."""
         return SearchCandidatesQuery(
-            item_id=item_id, provider=self.provider, text=self.text
+            item_id=item_id,
+            provider=self.provider,
+            text=self.text,
+            offset=self.offset,
         )
 
 
@@ -427,6 +439,62 @@ class CandidateResponse(BaseModel):
                 if candidate.image is None
                 else f"{IMAGE_PATH}/{provider}/images/{candidate.image}"
             ),
+        )
+
+
+class FoundCandidateResponse(BaseModel):
+    """A search result, with how many of the person's other items it is matched to."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"record": CANDIDATE_EXAMPLE, "other_items": 1}]
+        }
+    )
+
+    record: CandidateResponse = Field(description="The record the source offers.")
+    other_items: int = Field(
+        description="How many other items of yours are already matched to this record.",
+    )
+
+    @classmethod
+    def from_found(cls, found: FoundCandidate, provider: str) -> FoundCandidateResponse:
+        """Build from a search result offered by `provider`."""
+        return cls(
+            record=CandidateResponse.from_domain(found.candidate, provider),
+            other_items=found.other_items,
+        )
+
+
+class CandidatePageResponse(BaseModel):
+    """One page of search results."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "records": [{"record": CANDIDATE_EXAMPLE, "other_items": 0}],
+                    "has_more": False,
+                }
+            ]
+        }
+    )
+
+    records: list[FoundCandidateResponse] = Field(
+        description="The results on this page, best match first."
+    )
+    has_more: bool = Field(
+        description="Whether the source has more results after this page."
+    )
+
+    @classmethod
+    def from_domain(cls, page: CandidatePage, provider: str) -> CandidatePageResponse:
+        """Build from a page of results offered by `provider`."""
+        return cls(
+            records=[
+                FoundCandidateResponse.from_found(found, provider)
+                for found in page.records
+            ],
+            has_more=page.has_more,
         )
 
 

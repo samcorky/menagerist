@@ -18,6 +18,7 @@
 		withPictures = false,
 		href,
 		editionHref,
+		alsoMatched = 0,
 		action
 	}: {
 		candidate: CandidateResponse;
@@ -29,6 +30,8 @@
 		href?: string;
 		/** Your item holding another edition of this record, when you have one (#1036). */
 		editionHref?: string;
+		/** How many other items of yours are already matched to this record. */
+		alsoMatched?: number;
 		/**
 		 * The control at the end of the row. It gets the id of the detail lines, to describe it by,
 		 * so a screen reader hears the title and the lines with the button, and whether its button
@@ -106,6 +109,11 @@
 				</span>
 			{/each}
 		</span>
+		{#if alsoMatched > 0}
+			<span data-testid="also-matched" class="text-xs text-muted-foreground">
+				Also matched to {alsoMatched} other {alsoMatched === 1 ? 'item' : 'items'}
+			</span>
+		{/if}
 		{#if editionHref}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
 			<a

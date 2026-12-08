@@ -79,7 +79,7 @@
 					if (mine !== requestId) return;
 					found[provider] = {
 						searching: false,
-						records: result.data ?? [],
+						records: result.data?.records.map((found) => found.record) ?? [],
 						failure: result.data
 							? null
 							: (networkAwareError(result).description ?? "Couldn't search just now."),
