@@ -14,6 +14,7 @@ import {
 	Hourglass,
 	ListOrdered,
 	Lock,
+	Music,
 	Network,
 	PackageCheck,
 	Pencil,
@@ -41,6 +42,7 @@ export type StatusIconName =
 	| 'stuck'
 	| 'failing'
 	| 'locked'
+	| 'music'
 	| 'guessed'
 	| 'network'
 	| 'package'
@@ -66,6 +68,7 @@ const ICONS: Record<StatusIconName, Component> = {
 	stuck: Hourglass,
 	failing: TriangleAlert,
 	locked: Lock,
+	music: Music,
 	guessed: UserSearch,
 	network: Network,
 	package: PackageCheck,
@@ -78,6 +81,7 @@ const ICONS: Record<StatusIconName, Component> = {
 
 /** Each enrichment source's icon, by its check name in lower case: what it holds. */
 const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
+	musicbrainz: 'music',
 	openlibrary: 'book',
 	tmdb: 'film',
 	wikidata: 'globe'
@@ -95,6 +99,7 @@ export function formatLabel(camel: string): string {
 		.replace(/^./, (s) => s.toUpperCase())
 		.replace(/\bCors\b/g, 'CORS')
 		.replace(/^Tmdb$/, 'TMDB')
+		.replace(/^Musicbrainz$/, 'MusicBrainz')
 		.replace(/\bHttps?\b/g, (word) => word.toUpperCase());
 }
 

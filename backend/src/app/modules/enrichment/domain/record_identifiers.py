@@ -26,6 +26,15 @@ _WIKIDATA: Final = re.compile(r"Q[1-9][0-9]{0,11}")
 _OPEN_LIBRARY_WORK: Final = re.compile(r"(?:/works/)?(OL[0-9]{1,12}W)")
 _OPEN_LIBRARY_AUTHOR: Final = re.compile(r"(?:/authors/)?(OL[0-9]{1,12}A)")
 _NUMBER: Final = re.compile(r"[1-9][0-9]{0,11}")
+# MusicBrainz names an artist, a release group and a release by a UUID, each its own
+# scheme.
+_UUID: Final = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+)
+_MUSICBRAINZ: Final = frozenset({"mbartist", "mbgroup", "mbrelease"})
+# A product barcode (UPC, EAN) is 8 to 14 digits, however many leading zeros it was
+# written with, so it is kept as 14 digits.
+_BARCODE: Final = re.compile(r"[0-9]{8,14}")
 # TMDB numbers films, series and people separately, so each is a scheme.
 _NUMBERED: Final = frozenset({"tmdbmovie", "tmdbtv", "tmdbperson"})
 # Kinds that sources name differently but that are the same sort of thing.
@@ -64,6 +73,17 @@ def identifier(scheme: str, raw: object) -> str | None:
     if scheme == "isbn":
         isbn = normalise_isbn(text)
         return f"isbn:{_isbn_13(isbn)}" if isbn else None
+    return _music_identifier(scheme, text)
+
+
+def _music_identifier(scheme: str, text: str) -> str | None:
+    """The ids of a music source: MusicBrainz's own, and a product's barcode."""
+    if scheme in _MUSICBRAINZ:
+        lower = text.lower()
+        return f"{scheme}:{lower}" if _UUID.fullmatch(lower) else None
+    if scheme == "barcode":
+        digits = re.sub(r"[ -]", "", text)
+        return f"barcode:{digits.zfill(14)}" if _BARCODE.fullmatch(digits) else None
     return None
 
 

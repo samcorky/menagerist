@@ -5,6 +5,10 @@ from app.platform.config.backup import BackupSettings, get_backup_settings
 from app.platform.config.branding import BrandingSettings, get_branding_settings
 from app.platform.config.database import DatabaseSettings, get_database_settings
 from app.platform.config.date_time import DateTimeSettings, get_date_time_settings
+from app.platform.config.enrichment_musicbrainz import (
+    MusicBrainzSettings,
+    get_musicbrainz_settings,
+)
 from app.platform.config.enrichment_open_library import (
     OpenLibrarySettings,
     get_open_library_settings,
@@ -49,6 +53,7 @@ INSTANCE_SETTINGS = (
     get_identity_settings,
     get_logging_settings,
     get_media_settings,
+    get_musicbrainz_settings,
     get_open_library_settings,
     get_outbound_http_settings,
     get_rate_limit_settings,
@@ -75,6 +80,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     IdentityCliSettings,
     LoggingSettings,
     MediaSettings,
+    MusicBrainzSettings,
     OpenLibrarySettings,
     OutboundHttpSettings,
     RateLimitSettings,
@@ -105,6 +111,7 @@ __all__ = [
     "LoggingSettings",
     "MediaSettings",
     "MenageristBaseSettings",
+    "MusicBrainzSettings",
     "OpenLibrarySettings",
     "OutboundHttpSettings",
     "RateLimitSettings",
@@ -128,6 +135,7 @@ __all__ = [
     "get_identity_settings",
     "get_logging_settings",
     "get_media_settings",
+    "get_musicbrainz_settings",
     "get_open_library_settings",
     "get_outbound_http_settings",
     "get_rate_limit_settings",

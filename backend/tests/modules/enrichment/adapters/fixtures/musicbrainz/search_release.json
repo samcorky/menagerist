@@ -1,0 +1,140 @@
+{
+  "count": 66,
+  "offset": 0,
+  "releases": [
+    {
+      "id": "cf754b8b-fc50-47b5-b460-a94c61b2fef3",
+      "score": 100,
+      "title": "Abbey Road",
+      "status": "Official",
+      "disambiguation": "remastered",
+      "date": "2019-09-27",
+      "country": "XW",
+      "barcode": "00602567713449",
+      "track-count": 18,
+      "artist-credit": [
+        {
+          "name": "The Beatles",
+          "joinphrase": "",
+          "artist": {
+            "id": "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+            "name": "The Beatles",
+            "type": null,
+            "country": null,
+            "disambiguation": "UK rock band, \u201cThe Fab Four\u201d",
+            "life-span": null
+          }
+        }
+      ],
+      "release-group": {
+        "id": "9162580e-5df4-32de-80cc-f45a8d8a9b1d",
+        "title": "Abbey Road",
+        "primary-type": "Album"
+      },
+      "label-info": [
+        {
+          "label": {
+            "name": "UMC"
+          }
+        }
+      ],
+      "media": [
+        {
+          "format": "Digital Media",
+          "track-count": 18
+        }
+      ]
+    },
+    {
+      "id": "7de840f4-00b3-4184-b476-c702cf2213f4",
+      "score": 100,
+      "title": "Abbey Road",
+      "status": "Official",
+      "disambiguation": "2009 stereo remaster",
+      "date": "2010-11-16",
+      "country": "XW",
+      "barcode": "00602567713449",
+      "track-count": 18,
+      "artist-credit": [
+        {
+          "name": "The Beatles",
+          "joinphrase": "",
+          "artist": {
+            "id": "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+            "name": "The Beatles",
+            "type": null,
+            "country": null,
+            "disambiguation": "UK rock band, \u201cThe Fab Four\u201d",
+            "life-span": null
+          }
+        }
+      ],
+      "release-group": {
+        "id": "9162580e-5df4-32de-80cc-f45a8d8a9b1d",
+        "title": "Abbey Road",
+        "primary-type": "Album"
+      },
+      "label-info": [
+        {
+          "label": {
+            "name": "Apple Records"
+          }
+        },
+        {
+          "label": {
+            "name": "EMI"
+          }
+        }
+      ],
+      "media": [
+        {
+          "format": "Digital Media",
+          "track-count": 18
+        }
+      ]
+    },
+    {
+      "id": "c15a59e7-194c-437d-b8b0-c2eaebd806c2",
+      "score": 100,
+      "title": "Abbey Road",
+      "status": "Official",
+      "date": "1976",
+      "country": "US",
+      "barcode": "",
+      "track-count": 17,
+      "artist-credit": [
+        {
+          "name": "The Beatles",
+          "joinphrase": "",
+          "artist": {
+            "id": "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+            "name": "The Beatles",
+            "type": null,
+            "country": null,
+            "disambiguation": "UK rock band, \u201cThe Fab Four\u201d",
+            "life-span": null
+          }
+        }
+      ],
+      "release-group": {
+        "id": "9162580e-5df4-32de-80cc-f45a8d8a9b1d",
+        "title": "Abbey Road",
+        "primary-type": "Album"
+      },
+      "label-info": [
+        {
+          "label": {
+            "name": "Capitol Records"
+          },
+          "catalog-number": "SO-383"
+        }
+      ],
+      "media": [
+        {
+          "format": "12\" Vinyl",
+          "track-count": 17
+        }
+      ]
+    }
+  ]
+}
