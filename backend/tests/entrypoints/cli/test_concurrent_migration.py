@@ -124,8 +124,12 @@ async def _instance(env: dict[str, str], entry: str) -> tuple[int, str]:
 
 async def _start_together(
     database: str, tmp_path: Path, entry: str
-) -> tuple[list[tuple[int, str]], list[Path]]:
-    """Start the instances at once; return their results and the archives taken."""
+) -> tuple[list[tuple[int, str]], list[Path], int]:
+    """Start the instances at once.
+
+    Returns their results, the archives taken and how many instances reached the
+    barrier (so a test can tell the overlap happened, whatever came after it).
+    """
     backups_dir = tmp_path / "backups"
     media_dir = tmp_path / "media"
     media_dir.mkdir()
@@ -137,14 +141,15 @@ async def _start_together(
         "TEST_BARRIER_COUNT": str(INSTANCES),
     }
     results = await asyncio.gather(*(_instance(env, entry) for _ in range(INSTANCES)))
-    return list(results), list((backups_dir / "instance").glob("*.tar.gz"))
+    archives = list((backups_dir / "instance").glob("*.tar.gz"))
+    return list(results), archives, len(list(barrier_dir.iterdir()))
 
 
 async def test_instances_starting_together_migrate_and_back_up_once(
     old_database: str, tmp_path: Path, postgres_sync_url: str
 ) -> None:
     """Every instance succeeds, the database reaches head and one backup exists."""
-    results, archives = await _start_together(old_database, tmp_path, ENTRY_POINT)
+    results, archives, _ = await _start_together(old_database, tmp_path, ENTRY_POINT)
 
     failures = [output for code, output in results if code != 0]
     assert not failures, failures
@@ -173,8 +178,14 @@ async def test_without_the_lock_instances_each_take_a_backup(
     positive test on a lucky start order. Each instance waits for the others at the
     pending check, so all of them see the migration as pending.
     """
-    _, archives = await _start_together(old_database, tmp_path, UNLOCKED_ENTRY_POINT)
-    assert len(archives) > 1, archives
+    results, archives, reached = await _start_together(
+        old_database, tmp_path, UNLOCKED_ENTRY_POINT
+    )
+    # Every instance must have reached the pending check, or the race was not on. When
+    # fewer archives appear, what each instance printed says why.
+    outcomes = [(code, output[-400:]) for code, output in results]
+    assert reached == INSTANCES, (reached, outcomes)
+    assert len(archives) > 1, (archives, outcomes)
 
 
 async def test_restore_waits_for_a_running_migration(postgres_url: str) -> None:
