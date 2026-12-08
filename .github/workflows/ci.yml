@@ -498,8 +498,10 @@ jobs:
 
   e2e:
     name: End-to-end Tests (Playwright)
-    # Keeps one stable check name for branch protection however the suite is split.
-    if: always()
+    # Keeps one stable check name for branch protection however the suite is split. Not run
+    # when the whole run was cancelled (a newer push replaced it), so a replaced run does not
+    # leave a failed check behind; the newer run has its own.
+    if: ${{ !cancelled() }}
     needs: [e2e-shards, e2e-cookies]
     runs-on: ubuntu-latest
     permissions: {}
@@ -843,11 +845,13 @@ jobs:
   ci-passed:
     name: CI passed
     # One stable check to require in branch protection however the jobs above change.
-    # Runs even when a needed job fails or is cancelled: a skipped dependency would
-    # otherwise leave this check "skipped", which counts as passing. A job that was
-    # skipped because nothing it covers changed is fine; one skipped because a job before
-    # it failed is not, but that failure is itself in `needs` and fails this check.
-    if: always()
+    # Runs even when a needed job fails: a skipped dependency would otherwise leave this
+    # check "skipped", which counts as passing. A job that was skipped because nothing it
+    # covers changed is fine; one skipped because a job before it failed is not, but that
+    # failure is itself in `needs` and fails this check. It does not run when the whole run
+    # was cancelled, which is what a newer push to the pull request does to the older run:
+    # a failed check there would block a pull request whose newer run passed.
+    if: ${{ !cancelled() }}
     needs: [changes, typecheck-backend, generated-files, lint-api-schema, typecheck-frontend, frontend-tests, integration, e2e, build, trivy-repository]
     runs-on: ubuntu-latest
     permissions: {}
