@@ -32,6 +32,11 @@ _UUID: Final = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 )
 _MUSICBRAINZ: Final = frozenset({"mbartist", "mbgroup", "mbrelease"})
+# Authority files and Discogs name a thing by a number; an ISNI is sixteen digits (the
+# last may be an X), written with or without spaces.
+_DIGITS: Final = re.compile(r"[1-9][0-9]{0,11}")
+_ISNI: Final = re.compile(r"[0-9]{15}[0-9X]")
+_DISCOGS: Final = frozenset({"discogsartist", "discogsrelease", "discogsmaster"})
 # A product barcode (UPC, EAN) is 8 to 14 digits, however many leading zeros it was
 # written with, so it is kept as 14 digits.
 _BARCODE: Final = re.compile(r"[0-9]{8,14}")
@@ -77,10 +82,15 @@ def identifier(scheme: str, raw: object) -> str | None:
 
 
 def _music_identifier(scheme: str, text: str) -> str | None:
-    """The ids of a music source: MusicBrainz's own, and a product's barcode."""
+    """The ids of a music source, the files it links, and a product's barcode."""
     if scheme in _MUSICBRAINZ:
         lower = text.lower()
         return f"{scheme}:{lower}" if _UUID.fullmatch(lower) else None
+    if scheme in _DISCOGS or scheme == "viaf":
+        return f"{scheme}:{text}" if _DIGITS.fullmatch(text) else None
+    if scheme == "isni":
+        compact = re.sub(r"[ -]", "", text).upper()
+        return f"isni:{compact}" if _ISNI.fullmatch(compact) else None
     if scheme == "barcode":
         digits = re.sub(r"[ -]", "", text)
         return f"barcode:{digits.zfill(14)}" if _BARCODE.fullmatch(digits) else None

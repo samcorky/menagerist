@@ -995,3 +995,59 @@ async def test_an_id_that_names_no_address_asks_nothing() -> None:
     assert await _provider(http).find("artist", ["imdb:tt0088763"]) == []
     assert await _provider(http).find("release", ["imdb:nm0000216"]) == []
     assert http.requests == []
+
+
+def _link(kind: str, address: str) -> dict[str, Any]:
+    return {"type": kind, "url": {"resource": address}}
+
+
+async def test_an_artist_gives_the_ids_of_the_databases_it_links_to() -> None:
+    """Discogs, VIAF and ISNI ids let those sources find the same artist."""
+    body = {
+        **_load("artist.json"),
+        "isnis": ["0000 0001 2170 7484"],
+        "relations": [
+            _link("discogs", "https://www.discogs.com/artist/82730"),
+            _link("VIAF", "https://viaf.org/viaf/109557338"),
+        ],
+    }
+
+    record = await _artist_page(body, BEATLES).fetch("artist", BEATLES)
+
+    assert "discogsartist:82730" in record.identifiers
+    assert "viaf:109557338" in record.identifiers
+    assert "isni:0000000121707484" in record.identifiers
+
+
+async def test_an_album_and_a_release_give_their_discogs_ids() -> None:
+    """A release group is Discogs' master; a release is its release."""
+    group_url = f"{BASE_URL}/release-group/{GROUP}"
+    release_url = f"{BASE_URL}/release/{RELEASE}"
+    http = _http()
+    http.reply(
+        group_url,
+        _json(
+            group_url,
+            {
+                **_load("group.json"),
+                "relations": [_link("discogs", "https://www.discogs.com/master/24047")],
+            },
+        ),
+    )
+    http.reply(
+        release_url,
+        _json(
+            release_url,
+            {
+                **_load("release.json"),
+                "relations": [_link("discogs", "https://www.discogs.com/release/9999")],
+            },
+        ),
+    )
+    provider = _provider(http)
+
+    group = await provider.fetch("release_group", GROUP)
+    release = await provider.fetch("release", RELEASE)
+
+    assert "discogsmaster:24047" in group.identifiers
+    assert "discogsrelease:9999" in release.identifiers

@@ -748,6 +748,14 @@ def _artist_fields(body: Mapping[str, object]) -> dict[str, object]:
     }
 
 
+# The Discogs page each kind has: the scheme's name and the address its number is in.
+_DISCOGS_PAGES: Final = {
+    "artist": ("artist", r"discogs\.com/artist/([0-9]+)"),
+    "release_group": ("master", r"discogs\.com/master/([0-9]+)"),
+    "release": ("release", r"discogs\.com/release/([0-9]+)"),
+}
+
+
 _FIELDS: Final = {
     "release": _release_fields,
     "release_group": _group_fields,
@@ -765,6 +773,12 @@ def _record_identifiers(
         pairs.append(("mbgroup", _object(body.get("release-group")).get("id")))
     pairs.append(("wikidata", fields.get("wikidata_id")))
     pairs.append(("imdb", fields.get("imdb_id")))
+    # The other databases it states a page for, so their records meet this one by id.
+    discogs = _DISCOGS_PAGES[kind]
+    pairs.append((f"discogs{discogs[0]}", _remote_id(body, "discogs", discogs[1])))
+    if kind == "artist":
+        pairs.append(("viaf", _remote_id(body, "VIAF", r"viaf\.org/viaf/([0-9]+)")))
+        pairs.extend(("isni", isni) for isni in _list(body.get("isnis")))
     return identifiers(pairs)
 
 
