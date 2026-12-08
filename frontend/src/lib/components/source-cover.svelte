@@ -29,16 +29,6 @@
 		onuploaded?: () => void;
 	} = $props();
 
-	/** Whether the picture at `src` can be loaded, found out before it is shown. */
-	function loads(src: string): Promise<boolean> {
-		return new Promise((resolve) => {
-			const probe = new Image();
-			probe.onload = () => resolve(true);
-			probe.onerror = () => resolve(false);
-			probe.src = src;
-		});
-	}
-
 	// The card's picture is drawn on the first render, with its source named as its key reads;
 	// the lookups below give it the source's own name and a link, and swap in the larger one.
 	let picture = $state<SourcePicture | null>(
@@ -60,15 +50,14 @@
 			if (!current || !pick) return;
 			const providers = await enrichmentProviders();
 			if (!current) return;
-			// The page shows it big, so it asks for the source's larger version of that picture, and
-			// changes to it once it has loaded, so nothing is blank on the way and a slow record
-			// lookup cannot leave the small one up.
+			// The page shows it big, so it asks for the source's larger version of that picture. What
+			// the card showed stays up underneath and the larger one fades in over it once loaded, so
+			// nothing is blank on the way and a slow record lookup cannot leave the small one up.
 			const credit = sourceLabel(providers, pick.provider);
-			const src = larger(pick.url);
-			picture = { src: picture?.src ?? src, credit, href: null };
-			void loads(src).then((ok) => {
-				if (current && ok && picture !== null) picture = { ...picture, src };
-			});
+			const full = larger(pick.url);
+			picture = known
+				? { src: picture?.src ?? known.url, full, credit, href: null }
+				: { src: full, credit, href: null };
 			// The record it came from gives the credit its link.
 			const sources = await listItemSources({ path: { node_id: id } });
 			const source = linkedSources(sources.data ?? []).find(

@@ -78,7 +78,7 @@
 	import BulkLinkDialog from '$lib/components/bulk-link-dialog.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
 	import { listedIds } from '$lib/gather-ids';
-	import { WandSparkles } from '@lucide/svelte';
+	import { Cable } from '@lucide/svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { auth } from '$lib/auth.svelte.js';
 	import { PendingDeletes } from '$lib/pending-deletes.svelte';
@@ -675,7 +675,7 @@
 			class="self-start pointer-coarse:min-h-11"
 			onclick={() => (linkingType = true)}
 		>
-			<WandSparkles class="size-4" aria-hidden="true" />
+			<Cable class="size-4" aria-hidden="true" />
 			Link all {selectedTypeLabel} items
 		</Button>
 		<BulkLinkDialog
