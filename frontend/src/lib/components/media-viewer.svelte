@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { cubicOut } from 'svelte/easing';
+	import { fly } from 'svelte/transition';
+	import { MediaQuery, SvelteMap } from 'svelte/reactivity';
 	import {
 		ChevronLeft,
 		ChevronRight,
@@ -76,8 +78,12 @@
 	// and re-orders `items` when a cover is set, and the viewer must stay on the same picture.
 	let shownId: string | null = null;
 
+	// Which way the last move went, so the new picture eases in from that side.
+	let direction = $state<1 | -1>(1);
+
 	function go(to: number) {
 		if (to === index) return;
+		direction = to > index ? 1 : -1;
 		index = to;
 		shownId = items[to]?.id ?? null;
 		zoom = 1;
@@ -215,6 +221,21 @@
 		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	}
 
+	// Motion follows the guide's times (§22): the panel 220 ms, a picture 180 ms. Reduced motion
+	// moves nothing: the things are simply there.
+	const reduced = new MediaQuery('(prefers-reduced-motion: reduce)');
+	const wide = new MediaQuery('(min-width: 1024px)');
+	const panelFly = $derived(
+		reduced.current
+			? { duration: 0 }
+			: wide.current
+				? { x: 320, duration: 220, easing: cubicOut }
+				: { y: 240, duration: 220, easing: cubicOut }
+	);
+	const pictureFly = $derived(
+		reduced.current ? { duration: 0 } : { x: 28 * direction, duration: 180, easing: cubicOut }
+	);
+
 	const iconButton =
 		'text-white hover:bg-white/10 hover:text-white focus-visible:ring-white/40 pointer-coarse:size-11';
 </script>
@@ -226,11 +247,13 @@
 		<BackLayer onclose={() => (open = false)} />
 	{/if}
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-50 bg-black/95" />
+		<Dialog.Overlay
+			class="fixed inset-0 z-50 bg-black/95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
+		/>
 		<Dialog.Content
 			bind:ref={content}
 			data-testid="media-viewer"
-			class="fixed inset-0 z-50 flex flex-col bg-black text-white outline-none"
+			class="fixed inset-0 z-50 flex flex-col bg-black text-white duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.985] motion-reduce:animate-none"
 			onkeydown={onKey}
 			onCloseAutoFocus={(event) => {
 				event.preventDefault();
@@ -358,6 +381,8 @@
 						{#if current}
 							<div
 								class="absolute inset-0 grid"
+								data-testid="viewer-picture"
+								in:fly|global={pictureFly}
 								style="transform: translate({pan.x}px, {pan.y}px) scale({zoom}); transition: {dragging
 									? 'none'
 									: 'transform 150ms'};"
@@ -421,6 +446,7 @@
 					<aside
 						aria-label="Details"
 						data-testid="viewer-details"
+						transition:fly={panelFly}
 						class="absolute inset-x-0 bottom-0 z-10 max-h-[60%] space-y-4 overflow-y-auto border-t border-white/15 bg-black/95 p-4 lg:static lg:max-h-none lg:w-80 lg:shrink-0 lg:border-t-0 lg:border-l"
 					>
 						<h2 class="text-sm font-semibold">Details</h2>
