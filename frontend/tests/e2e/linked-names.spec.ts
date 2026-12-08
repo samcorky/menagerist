@@ -110,3 +110,28 @@ test('a name matching an item of a type the item is not connected to stays plain
 	await expect(page.getByText(name)).toBeVisible();
 	await expect(page.getByTestId('linked-name')).toHaveCount(0);
 });
+
+test('a linked name offers to connect, and connects only when asked', async ({ page, request }) => {
+	const { bookType, authorType, create } = await seed(request);
+	const dahl = uniqueName('Roald Dahl');
+	const author = await create(dahl, authorType.slug);
+	const book = await create(uniqueName('Matilda'), bookType.slug, { writer: dahl });
+
+	await page.goto(`/items/${book.id}`);
+	const connect = page.getByTestId('connect-name');
+	await expect(connect).toBeVisible();
+	// Offered, not done.
+	await expect(page.getByTestId('connection-card')).toHaveCount(0);
+	const edgesOf = async () =>
+		((await (await request.get(`/api/v1/edges?node_id=${book.id}&limit=50`)).json()) as unknown[])
+			.length;
+	expect(await edgesOf()).toBe(0);
+
+	await connect.click();
+
+	await expect(page.getByTestId('connection-card')).toHaveCount(1);
+	await expect(page.getByTestId('connect-name')).toHaveCount(0);
+	expect(await edgesOf()).toBe(1);
+	// The name is still a link, now to a connected item.
+	await expect(page.getByTestId('linked-name')).toHaveAttribute('href', `/items/${author.id}`);
+});
