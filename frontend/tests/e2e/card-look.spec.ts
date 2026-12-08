@@ -1,0 +1,138 @@
+import { expect, test } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/**
+ * An item type chooses how its cards show a picture (#1214): cropped to fill the card or whole
+ * inside it, and as a standard card or the picture alone with the name over it. A subtype follows
+ * its parent; an item with no picture keeps the standard card.
+ */
+const { makeItem, makeItemType, cleanUp } = ownedData();
+test.afterEach(({ request }) => cleanUp(request));
+
+// A 60x90 (two by three) red PNG.
+const RED = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAADwAAABaCAIAAABrM6JiAAAAb0lEQVR4nO3OQQnAQBAAsZVTEfXPyToP/ewUAhGQOe/zO7M+kA6TlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpCWlg6QlpYOkJaWDpj1wYf0BblduYnaL9ELAAAAAElFTkSuQmCC',
+	'base64'
+);
+
+async function typeWith(
+	request: import('@playwright/test').APIRequestContext,
+	meta: Record<string, string>,
+	parent?: string
+) {
+	const type = await makeItemType(request, uniqueName('Poster'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				$schema: 'https://json-schema.org/draft/2020-12/schema',
+				type: 'object',
+				properties: {},
+				'x-menagerist': { version: 1, ...meta }
+			},
+			...(parent ? { parent } : {})
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBe(true);
+	return type;
+}
+
+async function itemWithPicture(
+	request: import('@playwright/test').APIRequestContext,
+	slug: string,
+	picture = true
+) {
+	const item = await makeItem(request, uniqueName('Card look'), slug);
+	if (picture) {
+		const up = await request.post('/api/v1/media/attachments', {
+			multipart: {
+				file: { name: 'a.png', mimeType: 'image/png', buffer: RED },
+				target_type: 'node',
+				target_id: item.id,
+				attribute_key: 'cover'
+			}
+		});
+		expect(up.ok(), await up.text()).toBe(true);
+	}
+	return item;
+}
+
+async function gridCard(page: import('@playwright/test').Page, name: string) {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/items');
+	await page.getByRole('button', { name: /grid/i }).first().click();
+	return page.getByRole('link', { name }).first();
+}
+
+test('a picture-only type shows the name over the picture on hover', async ({ page, request }) => {
+	const type = await typeWith(request, { card_style: 'picture' });
+	const item = await itemWithPicture(request, type.slug);
+	const card = await gridCard(page, item.name);
+	await expect(card.locator('[data-card-style="picture"]')).toBeVisible();
+	const name = card.getByTestId('card-picture-name');
+	await expect(name).toHaveCSS('opacity', '0');
+	await card.hover();
+	await expect(name).toHaveCSS('opacity', '1');
+});
+
+test('an item with no picture keeps the standard card, and so does a standard type', async ({
+	page,
+	request
+}) => {
+	const type = await typeWith(request, { card_style: 'picture' });
+	const bare = await itemWithPicture(request, type.slug, false);
+	const plain = await typeWith(request, {});
+	const pictured = await itemWithPicture(request, plain.slug);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/items');
+	await page.getByRole('button', { name: /grid/i }).first().click();
+	await expect(
+		page.getByRole('link', { name: bare.name }).first().locator('[data-card-style="standard"]')
+	).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: pictured.name }).first().locator('[data-card-style="standard"]')
+	).toBeVisible();
+});
+
+test('a type can show the whole picture, and a subtype follows its parent', async ({
+	page,
+	request
+}) => {
+	const parent = await typeWith(request, { card_fit: 'fit' });
+	const child = await typeWith(request, {}, parent.slug);
+	const own = await itemWithPicture(request, parent.slug);
+	const inherited = await itemWithPicture(request, child.slug);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/items');
+	await page.getByRole('button', { name: /grid/i }).first().click();
+	for (const item of [own, inherited]) {
+		await expect(
+			page.getByRole('link', { name: item.name }).first().locator('img[src$="/thumbnail"]')
+		).toHaveCSS('object-fit', 'contain');
+	}
+});
+
+test('the type editor sets both, stored only when they differ from the default', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Poster'));
+	await page.goto('/library/item-types');
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: type.label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Card style').selectOption('picture');
+	await dialog.getByLabel('Card pictures').selectOption('fit');
+	await dialog.getByRole('button', { name: /^Save/ }).click();
+	await expect(dialog).toBeHidden();
+
+	const saved = (await (await request.get(`/api/v1/node-types/${type.id}`)).json()) as {
+		attributes_schema: { 'x-menagerist'?: Record<string, unknown> } | null;
+	};
+	expect(saved.attributes_schema?.['x-menagerist']).toMatchObject({
+		card_style: 'picture',
+		card_fit: 'fit'
+	});
+});

@@ -157,7 +157,7 @@
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { effectiveSchema } from '$lib/node-types';
 	import { groupByFamily, typeNames } from '$lib/type-names';
-	import { appearanceOf, showsSourcePicture } from '$lib/type-inheritance';
+	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { matchContext } from '$lib/search-context';
 
 	const EMPTY_LINES = [
@@ -1483,6 +1483,7 @@
 							categoryParent={typeName.parentOf(item.type)?.label}
 							typeIcon={appearanceOf(item.type, itemTypes).icon}
 							showSourcePicture={showsSourcePicture(item.type, itemTypes)}
+							look={cardLookOf(item.type, itemTypes)}
 							typeColour={appearanceOf(item.type, itemTypes).colour}
 							match={q ? matchContext(item, schemaOf(item.type), q) : null}
 							isExample={exampleItemIds.has(item.id)}
@@ -1519,6 +1520,7 @@
 								categoryParent={typeName.parentOf(item.type)?.label}
 								typeIcon={appearanceOf(item.type, itemTypes).icon}
 								showSourcePicture={showsSourcePicture(item.type, itemTypes)}
+								look={cardLookOf(item.type, itemTypes)}
 								typeColour={appearanceOf(item.type, itemTypes).colour}
 								match={q ? matchContext(item, schemaOf(item.type), q) : null}
 								isExample={exampleItemIds.has(item.id)}

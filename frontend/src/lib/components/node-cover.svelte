@@ -13,6 +13,7 @@
 		thumbnailUrl,
 		sourcePicture = null,
 		preview = null,
+		fit = false,
 		children
 	}: {
 		nodeId: string;
@@ -34,6 +35,8 @@
 		 * the full picture fades in over it, so nothing is replaced on the way.
 		 */
 		preview?: string | null;
+		/** Show a card-sized picture whole inside its space, not cropped to fill it (#1214). */
+		fit?: boolean;
 		children?: Snippet;
 	} = $props();
 
@@ -138,7 +141,7 @@
 	mark: string | null = null,
 	onfail: (() => void) | null = null
 )}
-	<div class="grid {cls}">
+	<div class="grid {cls} {fit && !hiRes ? 'bg-muted/40' : ''}">
 		{#if !thumbLoaded}
 			{@render waiting(true)}
 		{/if}
@@ -147,7 +150,9 @@
 			alt=""
 			class="col-start-1 row-start-1 {hiRes
 				? 'w-full object-contain'
-				: 'size-full object-cover'} transition-opacity duration-300 {thumbLoaded
+				: fit
+					? 'size-full object-contain'
+					: 'size-full object-cover'} transition-opacity duration-300 {thumbLoaded
 				? 'opacity-100'
 				: 'opacity-0'}"
 			loading="lazy"

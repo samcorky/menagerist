@@ -31,6 +31,10 @@ export type SchemaMeta = {
 	source_picture?: boolean;
 	/** Whether an item's page shows its connections before its fields; off unless `true`. */
 	connections_first?: boolean;
+	/** How a card shows a picture: cropped to `fill` the card (the default), or `fit` whole inside. */
+	card_fit?: 'fill' | 'fit';
+	/** A `standard` card, or `picture` only, with the name over it. */
+	card_style?: 'standard' | 'picture';
 	/** Unknown members are preserved on round-trip. */
 	[member: string]: unknown;
 };
@@ -64,6 +68,28 @@ export function withConnectionsFirst<T extends object>(
 	inherited = false
 ): T {
 	return withTypeFlag(schema, 'connections_first', first, inherited);
+}
+
+/**
+ * Return a copy of `schema` with how its cards show a picture set, each stored only where it
+ * differs from `inherited` (the plain, cropped card, or its parent's).
+ */
+export function withCardLook<T extends object>(
+	schema: T,
+	look: { fit: 'fill' | 'fit'; style: 'standard' | 'picture' },
+	inherited: { fit: 'fill' | 'fit'; style: 'standard' | 'picture' } = {
+		fit: 'fill',
+		style: 'standard'
+	}
+): T {
+	const meta = { ...readSchemaMeta(schema) };
+	if (look.fit === inherited.fit) delete meta.card_fit;
+	else meta.card_fit = look.fit;
+	if (look.style === inherited.style) delete meta.card_style;
+	else meta.card_style = look.style;
+	const { [NAMESPACE]: _drop, ...rest } = schema as Record<string, unknown>;
+	void _drop;
+	return (Object.keys(meta).length > 0 ? { ...rest, [NAMESPACE]: meta } : rest) as T;
 }
 
 function withTypeFlag<T extends object>(

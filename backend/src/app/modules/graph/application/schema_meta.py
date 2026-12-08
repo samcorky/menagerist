@@ -26,6 +26,13 @@ _PROPERTY_STR_MEMBERS = ("kind", "display")
 # Settings of the type as a whole that are on or off: whether its cards show a source's
 # picture, and whether its page shows connections before its fields.
 _ROOT_BOOL_MEMBERS = ("source_picture", "connections_first")
+# Settings of the type as a whole with a few allowed words: how its cards show a picture
+# (cropped to fill the card, or the whole picture inside it) and whether a card is the
+# picture alone with the name over it.
+_ROOT_CHOICE_MEMBERS: dict[str, tuple[str, ...]] = {
+    "card_fit": ("fill", "fit"),
+    "card_style": ("standard", "picture"),
+}
 MAX_CARD_HIGHLIGHTS = 3
 MAX_CONNECTION_HIGHLIGHTS = 2
 _HIGHLIGHT_LIMITS = {
@@ -258,10 +265,14 @@ def _check_property_meta(path: str, prop: object) -> None:
 
 
 def _check_root_flags(root: dict[str, Any]) -> None:
-    """The on/off settings of the type as a whole must be booleans."""
+    """On/off settings must be booleans; the others one of their known words."""
     for flag in _ROOT_BOOL_MEMBERS:
         if flag in root and not isinstance(root[flag], bool):
             raise InvalidSchemaError(f"{NAMESPACE}/{flag} must be true or false")
+    for member, allowed in _ROOT_CHOICE_MEMBERS.items():
+        if member in root and root[member] not in allowed:
+            options = " or ".join(allowed)
+            raise InvalidSchemaError(f"{NAMESPACE}/{member} must be {options}")
 
 
 def _check_root_meta(root: object) -> None:

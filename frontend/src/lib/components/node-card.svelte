@@ -16,6 +16,7 @@
 	import { nextCardIndex } from './card-grid-nav';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { createLongPress } from '$lib/long-press';
+	import type { CardLook } from '$lib/type-inheritance';
 
 	let {
 		item,
@@ -24,6 +25,7 @@
 		categoryParent,
 		typeIcon,
 		showSourcePicture = true,
+		look = { fit: 'fill', style: 'standard' },
 		typeColour,
 		match,
 		isExample = false,
@@ -41,6 +43,8 @@
 		typeIcon?: string | null;
 		/** Whether the type lets a source's picture stand in when the item has no cover. */
 		showSourcePicture?: boolean;
+		/** How the type has its cards show a picture; only the fit applies to a row (#1214). */
+		look?: CardLook;
 		typeColour?: string | null;
 		match?: MatchContext | null;
 		isExample?: boolean;
@@ -105,6 +109,7 @@
 			nodeId={item.id}
 			thumbnailUrl={item.cover_thumbnail_url ?? null}
 			sourcePicture={showSourcePicture ? (item.source_picture ?? null) : null}
+			fit={look.fit === 'fit'}
 			class="size-12"
 		>
 			<TypeIcon icon={typeIcon} colour={typeColour} boxed class="size-12 rounded-lg text-2xl" />

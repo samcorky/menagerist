@@ -145,7 +145,9 @@ export function itemsToSchema(
 	if (
 		entries.length === 0 &&
 		baseMeta.source_picture === undefined &&
-		baseMeta.connections_first === undefined
+		baseMeta.connections_first === undefined &&
+		baseMeta.card_fit === undefined &&
+		baseMeta.card_style === undefined
 	) {
 		return null;
 	}
