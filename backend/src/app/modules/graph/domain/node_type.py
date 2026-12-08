@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from app.modules.graph.domain.type_settings import EffectiveTypeSettings, TypeSettings
 from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.mixins import Identifiable, Owned, SoftDeletable
 from app.shared_kernel.slug import Slug, slugify
@@ -74,10 +75,14 @@ class NodeType(Identifiable, Owned, SoftDeletable):
     icon: str | None = None
     colour: str | None = None
     parent: str | None = None
+    # How the type looks and behaves apart from its fields; only its own choices.
+    settings: TypeSettings = field(default_factory=TypeSettings)
     # Derived on read and never stored: the fields a subtype uses once its parent's
-    # join its own (`attributes_schema` stays what the type itself defines), and when
-    # the parent last changed, so a response's ETag follows a change to it.
+    # join its own (`attributes_schema` stays what the type itself defines), the
+    # settings it ends up with once its parent's choices and the defaults apply, and
+    # when the parent last changed, so a response's ETag follows a change to it.
     effective_schema: dict[str, Any] | None = field(default=None, repr=False)
+    effective_settings: EffectiveTypeSettings | None = field(default=None, repr=False)
     parent_updated_at: datetime | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
@@ -101,6 +106,7 @@ class NodeType(Identifiable, Owned, SoftDeletable):
         icon: str | None = None,
         colour: str | None = None,
         parent: str | None = None,
+        settings: TypeSettings | None = None,
     ) -> NodeType:
         """Create a new NodeType, generating its id and timestamps.
 
@@ -119,6 +125,7 @@ class NodeType(Identifiable, Owned, SoftDeletable):
             icon=icon,
             colour=colour,
             parent=parent,
+            settings=settings or TypeSettings(),
             created_at=now,
             updated_at=now,
         )
@@ -132,12 +139,15 @@ class NodeType(Identifiable, Owned, SoftDeletable):
         icon: str | None = None,
         colour: str | None = None,
         parent: str | None = None,
+        settings: TypeSettings | None = None,
     ) -> None:
         """Apply partial changes to editable fields. Slug is immutable.
 
         `None` leaves a field unchanged. An `icon` or `colour` is replaced by a
         valid value; a blank one is an error, and `clear_icon` / `clear_colour`
         remove them. A `parent` replaces the parent (`clear_parent` removes it).
+        `settings`
+        replaces all of the type's own choices.
         """
         with self.changing():
             new_parent = (
@@ -153,6 +163,8 @@ class NodeType(Identifiable, Owned, SoftDeletable):
                 self.description = description
             if attributes_schema is not None:
                 self.attributes_schema = attributes_schema
+            if settings is not None:
+                self.settings = settings
             self._set_appearance(icon=icon, colour=colour)
             if new_parent is not None:
                 self.parent = new_parent

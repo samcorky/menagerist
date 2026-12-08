@@ -10,10 +10,7 @@ import {
 	readSchemaMeta,
 	validationSchema,
 	withPropMeta,
-	withCardLook,
-	withSchemaMeta,
-	withConnectionsFirst,
-	withSourcePicture
+	withSchemaMeta
 } from '../src/lib/schema-meta';
 import type { AttributesSchema } from '../src/lib/schema-types';
 
@@ -166,72 +163,5 @@ describe('mergeAttributeSchemas', () => {
 		const type = schema({ condition: { title: 'Condition', type: 'string' } });
 		const extra = schema({ condition: { title: 'Condition 2', type: 'string' } });
 		expect(() => mergeAttributeSchemas(type, extra)).toThrow();
-	});
-});
-
-describe('withSourcePicture', () => {
-	const base = { type: 'object' as const, properties: {} };
-
-	it('stores a choice that differs from what the type would do anyway', () => {
-		const off = withSourcePicture(base, false);
-		expect(readSchemaMeta(off).source_picture).toBe(false);
-		const on = withSourcePicture(base, true, false);
-		expect(readSchemaMeta(on).source_picture).toBe(true);
-	});
-
-	it('removes the choice when it agrees with what is inherited, and keeps other settings', () => {
-		const set = withSchemaMeta(base, { version: 1, source_picture: false });
-		const back = withSourcePicture(set, true);
-		expect('source_picture' in readSchemaMeta(back)).toBe(false);
-		expect(readSchemaMeta(back).version).toBe(1);
-	});
-
-	it('leaves no empty settings behind', () => {
-		const back = withSourcePicture(withSourcePicture(base, false), true);
-		expect(back).toEqual(base);
-	});
-});
-
-describe('withConnectionsFirst', () => {
-	const base = { type: 'object' as const, properties: {} };
-
-	it('stores a choice that differs from what is inherited, and drops one that agrees', () => {
-		const on = withConnectionsFirst(base, true);
-		expect(readSchemaMeta(on).connections_first).toBe(true);
-		const back = withConnectionsFirst(on, false);
-		expect('connections_first' in readSchemaMeta(back)).toBe(false);
-		expect(back).toEqual(base);
-	});
-
-	it('keeps its own choice apart from the source picture one', () => {
-		const both = withConnectionsFirst(withSourcePicture(base, false), true);
-		expect(readSchemaMeta(both)).toMatchObject({ source_picture: false, connections_first: true });
-		const one = withConnectionsFirst(both, false);
-		expect(readSchemaMeta(one).source_picture).toBe(false);
-		expect('connections_first' in readSchemaMeta(one)).toBe(false);
-	});
-});
-
-describe('withCardLook', () => {
-	const base = { type: 'object' as const, properties: {} };
-
-	it('stores only the choices that differ from what is inherited', () => {
-		const next = withCardLook(base, { fit: 'fit', style: 'standard' });
-		expect(readSchemaMeta(next).card_fit).toBe('fit');
-		expect('card_style' in readSchemaMeta(next)).toBe(false);
-		const inherits = withCardLook(
-			base,
-			{ fit: 'fit', style: 'picture' },
-			{ fit: 'fit', style: 'picture' }
-		);
-		expect(inherits).toEqual(base);
-	});
-
-	it('removes a choice that goes back to the default and keeps other settings', () => {
-		const set = withSchemaMeta(base, { version: 1, card_fit: 'fit', card_style: 'picture' });
-		const back = withCardLook(set, { fit: 'fill', style: 'picture' });
-		expect('card_fit' in readSchemaMeta(back)).toBe(false);
-		expect(readSchemaMeta(back).card_style).toBe('picture');
-		expect(readSchemaMeta(back).version).toBe(1);
 	});
 });

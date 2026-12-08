@@ -2733,3 +2733,20 @@ another source field already has, or tags.
 - The editor offers one preferred source per field, only for fields two sources or more send
   somewhere. It is held as that source's place 0 for the field.
 - The order decides which source's value a review proposes and which one-click enrich fills.
+
+---
+
+## An item type's display and behaviour choices are a `settings` object (2026-12-08)
+
+- `attributes_schema` describes a type's fields. How a type looks and behaves (whether its cards
+  show a source's picture, whether its page puts connections first, how its cards show a picture)
+  is not about fields, so it lives in its own `settings` column on the item type and is a typed
+  object in the API, not keys inside `x-menagerist`.
+- A type stores only the choices it has made. The API also returns `effective_settings`: each
+  setting is the type's own choice, else its parent's, else the default, worked out on the server
+  so no client re-implements the inheritance.
+- Sending `settings` on an update replaces all of the type's own choices. A value outside what a
+  setting allows is refused with the setting named.
+- `layout`, `required` and `highlights` stay in `x-menagerist`: they are about the fields.
+- The menagerist bundle carries a type's `settings` as written. Example packs and the catalogue
+  cannot set them yet.

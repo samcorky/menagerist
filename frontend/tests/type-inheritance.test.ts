@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	cardLookOf,
 	connectionsComeFirst,
+	DEFAULT_TYPE_SETTINGS,
+	settingsOf,
 	showsSourcePicture,
 	appearanceOf,
 	inheritedFieldRows,
@@ -153,89 +155,36 @@ describe('inheritedKeys', () => {
 	});
 });
 
-describe('showsSourcePicture', () => {
-	const off = { 'x-menagerist': { source_picture: false } };
-	const on = { 'x-menagerist': { source_picture: true } };
+describe('type settings', () => {
+	const settings = (patch: object = {}) => ({
+		source_picture: true,
+		connections_first: false,
+		card_fit: 'fill' as const,
+		card_style: 'standard' as const,
+		...patch
+	});
 	const types = [
-		{ slug: 'film', attributes_schema: off },
-		{ slug: 'cult-film', parent: 'film', attributes_schema: {} },
-		{ slug: 'box-set', parent: 'film', attributes_schema: on },
-		{ slug: 'person', attributes_schema: {} },
+		{ slug: 'poster', effective_settings: settings({ card_fit: 'fit', card_style: 'picture' }) },
+		{ slug: 'film', effective_settings: settings({ source_picture: false }) },
+		{ slug: 'signature', effective_settings: settings({ connections_first: true }) },
 		{ slug: 'bare' }
 	];
 
-	it('is on unless a type turns it off', () => {
-		expect(showsSourcePicture('person', types)).toBe(true);
-		expect(showsSourcePicture('bare', types)).toBe(true);
+	it('reads each setting from what the server worked out for the type', () => {
+		expect(cardLookOf('poster', types)).toEqual({ fit: 'fit', style: 'picture' });
 		expect(showsSourcePicture('film', types)).toBe(false);
-	});
-
-	it('takes the parents choice for a subtype that made none, and its own when it did', () => {
-		expect(showsSourcePicture('cult-film', types)).toBe(false);
-		expect(showsSourcePicture('box-set', types)).toBe(true);
-	});
-
-	it('is on for an item with no type or one that is not loaded', () => {
-		expect(showsSourcePicture(null, types)).toBe(true);
-		expect(showsSourcePicture('gone', types)).toBe(true);
-	});
-});
-
-describe('connectionsComeFirst', () => {
-	const on = { 'x-menagerist': { connections_first: true } };
-	const off = { 'x-menagerist': { connections_first: false } };
-	const types = [
-		{ slug: 'signature', attributes_schema: on },
-		{ slug: 'plain-signature', parent: 'signature', attributes_schema: {} },
-		{ slug: 'detailed', parent: 'signature', attributes_schema: off },
-		{ slug: 'book', attributes_schema: {} },
-		{ slug: 'bare' }
-	];
-
-	it('is off unless a type turns it on', () => {
-		expect(connectionsComeFirst('book', types)).toBe(false);
-		expect(connectionsComeFirst('bare', types)).toBe(false);
 		expect(connectionsComeFirst('signature', types)).toBe(true);
 	});
 
-	it('takes the parents choice for a subtype that made none, and its own when it did', () => {
-		expect(connectionsComeFirst('plain-signature', types)).toBe(true);
-		expect(connectionsComeFirst('detailed', types)).toBe(false);
+	it('is the plain card, with the source picture on, for any other type', () => {
+		expect(cardLookOf('film', types)).toEqual({ fit: 'fill', style: 'standard' });
+		expect(showsSourcePicture('signature', types)).toBe(true);
+		expect(connectionsComeFirst('poster', types)).toBe(false);
 	});
 
-	it('is off for an item with no type or one that is not loaded', () => {
-		expect(connectionsComeFirst(null, types)).toBe(false);
-		expect(connectionsComeFirst('gone', types)).toBe(false);
-	});
-});
-
-describe('cardLookOf', () => {
-	const look = (card_fit?: string, card_style?: string) => ({
-		'x-menagerist': { ...(card_fit ? { card_fit } : {}), ...(card_style ? { card_style } : {}) }
-	});
-	const types = [
-		{ slug: 'poster', attributes_schema: look('fit', 'picture') },
-		{ slug: 'plain-poster', parent: 'poster', attributes_schema: {} },
-		{ slug: 'detailed', parent: 'poster', attributes_schema: look('fill') },
-		{ slug: 'book', attributes_schema: {} },
-		{ slug: 'odd', attributes_schema: look('stretch', 'banner') },
-		{ slug: 'bare' }
-	];
-
-	it('is the plain, cropped card unless a type chooses otherwise', () => {
-		expect(cardLookOf('book', types)).toEqual({ fit: 'fill', style: 'standard' });
-		expect(cardLookOf('bare', types)).toEqual({ fit: 'fill', style: 'standard' });
-		expect(cardLookOf('poster', types)).toEqual({ fit: 'fit', style: 'picture' });
-	});
-
-	it('takes each setting from the subtype, else its parent, one at a time', () => {
-		expect(cardLookOf('plain-poster', types)).toEqual({ fit: 'fit', style: 'picture' });
-		expect(cardLookOf('detailed', types)).toEqual({ fit: 'fill', style: 'picture' });
-	});
-
-	it('ignores a word it does not know, and an item with no type or a type not loaded', () => {
-		expect(cardLookOf('odd', types)).toEqual({ fit: 'fill', style: 'standard' });
-		expect(cardLookOf(null, types)).toEqual({ fit: 'fill', style: 'standard' });
-		expect(cardLookOf('gone', types)).toEqual({ fit: 'fill', style: 'standard' });
+	it('uses the defaults for a type with no settings, none, or one that is not loaded', () => {
+		for (const slug of ['bare', null, undefined, 'gone']) {
+			expect(settingsOf(slug, types)).toEqual(DEFAULT_TYPE_SETTINGS);
+		}
 	});
 });

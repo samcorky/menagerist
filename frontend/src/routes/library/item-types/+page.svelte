@@ -46,13 +46,7 @@
 	import SchemaEditor from '$lib/components/schema-editor.svelte';
 	import ItemTypeExtraDetails from '$lib/components/item-type-extra-details.svelte';
 	import SubtypeSharedFields from '$lib/components/subtype-shared-fields.svelte';
-	import {
-		readSchemaMeta,
-		withCardLook,
-		withConnectionsFirst,
-		withSchemaMeta,
-		withSourcePicture
-	} from '$lib/schema-meta';
+	import { readSchemaMeta, withSchemaMeta } from '$lib/schema-meta';
 	import ParentTypeField from '$lib/components/parent-type-field.svelte';
 	import EnrichFromSection from '$lib/components/enrich-from-section.svelte';
 	import { mappingTargets } from '$lib/saved-mappings';
@@ -66,12 +60,7 @@
 	import ParentChangeDialog from '$lib/components/parent-change-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { parentChangeQuestion, type ParentChangeQuestion } from '$lib/parent-change';
-	import {
-		appearanceOf,
-		cardLookOf,
-		connectionsComeFirst,
-		showsSourcePicture
-	} from '$lib/type-inheritance';
+	import { appearanceOf, settingsOf, type TypeSettings } from '$lib/type-inheritance';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
 	import { inFamilyOrder, withFamilies } from '$lib/type-names';
 	import type { AttributesSchema } from '$lib/schema-types';
@@ -93,12 +82,21 @@
 	// Items per type slug; null until counted, so a failed count shows no number rather than a wrong one.
 	let itemCounts = $state<ReadonlyMap<string, number> | null>(null);
 
+	// A type that has made no choice of its own about how it looks and behaves.
+	const NO_SETTINGS: NodeTypeResponse['settings'] = {
+		source_picture: null,
+		connections_first: null,
+		card_fit: null,
+		card_style: null
+	};
+
 	// One editor serves both creating (editingId null) and editing.
 	let editorOpen = $state(false);
 	let editingId = $state<string | null>(null);
 	let label = $state('');
 	let description = $state('');
 	let schema = $state<AttributesSchema | null>(null);
+	let settings = $state<NodeTypeResponse['settings']>({ ...NO_SETTINGS });
 	let icon = $state<string | null>(null);
 	let colour = $state<string | null>(null);
 	// The slug of the type this one is a subtype of; `savedParent` is what it was when opened.
@@ -162,6 +160,7 @@
 		label = '';
 		description = '';
 		schema = null;
+		settings = { ...NO_SETTINGS };
 		icon = null;
 		colour = null;
 		parent = null;
@@ -222,6 +221,7 @@
 		description = cat.description ?? '';
 		// As the schema editor will write it, so opening the editor is not a change.
 		schema = settleSchema((cat.attributes_schema as AttributesSchema | null) ?? null);
+		settings = { ...NO_SETTINGS, ...cat.settings };
 		icon = cat.icon ?? null;
 		colour = cat.colour ?? null;
 		parent = cat.parent ?? null;
@@ -252,53 +252,18 @@
 		sourceRows = rowsFromSources(loaded);
 	}
 
-	const EMPTY_SCHEMA: AttributesSchema = {
-		$schema: 'https://json-schema.org/draft/2020-12/schema',
-		type: 'object',
-		properties: {}
-	};
-
-	// Whether cards of this type show a source's picture when an item has no cover: its own choice,
-	// else its parent's, else on (#1228). A choice is stored only where it differs from what the
-	// type would do anyway.
-	const inheritedShowsPicture = $derived(parent ? showsSourcePicture(parent, allTypes) : true);
-	const ownShowsPicture = $derived.by(() => {
-		const own = readSchemaMeta(schema).source_picture;
-		return typeof own === 'boolean' ? own : inheritedShowsPicture;
+	// The type's own choices about how it looks and behaves (#1228, #1079, #1214); an empty one is
+	// left to its parent and then to the default. A choice is kept only where it differs from what
+	// the type would do anyway, so one that agrees with its parent goes on following it.
+	const inheritedSettings = $derived(settingsOf(parent, allTypes));
+	const chosen = $derived({
+		source_picture: settings.source_picture ?? inheritedSettings.source_picture,
+		connections_first: settings.connections_first ?? inheritedSettings.connections_first,
+		card_fit: settings.card_fit ?? inheritedSettings.card_fit,
+		card_style: settings.card_style ?? inheritedSettings.card_style
 	});
-	function setShowsPicture(show: boolean) {
-		schema = withSourcePicture(schema ?? EMPTY_SCHEMA, show, inheritedShowsPicture);
-		// The editor reads the schema's settings when it opens, so it is opened again with this one.
-		schemaRevision += 1;
-	}
-
-	// Whether an item of this type shows its connections before its fields (#1079), by the same
-	// rule: its own choice, else its parent's, else off; stored only where it differs.
-	const inheritedConnectionsFirst = $derived(
-		parent ? connectionsComeFirst(parent, allTypes) : false
-	);
-	const ownConnectionsFirst = $derived.by(() => {
-		const own = readSchemaMeta(schema).connections_first;
-		return typeof own === 'boolean' ? own : inheritedConnectionsFirst;
-	});
-	function setConnectionsFirst(first: boolean) {
-		schema = withConnectionsFirst(schema ?? EMPTY_SCHEMA, first, inheritedConnectionsFirst);
-		schemaRevision += 1;
-	}
-
-	// How cards of this type show a picture (#1214): cropped or whole, standard or picture only. Each
-	// is its own choice, else its parent's, else the plain card, and stored only where it differs.
-	const inheritedCardLook = $derived(cardLookOf(parent, allTypes));
-	const ownCardLook = $derived.by(() => {
-		const meta = readSchemaMeta(schema);
-		return {
-			fit: meta.card_fit ?? inheritedCardLook.fit,
-			style: meta.card_style ?? inheritedCardLook.style
-		};
-	});
-	function setCardLook(patch: Partial<typeof ownCardLook>) {
-		schema = withCardLook(schema ?? EMPTY_SCHEMA, { ...ownCardLook, ...patch }, inheritedCardLook);
-		schemaRevision += 1;
+	function choose<K extends keyof TypeSettings>(key: K, value: TypeSettings[K]) {
+		settings = { ...settings, [key]: value === inheritedSettings[key] ? null : value };
 	}
 
 	const typeLabelOf = (slug: string | null) =>
@@ -336,6 +301,7 @@
 					label,
 					description: description || null,
 					attributes_schema: schema,
+					settings,
 					icon,
 					colour,
 					...(parent !== savedParent ? { parent } : {}),
@@ -376,6 +342,7 @@
 					label,
 					description: description || undefined,
 					attributes_schema: schema,
+					settings,
 					icon: icon ?? undefined,
 					colour: colour ?? undefined,
 					parent: parent ?? undefined
@@ -778,6 +745,7 @@
 		label,
 		description,
 		schema,
+		settings,
 		icon,
 		colour,
 		parent,
@@ -813,8 +781,8 @@
 				null
 		)}
 		inheritsFrom={parent ? typeLabelOf(parent) : null}
-		showPicture={ownShowsPicture}
-		onshowpicturechange={setShowsPicture}
+		showPicture={chosen.source_picture}
+		onshowpicturechange={(show) => choose('source_picture', show)}
 	/>
 	<TypeAppearanceFields
 		bind:icon
@@ -825,8 +793,8 @@
 		<Checkbox
 			id="cat-connections-first"
 			class="mt-0.5"
-			checked={ownConnectionsFirst}
-			onCheckedChange={(on) => setConnectionsFirst(on === true)}
+			checked={chosen.connections_first}
+			onCheckedChange={(on) => choose('connections_first', on === true)}
 		/>
 		<div class="space-y-0.5">
 			<Label for="cat-connections-first" class="font-medium">
@@ -843,9 +811,9 @@
 			<Label for="cat-card-style">Card style</Label>
 			<NativeSelect
 				id="cat-card-style"
-				value={ownCardLook.style}
+				value={chosen.card_style}
 				onchange={(e) =>
-					setCardLook({ style: (e.target as HTMLSelectElement).value as 'standard' | 'picture' })}
+					choose('card_style', (e.target as HTMLSelectElement).value as TypeSettings['card_style'])}
 			>
 				<NativeSelectOption value="standard">Standard</NativeSelectOption>
 				<NativeSelectOption value="picture">Picture only</NativeSelectOption>
@@ -859,9 +827,9 @@
 			<Label for="cat-card-fit">Card pictures</Label>
 			<NativeSelect
 				id="cat-card-fit"
-				value={ownCardLook.fit}
+				value={chosen.card_fit}
 				onchange={(e) =>
-					setCardLook({ fit: (e.target as HTMLSelectElement).value as 'fill' | 'fit' })}
+					choose('card_fit', (e.target as HTMLSelectElement).value as TypeSettings['card_fit'])}
 			>
 				<NativeSelectOption value="fill">Fill the card (cropped)</NativeSelectOption>
 				<NativeSelectOption value="fit">Show the whole picture</NativeSelectOption>

@@ -47,6 +47,10 @@ class NodeTypeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     colour: Mapped[str | None]
     # The slug of the type this is a subtype of; the use cases keep it one level deep.
     parent: Mapped[str | None] = mapped_column(index=True)
+    # The type's own display and behaviour choices (`TypeSettings`); only those made.
+    settings: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
 
 
 class NodeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):

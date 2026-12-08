@@ -205,7 +205,9 @@ def test_a_version_two_file_carries_types() -> None:
             | {"holder": "none", "source_types": [], "target_types": [], "parent": None}
             for r in data["relationship_types"]
         ],
-        "item_types": [t | {"parent": None} for t in data["item_types"]],
+        "item_types": [
+            t | {"parent": None, "settings": None} for t in data["item_types"]
+        ],
         "items": [],
         "connections": [],
         "collections": [],
@@ -281,6 +283,38 @@ def test_an_item_types_parent_round_trips() -> None:
         ("memo", None),
         ("poster", "memo"),
     ]
+
+
+def test_an_item_types_settings_round_trip() -> None:
+    """`settings` is the type's own choices, written back as read."""
+    data = _typed(
+        _type(
+            ref="poster",
+            slug="poster",
+            label="Poster",
+            settings={"card_style": "picture", "source_picture": False},
+        ),
+        _type(ref="plain", slug="plain", label="Plain"),
+    )
+
+    bundle = CODEC.decode(data)
+
+    assert [t.settings for t in bundle.item_types] == [
+        {"card_style": "picture", "source_picture": False},
+        None,
+    ]
+    again = CODEC.decode(CODEC.encode(bundle))
+    assert [t.settings for t in again.item_types] == [
+        t.settings for t in bundle.item_types
+    ]
+
+
+def test_settings_that_are_not_an_object_are_refused() -> None:
+    """A type's settings must be an object."""
+    data = _typed(_type(ref="poster", slug="poster", label="Poster", settings="x"))
+
+    with pytest.raises(InvalidBundleError, match="settings must be an object"):
+        CODEC.decode(data)
 
 
 @pytest.mark.parametrize(

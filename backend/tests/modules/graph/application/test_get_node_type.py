@@ -40,7 +40,8 @@ async def test_get_node_type_returns_existing() -> None:
 
     result = await use_case.handle(GetNodeTypeQuery(node_type_id=nt.id), SYSTEM_ACTOR)
 
-    assert result is nt
+    assert result.id == nt.id
+    assert result.slug == nt.slug
 
 
 async def test_get_node_type_raises_when_missing() -> None:

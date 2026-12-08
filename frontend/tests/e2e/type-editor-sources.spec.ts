@@ -268,9 +268,9 @@ test('a type can stop its cards showing a source picture, and a subtype follows 
 
 	const saved = await request.get(`/api/v1/node-types/${type.id}`);
 	const body = (await saved.json()) as {
-		attributes_schema: { 'x-menagerist'?: { source_picture?: boolean } } | null;
+		settings: { source_picture: boolean | null };
 	};
-	expect(body.attributes_schema?.['x-menagerist']?.source_picture).toBe(false);
+	expect(body.settings.source_picture).toBe(false);
 
 	await page
 		.getByRole('listitem')

@@ -64,6 +64,7 @@ BUNDLE_EXAMPLE: dict[str, Any] = {
             "icon": None,
             "colour": None,
             "parent": None,
+            "settings": None,
         }
     ],
     "items": [
@@ -149,6 +150,13 @@ class BundleItemTypeEntry(BaseModel):
         description=(
             "The `ref` of the item type this is a subtype of, which is in the same "
             + "file and is not itself a subtype; null for a top-level type."
+        ),
+    )
+    settings: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "Its own choices about how it looks and behaves, as an item type's "
+            + "`settings` are; null for none."
         ),
     )
 

@@ -8,6 +8,13 @@ from app.modules.graph.application.create_node_type import CreateNodeTypeCommand
 from app.modules.graph.application.plan_parent_change import PlanParentChangeQuery
 from app.modules.graph.application.update_node_type import UpdateNodeTypeCommand
 from app.modules.graph.domain.node_type import TYPE_COLOURS
+from app.modules.graph.domain.type_settings import (
+    CardFit,
+    CardStyle,
+    EffectiveTypeSettings,
+    TypeSettings,
+    effective_settings,
+)
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
@@ -25,6 +32,13 @@ NODE_TYPE_EXAMPLE: dict[str, Any] = {
     "icon": "clapperboard",
     "colour": "red",
     "parent": None,
+    "settings": {"card_style": "picture"},
+    "effective_settings": {
+        "source_picture": True,
+        "connections_first": False,
+        "card_fit": "fill",
+        "card_style": "picture",
+    },
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
 }
@@ -51,6 +65,109 @@ _PARENT_DESCRIPTION = (
     "The slug of the top-level type this is a subtype of, such as `memorabilia`; "
     + "null for a type with no parent. A type with subtypes cannot have a parent."
 )
+
+
+_SOURCE_PICTURE_DESCRIPTION = (
+    "Whether its cards show a picture from a source it is matched to when an item "
+    + "has no cover of its own. Default: on."
+)
+_CONNECTIONS_FIRST_DESCRIPTION = (
+    "Whether an item's page shows its connections before its fields. Default: off."
+)
+_CARD_FIT_DESCRIPTION = (
+    "`fill` crops a card's picture to fill it (the default); `fit` shows the whole "
+    + "picture inside it."
+)
+_CARD_STYLE_DESCRIPTION = (
+    "`standard` is the usual card (the default); `picture` is the picture alone, with "
+    + "the name over it, for an item that has a picture."
+)
+
+
+class TypeSettingsRequest(RequestModel):
+    """The choices an item type makes about how it looks and behaves.
+
+    Send only the choices the type makes itself; leave out, or send `null` for, any it
+    leaves to its parent type and then to the default. Sending settings replaces all of
+    the type's own choices.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"card_style": "picture", "card_fit": "fit"}]}
+    )
+
+    source_picture: bool | None = Field(
+        default=None, description=_SOURCE_PICTURE_DESCRIPTION
+    )
+    connections_first: bool | None = Field(
+        default=None, description=_CONNECTIONS_FIRST_DESCRIPTION
+    )
+    card_fit: CardFit | None = Field(default=None, description=_CARD_FIT_DESCRIPTION)
+    card_style: CardStyle | None = Field(
+        default=None, description=_CARD_STYLE_DESCRIPTION
+    )
+
+    def to_domain(self) -> TypeSettings:
+        """Convert this request into the domain's `TypeSettings`."""
+        return TypeSettings(**self.model_dump())
+
+
+class TypeSettingsResponse(BaseModel):
+    """The choices an item type makes itself; `null` leaves it to the parent."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"card_style": "picture", "card_fit": None}]}
+    )
+
+    source_picture: bool | None = Field(
+        default=None, description=_SOURCE_PICTURE_DESCRIPTION
+    )
+    connections_first: bool | None = Field(
+        default=None, description=_CONNECTIONS_FIRST_DESCRIPTION
+    )
+    card_fit: CardFit | None = Field(default=None, description=_CARD_FIT_DESCRIPTION)
+    card_style: CardStyle | None = Field(
+        default=None, description=_CARD_STYLE_DESCRIPTION
+    )
+
+    @classmethod
+    def from_domain(cls, settings: TypeSettings) -> TypeSettingsResponse:
+        """Build a response from the domain's `TypeSettings`."""
+        return cls(**settings.to_stored())
+
+
+class EffectiveTypeSettingsResponse(BaseModel):
+    """What an item type does once its parent's choices and the defaults apply."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "source_picture": True,
+                    "connections_first": False,
+                    "card_fit": "fill",
+                    "card_style": "picture",
+                }
+            ]
+        }
+    )
+
+    source_picture: bool = Field(description=_SOURCE_PICTURE_DESCRIPTION)
+    connections_first: bool = Field(description=_CONNECTIONS_FIRST_DESCRIPTION)
+    card_fit: CardFit = Field(description=_CARD_FIT_DESCRIPTION)
+    card_style: CardStyle = Field(description=_CARD_STYLE_DESCRIPTION)
+
+    @classmethod
+    def from_domain(
+        cls, settings: EffectiveTypeSettings
+    ) -> EffectiveTypeSettingsResponse:
+        """Build a response from the domain's `EffectiveTypeSettings`."""
+        return cls(
+            source_picture=settings.source_picture,
+            connections_first=settings.connections_first,
+            card_fit=settings.card_fit,
+            card_style=settings.card_style,
+        )
 
 
 class CreateNodeTypeRequest(RequestModel):
@@ -81,6 +198,9 @@ class CreateNodeTypeRequest(RequestModel):
     icon: str | None = Field(default=None, description=_ICON_DESCRIPTION)
     colour: str | None = Field(default=None, description=_COLOUR_DESCRIPTION)
     parent: str | None = Field(default=None, description=_PARENT_DESCRIPTION)
+    settings: TypeSettingsRequest | None = Field(
+        default=None, description="Its own choices about how it looks and behaves."
+    )
 
     def to_command(self) -> CreateNodeTypeCommand:
         """Convert this request into a `CreateNodeTypeCommand`."""
@@ -92,6 +212,7 @@ class CreateNodeTypeRequest(RequestModel):
             icon=self.icon,
             colour=self.colour,
             parent=self.parent,
+            settings=self.settings.to_domain() if self.settings else None,
         )
 
 
@@ -121,6 +242,12 @@ class UpdateNodeTypeRequest(RequestModel):
     icon: str | None = Field(default=None, description=_ICON_DESCRIPTION)
     colour: str | None = Field(default=None, description=_COLOUR_DESCRIPTION)
     parent: str | None = Field(default=None, description=_PARENT_DESCRIPTION)
+    settings: TypeSettingsRequest | None = Field(
+        default=None,
+        description=(
+            "Its own choices about how it looks and behaves; replaces them all."
+        ),
+    )
     on_clash: Literal["refuse", "merge"] = Field(
         default="refuse", description=_ON_CLASH_DESCRIPTION
     )
@@ -141,6 +268,7 @@ class UpdateNodeTypeRequest(RequestModel):
             clear_icon="icon" in self.model_fields_set and self.icon is None,
             clear_colour="colour" in self.model_fields_set and self.colour is None,
             clear_parent="parent" in self.model_fields_set and self.parent is None,
+            settings=self.settings.to_domain() if self.settings else None,
             on_clash=self.on_clash,
             on_detach=self.on_detach,
         )
@@ -271,6 +399,15 @@ class NodeTypeResponse(BaseModel):
     icon: str | None = Field(default=None, description=_ICON_DESCRIPTION)
     colour: str | None = Field(default=None, description=_COLOUR_DESCRIPTION)
     parent: str | None = Field(default=None, description=_PARENT_DESCRIPTION)
+    settings: TypeSettingsResponse = Field(
+        description="Its own choices about how it looks and behaves."
+    )
+    effective_settings: EffectiveTypeSettingsResponse = Field(
+        description=(
+            "What it does once its parent's choices and the defaults apply. "
+            + "Read-only; edit `settings`."
+        )
+    )
     created_at: datetime = Field(description="When it was created.")
     updated_at: datetime = Field(description="When it last changed.")
 
@@ -291,6 +428,10 @@ class NodeTypeResponse(BaseModel):
             icon=node_type.icon,
             colour=node_type.colour,
             parent=node_type.parent,
+            settings=TypeSettingsResponse.from_domain(node_type.settings),
+            effective_settings=EffectiveTypeSettingsResponse.from_domain(
+                node_type.effective_settings or effective_settings(node_type.settings)
+            ),
             created_at=node_type.created_at,
             updated_at=node_type.updated_at,
         )

@@ -127,6 +127,7 @@ from app.modules.graph.domain.errors import (
 from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node import Node  # noqa: TC001
 from app.modules.graph.domain.node_type import NodeType  # noqa: TC001
+from app.modules.graph.domain.type_settings import TypeSettings
 from app.modules.graph.ports.choice_list_source import ChoiceListSource
 from app.modules.graph.ports.unit_of_work import GraphRepos, GraphUnitOfWork
 from app.modules.media.adapters.persistence.unit_of_work import build_media_repos
@@ -444,6 +445,8 @@ def _node_type_content(t: NodeType) -> dict[str, Any]:
         content["colour"] = t.colour
     if t.parent is not None:
         content["parent"] = t.parent
+    if stored := t.settings.to_stored():
+        content["settings"] = stored
     return content
 
 
@@ -461,6 +464,7 @@ def _item_type_spec(
         icon=node_type.icon,
         colour=node_type.colour,
         parent=str(parent.id) if parent is not None else None,
+        settings=node_type.settings.to_stored() or None,
     )
 
 
@@ -773,6 +777,7 @@ class GraphPackTarget:
             icon=spec.icon,
             colour=spec.colour,
             parent=parent_slug,
+            settings=TypeSettings.from_stored(spec.settings),
         )
         async with self._stores.choice_lists(self._scope) as source:
             node_type = await CreateNodeType(
