@@ -38,6 +38,7 @@ NODE_TYPE_EXAMPLE: dict[str, Any] = {
         "connections_first": False,
         "card_fit": "fill",
         "card_style": "picture",
+        "enrich_pictures": False,
     },
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
@@ -78,6 +79,10 @@ _CARD_FIT_DESCRIPTION = (
     "`fill` crops a card's picture to fill it (the default); `fit` shows the whole "
     + "picture inside it."
 )
+_ENRICH_PICTURES_DESCRIPTION = (
+    "Whether enriching an item in one go also keeps a picture from a source whose "
+    + "terms allow it, as the item's cover, when the item has none. Default: off."
+)
 _CARD_STYLE_DESCRIPTION = (
     "`standard` is the usual card (the default); `picture` is the picture alone, with "
     + "the name over it, for an item that has a picture."
@@ -106,6 +111,9 @@ class TypeSettingsRequest(RequestModel):
     card_style: CardStyle | None = Field(
         default=None, description=_CARD_STYLE_DESCRIPTION
     )
+    enrich_pictures: bool | None = Field(
+        default=None, description=_ENRICH_PICTURES_DESCRIPTION
+    )
 
     def to_domain(self) -> TypeSettings:
         """Convert this request into the domain's `TypeSettings`."""
@@ -129,6 +137,9 @@ class TypeSettingsResponse(BaseModel):
     card_style: CardStyle | None = Field(
         default=None, description=_CARD_STYLE_DESCRIPTION
     )
+    enrich_pictures: bool | None = Field(
+        default=None, description=_ENRICH_PICTURES_DESCRIPTION
+    )
 
     @classmethod
     def from_domain(cls, settings: TypeSettings) -> TypeSettingsResponse:
@@ -147,6 +158,7 @@ class EffectiveTypeSettingsResponse(BaseModel):
                     "connections_first": False,
                     "card_fit": "fill",
                     "card_style": "picture",
+                    "enrich_pictures": False,
                 }
             ]
         }
@@ -156,6 +168,7 @@ class EffectiveTypeSettingsResponse(BaseModel):
     connections_first: bool = Field(description=_CONNECTIONS_FIRST_DESCRIPTION)
     card_fit: CardFit = Field(description=_CARD_FIT_DESCRIPTION)
     card_style: CardStyle = Field(description=_CARD_STYLE_DESCRIPTION)
+    enrich_pictures: bool = Field(description=_ENRICH_PICTURES_DESCRIPTION)
 
     @classmethod
     def from_domain(
@@ -167,6 +180,7 @@ class EffectiveTypeSettingsResponse(BaseModel):
             connections_first=settings.connections_first,
             card_fit=settings.card_fit,
             card_style=settings.card_style,
+            enrich_pictures=settings.enrich_pictures,
         )
 
 

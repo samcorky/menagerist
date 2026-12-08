@@ -87,7 +87,8 @@
 		source_picture: null,
 		connections_first: null,
 		card_fit: null,
-		card_style: null
+		card_style: null,
+		enrich_pictures: null
 	};
 
 	// One editor serves both creating (editingId null) and editing.
@@ -260,7 +261,8 @@
 		source_picture: settings.source_picture ?? inheritedSettings.source_picture,
 		connections_first: settings.connections_first ?? inheritedSettings.connections_first,
 		card_fit: settings.card_fit ?? inheritedSettings.card_fit,
-		card_style: settings.card_style ?? inheritedSettings.card_style
+		card_style: settings.card_style ?? inheritedSettings.card_style,
+		enrich_pictures: settings.enrich_pictures ?? inheritedSettings.enrich_pictures
 	});
 	function choose<K extends keyof TypeSettings>(key: K, value: TypeSettings[K]) {
 		settings = { ...settings, [key]: value === inheritedSettings[key] ? null : value };
@@ -803,6 +805,23 @@
 			<p class="text-xs text-muted-foreground">
 				For items the connections say most about, such as a signature: who signed it and what it is
 				on. The name and description stay first.
+			</p>
+		</div>
+	</div>
+	<div class="flex items-start gap-2 text-sm" data-testid="enrich-pictures">
+		<Checkbox
+			id="cat-enrich-pictures"
+			class="mt-0.5"
+			checked={chosen.enrich_pictures}
+			onCheckedChange={(on) => choose('enrich_pictures', on === true)}
+		/>
+		<div class="space-y-0.5">
+			<Label for="cat-enrich-pictures" class="font-medium">
+				Keep a source's picture when filling in from your sources
+			</Label>
+			<p class="text-xs text-muted-foreground">
+				The one-click fill keeps the first picture a source allows as the cover of an item that has
+				none. Reviewing still lets you pick each picture.
 			</p>
 		</div>
 	</div>

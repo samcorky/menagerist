@@ -161,6 +161,7 @@ describe('type settings', () => {
 		connections_first: false,
 		card_fit: 'fill' as const,
 		card_style: 'standard' as const,
+		enrich_pictures: false,
 		...patch
 	});
 	const types = [

@@ -26,10 +26,12 @@ class TypeSettings:
     card_fit: CardFit | None = None
     # Whether a card is the usual one, or the picture alone with the name over it.
     card_style: CardStyle | None = None
+    # Whether enriching in one go also keeps a source's picture as an item's cover.
+    enrich_pictures: bool | None = None
 
     def __post_init__(self) -> None:
         """Reject a value outside what a setting allows."""
-        for name in ("source_picture", "connections_first"):
+        for name in ("source_picture", "connections_first", "enrich_pictures"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, bool):
                 raise ValidationError(f"settings/{name} must be true or false")
@@ -64,6 +66,7 @@ class EffectiveTypeSettings:
     connections_first: bool
     card_fit: CardFit
     card_style: CardStyle
+    enrich_pictures: bool
 
 
 def effective_settings(
@@ -84,4 +87,5 @@ def effective_settings(
         ),
         card_fit=pick(own.card_fit, inherited.card_fit, "fill"),
         card_style=pick(own.card_style, inherited.card_style, "standard"),
+        enrich_pictures=pick(own.enrich_pictures, inherited.enrich_pictures, False),
     )

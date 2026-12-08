@@ -807,6 +807,7 @@ DEFAULT_SETTINGS = {
     "connections_first": False,
     "card_fit": "fill",
     "card_style": "standard",
+    "enrich_pictures": False,
 }
 
 
@@ -822,6 +823,7 @@ def test_a_type_with_no_settings_answers_with_the_defaults() -> None:
         "connections_first": None,
         "card_fit": None,
         "card_style": None,
+        "enrich_pictures": None,
     }
     assert body["effective_settings"] == DEFAULT_SETTINGS
 
@@ -858,6 +860,7 @@ def test_settings_round_trip_through_create_update_and_get() -> None:
         "connections_first": None,
         "card_fit": "fit",
         "card_style": None,
+        "enrich_pictures": None,
     }
     assert client.get(f"/api/v1/node-types/{created['id']}").json() == replaced
 

@@ -1436,6 +1436,7 @@ ENRICH_NOW_EXAMPLE: dict[str, Any] = {
     "filled_by": {"wikidata": 2},
     "review": {"tmdb": "No match at TMDB yet."},
     "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+    "pictures": 0,
 }
 
 
@@ -1467,6 +1468,10 @@ class EnrichNowResponse(BaseModel):
     undo_id: str | None = Field(
         description="A token to undo this with, or null if nothing was written."
     )
+    pictures: int = Field(
+        description="How many pictures were kept as the item's own files: one, as the "
+        + "cover, for a type that chooses to and an item with none."
+    )
 
     @classmethod
     def from_domain(cls, result: EnrichNowResult) -> EnrichNowResponse:
@@ -1479,6 +1484,7 @@ class EnrichNowResponse(BaseModel):
             filled_by=result.filled_by,
             review=result.review,
             undo_id=result.undo_id,
+            pictures=result.pictures,
         )
 
 

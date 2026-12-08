@@ -1,6 +1,7 @@
 """Enriching an item in one go from the sources that are certain."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -50,7 +51,12 @@ from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     ProviderUnavailableError,
 )
-from app.modules.enrichment.domain.provider import Candidate, ProviderInfo, RecordKind
+from app.modules.enrichment.domain.provider import (
+    Candidate,
+    ProviderImage,
+    ProviderInfo,
+    RecordKind,
+)
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -81,17 +87,34 @@ if TYPE_CHECKING:
 MAPPING = {"year": "year", "length": "length", "aka": "aka"}
 
 
-def _provider(key: str, record: dict[str, object]) -> InMemoryEnrichmentProvider:
+def _provider(
+    key: str, record: dict[str, object], *, saveable: bool = False
+) -> InMemoryEnrichmentProvider:
     info = ProviderInfo(
-        key=key, label=key.title(), kinds=(RecordKind(key="movie", label="Movies"),)
+        key=key,
+        label=key.title(),
+        kinds=(RecordKind(key="movie", label="Movies"),),
+        pictures_saveable=saveable,
     )
-    return InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
+    provider = InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
+    if saveable:
+        provider.images[f"{key}-1"] = ProviderImage(content_type="image/png", data=b"s")
+        provider.large_images[f"{key}-1"] = ProviderImage(
+            content_type="image/png", data=b"large"
+        )
+    return provider
 
 
 class _World:
     """Alice's film item, whose type uses `wiki`, with `films` too if she links it."""
 
-    def __init__(self, *, attributes: dict[str, object] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        attributes: dict[str, object] | None = None,
+        saveable: tuple[str, ...] = (),
+        enrich_pictures: bool = False,
+    ) -> None:
         self.uow = create_in_memory_enrichment_uow(
             EnrichmentRepos(
                 links=InMemoryEnrichmentLinkRepository(),
@@ -100,8 +123,9 @@ class _World:
             )
         )
         self.item_types = InMemoryItemTypes()
-        self.item_types.add_type(ALICE.id, FILM)
-        self.item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+        film = replace(FILM, enrich_pictures=enrich_pictures)
+        self.item_types.add_type(ALICE.id, film)
+        self.item_types.add_item(ALICE.id, ITEM, ItemType(type=film))
         self.items = InMemoryItemFields()
         self.items.add(
             ALICE.id,
@@ -116,7 +140,10 @@ class _World:
             ),
         )
         self.registry = ProviderRegistry(
-            [_provider("wiki", WIKI), _provider("films", FILMS)]
+            [
+                _provider("wiki", WIKI, saveable="wiki" in saveable),
+                _provider("films", FILMS, saveable="films" in saveable),
+            ]
         )
         self.settings = InMemoryProviderSettings(["wiki", "films"])
         self.store = InMemoryShortLivedStore()
@@ -197,6 +224,82 @@ async def test_a_matched_source_fills_every_empty_field() -> None:
         "aka": ["Matrix", "The One"],
     }
     assert result.undo_id is not None
+
+
+async def test_a_type_that_asks_keeps_a_source_picture_as_the_cover() -> None:
+    """The first picture a source allows to be kept, for an item with no cover."""
+    world = _World(saveable=("wiki",), enrich_pictures=True)
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert result.pictures == 1
+    [kept] = world.pictures.saved
+    assert (kept.picture.provider, kept.picture.ref, kept.as_cover) == (
+        "wiki",
+        "wiki-1",
+        True,
+    )
+    assert result.undo_id is not None
+
+
+async def test_a_type_that_does_not_ask_keeps_no_picture() -> None:
+    """The default: only values are filled in."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert result.pictures == 0
+    assert world.pictures.saved == []
+
+
+async def test_an_item_with_a_cover_keeps_it() -> None:
+    """No picture is kept for an item that already has a cover."""
+    world = _World(saveable=("wiki",), enrich_pictures=True)
+    world.pictures.cover = True
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert result.pictures == 0
+    assert result.outcome is EnrichOutcome.FILLED
+
+
+async def test_a_source_that_does_not_allow_it_gives_no_picture() -> None:
+    """Nothing is offered where the terms do not allow keeping."""
+    world = _World(enrich_pictures=True)
+    await world.set_up()
+
+    assert (await world.enrich()).pictures == 0
+
+
+async def test_a_picture_alone_is_kept_when_there_is_nothing_to_fill() -> None:
+    """The item has every value already; the cover is still kept."""
+    world = _World(
+        attributes={"year": "1999", "length": 136, "aka": ["Matrix", "The One"]},
+        saveable=("wiki",),
+        enrich_pictures=True,
+    )
+    await world.set_up()
+
+    result = await world.enrich()
+
+    assert result.outcome is EnrichOutcome.FILLED
+    assert (result.applied, result.pictures) == ([], 1)
+
+
+async def test_the_picture_is_not_kept_again_by_a_second_go() -> None:
+    """The first go gave the item its cover, so the second keeps no more."""
+    world = _World(saveable=("wiki",), enrich_pictures=True)
+    await world.set_up()
+    await world.enrich()
+    world.pictures.cover = True
+
+    again = await world.enrich()
+
+    assert again.pictures == 0
+    assert len(world.pictures.saved) == 1
 
 
 async def test_a_value_the_person_typed_is_left_alone_and_listed() -> None:
