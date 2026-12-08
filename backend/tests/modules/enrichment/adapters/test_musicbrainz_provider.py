@@ -932,3 +932,66 @@ async def test_a_note_that_is_bracketed_already_is_not_bracketed_again() -> None
 
     assert found[0].title == "Abbey Road (Super Deluxe Edition)"
     assert found[1].title.endswith(" (remastered)")
+
+
+def _address_http(reply: object, status: int = 200) -> InMemoryOutboundHttp:
+    http = _http()
+    http.reply(f"{BASE_URL}/url", _json(f"{BASE_URL}/url", reply, status))
+    return http
+
+
+ARNIE = "221baa3f-7f79-4047-9a14-a6b49eacf6c0"
+_ARTIST_AT_ADDRESS = {
+    "relations": [
+        {
+            "type": "IMDb",
+            "target-type": "artist",
+            "artist": {"id": ARNIE, "name": "Arnold Schwarzenegger", "type": "Person"},
+        }
+    ]
+}
+
+
+async def test_an_artist_is_found_by_the_imdb_id_another_source_gives_it() -> None:
+    """A film database's person meets the artist MusicBrainz links to that IMDb page."""
+    http = _address_http(_ARTIST_AT_ADDRESS)
+
+    found = await _provider(http).find("artist", ["imdb:nm0000216"])
+
+    assert [c.external_id for c in found] == [ARNIE]
+    [request] = http.requests
+    assert request.params["resource"] == "https://www.imdb.com/name/nm0000216/"
+
+
+async def test_an_artist_is_found_by_a_wikidata_id() -> None:
+    """The same artist is met at the Wikidata page MusicBrainz links to."""
+    http = _address_http(_ARTIST_AT_ADDRESS)
+
+    found = await _provider(http).find("artist", ["wikidata:Q2685"])
+
+    assert [c.title for c in found] == ["Arnold Schwarzenegger"]
+    assert http.requests[0].params["resource"] == "https://www.wikidata.org/wiki/Q2685"
+
+
+async def test_an_address_musicbrainz_does_not_hold_finds_nothing() -> None:
+    """An id MusicBrainz has no page for is no match, not an error."""
+    http = _address_http({"error": "Not Found"}, status=404)
+
+    assert await _provider(http).find("artist", ["imdb:nm0000216"]) == []
+
+
+async def test_the_next_address_is_tried_when_the_first_finds_nothing() -> None:
+    """Each id the item has is tried until one finds the artist."""
+    http = _address_http({"relations": []})
+
+    assert await _provider(http).find("artist", ["wikidata:Q1", "imdb:nm0000216"]) == []
+    assert len(http.requests) == 2
+
+
+async def test_an_id_that_names_no_address_asks_nothing() -> None:
+    """A film's id, or a release (no page at those sites), is not looked up."""
+    http = _address_http(_ARTIST_AT_ADDRESS)
+
+    assert await _provider(http).find("artist", ["imdb:tt0088763"]) == []
+    assert await _provider(http).find("release", ["imdb:nm0000216"]) == []
+    assert http.requests == []
