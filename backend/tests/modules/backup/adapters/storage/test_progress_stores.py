@@ -1,10 +1,11 @@
 """Progress stores keep one operation's latest snapshot, readable until it ages out."""
 
 import os
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
+import time_machine
 
 from app.modules.backup.adapters.storage.in_memory_progress_store import (
     InMemoryProgressStore,
@@ -39,15 +40,9 @@ SNAPSHOT = ProgressSnapshot(
 MAX_AGE = timedelta(minutes=10)
 
 
-class Clock:
-    """A hand-wound clock in seconds."""
-
-    def __init__(self, now: float) -> None:
-        self.now = now
-
-    def __call__(self) -> float:
-        """Read the clock."""
-        return self.now
+def _at(seconds: float) -> datetime:
+    """The wall clock `seconds` after the epoch, for `time_machine` to move to."""
+    return datetime.fromtimestamp(seconds, UTC)
 
 
 def test_a_snapshot_survives_a_round_trip_through_json() -> None:
@@ -105,12 +100,12 @@ async def test_a_snapshot_ages_out_from_its_last_write(tmp_path: Path) -> None:
     await store.write(SNAPSHOT)
     path = tmp_path / PROGRESS_DIRECTORY / "restore.json"
     modified = path.stat().st_mtime
-    fresh = LocalProgressStore(tmp_path, "restore", clock=Clock(modified + 599))
-    stale = LocalProgressStore(tmp_path, "restore", clock=Clock(modified + 601))
-    assert await fresh.read(max_age=MAX_AGE) == SNAPSHOT
-    assert await stale.read(max_age=MAX_AGE) is None
-    os.utime(path, (modified + 600, modified + 600))
-    assert await stale.read(max_age=MAX_AGE) == SNAPSHOT
+    with time_machine.travel(_at(modified + 599), tick=False):
+        assert await store.read(max_age=MAX_AGE) == SNAPSHOT
+    with time_machine.travel(_at(modified + 601), tick=False):
+        assert await store.read(max_age=MAX_AGE) is None
+        os.utime(path, (modified + 600, modified + 600))
+        assert await store.read(max_age=MAX_AGE) == SNAPSHOT
 
 
 async def test_a_corrupt_file_reads_as_nothing(tmp_path: Path) -> None:
@@ -123,11 +118,11 @@ async def test_a_corrupt_file_reads_as_nothing(tmp_path: Path) -> None:
 
 async def test_the_in_memory_store_mirrors_the_local_one() -> None:
     """The fast-test sibling has the same read and age-out behaviour."""
-    clock = Clock(1000.0)
-    store = InMemoryProgressStore(clock=clock)
-    assert await store.read(max_age=MAX_AGE) is None
-    await store.write(SNAPSHOT)
-    clock.now = 1599.0
-    assert await store.read(max_age=MAX_AGE) == SNAPSHOT
-    clock.now = 1601.0
-    assert await store.read(max_age=MAX_AGE) is None
+    store = InMemoryProgressStore()
+    with time_machine.travel(_at(1000.0), tick=False) as clock:
+        assert await store.read(max_age=MAX_AGE) is None
+        await store.write(SNAPSHOT)
+        clock.move_to(_at(1599.0), tick=False)
+        assert await store.read(max_age=MAX_AGE) == SNAPSHOT
+        clock.move_to(_at(1601.0), tick=False)
+        assert await store.read(max_age=MAX_AGE) is None
