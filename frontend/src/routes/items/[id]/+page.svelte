@@ -90,9 +90,12 @@
 	import {
 		linkNames,
 		namesIn,
+		endsOf,
 		provideNameLinks,
 		typesToLookIn,
-		type ResolvedName
+		waysToConnect,
+		type LinkedItem,
+		type Way
 	} from '$lib/linked-names';
 	import { foldText } from '$lib/fold-text';
 	import LinkedName from '$lib/components/linked-name.svelte';
@@ -215,7 +218,7 @@
 		return [...new Set(names)].slice(0, 30);
 	});
 	const typesToLink = $derived(typesToLookIn(node?.type ?? null, edgeTypes, parentOfType));
-	let linkedNames = $state.raw(new Map<string, ResolvedName>());
+	let linkedNames = $state.raw(new Map<string, LinkedItem>());
 	$effect(() => {
 		const names = namesInFields;
 		const lookIn = typesToLink;
@@ -237,19 +240,45 @@
 				self,
 				parents
 			);
-			linkedNames = new Map(
-				[...found].map(([key, item]) => [
-					key,
-					{ ...item, look: itemTypeLook(item.type, nodeTypes) }
-				])
-			);
+			linkedNames = found;
 		}, 300);
 		return () => {
 			current = false;
 			clearTimeout(timer);
 		};
 	});
-	provideNameLinks((name) => linkedNames.get(foldText(name)));
+	provideNameLinks((name) => {
+		const item = linkedNames.get(foldText(name));
+		if (!item) return undefined;
+		const connected = edges.some((e) => e.source_id === item.id || e.target_id === item.id);
+		return {
+			...item,
+			look: itemTypeLook(item.type, nodeTypes),
+			ways: waysToConnect(edgeChoices, item.type, connected, parentOfType),
+			connect: (way) => connectName(item, way)
+		};
+	});
+
+	// Connect this item to the item a name in one of its fields names, the way the person picked.
+	async function connectName(item: LinkedItem, way: Way) {
+		const result = await createEdge({
+			body: { ...endsOf(way, nodeId, item.id), type: way.typeSlug, attributes: {} }
+		});
+		if (result.error || !result.data) {
+			const { title, description: desc } = networkAwareError(result);
+			toast.error(title, { description: desc });
+			return;
+		}
+		const made = result.data;
+		edges = [...edges, made];
+		if (!otherNodes.some((n) => n.id === item.id)) {
+			otherNodes = [...otherNodes, item as NodeResponse];
+		}
+		toast(`Connected to ${item.name}`, {
+			action: { label: 'Undo', onClick: () => void handleDeleteEdge(made) },
+			duration: 5000
+		});
+	}
 	let extraLayout = $derived(
 		extraSchema ? normalise(readSchemaMeta(extraSchema).layout, extraSchema.properties) : []
 	);
