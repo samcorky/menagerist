@@ -1178,7 +1178,8 @@
 				class="lg:sticky lg:top-4 lg:col-start-1 lg:row-span-2 lg:row-start-1"
 			>
 				{#if node}
-					{#key `${coverVersion}:${headerCoverVersion}`}
+					<!-- Per item, so going from one item to another starts its cover afresh. -->
+					{#key `${node.id}:${coverVersion}:${headerCoverVersion}`}
 						<NodeCover
 							nodeId={node.id}
 							class="w-full overflow-hidden rounded-xl border bg-card"
