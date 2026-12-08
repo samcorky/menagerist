@@ -273,6 +273,46 @@ async def test_applying_to_an_unlinked_item_links_it_with_the_digests() -> None:
     }
 
 
+async def test_a_value_the_item_already_holds_is_recorded_as_given_without_a_tick() -> (
+    None
+):
+    """A source that states what the item has shows as a match for it; others do not."""
+    world = _World()
+    await world.set_up()
+    world.items.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="Matrix",
+            description=str(RECORD["plot"]),
+            tags=["film"],
+            attributes={},
+            version=VERSION,
+            fields=FIELDS,
+        ),
+    )
+
+    await world.apply(
+        ("year", "year"),
+        mapping={
+            "year": "year",
+            "plot": "description",
+            "title": "name",
+            "genres": "tags",
+            "unstated": "description",
+        },
+    )
+
+    link = await world.link()
+    assert link is not None
+    # The plot is the item's description already; the title differs from the name, a
+    # list is not a single value, and a field the item lacks is skipped.
+    assert link.fields == {
+        "year": value_hash("1999"),
+        "plot": value_hash(RECORD["plot"]),
+    }
+
+
 async def test_applying_keeps_the_ids_other_sources_share() -> None:
     """The apply is the match, so it keeps the record's shared ids too."""
     world = _World()

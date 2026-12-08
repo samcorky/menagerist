@@ -33,8 +33,11 @@ from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.errors import StaleVersionError, ValidationError
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
+from app.shared_kernel.three_way import is_empty
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from app.modules.enrichment.application.registry import ProviderRegistry
     from app.modules.enrichment.domain.provider import EnrichedRecord
     from app.shared_kernel.access_guard import AccessGuard
@@ -217,4 +220,41 @@ class ApplyReview(
                 raise ValidationError(msg)
             converted[accepted.target] = value
             hashes[accepted.source_field] = value_hash(value)
+        hashes.update(_agreeing(command, item, record, converted, hashes))
         return converted, hashes
+
+
+def _agreeing(
+    command: ApplyReviewCommand,
+    item: ItemSnapshot,
+    record: EnrichedRecord,
+    converted: Mapping[str, object],
+    taken: Mapping[str, str],
+) -> dict[str, str]:
+    """The digest of each other field the record states that the item already holds.
+
+    A value the item has that the source states the same needs no tick to be applied,
+    but it is recorded as given by the source, so it shows as a match for that source.
+    """
+    unused = {added.key for added in command.new_fields} - {
+        accepted.target for accepted in command.fields
+    }
+    agreed: dict[str, str] = {}
+    for source_field, target in command.mapping.items():
+        if (
+            source_field in taken
+            or source_field not in record.fields
+            or target in unused
+        ):
+            continue
+        info = item.fields[target]
+        value = convert(record.fields[source_field], info.kind, info.options)
+        held = converted.get(target, item.current(target))
+        if (
+            value is not None
+            and not isinstance(value, list)
+            and not is_empty(held)
+            and value_hash(held) == value_hash(value)
+        ):
+            agreed[source_field] = value_hash(value)
+    return agreed

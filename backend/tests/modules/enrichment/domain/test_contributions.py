@@ -60,6 +60,16 @@ def test_a_list_left_alone_still_records_what_the_item_already_has() -> None:
     assert (gave["wiki"].hashes, gave["wiki"].mapping) == ({}, {})
 
 
-def test_a_field_left_alone_gives_nothing() -> None:
-    """Nothing was taken from anyone."""
-    assert contributions([_row("length", 136, wiki=136)], {}) == {}
+def test_a_field_left_alone_is_given_by_the_sources_that_agree_with_it() -> None:
+    """A source found later shows the values it matches, with nothing written."""
+    gave = contributions([_row("length", 136, wiki=136, films=150)], {})
+
+    assert set(gave) == {"wiki"}
+    assert gave["wiki"].hashes == {"wiki_length": value_hash(136)}
+    assert gave["wiki"].mapping == {"wiki_length": "length"}
+
+
+def test_a_field_left_alone_that_is_empty_or_differs_gives_nothing() -> None:
+    """Nothing was taken from anyone, and nothing is agreed with."""
+    assert contributions([_row("length", None, wiki=136)], {}) == {}
+    assert contributions([_row("length", 150, wiki=136)], {}) == {}
