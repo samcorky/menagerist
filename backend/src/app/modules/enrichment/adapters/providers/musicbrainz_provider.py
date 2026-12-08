@@ -88,9 +88,11 @@ _TRY_AGAIN: Final = frozenset(
 )
 _INCLUDES: Final = {
     "release": "artist-credits+labels+recordings+release-groups+genres+url-rels",
-    "release_group": "artist-credits+genres+url-rels",
-    "artist": "genres+url-rels+aliases",
+    "release_group": "artist-credits+genres+url-rels+releases",
+    "artist": "genres+url-rels+aliases+artist-rels+release-groups",
 }
+# Most records a page lists in one group; a long discography is cut, newest first.
+_MAX_RELATED: Final = 25
 # What each kind is called in an address and in a search reply.
 _PATHS: Final = {
     "release": ("release", "releases"),
@@ -238,14 +240,8 @@ class MusicBrainzProvider:
             url=found.url,
             identifiers=_record_identifiers(kind, body, fields),
         )
-        artists = _credited(body) if kind != "artist" else ()
-        related = (
-            (RelatedRecords(key="artists", label="By", kind="artist", records=artists),)
-            if artists
-            else ()
-        )
         return SourceRecord(
-            record=record, summary=_summary(kind, fields), related=related
+            record=record, summary=_summary(kind, fields), related=_related(kind, body)
         )
 
     async def _by_id(self, kind: str, external_id: str) -> list[Candidate]:
@@ -455,6 +451,75 @@ def _credited(body: Mapping[str, object]) -> tuple[Candidate, ...]:
         for credit in _list(body.get("artist-credit"))
     )
     return tuple(candidate for candidate in found if candidate is not None)
+
+
+def _group(
+    key: str, label: str, kind: str, found: Sequence[Candidate | None]
+) -> tuple[RelatedRecords, ...]:
+    """One group of related records, each once and none missing; no group when empty."""
+    unique = {item.external_id: item for item in found if item is not None}
+    records = tuple(unique.values())[:_MAX_RELATED]
+    if not records:
+        return ()
+    return (RelatedRecords(key=key, label=label, kind=kind, records=records),)
+
+
+def _newest_first(
+    entries: Sequence[object], date_key: str
+) -> list[Mapping[str, object]]:
+    """The entries with the latest date first; one with no date goes last."""
+    objects = [_object(entry) for entry in entries]
+    return sorted(
+        objects, key=lambda entry: _text(entry.get(date_key)) or "", reverse=True
+    )
+
+
+def _band_links(body: Mapping[str, object], direction: str) -> list[Candidate | None]:
+    """The artists a "member of band" relation names, in the direction asked for."""
+    return [
+        _candidate("artist", _object(_object(relation).get("artist")))
+        for relation in _list(body.get("relations"))
+        if _object(relation).get("type") == "member of band"
+        and _object(relation).get("direction") == direction
+    ]
+
+
+def _related(kind: str, body: Mapping[str, object]) -> tuple[RelatedRecords, ...]:
+    """The records MusicBrainz states are linked to this one, as groups."""
+    if kind == "artist":
+        albums = _newest_first(_list(body.get("release-groups")), "first-release-date")
+        return (
+            # At a band, its members are the far end "backward"; at a person, the
+            # bands they belong to are "forward".
+            *_group("members", "Members", "artist", _band_links(body, "backward")),
+            *_group("member-of", "Member of", "artist", _band_links(body, "forward")),
+            *_group(
+                "albums",
+                "Albums",
+                "release_group",
+                [_candidate("release_group", album) for album in albums],
+            ),
+        )
+    if kind == "release_group":
+        releases = _newest_first(_list(body.get("releases")), "date")
+        return (
+            *_group("artists", "By", "artist", list(_credited(body))),
+            *_group(
+                "releases",
+                "Releases",
+                "release",
+                [_candidate("release", release) for release in releases],
+            ),
+        )
+    return (
+        *_group("artists", "By", "artist", list(_credited(body))),
+        *_group(
+            "album",
+            "Album",
+            "release_group",
+            [_candidate("release_group", body.get("release-group"))],
+        ),
+    )
 
 
 def _year(date: str | None) -> int | None:

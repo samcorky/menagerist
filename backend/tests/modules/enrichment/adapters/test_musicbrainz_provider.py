@@ -450,17 +450,154 @@ async def test_a_record_page_lists_the_artists_a_release_is_credited_to() -> Non
     assert page.record.title == "Abbey Road (remastered)"
     assert page.record.image == f"release:{RELEASE}"
     assert page.summary == "Album · Official"
-    [group] = page.related
+    group = page.related[0]
     assert (group.key, group.label, group.kind) == ("artists", "By", "artist")
     assert [artist.title for artist in group.records] == ["The Beatles"]
     assert group.records[0].external_id == BEATLES
 
 
-async def test_an_artists_page_has_no_credits_to_list() -> None:
-    """An artist is not credited to anyone."""
-    page = await _provider().record("artist", BEATLES)
+async def test_a_release_names_the_album_it_is_an_edition_of() -> None:
+    """The release group is the album, which the person may own as another edition."""
+    page = await _provider().record("release", RELEASE)
+
+    album = page.related[1]
+    assert (album.key, album.label, album.kind) == ("album", "Album", "release_group")
+    assert [record.external_id for record in album.records] == [GROUP]
+
+
+def _artist_page(body: dict[str, Any], artist_id: str) -> MusicBrainzProvider:
+    http = _http()
+    url = f"{BASE_URL}/artist/{artist_id}"
+    http.reply(url, _json(url, body))
+    return _provider(http)
+
+
+def _member(direction: str, name: str, mbid: str) -> dict[str, Any]:
+    return {
+        "type": "member of band",
+        "direction": direction,
+        "artist": {"id": mbid, "name": name, "type": "Person"},
+    }
+
+
+async def test_a_bands_page_lists_its_members_and_its_albums_newest_first() -> None:
+    """MusicBrainz states a band's members and albums: both are facts, not guesses."""
+    pete = "11111111-1111-4111-8111-111111111111"
+    albums = [
+        {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "title": "Old",
+            "first-release-date": "1963",
+        },
+        {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "title": "New",
+            "first-release-date": "1970-05",
+        },
+        {"id": "44444444-4444-4444-8444-444444444444", "title": "Undated"},
+    ]
+    body = {
+        **_load("artist.json"),
+        "relations": [
+            _member("backward", "Pete Best", pete),
+            _member("backward", "Pete Best", pete),
+            {"type": "official homepage", "url": {"resource": "https://example.test"}},
+            _member(
+                "forward", "Some Other Band", "55555555-5555-4555-8555-555555555555"
+            ),
+        ],
+        "release-groups": albums,
+    }
+
+    page = await _artist_page(body, BEATLES).record("artist", BEATLES)
+
+    members, member_of, album_group = page.related
+    assert (members.label, members.kind) == ("Members", "artist")
+    assert [record.title for record in members.records] == ["Pete Best"]
+    assert [record.title for record in member_of.records] == ["Some Other Band"]
+    assert (album_group.label, album_group.kind) == ("Albums", "release_group")
+    assert [record.title for record in album_group.records] == ["New", "Old", "Undated"]
+
+
+async def test_a_person_lists_the_bands_they_belong_to_and_no_empty_group() -> None:
+    """A group with nothing in it is left out, rather than shown empty."""
+    body = {
+        **_load("person.json"),
+        "relations": [_member("forward", "The Beatles", BEATLES)],
+        "release-groups": [],
+    }
+
+    page = await _artist_page(body, LENNON).record("artist", LENNON)
+
+    [bands] = page.related
+    assert (bands.key, bands.label) == ("member-of", "Member of")
+    assert bands.records[0].external_id == BEATLES
+
+
+async def test_a_long_discography_is_cut_to_the_newest() -> None:
+    """A prolific artist's page keeps to the newest albums."""
+    body = {
+        **_load("artist.json"),
+        "relations": [],
+        "release-groups": [
+            {
+                "id": f"00000000-0000-4000-8000-{number:012d}",
+                "title": f"Album {number}",
+                "first-release-date": f"{1900 + number}",
+            }
+            for number in range(1, 31)
+        ],
+    }
+
+    page = await _artist_page(body, BEATLES).record("artist", BEATLES)
+
+    [albums] = page.related
+    assert len(albums.records) == 25
+    assert albums.records[0].title == "Album 30"
+
+
+async def test_an_albums_page_lists_its_releases_newest_first() -> None:
+    """The editions of an album, as MusicBrainz lists them, with the latest first."""
+    url = f"{BASE_URL}/release-group/{GROUP}"
+    http = _http()
+    http.reply(
+        url,
+        _json(
+            url,
+            {
+                **_load("group.json"),
+                "releases": [
+                    {
+                        "id": "66666666-6666-4666-8666-666666666666",
+                        "title": "LP",
+                        "date": "1969",
+                    },
+                    {
+                        "id": "77777777-7777-4777-8777-777777777777",
+                        "title": "CD",
+                        "date": "1987",
+                    },
+                ],
+            },
+        ),
+    )
+
+    page = await _provider(http).record("release_group", GROUP)
+
+    releases = next(group for group in page.related if group.key == "releases")
+    assert (releases.label, releases.kind) == ("Releases", "release")
+    assert [record.title for record in releases.records] == ["CD", "LP"]
+
+
+async def test_an_artists_page_with_no_relations_lists_nothing_related() -> None:
+    """A fixture with no stated members or albums gives no groups."""
+    body = {**_load("artist.json"), "relations": [], "release-groups": []}
+
+    page = await _artist_page(body, BEATLES).record("artist", BEATLES)
 
     assert page.related == ()
+    assert page.summary is not None
+    assert page.summary.startswith("Group · United Kingdom")
     assert page.summary is not None
     assert page.summary.startswith("Group · United Kingdom")
 
