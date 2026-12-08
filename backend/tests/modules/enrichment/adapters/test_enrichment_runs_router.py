@@ -1,6 +1,7 @@
 """The routes over the enrichment queue, over in-memory adapters."""
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -81,6 +82,7 @@ class _App:
                         provider="wikidata",
                         external_id="Q1",
                         title="Dune",
+                        made_at=datetime(2026, 12, 5, 12, 0, 3, tzinfo=UTC),
                     ),
                 ),
                 choose=("tmdb",),
@@ -141,7 +143,14 @@ async def test_a_run_reads_back_with_what_became_of_each_item() -> None:
     [result] = body["results"]
     assert result == {
         "item_id": str(ONE),
-        "linked": [{"provider": "wikidata", "external_id": "Q1", "title": "Dune"}],
+        "linked": [
+            {
+                "provider": "wikidata",
+                "external_id": "Q1",
+                "title": "Dune",
+                "made_at": "2026-12-05T12:00:03Z",
+            }
+        ],
         "choose": ["tmdb"],
         "failed": [{"provider": "open_library", "reason": "It could not be reached."}],
         "needs_review": True,

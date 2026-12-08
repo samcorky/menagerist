@@ -59,7 +59,14 @@ async def test_a_run_is_read_back_whole(repository: EnrichmentRunRepository) -> 
             item_id=A,
             linked=(
                 MadeLink(
-                    link_id=uuid.uuid4(), provider="books", external_id="A1", title="A"
+                    link_id=uuid.uuid4(),
+                    provider="books",
+                    external_id="A1",
+                    title="A",
+                    made_at=NOW,
+                ),
+                MadeLink(
+                    link_id=uuid.uuid4(), provider="films", external_id="F1", title="F"
                 ),
             ),
             choose=("films",),

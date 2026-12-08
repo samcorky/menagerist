@@ -1,6 +1,7 @@
 """Runs in Postgres."""
 
 import uuid
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
@@ -16,8 +17,6 @@ from app.modules.enrichment.domain.enrichment_run import (
 from app.platform.orm_mixins import owned_by
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.shared_kernel.content_filter import ContentFilter
@@ -114,6 +113,7 @@ def _result(result: ItemResult) -> dict[str, Any]:
                 "provider": made.provider,
                 "external_id": made.external_id,
                 "title": made.title,
+                "made_at": None if made.made_at is None else made.made_at.isoformat(),
             }
             for made in result.linked
         ],
@@ -141,6 +141,12 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
                         provider=made["provider"],
                         external_id=made["external_id"],
                         title=made["title"],
+                        # A run kept before links were timed has none.
+                        made_at=(
+                            datetime.fromisoformat(made["made_at"])
+                            if made.get("made_at")
+                            else None
+                        ),
                     )
                     for made in r["linked"]
                 ),

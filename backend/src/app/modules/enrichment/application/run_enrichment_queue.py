@@ -168,6 +168,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
                     provider=made.provider,
                     external_id=made.external_id,
                     title=made.title,
+                    made_at=datetime.now(UTC),
                 )
                 for made in outcome.linked
             )

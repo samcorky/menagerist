@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { ArrowRight } from '@lucide/svelte';
 	import { listEnrichmentRuns, type RunSummaryResponse } from '$lib/api/client';
-	import { runCounts, runTitle, statusWords } from '$lib/enrichment-runs';
+	import { runCounts, runTitle, statusWords, timeRange } from '$lib/enrichment-runs';
 
 	// The person's latest runs, so one started earlier can be found again. Nothing is drawn
 	// until there is one, and a failed read only hides it.
@@ -31,6 +31,9 @@
 							<span class="block text-xs text-muted-foreground">
 								{statusWords(run)} · {runCounts(run)}
 							</span>
+							{#if timeRange(run)}
+								<span class="block text-xs text-muted-foreground">{timeRange(run)}</span>
+							{/if}
 						</span>
 						<ArrowRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 					</a>

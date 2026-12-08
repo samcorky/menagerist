@@ -3,11 +3,14 @@ import type { RunSummaryResponse } from '$lib/api/client';
 import {
 	failureLine,
 	isMoving,
+	madeLinks,
 	runCounts,
 	runPercent,
 	runTitle,
-	statusWords
+	statusWords,
+	timeRange
 } from '$lib/enrichment-runs';
+import { formatDateTime, formatTime } from '$lib/format-date';
 
 const run = (over: Partial<RunSummaryResponse> = {}) =>
 	({
@@ -63,5 +66,89 @@ describe('run words', () => {
 		expect(isMoving(run({ status: 'queued' }))).toBe(true);
 		expect(isMoving(run())).toBe(true);
 		expect(isMoving(run({ status: 'paused' }))).toBe(false);
+	});
+});
+
+describe('madeLinks', () => {
+	const result = (item_id: string, linked: object[]) => ({
+		item_id,
+		linked,
+		choose: [],
+		failed: [],
+		needs_review: false
+	});
+
+	it('lists each link with its item, source, record and time, in the order worked', () => {
+		const links = madeLinks({
+			results: [
+				result('i1', [
+					{
+						provider: 'wikidata',
+						external_id: 'Q1',
+						title: 'Dune',
+						made_at: '2026-12-05T12:00:03Z'
+					},
+					{ provider: 'open_library', external_id: 'OL1', title: 'Dune' }
+				]),
+				result('i2', []),
+				result('i3', [{ provider: 'wikidata', external_id: 'Q3', title: 'Emma', made_at: null }])
+			]
+		} as unknown as Parameters<typeof madeLinks>[0]);
+
+		expect(links).toEqual([
+			{
+				key: 'i1:wikidata',
+				itemId: 'i1',
+				provider: 'wikidata',
+				externalId: 'Q1',
+				title: 'Dune',
+				madeAt: '2026-12-05T12:00:03Z'
+			},
+			{
+				key: 'i1:open_library',
+				itemId: 'i1',
+				provider: 'open_library',
+				externalId: 'OL1',
+				title: 'Dune',
+				madeAt: null
+			},
+			{
+				key: 'i3:wikidata',
+				itemId: 'i3',
+				provider: 'wikidata',
+				externalId: 'Q3',
+				title: 'Emma',
+				madeAt: null
+			}
+		]);
+	});
+
+	it('has none for a run that linked nothing', () => {
+		expect(madeLinks({ results: [] })).toEqual([]);
+	});
+});
+
+describe('timeRange', () => {
+	const started = '2026-12-04T19:00:03Z';
+
+	it('gives the start and, within one day, only the time it ended', () => {
+		const ended = '2026-12-04T19:03:30Z';
+		expect(timeRange({ started_at: started, finished_at: ended })).toBe(
+			`${formatDateTime(started).local} – ${formatTime(ended)}`
+		);
+	});
+
+	it('gives both ends in full when it went past a day', () => {
+		const ended = '2026-12-06T09:00:00Z';
+		expect(timeRange({ started_at: started, finished_at: ended })).toBe(
+			`${formatDateTime(started).local} – ${formatDateTime(ended).local}`
+		);
+	});
+
+	it('gives only the start while it is still going, and nothing before a worker took it up', () => {
+		expect(timeRange({ started_at: started, finished_at: null })).toBe(
+			`From ${formatDateTime(started).local}`
+		);
+		expect(timeRange({ started_at: null, finished_at: null })).toBeNull();
 	});
 });
