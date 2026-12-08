@@ -86,16 +86,26 @@ export function greeting(hour: number, seed?: string): string {
 	return pickEmptyLine(SMALL_HOURS_GREETINGS, 'greeting', seed);
 }
 
-/** A whole-number share, 0 with nothing to divide by and never above 100. */
 /** What the "With a photo" tile says about the items still without one: "1 still needs one". */
 export function stillNeedPhoto(missing: number): string {
 	const count = Math.max(0, missing);
 	return `${formatCount(count, false)} still ${count === 1 ? 'needs' : 'need'} one`;
 }
 
+/** A whole-number share, 0 with nothing to divide by and never above 100. */
 export function percent(part: number, total: number): number {
 	if (total <= 0) return 0;
 	return Math.min(100, Math.round((part / total) * 100));
+}
+
+/**
+ * A type's count with its share of all the items beside it ("323 · 97%"). The share is of every
+ * item, those with no item type included, so the shares of the typed ones can add to less than
+ * 100%. With no total yet (still loading, or none) only the count shows.
+ */
+export function typeCountWithShare(count: number, total: number | null): string {
+	const shown = formatCount(count, false);
+	return total === null || total <= 0 ? shown : `${shown} · ${formatPercent(count, total)}`;
 }
 
 /**
