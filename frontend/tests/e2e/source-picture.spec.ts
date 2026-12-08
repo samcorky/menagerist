@@ -19,10 +19,28 @@ const PIXEL = Buffer.from(
 	'base64'
 );
 
+/** Have the list route (which the item page asks too) name the picture an item shows. */
+async function listShows(page: import('./fixtures').Page, id: string, url: string | null) {
+	if (!url) return;
+	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
+		const response = await route.fetch();
+		const items = (await response.json()) as { id: string }[];
+		await route.fulfill({
+			response,
+			json: items.map((item) =>
+				item.id === id ? { ...item, source_picture: { provider: 'tmdb', ref: 'x', url } } : item
+			)
+		});
+	});
+}
+
 async function matched(
 	page: import('./fixtures').Page,
 	request: import('@playwright/test').APIRequestContext,
-	image: string | null
+	image: string | null,
+	// What the list route says the item shows: the record's own picture unless told otherwise, and
+	// `false` for a list that shows none.
+	listed?: string | null | false
 ) {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const film = await makeItem(request, uniqueName('Back to the Future'), type.slug);
@@ -48,9 +66,10 @@ async function matched(
 			]
 		})
 	);
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+	await page.route(/\/api\/v1\/enrichment\/providers\/tmdb\/images\/poster\.jpg(\?.*)?$/, (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
+	if (listed !== false) await listShows(page, film.id, listed ?? image);
 	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/105/lookup', (route) =>
 		route.fulfill({
 			json: {
@@ -102,6 +121,40 @@ test("a matched item with no picture shows its source's, credited to the source"
 	}
 });
 
+test("the page shows the picture the list shows, even when the record's own has since changed", async ({
+	page,
+	request
+}) => {
+	const shown = '/api/v1/enrichment/providers/tmdb/images/poster.jpg';
+	const film = await matched(
+		page,
+		request,
+		'/api/v1/enrichment/providers/tmdb/images/newer.jpg',
+		shown
+	);
+	await page.goto(`/items/${film.id}`);
+
+	const figure = page.getByTestId('source-picture');
+	await expect(figure.locator('img')).toHaveAttribute('src', /images\/poster\.jpg\?size=large$/);
+	await expect(figure.getByRole('link', { name: 'TMDB' })).toBeVisible();
+});
+
+test('an item the list shows no picture for shows none on its page either', async ({
+	page,
+	request
+}) => {
+	const film = await matched(
+		page,
+		request,
+		'/api/v1/enrichment/providers/tmdb/images/poster.jpg',
+		false
+	);
+	await page.goto(`/items/${film.id}`);
+
+	await expect(page.getByTestId('cover-placeholder')).toBeVisible();
+	await expect(page.getByTestId('source-picture')).toHaveCount(0);
+});
+
 test('an item whose source has no picture keeps its type icon', async ({ page, request }) => {
 	const film = await matched(page, request, null);
 	await page.goto(`/items/${film.id}`);
@@ -116,7 +169,7 @@ test('a card in the items list shows the live picture, marked with its source', 
 }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const film = await makeItem(request, uniqueName('Back to the Future'), type.slug);
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+	await page.route(/\/api\/v1\/enrichment\/providers\/tmdb\/images\/poster\.jpg(\?.*)?$/, (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	// The match is made through a real source in use; here the list answers with its picture.
@@ -168,7 +221,7 @@ test("a connection card shows the other item's live picture, marked with its sou
 		data: { source_id: author.id, target_id: book.id, type: kind.slug }
 	});
 	expect(edge.status(), await edge.text()).toBe(201);
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+	await page.route(/\/api\/v1\/enrichment\/providers\/tmdb\/images\/poster\.jpg(\?.*)?$/, (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
@@ -243,7 +296,7 @@ test('opening an item from a card keeps its picture on screen while the page loa
 }) => {
 	const type = await makeItemType(request, uniqueName('Person'));
 	const person = await makeItem(request, uniqueName('Arnold Schwarzenegger'), type.slug);
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+	await page.route(/\/api\/v1\/enrichment\/providers\/tmdb\/images\/poster\.jpg(\?.*)?$/, (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
@@ -272,9 +325,10 @@ test('opening an item from a card keeps its picture on screen while the page loa
 	await page.getByRole('link', { name: person.name }).first().click();
 
 	await expect(page.getByTestId('source-picture')).toBeVisible();
+	// The card's picture, or its larger version once that has loaded: never blank in between.
 	await expect(page.getByTestId('source-picture').locator('img')).toHaveAttribute(
 		'src',
-		/images\/poster\.jpg$/
+		/images\/poster\.jpg(\?size=large)?$/
 	);
 });
 
@@ -290,7 +344,7 @@ test('a type that turns the source picture off keeps its icon on cards and its p
 	});
 	expect(turned.status(), await turned.text()).toBe(200);
 	const person = await makeItem(request, uniqueName('Arnold Schwarzenegger'), type.slug);
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+	await page.route(/\/api\/v1\/enrichment\/providers\/tmdb\/images\/poster\.jpg(\?.*)?$/, (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	await page.route(/\/api\/v1\/nodes\?/, async (route) => {

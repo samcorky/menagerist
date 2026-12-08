@@ -109,3 +109,56 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
 		});
 	}
 }
+
+test('going from one item to another still ends on the full-size picture', async ({
+	page,
+	request
+}) => {
+	const upload = async (id: string, file: string) => {
+		const res = await request.post('/api/v1/media/attachments', {
+			multipart: {
+				file: {
+					name: file,
+					mimeType: 'image/jpeg',
+					buffer: readFileSync(new URL(`./assets/${file}`, import.meta.url))
+				},
+				target_type: 'node',
+				target_id: id,
+				attribute_key: 'cover'
+			}
+		});
+		expect(res.ok()).toBe(true);
+	};
+	const first = await makeItem(request, uniqueName('First'));
+	const second = await makeItem(request, uniqueName('Second'));
+	await upload(first.id, photos.landscape);
+	await upload(second.id, photos.portrait);
+	const slug = uniqueName('Goes with')
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-');
+	const made = await request.post('/api/v1/edge-types', {
+		data: { slug, label: 'Goes with', directional: false }
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	const edgeType = (await made.json()) as { id: string };
+	const edge = await request.post('/api/v1/edges', {
+		data: { source_id: first.id, target_id: second.id, type: slug, attributes: {} }
+	});
+	expect(edge.status(), await edge.text()).toBe(201);
+
+	try {
+		await page.goto(`/items/${first.id}`);
+		const cover = page.getByTestId('item-cover');
+		await expect(cover.locator('img').nth(1)).toHaveCSS('opacity', '1');
+
+		// Within the app, not a new page load: the same page component is reused for the next item.
+		await page.getByTestId('connection-card').getByRole('link').first().click();
+		await expect(page).toHaveURL(new RegExp(`/items/${second.id}$`));
+
+		await expect(cover.locator('img').nth(1)).toHaveCSS('opacity', '1');
+		await expect(cover.getByTestId('cover-loading')).toHaveCount(0);
+	} finally {
+		await request.delete(`/api/v1/edges/${((await edge.json()) as { id: string }).id}`);
+		await request.delete(`/api/v1/edge-types/${edgeType.id}`);
+	}
+});

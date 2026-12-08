@@ -3,7 +3,8 @@
 	import { listItemSources, lookUpSourceRecord } from '$lib/api/client';
 	import CoverPlaceholder from '$lib/components/cover-placeholder.svelte';
 	import { enrichmentProviders } from '$lib/provider-labels';
-	import { larger, linkedSources, pictureOf, type SourcePicture } from '$lib/source-picture';
+	import { fetchItemsById } from '$lib/fetch-items';
+	import { larger, linkedSources, type SourcePicture } from '$lib/source-picture';
 	import { sourceLabel } from '$lib/source-pictures';
 
 	// The cover of an item with no picture of its own: the picture of the record it is matched to,
@@ -22,11 +23,21 @@
 		/**
 		 * The picture the list the person came from already showed for this item. It is drawn at
 		 * once, so opening the item does not flash an icon before the picture arrives; the lookups
-		 * below replace it with the same picture, now with its credit link.
+		 * below give the same picture its credit link.
 		 */
 		initial?: { provider: string; url: string } | null;
 		onuploaded?: () => void;
 	} = $props();
+
+	/** Whether the picture at `src` can be loaded, found out before it is shown. */
+	function loads(src: string): Promise<boolean> {
+		return new Promise((resolve) => {
+			const probe = new Image();
+			probe.onload = () => resolve(true);
+			probe.onerror = () => resolve(false);
+			probe.src = src;
+		});
+	}
 
 	// The card's picture is drawn on the first render, with its source named as its key reads;
 	// the lookups below give it the source's own name and a link, and swap in the larger one.
@@ -41,31 +52,42 @@
 		let current = true;
 		// Keep what the card showed until the lookups give the real one; otherwise start empty.
 		if (!known) picture = null;
-		// The card named its source as its key reads; the real name replaces it as soon as known.
-		if (known) {
-			void enrichmentProviders().then((providers) => {
-				if (current && picture !== null && picture.href === null) {
-					picture = { ...picture, credit: sourceLabel(providers, known.provider) };
+		void (async () => {
+			// The picture is the one the list shows, never another: it is the list's own pick, asked of
+			// the same route when the person did not come from a list, so the two cannot differ. An item
+			// the list shows no picture for shows the type's icon here too.
+			const pick = known ?? (await fetchItemsById([id]))[0]?.source_picture ?? null;
+			if (!current || !pick) return;
+			const providers = await enrichmentProviders();
+			if (!current) return;
+			// The page shows it big, so it asks for the source's larger version of that picture, and
+			// changes to it once it has loaded, so nothing is blank on the way and a slow record
+			// lookup cannot leave the small one up.
+			const credit = sourceLabel(providers, pick.provider);
+			const src = larger(pick.url);
+			picture = { src: picture?.src ?? src, credit, href: null };
+			void loads(src).then((ok) => {
+				if (current && ok && picture !== null) picture = { ...picture, src };
+			});
+			// The record it came from gives the credit its link.
+			const sources = await listItemSources({ path: { node_id: id } });
+			const source = linkedSources(sources.data ?? []).find(
+				(candidate) => candidate.provider === pick.provider
+			);
+			if (!source?.link) return;
+			const record = await lookUpSourceRecord({
+				path: {
+					provider: source.provider,
+					kind: source.link.kind,
+					external_id: source.link.external_id
 				}
 			});
-		}
-		void (async () => {
-			const sources = await listItemSources({ path: { node_id: id } });
-			for (const source of linkedSources(sources.data ?? [])) {
-				if (!source.link) continue;
-				const record = await lookUpSourceRecord({
-					path: {
-						provider: source.provider,
-						kind: source.link.kind,
-						external_id: source.link.external_id
-					}
-				});
-				const found = record.data ? pictureOf(record.data) : null;
-				if (found && current) {
-					// The page shows it big, so it asks for the source's larger version.
-					picture = { ...found, src: larger(found.src) };
-					return;
-				}
+			if (current && picture !== null && record.data) {
+				picture = {
+					...picture,
+					credit: record.data.provider_label,
+					href: record.data.record.url ?? null
+				};
 			}
 		})();
 		return () => (current = false);
