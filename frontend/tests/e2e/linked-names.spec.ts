@@ -148,3 +148,29 @@ test('a linked name offers to connect, and connects only when asked', async ({ p
 	// The name is still a link, now to a connected item.
 	await expect(page.getByTestId('linked-name')).toHaveAttribute('href', `/items/${author.id}`);
 });
+
+test('the Connections card says how many names match, and connects them together', async ({
+	page,
+	request
+}) => {
+	const { bookType, authorType, create } = await seed(request);
+	const dahl = uniqueName('Roald Dahl');
+	const quentin = uniqueName('Quentin Blake');
+	await create(dahl, authorType.slug);
+	await create(quentin, authorType.slug);
+	const book = await create(uniqueName('Matilda'), bookType.slug, {
+		writer: dahl,
+		illustrators: [quentin]
+	});
+
+	await page.goto(`/items/${book.id}`);
+	const line = page.getByTestId('names-to-connect');
+	await expect(line).toContainText('2 names in this item match your items');
+	await expect(page.getByTestId('connection-card')).toHaveCount(0);
+
+	await page.getByTestId('connect-all-names').click();
+
+	await expect(page.getByTestId('connection-card')).toHaveCount(2);
+	await expect(line).toHaveCount(0);
+	await expect(page.getByTestId('connect-name')).toHaveCount(0);
+});
