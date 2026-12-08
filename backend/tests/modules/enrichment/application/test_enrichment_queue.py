@@ -279,6 +279,28 @@ async def test_resuming_queues_it_and_asks_for_the_job() -> None:
     assert (await world.read(run)).status is EnrichmentRunStatus.FINISHED
 
 
+async def test_each_link_a_run_makes_is_timed() -> None:
+    """The result says when each link was made."""
+    world = _World()
+    run = await world.start(ONE)
+    world.linker.script[ONE] = [
+        ItemLinkOutcome(
+            item_id=ONE,
+            linked=(
+                LinkedRecord(
+                    link_id=uuid.uuid4(), provider="films", external_id="f", title="F"
+                ),
+            ),
+        )
+    ]
+
+    with time_machine.travel(NOW, tick=False):
+        await world.work()
+
+    [result] = (await world.read(run)).results
+    assert [link.made_at for link in result.linked] == [NOW]
+
+
 async def test_a_busy_source_is_waited_for_and_the_item_tried_again() -> None:
     """Links made on the first try are kept in the result."""
     world = _World()

@@ -21,6 +21,7 @@ _LINK_EXAMPLE: dict[str, Any] = {
     "provider": "wikidata",
     "external_id": "Q190192",
     "title": "Dune",
+    "made_at": "2026-12-05T12:00:03Z",
 }
 _FAILURE_EXAMPLE: dict[str, Any] = {
     "provider": "open_library",
@@ -75,6 +76,10 @@ class RunLinkResponse(BaseModel):
     provider: str = Field(description="Key of the source.")
     external_id: str = Field(description="The source's id for the record.")
     title: str = Field(description="The record's title.")
+    made_at: datetime | None = Field(
+        default=None,
+        description="When it was made; null for a run from before links were timed.",
+    )
 
 
 class RunFailureResponse(BaseModel):
@@ -113,6 +118,7 @@ class RunItemResponse(BaseModel):
                     provider=made.provider,
                     external_id=made.external_id,
                     title=made.title,
+                    made_at=made.made_at,
                 )
                 for made in result.linked
             ],

@@ -29069,7 +29069,8 @@
                         {
                           "provider": "wikidata",
                           "external_id": "Q190192",
-                          "title": "Dune"
+                          "title": "Dune",
+                          "made_at": "2026-12-05T12:00:03Z"
                         }
                       ],
                       "choose": [],
@@ -29595,6 +29596,7 @@
                       "linked": [
                         {
                           "external_id": "Q190192",
+                          "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
                           "title": "Dune"
                         }
@@ -29837,6 +29839,7 @@
                       "linked": [
                         {
                           "external_id": "Q190192",
+                          "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
                           "title": "Dune"
                         }
@@ -30076,6 +30079,7 @@
                       "linked": [
                         {
                           "external_id": "Q190192",
+                          "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
                           "title": "Dune"
                         }
@@ -30315,6 +30319,7 @@
                       "linked": [
                         {
                           "external_id": "Q190192",
+                          "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
                           "title": "Dune"
                         }
@@ -30781,6 +30786,7 @@
                       "linked": [
                         {
                           "external_id": "Q190192",
+                          "made_at": "2026-12-05T12:00:03Z",
                           "provider": "wikidata",
                           "title": "Dune"
                         }
@@ -55220,6 +55226,7 @@
             "linked": [
               {
                 "external_id": "Q190192",
+                "made_at": "2026-12-05T12:00:03Z",
                 "provider": "wikidata",
                 "title": "Dune"
               }
@@ -55252,6 +55259,19 @@
             "type": "string",
             "title": "Title",
             "description": "The record's title."
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At",
+            "description": "When it was made; null for a run from before links were timed."
           }
         },
         "type": "object",
@@ -55265,6 +55285,7 @@
         "examples": [
           {
             "external_id": "Q190192",
+            "made_at": "2026-12-05T12:00:03Z",
             "provider": "wikidata",
             "title": "Dune"
           }
@@ -55408,6 +55429,7 @@
                 "linked": [
                   {
                     "external_id": "Q190192",
+                    "made_at": "2026-12-05T12:00:03Z",
                     "provider": "wikidata",
                     "title": "Dune"
                   }

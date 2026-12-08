@@ -153,6 +153,93 @@ test('what needs you is listed, dismissed, and the run undone after asking', asy
 	expect(undos).toBe(1);
 });
 
+const linkedItem = (item: string, linked: object[]) => ({
+	item_id: item,
+	linked,
+	choose: [],
+	failed: [],
+	needs_review: false
+});
+
+test('what a run linked is listed with the time, as a table and as cards, and kept after an undo', async ({
+	page,
+	request
+}) => {
+	const dune = await makeItem(request, uniqueName('Dune'));
+	const emma = await makeItem(request, uniqueName('Emma'));
+	await sourcesOn(page);
+	let undone: string | null = null;
+	const results = [
+		linkedItem(dune.id, [
+			{
+				provider: 'wikidata',
+				external_id: 'Q190192',
+				title: 'Dune (novel)',
+				made_at: '2026-12-04T19:00:03Z'
+			}
+		]),
+		// A run from before links were timed has no time to show.
+		linkedItem(emma.id, [{ provider: 'wikidata', external_id: 'Q1', title: 'Emma', made_at: null }])
+	];
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: run({ undone_at: undone, linked: 2 }, results) })
+	);
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/undo`, (route) => {
+		undone = '2026-12-04T20:00:00Z';
+		return route.fulfill({ json: { removed: 2 } });
+	});
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(`/sources/runs/${RUN_ID}`);
+
+	const linked = page.getByTestId('run-linked');
+	await expect(linked).toContainText('Linked (2)');
+	const table = linked.getByRole('table', { name: 'Links made' });
+	await expect(table.getByRole('columnheader')).toHaveText([
+		'Item',
+		'Source',
+		'Matched to',
+		'When'
+	]);
+	const row = table.getByRole('row').filter({ hasText: dune.name });
+	await expect(row.getByRole('link', { name: dune.name })).toHaveAttribute(
+		'href',
+		`/items/${dune.id}`
+	);
+	await expect(row).toContainText('Wikidata');
+	await expect(row).toContainText('Dune (novel)');
+	await expect(row).toContainText('Q190192');
+	await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-04T19:00:03Z');
+	await expect(table.getByRole('row').filter({ hasText: emma.name }).locator('time')).toHaveCount(
+		0
+	);
+
+	// On a phone the same links are cards.
+	await page.setViewportSize({ width: 390, height: 800 });
+	const cards = linked.getByRole('list', { name: 'Links made' });
+	await expect(cards.getByRole('listitem')).toHaveCount(2);
+	await expect(cards.getByRole('listitem').first()).toContainText('Wikidata: Dune (novel)');
+	await expect(linked.getByText('Removed')).toHaveCount(0);
+
+	// An undone run still says what it linked, marked as removed.
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await page.getByRole('button', { name: 'Remove the links it made' }).click();
+	await expect(page.getByText('Undone', { exact: true })).toBeVisible();
+	await expect(linked.getByText('Removed')).toBeVisible();
+	await expect(cards.getByRole('listitem')).toHaveCount(2);
+});
+
+test('a run that linked nothing has no Linked list', async ({ page, request }) => {
+	const item = await makeItem(request, uniqueName('Val'));
+	await sourcesOn(page);
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: run({ linked: 0 }, [needsPick(item.id)]) })
+	);
+	await page.goto(`/sources/runs/${RUN_ID}`);
+
+	await expect(page.getByRole('region', { name: 'Needs you' })).toBeVisible();
+	await expect(page.getByTestId('run-linked')).toHaveCount(0);
+});
+
 test('recent runs are listed on the Sources page', async ({ page }) => {
 	await sourcesOn(page);
 	await page.route('**/api/v1/enrichment/runs?*', (route) => route.fulfill({ json: [run({})] }));

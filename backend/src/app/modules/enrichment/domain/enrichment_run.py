@@ -43,12 +43,16 @@ _WAITING: Final = frozenset({EnrichmentRunStatus.QUEUED, EnrichmentRunStatus.RUN
 
 @dataclass(frozen=True, kw_only=True)
 class MadeLink:
-    """A link a run made, kept so the run can be undone."""
+    """A link a run made, kept so the run can be undone.
+
+    `made_at` is when it was made; a run from before that was kept has none.
+    """
 
     link_id: uuid.UUID
     provider: str
     external_id: str
     title: str
+    made_at: datetime | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

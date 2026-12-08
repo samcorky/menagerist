@@ -18,6 +18,7 @@
 	import {
 		isMoving,
 		isOver,
+		madeLinks as linksOf,
 		runCounts,
 		runPercent,
 		runTitle,
@@ -26,6 +27,7 @@
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import Page from '$lib/components/page.svelte';
+	import RunMadeLinks from '$lib/components/run-made-links.svelte';
 	import RunReviewItem from '$lib/components/run-review-item.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Progress } from '$lib/components/ui/progress/index.js';
@@ -46,6 +48,7 @@
 	let seq = 0;
 
 	const review = $derived((run?.results ?? []).filter((result) => result.needs_review));
+	const made = $derived(run ? linksOf(run) : []);
 	const madeLinks = $derived((run?.linked ?? 0) > 0);
 
 	$effect(() => {
@@ -206,6 +209,9 @@
 			</section>
 		{:else if isOver(run)}
 			<p class="text-sm text-muted-foreground">Nothing is waiting for you.</p>
+		{/if}
+		{#if made.length > 0}
+			<RunMadeLinks links={made} removed={!!run.undone_at} />
 		{/if}
 	{/if}
 </Page>
