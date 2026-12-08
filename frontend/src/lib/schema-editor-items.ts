@@ -142,7 +142,13 @@ export function itemsToSchema(
 
 	// A type with no fields has no schema, unless it holds a setting that is not about fields (such
 	// as turning off the source picture), which would otherwise be lost on the next open.
-	if (entries.length === 0 && baseMeta.source_picture === undefined) return null;
+	if (
+		entries.length === 0 &&
+		baseMeta.source_picture === undefined &&
+		baseMeta.connections_first === undefined
+	) {
+		return null;
+	}
 	const base = {
 		$schema: 'https://json-schema.org/draft/2020-12/schema' as const,
 		type: 'object' as const,

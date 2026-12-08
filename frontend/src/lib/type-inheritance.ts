@@ -24,6 +24,24 @@ export function appearanceOf(
 	};
 }
 
+type FlagType = { slug: string; parent?: string | null; attributes_schema?: object | null };
+
+/** An on/off setting of an item type: its own choice, else its parent's, else `fallback`. */
+function typeFlag(
+	slug: string | null | undefined,
+	types: readonly FlagType[],
+	read: (meta: ReturnType<typeof readSchemaMeta>) => unknown,
+	fallback: boolean
+): boolean {
+	const type = slug ? types.find((t) => t.slug === slug) : undefined;
+	const parent = type?.parent ? types.find((t) => t.slug === type.parent) : undefined;
+	for (const candidate of [type, parent]) {
+		const choice = read(readSchemaMeta(candidate?.attributes_schema));
+		if (typeof choice === 'boolean') return choice;
+	}
+	return fallback;
+}
+
 /**
  * Whether a card of this type shows the picture a source offers when the item has no cover of
  * its own (#1228). On unless the type, or failing that its parent, turned it off: a subtype's own
@@ -31,19 +49,21 @@ export function appearanceOf(
  */
 export function showsSourcePicture(
 	slug: string | null | undefined,
-	types: readonly {
-		slug: string;
-		parent?: string | null;
-		attributes_schema?: object | null;
-	}[]
+	types: readonly FlagType[]
 ): boolean {
-	const type = slug ? types.find((t) => t.slug === slug) : undefined;
-	const parent = type?.parent ? types.find((t) => t.slug === type.parent) : undefined;
-	for (const candidate of [type, parent]) {
-		const choice = readSchemaMeta(candidate?.attributes_schema).source_picture;
-		if (typeof choice === 'boolean') return choice;
-	}
-	return true;
+	return typeFlag(slug, types, (meta) => meta.source_picture, true);
+}
+
+/**
+ * Whether an item of this type shows its connections before its fields (#1079), for an item the
+ * connections say most about, such as a signature. Off unless the type, or its parent, turned it
+ * on; a subtype's own choice wins.
+ */
+export function connectionsComeFirst(
+	slug: string | null | undefined,
+	types: readonly FlagType[]
+): boolean {
+	return typeFlag(slug, types, (meta) => meta.connections_first, false);
 }
 
 /** What the "Subtype of" picker reads from an item type or a connection type. */

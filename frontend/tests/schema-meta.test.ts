@@ -11,6 +11,7 @@ import {
 	validationSchema,
 	withPropMeta,
 	withSchemaMeta,
+	withConnectionsFirst,
 	withSourcePicture
 } from '../src/lib/schema-meta';
 import type { AttributesSchema } from '../src/lib/schema-types';
@@ -187,5 +188,25 @@ describe('withSourcePicture', () => {
 	it('leaves no empty settings behind', () => {
 		const back = withSourcePicture(withSourcePicture(base, false), true);
 		expect(back).toEqual(base);
+	});
+});
+
+describe('withConnectionsFirst', () => {
+	const base = { type: 'object' as const, properties: {} };
+
+	it('stores a choice that differs from what is inherited, and drops one that agrees', () => {
+		const on = withConnectionsFirst(base, true);
+		expect(readSchemaMeta(on).connections_first).toBe(true);
+		const back = withConnectionsFirst(on, false);
+		expect('connections_first' in readSchemaMeta(back)).toBe(false);
+		expect(back).toEqual(base);
+	});
+
+	it('keeps its own choice apart from the source picture one', () => {
+		const both = withConnectionsFirst(withSourcePicture(base, false), true);
+		expect(readSchemaMeta(both)).toMatchObject({ source_picture: false, connections_first: true });
+		const one = withConnectionsFirst(both, false);
+		expect(readSchemaMeta(one).source_picture).toBe(false);
+		expect('connections_first' in readSchemaMeta(one)).toBe(false);
 	});
 });

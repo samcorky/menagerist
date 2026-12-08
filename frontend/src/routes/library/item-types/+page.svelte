@@ -46,7 +46,12 @@
 	import SchemaEditor from '$lib/components/schema-editor.svelte';
 	import ItemTypeExtraDetails from '$lib/components/item-type-extra-details.svelte';
 	import SubtypeSharedFields from '$lib/components/subtype-shared-fields.svelte';
-	import { readSchemaMeta, withSchemaMeta, withSourcePicture } from '$lib/schema-meta';
+	import {
+		readSchemaMeta,
+		withConnectionsFirst,
+		withSchemaMeta,
+		withSourcePicture
+	} from '$lib/schema-meta';
 	import ParentTypeField from '$lib/components/parent-type-field.svelte';
 	import EnrichFromSection from '$lib/components/enrich-from-section.svelte';
 	import { mappingTargets } from '$lib/saved-mappings';
@@ -60,7 +65,7 @@
 	import ParentChangeDialog from '$lib/components/parent-change-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { parentChangeQuestion, type ParentChangeQuestion } from '$lib/parent-change';
-	import { appearanceOf, showsSourcePicture } from '$lib/type-inheritance';
+	import { appearanceOf, connectionsComeFirst, showsSourcePicture } from '$lib/type-inheritance';
 	import { inFamilyOrder, withFamilies } from '$lib/type-names';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { settleSchema } from '$lib/schema-editor-items';
@@ -257,6 +262,20 @@
 	function setShowsPicture(show: boolean) {
 		schema = withSourcePicture(schema ?? EMPTY_SCHEMA, show, inheritedShowsPicture);
 		// The editor reads the schema's settings when it opens, so it is opened again with this one.
+		schemaRevision += 1;
+	}
+
+	// Whether an item of this type shows its connections before its fields (#1079), by the same
+	// rule: its own choice, else its parent's, else off; stored only where it differs.
+	const inheritedConnectionsFirst = $derived(
+		parent ? connectionsComeFirst(parent, allTypes) : false
+	);
+	const ownConnectionsFirst = $derived.by(() => {
+		const own = readSchemaMeta(schema).connections_first;
+		return typeof own === 'boolean' ? own : inheritedConnectionsFirst;
+	});
+	function setConnectionsFirst(first: boolean) {
+		schema = withConnectionsFirst(schema ?? EMPTY_SCHEMA, first, inheritedConnectionsFirst);
 		schemaRevision += 1;
 	}
 
@@ -780,6 +799,23 @@
 		bind:colour
 		inherited={parent ? appearanceOf(parent, allTypes) : null}
 	/>
+	<div class="flex items-start gap-2 text-sm" data-testid="connections-first">
+		<Checkbox
+			id="cat-connections-first"
+			class="mt-0.5"
+			checked={ownConnectionsFirst}
+			onCheckedChange={(on) => setConnectionsFirst(on === true)}
+		/>
+		<div class="space-y-0.5">
+			<Label for="cat-connections-first" class="font-medium">
+				Show connections before the fields
+			</Label>
+			<p class="text-xs text-muted-foreground">
+				For items the connections say most about, such as a signature: who signed it and what it is
+				on. The name and description stay first.
+			</p>
+		</div>
+	</div>
 	{#key schemaRevision}
 		<SchemaEditor
 			bind:schema

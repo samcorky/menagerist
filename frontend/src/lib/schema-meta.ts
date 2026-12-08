@@ -29,6 +29,8 @@ export type SchemaMeta = {
 	};
 	/** Whether cards show a source's picture for an item with no cover; on unless `false`. */
 	source_picture?: boolean;
+	/** Whether an item's page shows its connections before its fields; off unless `true`. */
+	connections_first?: boolean;
 	/** Unknown members are preserved on round-trip. */
 	[member: string]: unknown;
 };
@@ -49,9 +51,30 @@ export function withSchemaMeta<T extends object>(schema: T, patch: SchemaMeta): 
  * type that agrees with its parent keeps taking whatever the parent chooses later.
  */
 export function withSourcePicture<T extends object>(schema: T, show: boolean, inherited = true): T {
+	return withTypeFlag(schema, 'source_picture', show, inherited);
+}
+
+/**
+ * Return a copy of `schema` with the connections-first choice set, stored only where it differs
+ * from `inherited` (off, or its parent's), as for the source picture.
+ */
+export function withConnectionsFirst<T extends object>(
+	schema: T,
+	first: boolean,
+	inherited = false
+): T {
+	return withTypeFlag(schema, 'connections_first', first, inherited);
+}
+
+function withTypeFlag<T extends object>(
+	schema: T,
+	key: 'source_picture' | 'connections_first',
+	value: boolean,
+	inherited: boolean
+): T {
 	const meta = { ...readSchemaMeta(schema) };
-	if (show === inherited) delete meta.source_picture;
-	else meta.source_picture = show;
+	if (value === inherited) delete meta[key];
+	else meta[key] = value;
 	const { [NAMESPACE]: _drop, ...rest } = schema as Record<string, unknown>;
 	void _drop;
 	return (Object.keys(meta).length > 0 ? { ...rest, [NAMESPACE]: meta } : rest) as T;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	connectionsComeFirst,
 	showsSourcePicture,
 	appearanceOf,
 	inheritedFieldRows,
@@ -176,5 +177,33 @@ describe('showsSourcePicture', () => {
 	it('is on for an item with no type or one that is not loaded', () => {
 		expect(showsSourcePicture(null, types)).toBe(true);
 		expect(showsSourcePicture('gone', types)).toBe(true);
+	});
+});
+
+describe('connectionsComeFirst', () => {
+	const on = { 'x-menagerist': { connections_first: true } };
+	const off = { 'x-menagerist': { connections_first: false } };
+	const types = [
+		{ slug: 'signature', attributes_schema: on },
+		{ slug: 'plain-signature', parent: 'signature', attributes_schema: {} },
+		{ slug: 'detailed', parent: 'signature', attributes_schema: off },
+		{ slug: 'book', attributes_schema: {} },
+		{ slug: 'bare' }
+	];
+
+	it('is off unless a type turns it on', () => {
+		expect(connectionsComeFirst('book', types)).toBe(false);
+		expect(connectionsComeFirst('bare', types)).toBe(false);
+		expect(connectionsComeFirst('signature', types)).toBe(true);
+	});
+
+	it('takes the parents choice for a subtype that made none, and its own when it did', () => {
+		expect(connectionsComeFirst('plain-signature', types)).toBe(true);
+		expect(connectionsComeFirst('detailed', types)).toBe(false);
+	});
+
+	it('is off for an item with no type or one that is not loaded', () => {
+		expect(connectionsComeFirst(null, types)).toBe(false);
+		expect(connectionsComeFirst('gone', types)).toBe(false);
 	});
 });
