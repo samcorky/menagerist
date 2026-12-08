@@ -19,6 +19,46 @@ export function loadAllIcons(): Promise<Readonly<Record<string, IconData>>> {
 	return loading;
 }
 
+/**
+ * Set the first time a page needs an icon outside the curated set, so the next start can fetch
+ * the full set while idle and the icon is drawn at once, not after the generic one. A person who
+ * never uses such an icon never sets it, and pays nothing. Measured at about 90 ms of the generic
+ * icon on a normal CPU and 150 to 210 ms on one slowed six times (#885).
+ */
+export const NEEDS_ALL_ICONS_KEY = 'menagerist.needs-all-icons';
+
+/** Note that this person's types use an icon outside the curated set. */
+export function rememberNeedingAllIcons(): void {
+	try {
+		if (localStorage.getItem(NEEDS_ALL_ICONS_KEY) !== '1') {
+			localStorage.setItem(NEEDS_ALL_ICONS_KEY, '1');
+		}
+	} catch {
+		// Storage can be blocked or full; the icon then arrives as it always did.
+	}
+}
+
+const whenIdle = (run: () => void): void => {
+	if (typeof requestIdleCallback === 'function') requestIdleCallback(run);
+	else setTimeout(run, 1500);
+};
+
+/**
+ * At app start, fetch the full icon set in a quiet moment, but only for a person who has needed
+ * it before. `idle` and `load` are the browser's idle callback and the loader, for testing.
+ */
+export function prefetchAllIcons(
+	idle: (run: () => void) => void = whenIdle,
+	load: () => Promise<unknown> = loadAllIcons
+): void {
+	try {
+		if (localStorage.getItem(NEEDS_ALL_ICONS_KEY) !== '1') return;
+	} catch {
+		return;
+	}
+	idle(() => void load().catch(() => {}));
+}
+
 /** Most icons the picker adds below the curated ones. */
 export const MAX_MORE_ICONS = 120;
 

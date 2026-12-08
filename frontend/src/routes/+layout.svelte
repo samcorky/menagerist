@@ -18,6 +18,7 @@
 	import { TooltipProvider } from '$lib/components/ui/tooltip/index.js';
 	import AppSidebar from '$lib/components/app-sidebar.svelte';
 	import { sidebar } from '$lib/sidebar.svelte';
+	import { prefetchAllIcons } from '$lib/all-icons';
 	import { isManageRoute, navigationPeers } from '$lib/manage-nav';
 	import { isTextEntry } from '$lib/text-entry';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -164,6 +165,9 @@
 
 	onMount(() => {
 		void auth.init();
+		// For a person whose types use an icon outside the curated set: fetch the full set now, while
+		// idle, so those icons are drawn at once on the first page that shows them (#885).
+		prefetchAllIcons();
 		if (!workerSupported()) return;
 		let stopChecking: (() => void) | undefined;
 		void (async () => {
