@@ -85,7 +85,21 @@ async function open(
 async function linkFirst(page: Page, card: ReturnType<Page['getByTestId']>) {
 	await page.route('**/enrichment/items/*/search', (route) =>
 		route.fulfill({
-			json: [{ external_id: '5576', title: 'Val Kilmer', details: [], image_url: null, url: null }]
+			json: {
+				records: [
+					{
+						record: {
+							external_id: '5576',
+							title: 'Val Kilmer',
+							details: [],
+							image_url: null,
+							url: null
+						},
+						other_items: 0
+					}
+				],
+				has_more: false
+			}
 		})
 	);
 	await card.getByRole('button', { name: 'Link to a record at TMDB' }).click();

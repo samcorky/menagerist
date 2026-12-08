@@ -1,3 +1,9 @@
+<script module lang="ts">
+	// What was last searched for at each source, per item, so reopening the dialog picks up
+	// where the person left off instead of starting again from the item's name.
+	const lastSearched: Record<string, string> = {};
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -6,6 +12,7 @@
 		searchItemCandidates,
 		suggestItemMatches,
 		type CandidateResponse,
+		type FoundCandidateResponse,
 		type ItemSourceLinkResponse,
 		type ItemSourceResponse
 	} from '$lib/api/client';
@@ -44,10 +51,15 @@
 	} = $props();
 
 	let text = $state('');
-	let results = $state<CandidateResponse[] | null>(null);
+	let results = $state<FoundCandidateResponse[] | null>(null);
+	// Whether the source has more after the results shown, and a page of them being read.
+	let hasMore = $state(false);
+	let loadingMore = $state(false);
 	// The record a shared id says is the same as the item's other links (#1107).
 	let same = $state<CandidateResponse | null>(null);
-	const others = $derived((results ?? []).filter((r) => r.external_id !== same?.external_id));
+	const others = $derived(
+		(results ?? []).filter((found) => found.record.external_id !== same?.external_id)
+	);
 	let searching = $state(false);
 	let linking = $state<string | null>(null);
 	const choiceWord = $derived(mode === 'choose' ? 'Choose' : 'Link');
@@ -62,14 +74,17 @@
 	$effect(() => {
 		if (!open) return;
 		untrack(() => {
-			text = searchStart(itemName);
+			text = lastSearched[rememberKey()] ?? searchStart(itemName);
 			results = null;
+			hasMore = false;
 			failure = null;
 			if (text) void search();
 			same = null;
 			if (linkedElsewhere) void findSame();
 		});
 	});
+
+	const rememberKey = () => `${itemId}:${source.provider}`;
 
 	/** Opening the dialog is the person asking, so the sources may be asked by shared id. */
 	async function findSame() {
@@ -84,8 +99,10 @@
 	async function search() {
 		const query = text.trim();
 		if (!query) return;
+		lastSearched[rememberKey()] = query;
 		const mine = ++requestId;
 		searching = true;
+		loadingMore = false;
 		failure = null;
 		const result = await searchItemCandidates({
 			path: { node_id: itemId },
@@ -95,10 +112,38 @@
 		searching = false;
 		if (result.error || !result.data) {
 			results = null;
+			hasMore = false;
 			failure = networkAwareError(result).description ?? "Couldn't search just now.";
 			return;
 		}
-		results = result.data;
+		results = result.data.records;
+		hasMore = result.data.has_more;
+	}
+
+	/** The page after the ones shown, added below them. */
+	async function showMore() {
+		const query = lastSearched[rememberKey()];
+		if (!query || !results || loadingMore) return;
+		const mine = requestId;
+		const shown = results;
+		loadingMore = true;
+		const result = await searchItemCandidates({
+			path: { node_id: itemId },
+			body: { provider: source.provider, text: query, offset: shown.length }
+		});
+		// A newer search has replaced these results, so this page no longer belongs to them.
+		if (mine !== requestId) return;
+		loadingMore = false;
+		if (result.error || !result.data) {
+			toast.error(networkAwareError(result).title);
+			return;
+		}
+		const have = new Set(shown.map((found) => found.record.external_id));
+		results = [
+			...shown,
+			...result.data.records.filter((found) => !have.has(found.record.external_id))
+		];
+		hasMore = result.data.has_more;
 	}
 
 	async function choose(candidate: CandidateResponse) {
@@ -129,14 +174,15 @@
 	}
 </script>
 
-{#snippet choices(candidates: CandidateResponse[])}
+{#snippet choices(found: { record: CandidateResponse; other_items?: number }[])}
 	<ul class="divide-y overflow-hidden rounded-xl border">
-		{#each candidates as candidate (candidate.external_id)}
+		{#each found as { record: candidate, other_items } (candidate.external_id)}
 			<li>
 				<SourceRecordCard
 					{candidate}
-					withPictures={candidates.some((found) => found.image_url !== null)}
+					withPictures={found.some((one) => one.record.image_url !== null)}
 					source={source.provider_label}
+					alsoMatched={other_items ?? 0}
 				>
 					{#snippet action({ describedby })}
 						{@const label = linking === candidate.external_id ? 'Linking…' : choiceWord}
@@ -190,7 +236,7 @@
 			{#if same}
 				<section aria-label="Same record as your other links" class="mb-4 space-y-1.5">
 					<h3 class="text-sm font-medium">Same record as your other links</h3>
-					{@render choices([same])}
+					{@render choices([{ record: same }])}
 				</section>
 			{/if}
 			{#if failure}
@@ -203,6 +249,17 @@
 				</p>
 			{:else if others.length > 0}
 				{@render choices(others)}
+				{#if hasMore}
+					<Button
+						variant="ghost"
+						size="sm"
+						class="mt-2 pointer-coarse:min-h-11"
+						disabled={loadingMore}
+						onclick={() => void showMore()}
+					>
+						{loadingMore ? 'Looking…' : 'Show more'}
+					</Button>
+				{/if}
 			{/if}
 		</ResponsiveDialog.Body>
 		<ResponsiveDialog.Footer class="justify-between gap-4">

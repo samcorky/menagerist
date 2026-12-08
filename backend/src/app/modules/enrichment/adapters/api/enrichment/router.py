@@ -55,7 +55,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ApplyComparisonResponse,
     ApplyReviewRequest,
     ApplyReviewResponse,
-    CandidateResponse,
+    CandidatePageResponse,
     ClearedCacheResponse,
     CombinedReviewRequest,
     CombinedReviewResponse,
@@ -405,10 +405,19 @@ async def list_item_sources(
 
 @router.post(
     "/items/{node_id}/search",
-    response_model=list[CandidateResponse],
+    response_model=CandidatePageResponse,
     operation_id="search_item_candidates",
     responses={
-        200: {"content": {"application/json": {"example": [CANDIDATE_EXAMPLE]}}},
+        200: {
+            "content": {
+                "application/json": {
+                    "example": {
+                        "records": [{"record": CANDIDATE_EXAMPLE, "other_items": 0}],
+                        "has_more": False,
+                    }
+                }
+            }
+        },
         **error_response(
             ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
         ),
@@ -431,18 +440,15 @@ async def search_item_candidates(
     payload: SearchSourceRequest,
     use_case: Annotated[SearchCandidates, Depends(get_search_candidates_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
-) -> list[CandidateResponse]:
+) -> CandidatePageResponse:
     """Search a source for records that could be this item.
 
     It looks for the kind of record the item's type is set to use, best match first.
     It is a `POST` because it asks an outside service, which a `GET` must not do, and
     it changes nothing on the item.
     """
-    found = await use_case.handle(payload.to_query(node_id), actor)
-    return [
-        CandidateResponse.from_domain(candidate, payload.provider)
-        for candidate in found
-    ]
+    page = await use_case.handle(payload.to_query(node_id), actor)
+    return CandidatePageResponse.from_domain(page, payload.provider)
 
 
 @router.post(

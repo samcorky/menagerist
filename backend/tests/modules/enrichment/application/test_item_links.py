@@ -28,6 +28,7 @@ from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.search_candidates import (
     MAX_TEXT_LENGTH,
+    PAGE_SIZE,
     SearchCandidates,
     SearchCandidatesQuery,
 )
@@ -115,7 +116,8 @@ async def test_a_search_uses_the_kind_the_type_is_set_to(
         SearchCandidatesQuery(item_id=ITEM, provider="films", text="keanu"), ALICE
     )
 
-    assert [c.external_id for c in found] == ["p1"]
+    assert [f.candidate.external_id for f in found.records] == ["p1"]
+    assert found.has_more is False
 
 
 async def test_blank_text_makes_no_request_and_long_text_is_cut(
@@ -250,6 +252,57 @@ async def test_two_items_can_be_linked_to_one_record(
 
     scope = InMemoryAccessGuard().scope_for(ALICE)
     assert len(await world.repos.links.list_for_record("films", "m1", scope=scope)) == 2
+
+
+async def test_a_result_says_how_many_other_items_are_matched_to_it(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The item being searched for does not count: only its other copies do."""
+    world = _World(films, books, enabled=["films"])
+    await world.set_up()
+    await world.link.handle(
+        LinkItemCommand(item_id=OTHER_ITEM, provider="films", external_id="m1"), ALICE
+    )
+
+    page = await world.search.handle(
+        SearchCandidatesQuery(item_id=ITEM, provider="films", text="matrix"), ALICE
+    )
+    own = await world.search.handle(
+        SearchCandidatesQuery(item_id=OTHER_ITEM, provider="films", text="matrix"),
+        ALICE,
+    )
+
+    assert [(f.candidate.external_id, f.other_items) for f in page.records] == [
+        ("m1", 1),
+        ("m2", 0),
+    ]
+    assert [f.other_items for f in own.records] == [0, 0]
+
+
+async def test_a_search_is_read_a_page_at_a_time(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A full page says there is more; the page after it holds the rest."""
+    many = type(films)(
+        films.info,
+        {"movie": {f"m{n}": (f"Matrix {n}", {}) for n in range(PAGE_SIZE + 3)}},
+    )
+    world = _World(many, books, enabled=["films"])
+    await world.set_up()
+
+    def query(offset: int) -> SearchCandidatesQuery:
+        return SearchCandidatesQuery(
+            item_id=ITEM, provider="films", text="matrix", offset=offset
+        )
+
+    first = await world.search.handle(query(0), ALICE)
+    second = await world.search.handle(query(PAGE_SIZE), ALICE)
+    before = await world.search.handle(query(-5), ALICE)
+
+    assert (len(first.records), first.has_more) == (PAGE_SIZE, True)
+    assert (len(second.records), second.has_more) == (3, False)
+    assert second.records[0].candidate.external_id == f"m{PAGE_SIZE}"
+    assert before.records[0].candidate.external_id == "m0"
 
 
 async def test_unlinking_removes_the_link_and_repeating_it_is_quiet(

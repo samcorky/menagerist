@@ -61,7 +61,14 @@ async function openDialog(
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) => route.fulfill({ json: results }));
+	await page.route('**/enrichment/items/*/search', (route) =>
+		route.fulfill({
+			json: {
+				records: results.map((record, n) => ({ record, other_items: n === 1 ? 2 : 0 })),
+				has_more: false
+			}
+		})
+	);
 	await page.goto(`/items/${item.id}`);
 	await page.getByRole('button', { name: /Link to a record at TMDB/ }).click();
 	await expect(page.getByRole('button', { name: 'Link Star Trek 1', exact: true })).toBeVisible();
@@ -226,4 +233,59 @@ test('an item linked nowhere has no shared id to ask by', async ({ page, request
 
 	await expect(dialog.getByRole('button', { name: /^Link Star Trek/ })).toHaveCount(15);
 	expect(asked).toBe(false);
+});
+
+test('a result says when other items are already matched to it', async ({ page, request }) => {
+	const dialog = await openDialog(page, request);
+
+	await expect(dialog.getByTestId('also-matched')).toHaveCount(1);
+	await expect(dialog.getByTestId('also-matched')).toHaveText('Also matched to 2 other items');
+});
+
+test('Show more reads the next page and adds it below, until the source has no more', async ({
+	page,
+	request
+}) => {
+	const dialog = await openDialog(page, request);
+	const offsets: number[] = [];
+	await page.route('**/enrichment/items/*/search', (route) => {
+		const { offset = 0 } = route.request().postDataJSON() as { offset?: number };
+		offsets.push(offset);
+		const records = offset
+			? [
+					{
+						record: { ...results[0], external_id: '900', title: 'Star Trek Beyond' },
+						other_items: 0
+					}
+				]
+			: results.slice(0, 2).map((record) => ({ record, other_items: 0 }));
+		return route.fulfill({ json: { records, has_more: offset === 0 } });
+	});
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await expect(dialog.getByText('Star Trek 2', { exact: true })).toBeVisible();
+
+	await dialog.getByRole('button', { name: 'Show more' }).click();
+
+	await expect(dialog.getByText('Star Trek Beyond', { exact: true })).toBeVisible();
+	await expect(dialog.getByText('Star Trek 1', { exact: true })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Show more' })).toBeHidden();
+	expect(offsets).toEqual([0, 2]);
+});
+
+test('reopening the dialog keeps what was last searched for', async ({ page, request }) => {
+	const dialog = await openDialog(page, request);
+	const box = dialog.getByLabel(/Search/).first();
+	await box.fill('Wrath of Khan');
+	await dialog.getByRole('button', { name: 'Search' }).click();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+
+	await page.getByRole('button', { name: /Link to a record at TMDB/ }).click();
+
+	await expect(
+		page
+			.getByRole('dialog')
+			.getByLabel(/Search/)
+			.first()
+	).toHaveValue('Wrath of Khan');
 });
