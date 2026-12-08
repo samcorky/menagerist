@@ -7,7 +7,7 @@ import type {
 import {
 	actionsFor,
 	canCombine,
-	gaveLine,
+	gaveFields,
 	enrichLabel,
 	linkedTo,
 	canSuggest,
@@ -31,6 +31,7 @@ const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => (
 	link: null,
 	attribution: null,
 	gave: [],
+	gave_keys: [],
 	search_hint: null,
 	...over
 });
@@ -165,19 +166,25 @@ describe('what a source gave', () => {
 		link: null,
 		attribution: null,
 		search_hint: null,
-		gave: ['Born', 'Birthplace']
+		gave: ['Born', 'Birthplace'],
+		gave_keys: ['born', 'birthplace']
 	};
 
-	it('names the fields that still hold its values', () => {
-		expect(gaveLine(source)).toBe('Gave: Born, Birthplace');
+	it('names the fields that still hold its values, each with the key to take it back by', () => {
+		expect(gaveFields(source)).toEqual([
+			{ key: 'born', name: 'Born' },
+			{ key: 'birthplace', name: 'Birthplace' }
+		]);
 	});
 
-	it('says nothing when none do', () => {
-		expect(gaveLine({ ...source, gave: [] })).toBeNull();
+	it('has none when none do, or no key for a name', () => {
+		expect(gaveFields({ ...source, gave: [], gave_keys: [] })).toEqual([]);
+		expect(gaveFields({ ...source, gave_keys: ['born'] })).toEqual([{ key: 'born', name: 'Born' }]);
 	});
 
 	it('goes with the link', () => {
 		expect(withoutLink([source], 'wikidata')[0].gave).toEqual([]);
+		expect(withoutLink([source], 'wikidata')[0].gave_keys).toEqual([]);
 	});
 });
 

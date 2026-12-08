@@ -60,6 +60,7 @@ from app.modules.enrichment.application.save_source_picture import SaveSourcePic
 from app.modules.enrichment.application.search_candidates import SearchCandidates
 from app.modules.enrichment.application.set_type_sources import SetTypeSources
 from app.modules.enrichment.application.suggest_item_matches import SuggestItemMatches
+from app.modules.enrichment.application.take_back_field import TakeBackField
 from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
@@ -333,6 +334,15 @@ def get_apply_review_use_case(
 def get_undo_store() -> ShortLivedStore:
     """Where what is needed to undo an apply is kept, for a short while."""
     return get_short_lived_store()
+
+
+def get_take_back_field_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+    store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+) -> TakeBackField:
+    return TakeBackField(uow, guard, item_fields, store)
 
 
 def get_undo_review_use_case(

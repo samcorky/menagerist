@@ -49,10 +49,18 @@ from app.modules.enrichment.application.review_all_sources import (
     ReviewAllSourcesQuery,
 )
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
+from app.modules.enrichment.application.take_back_field import (
+    TakeBackField,
+    TakeBackFieldCommand,
+)
 from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.conversion import TargetKind
-from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.errors import (
+    ItemNotFoundError,
+    LinkNotFoundError,
+    NothingToTakeBackError,
+)
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import (
     ProviderImage,
@@ -726,3 +734,97 @@ async def test_the_review_says_whether_the_item_has_a_cover() -> None:
     assert (await _review(world)).has_cover is False
     world.pictures.cover = True
     assert (await _review(world)).has_cover is True
+
+
+async def _take_back(
+    world: _World, target: str, provider: str = "wiki", actor: Actor = ALICE
+) -> object:
+    return await TakeBackField(
+        world.uow, InMemoryAccessGuard(), world.items, world.store
+    ).handle(
+        TakeBackFieldCommand(item_id=ITEM, provider=provider, target=target), actor
+    )
+
+
+async def test_taking_back_one_field_clears_it_and_forgets_the_source_gave_it() -> None:
+    """The other fields and the link stay; the next review sees the field as new."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("year", "wiki"), ("length", "wiki"))
+
+    result = await _take_back(world, "length")
+
+    assert (await world.item()).attributes == {"year": "1999"}
+    link = await world.link("wiki")
+    assert link is not None
+    assert set(link.fields) == {"year"}
+    assert link.external_id == "wiki-1"
+    assert result.undo_id is not None  # type: ignore[attr-defined]
+
+
+async def test_a_list_loses_only_the_entries_the_source_gave() -> None:
+    """What the person added, and what another source gave, is kept."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("aka", None))
+    item = await world.item()
+    world.items.add(
+        ALICE.id,
+        ITEM,
+        replace(item, attributes={"aka": [*item.attributes["aka"], "Mine"]}),
+    )
+
+    await _take_back(world, "aka")
+
+    assert (await world.item()).attributes == {"aka": ["MTRX", "Mine"]}
+
+
+async def test_the_undo_of_a_take_back_puts_the_field_and_the_link_back() -> None:
+    """One undo, as for an apply."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("year", "wiki"), ("length", "wiki"))
+    result = await _take_back(world, "length")
+
+    await UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
+    ).handle(
+        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id),  # type: ignore[attr-defined]
+        ALICE,
+    )
+
+    assert (await world.item()).attributes == {"year": "1999", "length": 136}
+    link = await world.link("wiki")
+    assert link is not None
+    assert set(link.fields) == {"year", "length"}
+
+
+async def test_a_value_the_person_changed_since_is_not_taken_back() -> None:
+    """It is theirs now, and nothing is touched."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("length", "wiki"))
+    item = await world.item()
+    world.items.add(ALICE.id, ITEM, replace(item, attributes={"length": 999}))
+
+    with pytest.raises(NothingToTakeBackError):
+        await _take_back(world, "length")
+
+    assert (await world.item()).attributes == {"length": 999}
+
+
+async def test_taking_back_needs_a_match_and_an_item_the_person_can_see() -> None:
+    """A source the item is not matched to, or an item that is not theirs."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("length", "wiki"))
+
+    with pytest.raises(LinkNotFoundError):
+        await _take_back(world, "length", provider="elsewhere")
+    with pytest.raises(ItemNotFoundError):
+        await _take_back(world, "length", actor=BOB)
+
+
+def test_taking_back_is_content_write_access() -> None:
+    """It changes the item."""
+    assert TakeBackField.access == Content(EnrichmentPermission.SOURCE_WRITE)

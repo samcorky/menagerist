@@ -3,10 +3,16 @@
 import uuid
 from datetime import UTC, datetime
 
+import pytest
+
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.errors import NothingToTakeBackError
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
+from app.modules.enrichment.domain.undo import LinkState
+from app.shared_kernel.errors import ValidationError
+from app.shared_kernel.field_hash import value_hash
 
 OWNER = uuid.uuid4()
 ITEM = uuid.uuid4()
@@ -172,3 +178,122 @@ def test_restoring_a_link_puts_its_picture_back() -> None:
     link.restore(state)
 
     assert link.image == "poster.jpg"
+
+
+def _item(**over: object) -> ItemSnapshot:
+    values: dict[str, object] = {
+        "name": "Dune",
+        "description": "From the source",
+        "tags": ["sf", "mine"],
+        "attributes": {"year": "1965", "authors": ["Herbert", "Mine"]},
+        "version": datetime(2026, 12, 5, tzinfo=UTC),
+        "fields": {
+            "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+            "description": FieldInfo(kind=TargetKind.TEXT, label="Description"),
+            "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
+            "year": FieldInfo(kind=TargetKind.TEXT, label="Year"),
+            "authors": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Authors"),
+        },
+    }
+    values.update(over)
+    return ItemSnapshot(**values)  # type: ignore[arg-type]
+
+
+def _gave() -> EnrichmentLink:
+    """A link whose source gave the year, the description and some list entries."""
+    link = _link(
+        fields={
+            "published": value_hash("1965"),
+            "summary": value_hash("From the source"),
+        }
+    )
+    link.attribute({"published": "year", "summary": "description"})
+    link.remember({"authors": [entry_key("Herbert")], "tags": [entry_key("sf")]})
+    return link
+
+
+def test_taking_back_a_single_value_clears_it_and_leaves_the_rest() -> None:
+    """The year goes; the other details stay."""
+    changes = _gave().take_back(_item(), "year")
+
+    assert changes.attributes == {"authors": ["Herbert", "Mine"]}
+    assert (changes.name, changes.description, changes.tags) == (None, None, None)
+
+
+def test_taking_back_a_description_empties_it() -> None:
+    """An empty string, since the item update leaves a missing one unchanged."""
+    changes = _gave().take_back(_item(), "description")
+
+    assert (changes.description, changes.attributes, changes.tags) == ("", None, None)
+
+
+def test_taking_back_a_list_removes_only_the_entries_the_source_gave() -> None:
+    """What the person added stays."""
+    link = _gave()
+
+    assert link.take_back(_item(), "authors").attributes == {
+        "year": "1965",
+        "authors": ["Mine"],
+    }
+    assert link.take_back(_item(), "tags").tags == ["mine"]
+
+
+def test_taking_back_a_list_that_is_all_the_sources_clears_it() -> None:
+    """Nothing is left, so the field is cleared, not left empty."""
+    link = _gave()
+    item = _item(attributes={"year": "1965", "authors": ["Herbert"]})
+
+    assert link.take_back(item, "authors").attributes == {"year": "1965"}
+
+
+def test_a_list_that_is_exactly_what_the_source_gave_is_cleared_whole() -> None:
+    """The whole list was applied, so the whole list goes."""
+    link = _link(fields={"names": value_hash(["A", "B"])})
+    link.attribute({"names": "authors"})
+    item = _item(attributes={"authors": ["A", "B"]})
+
+    assert link.take_back(item, "authors").attributes == {}
+
+
+def test_a_value_the_person_changed_is_not_taken_back() -> None:
+    """It is theirs now."""
+    with pytest.raises(NothingToTakeBackError):
+        _gave().take_back(_item(attributes={"year": "1966"}), "year")
+
+
+def test_a_field_the_source_never_gave_is_not_taken_back() -> None:
+    """Nothing to take."""
+    with pytest.raises(NothingToTakeBackError):
+        _gave().take_back(_item(), "tags_other")
+
+
+def test_a_name_cannot_be_taken_back() -> None:
+    """There is nothing to clear it to."""
+    with pytest.raises(ValidationError, match="name"):
+        _gave().take_back(_item(), "name")
+
+
+def test_forgetting_a_field_drops_its_digest_target_and_given_entries() -> None:
+    """The next review sees the field as new; the rest of the link stays."""
+    link = _gave()
+
+    link.forget("year")
+    link.forget("authors")
+
+    assert link.fields == {"summary": value_hash("From the source")}
+    assert link.targets == {"summary": "description"}
+    assert link.given == {"tags": [entry_key("sf")]}
+    assert (link.external_id, link.provider) == ("OL1M", "open_library")
+
+
+def test_a_link_gives_its_state_to_be_put_back() -> None:
+    """The state is a copy, so changing the link afterwards leaves it as it was."""
+    link = _gave()
+
+    state = link.state()
+    link.forget("year")
+
+    assert isinstance(state, LinkState)
+    assert "published" in state.fields
+    link.restore(state)
+    assert link.fields["published"] == value_hash("1965")

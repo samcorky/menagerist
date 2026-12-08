@@ -250,6 +250,7 @@ def test_the_sources_a_type_is_given_are_read_back_and_make_the_button_appear(
             "attribution": None,
             "search_hint": None,
             "gave": [],
+            "gave_keys": [],
         }
     ]
 
@@ -1241,6 +1242,38 @@ def test_a_combined_review_offers_pictures_and_the_apply_keeps_and_undoes_them(
     assert [k.as_cover for k in pictures.saved] == [True]
     assert undone.status_code == 200, undone.text
     assert pictures.removed == [pictures.saved[0].file_id]
+
+
+def test_one_field_a_source_gave_can_be_taken_back_and_the_take_back_undone(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """Only that field is cleared, and what is already clear is refused."""
+    client = _sources_client(["films"], films, books)
+    _set_up_films(client)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    choice = {"records": {"films": "m1"}}
+    review = client.post(f"{base}/comparison", json=choice).json()
+    client.post(
+        f"{base}/comparison/apply",
+        json={
+            **choice,
+            "version": review["version"],
+            "fields": [{"target": "year", "provider": "films"}],
+        },
+    )
+    url = f"{base}/sources/films/fields"
+
+    taken = client.delete(f"{url}/year")
+    again = client.delete(f"{url}/year")
+    unmatched = client.delete(f"{base}/sources/books/fields/year")
+    name = client.delete(f"{url}/name")
+    undone = client.post(f"{base}/undo", json={"undo_id": taken.json()["undo_id"]})
+
+    assert taken.status_code == 200, taken.text
+    assert again.status_code == 409
+    assert unmatched.status_code == 404
+    assert name.status_code == 400
+    assert undone.status_code == 200, undone.text
 
 
 @pytest.mark.parametrize("route", ["comparison", "review"])

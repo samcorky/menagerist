@@ -251,7 +251,11 @@ test('the sources card says what each source gave (#965)', async ({ page, reques
 	await page.route('**/enrichment/items/*/sources', (route) =>
 		route.fulfill({
 			json: [
-				{ ...source('wikidata', 'Wikidata'), gave: ['Description', 'Year'] },
+				{
+					...source('wikidata', 'Wikidata'),
+					gave: ['Description', 'Year'],
+					gave_keys: ['description', 'year']
+				},
 				source('tmdb', 'TMDB')
 			]
 		})
@@ -260,8 +264,10 @@ test('the sources card says what each source gave (#965)', async ({ page, reques
 	await page.goto(`/items/${item.id}`);
 
 	const card = page.getByTestId('item-sources');
-	await expect(card.getByText('Gave: Description, Year')).toBeVisible();
-	await expect(card.getByText(/^Gave:/)).toHaveCount(1);
+	const gave = card.getByTestId('source-gave');
+	await expect(gave).toContainText('Gave:');
+	await expect(gave.getByRole('listitem')).toHaveText(['Description', 'Year']);
+	await expect(card.getByTestId('source-gave')).toHaveCount(1);
 	const shots = process.env.SHOTS_DIR;
 	if (shots) {
 		await card.screenshot({ path: `${shots}/gave-desktop.png` });
@@ -449,4 +455,77 @@ test('a picture the source cannot serve is not offered', async ({ page, request 
 
 	await expect(dialog.getByTestId('review-picture')).toHaveCount(1);
 	await expect(dialog.getByText('Already saved')).toBeVisible();
+});
+
+test('one field a source gave is taken back from the sources card, with an undo', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	let gave = ['Description', 'Year'];
+	let keys = ['description', 'year'];
+	const taken: string[] = [];
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [{ ...source('wikidata', 'Wikidata'), gave, gave_keys: keys }]
+		})
+	);
+	await page.route('**/enrichment/items/*/sources/wikidata/fields/*', (route) => {
+		taken.push(route.request().url().split('/').pop() ?? '');
+		gave = ['Description'];
+		keys = ['description'];
+		return route.fulfill({ json: { version: '2026-12-05T12:00:09Z', undo_id: 'u9' } });
+	});
+	let undone = 0;
+	await page.route('**/enrichment/items/*/undo', (route) => {
+		undone += 1;
+		gave = ['Description', 'Year'];
+		keys = ['description', 'year'];
+		return route.fulfill({ json: { version: '2026-12-05T12:00:10Z' } });
+	});
+	await page.goto(`/items/${item.id}`);
+
+	const card = page.getByTestId('item-sources');
+	await card.getByRole('button', { name: 'Take back Year from Wikidata' }).click();
+
+	await expect(page.getByText('Took back Year from Wikidata')).toBeVisible();
+	expect(taken).toEqual(['year']);
+	await expect(card.getByTestId('source-gave').getByRole('listitem')).toHaveText(['Description']);
+	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(card.getByTestId('source-gave').getByRole('listitem')).toHaveText([
+		'Description',
+		'Year'
+	]);
+	expect(undone).toBe(1);
+});
+
+test('a field that changed since is left alone, and the person is told', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Film'));
+	const item = await makeItem(request, 'The Matrix', type.slug);
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [{ ...source('wikidata', 'Wikidata'), gave: ['Year'], gave_keys: ['year'] }]
+		})
+	);
+	await page.route('**/enrichment/items/*/sources/wikidata/fields/*', (route) =>
+		route.fulfill({
+			status: 409,
+			contentType: 'application/problem+json',
+			json: {
+				type: 'about:blank',
+				title: 'NothingToTakeBackError',
+				status: 409,
+				detail: 'This field no longer holds what the source gave.'
+			}
+		})
+	);
+	await page.goto(`/items/${item.id}`);
+
+	await page.getByRole('button', { name: 'Take back Year from Wikidata' }).click();
+
+	await expect(page.getByText('Year has changed since')).toBeVisible();
 });

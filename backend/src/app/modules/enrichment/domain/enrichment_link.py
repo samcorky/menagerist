@@ -4,15 +4,18 @@ import uuid
 from collections.abc import Collection, Iterable, Mapping  # noqa: TC003
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.modules.enrichment.domain.combined_review import entry_key
+from app.modules.enrichment.domain.errors import NothingToTakeBackError
+from app.modules.enrichment.domain.review import ItemChanges
+from app.modules.enrichment.domain.undo import LinkState
+from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.mixins import Identifiable, Owned, Timestamped
 
 if TYPE_CHECKING:
     from app.modules.enrichment.domain.review import ItemSnapshot
-    from app.modules.enrichment.domain.undo import LinkState
 
 
 @dataclass(kw_only=True, eq=False)
@@ -171,6 +174,57 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
                 found.add(target)
         return [key for key in item.fields if key in found]
 
+    def state(self) -> LinkState:
+        """Return the link as it stands, to put it back after a change."""
+        return LinkState(
+            kind=self.kind,
+            external_id=self.external_id,
+            fields=dict(self.fields),
+            fetched_at=self.fetched_at,
+            identifiers=self.identifiers,
+            image=self.image,
+            given=dict(self.given),
+            own_mapping=dict(self.own_mapping),
+            targets=dict(self.targets),
+        )
+
+    def take_back(self, item: ItemSnapshot, target: str) -> ItemChanges:
+        """Return the changes that clear what this source gave the field `target`.
+
+        A single value is cleared while it is the one the source gave, and so is a
+        list that is exactly what it gave. Otherwise, a list loses only the entries
+        the source gave, so the ones the person added stay. A name is never cleared.
+
+        Raises:
+            ValidationError: If `target` is the name.
+            NothingToTakeBackError: If the field no longer holds what the source gave.
+        """
+        if target == "name":
+            raise ValidationError("A name cannot be taken back. Change it instead.")
+        if target not in self.gave(item):
+            msg = "This field no longer holds what the source gave."
+            raise NothingToTakeBackError(msg)
+        current = item.current(target)
+        whole = any(
+            self.targets.get(source_field) == target and value_hash(current) == digest
+            for source_field, digest in self.fields.items()
+        )
+        keys = set(self.given.get(target, ()))
+        kept = (
+            [e for e in current if entry_key(e) not in keys]
+            if isinstance(current, list) and not whole
+            else []
+        )
+        return _with_field(item, target, kept)
+
+    def forget(self, target: str) -> None:
+        """Forget that the source gave the field `target`, so a review sees it anew."""
+        with self.changing():
+            gone = {k for k, place in self.targets.items() if place == target}
+            self.fields = {k: v for k, v in self.fields.items() if k not in gone}
+            self.targets = {k: v for k, v in self.targets.items() if k not in gone}
+            self.given = {k: v for k, v in self.given.items() if k != target}
+
     def restore(self, state: LinkState) -> None:
         """Put the link back as it stood before an apply."""
         self.kind = state.kind
@@ -183,3 +237,19 @@ class EnrichmentLink(Identifiable, Owned, Timestamped):
         self.own_mapping = dict(state.own_mapping)
         self.targets = dict(state.targets)
         self.touch()
+
+
+def _with_field(item: ItemSnapshot, target: str, kept: list[Any]) -> ItemChanges:
+    """The changes that leave the field `target` holding `kept`, or empty if none."""
+    match target:
+        case "description":
+            return ItemChanges(name=None, description="", tags=None, attributes=None)
+        case "tags":
+            return ItemChanges(name=None, description=None, tags=kept, attributes=None)
+        case _:
+            attributes = {k: v for k, v in item.attributes.items() if k != target}
+            if kept:
+                attributes[target] = kept
+            return ItemChanges(
+                name=None, description=None, tags=None, attributes=attributes
+            )

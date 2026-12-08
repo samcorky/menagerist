@@ -291,6 +291,13 @@ DIAGNOSTICS = (
 )
 
 ALLOWED: dict[Route, str] = {
+    (
+        "DELETE",
+        "/api/v1/enrichment/items/{node_id}/sources/{provider}/fields/{target}",
+    ): (
+        "needs a match that an apply has filled; another person is refused in the use "
+        + "case and router tests"
+    ),
     ("POST", "/api/v1/enrichment/items/{node_id}/undo"): (
         "needs the token an apply returns; another person is refused in the use case "
         + "and router tests"

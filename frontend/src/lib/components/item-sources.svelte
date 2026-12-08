@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ArrowRight, Link as LinkIcon, Network, Unlink, WandSparkles } from '@lucide/svelte';
+	import { ArrowRight, Link as LinkIcon, Network, Unlink, WandSparkles, X } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
@@ -8,6 +8,7 @@
 		compareItemSources,
 		listItemSources,
 		suggestItemMatches,
+		takeBackSourceField,
 		unlinkItemFromRecord,
 		type ItemSourceLinkResponse,
 		type ItemSourceResponse,
@@ -29,7 +30,7 @@
 		enrichLabel,
 		enrichSummary,
 		fieldsToUpdate,
-		gaveLine,
+		gaveFields,
 		linkedTo,
 		relatedLabel,
 		updateLine,
@@ -83,6 +84,8 @@
 	// How many fields the sources could fill in; found in the background, so the card is never held up.
 	let toUpdate = $state(0);
 	let unlinking = $state<string | null>(null);
+	// The field being taken back, as `provider:key`.
+	let takingBack = $state<string | null>(null);
 	let enriching = $state(false);
 	// What the sources without a link answered, once asked; asking sends them a request each, so
 	// it happens only after the person links one, or on the button.
@@ -240,6 +243,29 @@
 		onchanged();
 	}
 
+	/** Clear one field of what a source gave it, leaving the rest; the toast offers the undo. */
+	async function takeBack(source: ItemSourceResponse, key: string, name: string) {
+		takingBack = `${source.provider}:${key}`;
+		const result = await takeBackSourceField({
+			path: { node_id: nodeId, provider: source.provider, target: key }
+		});
+		takingBack = null;
+		if (result.error || !result.data) {
+			const changed = result.response?.status === 409;
+			toast.error(changed ? `${name} has changed since` : `Couldn't take back ${name}`, {
+				description: changed
+					? `It no longer holds what ${source.provider_label} gave, so it was left alone.`
+					: networkAwareError(result).description
+			});
+			if (changed) handleChanged();
+			return;
+		}
+		handleChanged();
+		announceApplied(nodeId, 1, result.data.undo_id, handleChanged, {
+			title: `Took back ${name} from ${source.provider_label}`
+		});
+	}
+
 	async function unlink(source: ItemSourceResponse) {
 		unlinking = source.provider;
 		const result = await unlinkItemFromRecord({
@@ -271,8 +297,29 @@
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium">{source.provider_label}</p>
 							<p class="text-xs text-muted-foreground">{words.status}</p>
-							{#if gaveLine(source)}
-								<p class="text-xs break-words text-muted-foreground">{gaveLine(source)}</p>
+							{#if gaveFields(source).length > 0}
+								<div class="text-xs text-muted-foreground" data-testid="source-gave">
+									Gave:
+									<ul class="mt-1 flex flex-wrap gap-1.5">
+										{#each gaveFields(source) as field (field.key)}
+											<li
+												class="inline-flex items-center gap-0.5 rounded-full border py-0.5 pr-0.5 pl-2.5"
+											>
+												{field.name}
+												<button
+													type="button"
+													class="inline-flex size-5 items-center justify-center rounded-full hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 pointer-coarse:size-8"
+													aria-label="Take back {field.name} from {source.provider_label}"
+													title="Take back"
+													disabled={takingBack !== null}
+													onclick={() => void takeBack(source, field.key, field.name)}
+												>
+													<X class="size-3" aria-hidden="true" />
+												</button>
+											</li>
+										{/each}
+									</ul>
+								</div>
 							{/if}
 							{#if source.link}
 								<a
