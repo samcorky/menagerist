@@ -841,3 +841,41 @@ def test_npm_runs_in_frontend_with_the_frontend_env(
     argv, kwargs = calls[0]
     assert argv[-2:] == ["run", "format"]
     assert kwargs == {"cwd": poe_run.ROOT / "frontend", "env": {"X": "1"}}
+
+
+def test_npm_in_runs_npm_in_the_named_folder_and_exits_with_its_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A task outside `frontend/` finds npm as the frontend tasks do (Windows)."""
+    calls: list[tuple[list[str], dict[str, object]]] = []
+    monkeypatch.setattr(poe_run.shutil, "which", lambda name: f"C:/node/{name}.cmd")
+
+    def _call(argv: list[str], **kwargs: object) -> int:
+        calls.append((argv, kwargs))
+        return 3
+
+    monkeypatch.setattr(poe_run.subprocess, "call", _call)
+    with pytest.raises(SystemExit) as exc:
+        poe_run.npm_in("scripts/api-lint", "ci")
+    assert exc.value.code == 3
+    argv, kwargs = calls[0]
+    # The path found, with its `.cmd` shim, not the bare name poe cannot spawn.
+    assert argv == ["C:/node/npm.cmd", "ci"]
+    assert kwargs == {"cwd": poe_run.ROOT / "scripts/api-lint"}
+
+
+def test_npm_in_falls_back_to_the_bare_name_when_npm_is_not_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no npm on the path the call still fails with npm's own message."""
+    calls: list[list[str]] = []
+    monkeypatch.setattr(poe_run.shutil, "which", lambda name: None)
+
+    def _call(argv: list[str], **kwargs: object) -> int:
+        calls.append(argv)
+        return 1
+
+    monkeypatch.setattr(poe_run.subprocess, "call", _call)
+    with pytest.raises(SystemExit):
+        poe_run.npm_in("scripts/api-lint", "ci")
+    assert calls[0][0] == "npm"
