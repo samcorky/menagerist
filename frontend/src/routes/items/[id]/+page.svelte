@@ -1225,6 +1225,9 @@
 							class="w-full overflow-hidden rounded-xl border bg-card"
 							hiRes
 							preview={itemPreviewFor(nodeId)?.cover_thumbnail_url ?? null}
+							previewSource={showsSourcePicture(node.type, nodeTypes)
+								? (itemPreviewFor(nodeId)?.source_picture?.url ?? null)
+								: null}
 						>
 							{#if showsSourcePicture(node.type, nodeTypes)}
 								<SourceCover

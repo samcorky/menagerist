@@ -24,6 +24,16 @@
 	} = $props();
 
 	let busy = $state(false);
+	let fullLoaded = $state(false);
+	// A different larger picture starts again; one already in the browser's cache can finish before
+	// the page listens, so it is also read from the element.
+	$effect(() => {
+		void picture?.full;
+		fullLoaded = false;
+	});
+	const ifLoaded = (img: HTMLImageElement) => {
+		if (img.complete && img.naturalWidth > 0) fullLoaded = true;
+	};
 
 	async function add(files: FileList | File[]) {
 		const file = Array.from(files).find((f) => f.type.startsWith('image/'));
@@ -51,12 +61,30 @@
 					alt=""
 					style={holdShape(nodeId)}
 					class="w-full rounded-xl border bg-muted/30 object-cover"
-					loading="lazy"
+					loading="eager"
+					decoding="sync"
 					onload={(e) => {
 						const img = e.currentTarget as HTMLImageElement;
 						rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
 					}}
 				/>
+				{#if picture.full && picture.full !== picture.src}
+					<!-- The larger picture fades in over the one already showing, so nothing is replaced. -->
+					<img
+						src={picture.full}
+						alt=""
+						aria-hidden="true"
+						class="absolute inset-0 size-full rounded-xl border object-cover transition-opacity duration-500 {fullLoaded
+							? 'opacity-100'
+							: 'opacity-0'}"
+						onload={(e) => {
+							const img = e.currentTarget as HTMLImageElement;
+							rememberShape(nodeId, img.naturalWidth, img.naturalHeight);
+							fullLoaded = true;
+						}}
+						{@attach ifLoaded}
+					/>
+				{/if}
 				<span
 					data-testid="source-picture-badge"
 					class="pointer-events-none absolute top-2.5 left-2.5 inline-flex h-6 items-center rounded-full bg-black/80 px-2.5 text-xs font-medium text-white"

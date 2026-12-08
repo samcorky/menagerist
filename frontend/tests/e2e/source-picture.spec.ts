@@ -325,11 +325,11 @@ test('opening an item from a card keeps its picture on screen while the page loa
 	await page.getByRole('link', { name: person.name }).first().click();
 
 	await expect(page.getByTestId('source-picture')).toBeVisible();
-	// The card's picture, or its larger version once that has loaded: never blank in between.
-	await expect(page.getByTestId('source-picture').locator('img')).toHaveAttribute(
-		'src',
-		/images\/poster\.jpg(\?size=large)?$/
-	);
+	// The card's picture stays up underneath; the larger one fades in over it once loaded.
+	const images = page.getByTestId('source-picture').locator('img');
+	await expect(images.first()).toHaveAttribute('src', /images\/poster\.jpg$/);
+	await expect(images.last()).toHaveAttribute('src', /images\/poster\.jpg\?size=large$/);
+	await expect(images.last()).toHaveCSS('opacity', '1');
 });
 
 test('a type that turns the source picture off keeps its icon on cards and its page', async ({
@@ -376,4 +376,83 @@ test('a type that turns the source picture off keeps its icon on cards and its p
 	await card.click();
 	await expect(page.getByTestId('cover-placeholder')).toBeVisible();
 	await expect(page.getByTestId('source-picture')).toHaveCount(0);
+});
+
+test('opening an item from a card keeps its picture up, and never shows a loading state, on a slow connection', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const person = await makeItem(request, uniqueName('Arnold Schwarzenegger'), type.slug);
+	const seen = new Set<string>();
+	await page.route(/\/enrichment\/providers\/tmdb\/images\//, async (route) => {
+		const url = route.request().url();
+		// The browser's cache answers a picture it has already fetched at once.
+		if (!seen.has(url)) await new Promise((resolve) => setTimeout(resolve, 150));
+		seen.add(url);
+		await route.fulfill({ body: PIXEL, contentType: 'image/png' });
+	});
+	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
+		const response = await route.fetch();
+		const items = (await response.json()) as { id: string }[];
+		await route.fulfill({
+			response,
+			json: items.map((item) =>
+				item.id === person.id
+					? {
+							...item,
+							source_picture: {
+								provider: 'tmdb',
+								ref: 'poster.jpg',
+								url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg'
+							}
+						}
+					: item
+			)
+		});
+	});
+	// The page's own lookups are slow, as on a slow connection.
+	for (const pattern of [
+		/\/media\?/,
+		/\/enrichment\/items\/[^/]+\/sources/,
+		/\/nodes\/[0-9a-f-]+$/
+	]) {
+		await page.route(pattern, async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 700));
+			await route.continue();
+		});
+	}
+	await page.goto('/items');
+	const card = page.getByRole('link', { name: person.name }).first();
+	await expect(card.locator('img')).toBeVisible();
+	await page.evaluate(() => {
+		const frames: { showing: boolean; loading: boolean }[] = [];
+		(window as unknown as { __frames: typeof frames }).__frames = frames;
+		const tick = () => {
+			const cover = document.querySelector('[data-testid="item-cover"]');
+			if (cover) {
+				frames.push({
+					// Whether a loaded picture is showing in this frame, and a loading state is.
+					showing: [...cover.querySelectorAll('img')].some((i) => i.complete && i.naturalWidth > 0),
+					loading: cover.querySelector('[data-testid="cover-loading"]') !== null
+				});
+			}
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	});
+
+	await card.click();
+	await expect(page.getByTestId('source-picture')).toBeVisible();
+	await page.waitForTimeout(1500);
+
+	const frames = await page.evaluate(
+		() => (window as unknown as { __frames: { showing: boolean; loading: boolean }[] }).__frames
+	);
+	expect(frames.length).toBeGreaterThan(20);
+	// The loading state never takes the picture's place.
+	expect(frames.filter((frame) => frame.loading)).toEqual([]);
+	// The picture is handed from the page that was loading to the one that has loaded, which can
+	// take a single frame to draw; more than that is a flash.
+	expect(frames.filter((frame) => !frame.showing).length).toBeLessThanOrEqual(2);
 });

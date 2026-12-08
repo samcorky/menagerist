@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { FolderPlus, Link, Tag, Trash2, WandSparkles } from '@lucide/svelte';
+	import { Cable, FolderPlus, Link, Tag, Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import type { PendingDeletes } from '$lib/pending-deletes.svelte';
 	import { SELECTION_LIMIT, type Selection } from '$lib/selection.svelte';
@@ -118,7 +118,7 @@
 				{disabled}
 				onclick={() => (dialog = 'link')}
 			>
-				<WandSparkles />
+				<Cable />
 				Link to sources
 			</Button>
 		{/if}
