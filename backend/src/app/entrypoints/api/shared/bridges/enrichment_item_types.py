@@ -8,6 +8,7 @@ from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.graph.adapters.api.dependencies import get_graph_repos
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.graph.application.schema_meta import archived_keys
+from app.modules.graph.domain.type_settings import effective_settings
 from app.modules.graph.ports.unit_of_work import GraphRepos  # noqa: TC001
 
 if TYPE_CHECKING:
@@ -49,6 +50,9 @@ class GraphItemTypes:
                 _live_keys(node_type.attributes_schema)
                 | _live_keys(parent.attributes_schema if parent else None)
             ),
+            enrich_pictures=effective_settings(
+                node_type.settings, parent.settings if parent else None
+            ).enrich_pictures,
         )
 
     async def get(self, type_id: uuid.UUID, *, scope: ContentFilter) -> TypeRef | None:

@@ -125,14 +125,18 @@ export function enrichSummary(
 			} left alone.`
 		: undefined;
 	const why = Object.values(result.review).join(' ') || undefined;
+	const kept = result.pictures > 0 ? 'A picture was kept as the cover.' : undefined;
 	if (result.outcome === 'filled') {
+		if (result.applied.length === 0) {
+			return { title: 'Kept a picture as the cover', description: joined(matched, left, why) };
+		}
 		const names = Object.entries(result.filled_by)
 			.filter(([, count]) => count > 0)
 			.sort((a, b) => b[1] - a[1])
 			.map(([provider]) => provider);
 		return {
 			title: `Filled ${plural(result.applied.length, 'field', 'fields')} from ${labelled(names, sources)}`,
-			description: joined(matched, left, why)
+			description: joined(matched, kept, left, why)
 		};
 	}
 	if (result.outcome === 'nothing_to_fill') {

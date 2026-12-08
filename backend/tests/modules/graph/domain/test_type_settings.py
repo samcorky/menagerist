@@ -17,6 +17,7 @@ def test_a_type_with_no_choices_gets_the_defaults() -> None:
         connections_first=False,
         card_fit="fill",
         card_style="standard",
+        enrich_pictures=False,
     )
 
 
@@ -37,6 +38,7 @@ def test_each_setting_is_own_choice_else_parents_else_default() -> None:
         connections_first=True,
         card_fit="fill",
         card_style="picture",
+        enrich_pictures=False,
     )
 
 
@@ -73,6 +75,7 @@ def test_only_the_choices_made_are_stored() -> None:
             "settings/connections_first must be true or false",
         ),
         ({"source_picture": 1}, "settings/source_picture must be true or false"),
+        ({"enrich_pictures": "yes"}, "settings/enrich_pictures must be true or false"),
     ],
 )
 def test_a_value_outside_what_a_setting_allows_is_refused(
@@ -87,3 +90,15 @@ def test_a_setting_this_version_does_not_know_is_refused() -> None:
     """A setting this version does not know is refused."""
     with pytest.raises(ValidationError, match="settings has no sparkle"):
         TypeSettings.from_stored({"sparkle": True})
+
+
+def test_enriching_in_one_go_keeps_no_picture_unless_a_type_says_so() -> None:
+    """Off by default; a subtype follows its parent's choice, and may choose itself."""
+    parent = TypeSettings(enrich_pictures=True)
+
+    assert effective_settings(TypeSettings()).enrich_pictures is False
+    assert effective_settings(TypeSettings(), parent).enrich_pictures is True
+    assert (
+        effective_settings(TypeSettings(enrich_pictures=False), parent).enrich_pictures
+        is False
+    )

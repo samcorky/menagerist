@@ -31,7 +31,7 @@ export function appearanceOf(
  */
 export type TypeSettings = Pick<
 	EffectiveTypeSettingsResponse,
-	'source_picture' | 'connections_first' | 'card_fit' | 'card_style'
+	'source_picture' | 'connections_first' | 'card_fit' | 'card_style' | 'enrich_pictures'
 >;
 
 type SettingsType = { slug: string; effective_settings?: TypeSettings | null };
@@ -41,7 +41,8 @@ export const DEFAULT_TYPE_SETTINGS: TypeSettings = {
 	source_picture: true,
 	connections_first: false,
 	card_fit: 'fill',
-	card_style: 'standard'
+	card_style: 'standard',
+	enrich_pictures: false
 };
 
 /** The settings an item of the type with this slug follows. */

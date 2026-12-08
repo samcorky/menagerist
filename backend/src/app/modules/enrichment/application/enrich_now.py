@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedPicture,
     AcceptedValue,
     ApplyAllSources,
     ApplyAllSourcesCommand,
@@ -43,6 +44,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.domain.review import ItemSnapshot
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
+    from app.shared_kernel.content_filter import ContentFilter
 
 logger = structlog.get_logger()
 
@@ -80,6 +82,7 @@ class EnrichNowResult:
     filled_by: dict[str, int] = field(default_factory=dict)
     review: dict[str, str] = field(default_factory=dict)
     undo_id: str | None = None
+    pictures: int = 0
 
 
 class EnrichNow(
@@ -93,6 +96,9 @@ class EnrichNow(
     source disagrees with it, the field is listed to be reviewed. A source that is not
     certain, or has no saved mapping yet, is left to a review. Everything written is
     undone by the token returned.
+
+    A type that chooses to (`enrich_pictures`) also has the first picture a source's
+    terms let be kept become the cover of an item that has none; an undo takes it away.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
@@ -126,6 +132,7 @@ class EnrichNow(
         )
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields
+        self._pictures = pictures
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
@@ -180,7 +187,8 @@ class EnrichNow(
             for state in found.states
             if state.status is SourceStatus.READ and state.provider not in before
         ]
-        if not fill:
+        wanted = await self._cover_picture(command.item_id, found, actor, scope)
+        if not fill and not wanted:
             outcome = (
                 EnrichOutcome.NOTHING_TO_FILL
                 if found.read
@@ -195,6 +203,7 @@ class EnrichNow(
                 version=item.version,
                 fields=[_accepted(row) for row in fill],
                 mappings=seeds,
+                pictures=wanted,
             ),
             actor,
         )
@@ -207,7 +216,38 @@ class EnrichNow(
             filled_by=_counts(fill),
             review=review,
             undo_id=applied.undo_id,
+            pictures=applied.pictures,
         )
+
+    async def _cover_picture(
+        self,
+        item_id: uuid.UUID,
+        found: SourcesRead,
+        actor: Actor,
+        scope: ContentFilter,
+    ) -> list[AcceptedPicture]:
+        """The picture to keep as the cover, if the type asks and the item has none."""
+        item_type = await self._item_types.of_item(item_id, scope=scope)
+        if item_type is None or item_type.type is None:
+            return []
+        if not item_type.type.enrich_pictures:
+            return []
+        held = await self._pictures.held(actor, item_id)
+        if held.has_cover:
+            return []
+        for read in found.read:
+            ref = read.record.image
+            if (
+                read.pictures_saveable
+                and ref
+                and (read.source.provider, ref) not in held.from_sources
+            ):
+                return [
+                    AcceptedPicture(
+                        provider=read.source.provider, ref=ref, as_cover=True
+                    )
+                ]
+        return []
 
 
 def _seeds(found: SourcesRead, item: ItemSnapshot) -> dict[str, dict[str, str]]:

@@ -190,6 +190,7 @@ describe('enrichSummary', () => {
 		filled_by: { films: 3 },
 		review: {},
 		undo_id: 'u',
+		pictures: 0,
 		...over
 	});
 	const sources = [
@@ -223,6 +224,16 @@ describe('enrichSummary', () => {
 		expect(enrichSummary(result({ filled_by: { gone: 3 } }), sources).title).toBe(
 			'Filled 3 fields from gone'
 		);
+	});
+
+	it('says a picture was kept as the cover, alone or with fields', () => {
+		expect(enrichSummary(result({ pictures: 1 }), sources).description).toBe(
+			'A picture was kept as the cover.'
+		);
+		expect(enrichSummary(result({ applied: [], filled_by: {}, pictures: 1 }), sources)).toEqual({
+			title: 'Kept a picture as the cover',
+			description: undefined
+		});
 	});
 
 	it('says what was left alone', () => {

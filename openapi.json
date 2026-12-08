@@ -3952,6 +3952,7 @@
                       "card_fit": "fill",
                       "card_style": "picture",
                       "connections_first": false,
+                      "enrich_pictures": false,
                       "source_picture": true
                     },
                     "icon": "clapperboard",
@@ -9827,6 +9828,7 @@
                     "card_fit": "fill",
                     "card_style": "picture",
                     "connections_first": false,
+                    "enrich_pictures": false,
                     "source_picture": true
                   },
                   "icon": "clapperboard",
@@ -10176,6 +10178,7 @@
                       "card_fit": "fill",
                       "card_style": "picture",
                       "connections_first": false,
+                      "enrich_pictures": false,
                       "source_picture": true
                     },
                     "icon": "clapperboard",
@@ -10440,6 +10443,7 @@
                     "card_fit": "fill",
                     "card_style": "picture",
                     "connections_first": false,
+                    "enrich_pictures": false,
                     "source_picture": true
                   },
                   "icon": "clapperboard",
@@ -10729,6 +10733,7 @@
                     "card_fit": "fill",
                     "card_style": "picture",
                     "connections_first": false,
+                    "enrich_pictures": false,
                     "source_picture": true
                   },
                   "icon": "clapperboard",
@@ -11275,6 +11280,7 @@
                       "card_fit": "fill",
                       "card_style": "picture",
                       "connections_first": false,
+                      "enrich_pictures": false,
                       "source_picture": true
                     },
                     "icon": "clapperboard",
@@ -11708,6 +11714,7 @@
                       "card_fit": "fill",
                       "card_style": "picture",
                       "connections_first": false,
+                      "enrich_pictures": false,
                       "source_picture": true
                     },
                     "icon": "clapperboard",
@@ -28386,7 +28393,8 @@
                   "review": {
                     "tmdb": "No match at TMDB yet."
                   },
-                  "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp"
+                  "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+                  "pictures": 0
                 }
               }
             }
@@ -48485,6 +48493,11 @@
             ],
             "title": "Card Style",
             "description": "`standard` is the usual card (the default); `picture` is the picture alone, with the name over it, for an item that has a picture."
+          },
+          "enrich_pictures": {
+            "type": "boolean",
+            "title": "Enrich Pictures",
+            "description": "Whether enriching an item in one go also keeps a picture from a source whose terms allow it, as the item's cover, when the item has none. Default: off."
           }
         },
         "type": "object",
@@ -48492,7 +48505,8 @@
           "source_picture",
           "connections_first",
           "card_fit",
-          "card_style"
+          "card_style",
+          "enrich_pictures"
         ],
         "title": "EffectiveTypeSettingsResponse",
         "description": "What an item type does once its parent's choices and the defaults apply.",
@@ -48501,6 +48515,7 @@
             "card_fit": "fill",
             "card_style": "picture",
             "connections_first": false,
+            "enrich_pictures": false,
             "source_picture": true
           }
         ]
@@ -48562,6 +48577,11 @@
             ],
             "title": "Undo Id",
             "description": "A token to undo this with, or null if nothing was written."
+          },
+          "pictures": {
+            "type": "integer",
+            "title": "Pictures",
+            "description": "How many pictures were kept as the item's own files: one, as the cover, for a type that chooses to and an item with none."
           }
         },
         "type": "object",
@@ -48572,7 +48592,8 @@
           "skipped",
           "filled_by",
           "review",
-          "undo_id"
+          "undo_id",
+          "pictures"
         ],
         "title": "EnrichNowResponse",
         "description": "What enriching an item in one go did.",
@@ -48589,6 +48610,7 @@
               "wikidata"
             ],
             "outcome": "filled",
+            "pictures": 0,
             "review": {
               "tmdb": "No match at TMDB yet."
             },
@@ -53041,6 +53063,7 @@
               "card_fit": "fill",
               "card_style": "picture",
               "connections_first": false,
+              "enrich_pictures": false,
               "source_picture": true
             },
             "icon": "clapperboard",
@@ -54110,6 +54133,7 @@
                 "card_fit": "fill",
                 "card_style": "picture",
                 "connections_first": false,
+                "enrich_pictures": false,
                 "source_picture": true
               },
               "icon": "clapperboard",
@@ -54153,6 +54177,7 @@
                 "card_fit": "fill",
                 "card_style": "picture",
                 "connections_first": false,
+                "enrich_pictures": false,
                 "source_picture": true
               },
               "icon": "clapperboard",
@@ -57230,6 +57255,18 @@
             ],
             "title": "Card Style",
             "description": "`standard` is the usual card (the default); `picture` is the picture alone, with the name over it, for an item that has a picture."
+          },
+          "enrich_pictures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrich Pictures",
+            "description": "Whether enriching an item in one go also keeps a picture from a source whose terms allow it, as the item's cover, when the item has none. Default: off."
           }
         },
         "additionalProperties": false,
@@ -57300,6 +57337,18 @@
             ],
             "title": "Card Style",
             "description": "`standard` is the usual card (the default); `picture` is the picture alone, with the name over it, for an item that has a picture."
+          },
+          "enrich_pictures": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrich Pictures",
+            "description": "Whether enriching an item in one go also keeps a picture from a source whose terms allow it, as the item's cover, when the item has none. Default: off."
           }
         },
         "type": "object",

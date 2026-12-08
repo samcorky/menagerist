@@ -18,6 +18,8 @@ class TypeRef:
     slug: str
     parent_id: uuid.UUID | None
     field_keys: frozenset[str]
+    # Whether enriching in one go also keeps a source's picture as the cover.
+    enrich_pictures: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

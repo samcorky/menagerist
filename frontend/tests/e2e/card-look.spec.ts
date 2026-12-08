@@ -128,3 +128,29 @@ test('the type editor sets both, stored only when they differ from the default',
 		card_fit: 'fit'
 	});
 });
+
+test('the type editor can ask the one-click fill to keep a source picture as the cover', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Book'));
+	await page.goto('/library/item-types');
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: type.label })
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	const box = dialog.getByRole('checkbox', { name: /Keep a source's picture when filling in/ });
+	await expect(box).not.toBeChecked();
+	await box.click();
+	await dialog.getByRole('button', { name: /^Save/ }).click();
+	await expect(dialog).toBeHidden();
+
+	const saved = (await (await request.get(`/api/v1/node-types/${type.id}`)).json()) as {
+		settings: { enrich_pictures: boolean | null };
+		effective_settings: { enrich_pictures: boolean };
+	};
+	expect(saved.settings.enrich_pictures).toBe(true);
+	expect(saved.effective_settings.enrich_pictures).toBe(true);
+});
