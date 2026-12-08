@@ -255,10 +255,7 @@ test('turning a source on or off shows in the sidebar without a reload', async (
 		.filter({ has: page.getByRole('link', { name: 'Explore' }) });
 	await expect(sidebar.getByRole('link', { name: 'Explore' })).toBeVisible();
 	await expect(sidebar.getByRole('link', { name: 'Sources' })).toHaveCount(0);
-	const card = page
-		.getByRole('group', { name: 'Open Library', exact: true })
-		.getByRole('listitem')
-		.filter({ has: page.getByRole('heading', { name: 'Turned on', exact: true }) });
+	const card = page.getByRole('group', { name: 'Open Library', exact: true });
 
 	await card.getByRole('switch', { name: 'Turned on', exact: true }).click();
 	await card.getByRole('button', { name: 'Save', exact: true }).click();
