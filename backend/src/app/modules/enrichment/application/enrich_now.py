@@ -228,9 +228,11 @@ class EnrichNow(
     ) -> list[AcceptedPicture]:
         """The picture to keep as the cover, if the type asks and the item has none."""
         item_type = await self._item_types.of_item(item_id, scope=scope)
-        if item_type is None or item_type.type is None:
-            return []
-        if not item_type.type.enrich_pictures:
+        if (
+            item_type is None
+            or item_type.type is None
+            or not item_type.type.enrich_pictures
+        ):
             return []
         held = await self._pictures.held(actor, item_id)
         if held.has_cover:
