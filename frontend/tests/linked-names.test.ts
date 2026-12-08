@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest';
+import { linkNames, namesIn, typesToLookIn } from '../src/lib/linked-names';
+
+const writtenBy = { source_types: ['book'], target_types: ['author'] };
+const publishedBy = { source_types: ['book'], target_types: ['publisher'] };
+const related = { source_types: [], target_types: ['book'] };
+
+describe('typesToLookIn', () => {
+	it('takes the far end of every connection type that has the item type at one end', () => {
+		expect(typesToLookIn('book', [writtenBy, publishedBy]).sort()).toEqual(['author', 'publisher']);
+	});
+
+	it('also reads a connection type from its other end', () => {
+		expect(typesToLookIn('author', [writtenBy])).toEqual(['book']);
+	});
+
+	it('offers nothing from a connection type with an open end', () => {
+		expect(typesToLookIn('book', [related])).toEqual([]);
+	});
+
+	it('ignores connection types the item type does not fit, and an untyped item', () => {
+		expect(typesToLookIn('film', [writtenBy])).toEqual([]);
+		expect(typesToLookIn(null, [writtenBy])).toEqual([]);
+	});
+
+	it('lets a subtype use the connection types of its parent', () => {
+		expect(typesToLookIn('novel', [writtenBy], new Map([['novel', 'book']]))).toEqual(['author']);
+	});
+});
+
+describe('namesIn', () => {
+	it('reads a text value as one name and a list as one per entry', () => {
+		expect(namesIn('text', ' Roald Dahl ')).toEqual(['Roald Dahl']);
+		expect(namesIn('list', ['Reuben Shepherd', ' ', 'Nyla Rae Shepherd'])).toEqual([
+			'Reuben Shepherd',
+			'Nyla Rae Shepherd'
+		]);
+	});
+
+	it('reads nothing from other kinds, empty text or a sentence', () => {
+		expect(namesIn('number', 3)).toEqual([]);
+		expect(namesIn('longtext', 'Roald Dahl')).toEqual([]);
+		expect(namesIn('text', '')).toEqual([]);
+		expect(namesIn('text', 'x'.repeat(81))).toEqual([]);
+		expect(namesIn('list', 'not a list')).toEqual([]);
+	});
+});
+
+describe('linkNames', () => {
+	const dahl = { id: 'a1', name: 'Roald Dahl', type: 'author' };
+	const hasLink = (found: Map<string, unknown>, key: string) => found.has(key);
+
+	it('matches a name to the one item of that name, ignoring case and accents', () => {
+		const found = linkNames(
+			['roald dahl', 'Zoë'],
+			[dahl, { id: 'a2', name: 'Zoe', type: 'author' }],
+			['author'],
+			'me'
+		);
+		expect(found.get('roald dahl')).toBe(dahl);
+		expect(found.get('zoe')?.id).toBe('a2');
+	});
+
+	it('counts an item that several searches returned once', () => {
+		expect(linkNames(['Roald Dahl'], [dahl, dahl], ['author'], 'me').get('roald dahl')).toBe(dahl);
+	});
+
+	it('leaves out a name that is no item or is several', () => {
+		const twin = { ...dahl, id: 'a3' };
+		expect(hasLink(linkNames(['Nobody'], [dahl], ['author'], 'me'), 'nobody')).toBe(false);
+		expect(linkNames(['Roald Dahl'], [dahl, twin], ['author'], 'me').size).toBe(0);
+	});
+
+	it('counts only items of the types looked in, and never the item itself', () => {
+		const film = { id: 'f1', name: 'Roald Dahl', type: 'film' };
+		expect(linkNames(['Roald Dahl'], [film], ['author'], 'me').size).toBe(0);
+		expect(linkNames(['Roald Dahl'], [dahl], ['author'], 'a1').size).toBe(0);
+		expect(linkNames(['Roald Dahl'], [dahl], [], 'me').size).toBe(0);
+	});
+});

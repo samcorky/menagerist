@@ -1,0 +1,112 @@
+import { expect, test } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/**
+ * A name in a text or list field that is exactly one of the person's items shows as a link to it
+ * (#1231). The item types, the connection type and the items are real; nothing is written.
+ */
+const { makeItemType, cleanUp } = ownedData();
+const edgeTypeIds: string[] = [];
+const itemIds: string[] = [];
+
+test.afterEach(async ({ request }) => {
+	for (const id of itemIds.splice(0)) await request.delete(`/api/v1/nodes/${id}`);
+	await cleanUp(request);
+	for (const id of edgeTypeIds.splice(0)) await request.delete(`/api/v1/edge-types/${id}`);
+});
+
+async function seed(request: import('@playwright/test').APIRequestContext) {
+	const bookType = await makeItemType(request, uniqueName('Book'));
+	const authorType = await makeItemType(request, uniqueName('Author'));
+	const patched = await request.patch(`/api/v1/node-types/${bookType.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					writer: { title: 'Writer', type: 'string', 'x-menagerist': { kind: 'text' } },
+					illustrators: {
+						title: 'Illustrators',
+						type: 'array',
+						items: { type: 'string' },
+						'x-menagerist': { kind: 'list' }
+					},
+					blurb: { title: 'Blurb', type: 'string', 'x-menagerist': { kind: 'text' } }
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	const slug = uniqueName('Written by')
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-');
+	const made = await request.post('/api/v1/edge-types', {
+		data: {
+			slug,
+			label: 'Written by',
+			reverse_label: 'Wrote',
+			directional: true,
+			source_types: [bookType.slug],
+			target_types: [authorType.slug]
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	edgeTypeIds.push(((await made.json()) as { id: string }).id);
+
+	const create = async (name: string, type: string, attributes?: Record<string, unknown>) => {
+		const res = await request.post('/api/v1/nodes', { data: { name, type, attributes } });
+		expect(res.status(), await res.text()).toBe(201);
+		const item = (await res.json()) as { id: string };
+		itemIds.push(item.id);
+		return item;
+	};
+	return { bookType, authorType, create };
+}
+
+test('a name that is one of your items links to it, each name in a list on its own', async ({
+	page,
+	request
+}) => {
+	const { bookType, authorType, create } = await seed(request);
+	const dahl = uniqueName('Roald Dahl');
+	const quentin = uniqueName('Quentin Blake');
+	const sendak = uniqueName('Maurice Sendak');
+	await create(dahl, authorType.slug);
+	const quentinItem = await create(quentin, authorType.slug);
+	// Two of the same name: no guess, so it stays plain.
+	await create(sendak, authorType.slug);
+	await create(sendak, authorType.slug);
+	const book = await create(uniqueName('The BFG'), bookType.slug, {
+		writer: dahl.toUpperCase(),
+		illustrators: [quentin, 'Nobody At All', sendak],
+		blurb: dahl
+	});
+
+	await page.goto(`/items/${book.id}`);
+	const links = page.getByTestId('linked-name');
+	// The writer and blurb (case ignored) and the one illustrator that is an item; not the unknown
+	// name and not the doubled one.
+	await expect(links.first()).toBeVisible();
+	await expect(links.filter({ hasText: dahl.toUpperCase() })).toHaveCount(2);
+	await expect(links.filter({ hasText: quentin })).toHaveCount(1);
+	await expect(links.filter({ hasText: 'Nobody At All' })).toHaveCount(0);
+	await expect(links.filter({ hasText: sendak })).toHaveCount(0);
+	await expect(page.getByText('Nobody At All')).toBeVisible();
+
+	await links.filter({ hasText: quentin }).click();
+	await expect(page).toHaveURL(new RegExp(`/items/${quentinItem.id}$`));
+});
+
+test('a name matching an item of a type the item is not connected to stays plain', async ({
+	page,
+	request
+}) => {
+	const { bookType, create } = await seed(request);
+	const otherType = await makeItemType(request, uniqueName('Film'));
+	const name = uniqueName('The Twits');
+	await create(name, otherType.slug);
+	const book = await create(uniqueName('Matilda'), bookType.slug, { writer: name });
+
+	await page.goto(`/items/${book.id}`);
+	await expect(page.getByText(name)).toBeVisible();
+	await expect(page.getByTestId('linked-name')).toHaveCount(0);
+});
