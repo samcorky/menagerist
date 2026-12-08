@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Pencil, X } from '@lucide/svelte';
+	import { ChevronDown, ChevronUp, Pencil, X } from '@lucide/svelte';
 	import { countNodeTypes, type CollectionResponse } from '$lib/api/client';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
@@ -14,6 +14,9 @@
 		collection,
 		catalogue,
 		allItems,
+		canMoveUp = false,
+		canMoveDown = false,
+		onmove,
 		onedit,
 		onremove
 	}: {
@@ -23,6 +26,10 @@
 		catalogue: Catalogue;
 		/** How many items there are in all, for a card that looks at every item. */
 		allItems: number;
+		/** Whether the card has another above it, or below it, to swap places with. */
+		canMoveUp?: boolean;
+		canMoveDown?: boolean;
+		onmove?: (by: -1 | 1) => void;
 		onedit: () => void;
 		onremove: () => void;
 	} = $props();
@@ -51,6 +58,24 @@
 <CollapsibleSection id="home-card-{card.id}" title={card.title} class="gap-1">
 	{#snippet actions()}
 		<div class="flex shrink-0 items-center gap-1">
+			{#if onmove && (canMoveUp || canMoveDown)}
+				<IconButton
+					label="Move {card.title} up"
+					labelOnTouch={false}
+					disabled={!canMoveUp || offlineController.offline}
+					onclick={() => onmove(-1)}
+				>
+					<ChevronUp />
+				</IconButton>
+				<IconButton
+					label="Move {card.title} down"
+					labelOnTouch={false}
+					disabled={!canMoveDown || offlineController.offline}
+					onclick={() => onmove(1)}
+				>
+					<ChevronDown />
+				</IconButton>
+			{/if}
 			<IconButton
 				label="Edit {card.title}"
 				labelOnTouch={false}
