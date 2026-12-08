@@ -136,6 +136,11 @@
       "sample": "on"
     },
     {
+      "key": "sources:musicbrainz",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:tmdb",
       "unit": "source",
       "sample": "rate-limited"

@@ -22,6 +22,9 @@ from app.modules.enrichment.adapters.platform.reader_provider_settings import (
     ReaderProviderSettings,
 )
 from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
+from app.modules.enrichment.adapters.providers.musicbrainz_provider import (
+    MusicBrainzProvider,
+)
 from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
@@ -45,7 +48,7 @@ def get_provider_registry() -> ProviderRegistry:
     on. Each is wrapped in the cache and the throttle, so no source is asked faster
     than its setting or asked the same thing twice. TMDB needs the owner's access token
     from the deployment settings and says so when a lookup is asked for without one.
-    MusicBrainz is added here by its own issue.
+    MusicBrainz is held to one request a second, so each of its lookups is one request.
     """
     store = get_short_lived_store()
     settings = get_provider_settings()
@@ -56,6 +59,7 @@ def get_provider_registry() -> ProviderRegistry:
         [
             CachedProvider(OpenLibraryProvider(http), store, settings, health),
             CachedProvider(WikidataProvider(http), store, settings, health),
+            CachedProvider(MusicBrainzProvider(http), store, settings, health),
             CachedProvider(
                 TmdbProvider(http, token.get_secret_value() if token else None),
                 store,

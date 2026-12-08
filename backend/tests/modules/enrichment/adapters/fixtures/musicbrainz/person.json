@@ -1,0 +1,96 @@
+{
+  "id": "4d5447d7-c61c-4120-ba1b-d7f471d385b9",
+  "name": "John Lennon",
+  "sort-name": "Lennon, John",
+  "type": "Person",
+  "gender": "Male",
+  "country": "GB",
+  "disambiguation": "The Beatles",
+  "area": {
+    "name": "United Kingdom"
+  },
+  "begin-area": {
+    "name": "Liverpool"
+  },
+  "life-span": {
+    "begin": "1940-10-09",
+    "ended": true,
+    "end": "1980-12-08"
+  },
+  "aliases": [
+    {
+      "name": "Booker Table and The Maitre D's"
+    },
+    {
+      "name": "Dad"
+    },
+    {
+      "name": "Dr. Dream"
+    },
+    {
+      "name": "Dr. Winston O'Boogie"
+    },
+    {
+      "name": "Dwarf McDougal"
+    },
+    {
+      "name": "D\u017e.Lenons"
+    },
+    {
+      "name": "Hon. John St. John Johnson"
+    },
+    {
+      "name": "J. Lennon"
+    }
+  ],
+  "genres": [
+    {
+      "name": "classic rock",
+      "count": 2
+    },
+    {
+      "name": "experimental",
+      "count": 6
+    },
+    {
+      "name": "pop",
+      "count": 7
+    },
+    {
+      "name": "pop rock",
+      "count": 2
+    },
+    {
+      "name": "rock",
+      "count": 12
+    },
+    {
+      "name": "rock and roll",
+      "count": 1
+    },
+    {
+      "name": "singer-songwriter",
+      "count": 4
+    }
+  ],
+  "relations": [
+    {
+      "type": "IMDb",
+      "url": {
+        "resource": "https://www.imdb.com/name/nm0006168/"
+      }
+    },
+    {
+      "type": "official homepage",
+      "url": {
+        "resource": "https://www.johnlennon.com/"
+      }
+    },
+    {
+      "type": "wikidata",
+      "url": {
+        "resource": "https://www.wikidata.org/wiki/Q1203"
+      }
+    }
+  ]
+}

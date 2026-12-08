@@ -1,0 +1,46 @@
+{
+  "count": 104,
+  "offset": 0,
+  "artists": [
+    {
+      "id": "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+      "type": "Group",
+      "score": 100,
+      "name": "The Beatles",
+      "sort-name": "Beatles, The",
+      "country": "GB",
+      "disambiguation": "UK rock band, \u201cThe Fab Four\u201d",
+      "life-span": {
+        "begin": "1960-03-27",
+        "end": "1970-04-10",
+        "ended": true
+      }
+    },
+    {
+      "id": "5e685f9e-83bb-423c-acfa-487e34f15ffd",
+      "type": "Group",
+      "score": 59,
+      "name": "The Tape-beatles",
+      "sort-name": "Tape-beatles, The",
+      "country": "US",
+      "disambiguation": "US multimedia group",
+      "life-span": {
+        "begin": "1986-12",
+        "ended": null
+      }
+    },
+    {
+      "id": "0f697bc6-6df7-41c9-b550-39981e520d70",
+      "type": "Group",
+      "score": 59,
+      "name": "The Beatles Revival Band",
+      "sort-name": "Beatles Revival Band, The",
+      "country": "DE",
+      "disambiguation": "German cover band",
+      "life-span": {
+        "begin": "1976",
+        "ended": null
+      }
+    }
+  ]
+}

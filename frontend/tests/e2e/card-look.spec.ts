@@ -154,3 +154,43 @@ test('the type editor can ask the one-click fill to keep a source picture as the
 	expect(saved.settings.enrich_pictures).toBe(true);
 	expect(saved.effective_settings.enrich_pictures).toBe(true);
 });
+
+test('a type that shows whole pictures does so for a picture a source offers too', async ({
+	page,
+	request
+}) => {
+	const type = await typeWith(request, { card_fit: 'fit' });
+	const item = await makeItem(request, uniqueName('Whole live'), type.slug);
+	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+		route.fulfill({ body: RED, contentType: 'image/png' })
+	);
+	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
+		const response = await route.fetch();
+		const items = (await response.json()) as { id: string }[];
+		await route.fulfill({
+			response,
+			json: items.map((found) =>
+				found.id === item.id
+					? {
+							...found,
+							source_picture: {
+								provider: 'tmdb',
+								ref: 'poster.jpg',
+								url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg'
+							}
+						}
+					: found
+			)
+		});
+	});
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/items');
+	await page.getByRole('button', { name: /grid/i }).first().click();
+
+	const picture = page
+		.getByRole('link', { name: item.name })
+		.first()
+		.locator('img[src$="/images/poster.jpg"]');
+	await expect(picture).toBeVisible();
+	await expect(picture).toHaveCSS('object-fit', 'contain');
+});

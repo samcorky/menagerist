@@ -36,4 +36,14 @@ WORKS: Final[Mapping[str, tuple[str, ...]]] = {
     "isbn_13": ("isbn",),
     "isbn_10": ("isbn",),
 }
-FIELD_NAMES: Final[Mapping[str, tuple[str, ...]]] = {**PEOPLE, **WORKS}
+MUSIC: Final[Mapping[str, tuple[str, ...]]] = {
+    "labels": ("record label",),
+    "catalogue_numbers": ("catalog number", "catalog no", "catalogue no", "cat no"),
+    "tracks": ("track list", "tracklist", "track listing"),
+    "track_count": ("tracks", "number of tracks"),
+    "formats": ("media",),
+    "release_type": ("type",),
+    "formed": ("founded", "started"),
+    "disbanded": ("ended", "split"),
+}
+FIELD_NAMES: Final[Mapping[str, tuple[str, ...]]] = {**PEOPLE, **WORKS, **MUSIC}

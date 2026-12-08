@@ -1,0 +1,116 @@
+{
+  "id": "b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+  "name": "The Beatles",
+  "sort-name": "Beatles, The",
+  "type": "Group",
+  "gender": null,
+  "country": "GB",
+  "disambiguation": "UK rock band, \u201cThe Fab Four\u201d",
+  "area": {
+    "name": "United Kingdom"
+  },
+  "begin-area": {
+    "name": "Liverpool"
+  },
+  "life-span": {
+    "begin": "1960-03-27",
+    "ended": true,
+    "end": "1970-04-10"
+  },
+  "aliases": [
+    {
+      "name": "Beatles"
+    },
+    {
+      "name": "Beetles"
+    },
+    {
+      "name": "B\u00edtlarnir"
+    },
+    {
+      "name": "Die Beatles"
+    },
+    {
+      "name": "I Beatles"
+    },
+    {
+      "name": "Les Beatles"
+    },
+    {
+      "name": "Los Beatles"
+    },
+    {
+      "name": "The Beatles"
+    }
+  ],
+  "genres": [
+    {
+      "name": "britpop",
+      "count": 2
+    },
+    {
+      "name": "classic rock",
+      "count": 5
+    },
+    {
+      "name": "experimental rock",
+      "count": 3
+    },
+    {
+      "name": "folk rock",
+      "count": 3
+    },
+    {
+      "name": "mainstream rock",
+      "count": 2
+    },
+    {
+      "name": "merseybeat",
+      "count": 19
+    },
+    {
+      "name": "pop",
+      "count": 32
+    },
+    {
+      "name": "pop rock",
+      "count": 27
+    },
+    {
+      "name": "psychedelic pop",
+      "count": 19
+    },
+    {
+      "name": "psychedelic rock",
+      "count": 10
+    },
+    {
+      "name": "rock",
+      "count": 51
+    },
+    {
+      "name": "rock and roll",
+      "count": 5
+    }
+  ],
+  "relations": [
+    {
+      "type": "IMDb",
+      "url": {
+        "resource": "https://www.imdb.com/name/nm1397313/"
+      }
+    },
+    {
+      "type": "official homepage",
+      "url": {
+        "resource": "https://www.thebeatles.com/"
+      }
+    },
+    {
+      "type": "wikidata",
+      "url": {
+        "resource": "https://www.wikidata.org/wiki/Q1299"
+      }
+    }
+  ]
+}

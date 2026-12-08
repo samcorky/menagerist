@@ -360,6 +360,31 @@ async def test_the_source_is_not_asked_faster_than_its_rate(
     assert 0 < slept[0] <= 1
 
 
+async def test_lookups_sent_together_queue_for_a_source_held_to_one_a_second(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A screen that searches every kind at once is served one lookup a second."""
+    slept: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        clock.shift(timedelta(seconds=seconds))
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    cached, inner = build(the_policy=policy(per_second=1))
+    with time_machine.travel(NOW, tick=False) as clock:
+        answers = await asyncio.gather(
+            cached.search("book", "a"),
+            cached.search("book", "b"),
+            cached.search("book", "c"),
+        )
+
+    assert len(answers) == 3
+    assert inner.calls == 3
+    # Two of them waited, the second for one second and the third for two.
+    assert 2 <= len(slept) <= 3
+
+
 async def test_a_lookup_answered_from_the_cache_costs_the_source_nothing() -> None:
     """Only a real call counts against the rate."""
     cached, inner = build(the_policy=policy(per_second=1))
@@ -539,8 +564,39 @@ def refuse(inner: InMemoryEnrichmentProvider, seconds: int | None) -> list[str]:
     inner.search = lambda *a, **k: refused("search")  # type: ignore[method-assign]
     inner.fetch = lambda *a, **k: refused("fetch")  # type: ignore[method-assign]
     inner.record = lambda *a, **k: refused("record")  # type: ignore[method-assign]
-    inner.image = lambda *a, **k: refused("image")  # type: ignore[method-assign]
     return asked
+
+
+async def test_a_picture_is_served_while_the_source_has_asked_for_quiet() -> None:
+    """Pictures come from another service than lookups, so a pause is not theirs."""
+    with time_machine.travel(NOW, tick=False):
+        cached, inner = build()
+        refuse(inner, 60)
+        inner.images["9705237"] = ProviderImage(content_type="image/jpeg", data=b"j")
+        inner.large_images["9705237"] = ProviderImage(
+            content_type="image/jpeg", data=b"J"
+        )
+        with pytest.raises(ProviderUnavailableError):
+            await cached.search("book", "dune")
+
+        assert (await cached.image("9705237")).data == b"j"
+        assert (await cached.large_image("9705237")).data == b"J"
+
+
+async def test_a_picture_that_cannot_be_fetched_does_not_pause_lookups() -> None:
+    """A cover failing says nothing about the source's lookups."""
+    cached, inner = build()
+
+    async def fails(*args: object, **kwargs: object) -> NoReturn:
+        raise ProviderUnavailableError(
+            failure=SourceFailure.UNREACHABLE, retry_after=30
+        )
+
+    inner.image = fails  # type: ignore[method-assign]
+    with pytest.raises(ProviderUnavailableError):
+        await cached.image("cover")
+
+    assert await cached.search("book", "dune")
 
 
 @pytest.mark.parametrize(
@@ -549,9 +605,8 @@ def refuse(inner: InMemoryEnrichmentProvider, seconds: int | None) -> list[str]:
         lambda c: c.search("book", "dune"),
         lambda c: c.fetch("book", "B1"),
         lambda c: c.record("book", "B1"),
-        lambda c: c.image("cover"),
     ],
-    ids=["search", "fetch", "record", "image"],
+    ids=["search", "fetch", "record"],
 )
 async def test_a_source_that_asked_for_time_is_sent_nothing_until_it_is_up(
     call: Callable[[CachedProvider], Awaitable[object]],

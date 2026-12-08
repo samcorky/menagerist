@@ -40,6 +40,7 @@
 	const id = $props.id();
 	// A picture that cannot be loaded leaves the same empty box as no picture.
 	let broken = $state(false);
+	let loaded = $state(false);
 	const lines = $derived(recordLines(candidate.details));
 </script>
 
@@ -48,13 +49,15 @@
 	class="relative flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-3 focus-within:bg-accent hover:bg-accent sm:items-center"
 >
 	{#if withPictures}
-		<span class="h-[4.5rem] w-12 shrink-0 overflow-hidden rounded bg-muted">
+		<!-- The picture keeps its own shape: a square album cover is not cropped to a book's. -->
+		<span class="h-[4.5rem] w-16 shrink-0 {loaded ? '' : 'rounded bg-muted'}">
 			{#if candidate.image_url && !broken}
 				<img
 					src={candidate.image_url}
 					alt=""
 					loading="lazy"
-					class="size-full object-cover"
+					class="size-full rounded-sm object-contain"
+					onload={() => (loaded = true)}
 					onerror={() => (broken = true)}
 				/>
 			{/if}

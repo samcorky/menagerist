@@ -69,6 +69,22 @@ def test_a_work_is_kept_apart_from_what_names_the_same_thing() -> None:
         ("tmdbmovie", "tt0133093", None),
         ("olauthor", "/authors/OL79034A", "olauthor:OL79034A"),
         ("olauthor", "OL45804W", None),
+        (
+            "mbartist",
+            "B10BBBFC-CF9E-42E0-BE17-E2C3E1D2600D",
+            "mbartist:b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d",
+        ),
+        (
+            "mbrelease",
+            "cf754b8b-fc50-47b5-b460-a94c61b2fef3",
+            "mbrelease:cf754b8b-fc50-47b5-b460-a94c61b2fef3",
+        ),
+        (
+            "mbgroup",
+            "9162580e-5df4-32de-80cc-f45a8d8a9b1d",
+            "mbgroup:9162580e-5df4-32de-80cc-f45a8d8a9b1d",
+        ),
+        ("mbartist", "not-a-uuid", None),
     ],
 )
 def test_one_sources_own_numbers_are_ids_others_can_pass_on(
@@ -91,3 +107,20 @@ def test_sources_that_name_a_kind_differently_still_meet(
 ) -> None:
     """An author at one source is a person at another."""
     assert same_kinds(kind) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("602567713449", "barcode:00602567713449"),
+        ("00602567713449", "barcode:00602567713449"),
+        ("0 602567 713449", "barcode:00602567713449"),
+        ("12345", None),
+        ("abc", None),
+    ],
+)
+def test_a_barcode_is_the_same_however_many_zeros_it_was_written_with(
+    raw: str, expected: str | None
+) -> None:
+    """A UPC and its EAN-13 form name one product, so they match."""
+    assert identifier("barcode", raw) == expected

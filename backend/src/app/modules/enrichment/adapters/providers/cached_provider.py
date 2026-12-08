@@ -55,6 +55,10 @@ logger = structlog.get_logger()
 CACHE_VERSION: Final = 5
 # The longest a lookup waits for the next second before it asks the caller to retry.
 MAX_WAIT_SECONDS: Final = 1.5
+# How many seconds a lookup may queue for. A screen that searches every kind of a
+# source at once sends several together, and a source held to one a second takes them
+# one by one.
+ADMIT_ATTEMPTS: Final = 4
 _ONE_SECOND: Final = timedelta(seconds=1)
 
 
@@ -183,23 +187,16 @@ class CachedProvider:
         """Return the picture as the source gives it.
 
         A picture is neither kept here nor counted against the lookup rate: the
-        browser keeps it, and the route that serves it has its own allowance.
+        browser keeps it, and the route that serves it has its own allowance. It is
+        also neither held by a pause the source asked for nor the cause of one, since
+        a source's pictures are served by another service than its lookups (MusicBrainz
+        asking for quiet says nothing about the Cover Art Archive).
         """
-        await self._hold()
-        try:
-            return await self._provider.image(ref)
-        except ProviderUnavailableError as exc:
-            await self._pause(exc.retry_after)
-            raise
+        return await self._provider.image(ref)
 
     async def large_image(self, ref: str) -> ProviderImage:
         """Return the larger picture, passed on as `image` is: never kept or counted."""
-        await self._hold()
-        try:
-            return await self._provider.large_image(ref)
-        except ProviderUnavailableError as exc:
-            await self._pause(exc.retry_after)
-            raise
+        return await self._provider.large_image(ref)
 
     async def _recorded[T](self, call: Awaitable[T]) -> T:
         """Await a call to the source and record how it went."""
@@ -251,13 +248,13 @@ class CachedProvider:
 
     async def _admit(self, policy: ProviderPolicy) -> None:
         """Hold a lookup that has to go out to the source's rate, or say to retry."""
-        for attempt in range(2):
+        for attempt in range(ADMIT_ATTEMPTS):
             await self._hold()
             window = await self._hit()
             if window.count <= policy.lookups_per_second:
                 return
             wait = window.resets_in.total_seconds()
-            if attempt == 1 or wait > MAX_WAIT_SECONDS:
+            if attempt == ADMIT_ATTEMPTS - 1 or wait > MAX_WAIT_SECONDS:
                 msg = f"{self.info.label} is being asked as fast as it allows."
                 raise ProviderBusyError(msg, retry_after=max(1, math.ceil(wait)))
             await asyncio.sleep(wait)

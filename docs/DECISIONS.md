@@ -2781,3 +2781,24 @@ another source field already has, or tags.
   next review treats the field as new. Nothing else about the link changes.
 - Take back always clears; it does not restore an older value, which would need the before-value
   kept far longer than the undo window.
+
+---
+
+## MusicBrainz is an enrichment source, held to one request a second (2026-12-08)
+
+- Three kinds: **releases** (one issue of an album: label, catalogue number, format, barcode and
+  track list), **albums** (the release group) and **artists** (a person is born and dies; a band
+  forms and disbands).
+- MusicBrainz allows an application one request a second, so every lookup is one request: a
+  release is read with its artists, labels, tracks and album in the same reply, and the setting
+  for lookups a second cannot be raised above 1. A record page shows a release's artists but no
+  artist's discography, which would need a second request.
+- A track list maps to a list field, one line a track ("3. Title (3:27)", numbered by disc when
+  there are several), at most 500. A repeating group of title and duration is not a target of the
+  mapping step yet, so it is not offered.
+- Its ids join the shared ones: its own (`mbrelease`, `mbgroup`, `mbartist`), a release's
+  `barcode`, and the IMDb and Wikidata ids it links an artist to, so a person found at TMDB or
+  Wikidata is recognised here.
+- Cover art comes from the Cover Art Archive, shown live and never kept (`pictures_saveable` is
+  off), since it carries its owners' rights. An administrator's contact in
+  `MENAGERIST_HTTP_CONTACT` is what the User-Agent MusicBrainz asks for carries.

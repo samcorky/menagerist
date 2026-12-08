@@ -134,6 +134,16 @@ Configuration for the media module.
 
 ## Enrichment sources
 
+### MusicBrainz
+
+MusicBrainz, an open music database: no key is needed, but it is rate limited.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_MUSICBRAINZ_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
+| `MENAGERIST_ENRICHMENT_MUSICBRAINZ_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_MUSICBRAINZ_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 1 | Admin setting | How many lookups this server makes to MusicBrainz each second, across all workers. MusicBrainz allows an application one request a second, and each lookup here is one request, so this cannot be raised. |
+
 ### Open Library
 
 Open Library, a book source: no key is needed, so only the shared switch.
