@@ -506,7 +506,8 @@ test('after opening a result, typing in the same top-bar field searches again', 
 
 test('a setting is found, opened at its section and highlighted', async ({ page }) => {
 	await openWithSlash(page);
-	await input(page).fill('keep');
+	// Specific enough that the sources' own "Keep lookups for" settings do not crowd it out.
+	await input(page).fill('backups to keep');
 	const row = popup(page).locator('[role="option"][data-value="setting:backup.keep_last"]');
 	await expect(row).toBeVisible();
 	await row.click();
