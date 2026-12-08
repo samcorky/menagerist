@@ -10,6 +10,7 @@ from app.modules.enrichment.domain.combined_review import (
     same_value,
 )
 from app.shared_kernel.field_hash import value_hash
+from app.shared_kernel.three_way import is_empty
 
 
 @dataclass(kw_only=True)
@@ -18,6 +19,8 @@ class Contribution:
 
     `hashes` are the digests of its fields that were written, `mapping` where those
     went, and `given`, by list field, the digest of each of its entries the item has.
+    A value the item already held that the source states the same also counts, so it
+    shows as given by that source too.
     """
 
     hashes: dict[str, str] = field(default_factory=dict)
@@ -41,15 +44,23 @@ def contributions(
     A source gave a field when its value is the one written, or for a list, when an
     entry of its own is in it. Its digest is of its own value, so a review of that
     source alone reads it rightly. List entries the item already had count as given
-    too, so removing one later keeps it removed.
+    too, so removing one later keeps it removed. A field left alone that holds what a
+    source offers is one that source agrees with, and it is recorded as given by it,
+    so a source found later shows the values it matches.
     """
     gave: dict[str, Contribution] = {}
     for row in rows:
         value = written.get(row.target, row.current)
         for offer in row.offers:
             entries = _held_entries(offer, value)
-            took = row.target in written and (
-                bool(entries) or same_value(row.target_kind, offer.value, value)
+            agrees = (
+                row.target not in written
+                and not is_empty(value)
+                and same_value(row.target_kind, offer.value, value)
+            )
+            took = agrees or (
+                row.target in written
+                and (bool(entries) or same_value(row.target_kind, offer.value, value))
             )
             if not took and not entries:
                 continue
