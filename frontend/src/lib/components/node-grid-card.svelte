@@ -134,7 +134,11 @@
 			>
 				<p class="min-w-0 truncate text-sm leading-tight font-medium">{item.name}</p>
 				{#if categoryLabel}
-					<p class="truncate text-xs text-white/80">{categoryLabel}</p>
+					<p class="flex min-w-0 items-center gap-1 text-xs text-white/80">
+						<!-- The type's own icon, white so it reads on the picture. -->
+						<TypeIcon icon={typeIcon} colour={null} class="text-sm text-white/90" />
+						<span class="truncate">{categoryLabel}</span>
+					</p>
 				{/if}
 			</div>
 		{:else}

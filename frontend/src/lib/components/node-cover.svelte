@@ -132,12 +132,20 @@
 {/snippet}
 
 {#snippet smallSourceBadge(key: string)}
+	<!-- A dot with the source's initial; where the card is hovered or focused (it is a `group`), it
+	     opens to say whose picture it is. -->
 	<span
 		data-testid="source-picture-mark"
 		title="Picture from {sourceLabel(providers, key)}"
-		class="pointer-events-none z-10 col-start-1 row-start-1 m-1 inline-flex size-4 items-center justify-center self-start justify-self-start rounded-full bg-black/80 text-[9px] leading-none font-semibold text-white uppercase"
+		class="pointer-events-none z-10 col-start-1 row-start-1 m-1 inline-flex h-4 max-w-[calc(100%-0.5rem)] items-center justify-center gap-1 self-start justify-self-start overflow-hidden rounded-full bg-black/80 px-[0.3125rem] text-[9px] leading-none font-semibold whitespace-nowrap text-white uppercase transition-[padding] group-focus-within:px-1.5 group-hover:px-1.5"
 	>
 		<span aria-hidden="true">{sourceLabel(providers, key).charAt(0)}</span>
+		<span
+			aria-hidden="true"
+			class="hidden truncate font-medium tracking-normal normal-case group-focus-within:inline group-hover:inline pointer-coarse:hidden"
+		>
+			{sourceLabel(providers, key)}
+		</span>
 		<span class="sr-only">Picture from {sourceLabel(providers, key)}</span>
 	</span>
 {/snippet}
