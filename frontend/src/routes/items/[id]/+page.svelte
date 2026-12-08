@@ -91,6 +91,7 @@
 		linkNames,
 		namesIn,
 		endsOf,
+		itemsNaming,
 		provideNameLinks,
 		typesToLookIn,
 		waysToConnect,
@@ -271,6 +272,45 @@
 	);
 	// Those with one way to connect can be connected together; one with a choice stays by its field.
 	const connectableTogether = $derived(unconnectedNames.filter((entry) => entry.ways.length === 1));
+	// Items of the person's whose fields name this one, found by its name.
+	let namingThis = $state.raw<LinkedItem[]>([]);
+	$effect(() => {
+		const name = node?.name ?? '';
+		const lookIn = typesToLink;
+		const self = nodeId;
+		const parents = parentOfType;
+		if (!name.trim() || lookIn.length === 0) {
+			namingThis = [];
+			return;
+		}
+		let current = true;
+		const timer = setTimeout(async () => {
+			const answer = await listNodes({ query: { q: name, limit: 50 } });
+			if (!current) return;
+			namingThis = itemsNaming(name, answer.data ?? [], lookIn, self, parents);
+		}, 300);
+		return () => {
+			current = false;
+			clearTimeout(timer);
+		};
+	});
+	// Each of them not yet connected here, with the ways it could be, read from its own end.
+	const namingOffers = $derived(
+		namingThis
+			.map((item) => {
+				const connected = edges.some((e) => e.source_id === item.id || e.target_id === item.id);
+				const choices = connectionChoices(edgeTypes, item.type ?? null, parentOfType);
+				return { item, ways: waysToConnect(choices, node?.type, connected, parentOfType) };
+			})
+			.filter((offer) => offer.ways.length > 0)
+	);
+	const namingTogether = $derived(namingOffers.filter((offer) => offer.ways.length === 1));
+	let connectingNaming = $state(false);
+	async function connectNaming() {
+		connectingNaming = true;
+		for (const offer of namingTogether) await connectName(offer.item, offer.ways[0], true);
+		connectingNaming = false;
+	}
 	let connectingAll = $state(false);
 	async function connectAll() {
 		connectingAll = true;
@@ -279,10 +319,10 @@
 	}
 
 	// Connect this item to the item a name in one of its fields names, the way the person picked.
-	async function connectName(item: LinkedItem, way: Way) {
-		const result = await createEdge({
-			body: { ...endsOf(way, nodeId, item.id), type: way.typeSlug, attributes: {} }
-		});
+	// `naming` is an item whose own field names this one, so it sits at the end the way says.
+	async function connectName(item: LinkedItem, way: Way, naming = false) {
+		const ends = naming ? endsOf(way, item.id, nodeId) : endsOf(way, nodeId, item.id);
+		const result = await createEdge({ body: { ...ends, type: way.typeSlug, attributes: {} } });
 		if (result.error || !result.data) {
 			const { title, description: desc } = networkAwareError(result);
 			toast.error(title, { description: desc });
@@ -1460,6 +1500,31 @@
 									</Button>
 								{:else}
 									choose how below.
+								{/if}
+							</p>
+						{/if}
+						{#if namingOffers.length > 0}
+							<p
+								data-testid="names-this"
+								class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+							>
+								{namingOffers.length === 1
+									? '1 of your items names this one:'
+									: `${namingOffers.length} of your items name this one:`}
+								{#if namingTogether.length > 0}
+									<Button
+										variant="outline"
+										size="sm"
+										data-testid="connect-naming"
+										disabled={connectingNaming}
+										onclick={connectNaming}
+									>
+										{namingTogether.length === 1
+											? 'Connect it'
+											: `Connect ${namingTogether.length}`}
+									</Button>
+								{:else}
+									open them to choose how.
 								{/if}
 							</p>
 						{/if}

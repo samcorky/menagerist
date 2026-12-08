@@ -130,3 +130,36 @@ export function endsOf(way: Way, selfId: string, otherId: string) {
 		? { source_id: otherId, target_id: selfId }
 		: { source_id: selfId, target_id: otherId };
 }
+
+/** An item as a search returns it, with the values in its fields. */
+export type SearchedItem = LinkedItem & { attributes?: Record<string, unknown> };
+
+/** Whether a field's value is, or among its list entries holds, exactly `key` (folded). */
+function holds(value: unknown, key: string): boolean {
+	if (typeof value === 'string') return foldText(value.trim()) === key;
+	return Array.isArray(value) && value.some((entry) => holds(entry, key));
+}
+
+/**
+ * The items that name `name` in one of their fields, the other way round from `linkNames`: only
+ * items of `lookIn` types, never `selfId`, each once. A name is a whole value, or a whole entry
+ * of a list, matched ignoring case and accents.
+ */
+export function itemsNaming(
+	name: string,
+	candidates: readonly SearchedItem[],
+	lookIn: readonly string[],
+	selfId: string,
+	parents?: ParentsByType
+): LinkedItem[] {
+	const key = foldText(name.trim());
+	if (key === '' || lookIn.length === 0) return [];
+	const found = new Map<string, LinkedItem>();
+	for (const item of candidates) {
+		if (item.id === selfId || !allowsItemType(lookIn, item.type, parents)) continue;
+		if (Object.values(item.attributes ?? {}).some((value) => holds(value, key))) {
+			found.set(item.id, { id: item.id, name: item.name, type: item.type });
+		}
+	}
+	return [...found.values()];
+}

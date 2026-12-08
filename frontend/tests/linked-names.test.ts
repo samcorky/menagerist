@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { endsOf, linkNames, namesIn, typesToLookIn, waysToConnect } from '../src/lib/linked-names';
+import {
+	endsOf,
+	itemsNaming,
+	linkNames,
+	namesIn,
+	typesToLookIn,
+	waysToConnect
+} from '../src/lib/linked-names';
 
 const writtenBy = { source_types: ['book'], target_types: ['author'] };
 const publishedBy = { source_types: ['book'], target_types: ['publisher'] };
@@ -113,5 +120,40 @@ describe('waysToConnect', () => {
 		expect(
 			endsOf(waysToConnect([choice('a:reverse', [], true)], 'x', false)[0], 'me', 'them')
 		).toEqual({ source_id: 'them', target_id: 'me' });
+	});
+});
+
+describe('itemsNaming', () => {
+	const book = (id: string, attributes: Record<string, unknown>, type = 'book') => ({
+		id,
+		name: `Book ${id}`,
+		type,
+		attributes
+	});
+
+	it('finds the items that name it as a whole value or a whole list entry, ignoring case', () => {
+		const found = itemsNaming(
+			'Roald Dahl',
+			[
+				book('a', { writer: 'ROALD DAHL' }),
+				book('b', { illustrators: ['Quentin Blake', 'roald dahl'] }),
+				book('c', { writer: 'Roald Dahl and friends' })
+			],
+			['book'],
+			'me'
+		);
+		expect(found.map((item) => item.id)).toEqual(['a', 'b']);
+	});
+
+	it('leaves out other types, the item itself, and gives nothing for no name or no types', () => {
+		const items = [book('a', { w: 'Dahl' }, 'film'), book('me', { w: 'Dahl' })];
+		expect(itemsNaming('Dahl', items, ['book'], 'me')).toEqual([]);
+		expect(itemsNaming(' ', items, ['book'], 'x')).toEqual([]);
+		expect(itemsNaming('Dahl', items, [], 'x')).toEqual([]);
+	});
+
+	it('counts an item once, however many fields name it', () => {
+		const found = itemsNaming('Dahl', [book('a', { w: 'Dahl', x: ['Dahl'] })], ['book'], 'me');
+		expect(found).toHaveLength(1);
 	});
 });
