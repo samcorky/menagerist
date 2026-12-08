@@ -56,6 +56,13 @@ describe('SourceRecordCard', () => {
 		expect(html()).not.toContain('another edition');
 	});
 
+	it('says how many other items are already matched to the record, and nothing when none are', () => {
+		expect(html({ alsoMatched: 1 })).toContain('Also matched to 1 other item');
+		expect(html({ alsoMatched: 3 })).toContain('Also matched to 3 other items');
+		expect(html({ alsoMatched: 0 })).not.toContain('Also matched');
+		expect(html()).not.toContain('Also matched');
+	});
+
 	it('runs short details together on one line, so the card stays short', () => {
 		const out = html({
 			candidate: candidate({ details: ['1985', '116 minutes', 'Robert Zemeckis'] })

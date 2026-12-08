@@ -25186,25 +25186,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CandidateResponse"
-                  },
-                  "title": "Response Search Item Candidates",
-                  "description": "Each entry is a `CandidateResponse`."
+                  "$ref": "#/components/schemas/CandidatePageResponse"
                 },
-                "example": [
-                  {
-                    "external_id": "603",
-                    "title": "The Matrix",
-                    "details": [
-                      "1999",
-                      "Warner Bros."
-                    ],
-                    "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
-                    "url": "https://www.themoviedb.org/movie/603"
-                  }
-                ]
+                "example": {
+                  "records": [
+                    {
+                      "record": {
+                        "external_id": "603",
+                        "title": "The Matrix",
+                        "details": [
+                          "1999",
+                          "Warner Bros."
+                        ],
+                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                        "url": "https://www.themoviedb.org/movie/603"
+                      },
+                      "other_items": 0
+                    }
+                  ],
+                  "has_more": false
+                }
               }
             }
           },
@@ -46111,6 +46112,50 @@
           }
         ]
       },
+      "CandidatePageResponse": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/FoundCandidateResponse"
+            },
+            "type": "array",
+            "title": "Records",
+            "description": "The results on this page, best match first."
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More",
+            "description": "Whether the source has more results after this page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "records",
+          "has_more"
+        ],
+        "title": "CandidatePageResponse",
+        "description": "One page of search results.",
+        "examples": [
+          {
+            "has_more": false,
+            "records": [
+              {
+                "other_items": 0,
+                "record": {
+                  "details": [
+                    "1999",
+                    "Warner Bros."
+                  ],
+                  "external_id": "603",
+                  "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                  "title": "The Matrix",
+                  "url": "https://www.themoviedb.org/movie/603"
+                }
+              }
+            ]
+          }
+        ]
+      },
       "CandidateResponse": {
         "properties": {
           "external_id": {
@@ -49298,6 +49343,41 @@
             "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "kind": "checksum_mismatch",
             "member": "data/nodes.ndjson"
+          }
+        ]
+      },
+      "FoundCandidateResponse": {
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/CandidateResponse",
+            "description": "The record the source offers."
+          },
+          "other_items": {
+            "type": "integer",
+            "title": "Other Items",
+            "description": "How many other items of yours are already matched to this record."
+          }
+        },
+        "type": "object",
+        "required": [
+          "record",
+          "other_items"
+        ],
+        "title": "FoundCandidateResponse",
+        "description": "A search result, with how many of the person's other items it is matched to.",
+        "examples": [
+          {
+            "other_items": 1,
+            "record": {
+              "details": [
+                "1999",
+                "Warner Bros."
+              ],
+              "external_id": "603",
+              "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+              "title": "The Matrix",
+              "url": "https://www.themoviedb.org/movie/603"
+            }
           }
         ]
       },
@@ -56179,6 +56259,13 @@
             "type": "string",
             "title": "Text",
             "description": "What to look for: a title, a name, or a barcode or ISBN."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset",
+            "description": "How many results to skip, to read the page after those shown.",
+            "default": 0
           }
         },
         "additionalProperties": false,

@@ -252,7 +252,9 @@ test('duplicating as a type with sources says what you have and looks for the co
 			]
 		})
 	);
-	await page.route('**/enrichment/items/*/search', (route) => route.fulfill({ json: [] }));
+	await page.route('**/enrichment/items/*/search', (route) =>
+		route.fulfill({ json: { records: [], has_more: false } })
+	);
 
 	const dialog = await openAs(page, item.id, person.label);
 	await expect(
