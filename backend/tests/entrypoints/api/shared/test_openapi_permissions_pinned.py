@@ -22,6 +22,11 @@ if TYPE_CHECKING:
 EXPECTED: dict[tuple[str, str], str] = {
     ("/api/v1/system/browser", "post"): "system:diagnostics:read",
     ("/api/v1/system/health/ready/detail", "get"): "system:diagnostics:read",
+    ("/api/v1/enrichment/cache", "delete"): "enrichment:cache:clear",
+    (
+        "/api/v1/enrichment/providers/{provider}/cache",
+        "delete",
+    ): "enrichment:cache:clear",
     ("/api/v1/backups", "get"): "backup:archive:read",
     ("/api/v1/backups", "post"): "backup:archive:create",
     ("/api/v1/backups/prune", "post"): "backup:archive:delete",

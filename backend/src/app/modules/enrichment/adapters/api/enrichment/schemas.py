@@ -561,6 +561,19 @@ class LookupGroupResponse(BaseModel):
         )
 
 
+class ClearedCacheResponse(BaseModel):
+    """How many cached lookups were forgotten."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"entries": 42, "sources": 1}]}
+    )
+
+    entries: NonNegativeInt = Field(
+        description="How many cached lookups were forgotten."
+    )
+    sources: NonNegativeInt = Field(description="How many sources were cleared.")
+
+
 class SourceCreditResponse(BaseModel):
     """A source that is owed a credit, and whether it is turned off."""
 

@@ -336,6 +336,14 @@ ALLOWED: dict[Route, str] = {
     ),
     ("GET", "/api/v1/system/version/detail"): DIAGNOSTICS,
     ("POST", "/api/v1/system/version/check"): DIAGNOSTICS,
+    ("DELETE", "/api/v1/enrichment/cache"): (
+        "administrator-only: clears every source's cached lookups, which are shared by "
+        + "everyone and hold no owned content; router tests"
+    ),
+    ("DELETE", "/api/v1/enrichment/providers/{provider}/cache"): (
+        "administrator-only: clears one source's cached lookups, which are shared by "
+        + "everyone and hold no owned content; router tests"
+    ),
     ("GET", "/api/v1/scheduling/preview"): SCHEDULING,
     ("GET", "/api/v1/scheduling/jobs"): SCHEDULING,
     ("GET", "/api/v1/scheduling/jobs/{job_key}/runs"): SCHEDULING,

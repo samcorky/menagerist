@@ -14,6 +14,7 @@ from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRou
 from app.modules.enrichment.adapters.api.dependencies import (
     get_apply_all_sources_use_case,
     get_apply_review_use_case,
+    get_clear_source_cache_use_case,
     get_enrich_now_use_case,
     get_find_elsewhere_use_case,
     get_get_candidate_image_use_case,
@@ -53,6 +54,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ApplyReviewRequest,
     ApplyReviewResponse,
     CandidateResponse,
+    ClearedCacheResponse,
     CombinedReviewRequest,
     CombinedReviewResponse,
     EnrichmentProviderResponse,
@@ -79,6 +81,10 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.clear_source_cache import (
+    ClearSourceCache,
+    ClearSourceCacheCommand,
+)
 from app.modules.enrichment.application.enrich_now import EnrichNow, EnrichNowCommand
 from app.modules.enrichment.application.find_elsewhere import (
     FindElsewhere,
@@ -181,6 +187,47 @@ async def list_enrichment_providers(
     """
     infos = await use_case.handle(ListEnrichmentProvidersQuery(), actor)
     return [EnrichmentProviderResponse.from_domain(info) for info in infos]
+
+
+@router.delete(
+    "/cache",
+    response_model=ClearedCacheResponse,
+    operation_id="clear_all_source_caches",
+)
+async def clear_all_source_caches(
+    use_case: Annotated[ClearSourceCache, Depends(get_clear_source_cache_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ClearedCacheResponse:
+    """Forget every cached lookup of every source; an administrator's action.
+
+    Not needed for correctness, since entries expire. Only a count is returned: what
+    was cached is never listed.
+    """
+    cleared = await use_case.handle(ClearSourceCacheCommand(), actor)
+    return ClearedCacheResponse(entries=cleared.entries, sources=cleared.sources)
+
+
+@router.delete(
+    "/providers/{provider}/cache",
+    response_model=ClearedCacheResponse,
+    operation_id="clear_source_cache",
+    responses={
+        **error_response(
+            UnknownProviderError, detail="There is no enrichment source called 'nope'."
+        ),
+    },
+)
+async def clear_source_cache(
+    provider: ProviderKey,
+    use_case: Annotated[ClearSourceCache, Depends(get_clear_source_cache_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ClearedCacheResponse:
+    """Forget every cached lookup of one source; an administrator's action.
+
+    A source that is turned off can still be cleared.
+    """
+    cleared = await use_case.handle(ClearSourceCacheCommand(provider=provider), actor)
+    return ClearedCacheResponse(entries=cleared.entries, sources=cleared.sources)
 
 
 @router.get(

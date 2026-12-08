@@ -28,11 +28,15 @@ from app.modules.enrichment.adapters.api.shared_dependencies import (
     get_provider_settings as get_provider_settings,
     get_source_health_log as get_source_health_log,
 )
+from app.modules.enrichment.adapters.persistence.short_lived_source_cache import (
+    ShortLivedSourceCache,
+)
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_enrichment_uow,
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.clear_source_cache import ClearSourceCache
 from app.modules.enrichment.application.enrich_now import EnrichNow
 from app.modules.enrichment.application.find_elsewhere import FindElsewhere
 from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
@@ -83,6 +87,14 @@ def get_get_candidate_image_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
 ) -> GetCandidateImage:
     return GetCandidateImage(guard, registry, settings)
+
+
+def get_clear_source_cache_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    store: Annotated[ShortLivedStore, Depends(get_short_lived_store)],
+) -> ClearSourceCache:
+    return ClearSourceCache(guard, registry, ShortLivedSourceCache(store))
 
 
 def get_list_source_credits_use_case(

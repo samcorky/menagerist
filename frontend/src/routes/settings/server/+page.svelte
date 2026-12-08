@@ -43,6 +43,8 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import IconButton from '$lib/components/icon-button.svelte';
+	import SourceCacheClear from '$lib/components/source-cache-clear.svelte';
+	import { providerOfGroup } from '$lib/source-cache';
 	import SettingsSectionNav, { type Section } from '$lib/components/settings-section-nav.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
@@ -50,6 +52,7 @@
 
 	const canRead = $derived(auth.can('settings:instance:read'));
 	const canWrite = $derived(auth.can('settings:instance:write'));
+	const canClearCache = $derived(auth.can('enrichment:cache:clear'));
 
 	let items = $state.raw<SettingResponse[]>([]);
 	let schema = $state.raw<unknown>(null);
@@ -452,8 +455,14 @@
 									</li>
 								{/each}
 							</ul>
+							{#if canClearCache && providerOfGroup(part.group)}
+								<SourceCacheClear provider={providerOfGroup(part.group)} label={part.label} />
+							{/if}
 						</div>
 					{/each}
+					{#if canClearCache && activeGroup.parts.filter( (part) => providerOfGroup(part.group) ).length > 1}
+						<SourceCacheClear />
+					{/if}
 				</section>
 			</div>
 		{/if}
