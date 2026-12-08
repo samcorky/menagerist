@@ -230,6 +230,13 @@ pretty = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# A coroutine that is never awaited is a bug that only shows as a warning when the object is
+# collected, which can land on any later test. Fail the run on it. The second filter is how
+# pytest reports a warning raised while an object is being collected.
+filterwarnings = [
+    "error:coroutine .* was never awaited:RuntimeWarning",
+    "error::pytest.PytestUnraisableExceptionWarning",
+]
 # Async fixtures run in the loop of their own scope, as before pytest-asyncio made the
 # default explicit. A future release will default to "function", which could split the
 # session-scoped database fixtures from the tests' loop; change it only with the integration tests.
