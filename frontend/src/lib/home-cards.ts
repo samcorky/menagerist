@@ -89,6 +89,32 @@ export function removeCard(id: string): Promise<PreferenceOutcome> {
 	return save(homeCards().filter((card) => card.id !== id));
 }
 
+/** The cards with one swapped with its neighbour, or null when it cannot go that way. */
+export function movedCards(cards: readonly HomeCard[], id: string, by: -1 | 1): HomeCard[] | null {
+	const from = cards.findIndex((card) => card.id === id);
+	const to = from + by;
+	if (from < 0 || to < 0 || to >= cards.length) return null;
+	const next = [...cards];
+	[next[from], next[to]] = [next[to], next[from]];
+	return next;
+}
+
+/** Which ways a card can move: not up from the top, nor down from the bottom. */
+export function canMoveCard(
+	cards: readonly HomeCard[],
+	id: string
+): { up: boolean; down: boolean } {
+	return { up: movedCards(cards, id, -1) !== null, down: movedCards(cards, id, 1) !== null };
+}
+
+/** Move a card up or down one place. It shows at once and goes back if it cannot be saved. */
+export function moveCard(id: string, by: -1 | 1): Promise<PreferenceOutcome> {
+	const blocked = cardsBlocked(false);
+	if (blocked) return Promise.resolve({ ok: false, message: blocked });
+	const next = movedCards(homeCards(), id, by);
+	return next === null ? Promise.resolve({ ok: true }) : save(next);
+}
+
 /** Put a card back, at the place it was; for undoing a removal. */
 export function restoreCard(card: HomeCard, index: number): Promise<PreferenceOutcome> {
 	const cards = homeCards().filter((other) => other.id !== card.id);

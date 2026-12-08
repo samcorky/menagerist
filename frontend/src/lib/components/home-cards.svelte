@@ -11,9 +11,11 @@
 	import {
 		MAX_CARD_TITLE,
 		addCard,
+		canMoveCard,
 		cardsBlocked,
 		changeCard,
 		homeCards,
+		moveCard,
 		removeCard,
 		restoreCard,
 		type HomeCard
@@ -67,6 +69,19 @@
 		open = false;
 	}
 
+	// The order shows at once and goes back if the server does not keep it. The moved card's
+	// place is announced, since a keyboard or screen reader user cannot see it move.
+	let announcement = $state('');
+	async function move(card: HomeCard, by: -1 | 1) {
+		const outcome = await moveCard(card.id, by);
+		if (!outcome.ok) {
+			toast.error(outcome.message);
+			return;
+		}
+		const place = homeCards().findIndex((c) => c.id === card.id) + 1;
+		announcement = `${card.title} moved to place ${place} of ${cards.length}`;
+	}
+
 	async function remove(card: HomeCard) {
 		const index = cards.findIndex((c) => c.id === card.id);
 		const outcome = await removeCard(card.id);
@@ -87,8 +102,12 @@
 </script>
 
 {#each cards as card (card.id)}
+	{@const ways = canMoveCard(cards, card.id)}
 	<HomeCardView
 		{card}
+		canMoveUp={ways.up}
+		canMoveDown={ways.down}
+		onmove={(by) => move(card, by)}
 		collection={card.collection === null ? undefined : byId.get(card.collection)}
 		{catalogue}
 		{allItems}
@@ -96,6 +115,8 @@
 		onremove={() => remove(card)}
 	/>
 {/each}
+
+<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
 <div class="flex flex-wrap items-center gap-2">
 	<Button

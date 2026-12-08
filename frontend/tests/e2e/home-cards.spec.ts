@@ -94,6 +94,75 @@ test('renames a card, then removes it and gets it back with Undo', async ({ page
 	await expect(homeSection(page, renamed)).toBeVisible();
 });
 
+test('cards move up and down, the order is kept, and the ends cannot go further', async ({
+	page,
+	request
+}) => {
+	await makeItem(request, uniqueName('Something to total'));
+	const titles = [uniqueName('First'), uniqueName('Second'), uniqueName('Third')];
+	await page.goto('/');
+	for (const title of titles) {
+		await page.getByRole('button', { name: 'Add a card' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Add a card' });
+		await dialog.getByLabel('Title').fill(title);
+		await dialog.getByRole('button', { name: 'Add card' }).click();
+		await expect(homeSection(page, title)).toBeVisible();
+	}
+	const order = () =>
+		page
+			.locator('main [data-slot="collapsible"] h2')
+			.allInnerTexts()
+			.then((all) => all.filter((t) => titles.includes(t)));
+	await expect.poll(order).toEqual(titles);
+
+	// The ends have nowhere to go.
+	await expect(page.getByRole('button', { name: `Move ${titles[0]} up` })).toBeDisabled();
+	await expect(page.getByRole('button', { name: `Move ${titles[2]} down` })).toBeDisabled();
+
+	await page.getByRole('button', { name: `Move ${titles[2]} up` }).click();
+	await expect.poll(order).toEqual([titles[0], titles[2], titles[1]]);
+	await expect(page.getByRole('status').filter({ hasText: 'moved to place 2 of 3' })).toHaveCount(
+		1
+	);
+
+	// Kept for next time, on every device: it is the saved setting.
+	await page.reload();
+	await expect.poll(order).toEqual([titles[0], titles[2], titles[1]]);
+	await page.getByRole('button', { name: `Move ${titles[0]} down` }).click();
+	await expect.poll(order).toEqual([titles[2], titles[0], titles[1]]);
+});
+
+test('a card that cannot be reordered because the save fails goes back', async ({
+	page,
+	request
+}) => {
+	await makeItem(request, uniqueName('Something to total'));
+	const titles = [uniqueName('Alpha'), uniqueName('Beta')];
+	await page.goto('/');
+	for (const title of titles) {
+		await page.getByRole('button', { name: 'Add a card' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Add a card' });
+		await dialog.getByLabel('Title').fill(title);
+		await dialog.getByRole('button', { name: 'Add card' }).click();
+		await expect(homeSection(page, title)).toBeVisible();
+	}
+	await page.route('**/api/v1/me/settings', (route) =>
+		route.request().method() === 'PATCH'
+			? route.fulfill({ status: 500, json: { title: 'Server error' } })
+			: route.continue()
+	);
+
+	await page.getByRole('button', { name: `Move ${titles[1]} up` }).click();
+
+	// The failure is said, and the order is as it was.
+	await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible();
+	const shown = await page
+		.locator('main [data-slot="collapsible"] h2')
+		.allInnerTexts()
+		.then((all) => all.filter((t) => titles.includes(t)));
+	expect(shown).toEqual(titles);
+});
+
 test('Home holds up to six cards and says so', async ({ page, request }) => {
 	await makeItem(request, uniqueName('Anything'));
 	const cards = Array.from({ length: 6 }, (_, i) => ({
