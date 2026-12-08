@@ -95,6 +95,7 @@
 		typesToLookIn,
 		waysToConnect,
 		type LinkedItem,
+		type ResolvedName,
 		type Way
 	} from '$lib/linked-names';
 	import { foldText } from '$lib/fold-text';
@@ -247,9 +248,9 @@
 			clearTimeout(timer);
 		};
 	});
-	provideNameLinks((name) => {
-		const item = linkedNames.get(foldText(name));
-		if (!item) return undefined;
+	// What each name that is one of the person's items offers: how it could be connected, which is
+	// nothing once it is.
+	function offered(item: LinkedItem): ResolvedName {
 		const connected = edges.some((e) => e.source_id === item.id || e.target_id === item.id);
 		return {
 			...item,
@@ -257,7 +258,25 @@
 			ways: waysToConnect(edgeChoices, item.type, connected, parentOfType),
 			connect: (way) => connectName(item, way)
 		};
+	}
+	provideNameLinks((name) => {
+		const item = linkedNames.get(foldText(name));
+		return item ? offered(item) : undefined;
 	});
+	// The named items not yet connected, once each however many fields name them.
+	const unconnectedNames = $derived(
+		[...new Map([...linkedNames.values()].map((item) => [item.id, item])).values()]
+			.map(offered)
+			.filter((entry) => entry.ways.length > 0)
+	);
+	// Those with one way to connect can be connected together; one with a choice stays by its field.
+	const connectableTogether = $derived(unconnectedNames.filter((entry) => entry.ways.length === 1));
+	let connectingAll = $state(false);
+	async function connectAll() {
+		connectingAll = true;
+		for (const entry of connectableTogether) await entry.connect(entry.ways[0]);
+		connectingAll = false;
+	}
 
 	// Connect this item to the item a name in one of its fields names, the way the person picked.
 	async function connectName(item: LinkedItem, way: Way) {
@@ -1418,6 +1437,31 @@
 						<Card.Title class="font-heading">Connected to</Card.Title>
 					</Card.Header>
 					<Card.Content class="space-y-4">
+						{#if unconnectedNames.length > 0}
+							<p
+								data-testid="names-to-connect"
+								class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+							>
+								{unconnectedNames.length === 1
+									? '1 name in this item matches one of your items:'
+									: `${unconnectedNames.length} names in this item match your items:`}
+								{#if connectableTogether.length > 0}
+									<Button
+										variant="outline"
+										size="sm"
+										data-testid="connect-all-names"
+										disabled={connectingAll}
+										onclick={connectAll}
+									>
+										{connectableTogether.length === 1
+											? 'Connect it'
+											: `Connect ${connectableTogether.length}`}
+									</Button>
+								{:else}
+									choose how below.
+								{/if}
+							</p>
+						{/if}
 						{#if edges.length === 0}
 							<p class="text-sm text-muted-foreground">No connections yet.</p>
 						{:else}
