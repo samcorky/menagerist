@@ -149,6 +149,10 @@ test('the full-size picture replaces the thumbnail in the same place, without a 
 	const thumb = viewer.getByTestId('viewer-thumb');
 	const full = viewer.getByTestId('viewer-image');
 	await expect(thumb).toBeVisible();
+	// The viewer eases in as it opens; measure once that has finished, so only a swap can move it.
+	await viewer.evaluate((el) =>
+		Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))
+	);
 
 	const before = await thumb.boundingBox();
 	expect(before).not.toBeNull();
