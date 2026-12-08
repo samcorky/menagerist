@@ -125,11 +125,64 @@ test('the enrichment sources share one section, each under its own heading', asy
 	await expect(page.getByRole('link', { name: /^TMDB/ })).toHaveCount(0);
 });
 
+test('each source is a panel headed by its switch, shut while it is off', async ({ page }) => {
+	await page.goto('/settings/server?section=enrichment-sources');
+	const panel = page.getByRole('group', { name: 'TMDB', exact: true });
+	const header = panel.getByRole('heading', { name: /TMDB/, level: 3 });
+
+	// Off by default: the switch is in the header and the rest is out of the way.
+	await expect(header.getByText('Off', { exact: true })).toBeVisible();
+	await expect(panel.getByRole('switch', { name: 'Turned on', exact: true })).toBeVisible();
+	await expect(panel.getByLabel('Lookups a second', { exact: true })).toBeHidden();
+	await expect(header.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+
+	await header.getByRole('button').click();
+	await expect(panel.getByLabel('Lookups a second', { exact: true })).toBeVisible();
+	await expect(panel.getByTestId('clear-cache-tmdb')).toBeVisible();
+	await header.getByRole('button').click();
+	await expect(panel.getByLabel('Lookups a second', { exact: true })).toBeHidden();
+});
+
+test('turning a source on opens its panel after a save and shows it is on', async ({ page }) => {
+	await page.goto('/settings/server?section=enrichment-sources');
+	const panel = page.getByRole('group', { name: 'Wikidata', exact: true });
+	const toggle = panel.getByRole('switch', { name: 'Turned on', exact: true });
+	await toggle.click();
+	await panel.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+	await page.reload();
+	await expect(
+		panel.getByRole('heading', { level: 3 }).getByText('On', { exact: true })
+	).toBeVisible();
+	await expect(panel.getByLabel('Lookups a second', { exact: true })).toBeVisible();
+
+	await panel.getByRole('button', { name: 'Reset to default' }).click();
+	await expect(toggle).toHaveAttribute('aria-checked', 'false');
+});
+
+test('a link to a setting inside a shut panel opens it', async ({ page }) => {
+	await page.goto(
+		'/settings/server?section=enrichment-sources#setting-enrichment_musicbrainz.cache_hours'
+	);
+	const panel = page.getByRole('group', { name: 'MusicBrainz', exact: true });
+
+	await expect(panel.getByLabel('Keep lookups for (hours)', { exact: true })).toBeVisible();
+	await expect(
+		page.locator(String.raw`#setting-enrichment_musicbrainz\.cache_hours`)
+	).toBeFocused();
+});
+
 test('an administrator clears the cached lookups of one source or of all, and is told how many went', async ({
 	page
 }) => {
 	await page.goto('/settings/server?section=enrichment-sources');
 
+	await page
+		.getByRole('group', { name: 'TMDB', exact: true })
+		.getByRole('heading', { level: 3 })
+		.getByRole('button')
+		.click();
 	await page.getByTestId('clear-cache-tmdb').click();
 	// A fresh test database has nothing cached, and the message says so for that source only.
 	await expect(page.getByText('TMDB had nothing cached')).toBeVisible();
@@ -152,6 +205,11 @@ test('a person who may not clear a cache is offered no button for it', async ({ 
 	});
 	await page.goto('/settings/server?section=enrichment-sources');
 	await expect(page.getByRole('heading', { name: 'TMDB', level: 3 })).toBeVisible();
+	await page
+		.getByRole('group', { name: 'TMDB', exact: true })
+		.getByRole('heading', { level: 3 })
+		.getByRole('button')
+		.click();
 
 	await expect(page.getByTestId('clear-cache-tmdb')).toHaveCount(0);
 	await expect(page.getByTestId('clear-cache-all')).toHaveCount(0);
@@ -161,10 +219,7 @@ test('an administrator turns a source on with its switch, keeps it and resets it
 	page
 }) => {
 	await page.goto('/settings/server?section=enrichment_open_library');
-	const card = page
-		.getByRole('group', { name: 'Open Library', exact: true })
-		.getByRole('listitem')
-		.filter({ has: page.getByRole('heading', { name: 'Turned on', exact: true }) });
+	const card = page.getByRole('group', { name: 'Open Library', exact: true });
 	const toggle = card.getByRole('switch', { name: 'Turned on', exact: true });
 	await expect(toggle).toHaveAttribute('aria-checked', 'false');
 
@@ -178,6 +233,7 @@ test('an administrator turns a source on with its switch, keeps it and resets it
 	await expect(toggle).toHaveAttribute('aria-checked', 'true');
 
 	await card.getByRole('button', { name: 'Reset to default' }).click();
-	await expect(card.getByText('Default', { exact: true })).toBeVisible();
+	// The header's own badge is the first; the settings below it have theirs after.
+	await expect(card.getByText('Default', { exact: true }).first()).toBeVisible();
 	await expect(toggle).toHaveAttribute('aria-checked', 'false');
 });
