@@ -4,7 +4,13 @@ import type { ItemSourceResponse, SourceRecordResponse } from '$lib/api/client';
 // stored as the item's media: it is loaded through the server's picture route each time and credited
 // to its source, so it is not taken for the person's own photo.
 
-export type SourcePicture = { src: string; credit: string; href: string | null };
+export type SourcePicture = {
+	src: string;
+	credit: string;
+	href: string | null;
+	/** The larger version, shown over `src` once it has loaded, so nothing is blank between them. */
+	full?: string;
+};
 
 /**
  * The address of the larger version of a picture the server serves from a source. The item page

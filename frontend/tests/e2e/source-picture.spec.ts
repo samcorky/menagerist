@@ -325,11 +325,11 @@ test('opening an item from a card keeps its picture on screen while the page loa
 	await page.getByRole('link', { name: person.name }).first().click();
 
 	await expect(page.getByTestId('source-picture')).toBeVisible();
-	// The card's picture, or its larger version once that has loaded: never blank in between.
-	await expect(page.getByTestId('source-picture').locator('img')).toHaveAttribute(
-		'src',
-		/images\/poster\.jpg(\?size=large)?$/
-	);
+	// The card's picture stays up underneath; the larger one fades in over it once loaded.
+	const images = page.getByTestId('source-picture').locator('img');
+	await expect(images.first()).toHaveAttribute('src', /images\/poster\.jpg$/);
+	await expect(images.last()).toHaveAttribute('src', /images\/poster\.jpg\?size=large$/);
+	await expect(images.last()).toHaveCSS('opacity', '1');
 });
 
 test('a type that turns the source picture off keeps its icon on cards and its page', async ({
