@@ -125,6 +125,38 @@ test('the enrichment sources share one section, each under its own heading', asy
 	await expect(page.getByRole('link', { name: /^TMDB/ })).toHaveCount(0);
 });
 
+test('an administrator clears the cached lookups of one source or of all, and is told how many went', async ({
+	page
+}) => {
+	await page.goto('/settings/server?section=enrichment-sources');
+
+	await page.getByTestId('clear-cache-tmdb').click();
+	// A fresh test database has nothing cached, and the message says so for that source only.
+	await expect(page.getByText('TMDB had nothing cached')).toBeVisible();
+
+	await page.getByTestId('clear-cache-all').click();
+	await expect(page.getByText('No source had anything cached')).toBeVisible();
+});
+
+test('a person who may not clear a cache is offered no button for it', async ({ page }) => {
+	await page.route('**/api/v1/me/permissions', async (route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as { permissions?: string[] };
+		await route.fulfill({
+			response,
+			json: {
+				...body,
+				permissions: (body.permissions ?? []).filter((p) => p !== 'enrichment:cache:clear')
+			}
+		});
+	});
+	await page.goto('/settings/server?section=enrichment-sources');
+	await expect(page.getByRole('heading', { name: 'TMDB', level: 3 })).toBeVisible();
+
+	await expect(page.getByTestId('clear-cache-tmdb')).toHaveCount(0);
+	await expect(page.getByTestId('clear-cache-all')).toHaveCount(0);
+});
+
 test('an administrator turns a source on with its switch, keeps it and resets it', async ({
 	page
 }) => {

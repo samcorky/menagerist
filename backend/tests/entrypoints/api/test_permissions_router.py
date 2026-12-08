@@ -46,6 +46,7 @@ ADMIN = [
     "backup:archive:delete",
     "backup:archive:read",
     "backup:archive:restore",
+    "enrichment:cache:clear",
     "identity:session:list",
     "identity:session:revoke",
     "identity:user:create",
