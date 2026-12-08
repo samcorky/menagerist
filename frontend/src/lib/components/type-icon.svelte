@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Icon as LucideIcon, Package } from '@lucide/svelte';
 	import { TYPE_ICONS } from '$lib/type-icons';
-	import { isIconName, loadAllIcons, type IconData } from '$lib/all-icons';
+	import { isIconName, loadAllIcons, rememberNeedingAllIcons, type IconData } from '$lib/all-icons';
 	import { colourClasses, isKnownIcon } from '$lib/type-appearance';
 	import { cn } from '$lib/utils.js';
 
@@ -30,6 +30,7 @@
 		drawing = null;
 		if (!name || isKnownIcon(name) || !isIconName(name)) return;
 		let current = true;
+		rememberNeedingAllIcons();
 		loadAllIcons().then(
 			(all) => {
 				if (current) drawing = all[name] ?? null;

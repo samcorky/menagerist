@@ -1,11 +1,14 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TYPE_ICONS } from '$lib/type-icons';
 import {
 	MAX_MORE_ICONS,
 	isIconName,
+	NEEDS_ALL_ICONS_KEY,
 	loadAllIcons,
+	prefetchAllIcons,
+	rememberNeedingAllIcons,
 	searchAllIcons,
 	type IconData
 } from '$lib/all-icons';
@@ -57,5 +60,61 @@ describe('the full icon set', { timeout: 120_000 }, () => {
 
 	it('is fetched once', async () => {
 		expect(await loadAllIcons()).toBe(await loadAllIcons());
+	});
+});
+
+describe('prefetching the full icon set for people who use it', () => {
+	const store = new Map<string, string>();
+
+	beforeEach(() => {
+		store.clear();
+		vi.stubGlobal('localStorage', {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => void store.set(key, value)
+		});
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('remembers, once, that an icon outside the curated set was needed', () => {
+		expect(store.has(NEEDS_ALL_ICONS_KEY)).toBe(false);
+		rememberNeedingAllIcons();
+		rememberNeedingAllIcons();
+		expect(store.get(NEEDS_ALL_ICONS_KEY)).toBe('1');
+	});
+
+	it('prefetches when idle for a person who has needed it, and for nobody else', () => {
+		const idle = vi.fn((run: () => void) => run());
+		const load = vi.fn(() => Promise.resolve({}));
+
+		prefetchAllIcons(idle, load);
+		expect(idle).not.toHaveBeenCalled();
+		expect(load).not.toHaveBeenCalled();
+
+		rememberNeedingAllIcons();
+		prefetchAllIcons(idle, load);
+		expect(idle).toHaveBeenCalledTimes(1);
+		expect(load).toHaveBeenCalledTimes(1);
+	});
+
+	it('does nothing, without failing, where storage is not available', () => {
+		vi.stubGlobal('localStorage', {
+			getItem: () => {
+				throw new Error('blocked');
+			},
+			setItem: () => {
+				throw new Error('blocked');
+			}
+		});
+		expect(() => rememberNeedingAllIcons()).not.toThrow();
+		const load = vi.fn(() => Promise.resolve({}));
+		expect(() => prefetchAllIcons((run) => run(), load)).not.toThrow();
+		expect(load).not.toHaveBeenCalled();
+	});
+
+	it('leaves a failed prefetch for the next time, quietly', async () => {
+		rememberNeedingAllIcons();
+		const load = vi.fn(() => Promise.reject(new Error('offline')));
+		expect(() => prefetchAllIcons((run) => run(), load)).not.toThrow();
+		await Promise.resolve();
 	});
 });
