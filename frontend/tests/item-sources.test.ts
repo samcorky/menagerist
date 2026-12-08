@@ -19,7 +19,8 @@ import {
 	searchStart,
 	withLink,
 	withoutLink,
-	wordsFor
+	wordsFor,
+	recognised
 } from '$lib/item-sources';
 import { formatDay } from '$lib/format-date';
 
@@ -347,5 +348,38 @@ describe('relatedLabel', () => {
 		expect(relatedLabel(source({ provider_label: 'TMDB' }))).toBe(
 			'Connect what TMDB links to this'
 		);
+	});
+});
+
+describe('recognised', () => {
+	const source = { provider_label: 'Open Library', website: 'https://openlibrary.org' };
+
+	it('names a pasted ISBN, with or without hyphens', () => {
+		expect(recognised('978-0-441-17271-9', source)).toBe('ISBN 9780441172719');
+		expect(recognised('0441172717', source)).toBe('ISBN 0441172717');
+		expect(recognised('043942089x', source)).toBe('ISBN 043942089x');
+	});
+
+	it('names another run of digits as a barcode', () => {
+		expect(recognised('5000000000000', source)).toBe('barcode 5000000000000');
+		expect(recognised('12345678', source)).toBe('barcode 12345678');
+	});
+
+	it("names an address at the source's own site, and no other", () => {
+		expect(recognised('https://openlibrary.org/books/OL1M', source)).toBe(
+			'a link from Open Library'
+		);
+		expect(recognised('https://www.openlibrary.org/works/OL1W', source)).toBe(
+			'a link from Open Library'
+		);
+		expect(recognised('https://example.com/books/OL1M', source)).toBeNull();
+		expect(recognised('https://openlibrary.org/x', { provider_label: 'X' })).toBeNull();
+		expect(recognised('https://', source)).toBeNull();
+	});
+
+	it('says nothing of ordinary words or short numbers', () => {
+		expect(recognised('Dune', source)).toBeNull();
+		expect(recognised('1984', source)).toBeNull();
+		expect(recognised('', source)).toBeNull();
 	});
 });

@@ -9,6 +9,7 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
+		lookUpSourceRecord,
 		searchItemCandidates,
 		suggestItemMatches,
 		type CandidateResponse,
@@ -22,7 +23,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
-	import { searchLabel, searchStart } from '$lib/item-sources';
+	import { recognised, searchLabel, searchStart } from '$lib/item-sources';
 
 	// Find the record at a source that an item is, and remember the match. The search starts from
 	// the item's name; picking a result links it. Nothing on the item changes.
@@ -62,8 +63,16 @@
 	);
 	let searching = $state(false);
 	let linking = $state<string | null>(null);
-	const choiceWord = $derived(mode === 'choose' ? 'Choose' : 'Link');
+	const choiceWord = 'Choose';
 	let failure = $state<string | null>(null);
+
+	// Before a match is made it can be looked at: the record picked, and what its page says.
+	let picked = $state<CandidateResponse | null>(null);
+	let summary = $state<string | null | undefined>(undefined);
+	let previewFailed = $state(false);
+	let previewId = 0;
+	// What the box holds when it is a pasted ISBN or a link, said back so it is clearly understood.
+	const understood = $derived(recognised(text, source));
 
 	// Only the latest search may land, so a slow answer cannot replace a newer one.
 	let requestId = 0;
@@ -75,6 +84,7 @@
 		if (!open) return;
 		untrack(() => {
 			text = lastSearched[rememberKey()] ?? searchStart(itemName);
+			picked = null;
 			results = null;
 			hasMore = false;
 			failure = null;
@@ -146,12 +156,30 @@
 		hasMore = result.data.has_more;
 	}
 
+	/** Choosing a record to link opens a short look at it first; choosing one to enrich goes on. */
 	async function choose(candidate: CandidateResponse) {
 		if (mode === 'choose') {
 			onOpenChange(false);
 			onChosen?.(candidate);
 			return;
 		}
+		picked = candidate;
+		summary = undefined;
+		previewFailed = false;
+		const mine = ++previewId;
+		const result = await lookUpSourceRecord({
+			path: { provider: source.provider, kind: source.kind, external_id: candidate.external_id }
+		});
+		if (mine !== previewId) return;
+		if (result.error || !result.data) {
+			previewFailed = true;
+			summary = null;
+			return;
+		}
+		summary = result.data.summary;
+	}
+
+	async function link(candidate: CandidateResponse) {
 		linking = candidate.external_id;
 		const result = await linkItemToRecord({
 			path: { node_id: itemId, provider: source.provider },
@@ -166,6 +194,26 @@
 		onOpenChange(false);
 		onLinked?.(source.provider, result.data);
 		toast.success(`Linked to ${candidate.title}`);
+	}
+
+	/** Back from the look at one record to the results it was picked from. */
+	function backToResults() {
+		previewId++;
+		picked = null;
+	}
+
+	/** Arrow keys move through the results from the search box and between results. */
+	function handleKeys(event: KeyboardEvent) {
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		const buttons = [
+			...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-choice]')
+		];
+		if (buttons.length === 0) return;
+		const at = buttons.indexOf(document.activeElement as HTMLElement);
+		const next = event.key === 'ArrowDown' ? at + 1 : at - 1;
+		const target = buttons[Math.min(Math.max(next, 0), buttons.length - 1)];
+		event.preventDefault();
+		target?.focus();
 	}
 
 	function handleSubmit(event: SubmitEvent) {
@@ -185,12 +233,13 @@
 					alsoMatched={other_items ?? 0}
 				>
 					{#snippet action({ describedby })}
-						{@const label = linking === candidate.external_id ? 'Linking…' : choiceWord}
+						{@const label = choiceWord}
 						<button
 							type="button"
 							class="shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium after:absolute after:inset-0 focus-visible:outline-2 disabled:opacity-60 pointer-coarse:min-h-11"
 							aria-label="{choiceWord} {candidate.title}"
 							aria-describedby={describedby}
+							data-choice
 							disabled={linking !== null}
 							onclick={() => void choose(candidate)}
 						>
@@ -201,6 +250,35 @@
 			</li>
 		{/each}
 	</ul>
+{/snippet}
+
+{#snippet preview(candidate: CandidateResponse)}
+	<section aria-label="Look at {candidate.title}" class="space-y-3">
+		<div class="overflow-hidden rounded-xl border">
+			<SourceRecordCard
+				{candidate}
+				withPictures={candidate.image_url !== null}
+				source={source.provider_label}
+			/>
+		</div>
+		{#if summary === undefined}
+			<p class="text-sm text-muted-foreground">Looking…</p>
+		{:else if summary}
+			<p class="text-sm break-words text-foreground/90">{summary}</p>
+		{:else if previewFailed}
+			<p class="text-sm text-muted-foreground">
+				Couldn't read more about this record just now. You can still link it.
+			</p>
+		{/if}
+		<div class="flex flex-wrap justify-end gap-2">
+			<Button type="button" variant="outline" disabled={linking !== null} onclick={backToResults}>
+				Back to the results
+			</Button>
+			<Button type="button" disabled={linking !== null} onclick={() => void link(candidate)}>
+				{linking === candidate.external_id ? 'Linking…' : 'Link this one'}
+			</Button>
+		</div>
+	</section>
 {/snippet}
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
@@ -218,6 +296,13 @@
 					id="link-record-text"
 					type="search"
 					bind:value={text}
+					onkeydown={(event) => {
+						if (event.key !== 'ArrowDown') return;
+						const first = document.querySelector<HTMLElement>('[data-choice]');
+						if (!first) return;
+						event.preventDefault();
+						first.focus();
+					}}
 					aria-describedby={source.search_hint ? 'link-record-hint' : undefined}
 				/>
 			</div>
@@ -226,38 +311,60 @@
 			</Button>
 		</form>
 
-		{#if source.search_hint}
+		{#if understood}
+			<p data-testid="recognised" class="mt-1.5 text-xs text-foreground/80">
+				{searching ? 'Looking up' : 'Recognised'}
+				{understood}
+			</p>
+		{:else if source.search_hint}
 			<p id="link-record-hint" class="mt-1.5 text-xs text-muted-foreground">
 				{source.search_hint}
 			</p>
 		{/if}
 
-		<ResponsiveDialog.Body aria-live="polite">
-			{#if same}
-				<section aria-label="Same record as your other links" class="mb-4 space-y-1.5">
-					<h3 class="text-sm font-medium">Same record as your other links</h3>
-					{@render choices([{ record: same }])}
-				</section>
-			{/if}
-			{#if failure}
-				<p class="text-sm text-destructive">{failure}</p>
-			{:else if searching}
-				<p class="text-sm text-muted-foreground">Looking…</p>
-			{:else if results !== null && results.length === 0 && !same}
-				<p class="text-sm text-muted-foreground">
-					Nothing found. Try a different spelling or fewer words.
-				</p>
-			{:else if others.length > 0}
-				{@render choices(others)}
-				{#if hasMore}
+		<ResponsiveDialog.Body aria-live="polite" onkeydown={handleKeys}>
+			{#if picked}
+				{@render preview(picked)}
+			{:else}
+				{#if same}
+					<section aria-label="Same record as your other links" class="mb-4 space-y-1.5">
+						<h3 class="text-sm font-medium">Same record as your other links</h3>
+						{@render choices([{ record: same }])}
+					</section>
+				{/if}
+				{#if failure}
+					<p class="text-sm text-destructive">{failure}</p>
+					<Button variant="outline" size="sm" class="mt-2" onclick={() => void search()}>
+						Try again
+					</Button>
+				{:else if searching}
+					<p class="text-sm text-muted-foreground">Looking…</p>
+				{:else if results !== null && results.length === 0 && !same}
+					<p class="text-sm text-muted-foreground">
+						Nothing found at {source.provider_label}. Try a different spelling or fewer words{source.search_hint
+							? `. ${source.search_hint}`
+							: ''}
+					</p>
+				{:else if others.length > 0}
+					{@render choices(others)}
+					{#if hasMore}
+						<Button
+							variant="ghost"
+							size="sm"
+							class="mt-2 pointer-coarse:min-h-11"
+							disabled={loadingMore}
+							onclick={() => void showMore()}
+						>
+							{loadingMore ? 'Looking…' : 'Show more'}
+						</Button>
+					{/if}
 					<Button
 						variant="ghost"
 						size="sm"
-						class="mt-2 pointer-coarse:min-h-11"
-						disabled={loadingMore}
-						onclick={() => void showMore()}
+						class="mt-2 text-muted-foreground pointer-coarse:min-h-11"
+						onclick={() => onOpenChange(false)}
 					>
-						{loadingMore ? 'Looking…' : 'Show more'}
+						None of these
 					</Button>
 				{/if}
 			{/if}

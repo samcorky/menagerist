@@ -79,6 +79,35 @@ export function searchStart(name: string): string {
 	return name.trim();
 }
 
+/**
+ * What the search box holds when it is not a name to look for: a pasted ISBN or barcode, or the
+ * address of a record at the source. The dialog says so ("Looking up ISBN 978…"), so a person sees
+ * their paste was understood. Null for ordinary words.
+ */
+export function recognised(
+	text: string,
+	source: { provider_label: string; website?: string | null }
+): string | null {
+	const typed = text.trim();
+	const digits = typed.replace(/[\s-]/g, '');
+	if (/^(?:97[89])?\d{9}[\dXx]$/.test(digits) && (digits.length === 10 || digits.length === 13)) {
+		return `ISBN ${digits}`;
+	}
+	if (/^\d{8,14}$/.test(digits)) return `barcode ${digits}`;
+	if (/^https?:\/\//i.test(typed) && source.website) {
+		const host = (address: string) => {
+			try {
+				return new URL(address).hostname.replace(/^www\./, '');
+			} catch {
+				return null;
+			}
+		};
+		const wanted = host(source.website);
+		if (wanted && host(typed) === wanted) return `a link from ${source.provider_label}`;
+	}
+	return null;
+}
+
 /** The buttons a source shows for an item, in order: what it can do now. */
 export function actionsFor(
 	source: ItemSourceResponse

@@ -103,7 +103,8 @@ async function linkFirst(page: Page, card: ReturnType<Page['getByTestId']>) {
 		})
 	);
 	await card.getByRole('button', { name: 'Link to a record at TMDB' }).click();
-	await page.getByRole('button', { name: 'Link Val Kilmer', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose Val Kilmer', exact: true }).click();
+	await page.getByRole('button', { name: 'Link this one' }).click();
 }
 
 const both = () => [
