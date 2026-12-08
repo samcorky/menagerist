@@ -9,6 +9,7 @@ the Internet Archive; its images carry their owners' rights, so they are shown, 
 (`pictures_saveable`).
 """
 
+import asyncio
 import re
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
@@ -61,6 +62,9 @@ _HOST: Final = "musicbrainz.org"
 MAX_BODY_BYTES: Final = 3_145_728
 MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 40
+# MusicBrainz answers 503 with a Retry-After of a second or so when it is busy. A short
+# one is waited out once; a longer one is the source asking for quiet, and is not.
+_RETRY_UP_TO: Final = 2
 _MAX_WORDS: Final = 8
 _MAX_TRACKS: Final = 500
 _MAX_GENRES: Final = 10
@@ -281,18 +285,32 @@ class MusicBrainzProvider:
         *,
         missing_ok: bool = False,
     ) -> OutboundResponse:
-        """Get `path`, refusing a reply that is another host's or not a success."""
-        try:
-            return await checked_get(
-                self._http,
-                f"{BASE_URL}{path}",
-                host=_HOST,
-                params=params,
-                max_bytes=MAX_BODY_BYTES,
-                also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
-            )
-        except OutboundReplyError as exc:
-            raise _unavailable(exc) from exc
+        """Get `path`, refusing a reply that is another host's or not a success.
+
+        A busy answer with a short Retry-After is waited out and asked again once.
+        """
+        for attempt in range(2):
+            try:
+                return await checked_get(
+                    self._http,
+                    f"{BASE_URL}{path}",
+                    host=_HOST,
+                    params=params,
+                    max_bytes=MAX_BODY_BYTES,
+                    also_return=(HTTPStatus.NOT_FOUND,) if missing_ok else (),
+                )
+            except OutboundReplyError as exc:
+                wait = exc.retry_after
+                if (
+                    attempt == 0
+                    and exc.problem in _TRY_AGAIN
+                    and wait is not None
+                    and wait <= _RETRY_UP_TO
+                ):
+                    await asyncio.sleep(wait)
+                    continue
+                raise _unavailable(exc) from exc
+        raise AssertionError("unreachable")  # pragma: no cover
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the small cover for the reference `ref`.
@@ -644,11 +662,25 @@ def _record_identifiers(
 
 
 def _cover_ref(kind: str, body: Mapping[str, object]) -> str | None:
-    """The reference to a release's cover, when the Cover Art Archive has a front."""
+    """The reference to a record's cover.
+
+    A release says whether the Cover Art Archive has a front for it. An album does not,
+    but the archive answers for it with the front of any of its releases, so it is
+    offered, and no cover found leaves the empty box a record with no picture has.
+    """
+    if kind == "release_group":
+        return f"group:{_id_of(body)}"
     archive = _object(body.get("cover-art-archive"))
     if kind == "release" and archive.get("front") is True:
         return f"release:{_id_of(body)}"
     return None
+
+
+def _titled(title: str, note: str | None) -> str:
+    """The title with the note that tells editions apart, bracketed unless it is."""
+    if not note:
+        return title
+    return f"{title} {note}" if note.startswith("(") else f"{title} ({note})"
 
 
 def _artist_candidate(body: Mapping[str, object], identifier: str) -> Candidate | None:
@@ -692,7 +724,7 @@ def _group_candidate(body: Mapping[str, object], identifier: str) -> Candidate |
     ]
     return Candidate(
         external_id=identifier,
-        title=title + (f" ({note})" if note else ""),
+        title=_titled(title, note),
         details=tuple(
             line for line in (who, " · ".join(t for t in types if t)) if line
         ),
@@ -731,7 +763,7 @@ def _release_candidate(body: Mapping[str, object], identifier: str) -> Candidate
     lines = (who, label_line, format_line, f"Barcode {barcode}" if barcode else "")
     return Candidate(
         external_id=identifier,
-        title=title + (f" ({note})" if note else ""),
+        title=_titled(title, note),
         details=tuple(line for line in lines if line),
         image=f"release:{identifier}",
         url=f"{SITE_URL}/release/{identifier}",

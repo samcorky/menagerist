@@ -12,6 +12,7 @@ trimmed to what the provider reads (MusicBrainz's data is CC0):
 - `artist.json`: The Beatles, a group; `person.json`: John Lennon, a person
 """
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -393,7 +394,8 @@ async def test_a_release_group_is_the_album_itself() -> None:
     ]
     assert fields["wikidata_id"] == "Q173643"
     assert record.identifiers == (f"mbgroup:{GROUP}", "wikidata:Q173643")
-    assert record.image is None
+    # The archive answers for an album with the front of one of its releases.
+    assert record.image == f"group:{GROUP}"
 
 
 async def test_a_band_forms_and_disbands_with_its_countrys_and_aliases() -> None:
@@ -519,6 +521,97 @@ async def test_a_kind_it_does_not_search_is_refused(call: str) -> None:
 
     with pytest.raises(UnknownRecordKindError):
         await getattr(provider, call)(*args[call])
+
+
+class _BusyOnce(InMemoryOutboundHttp):
+    """Answers busy a number of times, then as recorded."""
+
+    def __init__(self, busy: int, retry_after: str = "1") -> None:
+        super().__init__()
+        self.busy = busy
+        self.retry_after = retry_after
+
+    async def get(self, url: str, **kwargs: Any) -> OutboundResponse:  # noqa: ANN401
+        """Refuse the first requests, as MusicBrainz does when it is busy."""
+        if self.busy <= 0 or not url.endswith("/release"):
+            return await super().get(url, **kwargs)
+        self.busy -= 1
+        recorded = self._replies.get(url)
+        self.reply(
+            url,
+            OutboundResponse(
+                url=url,
+                status=503,
+                headers={"retry-after": self.retry_after},
+                body=b'{"error": "busy"}',
+            ),
+        )
+        try:
+            return await super().get(url, **kwargs)
+        finally:
+            if recorded is not None:
+                self.reply(url, recorded)
+
+
+async def test_a_short_busy_answer_is_waited_out_and_asked_again_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """MusicBrainz says busy for a second; the lookup goes ahead after it."""
+    slept: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    http = _BusyOnce(1)
+    http.reply(
+        f"{BASE_URL}/release",
+        _json(f"{BASE_URL}/release", _load("search_release.json")),
+    )
+
+    found = await _provider(http).search("release", "abbey")
+
+    assert found
+    assert slept == [1]
+    assert len(http.requests) == 2
+
+
+async def test_a_busy_answer_twice_in_a_row_is_told_not_asked_for_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One more try is all the source is asked, however many times it says busy."""
+
+    async def fake_sleep(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    http = _BusyOnce(5)
+
+    with pytest.raises(ProviderUnavailableError) as raised:
+        await _provider(http).search("release", "abbey")
+
+    assert raised.value.retry_after == 1
+    assert len(http.requests) == 2
+
+
+async def test_a_long_retry_after_is_not_slept_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A source asking for quiet is left alone, and the caller told."""
+    slept: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    http = _BusyOnce(5, retry_after="30")
+
+    with pytest.raises(ProviderUnavailableError) as raised:
+        await _provider(http).search("release", "abbey")
+
+    assert raised.value.retry_after == 30
+    assert slept == []
+    assert len(http.requests) == 1
 
 
 async def test_a_busy_source_is_told_with_when_to_try_again() -> None:
@@ -688,3 +781,17 @@ async def test_a_cover_that_cannot_be_fetched_is_unavailable() -> None:
 
     with pytest.raises(ProviderUnavailableError):
         await _provider(http).image(f"release:{RELEASE}")
+
+
+async def test_a_note_that_is_bracketed_already_is_not_bracketed_again() -> None:
+    """MusicBrainz writes some as "(Super Deluxe Edition)", and some without."""
+    body = _load("search_release.json")
+    body["releases"][0]["disambiguation"] = "(Super Deluxe Edition)"
+    body["releases"][1]["disambiguation"] = "remastered"
+    http = _http()
+    http.reply(f"{BASE_URL}/release", _json(f"{BASE_URL}/release", body))
+
+    found = await _provider(http).search("release", "abbey")
+
+    assert found[0].title == "Abbey Road (Super Deluxe Edition)"
+    assert found[1].title.endswith(" (remastered)")
