@@ -303,6 +303,7 @@ class OpenLibraryProvider:
                         ("imdb", fields.get("imdb_id")),
                         ("wikidata", fields.get("wikidata_id")),
                         ("olauthor", olid),
+                        *_other_databases(body),
                     ]
                 ),
             ),
@@ -397,6 +398,7 @@ class OpenLibraryProvider:
                     ("imdb", fields.get("imdb_id")),
                     ("wikidata", fields.get("wikidata_id")),
                     ("olauthor", olid),
+                    *_other_databases(body),
                 ]
             ),
             # The photo is read by the author's own id, so that is the reference.
@@ -637,6 +639,18 @@ def _remote_id(record: dict[str, object], name: str) -> str | None:
     """The author's number in another database, from `remote_ids`."""
     remote = record.get("remote_ids")
     return string_or_none(remote.get(name)) if isinstance(remote, dict) else None
+
+
+def _other_databases(record: dict[str, object]) -> list[tuple[str, str | None]]:
+    """The author's numbers at the authority files and MusicBrainz, as shared ids."""
+    return [
+        (scheme, _remote_id(record, name))
+        for scheme, name in (
+            ("viaf", "viaf"),
+            ("isni", "isni"),
+            ("mbartist", "musicbrainz"),
+        )
+    ]
 
 
 def _author_fields(record: dict[str, object], olid: str) -> dict[str, object]:
