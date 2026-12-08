@@ -311,6 +311,22 @@ Use subtle motion to explain state/hierarchy, not decoration or delays for repea
 
 For reduced motion use transitions of at most **100 ms** or opacity-only fades; image loading may be instant (§7b) and skeleton shimmer reduced or removed (§13a).
 
+### Which way a page change moves
+
+A slide says "a step", a fade says "a peer". A **peer** is anything the navigation lists: the sidebar and bottom-bar destinations, and the two hubs (`navigationPeers()` in `manage-nav.ts`, so a new destination is a peer without anyone remembering to add it).
+
+| Navigation                                                   | Motion                                     |
+| ------------------------------------------------------------ | ------------------------------------------ |
+| Between two peers (sidebar, bottom bar, a hub's tiles)       | Fade                                       |
+| Opening Home, Items, Collections or Settings from anywhere   | Fade                                       |
+| Into a detail page (an item, a collection, a settings group) | Slide in from the right                    |
+| In-page Back, the browser's Back, or a swipe back            | Slide in from the left                     |
+| Forward in history                                           | Slide in from the right                    |
+| The page rewriting its own address (slug, filters, sort)     | None; it is not a navigation to a new page |
+| Reduced motion                                               | None, whatever the above                   |
+
+Desktop and phone move the same way for now. Whether a desktop switch should slide a shorter distance, and whether our slide doubles the browser's own swipe-back animation on some phones, are not settled and are not checked in the app.
+
 ## 23. Mobile Interaction Patterns
 
 Prefer bottom sheets, full-screen dialogs/search where appropriate, sticky action bars and bottom navigation. The search popup's **Actions** group lists a few commands (add an item, add a collection, change the theme, show the shortcuts, sign out): short, only those the person may run, below the results, and one that is hard to take back asks first. A dialog whose content can be long (a list of results) is `pinned`: its actions, and any credit a source asks for, sit in a `ResponsiveDialog.Footer` that stays at the bottom, in view, while only the `ResponsiveDialog.Body` above scrolls. Use swipes only where useful, avoid tiny dropdown targets and reduce typing/scrolling with suitable pickers and toggles. Layout rules are in §§4–5; native select guidance is in §15.
