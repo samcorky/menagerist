@@ -50,6 +50,7 @@
 	{catalogue}
 	{typeSlugs}
 	{label}
+	quietAdd
 	itemCount={collection.item_count}
 	refreshKey="{collection.id}|{collection.updated_at}"
 	onsave={save}
