@@ -99,6 +99,12 @@ _PATHS: Final = {
     "release_group": ("release-group", "release-groups"),
     "artist": ("artist", "artists"),
 }
+# What a lookup by web address returns for each kind (see `find`), and what to ask for.
+_ADDRESS_KINDS: Final = {"artist": "artist", "release_group": "release_group"}
+_ADDRESS_INCLUDE: Final = {
+    "artist": "artist-rels",
+    "release_group": "release-group-rels",
+}
 _IDENTIFIER_SCHEMES: Final = {
     "release": "mbrelease",
     "release_group": "mbgroup",
@@ -197,9 +203,32 @@ class MusicBrainzProvider:
         if _UUID.fullmatch(own):
             return await self._by_id(kind, own)
         barcode = known.get("barcode", "").lstrip("0")
-        if kind == "release" and _BARCODE.fullmatch(barcode.zfill(8)):
+        if kind == "release" and barcode and _BARCODE.fullmatch(barcode.zfill(8)):
             return await self.search(kind, barcode.zfill(8), limit=1)
+        # MusicBrainz states the Wikidata and IMDb pages of what it holds, so another
+        # source's id for the same artist or album meets it there.
+        for address in _addresses(kind, known):
+            found = await self._by_address(kind, address)
+            if found:
+                return found
         return []
+
+    async def _by_address(self, kind: str, address: str) -> list[Candidate]:
+        """The records of `kind` that MusicBrainz links to this web address."""
+        if kind not in _ADDRESS_KINDS:
+            return []
+        response = await self._request(
+            "/url",
+            {"resource": address, "inc": _ADDRESS_INCLUDE[kind], "fmt": "json"},
+            missing_ok=True,
+        )
+        if response.status == HTTPStatus.NOT_FOUND:
+            return []
+        found = (
+            _candidate(kind, _object(_object(relation).get(_ADDRESS_KINDS[kind])))
+            for relation in _list(_body(response).get("relations"))
+        )
+        return list({c.external_id: c for c in found if c is not None}.values())
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the record `external_id`, with MusicBrainz's own field names.
@@ -414,6 +443,19 @@ def _search_query(kind: str, text: str) -> str:
         "(" + " OR ".join(f"{field}:{word}" for field in fields) + ")"
         for word in _words(text)
     )
+
+
+def _addresses(kind: str, known: Mapping[str, str]) -> list[str]:
+    """The web addresses MusicBrainz would hold for the ids another source shares."""
+    found: list[str] = []
+    wikidata = known.get("wikidata", "")
+    if wikidata:
+        found.append(f"https://www.wikidata.org/wiki/{wikidata}")
+    imdb = known.get("imdb", "")
+    # An IMDb name page is a person's or a band's; an album has none.
+    if kind == "artist" and imdb.startswith("nm"):
+        found.append(f"https://www.imdb.com/name/{imdb}/")
+    return found
 
 
 def _id_of(body: Mapping[str, object]) -> str:
