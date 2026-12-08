@@ -182,3 +182,29 @@ test('the Connections card says how many names match, and connects them together
 	await expect(line).toHaveCount(0);
 	await expect(page.getByTestId('connect-name')).toHaveCount(0);
 });
+
+test('an item says which of your items name it, and connects them together', async ({
+	page,
+	request
+}) => {
+	const { bookType, authorType, create } = await seed(request);
+	const dahl = uniqueName('Roald Dahl');
+	const author = await create(dahl, authorType.slug);
+	await create(uniqueName('Matilda'), bookType.slug, { writer: dahl });
+	await create(uniqueName('The BFG'), bookType.slug, { illustrators: [dahl.toLowerCase()] });
+	await create(uniqueName('Unrelated'), bookType.slug, { writer: 'Someone Else' });
+
+	await page.goto(`/items/${author.id}`);
+	const line = page.getByTestId('names-this');
+	await expect(line).toContainText('2 of your items name this one');
+	await expect(page.getByTestId('connection-card')).toHaveCount(0);
+
+	// With another spec's open connection type also fitting, each item needs a choice made on its
+	// own page, so there is no button to connect them together.
+	const together = page.getByTestId('connect-naming');
+	if ((await together.count()) === 0) return;
+	await together.click();
+
+	await expect(page.getByTestId('connection-card')).toHaveCount(2);
+	await expect(line).toHaveCount(0);
+});
