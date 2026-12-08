@@ -91,7 +91,17 @@ def _own_process_engine(
     open on the server until they are collected, and a worker's Postgres allows only
     100, so a run of app-building tests used to end in "too many clients already".
     With no pool every connection is closed as soon as its session releases it.
+
+    A leftover engine is dropped for every test, not only the database ones. A test with
+    no database can still leave a cached engine behind. A later test that disposes it
+    (a command that runs its own loop) would close its connections from a loop that has
+    ended: asyncpg starts a cancel task on that dead loop, which never runs, and the
+    warning that its coroutine was never awaited lands on whichever test is running.
     """
+    if get_engine.cache_info().currsize:
+        get_engine().sync_engine.dispose(close=False)
+    get_engine.cache_clear()
+    get_session_factory.cache_clear()
     if request.node.get_closest_marker("docker") is None:
         return
 
@@ -101,10 +111,6 @@ def _own_process_engine(
         return create_async_engine(url, poolclass=NullPool, **options)
 
     monkeypatch.setattr(database, "create_async_engine", create_unpooled)
-    if get_engine.cache_info().currsize:
-        get_engine().sync_engine.dispose(close=False)
-    get_engine.cache_clear()
-    get_session_factory.cache_clear()
 
 
 @pytest.fixture(autouse=True)
