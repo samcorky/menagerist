@@ -307,6 +307,19 @@ class ItemChanges:
     # Choices to add before the values that use them are written.
     new_choices: tuple[NewChoice, ...] = ()
 
+    @property
+    def is_empty(self) -> bool:
+        """Whether writing these changes would leave the item as it is."""
+        return (
+            self.name is None
+            and self.description is None
+            and self.tags is None
+            and self.attributes is None
+            and self.own_schema is None
+            and not self.new_fields
+            and not self.new_choices
+        )
+
 
 def _holds(value: object, choice: str) -> bool:
     return choice in value if isinstance(value, list) else value == choice

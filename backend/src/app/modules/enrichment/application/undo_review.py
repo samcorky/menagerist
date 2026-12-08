@@ -12,6 +12,7 @@ from app.modules.enrichment.domain.errors import ItemNotFoundError, UndoUnavaila
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
+from app.modules.enrichment.ports.item_pictures import ItemPictures  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
@@ -50,8 +51,8 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
 
     The token only works for the person and the item it was made for, once, within
     an hour, and only while the item is still at the version the apply produced, so
-    it can never overwrite something the person did afterwards. The mapping the apply
-    remembered for the type is left as it is.
+    it can never overwrite something the person did afterwards. The pictures the apply
+    kept are deleted. The mapping the apply remembered for the type is left as it is.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
@@ -62,10 +63,12 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
         guard: AccessGuard,
         item_fields: ItemFields,
         store: ShortLivedStore,
+        pictures: ItemPictures,
     ) -> None:
         super().__init__(uow, guard)
         self._item_fields = item_fields
         self._store = store
+        self._pictures = pictures
 
     async def _handle(self, command: UndoReviewCommand, actor: Actor) -> UndoResult:
         """Check the token and the item, write the old values back and commit."""
@@ -85,18 +88,23 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
                 "This item has changed since, so it was left alone."
             )
         async with self._uow as repos:
-            written = await self._item_fields.write(
-                command.item_id,
-                record.changes,
-                expected_version=record.version,
-                actor=actor,
-            )
+            # An apply that only kept pictures has no values to put back.
+            version = record.version
+            if not record.changes.is_empty:
+                written = await self._item_fields.write(
+                    command.item_id,
+                    record.changes,
+                    expected_version=record.version,
+                    actor=actor,
+                )
+                version = written.version
             for link in record.links:
                 await self._restore_link(repos, record, link, scope)
             await self._uow.commit()
+        await self._pictures.remove(actor, record.files)
         await forget(self._store, command.undo_id)
         logger.debug("review undone", item_id=command.item_id)
-        return UndoResult(version=written.version)
+        return UndoResult(version=version)
 
     @staticmethod
     async def _restore_link(

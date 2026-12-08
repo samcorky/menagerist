@@ -99,7 +99,8 @@ class UndoRecord:
     """Everything needed to undo one apply, kept for a short while.
 
     `version` is the item's version the apply produced: the undo is only allowed
-    while the item is still at it. `links` is each link the apply touched.
+    while the item is still at it. `links` is each link the apply touched, and `files`
+    the pictures it kept.
     """
 
     owner_id: uuid.UUID
@@ -107,6 +108,8 @@ class UndoRecord:
     version: datetime
     changes: ItemChanges
     links: tuple[LinkUndo, ...]
+    # Files the apply attached, which an undo deletes.
+    files: tuple[uuid.UUID, ...] = ()
 
     def to_json(self) -> dict[str, JsonValue]:
         """Return the record as plain JSON, for the short-lived store."""
@@ -125,6 +128,7 @@ class UndoRecord:
                 "own_schema": self.changes.own_schema,
             },
             "links": [link.to_json() for link in self.links],
+            "files": [str(file_id) for file_id in self.files],
         }
 
     @classmethod
@@ -143,4 +147,6 @@ class UndoRecord:
                 own_schema=changes["own_schema"],
             ),
             links=tuple(LinkUndo.from_json(link) for link in data["links"]),
+            # An undo kept before pictures could be applied has none.
+            files=tuple(uuid.UUID(file_id) for file_id in data.get("files", [])),
         )

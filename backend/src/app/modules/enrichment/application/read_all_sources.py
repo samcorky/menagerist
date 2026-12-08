@@ -65,6 +65,9 @@ class ReadSource:
 
     source: TypeSource
     record: EnrichedRecord
+    label: str
+    # Whether the source's terms let its pictures be kept as the item's own files.
+    pictures_saveable: bool
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -158,7 +161,14 @@ class SourceReader:
                 external_id=record.external_id,
                 linked=linked,
             )
-            read.append(ReadSource(source=ask.source, record=record))
+            read.append(
+                ReadSource(
+                    source=ask.source,
+                    record=record,
+                    label=ask.provider.info.label,
+                    pictures_saveable=ask.provider.info.pictures_saveable,
+                )
+            )
             values.append(
                 SourceValues(
                     provider=provider,

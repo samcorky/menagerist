@@ -2750,3 +2750,20 @@ another source field already has, or tags.
 - `layout`, `required` and `highlights` stay in `x-menagerist`: they are about the fields.
 - The menagerist bundle carries a type's `settings` as written. Example packs and the catalogue
   cannot set them yet.
+
+---
+
+## Enriching can keep a source's picture, and undo takes it away (2026-12-08)
+
+- The combined review has a Pictures group: the picture of each source read whose terms allow
+  keeping its pictures (`pictures_saveable`; TMDB's do not, so it offers nothing), each with its
+  source and a tick. A picture the item already holds a copy of is marked saved and not offered.
+- Ticked pictures are kept as the item's own photos, and the first becomes the cover only when the
+  item has none. An item that has a cover keeps it unless the person picks the picture as the
+  cover instead.
+- Pictures are kept after the fields are written, one at a time, through the same upload that
+  checks size and type for any file. One that cannot be kept is reported without stopping the rest,
+  and the fields are written either way.
+- The undo token also names the files an apply kept, and an undo deletes them. An apply of only
+  pictures can be undone too.
+- The review says that a picture may carry its publisher's rights.

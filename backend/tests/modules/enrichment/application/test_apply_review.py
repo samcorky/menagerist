@@ -23,6 +23,9 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
 from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
     InMemoryItemFields,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -170,6 +173,7 @@ class _World:
             guard,
             self.items,
             self.store,  # type: ignore[arg-type]
+            InMemoryItemPictures(),
         )
 
     async def set_up(
@@ -661,7 +665,9 @@ async def test_undoing_when_the_store_is_down_is_unavailable() -> None:
     await world.set_up()
     result = await world.apply(("title", "name"))
     down = cast("ShortLivedStore", _DownStore())
-    world.undoer = UndoReview(world.uow, InMemoryAccessGuard(), world.items, down)
+    world.undoer = UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, down, InMemoryItemPictures()
+    )
 
     with pytest.raises(UndoUnavailableError):
         await world.undo(result.undo_id)

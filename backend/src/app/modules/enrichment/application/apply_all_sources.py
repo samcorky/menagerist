@@ -14,6 +14,10 @@ from app.modules.enrichment.application.link_records import (
 from app.modules.enrichment.application.offered_choices import with_choices
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.read_all_sources import SourceReader
+from app.modules.enrichment.application.save_source_picture import (
+    SaveSourcePicture,
+    SaveSourcePictureCommand,
+)
 from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.contributions import Contribution, contributions
@@ -25,12 +29,20 @@ from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
+from app.modules.enrichment.ports.item_pictures import ItemPictures  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
-from app.shared_kernel.errors import StaleVersionError, ValidationError
+from app.shared_kernel.errors import (
+    ConflictError,
+    NotFoundError,
+    StaleVersionError,
+    TooManyRequestsError,
+    UnavailableError,
+    ValidationError,
+)
 from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 
 if TYPE_CHECKING:
@@ -58,6 +70,18 @@ class AcceptedValue:
 
 
 @dataclass(kw_only=True)
+class AcceptedPicture:
+    """One source picture the person ticked, to be kept as one of the item's files.
+
+    `as_cover` makes it the item's cover, replacing any the item has.
+    """
+
+    provider: str
+    ref: str
+    as_cover: bool = False
+
+
+@dataclass(kw_only=True)
 class ApplyAllSourcesCommand:
     """Request to write the choices made in a review of all of an item's sources.
 
@@ -71,15 +95,22 @@ class ApplyAllSourcesCommand:
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
     new_choices: list[NewChoice] = field(default_factory=list)
+    pictures: list[AcceptedPicture] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)
 class ApplyAllSourcesResult:
-    """The item's new version, and the item fields that were written."""
+    """The item's new version, and what was written.
+
+    `pictures` is how many pictures were kept; `problems` says, for each one that could
+    not be, why. The fields are written even when a picture is not.
+    """
 
     version: datetime
     applied: list[str]
     undo_id: str | None
+    pictures: int = 0
+    problems: list[str] = field(default_factory=list)
 
 
 class ApplyAllSources(
@@ -91,7 +122,9 @@ class ApplyAllSources(
     say now. The item is written once, checked against the version the review was made
     from. Each source then matched keeps a digest of what it gave and every list entry
     it has given, the type remembers where its fields went, and one undo puts the item
-    and every match back.
+    and every match back. Ticked pictures are kept as the item's files afterwards, one
+    at a time, so one that is too large or of the wrong kind is reported without
+    stopping the rest, and the undo deletes them.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
@@ -105,11 +138,15 @@ class ApplyAllSources(
         item_types: ItemTypes,
         item_fields: ItemFields,
         store: ShortLivedStore,
+        pictures: ItemPictures,
+        save_picture: SaveSourcePicture,
     ) -> None:
         super().__init__(uow, guard)
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields
         self._store = store
+        self._pictures = pictures
+        self._save_picture = save_picture
 
     async def _handle(
         self, command: ApplyAllSourcesCommand, actor: Actor
@@ -124,8 +161,8 @@ class ApplyAllSources(
         item = item.with_new_fields(command.new_fields)
         item = await with_choices(item, command.new_choices, self._item_fields, actor)
         targets = [accepted.target for accepted in command.fields]
-        if not targets:
-            raise ValidationError("Tick at least one field to apply.")
+        if not targets and not command.pictures:
+            raise ValidationError("Tick at least one field or picture to apply.")
         if len(set(targets)) != len(targets):
             raise ValidationError("Each field can only be filled once.")
         async with self._uow as repos:
@@ -141,32 +178,88 @@ class ApplyAllSources(
             ).rows
             values = self._values(command, {row.target: row for row in rows})
             changes = build_changes(item, values)
-            written = await self._item_fields.write(
-                command.item_id,
-                changes,
-                expected_version=command.version,
-                actor=actor,
-            )
+            version = command.version
+            if values:
+                written = await self._item_fields.write(
+                    command.item_id,
+                    changes,
+                    expected_version=command.version,
+                    actor=actor,
+                )
+                version = written.version
             gave = contributions(rows, values)
             unused = {added.key for added in command.new_fields} - set(targets)
             links = await self._record(
                 repos, command, found, gave, item.own_fields, unused, actor, scope
             )
             await self._uow.commit()
+        files, problems = await self._keep_pictures(command, actor)
+        if files:
+            # Attaching files may move the item's version, which the undo has to match.
+            current = await self._item_fields.get(command.item_id, scope=scope)
+            version = current.version if current is not None else version
         undo_id = await keep(
             self._store,
             UndoRecord(
                 owner_id=actor.id,
                 item_id=command.item_id,
-                version=written.version,
+                version=version,
                 changes=build_undo(item, changes),
                 links=links,
+                files=tuple(files),
             ),
         )
-        logger.debug("sources applied", item_id=command.item_id, count=len(targets))
-        return ApplyAllSourcesResult(
-            version=written.version, applied=targets, undo_id=undo_id
+        logger.debug(
+            "sources applied",
+            item_id=command.item_id,
+            count=len(targets),
+            pictures=len(files),
         )
+        return ApplyAllSourcesResult(
+            version=version,
+            applied=targets,
+            undo_id=undo_id,
+            pictures=len(files),
+            problems=problems,
+        )
+
+    async def _keep_pictures(
+        self, command: ApplyAllSourcesCommand, actor: Actor
+    ) -> tuple[list[uuid.UUID], list[str]]:
+        """Keep each ticked picture, returning the new files and why any was not kept.
+
+        A picture the item already holds is left alone.
+        """
+        if not command.pictures:
+            return [], []
+        held = (await self._pictures.held(actor, command.item_id)).from_sources
+        files: list[uuid.UUID] = []
+        problems: list[str] = []
+        for picture in command.pictures:
+            if (picture.provider, picture.ref) in held:
+                continue
+            try:
+                file_id = await self._save_picture.handle(
+                    SaveSourcePictureCommand(
+                        item_id=command.item_id,
+                        provider=picture.provider,
+                        ref=picture.ref,
+                        field_key=None,
+                        as_cover=picture.as_cover,
+                    ),
+                    actor,
+                )
+            except (
+                NotFoundError,
+                ConflictError,
+                ValidationError,
+                UnavailableError,
+                TooManyRequestsError,
+            ) as error:
+                problems.append(f"{picture.provider}: {error}")
+                continue
+            files.append(file_id)
+        return files, problems
 
     @staticmethod
     def _values(

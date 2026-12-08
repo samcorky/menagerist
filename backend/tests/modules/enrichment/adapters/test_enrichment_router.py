@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -9,6 +10,9 @@ from starlette.testclient import TestClient
 from app.entrypoints.api import create_app
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
     get_enrichment_item_fields,
+)
+from app.entrypoints.api.shared.bridges.enrichment_item_pictures import (
+    get_enrichment_item_pictures,
 )
 from app.entrypoints.api.shared.bridges.enrichment_item_types import (
     get_enrichment_item_types,
@@ -35,6 +39,9 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
 )
 from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
     InMemoryItemFields,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
 )
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
@@ -1180,6 +1187,60 @@ def test_the_choices_from_a_combined_review_are_applied(
     assert applied.status_code == 200
     assert applied.json()["applied"] == ["year"]
     assert undone.status_code == 200
+
+
+def _picturing(films: InMemoryEnrichmentProvider) -> InMemoryEnrichmentProvider:
+    """The films source, with terms that let its pictures be kept and one picture."""
+    provider = InMemoryEnrichmentProvider(
+        replace(films.info, pictures_saveable=True),
+        {"movie": {"m1": ("The Matrix", {"year": 1999})}},
+    )
+    provider.images["m1"] = ProviderImage(content_type="image/png", data=b"small")
+    provider.large_images["m1"] = ProviderImage(content_type="image/png", data=b"big")
+    return provider
+
+
+def test_a_combined_review_offers_pictures_and_the_apply_keeps_and_undoes_them(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A source that allows it offers its picture; undo takes the kept one away."""
+    client = _sources_client(["films"], _picturing(films), books)
+    pictures = InMemoryItemPictures()
+    cast("FastAPI", client.app).dependency_overrides[get_enrichment_item_pictures] = (
+        lambda: pictures
+    )
+    _set_up_films(client)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    choice = {"records": {"films": "m1"}}
+
+    review = client.post(f"{base}/comparison", json=choice).json()
+    applied = client.post(
+        f"{base}/comparison/apply",
+        json={
+            **choice,
+            "version": review["version"],
+            "fields": [],
+            "pictures": [{"provider": "films", "ref": "m1", "as_cover": True}],
+        },
+    )
+    undone = client.post(f"{base}/undo", json={"undo_id": applied.json()["undo_id"]})
+
+    assert review["pictures"] == [
+        {
+            "provider": "films",
+            "label": "Film database",
+            "ref": "m1",
+            "image_url": "/api/v1/enrichment/providers/films/images/m1",
+            "saved": False,
+        }
+    ]
+    assert review["has_cover"] is False
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["pictures"] == 1
+    assert applied.json()["problems"] == []
+    assert [k.as_cover for k in pictures.saved] == [True]
+    assert undone.status_code == 200, undone.text
+    assert pictures.removed == [pictures.saved[0].file_id]
 
 
 @pytest.mark.parametrize("route", ["comparison", "review"])

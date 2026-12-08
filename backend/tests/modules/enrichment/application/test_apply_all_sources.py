@@ -22,6 +22,9 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
 from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
     InMemoryItemFields,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -32,6 +35,7 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.apply_all_sources import (
+    AcceptedPicture,
     AcceptedValue,
     ApplyAllSources,
     ApplyAllSourcesCommand,
@@ -44,12 +48,17 @@ from app.modules.enrichment.application.review_all_sources import (
     ReviewAllSources,
     ReviewAllSourcesQuery,
 )
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
 from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.errors import ItemNotFoundError
 from app.modules.enrichment.domain.new_fields import NewField
-from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.provider import (
+    ProviderImage,
+    ProviderInfo,
+    RecordKind,
+)
 from app.modules.enrichment.domain.review import FieldInfo, ItemChanges, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -80,17 +89,29 @@ WIKI = {"year": 1999, "length": 136, "aka": ["Matrix", "The One"]}
 FILMS = {"year": "1999-03-31", "length": 150, "aka": ["matrix", "MTRX"]}
 
 
-def _provider(key: str, record: dict[str, object]) -> InMemoryEnrichmentProvider:
+def _provider(
+    key: str, record: dict[str, object], *, saveable: bool = False
+) -> InMemoryEnrichmentProvider:
     info = ProviderInfo(
-        key=key, label=key.title(), kinds=(RecordKind(key="movie", label="Movies"),)
+        key=key,
+        label=key.title(),
+        kinds=(RecordKind(key="movie", label="Movies"),),
+        pictures_saveable=saveable,
     )
-    return InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
+    provider = InMemoryEnrichmentProvider(info, {"movie": {f"{key}-1": ("M", record)}})
+    if saveable:
+        # The record's own id is its picture's reference.
+        provider.images[f"{key}-1"] = ProviderImage(content_type="image/png", data=b"s")
+        provider.large_images[f"{key}-1"] = ProviderImage(
+            content_type="image/png", data=b"large"
+        )
+    return provider
 
 
 class _World:
     """Alice's film item, whose type uses `wiki` and then `films`."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, saveable: tuple[str, ...] = ()) -> None:
         self.uow = create_in_memory_enrichment_uow(
             EnrichmentRepos(
                 links=InMemoryEnrichmentLinkRepository(),
@@ -115,10 +136,21 @@ class _World:
             ),
         )
         self.registry = ProviderRegistry(
-            [_provider("wiki", WIKI), _provider("films", FILMS)]
+            [
+                _provider("wiki", WIKI, saveable="wiki" in saveable),
+                _provider("films", FILMS, saveable="films" in saveable),
+            ]
         )
         self.settings = InMemoryProviderSettings(["wiki", "films"])
         self.store = InMemoryShortLivedStore()
+        self.pictures = InMemoryItemPictures()
+        self.save_picture = SaveSourcePicture(
+            InMemoryAccessGuard(),
+            self.registry,
+            self.settings,
+            self.pictures,
+            self.item_types,
+        )
 
     async def set_up(self) -> None:
         async with self.uow as repos:
@@ -140,6 +172,7 @@ class _World:
         records: dict[str, str] | None = None,
         mappings: dict[str, dict[str, str]] | None = None,
         new_fields: list[NewField] | None = None,
+        pictures: list[AcceptedPicture] | None = None,
     ) -> ApplyAllSourcesResult:
         return await ApplyAllSources(
             self.uow,
@@ -149,6 +182,8 @@ class _World:
             self.item_types,
             self.items,
             self.store,
+            self.pictures,
+            self.save_picture,
         ).handle(
             ApplyAllSourcesCommand(
                 item_id=ITEM,
@@ -158,6 +193,7 @@ class _World:
                 else records,
                 mappings=mappings or {},
                 new_fields=new_fields or [],
+                pictures=pictures or [],
                 fields=[AcceptedValue(target=t, provider=p) for t, p in fields],
             ),
             actor,
@@ -258,6 +294,7 @@ async def test_an_entry_removed_after_it_was_given_is_not_proposed_again() -> No
             world.settings,
             world.item_types,
             world.items,
+            world.pictures,
         ).handle(ReviewAllSourcesQuery(item_id=ITEM), ALICE)
 
     row = next(r for r in review.rows if r.target == "aka")
@@ -313,9 +350,9 @@ async def test_one_undo_puts_the_item_and_every_match_back() -> None:
     result = await world.apply(("year", "films"), ("aka", None))
     assert result.undo_id is not None
 
-    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
-        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
-    )
+    await UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
+    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
 
     assert (await world.item()).attributes == {}
     assert await world.link("wiki") is None
@@ -405,6 +442,7 @@ async def test_the_next_review_puts_it_in_the_same_place() -> None:
             world.settings,
             world.item_types,
             world.items,
+            world.pictures,
         ).handle(ReviewAllSourcesQuery(item_id=ITEM), ALICE)
 
     row = next(r for r in review.rows if r.target == "nick")
@@ -431,9 +469,9 @@ async def test_undo_puts_the_items_own_choices_back() -> None:
     result = await world.apply(("name", "wiki"), mappings={"wiki": {"year": "name"}})
     assert result.undo_id is not None
 
-    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
-        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
-    )
+    await UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
+    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
 
     wiki = await world.link("wiki")
     assert wiki is not None
@@ -452,6 +490,7 @@ async def _review(world: _World, **query: object) -> AllSourcesReview:
             world.settings,
             world.item_types,
             world.items,
+            world.pictures,
         ).handle(
             ReviewAllSourcesQuery(
                 item_id=ITEM,
@@ -530,9 +569,160 @@ async def test_undo_removes_the_field_it_added() -> None:
     result = await world.apply(("people", None), new_fields=[PEOPLE])
     assert result.undo_id is not None
 
-    await UndoReview(world.uow, InMemoryAccessGuard(), world.items, world.store).handle(
-        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE
-    )
+    await UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
+    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
 
     item = await world.item()
     assert ("people" in item.fields, item.attributes) == (False, {})
+
+
+WIKI_PICTURE = AcceptedPicture(provider="wiki", ref="wiki-1")
+
+
+async def test_the_review_offers_the_pictures_of_sources_that_allow_keeping_them() -> (
+    None
+):
+    """One for each source read whose terms allow it, saved or not."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    review = await _review(world)
+
+    assert [(p.provider, p.label, p.ref, p.saved) for p in review.pictures] == [
+        ("wiki", "Wiki", "wiki-1", False)
+    ]
+
+
+async def test_the_review_marks_a_picture_the_item_already_holds() -> None:
+    """A copy already kept is shown as saved, so it is not kept again."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+    await world.apply(("year", "wiki"), pictures=[WIKI_PICTURE])
+
+    review = await _review(world)
+
+    assert [p.saved for p in review.pictures] == [True]
+
+
+async def test_a_source_that_does_not_allow_it_offers_no_picture() -> None:
+    """The default: nothing is offered to keep."""
+    world = _World()
+    await world.set_up()
+
+    assert (await _review(world)).pictures == []
+
+
+async def test_ticked_pictures_are_kept_with_the_fields() -> None:
+    """The fields are written, and each picture kept as the item's own file."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    result = await world.apply(
+        ("year", "wiki"),
+        pictures=[AcceptedPicture(provider="wiki", ref="wiki-1", as_cover=True)],
+    )
+
+    [kept] = world.pictures.saved
+    assert (kept.picture.provider, kept.picture.ref) == ("wiki", "wiki-1")
+    assert kept.picture.data == b"large"
+    assert kept.as_cover is True
+    assert (result.pictures, result.problems) == (1, [])
+    assert (await world.item()).attributes == {"year": "1999"}
+
+
+async def test_pictures_can_be_applied_alone() -> None:
+    """With no field ticked, only the picture is kept and the item's values stay."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+    before = await world.item()
+
+    result = await world.apply(pictures=[WIKI_PICTURE])
+
+    assert result.applied == []
+    assert result.pictures == 1
+    assert result.version == before.version
+    assert (await world.item()).attributes == {}
+
+
+async def test_nothing_ticked_is_refused() -> None:
+    """A field or a picture has to be ticked."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    with pytest.raises(ValidationError, match="at least one"):
+        await world.apply()
+
+
+async def test_a_picture_already_held_is_not_kept_twice() -> None:
+    """Keeping the same picture again leaves the one file."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+    await world.apply(pictures=[WIKI_PICTURE])
+
+    again = await world.apply(pictures=[WIKI_PICTURE])
+
+    assert again.pictures == 0
+    assert len(world.pictures.saved) == 1
+
+
+async def test_a_picture_that_cannot_be_kept_is_told_without_stopping_the_rest() -> (
+    None
+):
+    """The fields are written; the picture's problem is said in words."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    result = await world.apply(
+        ("year", "wiki"),
+        pictures=[
+            AcceptedPicture(provider="wiki", ref="gone"),
+            AcceptedPicture(provider="films", ref="films-1"),
+        ],
+    )
+
+    assert result.pictures == 0
+    assert len(result.problems) == 2
+    assert result.problems[0].startswith("wiki: ")
+    assert "do not allow saving" in result.problems[1]
+    assert (await world.item()).attributes == {"year": "1999"}
+
+
+async def test_undoing_deletes_the_pictures_the_apply_kept() -> None:
+    """The item is put back and the new files are removed."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+    result = await world.apply(("year", "wiki"), pictures=[WIKI_PICTURE])
+    assert result.undo_id is not None
+
+    await UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
+    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
+
+    assert world.pictures.removed == [world.pictures.saved[0].file_id]
+    assert (await world.item()).attributes == {}
+
+
+async def test_undoing_an_apply_of_only_pictures_leaves_the_values_alone() -> None:
+    """There are no values to put back, so only the files go."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+    result = await world.apply(pictures=[WIKI_PICTURE])
+    assert result.undo_id is not None
+
+    undone = await UndoReview(
+        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
+    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
+
+    assert world.pictures.removed == [world.pictures.saved[0].file_id]
+    assert undone.version == result.version
+
+
+async def test_the_review_says_whether_the_item_has_a_cover() -> None:
+    """So a picture kept as the cover is known to replace one."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    assert (await _review(world)).has_cover is False
+    world.pictures.cover = True
+    assert (await _review(world)).has_cover is True

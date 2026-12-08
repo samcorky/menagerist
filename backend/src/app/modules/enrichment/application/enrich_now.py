@@ -22,11 +22,13 @@ from app.modules.enrichment.application.read_all_sources import (
     SourceReader,
     SourceStatus,
 )
+from app.modules.enrichment.application.save_source_picture import SaveSourcePicture  # noqa: TC001
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.errors import ItemNotFoundError
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
+from app.modules.enrichment.ports.item_pictures import ItemPictures  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
@@ -104,13 +106,23 @@ class EnrichNow(
         item_types: ItemTypes,
         item_fields: ItemFields,
         store: ShortLivedStore,
+        pictures: ItemPictures,
+        save_picture: SaveSourcePicture,
     ) -> None:
         super().__init__(uow, guard)
         self._linker = AutoLinkItem(
             uow, guard, registry, settings, item_types, item_fields
         )
         self._applier = ApplyAllSources(
-            uow, guard, registry, settings, item_types, item_fields, store
+            uow,
+            guard,
+            registry,
+            settings,
+            item_types,
+            item_fields,
+            store,
+            pictures,
+            save_picture,
         )
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields

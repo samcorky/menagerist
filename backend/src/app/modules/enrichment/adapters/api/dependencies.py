@@ -259,8 +259,11 @@ def get_review_all_sources_use_case(
     settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
+    pictures: Annotated[MediaItemPictures, Depends(get_enrichment_item_pictures)],
 ) -> ReviewAllSources:
-    return ReviewAllSources(repos, guard, registry, settings, item_types, item_fields)
+    return ReviewAllSources(
+        repos, guard, registry, settings, item_types, item_fields, pictures
+    )
 
 
 def get_apply_all_sources_use_case(
@@ -271,9 +274,21 @@ def get_apply_all_sources_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
     store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+    pictures: Annotated[MediaItemPictures, Depends(get_enrichment_item_pictures)],
+    save_picture: Annotated[
+        SaveSourcePicture, Depends(get_save_source_picture_use_case)
+    ],
 ) -> ApplyAllSources:
     return ApplyAllSources(
-        uow, guard, registry, settings, item_types, item_fields, store
+        uow,
+        guard,
+        registry,
+        settings,
+        item_types,
+        item_fields,
+        store,
+        pictures,
+        save_picture,
     )
 
 
@@ -285,8 +300,22 @@ def get_enrich_now_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
     store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+    pictures: Annotated[MediaItemPictures, Depends(get_enrichment_item_pictures)],
+    save_picture: Annotated[
+        SaveSourcePicture, Depends(get_save_source_picture_use_case)
+    ],
 ) -> EnrichNow:
-    return EnrichNow(uow, guard, registry, settings, item_types, item_fields, store)
+    return EnrichNow(
+        uow,
+        guard,
+        registry,
+        settings,
+        item_types,
+        item_fields,
+        store,
+        pictures,
+        save_picture,
+    )
 
 
 def get_apply_review_use_case(
@@ -311,5 +340,6 @@ def get_undo_review_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
     store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+    pictures: Annotated[MediaItemPictures, Depends(get_enrichment_item_pictures)],
 ) -> UndoReview:
-    return UndoReview(uow, guard, item_fields, store)
+    return UndoReview(uow, guard, item_fields, store, pictures)
