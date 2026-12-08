@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { formatDateTime } from '$lib/format-date';
-	import { formatRelativeTime } from '$lib/devices';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import type { MadeLink } from '$lib/enrichment-runs';
 	import ItemNameLink from '$lib/components/item-name-link.svelte';
@@ -29,9 +28,8 @@
 
 {#snippet when(link: MadeLink)}
 	{#if link.madeAt}
-		<time datetime={link.madeAt} title={formatDateTime(link.madeAt, { seconds: true }).local}>
-			{formatRelativeTime(link.madeAt)}
-		</time>
+		{@const stamp = formatDateTime(link.madeAt, { seconds: true })}
+		<time datetime={link.madeAt} title={stamp.utc}>{stamp.local}</time>
 	{:else}
 		<span aria-label="Not recorded">–</span>
 	{/if}

@@ -1,5 +1,6 @@
 import type { RunResponse, RunSummaryResponse as Run } from '$lib/api/client';
 import { itemCount } from '$lib/bulk-actions';
+import { formatDateTime, formatDay, formatTime } from '$lib/format-date';
 
 // The words for a run in the enrichment queue: what it is, where it has got to and what came of it.
 
@@ -75,4 +76,20 @@ export function madeLinks(run: Pick<RunResponse, 'results'>): MadeLink[] {
 			madeAt: made.made_at ?? null
 		}))
 	);
+}
+
+/**
+ * When a run was worked, as a range in the person's own zone and clock: the day once when it
+ * stayed within one, both ends in full when it did not, and just the start while it is still
+ * going. Null for a run no worker has taken up yet.
+ */
+export function timeRange(run: Pick<Run, 'started_at' | 'finished_at'>): string | null {
+	const start = run.started_at;
+	if (!start) return null;
+	const from = formatDateTime(start).local;
+	const end = run.finished_at;
+	if (!end) return `From ${from}`;
+	return formatDay(start) === formatDay(end)
+		? `${from} – ${formatTime(end)}`
+		: `${from} – ${formatDateTime(end).local}`;
 }

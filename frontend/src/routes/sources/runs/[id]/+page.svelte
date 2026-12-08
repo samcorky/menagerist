@@ -22,7 +22,8 @@
 		runCounts,
 		runPercent,
 		runTitle,
-		statusWords
+		statusWords,
+		timeRange
 	} from '$lib/enrichment-runs';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
@@ -146,6 +147,9 @@
 			<p role="status">{statusWords(run)}</p>
 			<Progress value={runPercent(run)} aria-label="Progress" />
 			<p class="text-sm text-muted-foreground">{runCounts(run)}</p>
+			{#if timeRange(run)}
+				<p class="text-sm text-muted-foreground" data-testid="run-time">{timeRange(run)}</p>
+			{/if}
 			{#if run.failure}
 				<p role="alert" class="text-sm text-destructive">{run.failure}</p>
 			{/if}

@@ -182,7 +182,17 @@ test('what a run linked is listed with the time, as a table and as cards, and ke
 		linkedItem(emma.id, [{ provider: 'wikidata', external_id: 'Q1', title: 'Emma', made_at: null }])
 	];
 	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
-		route.fulfill({ json: run({ undone_at: undone, linked: 2 }, results) })
+		route.fulfill({
+			json: run(
+				{
+					undone_at: undone,
+					linked: 2,
+					started_at: '2026-12-04T19:00:00Z',
+					finished_at: '2026-12-04T19:03:30Z'
+				},
+				results
+			)
+		})
 	);
 	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/undo`, (route) => {
 		undone = '2026-12-04T20:00:00Z';
@@ -191,6 +201,8 @@ test('what a run linked is listed with the time, as a table and as cards, and ke
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto(`/sources/runs/${RUN_ID}`);
 
+	// When it was worked is a range, and each link has its own exact time.
+	await expect(page.getByTestId('run-time')).toContainText(' – ');
 	const linked = page.getByTestId('run-linked');
 	await expect(linked).toContainText('Linked (2)');
 	const table = linked.getByRole('table', { name: 'Links made' });
@@ -209,6 +221,7 @@ test('what a run linked is listed with the time, as a table and as cards, and ke
 	await expect(row).toContainText('Dune (novel)');
 	await expect(row).toContainText('Q190192');
 	await expect(row.locator('time')).toHaveAttribute('datetime', '2026-12-04T19:00:03Z');
+	await expect(row.locator('time')).toContainText(/\d:\d\d:03/);
 	await expect(table.getByRole('row').filter({ hasText: emma.name }).locator('time')).toHaveCount(
 		0
 	);

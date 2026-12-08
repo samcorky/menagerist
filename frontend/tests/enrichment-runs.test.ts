@@ -7,8 +7,10 @@ import {
 	runCounts,
 	runPercent,
 	runTitle,
-	statusWords
+	statusWords,
+	timeRange
 } from '$lib/enrichment-runs';
+import { formatDateTime, formatTime } from '$lib/format-date';
 
 const run = (over: Partial<RunSummaryResponse> = {}) =>
 	({
@@ -123,5 +125,30 @@ describe('madeLinks', () => {
 
 	it('has none for a run that linked nothing', () => {
 		expect(madeLinks({ results: [] })).toEqual([]);
+	});
+});
+
+describe('timeRange', () => {
+	const started = '2026-12-04T19:00:03Z';
+
+	it('gives the start and, within one day, only the time it ended', () => {
+		const ended = '2026-12-04T19:03:30Z';
+		expect(timeRange({ started_at: started, finished_at: ended })).toBe(
+			`${formatDateTime(started).local} – ${formatTime(ended)}`
+		);
+	});
+
+	it('gives both ends in full when it went past a day', () => {
+		const ended = '2026-12-06T09:00:00Z';
+		expect(timeRange({ started_at: started, finished_at: ended })).toBe(
+			`${formatDateTime(started).local} – ${formatDateTime(ended).local}`
+		);
+	});
+
+	it('gives only the start while it is still going, and nothing before a worker took it up', () => {
+		expect(timeRange({ started_at: started, finished_at: null })).toBe(
+			`From ${formatDateTime(started).local}`
+		);
+		expect(timeRange({ started_at: null, finished_at: null })).toBeNull();
 	});
 });
