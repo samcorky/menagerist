@@ -46,6 +46,7 @@ from app.modules.enrichment.application.list_enrichment_providers import (
     ListEnrichmentProviders,
 )
 from app.modules.enrichment.application.list_item_sources import ListItemSources
+from app.modules.enrichment.application.list_rejected_matches import ListRejectedMatches
 from app.modules.enrichment.application.list_source_credits import ListSourceCredits
 from app.modules.enrichment.application.list_source_records import ListSourceRecords
 from app.modules.enrichment.application.look_up_records import LookUpRecords
@@ -54,6 +55,8 @@ from app.modules.enrichment.application.refresh_source_pictures import (
     RefreshSourcePictures,
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.application.reject_match import RejectMatch
+from app.modules.enrichment.application.restore_match import RestoreMatch
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
@@ -232,6 +235,30 @@ def get_refresh_source_pictures_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
 ) -> RefreshSourcePictures:
     return RefreshSourcePictures(uow, guard, registry, settings, item_types)
+
+
+def get_reject_match_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> RejectMatch:
+    return RejectMatch(uow, guard, item_types)
+
+
+def get_restore_match_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> RestoreMatch:
+    return RestoreMatch(uow, guard, item_types)
+
+
+def get_list_rejected_matches_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> ListRejectedMatches:
+    return ListRejectedMatches(repos, guard, item_types)
 
 
 def get_unlink_item_use_case(

@@ -59,7 +59,8 @@ class SearchCandidates(
     The source must be turned on and the item type set up for it. Blank text makes no
     request; long text is cut, as the sources cap it themselves. Each result says how
     many other items of the person's are already matched to it: two copies of one book
-    are fine, but an accidental duplicate is worth a flag.
+    are fine, but an accidental duplicate is worth a flag. A record the person ruled
+    out for the item is left out.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_READ)
@@ -93,7 +94,14 @@ class SearchCandidates(
         found = await provider.search(
             kind, text, limit=PAGE_SIZE + 1, offset=max(query.offset, 0)
         )
-        page = found[:PAGE_SIZE]
+        ruled_out = {
+            r.external_id
+            for r in await self._repos.rejections.list_for_item(
+                query.item_id, scope=scope
+            )
+            if r.provider == query.provider
+        }
+        page = [c for c in found if c.external_id not in ruled_out][:PAGE_SIZE]
         matched = await matched_items(self._repos, query.provider, kind, page, scope)
         return CandidatePage(
             records=[

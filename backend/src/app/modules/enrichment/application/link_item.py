@@ -37,7 +37,8 @@ class LinkItem(CommandHandler[EnrichmentUnitOfWork, LinkItemCommand, EnrichmentL
 
     The record is fetched first, so an id the source does not have is refused and a
     merged record is stored under the id it now has. Nothing is written to the item.
-    An item already matched to that source has to be unlinked first.
+    An item already matched to that source has to be unlinked first. Choosing a
+    record the person ruled out for the item takes that rejection back.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
@@ -77,6 +78,12 @@ class LinkItem(CommandHandler[EnrichmentUnitOfWork, LinkItemCommand, EnrichmentL
             link.know(record.identifiers)
             link.see_picture(record.image)
             await repos.links.add(link)
+            # Choosing a record after ruling it out takes the rejection back.
+            ruled_out = await repos.rejections.get(
+                command.item_id, command.provider, record.external_id, scope=scope
+            )
+            if ruled_out is not None:
+                await repos.rejections.remove(ruled_out)
             await self._uow.commit()
         logger.debug("item linked", item_id=command.item_id, provider=command.provider)
         return link

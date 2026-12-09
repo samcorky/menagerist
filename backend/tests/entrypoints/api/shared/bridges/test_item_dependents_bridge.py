@@ -22,6 +22,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+    InMemoryRejectedMatchRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -88,6 +91,7 @@ async def test_purging_an_item_clears_memberships_links_and_its_own_media() -> N
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
+        rejections=InMemoryRejectedMatchRepository(),
     )
     for linked in (item, other_item):
         await enrichment.links.add(

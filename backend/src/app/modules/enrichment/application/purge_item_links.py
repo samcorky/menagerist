@@ -33,5 +33,6 @@ class PurgeItemLinks(CommandHandler[EnrichmentUnitOfWork, PurgeItemLinksCommand,
         """Delete every link of the item and commit."""
         async with self._uow as repos:
             await repos.links.purge_for_item(command.item_id)
+            await repos.rejections.purge_for_item(command.item_id)
             await self._uow.commit()
         logger.info("item enrichment links purged", item_id=command.item_id)

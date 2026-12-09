@@ -99,6 +99,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+    InMemoryRejectedMatchRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -560,6 +563,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "entry_id": lambda _: "condition-grades",
     "key": lambda _: "rating",
     "provider": lambda _: "films",
+    "rejection_id": lambda _: "0197c9a0-4b6e-7a53-8d1f-2c4e6a8b0d13",
     "size": lambda _: "64",
 }
 QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -601,6 +605,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
+    "RejectMatchRequest": lambda s: {
+        "json": {"provider": "films", "external_id": "m2", "title": "Reloaded"}
+    },
     "SaveSourcePictureRequest": lambda s: {
         "json": {"provider": "films", "ref": "poster", "as_cover": False}
     },
@@ -814,6 +821,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
         for route in (
             ("POST", "/api/v1/enrichment/items/{node_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/rejections"),
             ("POST", "/api/v1/enrichment/items/{node_id}/pictures"),
             ("POST", "/api/v1/enrichment/items/{node_id}/pictures/refresh"),
             ("POST", "/api/v1/enrichment/items/{node_id}/review"),
@@ -1004,6 +1012,7 @@ class World:
             links=InMemoryEnrichmentLinkRepository(),
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
+            rejections=InMemoryRejectedMatchRepository(),
         )
         self.enrichment = enrichment
         o = self.app.dependency_overrides
@@ -1674,6 +1683,9 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
             "/api/v1/enrichment/items/{node_id}/sources",
         )
     },
+    ("/api/v1/enrichment/items/{node_id}/rejections", "bare"): (
+        "nothing is ruled out for an item until someone does"
+    ),
     ("/api/v1/nodes/{node_id}/contents", "query:after"): (
         "the cursor is the holder itself, which is not in its own contents"
     ),

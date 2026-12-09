@@ -70,6 +70,11 @@ class InMemoryUserDatabaseSnapshot:
             for row in selected["enrichment_links"]
             if str(row.get("item_id")) in nodes
         ]
+        selected["enrichment_rejected_matches"] = [
+            row
+            for row in selected["enrichment_rejected_matches"]
+            if str(row.get("item_id")) in nodes
+        ]
         types = {str(row["id"]) for row in selected["node_types"]}
         selected["enrichment_type_sources"] = [
             row
