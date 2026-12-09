@@ -11,6 +11,7 @@ from app.modules.enrichment.application.ask_by_ids import (
     Target,
     answer_groups,
 )
+from app.modules.enrichment.application.candidate_identifiers import with_identifiers
 from app.modules.enrichment.application.look_up_records import LookupGroup
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import own_or_inherited
@@ -108,16 +109,12 @@ class FindPossibleMatches(
         answers: dict[str, Answer] = {}
         for target, answer in zip(targets, found, strict=True):
             key = target.provider.info.key
-            answers[key] = (
-                answer
-                if isinstance(answer, str)
-                else [
-                    c
-                    for c in answer
-                    if (key, c.external_id) not in ruled_out
-                    and not contradicts(c, known)
-                ][:MAX_RECORDS]
-            )
+            if isinstance(answer, str):
+                answers[key] = answer
+                continue
+            kept = [c for c in answer if (key, c.external_id) not in ruled_out]
+            read = await with_identifiers(target.provider, target.kind, kept, known)
+            answers[key] = [c for c in read if not contradicts(c, known)][:MAX_RECORDS]
         return await answer_groups(self._repos, targets, answers, scope)
 
 
