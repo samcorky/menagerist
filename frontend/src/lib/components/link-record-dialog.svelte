@@ -9,13 +9,17 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
+		listRejectedMatches,
 		lookUpSourceRecord,
+		rejectMatch,
+		restoreMatch,
 		searchItemCandidates,
 		suggestItemMatches,
 		type CandidateResponse,
 		type FoundCandidateResponse,
 		type ItemSourceLinkResponse,
-		type ItemSourceResponse
+		type ItemSourceResponse,
+		type RejectedMatchResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -63,6 +67,9 @@
 	);
 	let searching = $state(false);
 	let linking = $state<string | null>(null);
+	// The records the person has said are not this item, kept so they can be offered again.
+	let ruledOut = $state<RejectedMatchResponse[]>([]);
+	let ruling = $state(false);
 	const choiceWord = 'Choose';
 	let failure = $state<string | null>(null);
 
@@ -89,12 +96,58 @@
 			hasMore = false;
 			failure = null;
 			if (text) void search();
+			ruledOut = [];
+			if (mode === 'link') void loadRuledOut();
 			same = null;
 			if (linkedElsewhere) void findSame();
 		});
 	});
 
 	const rememberKey = () => `${itemId}:${source.provider}`;
+
+	async function loadRuledOut() {
+		const result = await listRejectedMatches({ path: { node_id: itemId } });
+		ruledOut = (result.data ?? []).filter((one) => one.provider === source.provider);
+	}
+
+	/** Say the record is not the item: it goes from the results and is not offered again. */
+	async function ruleOut(candidate: CandidateResponse) {
+		ruling = true;
+		const result = await rejectMatch({
+			path: { node_id: itemId },
+			body: {
+				provider: source.provider,
+				external_id: candidate.external_id,
+				title: candidate.title,
+				detail: candidate.details[0] ?? null
+			}
+		});
+		ruling = false;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		backToResults();
+		results = (results ?? []).filter((found) => found.record.external_id !== candidate.external_id);
+		if (same?.external_id === candidate.external_id) same = null;
+		await loadRuledOut();
+		toast.success(`${candidate.title} won't be offered for this item again`);
+	}
+
+	/** Take back ruling a record out, and search again so it can come back. */
+	async function offerAgain(rejection: RejectedMatchResponse) {
+		const result = await restoreMatch({
+			path: { node_id: itemId, rejection_id: rejection.id }
+		});
+		if (result.error) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		await loadRuledOut();
+		if (text.trim()) void search();
+	}
 
 	/** Opening the dialog is the person asking, so the sources may be asked by shared id. */
 	async function findSame() {
@@ -274,6 +327,14 @@
 			<Button type="button" variant="outline" disabled={linking !== null} onclick={backToResults}>
 				Back to the results
 			</Button>
+			<Button
+				type="button"
+				variant="outline"
+				disabled={linking !== null || ruling}
+				onclick={() => void ruleOut(candidate)}
+			>
+				Not a match
+			</Button>
 			<Button type="button" disabled={linking !== null} onclick={() => void link(candidate)}>
 				{linking === candidate.external_id ? 'Linking…' : 'Link this one'}
 			</Button>
@@ -367,6 +428,37 @@
 						None of these
 					</Button>
 				{/if}
+			{/if}
+			{#if ruledOut.length > 0 && !picked}
+				<details class="mt-4 rounded-xl border px-3 py-2 text-sm" data-testid="ruled-out">
+					<summary class="cursor-pointer font-medium pointer-coarse:min-h-11">
+						Ruled out for this item ({ruledOut.length})
+					</summary>
+					<ul class="mt-2 divide-y">
+						{#each ruledOut as rejection (rejection.id)}
+							<li class="flex items-center justify-between gap-3 py-2">
+								<span class="min-w-0">
+									<span class="block truncate">{rejection.title}</span>
+									{#if rejection.detail}
+										<span class="block truncate text-xs text-muted-foreground">
+											{rejection.detail}
+										</span>
+									{/if}
+								</span>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									class="shrink-0 pointer-coarse:min-h-11"
+									aria-label="Offer {rejection.title} again"
+									onclick={() => void offerAgain(rejection)}
+								>
+									Offer again
+								</Button>
+							</li>
+						{/each}
+					</ul>
+				</details>
 			{/if}
 		</ResponsiveDialog.Body>
 		<ResponsiveDialog.Footer class="justify-between gap-4">
