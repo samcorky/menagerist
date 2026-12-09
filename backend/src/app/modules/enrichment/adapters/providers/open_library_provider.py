@@ -182,8 +182,10 @@ class OpenLibraryProvider:
     async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
         """Return an author by their own id, or a book by its ISBN or else its work.
 
-        Whether its author search takes another database's id has not been confirmed,
-        so none is asked.
+        Its author search does not take another database's id (checked against the live
+        service: a Wikidata, VIAF or ISNI id finds nothing, though the author's own
+        record states them), so none is asked. Wikidata bridges the gap, as it finds a
+        record by its Open Library id.
 
         Raises:
             ProviderUnavailableError: If a request fails.
