@@ -43,7 +43,7 @@ def certain_by_name(
     known: Collection[str],
 ) -> Candidate | None:
     """The one result surely the item, or None when a person has to choose."""
-    candidates = [c for c in candidates if not _contradicts(c, known)]
+    candidates = [c for c in candidates if not contradicts(c, known)]
     shared = [c for c in candidates if set(known).intersection(c.identifiers)]
     if len(shared) == 1:
         return shared[0]
@@ -59,7 +59,7 @@ def certain_by_name(
     return named[0] if len(named) == 1 else None
 
 
-def _contradicts(candidate: Candidate, known: Collection[str]) -> bool:
+def contradicts(candidate: Candidate, known: Collection[str]) -> bool:
     """Whether the result states an id in a scheme the item has, but a different one."""
     held = _by_scheme(known)
     stated = _by_scheme(candidate.identifiers)

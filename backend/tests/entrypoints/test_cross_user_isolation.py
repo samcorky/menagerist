@@ -605,6 +605,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SetTypeSourcesRequest": lambda s: {"json": {"sources": []}},
     "SearchSourceRequest": lambda s: {"json": {"provider": "films", "text": "matrix"}},
     "LinkItemRequest": lambda s: {"json": {"external_id": "m1"}},
+    "PossibleMatchesRequest": lambda s: {"json": {"text": "Alien"}},
     "RejectMatchRequest": lambda s: {
         "json": {"provider": "films", "external_id": "m2", "title": "Reloaded"}
     },
@@ -822,6 +823,7 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
             ("POST", "/api/v1/enrichment/items/{node_id}/search"),
             ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
             ("POST", "/api/v1/enrichment/items/{node_id}/rejections"),
+            ("POST", "/api/v1/enrichment/items/{node_id}/possibilities"),
             ("POST", "/api/v1/enrichment/items/{node_id}/pictures"),
             ("POST", "/api/v1/enrichment/items/{node_id}/pictures/refresh"),
             ("POST", "/api/v1/enrichment/items/{node_id}/review"),
