@@ -105,15 +105,16 @@ def test_one_sources_own_numbers_are_ids_others_can_pass_on(
 @pytest.mark.parametrize(
     ("kind", "expected"),
     [
-        ("person", ("person", "author")),
-        ("author", ("author", "person")),
+        ("person", ("person", "author", "artist")),
+        ("author", ("author", "person", "artist")),
+        ("artist", ("artist", "person", "author")),
         ("movie", ("movie",)),
     ],
 )
 def test_sources_that_name_a_kind_differently_still_meet(
     kind: str, expected: tuple[str, ...]
 ) -> None:
-    """An author at one source is a person at another."""
+    """An author at one source is a person, or an artist, at another."""
     assert same_kinds(kind) == expected
 
 
