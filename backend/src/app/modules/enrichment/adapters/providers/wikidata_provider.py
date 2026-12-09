@@ -15,6 +15,7 @@ from app.modules.enrichment.adapters.providers import wikidata_claims as claims
 from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
 from app.modules.enrichment.adapters.providers.wikidata_fields import (
+    PERSON_AUTHORITIES,
     fields_of,
     labelled,
     people_of,
@@ -441,6 +442,8 @@ def _shared_statement(kind: str, wanted: _Kind, scheme: str, value: str) -> str 
         return f"P345={value}"
     if wanted.tmdb and scheme == f"tmdb{kind}":
         return f"{wanted.tmdb}={value}"
+    if kind == "person" and (prop := PERSON_AUTHORITIES.get(scheme)):
+        return f"{prop}={value}"
     open_library = {"book": "olwork", "person": "olauthor"}.get(kind)
     return f"P648={value}" if scheme == open_library else None
 

@@ -3,7 +3,7 @@
 Where another source has a field for the same thing, the name here is the same.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from app.modules.enrichment.adapters.providers import wikidata_claims as claims
 from app.modules.enrichment.domain.record_identifiers import identifiers
@@ -132,6 +132,15 @@ def fields_of(
     }
 
 
+# The Wikidata property each other database's id for a person is held in.
+PERSON_AUTHORITIES: Final = {
+    "viaf": "P214",
+    "isni": "P213",
+    "mbartist": "P434",
+    "discogsartist": "P1953",
+}
+
+
 def shared_ids(kind: str, record: Entity) -> tuple[str, ...]:
     """The ids other sources know the record by, their own numbers for it included."""
     own = ("wikidata", record.get("id"))
@@ -139,12 +148,19 @@ def shared_ids(kind: str, record: Entity) -> tuple[str, ...]:
         return identifiers([own, ("olwork", _work_id(record))])
     tmdb = {"movie": "P4947", "tv": "P4983", "person": "P4985"}[kind]
     author = _open_library(record, "A") if kind == "person" else None
+    # What a person is held as at the authority files and the music databases.
+    people = (
+        [(scheme, _first(record, prop)) for scheme, prop in PERSON_AUTHORITIES.items()]
+        if kind == "person"
+        else []
+    )
     return identifiers(
         [
             own,
             ("imdb", _first(record, "P345")),
             (f"tmdb{kind}", _first(record, tmdb)),
             ("olauthor", author),
+            *people,
         ]
     )
 

@@ -605,6 +605,16 @@ async def test_text_that_names_no_id_of_the_kind_is_searched_as_words(
         ("tv", ("tmdbtv:1396",), "P4983=1396"),
         ("book", ("olwork:OL27482W",), "P648=OL27482W"),
         ("person", ("olauthor:OL26320A",), "P648=OL26320A"),
+        (
+            "person",
+            ("viaf:109557338", "isni:0000000121707484"),
+            "P214=109557338|P213=0000000121707484",
+        ),
+        (
+            "person",
+            ("mbartist:b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d", "discogsartist:82730"),
+            "P434=b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d|P1953=82730",
+        ),
     ],
 )
 async def test_shared_ids_are_looked_up_in_one_search(
@@ -636,6 +646,8 @@ async def test_a_wikidata_id_is_read_without_a_search() -> None:
     [
         ("book", ("imdb:tt0092099", "isbn:9780441172719")),
         ("movie", ("imdb:nm0000174", "tmdbtv:1396", "olauthor:OL1A")),
+        ("movie", ("viaf:109557338", "discogsartist:82730")),
+        ("book", ("isni:0000000121707484",)),
         ("person", ()),
     ],
 )

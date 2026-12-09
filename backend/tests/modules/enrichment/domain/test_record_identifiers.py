@@ -85,6 +85,14 @@ def test_a_work_is_kept_apart_from_what_names_the_same_thing() -> None:
             "mbgroup:9162580e-5df4-32de-80cc-f45a8d8a9b1d",
         ),
         ("mbartist", "not-a-uuid", None),
+        ("discogsartist", "82730", "discogsartist:82730"),
+        ("discogsmaster", "0", None),
+        ("discogsrelease", "abc", None),
+        ("viaf", "109557338", "viaf:109557338"),
+        ("viaf", "viaf.org/109557338", None),
+        ("isni", "0000 0001 2170 7484", "isni:0000000121707484"),
+        ("isni", "000000012170748x", "isni:000000012170748X"),
+        ("isni", "1234", None),
     ],
 )
 def test_one_sources_own_numbers_are_ids_others_can_pass_on(
