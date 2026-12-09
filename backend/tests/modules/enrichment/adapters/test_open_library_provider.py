@@ -831,6 +831,32 @@ async def test_an_author_with_no_other_database_numbers_gives_none() -> None:
     assert (fields["imdb_id"], fields["wikidata_id"]) == (None, None)
 
 
+async def test_an_author_gives_the_authority_and_music_ids_it_holds() -> None:
+    """VIAF, ISNI and MusicBrainz ids let those sources find the same person."""
+    body = {
+        "type": {"key": "/type/author"},
+        "name": "J. K. Rowling",
+        "remote_ids": {
+            "viaf": "116796842",
+            "isni": "000000012148628X",
+            "musicbrainz": "569c0d90-28dd-413b-83e4-aaa7c27e667b",
+            "wikidata": "Q34660",
+        },
+    }
+    http = SearchesByQuery()
+    http.reply(author_url("OL23919A"), served(author_url("OL23919A"), body))
+    http.searches["author_key:OL23919A"] = fixture("empty_search.json")
+
+    record = await provider(http).fetch("author", "OL23919A")
+    page = await provider(http).record("author", "OL23919A")
+
+    for ids in (record.identifiers, page.record.identifiers):
+        assert "viaf:116796842" in ids
+        assert "isni:000000012148628X" in ids
+        assert "mbartist:569c0d90-28dd-413b-83e4-aaa7c27e667b" in ids
+        assert "wikidata:Q34660" in ids
+
+
 async def test_a_book_and_an_author_each_name_their_own_page_at_open_library() -> None:
     """A result can be opened at Open Library before it is chosen."""
     books = InMemoryOutboundHttp()
