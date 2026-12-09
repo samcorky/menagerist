@@ -18,6 +18,7 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_clear_source_cache_use_case,
     get_enrich_now_use_case,
     get_find_elsewhere_use_case,
+    get_find_possible_matches_use_case,
     get_get_candidate_image_use_case,
     get_get_type_sources_use_case,
     get_link_item_use_case,
@@ -71,6 +72,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LinkItemRequest,
     LookupGroupResponse,
     LookUpRequest,
+    PossibleMatchesRequest,
     RejectedMatchResponse,
     RejectMatchRequest,
     ReviewRequest,
@@ -100,6 +102,7 @@ from app.modules.enrichment.application.find_elsewhere import (
     FindElsewhere,
     FindElsewhereQuery,
 )
+from app.modules.enrichment.application.find_possible_matches import FindPossibleMatches
 from app.modules.enrichment.application.get_candidate_image import (
     GetCandidateImage,
     GetCandidateImageQuery,
@@ -618,6 +621,35 @@ async def suggest_item_matches(
     outside services, which a `GET` must not do.
     """
     groups = await use_case.handle(SuggestItemMatchesQuery(item_id=node_id), actor)
+    return [LookupGroupResponse.from_domain(group) for group in groups]
+
+
+@router.post(
+    "/items/{node_id}/possibilities",
+    response_model=list[LookupGroupResponse],
+    operation_id="find_possible_matches",
+    responses={
+        200: {"content": {"application/json": {"example": [LOOKUP_GROUP_EXAMPLE]}}},
+        **error_response(ItemNotFoundError, detail="Item not found."),
+    },
+)
+async def find_possible_matches(
+    node_id: NodeId,
+    payload: PossibleMatchesRequest,
+    use_case: Annotated[
+        FindPossibleMatches, Depends(get_find_possible_matches_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[LookupGroupResponse]:
+    """The records that may be the item, found by its name, for a person to judge.
+
+    For each of the item type's turned-on sources the item is not matched at, up to
+    three records of that name, leaving out any ruled out for the item. A name alone
+    cannot settle a match, so nothing is matched: use the item's link route to accept
+    one, or the rejections route to rule one out. A source that cannot be reached
+    gives a `failure`. It is a `POST` because it asks outside services.
+    """
+    groups = await use_case.handle(payload.to_query(node_id), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
 
 

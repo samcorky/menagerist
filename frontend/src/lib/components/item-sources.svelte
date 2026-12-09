@@ -6,13 +6,16 @@
 		linkItemToRecord,
 		enrichItem,
 		compareItemSources,
+		findPossibleMatches,
 		listItemSources,
+		rejectMatch,
 		suggestItemMatches,
 		takeBackSourceField,
 		unlinkItemFromRecord,
 		type ItemSourceLinkResponse,
 		type ItemSourceResponse,
-		type LookupGroupResponse
+		type LookupGroupResponse,
+		type LookupRecordResponse
 	} from '$lib/api/client';
 	import { networkAwareError } from '$lib/api/errors';
 	import { announceApplied } from '$lib/undo-enrichment';
@@ -21,6 +24,7 @@
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
 	import ConnectRelatedDialog from '$lib/components/connect-related-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
+	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
@@ -99,6 +103,12 @@
 	);
 	const linkable = $derived(offered.filter((group) => group.records.length === 1));
 
+	// What the sources without a link hold under the item's name. A name alone cannot settle a
+	// match, so these are for the person to judge: link one, or say it is not a match.
+	let possible = $state<LookupGroupResponse[] | null>(null);
+	let lookingForPossible = $state(false);
+	let judging = $state<string | null>(null);
+
 	// Only the latest read may land, so changing the type quickly cannot show an old type's sources.
 	let requestId = 0;
 
@@ -107,6 +117,7 @@
 		void nodeId;
 		suggestions = null;
 		asking = false;
+		possible = null;
 	});
 
 	$effect(() => {
@@ -175,6 +186,70 @@
 			return;
 		}
 		suggestions = result.data;
+	}
+
+	async function findPossible() {
+		const id = nodeId;
+		lookingForPossible = true;
+		const result = await findPossibleMatches({ path: { node_id: id }, body: { text: nodeName } });
+		if (id !== nodeId) return;
+		lookingForPossible = false;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		possible = result.data;
+	}
+
+	/** Take a judged record off the list, and the source's group with it when it was the last. */
+	function withoutPossible(provider: string, externalId: string) {
+		possible = (possible ?? [])
+			.map((group) =>
+				group.provider === provider
+					? { ...group, records: group.records.filter((r) => r.external_id !== externalId) }
+					: group
+			)
+			.filter((group) => group.failure || group.records.length > 0);
+	}
+
+	async function linkPossible(group: LookupGroupResponse, record: LookupRecordResponse) {
+		judging = record.external_id;
+		const result = await linkItemToRecord({
+			path: { node_id: nodeId, provider: group.provider },
+			body: { external_id: record.external_id }
+		});
+		judging = null;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		sources = withLink(sources, group.provider, result.data);
+		possible = (possible ?? []).filter((one) => one.provider !== group.provider);
+		toast.success(`Linked to ${record.title} at ${group.provider_label}`);
+		if (canSuggest(sources)) void suggest();
+	}
+
+	async function notAMatch(group: LookupGroupResponse, record: LookupRecordResponse) {
+		judging = record.external_id;
+		const result = await rejectMatch({
+			path: { node_id: nodeId },
+			body: {
+				provider: group.provider,
+				external_id: record.external_id,
+				title: record.title,
+				detail: record.details[0] ?? null
+			}
+		});
+		judging = null;
+		if (result.error || !result.data) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		withoutPossible(group.provider, record.external_id);
+		toast.success(`${record.title} won't be offered for this item again`);
 	}
 
 	/** Link each in turn; one that fails stays suggested, and the rest still go through. */
@@ -445,6 +520,78 @@
 							Your other sources don't know this one.
 						{/if}
 					</p>
+				</div>
+			{/if}
+			{#if sources.some((source) => !linkedTo(source))}
+				<div class="mt-3 space-y-3">
+					<Button
+						variant="outline"
+						size="sm"
+						class="pointer-coarse:min-h-11"
+						aria-disabled={lookingForPossible}
+						onclick={() => !lookingForPossible && void findPossible()}
+					>
+						{lookingForPossible
+							? 'Looking…'
+							: possible === null
+								? 'Look for possible matches'
+								: 'Look again'}
+					</Button>
+					{#if possible !== null && possible.length === 0}
+						<p class="text-xs text-muted-foreground">
+							Nothing at your other sources shares this name.
+						</p>
+					{/if}
+					{#each possible ?? [] as group (group.provider)}
+						<section aria-label="Possible matches at {group.provider_label}" class="space-y-1.5">
+							<h3 class="text-sm font-medium">
+								Possible matches at {group.provider_label}
+							</h3>
+							{#if group.failure}
+								<p class="text-xs text-muted-foreground">{group.failure}</p>
+							{:else}
+								<ul class="divide-y overflow-hidden rounded-xl border">
+									{#each group.records as record (record.external_id)}
+										<li>
+											<SourceRecordCard
+												candidate={record}
+												withPictures={group.records.some((one) => one.image_url !== null)}
+												source={group.provider_label}
+												alsoMatched={record.item_ids.length}
+											>
+												{#snippet action({ describedby })}
+													<div class="flex shrink-0 gap-2">
+														<Button
+															variant="outline"
+															size="sm"
+															class="pointer-coarse:min-h-11"
+															aria-label="Link {record.title} at {group.provider_label}"
+															aria-describedby={describedby}
+															disabled={judging !== null}
+															onclick={() => void linkPossible(group, record)}
+														>
+															Link
+														</Button>
+														<Button
+															variant="ghost"
+															size="sm"
+															class="pointer-coarse:min-h-11"
+															aria-label="{record.title} at {group.provider_label} is not a match"
+															aria-describedby={describedby}
+															disabled={judging !== null}
+															onclick={() => void notAMatch(group, record)}
+														>
+															Not a match
+														</Button>
+													</div>
+												{/snippet}
+											</SourceRecordCard>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</section>
+					{/each}
 				</div>
 			{/if}
 		</Card.Content>
