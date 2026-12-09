@@ -11,6 +11,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+    InMemoryRejectedMatchRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -73,6 +76,7 @@ async def _world(provider: _Slow, people: list[Actor]) -> LookUpRecords:
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
+        rejections=InMemoryRejectedMatchRepository(),
     )
     for person in people:
         for number in range(TYPES_EACH):

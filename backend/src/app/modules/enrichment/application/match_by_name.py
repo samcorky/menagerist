@@ -52,8 +52,9 @@ async def link_by_name(
 ) -> int:
     """Link the item at each source where a search finds surely the one record.
 
-    A source already matched is left alone. A source that is busy, unavailable or
-    finds nothing sure is skipped, and the number of links made is returned.
+    A source already matched is left alone, and a record the person ruled out is never
+    chosen. A source that is busy, unavailable or finds nothing sure is skipped, and
+    the number of links made is returned.
     """
     name = item.name.strip()[:_MAX_NAME]
     if not name:
@@ -66,6 +67,10 @@ async def link_by_name(
             return 0
         links = await repos.links.list_for_item(item_id, scope=scope)
         sources = await own_or_inherited(repos, typed.type, scope)
+        ruled_out = {
+            (r.provider, r.external_id)
+            for r in await repos.rejections.list_for_item(item_id, scope=scope)
+        }
     enabled = {p.info.key: p for p in await registry.enabled(settings)}
     linked = {link.provider for link in links}
     asks = [
@@ -83,7 +88,19 @@ async def link_by_name(
     sure = [
         (ask, hit)
         for ask, candidates in zip(asks, found, strict=True)
-        if (hit := certain_by_name(candidates, name, year, known)) is not None
+        if (
+            hit := certain_by_name(
+                [
+                    c
+                    for c in candidates
+                    if (ask.provider.info.key, c.external_id) not in ruled_out
+                ],
+                name,
+                year,
+                known,
+            )
+        )
+        is not None
     ]
     if not sure:
         return 0

@@ -27325,6 +27325,653 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
+    "/api/v1/enrichment/items/{node_id}/rejections": {
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "List Rejected Matches",
+        "description": "List the source records ruled out for this item, newest first.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "list_rejected_matches",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RejectedMatchResponse"
+                  },
+                  "title": "Response List Rejected Matches",
+                  "description": "Each entry is a `RejectedMatchResponse`."
+                },
+                "example": [
+                  {
+                    "id": "0197c9a0-4b6e-7a53-8d1f-2c4e6a8b0d13",
+                    "provider": "open_library",
+                    "kind": "author",
+                    "external_id": "OL1234567A",
+                    "title": "Dimitri Andreas",
+                    "detail": "Born 1961",
+                    "created_at": "2026-12-09T15:00:00Z"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      },
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Reject Match",
+        "description": "Say a record at a source is not this item, so it is not offered or matched again.\n\nNothing is asked of the source. The record the item is matched to is a conflict:\nunlink it first. Ruling the same record out twice keeps the first.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "reject_match",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectMatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RejectedMatchResponse"
+                },
+                "example": {
+                  "id": "0197c9a0-4b6e-7a53-8d1f-2c4e6a8b0d13",
+                  "provider": "open_library",
+                  "kind": "author",
+                  "external_id": "OL1234567A",
+                  "title": "Dimitri Andreas",
+                  "detail": "Born 1961",
+                  "created_at": "2026-12-09T15:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when an item type is not set up to be enriched from a source.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "SourceNotUsedError",
+                  "status": 400,
+                  "detail": "This item is not set up to be enriched from 'tmdb'.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ConflictError",
+                  "status": 409,
+                  "detail": "The item is matched to this record. Unlink it first.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/items/{node_id}/rejections/{rejection_id}": {
+      "delete": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Restore Match",
+        "description": "Take back ruling a record out, so it may be offered and matched again.\n\nA rejection that is already gone is not an error.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "restore_match",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          },
+          {
+            "name": "rejection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Id of the rejection to take back.",
+              "title": "Rejection Id"
+            },
+            "description": "Id of the rejection to take back."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rejections/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
     "/api/v1/enrichment/items/{node_id}/pictures/refresh": {
       "post": {
         "tags": [
@@ -54791,6 +55438,125 @@
           {
             "key": "movie",
             "label": "Movies"
+          }
+        ]
+      },
+      "RejectMatchRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's own id for the record."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The record's title, to name it in a list."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "A line of detail, if any."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "external_id",
+          "title"
+        ],
+        "title": "RejectMatchRequest",
+        "description": "A record at a source that is not the item.",
+        "examples": [
+          {
+            "detail": "Born 1961",
+            "external_id": "OL1234567A",
+            "provider": "open_library",
+            "title": "Dimitri Andreas"
+          }
+        ]
+      },
+      "RejectedMatchResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Id of the rejection, used to take it back."
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "Key of the kind of record."
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's own id for the record."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The record's title as it was shown."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "A line of detail as it was shown, if any."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the record was ruled out."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "kind",
+          "external_id",
+          "title",
+          "detail",
+          "created_at"
+        ],
+        "title": "RejectedMatchResponse",
+        "description": "A source record ruled out for an item.",
+        "examples": [
+          {
+            "created_at": "2026-12-09T15:00:00Z",
+            "detail": "Born 1961",
+            "external_id": "OL1234567A",
+            "id": "0197c9a0-4b6e-7a53-8d1f-2c4e6a8b0d13",
+            "kind": "author",
+            "provider": "open_library",
+            "title": "Dimitri Andreas"
           }
         ]
       },

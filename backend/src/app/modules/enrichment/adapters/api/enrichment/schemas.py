@@ -27,6 +27,7 @@ from app.modules.enrichment.application.look_up_records import (
     LookUpRecordsQuery,
 )
 from app.modules.enrichment.application.read_all_sources import SourceStatus
+from app.modules.enrichment.application.reject_match import RejectMatchCommand
 from app.modules.enrichment.application.review_all_sources import (
     OfferedPicture,
     ReviewAllSourcesQuery,
@@ -86,6 +87,7 @@ if TYPE_CHECKING:
         ProviderInfo,
         RecordKind,
     )
+    from app.modules.enrichment.domain.rejected_match import RejectedMatch
     from app.modules.enrichment.domain.review import ReviewRow
 
 PROVIDER_EXAMPLE: dict[str, Any] = {
@@ -310,6 +312,77 @@ class ItemSourceLinkResponse(BaseModel):
             + "nothing applied."
         )
     )
+
+
+REJECTED_MATCH_EXAMPLE: dict[str, Any] = {
+    "id": "0197c9a0-4b6e-7a53-8d1f-2c4e6a8b0d13",
+    "provider": "open_library",
+    "kind": "author",
+    "external_id": "OL1234567A",
+    "title": "Dimitri Andreas",
+    "detail": "Born 1961",
+    "created_at": "2026-12-09T15:00:00Z",
+}
+
+
+class RejectedMatchResponse(BaseModel):
+    """A source record ruled out for an item."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [REJECTED_MATCH_EXAMPLE]})
+
+    id: uuid.UUID = Field(description="Id of the rejection, used to take it back.")
+    provider: str = Field(description="Key of the source.")
+    kind: str = Field(description="Key of the kind of record.")
+    external_id: str = Field(description="The source's own id for the record.")
+    title: str = Field(description="The record's title as it was shown.")
+    detail: str | None = Field(description="A line of detail as it was shown, if any.")
+    created_at: datetime = Field(description="When the record was ruled out.")
+
+    @classmethod
+    def from_domain(cls, rejection: RejectedMatch) -> RejectedMatchResponse:
+        """Convert from the domain entity."""
+        return cls(
+            id=rejection.id,
+            provider=rejection.provider,
+            kind=rejection.kind,
+            external_id=rejection.external_id,
+            title=rejection.title,
+            detail=rejection.detail,
+            created_at=rejection.created_at,
+        )
+
+
+class RejectMatchRequest(RequestModel):
+    """A record at a source that is not the item."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "provider": "open_library",
+                    "external_id": "OL1234567A",
+                    "title": "Dimitri Andreas",
+                    "detail": "Born 1961",
+                }
+            ]
+        },
+    )
+
+    provider: str = Field(description="Key of the source.")
+    external_id: str = Field(description="The source's own id for the record.")
+    title: str = Field(description="The record's title, to name it in a list.")
+    detail: str | None = Field(default=None, description="A line of detail, if any.")
+
+    def to_command(self, item_id: uuid.UUID) -> RejectMatchCommand:
+        """Convert to the application command."""
+        return RejectMatchCommand(
+            item_id=item_id,
+            provider=self.provider,
+            external_id=self.external_id,
+            title=self.title,
+            detail=self.detail,
+        )
 
 
 class ItemSourceResponse(BaseModel):

@@ -31,6 +31,7 @@ TABLE_RULES = {
             "example_installations",
             "source_links",
             "enrichment_links",
+            "enrichment_rejected_matches",
             "enrichment_type_sources",
             "setting_values",
         ),

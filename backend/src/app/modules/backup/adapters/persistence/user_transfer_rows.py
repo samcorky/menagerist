@@ -21,6 +21,7 @@ OWNED_TABLES = frozenset(
         "example_installations",
         "source_links",
         "enrichment_links",
+        "enrichment_rejected_matches",
         "enrichment_type_sources",
     }
 )
@@ -42,11 +43,17 @@ USER_TABLES = (
     "node_favourites",
     "source_links",
     "enrichment_links",
+    "enrichment_rejected_matches",
     "enrichment_type_sources",
 )
 # Tables an archive made before they existed may lack; importing it adds no rows.
 OPTIONAL_TABLES = frozenset(
-    {"source_links", "enrichment_links", "enrichment_type_sources"}
+    {
+        "source_links",
+        "enrichment_links",
+        "enrichment_rejected_matches",
+        "enrichment_type_sources",
+    }
 )
 MAX_ROW_BYTES = 16 * 1024 * 1024
 
@@ -57,6 +64,7 @@ _PARENTS = {
     "media_attachments": (("target_id", "nodes"),),
     "node_favourites": (("node_id", "nodes"),),
     "enrichment_links": (("item_id", "nodes"),),
+    "enrichment_rejected_matches": (("item_id", "nodes"),),
     "enrichment_type_sources": (("type_id", "node_types"),),
 }
 
