@@ -1,6 +1,7 @@
 """Finding the records that may be an item, by its name, for a person to judge."""
 
 import uuid
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -228,3 +229,37 @@ async def test_an_item_that_cannot_be_seen_is_not_found(
         await world.find.handle(
             FindPossibleMatchesQuery(item_id=ITEM, text="matrix"), BOB
         )
+
+
+class _Silent:
+    """A source whose search leaves out ids that its records state."""
+
+    def __init__(self, inner: InMemoryEnrichmentProvider) -> None:
+        self._inner = inner
+        self.info = inner.info
+
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        found = await self._inner.search(kind, text, limit=limit, offset=offset)
+        return [replace(candidate, identifiers=()) for candidate in found]
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._inner, name)
+
+
+async def test_the_ids_a_search_left_out_are_read_to_rule_a_record_out(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A record whose own page states a different id is not offered."""
+    world = _World(_Silent(films), books)  # type: ignore[arg-type]
+    await world.use(("films", "movie"))
+    link = EnrichmentLink.create(ALICE.id, ITEM, "books", "book", "b1", {})
+    link.know(["imdb:tt1"])
+    await world.repos.links.add(link)
+    films.identifiers.update({"m1": ("imdb:tt1",), "m2": ("imdb:tt2",)})
+
+    (group,) = await world.ask()
+
+    assert [r.candidate.external_id for r in group.records] == ["m1"]
+    assert group.records[0].candidate.identifiers == ("imdb:tt1",)

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from app.modules.enrichment.application.candidate_identifiers import with_identifiers
 from app.modules.enrichment.application.type_sources import own_or_inherited
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
@@ -53,8 +54,10 @@ async def link_by_name(
     """Link the item at each source where a search finds surely the one record.
 
     A source already matched is left alone, and a record the person ruled out is never
-    chosen. A source that is busy, unavailable or finds nothing sure is skipped, and
-    the number of links made is returned.
+    chosen. The ids of the best few results are read, so one sharing an id with the
+    item's matches is chosen, and one stating a different id is not. A source that
+    is busy, unavailable or finds nothing sure is skipped, and the number of links
+    made is returned.
     """
     name = item.name.strip()[:_MAX_NAME]
     if not name:
@@ -84,23 +87,13 @@ async def link_by_name(
         return 0
     known = {identifier for link in links for identifier in link.identifiers}
     year = year_of(item.attributes, item.fields)
-    found = await asyncio.gather(*(_search(ask, name) for ask in asks))
+    found = await asyncio.gather(
+        *(_search(ask, name, ruled_out, known) for ask in asks)
+    )
     sure = [
         (ask, hit)
         for ask, candidates in zip(asks, found, strict=True)
-        if (
-            hit := certain_by_name(
-                [
-                    c
-                    for c in candidates
-                    if (ask.provider.info.key, c.external_id) not in ruled_out
-                ],
-                name,
-                year,
-                known,
-            )
-        )
-        is not None
+        if (hit := certain_by_name(candidates, name, year, known)) is not None
     ]
     if not sure:
         return 0
@@ -124,9 +117,18 @@ async def link_by_name(
     return made
 
 
-async def _search(ask: _Ask, name: str) -> list[Candidate]:
-    """What the source finds for the name; nothing if it cannot be asked now."""
+async def _search(
+    ask: _Ask, name: str, ruled_out: set[tuple[str, str]], known: set[str]
+) -> list[Candidate]:
+    """What the source finds for the name, with the best few's ids read.
+
+    Records the person ruled out are left out. Nothing is found if the source cannot
+    be asked now.
+    """
     try:
-        return await ask.provider.search(ask.kind, name)
+        found = await ask.provider.search(ask.kind, name)
     except ProviderBusyError, ProviderUnavailableError:
         return []
+    key = ask.provider.info.key
+    kept = [c for c in found if (key, c.external_id) not in ruled_out]
+    return await with_identifiers(ask.provider, ask.kind, kept, known)
