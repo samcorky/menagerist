@@ -26630,6 +26630,242 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
+    "/api/v1/enrichment/items/{node_id}/possibilities": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Find Possible Matches",
+        "description": "The records that may be the item, found by its name, for a person to judge.\n\nFor each of the item type's turned-on sources the item is not matched at, up to\nthree records of that name, leaving out any ruled out for the item. A name alone\ncannot settle a match, so nothing is matched: use the item's link route to accept\none, or the rejections route to rule one out. A source that cannot be reached\ngives a `failure`. It is a `POST` because it asks outside services.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "find_possible_matches",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The item's id.",
+              "title": "Node Id"
+            },
+            "description": "The item's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PossibleMatchesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupGroupResponse"
+                  },
+                  "title": "Response Find Possible Matches",
+                  "description": "Each entry is a `LookupGroupResponse`."
+                },
+                "example": [
+                  {
+                    "provider": "tmdb",
+                    "provider_label": "TMDB",
+                    "kind": "movie",
+                    "kind_label": "Films",
+                    "type_ids": [
+                      "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                    ],
+                    "records": [
+                      {
+                        "external_id": "105",
+                        "title": "Back to the Future",
+                        "details": [
+                          "1985",
+                          "Marty McFly is sent back in time."
+                        ],
+                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "url": "https://www.themoviedb.org/movie/105",
+                        "item_ids": [],
+                        "edition_item_ids": []
+                      }
+                    ],
+                    "has_more": false
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when an item does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ItemNotFoundError",
+                  "status": 404,
+                  "detail": "Item not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/possibilities"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
     "/api/v1/enrichment/items/{node_id}/pictures": {
       "post": {
         "tags": [
@@ -54869,6 +55105,27 @@
             "reason": "Already imported.",
             "ref": "row-14",
             "source_key": "A14"
+          }
+        ]
+      },
+      "PossibleMatchesRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The name to search for, usually the item's."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "PossibleMatchesRequest",
+        "description": "What to look for at the sources an item is not matched at.",
+        "examples": [
+          {
+            "text": "Dimitri Andreas"
           }
         ]
       },

@@ -39,6 +39,7 @@ from app.modules.enrichment.application.apply_review import ApplyReview
 from app.modules.enrichment.application.clear_source_cache import ClearSourceCache
 from app.modules.enrichment.application.enrich_now import EnrichNow
 from app.modules.enrichment.application.find_elsewhere import FindElsewhere
+from app.modules.enrichment.application.find_possible_matches import FindPossibleMatches
 from app.modules.enrichment.application.get_candidate_image import GetCandidateImage
 from app.modules.enrichment.application.get_type_sources import GetTypeSources
 from app.modules.enrichment.application.link_item import LinkItem
@@ -215,6 +216,16 @@ def get_suggest_item_matches_use_case(
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
 ) -> SuggestItemMatches:
     return SuggestItemMatches(repos, guard, registry, settings, item_types, item_fields)
+
+
+def get_find_possible_matches_use_case(
+    repos: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    registry: Annotated[ProviderRegistry, Depends(get_provider_registry)],
+    settings: Annotated[ProviderSettings, Depends(get_provider_settings)],
+    item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
+) -> FindPossibleMatches:
+    return FindPossibleMatches(repos, guard, registry, settings, item_types)
 
 
 def get_link_item_use_case(

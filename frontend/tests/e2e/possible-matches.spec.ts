@@ -1,0 +1,80 @@
+import { expect, test } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/**
+ * A name alone cannot settle a match, so the item's Sources card offers the records that share it
+ * for the person to judge: link one, or say it is not a match. The sources are answered by the
+ * page; the rejections are kept by the real server.
+ */
+const { makeItemType, makeItem, cleanUp } = ownedData();
+test.afterEach(({ request }) => cleanUp(request));
+
+const record = (id: string, kind: string) => ({
+	external_id: id,
+	title: 'Dimitri Andreas',
+	details: [kind, 'Known for Dune'],
+	image_url: null,
+	url: `https://www.themoviedb.org/person/${id}`,
+	item_ids: [],
+	edition_item_ids: []
+});
+
+test('a possible match can be ruled out from the item', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const item = await makeItem(request, 'Dimitri Andreas', type.slug);
+	const saved = await request.put(`/api/v1/enrichment/types/${type.id}/sources`, {
+		data: { sources: [{ provider: 'tmdb', kind: 'person' }] }
+	});
+	expect(saved.ok()).toBe(true);
+	await page.route('**/enrichment/items/*/sources', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'tmdb',
+					provider_label: 'TMDB',
+					kind: 'person',
+					kind_label: 'People',
+					link: null,
+					attribution: null,
+					website: null,
+					gave: [],
+					search_hint: null
+				}
+			]
+		})
+	);
+	await page.route('**/enrichment/items/*/possibilities', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'tmdb',
+					provider_label: 'TMDB',
+					kind: 'person',
+					kind_label: 'People',
+					type_ids: [type.id],
+					records: [record('11', 'Acting'), record('12', 'Writing')],
+					failure: null,
+					has_more: false
+				}
+			]
+		})
+	);
+	await page.goto(`/items/${item.id}`);
+
+	await page.getByRole('button', { name: 'Look for possible matches' }).click();
+
+	const section = page.getByRole('region', { name: 'Possible matches at TMDB' });
+	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(2);
+	if (process.env.SHOTS_DIR) {
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/possibilities.png` });
+	}
+
+	await section
+		.getByRole('button', { name: 'Dimitri Andreas at TMDB is not a match' })
+		.first()
+		.click();
+
+	await expect(section.getByRole('button', { name: /^Link Dimitri Andreas/ })).toHaveCount(1);
+	const kept = await request.get(`/api/v1/enrichment/items/${item.id}/rejections`);
+	expect(await kept.json()).toMatchObject([{ provider: 'tmdb', external_id: '11' }]);
+});

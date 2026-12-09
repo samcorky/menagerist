@@ -15,6 +15,9 @@ from app.modules.enrichment.application.apply_review import (
     ApplyReviewCommand,
 )
 from app.modules.enrichment.application.enrich_now import EnrichOutcome
+from app.modules.enrichment.application.find_possible_matches import (
+    FindPossibleMatchesQuery,
+)
 from app.modules.enrichment.application.link_item import LinkItemCommand
 from app.modules.enrichment.application.list_source_records import (
     MAX_RECORDS_PER_PAGE,
@@ -350,6 +353,20 @@ class RejectedMatchResponse(BaseModel):
             detail=rejection.detail,
             created_at=rejection.created_at,
         )
+
+
+class PossibleMatchesRequest(RequestModel):
+    """What to look for at the sources an item is not matched at."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"text": "Dimitri Andreas"}]}
+    )
+
+    text: str = Field(description="The name to search for, usually the item's.")
+
+    def to_query(self, item_id: uuid.UUID) -> FindPossibleMatchesQuery:
+        """Convert to the application query."""
+        return FindPossibleMatchesQuery(item_id=item_id, text=self.text)
 
 
 class RejectMatchRequest(RequestModel):
