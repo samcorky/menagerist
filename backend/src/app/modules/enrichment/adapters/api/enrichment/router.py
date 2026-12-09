@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Response
@@ -22,11 +23,14 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_link_item_use_case,
     get_list_enrichment_providers_use_case,
     get_list_item_sources_use_case,
+    get_list_rejected_matches_use_case,
     get_list_source_credits_use_case,
     get_list_source_records_use_case,
     get_look_up_records_use_case,
     get_look_up_source_record_use_case,
     get_refresh_source_pictures_use_case,
+    get_reject_match_use_case,
+    get_restore_match_use_case,
     get_review_all_sources_use_case,
     get_review_item_use_case,
     get_save_source_picture_use_case,
@@ -47,6 +51,7 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     ITEM_SOURCE_LINK_EXAMPLE,
     LOOKUP_GROUP_EXAMPLE,
     PROVIDER_EXAMPLE,
+    REJECTED_MATCH_EXAMPLE,
     REVIEW_EXAMPLE,
     TAKE_BACK_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
@@ -66,6 +71,8 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     LinkItemRequest,
     LookupGroupResponse,
     LookUpRequest,
+    RejectedMatchResponse,
+    RejectMatchRequest,
     ReviewRequest,
     ReviewResponse,
     SavedSourcePictureResponse,
@@ -110,6 +117,10 @@ from app.modules.enrichment.application.list_item_sources import (
     ListItemSources,
     ListItemSourcesQuery,
 )
+from app.modules.enrichment.application.list_rejected_matches import (
+    ListRejectedMatches,
+    ListRejectedMatchesQuery,
+)
 from app.modules.enrichment.application.list_source_credits import (
     ListSourceCredits,
     ListSourceCreditsQuery,
@@ -123,6 +134,11 @@ from app.modules.enrichment.application.look_up_source_record import (
 from app.modules.enrichment.application.refresh_source_pictures import (
     RefreshSourcePictures,
     RefreshSourcePicturesCommand,
+)
+from app.modules.enrichment.application.reject_match import RejectMatch
+from app.modules.enrichment.application.restore_match import (
+    RestoreMatch,
+    RestoreMatchCommand,
 )
 from app.modules.enrichment.application.review_all_sources import ReviewAllSources
 from app.modules.enrichment.application.review_item import ReviewItem
@@ -703,6 +719,91 @@ async def unlink_item_from_record(
     no link to it is not an error.
     """
     await use_case.handle(UnlinkItemCommand(item_id=node_id, provider=provider), actor)
+
+
+@router.get(
+    "/items/{node_id}/rejections",
+    response_model=list[RejectedMatchResponse],
+    operation_id="list_rejected_matches",
+    responses={
+        200: {"content": {"application/json": {"example": [REJECTED_MATCH_EXAMPLE]}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+    },
+)
+async def list_rejected_matches(
+    node_id: NodeId,
+    use_case: Annotated[
+        ListRejectedMatches, Depends(get_list_rejected_matches_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[RejectedMatchResponse]:
+    """List the source records ruled out for this item, newest first."""
+    found = await use_case.handle(ListRejectedMatchesQuery(item_id=node_id), actor)
+    return [RejectedMatchResponse.from_domain(r) for r in found]
+
+
+@router.post(
+    "/items/{node_id}/rejections",
+    response_model=RejectedMatchResponse,
+    status_code=201,
+    operation_id="reject_match",
+    responses={
+        201: {"content": {"application/json": {"example": REJECTED_MATCH_EXAMPLE}}},
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+        **error_response(
+            SourceNotUsedError,
+            detail="This item is not set up to be enriched from 'tmdb'.",
+        ),
+        **error_response(
+            ConflictError,
+            detail="The item is matched to this record. Unlink it first.",
+        ),
+    },
+)
+async def reject_match(
+    node_id: NodeId,
+    payload: RejectMatchRequest,
+    use_case: Annotated[RejectMatch, Depends(get_reject_match_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> RejectedMatchResponse:
+    """Say a record at a source is not this item, so it is not offered or matched again.
+
+    Nothing is asked of the source. The record the item is matched to is a conflict:
+    unlink it first. Ruling the same record out twice keeps the first.
+    """
+    rejection = await use_case.handle(payload.to_command(node_id), actor)
+    return RejectedMatchResponse.from_domain(rejection)
+
+
+@router.delete(
+    "/items/{node_id}/rejections/{rejection_id}",
+    status_code=204,
+    operation_id="restore_match",
+    responses={
+        **error_response(
+            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
+        ),
+    },
+)
+async def restore_match(
+    node_id: NodeId,
+    rejection_id: Annotated[
+        uuid.UUID, Path(description="Id of the rejection to take back.")
+    ],
+    use_case: Annotated[RestoreMatch, Depends(get_restore_match_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> None:
+    """Take back ruling a record out, so it may be offered and matched again.
+
+    A rejection that is already gone is not an error.
+    """
+    await use_case.handle(
+        RestoreMatchCommand(item_id=node_id, rejection_id=rejection_id), actor
+    )
 
 
 @router.post(

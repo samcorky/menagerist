@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 LINK_TABLE = "data/source_links.ndjson"
 ENRICHMENT_TABLE = "data/enrichment_links.ndjson"
 TYPE_SOURCES_TABLE = "data/enrichment_type_sources.ndjson"
+REJECTED_TABLE = "data/enrichment_rejected_matches.ndjson"
 
 
 class _SnapshotWithoutLinks(InMemoryUserDatabaseSnapshot):
@@ -47,7 +48,12 @@ class _SnapshotWithoutLinks(InMemoryUserDatabaseSnapshot):
         async def members() -> AsyncGenerator[ArchiveMember]:
             async for member in inner:
                 # An archive from before source links also predates enrichment links.
-                dropped = {LINK_TABLE, ENRICHMENT_TABLE, TYPE_SOURCES_TABLE}
+                dropped = {
+                    LINK_TABLE,
+                    ENRICHMENT_TABLE,
+                    REJECTED_TABLE,
+                    TYPE_SOURCES_TABLE,
+                }
                 if member.name not in dropped:
                     yield member
 

@@ -67,6 +67,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+    InMemoryRejectedMatchRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
@@ -280,6 +283,7 @@ def in_memory_graph_stores(
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
+        rejections=InMemoryRejectedMatchRepository(),
     )
 
     @asynccontextmanager

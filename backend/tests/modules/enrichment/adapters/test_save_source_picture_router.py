@@ -212,6 +212,9 @@ def test_refreshing_an_items_pictures_fills_in_a_match_that_has_none() -> None:
     from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
         InMemoryEnrichmentRunRepository,
     )
+    from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+        InMemoryRejectedMatchRepository,
+    )
     from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
         InMemoryTypeSourceRepository,
     )
@@ -228,6 +231,7 @@ def test_refreshing_an_items_pictures_fills_in_a_match_that_has_none() -> None:
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
+        rejections=InMemoryRejectedMatchRepository(),
     )
     link = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
     import asyncio

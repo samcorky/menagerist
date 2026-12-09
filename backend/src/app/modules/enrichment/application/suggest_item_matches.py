@@ -96,7 +96,8 @@ async def ask_for_item(
     """The item type's sources the item is not linked at, and what each answered.
 
     The ids are those kept with the item's links and any its own fields hold.
-    Nothing is asked when there is no such source or no id to ask by.
+    Nothing is asked when there is no such source or no id to ask by. Records the
+    person ruled out for the item are left out of the answers.
 
     Raises:
         ItemNotFoundError: If the item cannot be seen.
@@ -124,7 +125,17 @@ async def ask_for_item(
     taken = linked | {target.provider.info.key for target in wanted}
     kinds = [link.kind for link in links] + [target.kind for target in wanted]
     answers = await ask_all([*wanted, *_bridges(enabled, taken, kinds)], known)
-    return wanted, answers
+    ruled_out = {
+        (r.provider, r.external_id)
+        for r in await repos.rejections.list_for_item(item_id, scope=scope)
+    }
+    # A record the person ruled out is never offered, nor matched, again.
+    return wanted, {
+        key: answer
+        if isinstance(answer, str)
+        else [c for c in answer if (key, c.external_id) not in ruled_out]
+        for key, answer in answers.items()
+    }
 
 
 def _bridges(

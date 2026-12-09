@@ -34,7 +34,10 @@ if TYPE_CHECKING:
     from app.shared_kernel.content_filter import ContentFilter
 
 TABLE = "data/enrichment_links.ndjson"
-LATER_TABLE = "data/enrichment_type_sources.ndjson"
+LATER_TABLES = {
+    "data/enrichment_rejected_matches.ndjson",
+    "data/enrichment_type_sources.ndjson",
+}
 
 
 class _SnapshotWithoutEnrichmentLinks(InMemoryUserDatabaseSnapshot):
@@ -46,7 +49,7 @@ class _SnapshotWithoutEnrichmentLinks(InMemoryUserDatabaseSnapshot):
         async def members() -> AsyncGenerator[ArchiveMember]:
             async for member in inner:
                 # An archive from before enrichment links also predates type sources.
-                if member.name not in {TABLE, LATER_TABLE}:
+                if member.name not in {TABLE, *LATER_TABLES}:
                     yield member
 
         return members()

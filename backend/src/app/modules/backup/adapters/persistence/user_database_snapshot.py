@@ -66,6 +66,7 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             "example_installations",
             "source_links",
             "enrichment_links",
+            "enrichment_rejected_matches",
             "enrichment_type_sources",
         ):
             predicates[name] = tables[name].c.owner_id == owner_id
@@ -104,6 +105,10 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
         predicates["enrichment_links"] = and_(
             predicates["enrichment_links"],
             tables["enrichment_links"].c.item_id.in_(nodes),
+        )
+        predicates["enrichment_rejected_matches"] = and_(
+            predicates["enrichment_rejected_matches"],
+            tables["enrichment_rejected_matches"].c.item_id.in_(nodes),
         )
         # A source of a type the export leaves out (soft-deleted) would dangle.
         predicates["enrichment_type_sources"] = and_(

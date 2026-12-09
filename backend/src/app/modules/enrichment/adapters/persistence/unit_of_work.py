@@ -6,6 +6,9 @@ from app.modules.enrichment.adapters.persistence.enrichment_link_repository impo
 from app.modules.enrichment.adapters.persistence.enrichment_run_repository import (
     SqlAlchemyEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.rejected_match_repository import (
+    SqlAlchemyRejectedMatchRepository,
+)
 from app.modules.enrichment.adapters.persistence.type_source_repository import (
     SqlAlchemyTypeSourceRepository,
 )
@@ -25,6 +28,7 @@ def build_enrichment_repos(session: AsyncSession) -> EnrichmentRepos:
         links=SqlAlchemyEnrichmentLinkRepository(session),
         type_sources=SqlAlchemyTypeSourceRepository(session),
         runs=SqlAlchemyEnrichmentRunRepository(session),
+        rejections=SqlAlchemyRejectedMatchRepository(session),
     )
 
 

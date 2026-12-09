@@ -57,6 +57,30 @@ class EnrichmentLinkModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base)
     )
 
 
+class RejectedMatchModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
+    """ORM row for a source record ruled out for an item."""
+
+    __tablename__ = "enrichment_rejected_matches"
+    __table_args__ = (
+        # One rejection per item and record.
+        Index(
+            "uq_enrichment_rejected_matches_owner_item_record",
+            "owner_id",
+            "item_id",
+            "provider",
+            "external_id",
+            unique=True,
+        ),
+    )
+
+    item_id: Mapped[uuid.UUID]
+    provider: Mapped[str]
+    kind: Mapped[str]
+    external_id: Mapped[str]
+    title: Mapped[str]
+    detail: Mapped[str | None] = mapped_column(String)
+
+
 class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     """ORM row for a source an item type is enriched from."""
 
