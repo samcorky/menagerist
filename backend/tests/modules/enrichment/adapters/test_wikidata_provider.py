@@ -37,6 +37,9 @@ FIXTURES = Path(__file__).parent / "fixtures" / "wikidata"
 API = "https://www.wikidata.org/w/api.php"
 KILMER = "Q191084"
 
+# People are humans and the musical groups an artist may be.
+PEOPLE = "P31=Q5|P31=Q215380|P31=Q5741069|P31=Q2088357"
+
 
 def _load(name: str) -> dict[str, Any]:
     loaded: dict[str, Any] = json.loads((FIXTURES / name).read_bytes())
@@ -104,7 +107,7 @@ async def test_a_name_searches_people_only() -> None:
     )
 
     asked = http.requests[0].params
-    assert asked["srsearch"] == "Val Kilmer haswbstatement:P31=Q5"
+    assert asked["srsearch"] == f"Val Kilmer haswbstatement:{PEOPLE}"
     assert (asked["srlimit"], asked["sroffset"]) == (5, 2)
     first = found[0]
     assert (first.external_id, first.title) == (KILMER, "Val Kilmer")
@@ -132,7 +135,7 @@ async def test_an_imdb_id_or_link_looks_the_person_up_by_it(
 
     await WikidataProvider(http).search("person", typed)
 
-    assert http.requests[0].params["srsearch"] == f"{statement} haswbstatement:P31=Q5"
+    assert http.requests[0].params["srsearch"] == f"{statement} haswbstatement:{PEOPLE}"
 
 
 async def test_a_wikidata_id_is_read_directly() -> None:
@@ -154,7 +157,7 @@ async def test_typed_search_operators_are_not_passed_on() -> None:
     await WikidataProvider(http).search("person", 'haswbstatement:P31=Q11424 "x"')
 
     assert http.requests[0].params["srsearch"] == (
-        "haswbstatement P31 Q11424 x haswbstatement:P31=Q5"
+        f"haswbstatement P31 Q11424 x haswbstatement:{PEOPLE}"
     )
 
 

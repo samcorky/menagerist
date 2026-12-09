@@ -144,7 +144,13 @@ _KINDS: Final = {
     ),
     "person": _Kind(
         noun="person",
-        classes=("Q5",),
+        # People, and the groups MusicBrainz and others call an artist too.
+        classes=(
+            "Q5",  # human
+            "Q215380",  # musical group
+            "Q5741069",  # rock band
+            "Q2088357",  # musical ensemble
+        ),
         imdb=_imdb("nm", "name"),
         tmdb="P4985",
         open_library=_open_library("A", "authors"),

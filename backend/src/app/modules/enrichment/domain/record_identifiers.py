@@ -43,7 +43,7 @@ _BARCODE: Final = re.compile(r"[0-9]{8,14}")
 # TMDB numbers films, series and people separately, so each is a scheme.
 _NUMBERED: Final = frozenset({"tmdbmovie", "tmdbtv", "tmdbperson"})
 # Kinds that sources name differently but that are the same sort of thing.
-_SAME_KINDS: Final = (("person", "author"),)
+_SAME_KINDS: Final = (("person", "author", "artist"),)
 # Schemes naming what a record is an edition of, rather than the record itself.
 _WORK_SCHEMES: Final = ("olwork:",)
 
