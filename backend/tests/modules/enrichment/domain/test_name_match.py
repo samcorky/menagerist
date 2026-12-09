@@ -56,14 +56,26 @@ def test_the_only_one_with_the_name_and_year_is_certain() -> None:
     assert certain_by_name([right, other], "the matrix", "1999", set()) is right
 
 
-def test_the_only_result_with_the_name_is_certain_without_a_year() -> None:
-    """Something with no year, such as a person, is told by its exact name."""
-    right = _film("a", "Arnold Schwarzenegger", "Actor")
-    other = _film("b", "Arnold Schwarzenegger Jr.", "Actor")
+def test_the_only_result_with_the_name_is_not_certain_without_a_year() -> None:
+    """A name alone may be a namesake, so a person has to confirm it."""
+    only = _film("a", "Dimitri Andreas", "Author")
 
-    assert (
-        certain_by_name([other, right], "arnold schwarzenegger", None, set()) is right
-    )
+    assert certain_by_name([only], "Dimitri Andreas", None, set()) is None
+    assert certain_by_name([only], "Dimitri Andreas", None, {"wikidata:Q1"}) is None
+
+
+def test_a_result_stating_a_different_id_is_not_certain() -> None:
+    """The same scheme with another value is a different record."""
+    namesake = _film("a", "The Matrix", "1999", ids=("imdb:tt2",))
+
+    assert certain_by_name([namesake], "The Matrix", "1999", {"imdb:tt1"}) is None
+
+
+def test_a_result_stating_ids_in_other_schemes_is_not_contradicted() -> None:
+    """Only a scheme both hold can disagree."""
+    right = _film("a", "The Matrix", "1999", ids=("tmdb:603",))
+
+    assert certain_by_name([right], "The Matrix", "1999", {"imdb:tt1"}) is right
 
 
 def test_two_results_with_the_name_and_no_year_are_not_certain() -> None:

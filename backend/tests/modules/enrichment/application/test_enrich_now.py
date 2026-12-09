@@ -533,8 +533,8 @@ async def test_a_name_that_two_results_share_is_left_to_a_review() -> None:
     assert result.review["films"] == "No match at Films yet."
 
 
-async def test_the_only_result_with_the_name_is_matched() -> None:
-    """An item with no year is told by its exact name."""
+async def test_the_only_result_with_the_name_is_not_matched_without_a_year() -> None:
+    """A name alone may be a namesake, so nothing is linked without a year."""
     world = _World()
     world.registry = ProviderRegistry(
         [_named("wiki", "The Matrix"), _named("films", "The Matrix")]
@@ -543,9 +543,8 @@ async def test_the_only_result_with_the_name_is_matched() -> None:
 
     result = await world.enrich()
 
-    assert result.outcome is EnrichOutcome.FILLED
-    assert result.linked == ["wiki", "films"]
-    assert result.filled_by.keys() == {"wiki", "films"}
+    assert result.linked == []
+    assert result.filled_by == {}
 
 
 class _Down(InMemoryEnrichmentProvider):
