@@ -551,6 +551,42 @@ async def test_the_only_result_with_the_name_is_not_matched_without_a_year() -> 
     assert result.filled_by == {}
 
 
+class _SilentSearch(_NameOnly):
+    """Its search leaves out the ids that its records state."""
+
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        found = await super().search(kind, text, limit=limit, offset=offset)
+        return [replace(candidate, identifiers=()) for candidate in found]
+
+
+async def test_a_record_stating_a_shared_id_is_matched_though_the_search_omits_it() -> (
+    None
+):
+    """The best results are read, so an id on the record vouches for it."""
+    base = _named("films", "The Matrix")
+    silent = _SilentSearch(base.info, {"movie": {"films-1": ("The Matrix", FILMS)}})
+    silent.identifiers = base.identifiers
+    world = await _shared_world(silent)
+
+    result = await world.enrich()
+
+    assert "films" in result.linked
+
+
+async def test_a_record_stating_another_id_is_not_matched_by_name() -> None:
+    """The same name at a source, but the record is someone else."""
+    base = _named("films", "The Matrix")
+    other = _SilentSearch(base.info, {"movie": {"films-1": ("The Matrix", FILMS)}})
+    other.identifiers["films-1"] = ("imdb:tt9999999",)
+    world = await _shared_world(other)
+
+    result = await world.enrich()
+
+    assert "films" not in result.linked
+
+
 class _Down(InMemoryEnrichmentProvider):
     async def search(
         self, kind: str, text: str, *, limit: int = 10, offset: int = 0
