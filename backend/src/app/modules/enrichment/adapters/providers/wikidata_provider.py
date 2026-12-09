@@ -443,7 +443,12 @@ def _search_words(kind: _Kind, words: str) -> str:
 
 
 def _shared_statement(kind: str, wanted: _Kind, scheme: str, value: str) -> str | None:
-    """The statement a shared id is held as, or None when it cannot name the kind."""
+    """The statement a shared id is held as, or None when it cannot name the kind.
+
+    An ISBN is not searched: Wikidata holds it on an edition, not the work, as text
+    with hyphens that only an exact match finds (checked live: the digits alone find
+    nothing), and writing them in the right places takes the ISBN registry ranges.
+    """
     if scheme == "imdb" and wanted.imdb and wanted.imdb.fullmatch(value):
         return f"P345={value}"
     if wanted.tmdb and scheme == f"tmdb{kind}":
