@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { animatesNavigation, navigationDirection } from '$lib/view-transition';
+import {
+	animatesNavigation,
+	goesUpNext,
+	navigationDirection,
+	takeGoesUp
+} from '$lib/view-transition';
 
 const at = (id: string | null, path = '/x') => ({ route: { id }, url: new URL(`http://x${path}`) });
 
@@ -97,10 +102,31 @@ describe('navigationDirection', () => {
 	});
 });
 
+describe('a Back the browser or the page makes', () => {
+	const from = at('/items/[id]', '/items/1');
+	const to = at('/items', '/items');
+
+	it('is not animated again when the browser has already shown it', () => {
+		expect(animatesNavigation({ type: 'popstate', from, to, browserAnimated: true })).toBe(false);
+		expect(animatesNavigation({ type: 'popstate', from, to, browserAnimated: false })).toBe(true);
+		expect(animatesNavigation({ type: 'link', from, to, browserAnimated: true })).toBe(true);
+	});
+
+	it('slides back when it goes up to a parent, even one that is a destination', () => {
+		expect(navigationDirection({ type: 'goto', from, to }, new Set(['/items']), true)).toBe('back');
+	});
+
+	it('is remembered for one page change only', () => {
+		goesUpNext();
+		expect(takeGoesUp()).toBe(true);
+		expect(takeGoesUp()).toBe(false);
+	});
+});
+
 describe('navigationDirection between peers', () => {
 	const peers = new Set(['/items', '/library/item-types', '/library/saved-fields', '/admin/users']);
 
-	it('only fades when both ends are destinations, since they are peers and not steps', () => {
+	it('only fades between two destinations, since they are peers and not steps', () => {
 		expect(
 			navigationDirection(
 				{
@@ -128,19 +154,19 @@ describe('navigationDirection between peers', () => {
 		).toBe('forward');
 	});
 
-	it('still slides from a page that is not a destination, to one that is', () => {
+	it('fades to a destination from a page that is not one', () => {
 		expect(
 			navigationDirection(
 				{ type: 'link', from: at(null, '/items/123'), to: at(null, '/library/item-types') },
 				peers
 			)
-		).toBe('forward');
+		).toBe('fade');
 	});
 
-	it('slides when the start is unknown, and keeps Back as a slide back', () => {
+	it('fades when the start is unknown, and keeps Back as a slide back', () => {
 		expect(
 			navigationDirection({ type: 'goto', from: null, to: at(null, '/library/item-types') }, peers)
-		).toBe('forward');
+		).toBe('fade');
 		expect(
 			navigationDirection(
 				{
