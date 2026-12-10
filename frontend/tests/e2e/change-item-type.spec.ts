@@ -8,6 +8,12 @@ test.afterEach(({ request }) => cleanUp(request));
 
 const picker = (page: Page) => page.getByRole('combobox', { name: 'Item type' });
 
+/** A type that is set is changed from the edit screen. */
+async function edit(page: Page, id: string) {
+	await page.goto(`/items/${id}`);
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+}
+
 const schema = (...keys: string[]) => ({
 	$schema: 'https://json-schema.org/draft/2020-12/schema',
 	type: 'object',
@@ -52,7 +58,7 @@ test('changing to a type that has all the fields applies at once, with an undo',
 	const to = await typeWithFields(request, uniqueName('To'), 'year', 'cast');
 	const item = await itemWith(request, from.slug, { year: '1979' });
 
-	await page.goto(`/items/${item.id}`);
+	await edit(page, item.id);
 	await chooseItemType(page, to.label);
 	await expect(page.getByText('Item type changed')).toBeVisible();
 	expect((await fetchItem(request, item.id)).type).toBe(to.slug);
@@ -69,7 +75,7 @@ test('values the new type has no field for are listed first, and kept after conf
 	const to = await typeWithFields(request, uniqueName('To'), 'year');
 	const item = await itemWith(request, from.slug, { year: '1979', runtime: '117' });
 
-	await page.goto(`/items/${item.id}`);
+	await edit(page, item.id);
 	await chooseItemType(page, to.label);
 
 	const dialog = page.getByRole('dialog', { name: 'Change item type?' });
@@ -90,7 +96,7 @@ test('cancelling the confirmation leaves the type and the picker as they were', 
 	const to = await typeWithFields(request, uniqueName('To'), 'year');
 	const item = await itemWith(request, from.slug, { runtime: '117' });
 
-	await page.goto(`/items/${item.id}`);
+	await edit(page, item.id);
 	await chooseItemType(page, to.label);
 	await page
 		.getByRole('dialog', { name: 'Change item type?' })
@@ -105,7 +111,7 @@ test('the type can be removed, keeping the values', async ({ page, request }) =>
 	const from = await typeWithFields(request, uniqueName('From'), 'year');
 	const item = await itemWith(request, from.slug, { year: '1979' });
 
-	await page.goto(`/items/${item.id}`);
+	await edit(page, item.id);
 	await picker(page).click();
 	await page.getByRole('option', { name: 'No item type' }).click();
 	await page
@@ -130,10 +136,25 @@ test('a clash between the item’s own field and the new type’s field is expla
 	});
 	expect(res.ok(), await res.text()).toBeTruthy();
 
-	await page.goto(`/items/${item.id}`);
+	await edit(page, item.id);
 	await chooseItemType(page, to.label);
 
 	await expect(page.getByText(/already has its own field called/)).toBeVisible();
 	expect((await fetchItem(request, item.id)).type).toBe(from.slug);
+	await expect(picker(page)).toContainText(from.label);
+});
+
+test('a type that is set is only shown until the item is being edited', async ({
+	page,
+	request
+}) => {
+	const from = await typeWithFields(request, uniqueName('From'), 'year');
+	const item = await itemWith(request, from.slug, { year: '1979' });
+
+	await page.goto(`/items/${item.id}`);
+	await expect(page.getByTestId('item-type')).toContainText(from.label);
+	await expect(picker(page)).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	await expect(picker(page)).toContainText(from.label);
 });
