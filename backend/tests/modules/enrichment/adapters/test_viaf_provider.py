@@ -73,11 +73,11 @@ def test_it_describes_itself_as_a_key_free_source() -> None:
     assert "ODC-By" in info.attribution
 
 
-async def test_a_name_searches_people_and_organisations_best_known_first() -> None:
+async def test_a_name_searches_people_and_organisations_by_the_names_indexes() -> None:
     """The names-only indexes, in VIAF's lighter form, ranked by how widely held."""
     provider, http = _provider()
 
-    found = await provider.search("person", 'Pixar "x"', limit=3, offset=4)
+    await provider.search("person", 'Pixar "x"', limit=3, offset=4)
 
     request = http.requests[0]
     assert request.url == SEARCH
@@ -91,13 +91,40 @@ async def test_a_name_searches_people_and_organisations_best_known_first() -> No
         "maximumRecords": 3,
         "startRecord": 5,
     }
+
+
+async def test_a_name_with_every_word_comes_before_one_that_only_mentions_them() -> (
+    None
+):
+    """VIAF ranks by holdings and matches words anywhere, so the order is fixed here.
+
+    Walt Disney is more widely held, but only Pixar's own headings hold the word.
+    """
+    provider, _ = _provider()
+
+    found = await provider.search("person", "Pixar")
+
     assert [(c.external_id, c.title, c.details) for c in found] == [
-        ("125399337", "Walt Disney company", ("Organisation",)),
         ("154056027", "Pixar firma", ("Organisation",)),
+        ("125399337", "Walt Disney company", ("Organisation",)),
         ("59246335", "John Lasseter", ("Person", "1957-")),
     ]
-    assert found[0].url == f"{BASE}/en/viaf/125399337"
-    assert found[0].identifiers == ("viaf:125399337",)
+    assert found[0].url == f"{BASE}/en/viaf/154056027"
+    assert found[0].identifiers == ("viaf:154056027",)
+
+
+async def test_words_are_matched_without_regard_to_case_or_accents() -> None:
+    """A heading in its own accents still holds the words typed without them."""
+    body = _load("search_pixar.json")
+    records = body["searchRetrieveResponse"]["records"]["record"]
+    records[2]["recordData"]["v:VIAFCluster"]["v:mainHeadings"]["v:data"] = [
+        {"v:text": "Pixar, Émile"}
+    ]
+    provider, _ = _provider(**{SEARCH: body})
+
+    found = await provider.search("person", "EMILE pixar")
+
+    assert found[0].external_id == "59246335"
 
 
 async def test_a_place_or_a_title_is_not_offered() -> None:

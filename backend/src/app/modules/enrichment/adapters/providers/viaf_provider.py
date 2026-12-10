@@ -14,6 +14,7 @@ kilobytes.
 """
 
 import re
+import unicodedata
 from typing import TYPE_CHECKING, Final
 from urllib.parse import quote
 
@@ -148,7 +149,13 @@ class ViafProvider:
                 "startRecord": max(offset, 0) + 1,
             },
         )
-        return [_candidate(found) for found in viaf.clusters(body) if _is_name(found)]
+        names = [found for found in viaf.clusters(body) if _is_name(found)]
+        # VIAF matches a word anywhere in a cluster's headings (a merged work title, a
+        # related name) and ranks by how widely held a name is, so a well-held name that
+        # only mentions the words would lead. A name that holds every word comes first.
+        wanted = _words(words)
+        names.sort(key=lambda found: not _named_by(found, wanted))
+        return [_candidate(found) for found in names]
 
     async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
         """Return the cluster known here by any of the shared `identifiers`.
@@ -276,6 +283,20 @@ def _shared_id(query: str) -> str | None:
     if found := _ISNI.fullmatch(query):
         return identifier("isni", found.group(1))
     return None
+
+
+def _words(text: str) -> list[str]:
+    """The words of `text`, in lower case and without accents."""
+    plain = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in plain if not unicodedata.combining(c)).split()
+
+
+def _named_by(cluster: Cluster, wanted: list[str]) -> bool:
+    """Whether one of the cluster's headings holds every word."""
+    return any(
+        all(word in " ".join(_words(heading)) for word in wanted)
+        for heading in viaf.headings(cluster)
+    )
 
 
 def _lookup_path(scheme: str, value: str) -> str | None:

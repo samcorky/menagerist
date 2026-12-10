@@ -105,6 +105,12 @@ def heading(cluster: Cluster) -> str | None:
     return max(named, key=lambda pair: len(_source_names(pair[0])))[1]
 
 
+def headings(cluster: Cluster) -> list[str]:
+    """Every heading the cluster's sources file the name under."""
+    found = (text(entry.get("text")) for entry in _data(cluster, "mainHeadings"))
+    return [name for name in found if name]
+
+
 def occupations(cluster: Cluster) -> list[str]:
     """The occupations the Library of Congress names, in its English."""
     found = (
