@@ -31,7 +31,7 @@
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import { auth } from '$lib/auth.svelte.js';
 	import { guardDecision } from '$lib/auth';
-	import { animatesNavigation, navigationDirection } from '$lib/view-transition';
+	import { animatesNavigation, navigationDirection, takeGoesUp } from '$lib/view-transition';
 	import {
 		changesPage,
 		jumpsToFragment,
@@ -108,11 +108,22 @@
 		return () => window.removeEventListener('unhandledrejection', suppressViewTransitionAbort);
 	});
 
+	// Read in the capture phase, so it is set before the router handles the same event.
+	let browserAnimated = false;
+	$effect(() => {
+		const note = (event: PopStateEvent) => (browserAnimated = event.hasUAVisualTransition);
+		window.addEventListener('popstate', note, true);
+		return () => window.removeEventListener('popstate', note, true);
+	});
+
 	onNavigate((navigation) => {
-		if (!document.startViewTransition || !animatesNavigation(navigation)) return;
+		const goesUp = takeGoesUp();
+		const { type, from, to } = navigation;
+		if (!document.startViewTransition) return;
+		if (!animatesNavigation({ type, from, to, browserAnimated })) return;
 		// The CSS reads the direction to slide the pages the way the user travelled.
 		const root = document.documentElement;
-		root.dataset.navDirection = navigationDirection(navigation, navigationPeers());
+		root.dataset.navDirection = navigationDirection(navigation, navigationPeers(), goesUp);
 		return new Promise((done) => {
 			const transition = document.startViewTransition(async () => {
 				done();

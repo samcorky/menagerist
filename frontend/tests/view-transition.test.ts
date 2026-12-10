@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { animatesNavigation, navigationDirection } from '$lib/view-transition';
+import {
+	animatesNavigation,
+	goesUpNext,
+	navigationDirection,
+	takeGoesUp
+} from '$lib/view-transition';
 
 const at = (id: string | null, path = '/x') => ({ route: { id }, url: new URL(`http://x${path}`) });
 
@@ -94,6 +99,27 @@ describe('navigationDirection', () => {
 		expect(navigationDirection({ type: 'popstate', delta: -1, to: at(null, '/items') })).toBe(
 			'back'
 		);
+	});
+});
+
+describe('a Back the browser or the page makes', () => {
+	const from = at('/items/[id]', '/items/1');
+	const to = at('/items', '/items');
+
+	it('is not animated again when the browser has already shown it', () => {
+		expect(animatesNavigation({ type: 'popstate', from, to, browserAnimated: true })).toBe(false);
+		expect(animatesNavigation({ type: 'popstate', from, to, browserAnimated: false })).toBe(true);
+		expect(animatesNavigation({ type: 'link', from, to, browserAnimated: true })).toBe(true);
+	});
+
+	it('slides back when it goes up to a parent, even one that is a destination', () => {
+		expect(navigationDirection({ type: 'goto', from, to }, new Set(['/items']), true)).toBe('back');
+	});
+
+	it('is remembered for one page change only', () => {
+		goesUpNext();
+		expect(takeGoesUp()).toBe(true);
+		expect(takeGoesUp()).toBe(false);
 	});
 });
 
