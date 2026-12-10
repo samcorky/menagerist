@@ -20,7 +20,7 @@
 		<div class="space-y-1.5">
 			<p class="font-heading text-xl font-semibold">Coming soon</p>
 			<p class="max-w-xs text-sm text-muted-foreground">
-				The connections map will let you visually explore relationships across all your items.
+				The connections map will let you visually explore connections across all your items.
 			</p>
 		</div>
 	</div>

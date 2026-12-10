@@ -21,8 +21,8 @@ test('renaming a slug takes the connections with it', async ({ page, request }) 
 
 	await page.goto('/library/connection-types');
 	const row = page.getByRole('listitem').filter({ hasText: label });
-	await row.getByRole('button', { name: 'Edit relationship type' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Edit relationship type' });
+	await row.getByRole('button', { name: 'Edit connection type' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit connection type' });
 	await dialog.getByLabel('Slug').fill(`Penned by ${slug}`);
 	await expect(dialog.getByText(`Saved as penned-by-${slug}`)).toBeVisible();
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();

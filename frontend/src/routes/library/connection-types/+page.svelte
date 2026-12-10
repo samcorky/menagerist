@@ -197,7 +197,7 @@
 				}
 			});
 			if (result.error || !result.data) {
-				toast.error("Couldn't create relationship type", {
+				toast.error("Couldn't create connection type", {
 					description: errorMessage(result.error)
 				});
 			} else {
@@ -228,11 +228,11 @@
 			if (result.response?.status === 409) {
 				list.rows = [et, ...relTypes];
 				toast.error("Can't delete - connections still use this type", {
-					description: 'Remove those connections first, or keep this relationship type.'
+					description: 'Remove those connections first, or keep this connection type.'
 				});
 			} else if (result.error) {
 				list.rows = [et, ...relTypes];
-				toast.error("Couldn't delete relationship type", {
+				toast.error("Couldn't delete connection type", {
 					description: errorMessage(result.error)
 				});
 			} else {
@@ -280,7 +280,7 @@
 				Define how items connect - "Directed by", "Signed by", "Part of".
 			</p>
 		</div>
-		<IconButton label="New relationship type" variant="default" onclick={openCreate}>
+		<IconButton label="New connection type" variant="default" onclick={openCreate}>
 			<Plus />
 		</IconButton>
 	</div>
@@ -328,7 +328,7 @@
 						</Badge>
 						<IconButton
 							labelOnTouch={false}
-							label="Export relationship type"
+							label="Export connection type"
 							disabled={exportingId !== null}
 							onclick={() => handleExport(et)}
 						>
@@ -336,7 +336,7 @@
 						</IconButton>
 						<IconButton
 							labelOnTouch={false}
-							label="Edit relationship type"
+							label="Edit connection type"
 							onclick={() => openEdit(et)}
 						>
 							<Pencil />
@@ -344,7 +344,7 @@
 						{#if auth.can('graph:edge_type:delete')}
 							<IconButton
 								labelOnTouch={false}
-								label="Delete relationship type"
+								label="Delete connection type"
 								onclick={() => handleDelete(et)}
 							>
 								<Trash2 />
@@ -359,9 +359,9 @@
 			<div class="flex flex-col items-center gap-3 py-12 text-center">
 				<ArrowLeftRight class="size-10 text-muted-foreground/50" />
 				<div>
-					<p class="font-medium">No relationship types yet</p>
+					<p class="font-medium">No connection types yet</p>
 					<p class="text-sm text-muted-foreground">
-						Connections still work - relationship types just add labels and meaning.
+						Connections still work - connection types just add labels and meaning.
 					</p>
 				</div>
 			</div>
@@ -373,7 +373,7 @@
 		{hasMore}
 		failed={pageFailed}
 		rows={relTypes.length}
-		noun="relationship type"
+		noun="connection type"
 		total={list.total}
 		onload={() => void list.loadMore()}
 		onretry={() => void list.retry()}
@@ -382,8 +382,8 @@
 
 <TypeEditorDialog
 	open={editorOpen}
-	title={editingId ? 'Edit relationship type' : 'New relationship type'}
-	submitLabel={editingId ? 'Save' : 'Add relationship type'}
+	title={editingId ? 'Edit connection type' : 'New connection type'}
+	submitLabel={editingId ? 'Save' : 'Add connection type'}
 	busyLabel={editingId ? 'Saving…' : 'Adding…'}
 	busy={saving}
 	value={{

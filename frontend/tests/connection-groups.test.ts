@@ -14,7 +14,7 @@ const types = [
 ];
 
 describe('groupConnections', () => {
-	it('groups by relationship and direction, in the order the relationship types are listed', () => {
+	it('groups by relationship and direction, in the order the connection types are listed', () => {
 		const groups = groupConnections(
 			[
 				edge('e1', 'on', ME, 'frame'),

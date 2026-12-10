@@ -364,7 +364,9 @@ def resolve_connections(
                 relationships[slug] = info
             else:
                 warnings.append(
-                    QueryWarning(path, f"The relationship '{slug}' no longer exists.")
+                    QueryWarning(
+                        path, f"The connection type '{slug}' no longer exists."
+                    )
                 )
         if condition.item is not None:
             if condition.item in visible:

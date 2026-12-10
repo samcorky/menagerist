@@ -148,7 +148,7 @@ class BundleRelationshipType:
         """Reject a holder outside the closed set."""
         if self.holder not in RELATIONSHIP_HOLDERS:
             raise InvalidBundleError(
-                f"relationship type '{self.ref}' has unknown holder "
+                f"connection type '{self.ref}' has unknown holder "
                 + f"'{self.holder}'; use one of {', '.join(RELATIONSHIP_HOLDERS)}"
             )
 
@@ -325,7 +325,7 @@ class Bundle:
         """
         for name, specs in (
             ("preset", self.presets),
-            ("relationship type", self.relationship_types),
+            ("connection type", self.relationship_types),
             ("item type", self.item_types),
             ("item", self.items),
             ("collection", self.collections),
@@ -342,7 +342,7 @@ class Bundle:
     def _check_parents(self) -> None:
         """Each parent is another type here, one level deep, sharing no field key."""
         _check_family("item type", self.item_types)
-        _check_family("relationship type", self.relationship_types)
+        _check_family("connection type", self.relationship_types)
 
     def _check_lookups(self) -> None:
         for item in self.items:

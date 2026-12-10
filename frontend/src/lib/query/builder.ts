@@ -350,7 +350,7 @@ export const CONNECTION_MODES = [
 	{ value: 'to', label: 'Is connected to' }
 ] as const;
 
-export const ANY_RELATIONSHIP_LABEL = 'Any relationship';
+export const ANY_RELATIONSHIP_LABEL = 'Any connection';
 
 /** The relationship types a connection row can name (the fields of an edge type it needs). */
 export type RelationshipChoice = {
@@ -971,7 +971,7 @@ export const STALE_FIELD_MESSAGE = 'This field no longer exists, so nothing matc
 export const STALE_COLLECTION_MESSAGE =
 	'A collection here no longer exists, so it matches nothing.';
 export const STALE_CONNECTION_MESSAGE =
-	'A relationship or item here no longer exists, so it matches nothing.';
+	'A connection type or item here no longer exists, so it matches nothing.';
 export const NO_ITEM_FIELD_MESSAGE = 'No item has this field.';
 /** The same wording, lower-cased for the field picker's trigger. */
 export const NO_ITEM_FIELD_NOTE = 'no item has this field';

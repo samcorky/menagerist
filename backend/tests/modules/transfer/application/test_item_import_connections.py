@@ -233,7 +233,7 @@ async def test_an_unknown_relationship_type_is_refused(shared: Shared) -> None:
     world = await _world(shared)
 
     with pytest.raises(
-        InvalidImportFileError, match=r"^You have no relationship type called 'x'\.$"
+        InvalidImportFileError, match=r"^You have no connection type called 'x'\.$"
     ):
         await world.plan(_request("A1,Photo,,\n", _where(relationship_type="x")))
 

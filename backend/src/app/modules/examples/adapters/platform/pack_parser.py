@@ -194,7 +194,7 @@ def _parse_relationship_type(t: Mapping[str, Any]) -> BundleRelationshipType:
             "target_types",
             "parent",
         },
-        where="a relationship type",
+        where="a connection type",
     )
     return BundleRelationshipType(
         ref=_str(t["ref"], "ref"),

@@ -278,8 +278,9 @@ function relationshipText(
 		c.direction === 'out' ? ' from this item' : c.direction === 'in' ? ' to this item' : '';
 	if (!c.relationship) return { via: '', directionNote: note };
 	const info = safe(() => lookup.relationship?.(c.relationship ?? ''));
-	if (info === undefined) return { via: ' via a relationship', directionNote: note };
-	if (info === null) return { via: ' via a relationship that no longer exists', directionNote: '' };
+	if (info === undefined) return { via: ' via a connection type', directionNote: note };
+	if (info === null)
+		return { via: ' via a connection type that no longer exists', directionNote: '' };
 	if (!info.directional) return { via: ` via ${info.label}`, directionNote: '' };
 	if (c.direction === 'in' && info.reverse_label)
 		return { via: ` via ${info.reverse_label}`, directionNote: '' };

@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         description=(
             "Permanently removes items, connections and collections that have been "
             + "in Recently deleted for longer than the retention period, and the "
-            + "item types, relationship types and presets removed with an example "
+            + "item types, connection types and presets removed with an example "
             + "pack, unless something still uses them."
         ),
     )

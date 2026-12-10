@@ -158,7 +158,7 @@ async def test_installing_twice_is_a_conflict(make_world: MakeWorld) -> None:
     ("repo", "slug", "kind_phrase"),
     [
         ("node_types", "demo-record", "an item type"),
-        ("edge_types", "demo-signed-by", "a relationship type"),
+        ("edge_types", "demo-signed-by", "a connection type"),
     ],
 )
 async def test_a_slug_clash_creates_nothing_and_names_the_slug(

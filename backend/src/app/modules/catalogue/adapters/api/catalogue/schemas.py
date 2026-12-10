@@ -93,9 +93,9 @@ class InstallOutcomeResponse(BaseModel):
     item_types_skipped: int = Field(
         description="Item types skipped because the name was taken."
     )
-    relationship_types_created: int = Field(description="Relationship types added.")
+    relationship_types_created: int = Field(description="Connection types added.")
     relationship_types_skipped: int = Field(
-        description="Relationship types skipped because the name was taken."
+        description="Connection types skipped because the name was taken."
     )
 
     @classmethod

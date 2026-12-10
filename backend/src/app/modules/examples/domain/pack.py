@@ -30,7 +30,7 @@ class PackLink:
 
     It exists only while both packs are installed. `source_ref` and `target_ref`
     are this pack's own refs, or `<with_pack>:<ref>` for the other pack's items.
-    `type_ref` is one of this pack's own relationship types.
+    `type_ref` is one of this pack's own connection types.
     """
 
     with_pack: str
@@ -90,7 +90,7 @@ class ExamplePack(Bundle):
         self._check_requires()
         self._check_limits()
         _check_refs("preset", [p.ref for p in self.presets])
-        _check_refs("relationship type", [t.ref for t in self.relationship_types])
+        _check_refs("connection type", [t.ref for t in self.relationship_types])
         _check_refs("item type", [t.ref for t in self.item_types])
         _check_refs("item", [i.ref for i in self.items])
         _check_refs("collection", [c.ref for c in self.collections])
@@ -171,7 +171,7 @@ class ExamplePack(Bundle):
             if link.type_ref not in relationship_refs:
                 raise InvalidBundleError(
                     f"link has unknown type '{link.type_ref}'; use one of this "
-                    + "pack's own relationship types"
+                    + "pack's own connection types"
                 )
 
     def _check_link_pack(self, link: PackLink) -> None:
@@ -202,7 +202,7 @@ class ExamplePack(Bundle):
     def _check_limits(self) -> None:
         limits = (
             ("presets", len(self.presets), MAX_PRESETS),
-            ("relationship types", len(self.relationship_types), MAX_TYPES),
+            ("connection types", len(self.relationship_types), MAX_TYPES),
             ("item types", len(self.item_types), MAX_TYPES),
             ("items", len(self.items), MAX_ITEMS),
             ("connections", len(self.connections), MAX_CONNECTIONS),

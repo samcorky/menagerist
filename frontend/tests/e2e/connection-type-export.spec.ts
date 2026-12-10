@@ -19,7 +19,7 @@ test('exports a connection type from its row', async ({ page, request }) => {
 		await page.goto('/library/connection-types');
 		const row = page.getByRole('listitem').filter({ hasText: label });
 		const download = page.waitForEvent('download');
-		await row.getByRole('button', { name: 'Export relationship type' }).click();
+		await row.getByRole('button', { name: 'Export connection type' }).click();
 		const file = await download;
 
 		expect(file.suggestedFilename()).toBe(`${label}.json`);
