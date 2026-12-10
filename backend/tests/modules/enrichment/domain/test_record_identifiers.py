@@ -89,6 +89,7 @@ def test_a_work_is_kept_apart_from_what_names_the_same_thing() -> None:
         ("discogsmaster", "0", None),
         ("discogsrelease", "abc", None),
         ("viaf", "109557338", "viaf:109557338"),
+        ("viaf", "366161938144039870007", "viaf:366161938144039870007"),
         ("viaf", "viaf.org/109557338", None),
         ("isni", "0000 0001 2170 7484", "isni:0000000121707484"),
         ("isni", "000000012170748x", "isni:000000012170748X"),
