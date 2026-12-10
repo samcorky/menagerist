@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import Page from '$lib/components/page.svelte';
@@ -490,7 +491,7 @@
 	$effect(() => {
 		const value = searchInput;
 		const timer = setTimeout(() => {
-			if (value === q) return;
+			if (value === q || leavingPage()) return;
 			q = value;
 		}, 300);
 		return () => clearTimeout(timer);

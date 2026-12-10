@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { leavingPage } from '$lib/leaving-page';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { goto } from '$app/navigation';
@@ -192,7 +193,7 @@
 	$effect(() => {
 		const value = normaliseQuery(searchInput);
 		const timer = setTimeout(() => {
-			if (value === q) return;
+			if (value === q || leavingPage()) return;
 			q = value;
 		}, 300);
 		return () => clearTimeout(timer);

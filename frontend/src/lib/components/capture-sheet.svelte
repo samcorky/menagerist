@@ -23,6 +23,9 @@
 	import type { ComboboxItem } from '$lib/components/ui/combobox/index.js';
 	import TypePicker from '$lib/components/type-picker.svelte';
 	import BarcodeScanner from '$lib/components/barcode-scanner.svelte';
+	import type { CaptureMatch } from '$lib/capture-matches';
+	import CaptureMatches from '$lib/components/capture-matches.svelte';
+	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
 	import {
 		NEW_BARCODE_DETAIL,
 		defaultScanField,
@@ -50,6 +53,11 @@
 	let staging = $state(false);
 	let scannerOpen = $state(false);
 	let code = $state<string | null>(null);
+	// The scanned code stays here when it moves into a field, so the sources can be asked for it.
+	let scan = $state<string | null>(null);
+	const matcher = new CaptureMatcher();
+	// The name a match gave, kept while it is unchanged so Undo takes back only what it wrote.
+	let givenName: string | null = null;
 	let types = $state<NodeTypeResponse[]>([]);
 	let rows = $state<AttributeRow[]>([]);
 	let edgeTypes = $state<EdgeTypeResponse[]>([]);
@@ -123,6 +131,28 @@
 				.then((all) => (types = all))
 				.catch(() => {});
 	});
+
+	// A scan, or another type, looks for the code at the type's sources.
+	const chosenType = $derived(types.find((type) => type.slug === selectedType));
+	$effect(() => {
+		const type = chosenType;
+		const digits = scan;
+		void matcher.search(type, digits).then(() => {
+			const only = matcher.chosen;
+			if (only) fillName(only);
+		});
+	});
+
+	function fillName(match: CaptureMatch) {
+		if (name.trim() !== '') return;
+		name = match.record.title;
+		givenName = match.record.title;
+	}
+
+	function takeBackName() {
+		if (givenName !== null && name === givenName) name = '';
+		givenName = null;
+	}
 
 	const typeSchema = $derived(effectiveSchema(types.find((type) => type.slug === selectedType)));
 	const captureKeys = $derived(captureFieldKeys(typeSchema));
@@ -241,6 +271,11 @@
 				captureController.lastConnection = { key: choice.key, target: connectTo };
 			}
 		}
+		if (!(await matcher.attach(result.data.id))) {
+			toast.error("Saved, but couldn't fill it in from the source", {
+				description: 'Open the item and use Enrich to try again.'
+			});
+		}
 		captureController.notifyNodeCreated();
 		saving = false;
 		close();
@@ -272,6 +307,9 @@
 		if (stagedAsset) URL.revokeObjectURL(stagedAsset.previewUrl);
 		stagedAsset = null;
 		code = null;
+		scan = null;
+		matcher.forget();
+		givenName = null;
 		rows = [];
 		connectionKey = '';
 		connectTo = null;
@@ -396,7 +434,11 @@
 								size="icon-sm"
 								aria-label="Remove barcode"
 								class="pointer-coarse:size-11"
-								onclick={() => (code = null)}
+								onclick={() => {
+									code = null;
+									scan = null;
+									takeBackName();
+								}}
 							>
 								<X class="size-4" />
 							</Button>
@@ -422,6 +464,8 @@
 				</div>
 			{/if}
 
+			<CaptureMatches {matcher} onuse={fillName} onundo={takeBackName} />
+
 			<!-- Footer -->
 			<div class="flex items-center justify-between">
 				<button
@@ -443,4 +487,10 @@
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 
-<BarcodeScanner bind:open={scannerOpen} onDetected={(scannedCode) => (code = scannedCode)} />
+<BarcodeScanner
+	bind:open={scannerOpen}
+	onDetected={(scannedCode) => {
+		code = scannedCode;
+		scan = scannedCode;
+	}}
+/>
