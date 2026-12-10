@@ -61,13 +61,64 @@ export function kindGroups(providers: readonly EnrichmentProviderResponse[]): Ki
 export const everyKind = (providers: readonly EnrichmentProviderResponse[]) =>
 	new Set(providers.flatMap((p) => p.kinds.map((k) => kindKey(p.key, k.key))));
 
-/** The address's query for some words and a kind: `?q=dune&kind=tmdb%3Amovie`. */
-export function sourcesQuery(text: string, kind: string | null): string {
+/** The address's query for some words and kinds: `?q=dune&kind=tmdb%3Amovie&kind=tmdb%3Atv`. */
+export function sourcesQuery(text: string, kinds: readonly string[] = []): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
-	if (text && kind) params.set('kind', kind);
+	if (text) for (const kind of kinds) params.append('kind', kind);
 	const query = params.toString();
 	return query ? `?${query}` : '';
+}
+
+/** The kinds named in the address that some turned-on source has, once each, in source order. */
+export function chosenKinds(
+	values: readonly string[],
+	providers: readonly EnrichmentProviderResponse[]
+): ChosenKind[] {
+	const named = new Set(values);
+	return providers.flatMap((provider) =>
+		provider.kinds
+			.filter((kind) => named.has(kindKey(provider.key, kind.key)))
+			.map((kind) => chosenKind(kindKey(provider.key, kind.key), providers))
+			.filter((found): found is ChosenKind => found !== null)
+	);
+}
+
+export type KindPreset = { label: string; keys: string[] };
+
+// Groups of kinds people ask for together, whichever source has them.
+const PRESETS: { label: string; kinds: readonly string[] }[] = [
+	{ label: 'All people', kinds: ['person', 'author'] },
+	{ label: 'Films and TV', kinds: ['movie', 'tv'] },
+	{ label: 'All books', kinds: ['book'] }
+];
+
+/** The presets with two kinds or more to choose between; one kind is already a checkbox. */
+export function kindPresets(providers: readonly EnrichmentProviderResponse[]): KindPreset[] {
+	return PRESETS.map(({ label, kinds }) => ({
+		label,
+		keys: providers.flatMap((provider) =>
+			provider.kinds
+				.filter((kind) => kinds.includes(kind.key))
+				.map((kind) => kindKey(provider.key, kind.key))
+		)
+	})).filter((preset) => preset.keys.length > 1);
+}
+
+/** The picker's closed text: Everything, a kind and its source, a preset's name, or a count. */
+export function kindsSummary(
+	chosen: readonly ChosenKind[],
+	presets: readonly KindPreset[],
+	named: boolean
+): string {
+	if (chosen.length === 0) return 'Everything';
+	if (chosen.length === 1)
+		return named ? `${chosen[0].label} · ${chosen[0].source}` : chosen[0].label;
+	const keys = new Set(chosen.map((kind) => kind.key));
+	const preset = presets.find(
+		(p) => p.keys.length === keys.size && p.keys.every((k) => keys.has(k))
+	);
+	return preset?.label ?? `${chosen.length} kinds`;
 }
 
 /** The records shown, then the next page's, each record once. */

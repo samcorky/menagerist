@@ -207,6 +207,7 @@ Every search box is a `ui/search-field` (the themed input with its own Clear but
 Fixed-choice value pickers default to **native `<select>`** (`ui/native-select`) for mobile and accessibility support. Exceptions:
 
 - Searchable or rich options need a suitable custom picker.
+- A choice of several values from a long list uses a popover of checkboxes with presets for the common sets, applied when it closes (the Sources page's Look in, `kind-picker`), not a multiple `<select>`.
 - Actions use `DropdownMenu`, not a value select. Its trigger for a row's or card's other actions is the vertical dots icon (`MoreVertical`), one per row, beside that row's other icon buttons; the horizontal ellipsis means hidden content (a collapsed breadcrumb), never a menu.
 - Open-ended, user-authored options (such as categories with “+ New”) use a chip/search picker.
 

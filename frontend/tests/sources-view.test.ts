@@ -4,8 +4,11 @@ import {
 	AUTO_SEARCH_DELAY_MS,
 	appendRecords,
 	chosenKind,
+	chosenKinds,
 	everyKind,
 	kindGroups,
+	kindPresets,
+	kindsSummary,
 	searchesAsTyped,
 	seeAllLabel,
 	sourcesQuery
@@ -88,9 +91,9 @@ describe('what is asked', () => {
 	});
 
 	it('keeps the words and the kind in the address', () => {
-		expect(sourcesQuery('dune  part two', null)).toBe('?q=dune++part+two');
-		expect(sourcesQuery('dune', 'tmdb:movie')).toBe('?q=dune&kind=tmdb%3Amovie');
-		expect(sourcesQuery('', null)).toBe('');
+		expect(sourcesQuery('dune  part two')).toBe('?q=dune++part+two');
+		expect(sourcesQuery('dune', ['tmdb:movie'])).toBe('?q=dune&kind=tmdb%3Amovie');
+		expect(sourcesQuery('')).toBe('');
 	});
 });
 
@@ -125,5 +128,57 @@ describe('searching as the person types', () => {
 		['star trek', 'star', true]
 	])('typing %j over %j searches: %s', (draft, searched, expected) => {
 		expect(searchesAsTyped(draft, searched)).toBe(expected);
+	});
+});
+
+describe('choosing several kinds', () => {
+	const wide = [
+		provider('tmdb', 'TMDB', [
+			['movie', 'Films'],
+			['tv', 'TV series'],
+			['person', 'People']
+		]),
+		provider('viaf', 'VIAF', [['person', 'People and organisations']]),
+		provider('open_library', 'Open Library', [
+			['book', 'Books'],
+			['author', 'Authors']
+		])
+	];
+
+	it('writes each kind into the address', () => {
+		expect(sourcesQuery('dune', ['tmdb:movie', 'tmdb:tv'])).toBe(
+			'?q=dune&kind=tmdb%3Amovie&kind=tmdb%3Atv'
+		);
+		expect(sourcesQuery('', ['tmdb:movie'])).toBe('');
+	});
+
+	it('reads the kinds in source order, once each, ignoring unknown ones', () => {
+		const found = chosenKinds(
+			['open_library:book', 'tmdb:movie', 'tmdb:movie', 'nope:x', 'tmdb'],
+			wide
+		);
+
+		expect(found.map((kind) => kind.key)).toEqual(['tmdb:movie', 'open_library:book']);
+	});
+
+	it('offers a preset only where it spans two kinds or more', () => {
+		expect(kindPresets(wide)).toEqual([
+			{ label: 'All people', keys: ['tmdb:person', 'viaf:person', 'open_library:author'] },
+			{ label: 'Films and TV', keys: ['tmdb:movie', 'tmdb:tv'] }
+		]);
+		expect(kindPresets([wide[1]])).toEqual([]);
+	});
+
+	it('summarises the choice', () => {
+		const presets = kindPresets(wide);
+		const pick = (...keys: string[]) => chosenKinds(keys, wide);
+
+		expect(kindsSummary([], presets, true)).toBe('Everything');
+		expect(kindsSummary(pick('viaf:person'), presets, true)).toBe(
+			'People and organisations · VIAF'
+		);
+		expect(kindsSummary(pick('viaf:person'), presets, false)).toBe('People and organisations');
+		expect(kindsSummary(pick('tmdb:tv', 'tmdb:movie'), presets, true)).toBe('Films and TV');
+		expect(kindsSummary(pick('tmdb:movie', 'viaf:person'), presets, true)).toBe('2 kinds');
 	});
 });

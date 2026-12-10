@@ -31,6 +31,9 @@
 		AUTO_SEARCH_DELAY_MS,
 		appendRecords,
 		chosenKind,
+		chosenKinds,
+		kindPresets,
+		kindsSummary,
 		everyKind,
 		kindGroups,
 		searchesAsTyped,
@@ -38,6 +41,7 @@
 		sourcesQuery
 	} from '$lib/sources-view';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
+	import KindPicker from '$lib/components/kind-picker.svelte';
 	import ListFoot from '$lib/components/list-foot.svelte';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
@@ -46,11 +50,6 @@
 	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import {
-		NativeSelect,
-		NativeSelectOptGroup,
-		NativeSelectOption
-	} from '$lib/components/ui/native-select/index.js';
 	import { SearchField } from '$lib/components/ui/search-field/index.js';
 
 	// Searching outward at the sources (#990): every kind of every turned-on source, the best few
@@ -61,7 +60,10 @@
 
 	const q = $derived((page.url.searchParams.get('q') ?? '').trim());
 	const providers = $derived(enrichmentSources.providers);
-	const chosen = $derived(chosenKind(page.url.searchParams.get('kind'), providers));
+	const kinds = $derived(chosenKinds(page.url.searchParams.getAll('kind'), providers));
+	// One kind is a list of its own; none or several are one group for each kind.
+	const chosen = $derived(kinds.length === 1 ? chosenKind(kinds[0].key, providers) : null);
+	const presets = $derived(kindPresets(providers));
 	const groupsOfKinds = $derived(kindGroups(providers));
 
 	// The field follows the address, so Back shows the words that were searched; typing changes
@@ -98,14 +100,16 @@
 	$effect(() => {
 		const words = q;
 		const kind = chosen;
+		const several = kinds.map((k) => k.key);
 		const sources = providers;
-		untrack(() => void search(words, kind, sources));
+		untrack(() => void search(words, kind, sources, several));
 	});
 
 	async function search(
 		words: string,
 		kind: typeof chosen,
-		sources: typeof providers
+		sources: typeof providers,
+		several: string[]
 	): Promise<void> {
 		const mine = ++seq;
 		groups = [];
@@ -136,7 +140,9 @@
 			hasMore = cursor !== null;
 			return;
 		}
-		const result = await lookUpRecords({ body: requestBody(words, everyKind(sources)) });
+		const result = await lookUpRecords({
+			body: requestBody(words, several.length > 1 ? new Set(several) : everyKind(sources))
+		});
 		if (mine !== seq) return;
 		loading = false;
 		if (result.error || !result.data) {
@@ -168,10 +174,10 @@
 
 	// A search the person asked for (Search, a kind, See all) is a step Back returns to; one made
 	// while typing replaces the address, so Back does not step through every pause.
-	function go(words: string, kind: string | null, { typed = false } = {}) {
+	function go(words: string, picked: string[], { typed = false } = {}) {
 		const path = resolve('/sources');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
-		void goto(`${path}${sourcesQuery(words, kind)}`, {
+		void goto(`${path}${sourcesQuery(words, picked)}`, {
 			keepFocus: true,
 			noScroll: typed,
 			replaceState: typed
@@ -190,7 +196,13 @@
 		waiting = true;
 		const timer = setTimeout(() => {
 			waiting = false;
-			untrack(() => go(words.trim(), chosen?.key ?? null, { typed: true }));
+			untrack(() =>
+				go(
+					words.trim(),
+					kinds.map((k) => k.key),
+					{ typed: true }
+				)
+			);
 		}, AUTO_SEARCH_DELAY_MS);
 		return () => clearTimeout(timer);
 	});
@@ -199,7 +211,10 @@
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
 		waiting = false;
-		go(draft.trim(), chosen?.key ?? null);
+		go(
+			draft.trim(),
+			kinds.map((k) => k.key)
+		);
 	}
 
 	// A result's title opens the record's own page: what its source links to it, and which are yours.
@@ -283,32 +298,14 @@
 
 		{#if providers.length > 0}
 			<div class="flex items-center gap-2">
-				<label for="kind" class="text-sm text-muted-foreground">Look in</label>
-				<NativeSelect
-					id="kind"
-					class="max-w-full min-w-0"
-					value={chosen?.key ?? ''}
-					onchange={(event) => go(q, event.currentTarget.value || null)}
-				>
-					<NativeSelectOption value="">Everything</NativeSelectOption>
-					{#each groupsOfKinds as group (group.source ?? '')}
-						{#if group.source}
-							<NativeSelectOptGroup label={group.source}>
-								{#each group.kinds as kind (kind.key)}
-									<NativeSelectOption value={kind.key}>
-										{kind.label}{group.source ? ` · ${group.source}` : ''}
-									</NativeSelectOption>
-								{/each}
-							</NativeSelectOptGroup>
-						{:else}
-							{#each group.kinds as kind (kind.key)}
-								<NativeSelectOption value={kind.key}>
-									{kind.label}{group.source ? ` · ${group.source}` : ''}
-								</NativeSelectOption>
-							{/each}
-						{/if}
-					{/each}
-				</NativeSelect>
+				<span class="text-sm text-muted-foreground">Look in</span>
+				<KindPicker
+					groups={groupsOfKinds}
+					{presets}
+					selected={kinds.map((k) => k.key)}
+					summary={kindsSummary(kinds, presets, providers.length > 1)}
+					onapply={(keys) => go(q, keys)}
+				/>
 			</div>
 		{/if}
 
@@ -320,7 +317,13 @@
 		{:else if failure}
 			<LoadFailed
 				what="the results from your sources"
-				onretry={() => void search(q, chosen, providers)}
+				onretry={() =>
+					void search(
+						q,
+						chosen,
+						providers,
+						kinds.map((k) => k.key)
+					)}
 			/>
 		{:else if loading && records.length === 0 && groups.length === 0}
 			{#if skeleton.show}<ListRowSkeleton count={5} tile />{/if}
@@ -413,7 +416,7 @@
 									variant="ghost"
 									size="sm"
 									class="self-start pointer-coarse:min-h-11"
-									onclick={() => go(q, `${group.provider}:${group.kind}`)}
+									onclick={() => go(q, [`${group.provider}:${group.kind}`])}
 								>
 									{seeAllLabel(group)}
 								</Button>

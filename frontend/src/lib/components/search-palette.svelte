@@ -544,7 +544,7 @@
 		onOpenChange(false);
 		const path = resolve('/sources');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `path` is resolved; only the query is added
-		void goto(`${path}${sourcesQuery(words, null)}`);
+		void goto(`${path}${sourcesQuery(words)}`);
 	}
 </script>
 
