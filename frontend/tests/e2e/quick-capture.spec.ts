@@ -87,7 +87,7 @@ test.describe('quick-capture fields', () => {
 			.getByRole('radiogroup', { name: 'Score' })
 			.getByRole('radio', { name: '4 stars' })
 			.click();
-		await dialog.getByRole('button', { name: 'Use full form →' }).click();
+		await dialog.getByRole('button', { name: 'Use full form' }).click();
 
 		await expect(page).toHaveURL(/\/items\/new/);
 		await expect(page.getByLabel('ISBN')).toHaveValue('9780141036144');

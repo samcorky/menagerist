@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EdgeTypeResponse } from '$lib/api/client';
-import { allowsItemType, describeLimits, fitsLimits, parentsByType } from '$lib/connection-limits';
+import { allowsItemType, limitEnds, fitsLimits, parentsByType } from '$lib/connection-limits';
 
 const limits = (source_types: string[], target_types: string[]) =>
 	({ source_types, target_types }) as EdgeTypeResponse;
@@ -73,19 +73,19 @@ describe('fitsLimits', () => {
 	});
 });
 
-describe('describeLimits', () => {
+describe('limitEnds', () => {
 	it('is null with no limit', () => {
-		expect(describeLimits(limits([], []))).toBeNull();
+		expect(limitEnds(limits([], []))).toBeNull();
 	});
 
 	it('names each end, using "any" for an open one', () => {
-		expect(describeLimits(limits(['book', 'comic'], ['person']))).toBe('book, comic → person');
-		expect(describeLimits(limits([], ['person']))).toBe('any → person');
-		expect(describeLimits(limits(['book'], []))).toBe('book → any');
+		expect(limitEnds(limits(['book', 'comic'], ['person']))).toEqual(['book, comic', 'person']);
+		expect(limitEnds(limits([], ['person']))).toEqual(['any', 'person']);
+		expect(limitEnds(limits(['book'], []))).toEqual(['book', 'any']);
 	});
 
 	it('uses the item types labels when given', () => {
 		const labels = new Map([['book', 'Book']]);
-		expect(describeLimits(limits(['book'], ['unknown']), labels)).toBe('Book → unknown');
+		expect(limitEnds(limits(['book'], ['unknown']), labels)).toEqual(['Book', 'unknown']);
 	});
 });

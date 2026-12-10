@@ -49,12 +49,16 @@ export function fitsLimits(
 }
 
 /**
- * The limits as short text, "Book, Comic → Person", or null with none. `labels` maps an item
- * type's slug to its name; a slug with no entry (a deleted type) shows as it is.
+ * The two ends of the limits as short text, ["Book, Comic", "Person"], or null with none.
+ * `labels` maps an item type's slug to its name; a slug with no entry (a deleted type) shows as
+ * it is.
  */
-export function describeLimits(type: Limits, labels?: ReadonlyMap<string, string>): string | null {
+export function limitEnds(
+	type: Limits,
+	labels?: ReadonlyMap<string, string>
+): [from: string, to: string] | null {
 	if (type.source_types.length === 0 && type.target_types.length === 0) return null;
 	const end = (slugs: readonly string[]) =>
 		slugs.length === 0 ? 'any' : slugs.map((s) => labels?.get(s) ?? s).join(', ');
-	return `${end(type.source_types)} → ${end(type.target_types)}`;
+	return [end(type.source_types), end(type.target_types)];
 }

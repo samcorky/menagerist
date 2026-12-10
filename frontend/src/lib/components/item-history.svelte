@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronDown } from '@lucide/svelte';
+	import { ChevronDown, ArrowRight } from '@lucide/svelte';
 	import { getNode, listNodeHistory, type HistoryEntryResponse } from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
 	import HistoryValue from '$lib/components/history-value.svelte';
@@ -147,7 +147,7 @@
 														<HistoryValue text={row.was} value={row.oldValue} prop={row.prop} />
 													</span>
 													<span class="sr-only">changed to</span>
-													<span aria-hidden="true">→</span>
+													<ArrowRight class="inline size-3.5 align-[-2px]" aria-hidden="true" />
 													<HistoryValue text={row.now} value={row.newValue} prop={row.prop} />
 												{:else if row.now !== null}
 													<HistoryValue text={row.now} value={row.newValue} prop={row.prop} />

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ScanBarcode, X } from '@lucide/svelte';
+	import { ScanBarcode, X, ArrowRight } from '@lucide/svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -473,7 +473,7 @@
 					onclick={openFullForm}
 					class="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
 				>
-					Use full form →
+					Use full form <ArrowRight class="inline size-3.5 align-[-2px]" aria-hidden="true" />
 				</button>
 				<Button
 					class="pointer-coarse:h-11"
