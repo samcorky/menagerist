@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ArrowRight, Link as LinkIcon, Network, Unlink, WandSparkles, X } from '@lucide/svelte';
+	import {
+		ArrowRight,
+		ChevronDown,
+		Link as LinkIcon,
+		Network,
+		Unlink,
+		WandSparkles,
+		X
+	} from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		linkItemToRecord,
@@ -26,7 +34,9 @@
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
+	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { readFlag, writeFlag } from '$lib/remembered';
 	import {
 		actionsFor,
 		canCombine,
@@ -73,6 +83,21 @@
 	} = $props();
 
 	let sources = $state<ItemSourceResponse[]>([]);
+
+	// Folded away or not is the person's, remembered per device like the other sections. It opens
+	// without being remembered when there is something to act on: a review asked for in the address,
+	// or possible matches to judge.
+	let open = $state(readFlag('section:item-sources', true));
+	let animated = $state(false);
+	function onOpenChange(value: boolean) {
+		animated = true;
+		open = value;
+		writeFlag('section:item-sources', value);
+	}
+	function showToAct() {
+		animated = true;
+		open = true;
+	}
 	// The dialogs keep their source after they close, so they are never asked to draw one that
 	// is gone.
 	let dialogSource = $state<ItemSourceResponse | null>(null);
@@ -101,6 +126,7 @@
 			sources.some((source) => source.provider === group.provider && !linkedTo(source))
 		)
 	);
+	const linkedLabels = $derived(sources.filter(linkedTo).map((source) => source.provider_label));
 	const linkable = $derived(offered.filter((group) => group.records.length === 1));
 
 	// What the sources without a link hold under the item's name. A name alone cannot settle a
@@ -135,6 +161,7 @@
 		void countUpdates(mine, id);
 		const wanted = reviewOnOpen ? sources.find((s) => s.provider === reviewOnOpen) : undefined;
 		if (wanted?.link) {
+			showToAct();
 			openReview(wanted, null);
 			onreviewopened();
 		}
@@ -360,241 +387,268 @@
 
 {#if sources.length > 0}
 	<Card.Root data-testid="item-sources">
-		<Card.Header>
-			<Card.Title class="font-heading">Sources</Card.Title>
-		</Card.Header>
-		<Card.Content>
-			<ul class="divide-y">
-				{#each sources as source (source.provider)}
-					{@const words = wordsFor(source)}
-					{@const found = offered.find((group) => group.provider === source.provider)}
-					<li class="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0">
-						<div class="min-w-0 flex-1">
-							<p class="truncate text-sm font-medium">{source.provider_label}</p>
-							<p class="text-xs text-muted-foreground">{words.status}</p>
-							{#if gaveFields(source).length > 0}
-								<div class="text-xs text-muted-foreground" data-testid="source-gave">
-									Gave:
-									<ul class="mt-1 flex flex-wrap gap-1.5">
-										{#each gaveFields(source) as field (field.key)}
-											<li
-												class="inline-flex items-center gap-0.5 rounded-full border py-0.5 pr-0.5 pl-2.5"
-											>
-												{field.name}
-												<button
-													type="button"
-													class="inline-flex size-5 items-center justify-center rounded-full hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 pointer-coarse:size-8"
-													aria-label="Take back {field.name} from {source.provider_label}"
-													title="Take back"
-													disabled={takingBack !== null}
-													onclick={() => void takeBack(source, field.key, field.name)}
-												>
-													<X class="size-3" aria-hidden="true" />
-												</button>
-											</li>
-										{/each}
-									</ul>
-								</div>
-							{/if}
-							{#if source.link}
-								<a
-									href={resolve('/sources/[provider]/[kind]/[id]', {
-										provider: source.provider,
-										kind: source.link.kind,
-										id: source.link.external_id
-									})}
-									class="inline-flex items-center gap-1 text-xs font-medium underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-foreground pointer-coarse:min-h-11"
-									aria-label="View the record at {source.provider_label}"
-								>
-									View record
-									<ArrowRight class="size-3" aria-hidden="true" />
-								</a>
-							{/if}
-						</div>
-						{#each actionsFor(source) as action (action)}
-							{#if action === 'link'}
-								<IconButton
-									labelOnTouch={false}
-									label={words.action}
-									onclick={() => openDialog(source, 'link')}
-								>
-									<LinkIcon />
-								</IconButton>
-							{:else if action === 'enrich'}
-								<IconButton
-									labelOnTouch={false}
-									label={enrichLabel(source)}
-									onclick={() => enrich(source)}
-								>
-									<WandSparkles />
-								</IconButton>
-							{:else if action === 'related'}
-								<IconButton
-									labelOnTouch={false}
-									label={relatedLabel(source)}
-									onclick={() => {
-										relatedSource = source;
-										relatedOpen = true;
-									}}
-								>
-									<Network />
-								</IconButton>
-							{:else}
-								<IconButton
-									labelOnTouch={false}
-									label={words.action}
-									disabled={unlinking === source.provider}
-									onclick={() => void unlink(source)}
-								>
-									<Unlink />
-								</IconButton>
-							{/if}
-						{/each}
-						{#if found?.failure}
-							<p class="basis-full text-xs text-muted-foreground">{found.failure}</p>
-						{:else if found}
-							<div
-								class="flex basis-full flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2"
-							>
-								<p class="min-w-0 flex-1 basis-40 text-sm break-words">
-									Also found at {source.provider_label}: {found.records[0].title}
-								</p>
-								<Button
-									variant="outline"
-									size="sm"
-									class="pointer-coarse:min-h-11"
-									aria-label="Link {found.records[0].title} at {source.provider_label}"
-									aria-disabled={linking}
-									onclick={() => !linking && void link([found])}
-								>
-									<LinkIcon class="size-4" aria-hidden="true" />
-									Link
-								</Button>
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-			{#if updateLine(toUpdate)}
-				<p class="mt-3 text-sm text-muted-foreground" data-testid="sources-update-line">
-					{updateLine(toUpdate)}
-				</p>
-			{/if}
-			<div class="mt-3 flex flex-wrap items-center gap-2">
-				<Button
-					size="sm"
-					class="pointer-coarse:min-h-11"
-					aria-disabled={enriching}
-					onclick={() => !enriching && void enrichNow()}
-				>
-					<WandSparkles class="size-4" aria-hidden="true" />
-					{enriching ? 'Enriching…' : 'Enrich'}
-				</Button>
-				{#if canCombine(sources)}
-					<Button
-						variant="outline"
-						size="sm"
-						class="pointer-coarse:min-h-11"
-						onclick={() => (combinedOpen = true)}
+		<Collapsible.Root {open} {onOpenChange} class="contents">
+			<Card.Header>
+				<Card.Title class="font-heading">
+					<Collapsible.Trigger
+						aria-expanded={open}
+						data-testid="item-sources-toggle"
+						class="group -ml-1 flex min-w-0 items-center gap-1.5 rounded-lg px-1 py-0.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30 pointer-coarse:min-h-11"
 					>
-						Fill in from all sources
-					</Button>
+						<ChevronDown
+							class="size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none {open
+								? ''
+								: '-rotate-90'}"
+						/>
+						Sources
+					</Collapsible.Trigger>
+				</Card.Title>
+				{#if !open}
+					<Card.Description data-testid="item-sources-summary">
+						{linkedLabels.length > 0
+							? `Linked at ${linkedLabels.join(', ')}`
+							: 'Not linked to a record yet'}
+					</Card.Description>
 				{/if}
-			</div>
-			{#if canSuggest(sources)}
-				<div class="mt-3 flex flex-wrap items-center gap-2">
-					{#if linkable.length > 1}
+			</Card.Header>
+			<Collapsible.Content {animated} class="min-w-0">
+				<Card.Content>
+					<ul class="divide-y">
+						{#each sources as source (source.provider)}
+							{@const words = wordsFor(source)}
+							{@const found = offered.find((group) => group.provider === source.provider)}
+							<li class="flex flex-wrap items-center gap-3 py-2 first:pt-0 last:pb-0">
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-sm font-medium">{source.provider_label}</p>
+									<p class="text-xs text-muted-foreground">{words.status}</p>
+									{#if gaveFields(source).length > 0}
+										<div class="text-xs text-muted-foreground" data-testid="source-gave">
+											Gave:
+											<ul class="mt-1 flex flex-wrap gap-1.5">
+												{#each gaveFields(source) as field (field.key)}
+													<li
+														class="inline-flex items-center gap-0.5 rounded-full border py-0.5 pr-0.5 pl-2.5"
+													>
+														{field.name}
+														<button
+															type="button"
+															class="inline-flex size-5 items-center justify-center rounded-full hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 pointer-coarse:size-8"
+															aria-label="Take back {field.name} from {source.provider_label}"
+															title="Take back"
+															disabled={takingBack !== null}
+															onclick={() => void takeBack(source, field.key, field.name)}
+														>
+															<X class="size-3" aria-hidden="true" />
+														</button>
+													</li>
+												{/each}
+											</ul>
+										</div>
+									{/if}
+									{#if source.link}
+										<a
+											href={resolve('/sources/[provider]/[kind]/[id]', {
+												provider: source.provider,
+												kind: source.link.kind,
+												id: source.link.external_id
+											})}
+											class="inline-flex items-center gap-1 text-xs font-medium underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-foreground pointer-coarse:min-h-11"
+											aria-label="View the record at {source.provider_label}"
+										>
+											View record
+											<ArrowRight class="size-3" aria-hidden="true" />
+										</a>
+									{/if}
+								</div>
+								{#each actionsFor(source) as action (action)}
+									{#if action === 'link'}
+										<IconButton
+											labelOnTouch={false}
+											label={words.action}
+											onclick={() => openDialog(source, 'link')}
+										>
+											<LinkIcon />
+										</IconButton>
+									{:else if action === 'enrich'}
+										<IconButton
+											labelOnTouch={false}
+											label={enrichLabel(source)}
+											onclick={() => enrich(source)}
+										>
+											<WandSparkles />
+										</IconButton>
+									{:else if action === 'related'}
+										<IconButton
+											labelOnTouch={false}
+											label={relatedLabel(source)}
+											onclick={() => {
+												relatedSource = source;
+												relatedOpen = true;
+											}}
+										>
+											<Network />
+										</IconButton>
+									{:else}
+										<IconButton
+											labelOnTouch={false}
+											label={words.action}
+											disabled={unlinking === source.provider}
+											onclick={() => void unlink(source)}
+										>
+											<Unlink />
+										</IconButton>
+									{/if}
+								{/each}
+								{#if found?.failure}
+									<p class="basis-full text-xs text-muted-foreground">{found.failure}</p>
+								{:else if found}
+									<div
+										class="flex basis-full flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2"
+									>
+										<p class="min-w-0 flex-1 basis-40 text-sm break-words">
+											Also found at {source.provider_label}: {found.records[0].title}
+										</p>
+										<Button
+											variant="outline"
+											size="sm"
+											class="pointer-coarse:min-h-11"
+											aria-label="Link {found.records[0].title} at {source.provider_label}"
+											aria-disabled={linking}
+											onclick={() => !linking && void link([found])}
+										>
+											<LinkIcon class="size-4" aria-hidden="true" />
+											Link
+										</Button>
+									</div>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					{#if updateLine(toUpdate)}
+						<p class="mt-3 text-sm text-muted-foreground" data-testid="sources-update-line">
+							{updateLine(toUpdate)}
+						</p>
+					{/if}
+					<div class="mt-3 flex flex-wrap items-center gap-2">
 						<Button
 							size="sm"
 							class="pointer-coarse:min-h-11"
-							aria-disabled={linking}
-							onclick={() => !linking && void link(linkable)}
+							aria-disabled={enriching}
+							onclick={() => !enriching && void enrichNow()}
 						>
-							Link all
+							<WandSparkles class="size-4" aria-hidden="true" />
+							{enriching ? 'Enriching…' : 'Enrich'}
 						</Button>
-					{/if}
-					<p aria-live="polite" class="text-xs text-muted-foreground empty:hidden">
-						{#if asking}
-							Asking your other sources…
-						{:else if suggestions !== null && offered.length === 0}
-							Your other sources don't know this one.
+						{#if canCombine(sources)}
+							<Button
+								variant="outline"
+								size="sm"
+								class="pointer-coarse:min-h-11"
+								onclick={() => (combinedOpen = true)}
+							>
+								Fill in from all sources
+							</Button>
 						{/if}
-					</p>
-				</div>
-			{/if}
-			{#if sources.some((source) => !linkedTo(source))}
-				<div class="mt-3 space-y-3">
-					<Button
-						variant="outline"
-						size="sm"
-						class="pointer-coarse:min-h-11"
-						aria-disabled={lookingForPossible}
-						onclick={() => !lookingForPossible && void findPossible()}
-					>
-						{lookingForPossible
-							? 'Looking…'
-							: possible === null
-								? 'Look for possible matches'
-								: 'Look again'}
-					</Button>
-					{#if possible !== null && possible.length === 0}
-						<p class="text-xs text-muted-foreground">
-							Nothing at your other sources shares this name.
-						</p>
-					{/if}
-					{#each possible ?? [] as group (group.provider)}
-						<section aria-label="Possible matches at {group.provider_label}" class="space-y-1.5">
-							<h3 class="text-sm font-medium">
-								Possible matches at {group.provider_label}
-							</h3>
-							{#if group.failure}
-								<p class="text-xs text-muted-foreground">{group.failure}</p>
-							{:else}
-								<ul class="divide-y overflow-hidden rounded-xl border">
-									{#each group.records as record (record.external_id)}
-										<li>
-											<SourceRecordCard
-												candidate={record}
-												withPictures={group.records.some((one) => one.image_url !== null)}
-												source={group.provider_label}
-												alsoMatched={record.item_ids.length}
-											>
-												{#snippet action({ describedby })}
-													<div class="flex shrink-0 gap-2">
-														<Button
-															variant="outline"
-															size="sm"
-															class="pointer-coarse:min-h-11"
-															aria-label="Link {record.title} at {group.provider_label}"
-															aria-describedby={describedby}
-															disabled={judging !== null}
-															onclick={() => void linkPossible(group, record)}
-														>
-															Link
-														</Button>
-														<Button
-															variant="ghost"
-															size="sm"
-															class="pointer-coarse:min-h-11"
-															aria-label="{record.title} at {group.provider_label} is not a match"
-															aria-describedby={describedby}
-															disabled={judging !== null}
-															onclick={() => void notAMatch(group, record)}
-														>
-															Not a match
-														</Button>
-													</div>
-												{/snippet}
-											</SourceRecordCard>
-										</li>
-									{/each}
-								</ul>
+					</div>
+					{#if canSuggest(sources)}
+						<div class="mt-3 flex flex-wrap items-center gap-2">
+							{#if linkable.length > 1}
+								<Button
+									size="sm"
+									class="pointer-coarse:min-h-11"
+									aria-disabled={linking}
+									onclick={() => !linking && void link(linkable)}
+								>
+									Link all
+								</Button>
 							{/if}
-						</section>
-					{/each}
-				</div>
-			{/if}
-		</Card.Content>
+							<p aria-live="polite" class="text-xs text-muted-foreground empty:hidden">
+								{#if asking}
+									Asking your other sources…
+								{:else if suggestions !== null && offered.length === 0}
+									Your other sources don't know this one.
+								{/if}
+							</p>
+						</div>
+					{/if}
+					{#if sources.some((source) => !linkedTo(source))}
+						<div class="mt-3 space-y-3">
+							<Button
+								variant="outline"
+								size="sm"
+								class="pointer-coarse:min-h-11"
+								aria-disabled={lookingForPossible}
+								onclick={() => !lookingForPossible && void findPossible()}
+							>
+								{lookingForPossible
+									? 'Looking…'
+									: possible === null
+										? 'Look for possible matches'
+										: 'Look again'}
+							</Button>
+							{#if possible !== null && possible.length === 0}
+								<p class="text-xs text-muted-foreground">
+									Nothing at your other sources shares this name.
+								</p>
+							{/if}
+							{#each possible ?? [] as group (group.provider)}
+								<section
+									aria-label="Possible matches at {group.provider_label}"
+									class="space-y-1.5"
+								>
+									<h3 class="text-sm font-medium">
+										Possible matches at {group.provider_label}
+									</h3>
+									{#if group.failure}
+										<p class="text-xs text-muted-foreground">{group.failure}</p>
+									{:else}
+										<ul class="divide-y overflow-hidden rounded-xl border">
+											{#each group.records as record (record.external_id)}
+												<li>
+													<SourceRecordCard
+														candidate={record}
+														withPictures={group.records.some((one) => one.image_url !== null)}
+														source={group.provider_label}
+														alsoMatched={record.item_ids.length}
+													>
+														{#snippet action({ describedby })}
+															<div class="flex shrink-0 gap-2">
+																<Button
+																	variant="outline"
+																	size="sm"
+																	class="pointer-coarse:min-h-11"
+																	aria-label="Link {record.title} at {group.provider_label}"
+																	aria-describedby={describedby}
+																	disabled={judging !== null}
+																	onclick={() => void linkPossible(group, record)}
+																>
+																	Link
+																</Button>
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	class="pointer-coarse:min-h-11"
+																	aria-label="{record.title} at {group.provider_label} is not a match"
+																	aria-describedby={describedby}
+																	disabled={judging !== null}
+																	onclick={() => void notAMatch(group, record)}
+																>
+																	Not a match
+																</Button>
+															</div>
+														{/snippet}
+													</SourceRecordCard>
+												</li>
+											{/each}
+										</ul>
+									{/if}
+								</section>
+							{/each}
+						</div>
+					{/if}
+				</Card.Content>
+			</Collapsible.Content>
+		</Collapsible.Root>
 	</Card.Root>
 {/if}
 
