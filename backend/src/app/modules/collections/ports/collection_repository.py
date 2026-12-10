@@ -56,6 +56,15 @@ class CollectionRepository(Protocol):
         """
         ...
 
+    async def list_with_stored_queries(
+        self, *, scope: ContentFilter
+    ) -> builtins.list[Collection]:
+        """List every collection in `scope` holding a definition or totals.
+
+        Deleted ones included.
+        """
+        ...
+
     async def get_deleted(
         self, collection_id: uuid.UUID, *, scope: ContentFilter
     ) -> Collection | None:

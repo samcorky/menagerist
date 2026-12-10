@@ -13615,7 +13615,7 @@
           "Edge Types"
         ],
         "summary": "Update Edge Type",
-        "description": "Update an edge type's editable fields. `slug` is immutable.\n\n**Requires permission:** `graph:type:write`",
+        "description": "Update an edge type's editable fields, its slug included.\n\n**Requires permission:** `graph:type:write`",
         "operationId": "update_edge_type",
         "security": [
           {
@@ -59132,6 +59132,19 @@
       },
       "UpdateEdgeTypeRequest": {
         "properties": {
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "A new slug. Connections, subtypes and saved searches that named the old one are changed with it."
+          },
           "label": {
             "anyOf": [
               {

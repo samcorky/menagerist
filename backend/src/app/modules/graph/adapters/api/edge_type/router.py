@@ -167,7 +167,7 @@ async def update_edge_type(
     cond: ConditionalPatchDep,
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> EdgeTypeResponse | Response:
-    """Update an edge type's editable fields. `slug` is immutable."""
+    """Update an edge type's editable fields, its slug included."""
     current = await get_usecase.handle(
         GetEdgeTypeQuery(edge_type_id=edge_type_id), actor
     )

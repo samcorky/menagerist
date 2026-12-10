@@ -35,6 +35,8 @@ from app.platform.unit_of_work import SqlAlchemySessionUnitOfWork
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
@@ -92,9 +94,10 @@ def build_in_memory_graph_repos(
 
 def create_graph_uow(
     session_factory: async_sessionmaker[AsyncSession],
+    build: Callable[[AsyncSession], GraphRepos] = build_graph_repos,
 ) -> GraphUnitOfWork:
     """Wrap a session factory in a SqlAlchemySessionUnitOfWork."""
-    return SqlAlchemySessionUnitOfWork(session_factory, build_graph_repos)
+    return SqlAlchemySessionUnitOfWork(session_factory, build)
 
 
 def create_in_memory_graph_uow(repos: GraphRepos) -> GraphUnitOfWork:

@@ -26,6 +26,7 @@ from app.entrypoints.api.shared.bridges.item_dependents import (
     ItemDependentsPurger,
     get_item_dependents,
 )
+from app.entrypoints.api.shared.bridges.stored_queries import build_command_graph_repos
 from app.entrypoints.api.shared.clock import Today, get_today
 from app.modules.graph.adapters.persistence.unit_of_work import create_graph_uow
 from app.modules.graph.application.aggregate_nodes import AggregateNodes
@@ -104,7 +105,7 @@ def get_graph_uow(
     ],
 ) -> GraphUnitOfWork:
     """Return a unit of work over the graph tables, for commands."""
-    return create_graph_uow(session_factory)
+    return create_graph_uow(session_factory, build_command_graph_repos)
 
 
 async def get_graph_repos(

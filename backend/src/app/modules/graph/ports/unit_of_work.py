@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.modules.graph.ports.history_repository import HistoryRepository
     from app.modules.graph.ports.node_repository import NodeRepository
     from app.modules.graph.ports.node_type_repository import NodeTypeRepository
+    from app.modules.graph.ports.stored_queries import StoredQueries
 
 
 @dataclass(kw_only=True)
@@ -26,6 +27,8 @@ class GraphRepos:
     definitions: "CollectionDefinitions | None" = None
     # Without it no history is kept; both builders in the adapter supply one.
     history: "HistoryRepository | None" = None
+    # For a rename that stored searches must follow; only the command builder has it.
+    stored_queries: "StoredQueries | None" = None
 
 
 GraphUnitOfWork = UnitOfWork[GraphRepos]
