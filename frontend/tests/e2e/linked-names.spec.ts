@@ -241,3 +241,28 @@ test('a name that is two of your items asks which one, and connects the one pick
 		page.getByRole('region', { name: new RegExp(label) }).locator(`a[href$="${second.id}"]`)
 	).toBeVisible();
 });
+
+test('a match nothing expects is only suggested, and can be turned down for good', async ({
+	page,
+	request
+}) => {
+	const { bookType, create } = await seed(request);
+	const name = uniqueName('Crimson');
+	// Another book of that name: no connection type expects one here.
+	const other = await create(name, bookType.slug);
+	const book = await create(uniqueName('Matilda'), bookType.slug, { writer: name });
+
+	await page.goto(`/items/${book.id}`);
+	await expect(page.getByTestId('suggested-match')).toBeVisible();
+	await expect(page.getByTestId('linked-name')).toHaveCount(0);
+
+	await page.getByTestId('suggested-match').click();
+	await expect(page.locator(`a[href$="${other.id}"]`)).toBeVisible();
+	await page.getByTestId('dismiss-match').click();
+	await expect(page.getByTestId('suggested-match')).toHaveCount(0);
+
+	await page.reload();
+	await expect(page.getByText(name).first()).toBeVisible();
+	await page.waitForTimeout(1000);
+	await expect(page.getByTestId('suggested-match')).toHaveCount(0);
+});

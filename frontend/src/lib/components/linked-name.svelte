@@ -1,14 +1,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatRelativeTime } from '$lib/format-date';
-	import { nameChoices, nameLinks, tellApart, type ResolvedName } from '$lib/linked-names';
+	import {
+		nameChoices,
+		nameLinks,
+		nameSuggestions,
+		tellApart,
+		type ResolvedName
+	} from '$lib/linked-names';
 	import NameConnect from '$lib/components/name-connect.svelte';
 	import * as Popover from '$lib/components/ui/popover/index.js';
 
 	// A name in a field. When it is exactly one of the person's items, it links to that item, with
 	// a dotted underline (so a link is told from plain text without a colour) and its type's icon
 	// before it. When it is several, it stays plain with a quiet "Which one?" that lists them to
-	// open or connect, never guessing. Otherwise it is plain text.
+	// open or connect, never guessing. Where nothing says what type to expect, a match is only
+	// suggested, and can be turned down for good. Otherwise it is plain text.
 	let { name }: { name: string } = $props();
 
 	// The icon is fetched only once a name turns out to be a link, so a page showing plain names
@@ -19,6 +26,8 @@
 	const choices = nameChoices();
 	const found = $derived(links?.(name));
 	const several = $derived(found ? [] : (choices?.(name) ?? []));
+	const suggestions = nameSuggestions();
+	const suggested = $derived(found || several.length > 1 ? [] : (suggestions?.(name) ?? []));
 </script>
 
 {#snippet itemLink(item: ResolvedName)}
@@ -68,6 +77,49 @@
 						<p class="truncate text-xs text-muted-foreground">
 							{tellApart(item, item.look?.label, formatRelativeTime)}
 						</p>
+					</li>
+				{/each}
+			</ul>
+		</Popover.Content>
+	</Popover.Root>
+{:else if suggested.length > 0}
+	{name}
+	<Popover.Root>
+		<Popover.Trigger>
+			{#snippet child({ props })}
+				<button
+					{...props}
+					type="button"
+					data-testid="suggested-match"
+					aria-label="Suggested match for {name}"
+					class="ml-1 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					Suggestion
+				</button>
+			{/snippet}
+		</Popover.Trigger>
+		<Popover.Content align="start" collisionPadding={8} class="w-80 max-w-[calc(100vw-2rem)] gap-2">
+			<p class="text-xs text-muted-foreground">
+				{suggested.length === 1 ? 'You have an item' : 'You have items'} called {name}:
+			</p>
+			<ul class="space-y-2">
+				{#each suggested as item (item.id)}
+					<li class="space-y-0.5">
+						<div class="flex flex-wrap items-center gap-x-1 gap-y-1">
+							{@render itemLink(item)}
+							<NameConnect name={item.name} found={item} />
+						</div>
+						<p class="truncate text-xs text-muted-foreground">
+							{tellApart(item, item.look?.label, formatRelativeTime)}
+						</p>
+						<button
+							type="button"
+							data-testid="dismiss-match"
+							class="rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+							onclick={() => item.dismiss()}
+						>
+							Don't suggest this again
+						</button>
 					</li>
 				{/each}
 			</ul>
