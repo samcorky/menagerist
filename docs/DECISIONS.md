@@ -2832,3 +2832,47 @@ The world's libraries file one name many ways, and VIAF joins their authority fi
 **Decision:** `credit-logos/musicbrainz.svg` is `MusicBrainz_logo_mini.svg` from the MetaBrainz design system, and `credit-logos/viaf.svg` is [VIAF icon.svg](https://commons.wikimedia.org/wiki/File:VIAF_icon.svg) from Wikimedia Commons. Both are unaltered and only name the source.
 
 **Tradeoffs:** neither source asks for its logo. Commons marks the VIAF drawing public domain, though the mark is still VIAF's (OCLC), and no licence file was found for the MetaBrainz design system. If either owner objects, deleting the file removes the logo.
+
+---
+
+## Locations: a plain value, a points table indexed with `cube`, and providers the administrator chooses (2026-12-10)
+
+Decides #913, ahead of the location field (#912).
+
+**Value:** a field of `kind: location` holds an object, as money does: `{ "lat", "lon" }` in decimal degrees (WGS 84), with optional `label` (a place name or address as text), `source` (`typed`, `device`, `lookup` or `photo`) and `accuracy_m`. It may be a group sub-field. Coordinates keep at most six decimal places (about 0.1 m).
+
+**Distance:** the great-circle (haversine) distance on a sphere of radius 6,371,008.8 m. That rule alone decides whether an item is within a distance, in SQL and in the in-memory evaluator, with one contract in `shared/contracts`. An index only narrows the candidates, so it cannot change a result.
+
+**Storage:** the item's attributes stay the source of truth. Each location is also written, in the same transaction, to a points table (item, field, owner, latitude, longitude), because every field has its own key inside the attributes and no single index can cover them. The table has a GiST index on the owner and the point as x, y, z on a unit sphere, using the `cube` and `btree_gist` extensions. A radius search asks for the box around the chord length and then applies the distance rule; "nearest" orders by the index's own distance. Neither the date line nor the poles need a special case.
+
+**Measured:** 300,000 points, 70% in 200 clusters, one owner holding 98% of them; `postgres:18-alpine` limited to one CPU and 1 GB on a desktop PC; median of five warm runs. "Within 5 km" returned the same 315 points every way.
+
+| Method                           | Within 5 km | Nearest 50 | Who can install it |
+| -------------------------------- | ----------- | ---------- | ------------------ |
+| Scan the items' JSON, no index   | 419 ms      | 470 ms     | nothing to install |
+| B-tree on latitude and longitude | 0.4 ms      | 81 ms      | nothing to install |
+| Core GiST on `point`             | 0.4 ms      | not tried  | nothing to install |
+| `cube`, GiST on x, y, z          | 0.8 ms      | 0.8 ms     | the database owner |
+| `cube` and `earthdistance`       | 0.7 ms      | 0.9 ms     | a superuser        |
+| PostGIS `geography`              | 8.2 ms      | 9.3 ms     | a superuser        |
+
+For the owner with the other 2%, "nearest 50" took 97 ms with an index on the point alone and 0.5 ms with the owner in it (58 MB of index; 45 MB without the owner).
+
+**Rejected:**
+
+- **PostGIS:** the official `postgis/postgis` images are built for amd64 only, so they do not run on a Raspberry Pi; the image is 529 MB against 304 MB; and it needs a superuser to install. It earns its place with areas and routes, which are out of scope.
+- **`earthdistance`:** no faster than `cube` alone, needs a superuser because it is not a trusted extension, and assumes a different radius from our rule.
+- **No extension:** a B-tree or `point` index serves the radius search but not "nearest", and both need the date line handled by hand.
+
+`cube` and `btree_gist` come with the same contributed modules as `pg_trgm` and `unaccent`, which Menagerist already requires, and both are trusted, so no change to the compose file or the image. A function used in the index must name `public.cube` in full: PostgreSQL 18 builds indexes with a restricted search path.
+
+**Precision and privacy:** a location field may be set to keep places exact, or to about 100 m, 1 km or 10 km (three, two or one decimal places). Rounding happens when the value is saved, so a finer point is never stored and cannot leak through an export, a link or a backup. The cost is that raising the setting later brings nothing back (#925).
+
+**Providers:** none by default, so an install calls nobody until an administrator turns one on.
+
+- **Map tiles:** a URL template with its attribution text and highest zoom. OpenStreetMap's own server is a documented example, not a built-in default: its [tile policy](https://operations.osmfoundation.org/policies/tiles/) gives no service guarantee, requires visible attribution, a `Referer` and caching, and forbids bulk or offline fetching.
+- **Address lookup:** a port, `search(text)` returning places (`lat`, `lon`, `label`, `attribution`), each provider declaring its key, rate limit and whether results may be stored, as enrichment providers do. [Photon](https://photon.komoot.io/) ships first, with a configurable address so a self-hosted one can be used; the public server asks for fair use and guarantees nothing.
+- **Later:** Nominatim, whose [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request a second across all of an application's users, forbids autocomplete and requires an identifying `User-Agent`, which many independent installs cannot honour together on the public server. Keyed commercial hosts, whose terms have not been checked.
+- **Google:** not in the first version. Its [geocoding policy](https://developers.google.com/maps/documentation/geocoding/policies) allows coordinates to be cached for 30 days only, which does not fit a place kept on an item, and its tiles need their own attribution and caching rules.
+
+**Still open for later issues:** how the points table is rebuilt when a field's kind or an item's type changes (#920), and which map library draws the map (#918). Timings on a Raspberry Pi have not been taken.
