@@ -128,11 +128,12 @@ test('every kind is searched, a record you have opens, and See all lists the res
 	await films.getByRole('button', { name: 'See all Films at TMDB' }).click();
 
 	await expect(page).toHaveURL(/\/sources\?q=star\+trek&kind=tmdb%3Amovie$/);
-	await expect(
-		page.getByRole('navigation', { name: 'Kinds of record' }).getByRole('button', {
-			name: /Films/
-		})
-	).toHaveAttribute('aria-current', 'page');
+	await expect(page.getByRole('button', { name: 'Films', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: /^(Films|Everything)$/ }).click();
+	await page.getByRole('button', { name: 'Everything', exact: true }).last().click();
+	await expect(page).toHaveURL(/\/sources\?q=star\+trek$/);
+	await page.goBack();
+	await expect(page.getByRole('button', { name: 'Films', exact: true })).toBeVisible();
 	const list = page.getByRole('region', { name: 'Films · TMDB' });
 	await expect(list.getByText('Star Trek 20')).toBeVisible();
 	// Scrolling to the foot loads the next page, and the end says so.
@@ -146,7 +147,8 @@ test('All goes back to every kind, and Back returns to the words searched', asyn
 	await page.goto('/sources?q=star%20trek&kind=tmdb%3Amovie');
 	await expect(page.getByText('Star Trek 20')).toBeVisible();
 
-	await page.getByRole('button', { name: 'All', exact: true }).click();
+	await page.getByRole('button', { name: /^(Films|Everything)$/ }).click();
+	await page.getByRole('button', { name: 'Everything', exact: true }).last().click();
 
 	await expect(page).toHaveURL(/\/sources\?q=star\+trek$/);
 	await expect(page.getByRole('button', { name: 'See all Films at TMDB' })).toBeVisible();
@@ -278,4 +280,48 @@ test("clicking anywhere on a record's card opens its page, and its button still 
 	await card.getByText('The crew of the Enterprise.').click({ force: true });
 
 	await expect(page).toHaveURL(/\/sources\/tmdb\/movie\/2$/);
+});
+
+test('several kinds can be chosen, with presets for the common sets', async ({ page }) => {
+	const asked: unknown[] = [];
+	await mock(page, asked);
+	const wide = [
+		{
+			...providers[0],
+			kinds: [
+				{ key: 'movie', label: 'Films' },
+				{ key: 'tv', label: 'TV series' },
+				{ key: 'person', label: 'People' }
+			]
+		}
+	];
+	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: wide }));
+	await page.goto('/sources?q=star%20trek');
+	await expect.poll(() => asked.length).toBeGreaterThan(0);
+
+	await page.getByRole('button', { name: 'Everything' }).click();
+	// One source is on, so a kind needs no source named beside it.
+	await page.getByRole('button', { name: 'Films and TV' }).click();
+
+	await expect(page).toHaveURL(/kind=tmdb%3Amovie&kind=tmdb%3Atv$/);
+	await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Films and TV' })).toBeVisible();
+	await expect
+		.poll(() => asked.at(-1))
+		.toEqual({
+			text: 'star trek',
+			kinds: [
+				{ provider: 'tmdb', kind: 'movie' },
+				{ provider: 'tmdb', kind: 'tv' }
+			]
+		});
+
+	// Ticking more is applied once the list is closed.
+	await page.getByRole('button', { name: 'Films and TV' }).click();
+	await expect(page.locator('[data-slot="popover-content"]')).toBeVisible();
+	await page.locator('[data-slot="popover-content"]').getByLabel('People').check();
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0);
+	await expect(page).toHaveURL(/kind=tmdb%3Amovie&kind=tmdb%3Atv&kind=tmdb%3Aperson$/);
+	await expect(page.getByRole('button', { name: '3 kinds' })).toBeVisible();
 });
