@@ -98,12 +98,12 @@
 			{#if error}
 				<p role="alert" class="text-sm text-destructive">{error}</p>
 			{/if}
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={sending || !chosen}>
 					{sending ? 'Adding…' : 'Add'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
