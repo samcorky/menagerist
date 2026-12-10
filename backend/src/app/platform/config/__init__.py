@@ -27,6 +27,7 @@ from app.platform.config.identity_cli import (
 )
 from app.platform.config.logging import LoggingSettings, LogLevel, get_logging_settings
 from app.platform.config.media import MediaSettings, get_media_settings
+from app.platform.config.name_matches import NameMatchSettings, get_name_match_settings
 from app.platform.config.outbound_http import (
     OutboundHttpSettings,
     get_outbound_http_settings,
@@ -55,6 +56,7 @@ INSTANCE_SETTINGS = (
     get_logging_settings,
     get_media_settings,
     get_musicbrainz_settings,
+    get_name_match_settings,
     get_open_library_settings,
     get_outbound_http_settings,
     get_rate_limit_settings,
@@ -83,6 +85,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     LoggingSettings,
     MediaSettings,
     MusicBrainzSettings,
+    NameMatchSettings,
     OpenLibrarySettings,
     OutboundHttpSettings,
     RateLimitSettings,
@@ -115,6 +118,7 @@ __all__ = [
     "MediaSettings",
     "MenageristBaseSettings",
     "MusicBrainzSettings",
+    "NameMatchSettings",
     "OpenLibrarySettings",
     "OutboundHttpSettings",
     "RateLimitSettings",
@@ -140,6 +144,7 @@ __all__ = [
     "get_logging_settings",
     "get_media_settings",
     "get_musicbrainz_settings",
+    "get_name_match_settings",
     "get_open_library_settings",
     "get_outbound_http_settings",
     "get_rate_limit_settings",
