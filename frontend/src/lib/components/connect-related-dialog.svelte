@@ -230,8 +230,8 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && onOpenChange(value)}>
-	<ResponsiveDialog.Content title="Connect what {view?.record.title ?? 'the source'} links">
-		<div class="mt-4 space-y-5">
+	<ResponsiveDialog.Content title="Connect what {view?.record.title ?? 'the source'} links" pinned>
+		<ResponsiveDialog.Body class="space-y-5">
 			{#if loading}
 				<p class="text-sm text-muted-foreground">Asking the source…</p>
 			{:else if failure}
@@ -353,14 +353,14 @@
 					{/if}
 				</section>
 			{/each}
-			<div class="flex justify-end gap-2">
-				<Button variant="outline" onclick={() => onOpenChange(false)} disabled={sending}>
-					Cancel
-				</Button>
-				<Button onclick={apply} disabled={total === 0 || sending}>
-					{sending ? 'Connecting…' : total > 0 ? `Connect (${total})` : 'Connect'}
-				</Button>
-			</div>
-		</div>
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer>
+			<Button variant="outline" onclick={() => onOpenChange(false)} disabled={sending}>
+				Cancel
+			</Button>
+			<Button onclick={apply} disabled={total === 0 || sending}>
+				{sending ? 'Connecting…' : total > 0 ? `Connect (${total})` : 'Connect'}
+			</Button>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

@@ -424,7 +424,7 @@
 			{#if uploadError}<Alert.Root variant="destructive">
 					<Alert.Description>{uploadError}</Alert.Description>
 				</Alert.Root>{/if}
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button
 					variant="outline"
 					class="pointer-coarse:h-11"
@@ -444,7 +444,7 @@
 						? 'Uploading...'
 						: 'Upload backup'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
@@ -461,7 +461,7 @@
 		</ResponsiveDialog.Description>{#if deleteError}<Alert.Root variant="destructive" class="mt-4">
 				<Alert.Description>{deleteError}</Alert.Description>
 			</Alert.Root>{/if}
-		<div class="mt-4 flex justify-end gap-2">
+		<ResponsiveDialog.Footer>
 			<Button
 				variant="outline"
 				class="pointer-coarse:h-11"
@@ -482,7 +482,7 @@
 					? 'Deleting...'
 					: 'Delete backup'}
 			</Button>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 
@@ -511,7 +511,7 @@
 			{#if createError}<Alert.Root variant="destructive">
 					<Alert.Description>{createError}</Alert.Description>
 				</Alert.Root>{/if}
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button
 					variant="outline"
 					class="pointer-coarse:h-11"
@@ -527,7 +527,7 @@
 						? 'Creating backup...'
 						: 'Create backup'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
