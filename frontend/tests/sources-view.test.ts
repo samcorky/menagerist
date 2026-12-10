@@ -138,7 +138,10 @@ describe('choosing several kinds', () => {
 			['tv', 'TV series'],
 			['person', 'People']
 		]),
-		provider('viaf', 'VIAF', [['person', 'People and organisations']]),
+		provider('viaf', 'VIAF', [
+			['person', 'People'],
+			['organisation', 'Organisations']
+		]),
 		provider('open_library', 'Open Library', [
 			['book', 'Books'],
 			['author', 'Authors']
@@ -174,10 +177,8 @@ describe('choosing several kinds', () => {
 		const pick = (...keys: string[]) => chosenKinds(keys, wide);
 
 		expect(kindsSummary([], presets, true)).toBe('Everything');
-		expect(kindsSummary(pick('viaf:person'), presets, true)).toBe(
-			'People and organisations · VIAF'
-		);
-		expect(kindsSummary(pick('viaf:person'), presets, false)).toBe('People and organisations');
+		expect(kindsSummary(pick('viaf:person'), presets, true)).toBe('People · VIAF');
+		expect(kindsSummary(pick('viaf:person'), presets, false)).toBe('People');
 		expect(kindsSummary(pick('tmdb:tv', 'tmdb:movie'), presets, true)).toBe('Films and TV');
 		expect(kindsSummary(pick('tmdb:movie', 'viaf:person'), presets, true)).toBe('2 kinds');
 	});
