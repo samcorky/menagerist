@@ -14,6 +14,7 @@ from app.platform.config.enrichment_open_library import (
     get_open_library_settings,
 )
 from app.platform.config.enrichment_tmdb import TmdbSettings, get_tmdb_settings
+from app.platform.config.enrichment_viaf import ViafSettings, get_viaf_settings
 from app.platform.config.enrichment_wikidata import (
     WikidataSettings,
     get_wikidata_settings,
@@ -63,6 +64,7 @@ INSTANCE_SETTINGS = (
     get_server_settings,
     get_tmdb_settings,
     get_transfer_settings,
+    get_viaf_settings,
     get_wikidata_settings,
 )
 
@@ -92,6 +94,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     TerminalSettings,
     TmdbSettings,
     TransferSettings,
+    ViafSettings,
     WikidataSettings,
 )
 
@@ -123,6 +126,7 @@ __all__ = [
     "TerminalSettings",
     "TmdbSettings",
     "TransferSettings",
+    "ViafSettings",
     "WikidataSettings",
     "get_api_settings",
     "get_avatar_settings",
@@ -147,5 +151,6 @@ __all__ = [
     "get_terminal_settings",
     "get_tmdb_settings",
     "get_transfer_settings",
+    "get_viaf_settings",
     "get_wikidata_settings",
 ]

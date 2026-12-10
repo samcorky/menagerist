@@ -95,6 +95,7 @@ def test_startup_log_does_not_contain_the_password(
         "ServerSettings",
         "TmdbSettings",
         "TransferSettings",
+        "ViafSettings",
         "WikidataSettings",
     ]
     assert all(entry["log_level"] == "info" for entry in logs)
