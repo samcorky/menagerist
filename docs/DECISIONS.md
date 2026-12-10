@@ -2872,7 +2872,12 @@ The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 - PostGIS adds a `spatial_ref_sys` table. The backup reflects every table, so it must skip that one.
 - Development, CI and the integration tests move to the same image.
 
-**Precision and privacy:** a location field may be set to keep places exact (the default), or to about 100 m, 1 km or 10 km (three, two or one decimal places). Rounding happens when the value is saved, so a finer point is never stored and cannot leak through an export, a link or a backup. The cost is that raising the setting later brings nothing back (#925).
+**Precision and privacy:** the exact point is stored. A location field says how much of it leaves the app: exact (the default), about 100 m, 1 km or 10 km (three, two or one decimal places), or left out. Rounding on save was rejected: a find spot or a hiding place rounded to 1 km cannot be found again, and nothing brings it back. The risk is what other people are sent, so (#925):
+
+- Every export and shared link takes locations through one function that applies the setting, each with a test, and says what it will include before sending. Backups are not exports: they keep the exact point.
+- A less precise field also leaves out the place name, which may be a full address.
+- Someone who is not allowed the exact point must not be able to search by distance from it, which would narrow it down.
+- Photos can carry GPS data of their own, whatever the field says. Stripping it is part of #925.
 
 **Providers:** none by default, so an install calls nobody until an administrator turns one on.
 
