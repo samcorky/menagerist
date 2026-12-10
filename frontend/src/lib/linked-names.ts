@@ -121,7 +121,6 @@ function itemsNamed(
 	parents?: ParentsByType
 ): Map<string, LinkedItem[]> {
 	const found = new Map<string, LinkedItem[]>();
-	if (lookIn.length === 0) return found;
 	const items = [...new Map(candidates.map((item) => [item.id, item])).values()];
 	for (const name of names) {
 		const key = foldText(name);
@@ -129,6 +128,7 @@ function itemsNamed(
 			(item) =>
 				item.id !== selfId &&
 				foldText(item.name) === key &&
+				// An empty `lookIn` allows any type; callers that mean none do not ask.
 				allowsItemType(lookIn, item.type, parents)
 		);
 		if (same.length > 0) found.set(key, same);
@@ -147,6 +147,7 @@ export function linkNames(
 	selfId: string,
 	parents?: ParentsByType
 ): Map<string, LinkedItem> {
+	if (lookIn.length === 0) return new Map();
 	const links = new Map<string, LinkedItem>();
 	for (const [key, same] of itemsNamed(names, candidates, lookIn, selfId, parents)) {
 		if (same.length === 1) links.set(key, same[0]);
@@ -162,6 +163,7 @@ export function severalNamed(
 	selfId: string,
 	parents?: ParentsByType
 ): Map<string, LinkedItem[]> {
+	if (lookIn.length === 0) return new Map();
 	const several = new Map<string, LinkedItem[]>();
 	for (const [key, same] of itemsNamed(names, candidates, lookIn, selfId, parents)) {
 		if (same.length > 1) several.set(key, same);
@@ -228,4 +230,58 @@ export function itemsNaming(
 		}
 	}
 	return [...found.values()];
+}
+
+/** How many turned-down suggestions are remembered; the server refuses more. */
+const MOST_DISMISSED = 500;
+
+/** The suggestion that `otherId` is what a name on `selfId` means, as it is remembered. */
+export function dismissalKey(selfId: string, otherId: string): string {
+	return `${selfId}:${otherId}`;
+}
+
+/** The remembered dismissals with one more, the oldest dropped once there are too many. */
+export function withDismissed(dismissed: readonly string[], key: string): string[] {
+	return [...dismissed.filter((other) => other !== key), key].slice(-MOST_DISMISSED);
+}
+
+/** A web address, or text with no letter in it (a code, a year), is not the name of a thing. */
+function readsAsName(name: string): boolean {
+	return /\p{L}/u.test(name) && !/^https?:\/\//i.test(name);
+}
+
+/**
+ * The items a name might mean where nothing says what type to expect: every item of that name,
+ * of any type. They are only suggested, never linked, and a name already linked or asked about
+ * (`taken`, folded) is left out, as is a suggestion the person turned down.
+ */
+export function suggestedNames(
+	names: readonly string[],
+	candidates: readonly LinkedItem[],
+	taken: ReadonlySet<string>,
+	selfId: string,
+	dismissed: ReadonlySet<string>
+): Map<string, LinkedItem[]> {
+	const asked = names.filter((name) => readsAsName(name) && !taken.has(foldText(name)));
+	const found = new Map<string, LinkedItem[]>();
+	for (const [name, items] of itemsNamed(asked, candidates, [], selfId)) {
+		const kept = items.filter((item) => !dismissed.has(dismissalKey(selfId, item.id)));
+		if (kept.length > 0) found.set(name, kept);
+	}
+	return found;
+}
+
+const SUGGESTIONS_KEY = Symbol('name-suggestions');
+
+/** A suggested item, with a way to say it is not what the name means. */
+export type Suggestion = ResolvedName & { dismiss: () => Promise<void> };
+
+export type NameSuggestions = (name: string) => Suggestion[];
+
+export function provideNameSuggestions(suggestions: NameSuggestions): void {
+	setContext(SUGGESTIONS_KEY, suggestions);
+}
+
+export function nameSuggestions(): NameSuggestions | undefined {
+	return hasContext(SUGGESTIONS_KEY) ? getContext<NameSuggestions>(SUGGESTIONS_KEY) : undefined;
 }

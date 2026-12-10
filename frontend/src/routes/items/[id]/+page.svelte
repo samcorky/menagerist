@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { preferences } from '$lib/preferences.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -95,6 +96,10 @@
 		itemsNaming,
 		provideNameChoices,
 		provideNameLinks,
+		provideNameSuggestions,
+		suggestedNames,
+		withDismissed,
+		dismissalKey,
 		typesToLookIn,
 		waysToConnect,
 		type LinkedItem,
@@ -225,14 +230,39 @@
 	let linkedNames = $state.raw(new Map<string, LinkedItem>());
 	// Names that are several of the person's items: listed to choose from, never guessed.
 	let severalNames = $state.raw(new Map<string, LinkedItem[]>());
+	// Names with a match nothing expects: suggested, never linked, until turned down.
+	let possibleNames = $state.raw({ names: [] as string[], candidates: [] as LinkedItem[] });
+	const dismissedMatches = $derived(
+		new Set((preferences.value('name_matches.dismissed') as string[] | undefined) ?? [])
+	);
+	const suggested = $derived(
+		suggestedNames(
+			possibleNames.names,
+			possibleNames.candidates,
+			new Set([...linkedNames.keys(), ...severalNames.keys()]),
+			nodeId,
+			dismissedMatches
+		)
+	);
+	async function dismissMatch(otherId: string) {
+		const next = withDismissed([...dismissedMatches], dismissalKey(nodeId, otherId));
+		const outcome = await preferences.save('name_matches.dismissed', next);
+		if (!outcome.ok) toast.error(outcome.message);
+	}
+	provideNameSuggestions((name) =>
+		(suggested.get(foldText(name)) ?? [])
+			.filter((item) => !edges.some((e) => e.source_id === item.id || e.target_id === item.id))
+			.map((item) => ({ ...offered(item), dismiss: () => dismissMatch(item.id) }))
+	);
 	$effect(() => {
 		const names = namesInFields;
 		const lookIn = typesToLink;
 		const self = nodeId;
 		const parents = parentOfType;
-		if (names.length === 0 || lookIn.length === 0) {
+		if (names.length === 0) {
 			linkedNames = new Map();
 			severalNames = new Map();
+			possibleNames = { names: [], candidates: [] };
 			return;
 		}
 		let current = true;
@@ -243,6 +273,7 @@
 			const candidates = answers.flatMap((a) => a.data ?? []);
 			linkedNames = linkNames(names, candidates, lookIn, self, parents);
 			severalNames = severalNamed(names, candidates, lookIn, self, parents);
+			possibleNames = { names, candidates };
 		}, 300);
 		return () => {
 			current = false;

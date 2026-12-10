@@ -86,6 +86,7 @@ def test_startup_log_does_not_contain_the_password(
         "LoggingSettings",
         "MediaSettings",
         "MusicBrainzSettings",
+        "NameMatchSettings",
         "OpenLibrarySettings",
         "OutboundHttpSettings",
         "RateLimitSettings",

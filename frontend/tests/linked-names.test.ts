@@ -4,6 +4,8 @@ import {
 	itemsNaming,
 	linkNames,
 	severalNamed,
+	suggestedNames,
+	withDismissed,
 	tellApart,
 	namesIn,
 	typesToLookIn,
@@ -127,6 +129,33 @@ describe('tellApart', () => {
 			'Person · Added 2 days ago'
 		);
 		expect(tellApart({ id: '1', name: 'Sam' }, undefined, added)).toBe('');
+	});
+});
+
+describe('suggestedNames', () => {
+	const red = { id: 'c1', name: 'Red', type: 'colour' };
+	const none = new Set<string>();
+
+	it('suggests every item of a name, of any type, but not the item itself', () => {
+		expect(suggestedNames(['red'], [red], none, 'me', none).get('red')).toEqual([red]);
+		expect(suggestedNames(['red'], [red], none, 'c1', none).size).toBe(0);
+	});
+
+	it('leaves out a name already linked, a turned-down match, a code and an address', () => {
+		expect(suggestedNames(['Red'], [red], new Set(['red']), 'me', none).size).toBe(0);
+		expect(suggestedNames(['Red'], [red], none, 'me', new Set(['me:c1'])).size).toBe(0);
+		const codes = ['1984', 'https://example.org'];
+		const items = codes.map((name, i) => ({ id: `${i}`, name }));
+		expect(suggestedNames(codes, items, none, 'me', none).size).toBe(0);
+	});
+});
+
+describe('withDismissed', () => {
+	it('adds once and keeps only the newest', () => {
+		expect(withDismissed(['a', 'b'], 'a')).toEqual(['b', 'a']);
+		const full = Array.from({ length: 500 }, (_, i) => `${i}`);
+		const next = withDismissed(full, 'new');
+		expect([next.length, next[0], next.at(-1)]).toEqual([500, '1', 'new']);
 	});
 });
 
