@@ -31,6 +31,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    RelatedRecords,
     SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifier, identifiers
@@ -55,6 +56,10 @@ _HOST: Final = "viaf.org"
 MAX_BODY_BYTES: Final = 8_388_608
 MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 50
+# A big organisation is pointed to by hundreds of names; a page lists the first.
+_MAX_RELATED: Final = 50
+# A VIAF number runs from a few digits to 22 for the newer ones.
+_NUMBER: Final = r"[1-9][0-9]{0,21}"
 # A shared id names one cluster; the lookups by id return that one or nothing.
 _JSON: Final = {"Accept": "application/json"}
 # Each kind is one name type of VIAF's, searched in its own index.
@@ -64,7 +69,7 @@ _INDEXES: Final = {
     "organisation": "local.corporateNames",
 }
 _VIAF_ID: Final = re.compile(
-    r"(?:https?://(?:www\.)?viaf\.org/(?:en/)?viaf/)?([1-9][0-9]{0,11})/?"
+    rf"(?:https?://(?:www\.)?viaf\.org/(?:en/)?viaf/)?({_NUMBER})/?"
 )
 _WIKIDATA_ID: Final = re.compile(
     r"(?:https?://(?:www\.)?wikidata\.org/(?:wiki|entity)/)?(Q[1-9][0-9]{0,11})/?",
@@ -134,13 +139,13 @@ class ViafProvider:
         query = text.strip()[:MAX_TEXT]
         if not query:
             return []
+        if shared := _shared_id(query):
+            return await self.find(kind, [shared]) if offset == 0 else []
         if direct := _VIAF_ID.fullmatch(query):
             if offset > 0:
                 return []
             found = await self._cluster(f"/viaf/{direct.group(1)}")
             return [_candidate(found)] if found and _is_name(found, kind) else []
-        if shared := _shared_id(query):
-            return await self.find(kind, [shared]) if offset == 0 else []
         words = " ".join(_QUOTING.sub(" ", query).split())
         if not words:
             return []
@@ -210,14 +215,15 @@ class ViafProvider:
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
-        """Return the cluster as a page shows it.
+        """Return the cluster as a page shows it, with the names it points to.
 
         Raises:
             NotFoundError: If there is no such person or organisation.
             ProviderUnavailableError: If a request fails.
         """
         _require_kind(kind)
-        return SourceRecord(record=_candidate(await self._named(kind, external_id)))
+        cluster = await self._named(kind, external_id)
+        return SourceRecord(record=_candidate(cluster), related=_related(cluster))
 
     async def image(self, ref: str) -> ProviderImage:
         """Refuse: this source offers no pictures.
@@ -240,7 +246,7 @@ class ViafProvider:
         """The person or organisation (by `kind`) the number names, or not found."""
         found = (
             await self._cluster(f"/viaf/{external_id}")
-            if re.fullmatch(r"[1-9][0-9]{0,11}", external_id)
+            if re.fullmatch(_NUMBER, external_id)
             else None
         )
         if found is not None and _is_name(found, kind):
@@ -306,7 +312,7 @@ def _named_by(cluster: Cluster, wanted: list[str]) -> bool:
 
 def _lookup_path(scheme: str, value: str) -> str | None:
     """Where a shared id is looked up, or None for a scheme VIAF cannot find by."""
-    if scheme == "viaf" and re.fullmatch(r"[1-9][0-9]{0,11}", value):
+    if scheme == "viaf" and re.fullmatch(_NUMBER, value):
         return f"/viaf/{value}"
     source = {"wikidata": "WKP", "isni": "ISNI"}.get(scheme)
     if source is None or identifier(scheme, value) is None:
@@ -355,6 +361,41 @@ def _shared_ids(cluster: Cluster) -> tuple[str, ...]:
             ("wikidata", ids.get("WKP")),
             ("isni", ids.get("ISNI")),
         ]
+    )
+
+
+def _related(cluster: Cluster) -> tuple[RelatedRecords, ...]:
+    """The people and organisations the libraries' "see also" entries point to."""
+    own = viaf.viaf_id(cluster)
+    groups: list[RelatedRecords] = []
+    for kind, label in (("organisation", "organisations"), ("person", "people")):
+        found = [
+            _related_candidate(number, heading, kind)
+            for name_type, number, heading in viaf.see_also(cluster)
+            if name_type == _NAME_TYPES[kind] and number != own
+        ]
+        if found:
+            groups.append(
+                RelatedRecords(
+                    key=f"related_{label}",
+                    label=f"Related {label}",
+                    kind=kind,
+                    records=tuple(found[:_MAX_RELATED]),
+                    total=len(found) if len(found) > _MAX_RELATED else None,
+                )
+            )
+    return tuple(groups)
+
+
+def _related_candidate(number: str, heading: str, kind: str) -> Candidate:
+    personal = kind == "person"
+    name, years = _written(heading, personal=personal)
+    return Candidate(
+        external_id=number,
+        title=name or heading,
+        details=(years,) if years else (),
+        url=_url(number),
+        identifiers=identifiers([("viaf", number)]),
     )
 
 

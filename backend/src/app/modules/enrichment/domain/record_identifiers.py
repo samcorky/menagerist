@@ -35,6 +35,8 @@ _MUSICBRAINZ: Final = frozenset({"mbartist", "mbgroup", "mbrelease"})
 # Authority files and Discogs name a thing by a number; an ISNI is sixteen digits (the
 # last may be an X), written with or without spaces.
 _DIGITS: Final = re.compile(r"[1-9][0-9]{0,11}")
+# VIAF's newer numbers are far longer, up to 22 digits.
+_VIAF: Final = re.compile(r"[1-9][0-9]{0,21}")
 _ISNI: Final = re.compile(r"[0-9]{15}[0-9X]")
 _DISCOGS: Final = frozenset({"discogsartist", "discogsrelease", "discogsmaster"})
 # A product barcode (UPC, EAN) is 8 to 14 digits, however many leading zeros it was
@@ -87,7 +89,8 @@ def _music_identifier(scheme: str, text: str) -> str | None:
         lower = text.lower()
         return f"{scheme}:{lower}" if _UUID.fullmatch(lower) else None
     if scheme in _DISCOGS or scheme == "viaf":
-        return f"{scheme}:{text}" if _DIGITS.fullmatch(text) else None
+        number = _VIAF if scheme == "viaf" else _DIGITS
+        return f"{scheme}:{text}" if number.fullmatch(text) else None
     if scheme == "isni":
         compact = re.sub(r"[ -]", "", text).upper()
         return f"isni:{compact}" if _ISNI.fullmatch(compact) else None

@@ -252,14 +252,87 @@ async def test_a_cluster_is_fetched_with_dates_occupations_and_shared_ids() -> N
     )
 
 
-async def test_a_record_page_is_the_candidate() -> None:
-    """VIAF links no other records, so a page is only the record itself."""
+async def test_a_record_page_with_no_see_also_is_only_the_record() -> None:
+    """A cluster that points nowhere has nothing related."""
     provider, _ = _provider()
 
     page = await provider.record("person", TOLKIEN)
 
     assert page.record.title == "J.R.R. Tolkien"
     assert (page.summary, page.related) == (None, ())
+
+
+def _see_also(tag: int, number: object, *subfields: tuple[str, str]) -> dict[str, Any]:
+    parts = [{"code": code, "content": content} for code, content in subfields]
+    entry: dict[str, Any] = {
+        "ns1:datafield": {
+            "tag": tag,
+            "ns1:subfield": parts[0] if len(parts) == 1 else parts,
+        }
+    }
+    if number is not None:
+        entry["viafLink"] = number
+    return entry
+
+
+def _pointing(*entries: dict[str, Any]) -> dict[str, Any]:
+    body = deepcopy(_load("tolkien.json"))
+    cluster = next(iter(body.values()))
+    cluster["ns1:x500s"] = {"ns1:x500": list(entries)}
+    return body
+
+
+async def test_see_also_entries_are_the_related_people_and_organisations() -> None:
+    """Each record is listed once, and only where there is one to open."""
+    body = _pointing(
+        _see_also(510, 366161938144039870007, ("a", "21st Century Fox (Firm)")),
+        _see_also(500, 16323274, ("a", "Capdevila, F."), ("d", "1950-")),
+        _see_also(500, 16323274, ("a", "Capdevila, F.")),
+        _see_also(510, 128148177, ("a", "Disney"), ("b", "Television")),
+        _see_also(551, 5, ("a", "Burbank, Calif.")),
+        _see_also(500, None, ("a", "Nobody, A.")),
+        _see_also(500, 7, ("x", "No name")),
+        _see_also(500, int(TOLKIEN), ("a", "Itself")),
+    )
+    provider, _ = _provider(**{f"{BASE}/viaf/{TOLKIEN}": body})
+
+    page = await provider.record("person", TOLKIEN)
+
+    assert [(g.key, g.label, g.kind, g.total) for g in page.related] == [
+        ("related_organisations", "Related organisations", "organisation", None),
+        ("related_people", "Related people", "person", None),
+    ]
+    organisations, people = page.related
+    assert [r.title for r in organisations.records] == [
+        "21st Century Fox (Firm)",
+        "Disney Television",
+    ]
+    assert organisations.records[0].external_id == "366161938144039870007"
+    assert [(r.title, r.details) for r in people.records] == [
+        ("F. Capdevila", ("1950-",))
+    ]
+
+
+async def test_a_long_list_of_related_names_says_how_many_there_are() -> None:
+    """A page lists the first fifty."""
+    body = _pointing(
+        *(_see_also(500, n, ("a", f"Person {n}")) for n in range(1000, 1060))
+    )
+    provider, _ = _provider(**{f"{BASE}/viaf/{TOLKIEN}": body})
+
+    (people,) = (await provider.record("person", TOLKIEN)).related
+
+    assert (len(people.records), people.total) == (50, 60)
+
+
+async def test_a_newer_long_number_is_read() -> None:
+    """VIAF's newer numbers are 21 digits, which a related record may carry."""
+    long = "366161938144039870007"
+    provider, http = _provider()
+    _answer(http, f"{BASE}/viaf/{long}", b"Not Found", status=404)
+
+    assert await provider.search("organisation", long) == []
+    assert http.requests[-1].url == f"{BASE}/viaf/{long}"
 
 
 async def test_a_number_nobody_has_is_not_found() -> None:

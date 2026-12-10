@@ -143,3 +143,32 @@ def date(cluster: Cluster, key: str) -> str | None:
 def name_type(cluster: Cluster) -> str:
     """`personal`, `corporate` or another, in lower case."""
     return (text(cluster.get("nameType")) or "").lower()
+
+
+# A "see also" entry's MARC tag says what it names; 551, a place, is left out.
+_RELATED_TAGS: Final = {"500": "personal", "510": "corporate"}
+
+
+def see_also(cluster: Cluster) -> list[tuple[str, str, str]]:
+    """The other records the libraries point to: name type, VIAF number and heading.
+
+    Several libraries often point to one record, which is listed once. An entry with
+    no VIAF number is only words, with no record to open, so it is left out.
+    """
+    found: dict[str, tuple[str, str, str]] = {}
+    for entry in map(mapping, listed(mapping(cluster.get("x500s")).get("x500"))):
+        number = text(entry.get("viafLink"))
+        field = mapping(entry.get("datafield"))
+        kind = _RELATED_TAGS.get(text(field.get("tag")) or "")
+        if not kind or not number or not number.isdigit() or number in found:
+            continue
+        parts = {
+            text(part.get("code")): text(part.get("content"))
+            for part in map(mapping, listed(field.get("subfield")))
+        }
+        name = " ".join(part for part in (parts.get("a"), parts.get("b")) if part)
+        if not name:
+            continue
+        years = parts.get("d")
+        found[number] = (kind, number, f"{name}, {years}" if years else name)
+    return list(found.values())
