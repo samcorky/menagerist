@@ -5,7 +5,7 @@ import {
 	appendRecords,
 	chosenKind,
 	everyKind,
-	kindTabs,
+	kindGroups,
 	searchesAsTyped,
 	seeAllLabel,
 	sourcesQuery
@@ -59,34 +59,26 @@ describe('the kind in the address', () => {
 	);
 });
 
-describe('the kind tabs', () => {
-	it('offers every kind after All, marking the chosen one', () => {
-		const tabs = kindTabs(providers, 'tmdb:person');
-
-		expect(tabs.map((tab) => [tab.key, tab.label, tab.current])).toEqual([
-			[null, 'All', false],
-			['tmdb:movie', 'Films', false],
-			['tmdb:person', 'People', true],
-			['open_library:book', 'Books', false]
+describe('the kinds to choose from', () => {
+	it('groups every kind under its source', () => {
+		expect(kindGroups(providers)).toEqual([
+			{
+				source: 'TMDB',
+				kinds: [
+					{ key: 'tmdb:movie', label: 'Films' },
+					{ key: 'tmdb:person', label: 'People' }
+				]
+			},
+			{ source: 'Open Library', kinds: [{ key: 'open_library:book', label: 'Books' }] }
 		]);
 	});
 
-	it('marks All when no kind is chosen', () => {
-		expect(kindTabs(providers, null)[0].current).toBe(true);
+	it('leaves the source unnamed when only one is on', () => {
+		expect(kindGroups(providers.slice(0, 1)).map((group) => group.source)).toEqual([null]);
 	});
 
-	it('names the source beside each kind only when more than one source is on', () => {
-		expect(kindTabs(providers, null).map((tab) => tab.source)).toEqual([
-			null,
-			'TMDB',
-			'TMDB',
-			'Open Library'
-		]);
-		expect(kindTabs(providers.slice(0, 1), null).map((tab) => tab.source)).toEqual([
-			null,
-			null,
-			null
-		]);
+	it('leaves out a source with no kinds', () => {
+		expect(kindGroups([{ ...providers[0], kinds: [] }])).toEqual([]);
 	});
 });
 

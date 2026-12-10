@@ -128,11 +128,11 @@ test('every kind is searched, a record you have opens, and See all lists the res
 	await films.getByRole('button', { name: 'See all Films at TMDB' }).click();
 
 	await expect(page).toHaveURL(/\/sources\?q=star\+trek&kind=tmdb%3Amovie$/);
-	await expect(
-		page.getByRole('navigation', { name: 'Kinds of record' }).getByRole('button', {
-			name: /Films/
-		})
-	).toHaveAttribute('aria-current', 'page');
+	await expect(page.getByLabel('Look in')).toHaveValue('tmdb:movie');
+	await page.getByLabel('Look in').selectOption({ label: 'Everything' });
+	await expect(page).toHaveURL(/\/sources\?q=star\+trek$/);
+	await page.goBack();
+	await expect(page.getByLabel('Look in')).toHaveValue('tmdb:movie');
 	const list = page.getByRole('region', { name: 'Films · TMDB' });
 	await expect(list.getByText('Star Trek 20')).toBeVisible();
 	// Scrolling to the foot loads the next page, and the end says so.
@@ -146,7 +146,7 @@ test('All goes back to every kind, and Back returns to the words searched', asyn
 	await page.goto('/sources?q=star%20trek&kind=tmdb%3Amovie');
 	await expect(page.getByText('Star Trek 20')).toBeVisible();
 
-	await page.getByRole('button', { name: 'All', exact: true }).click();
+	await page.getByLabel('Look in').selectOption({ label: 'Everything' });
 
 	await expect(page).toHaveURL(/\/sources\?q=star\+trek$/);
 	await expect(page.getByRole('button', { name: 'See all Films at TMDB' })).toBeVisible();

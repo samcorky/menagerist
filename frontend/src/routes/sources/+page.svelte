@@ -32,7 +32,7 @@
 		appendRecords,
 		chosenKind,
 		everyKind,
-		kindTabs,
+		kindGroups,
 		searchesAsTyped,
 		seeAllLabel,
 		sourcesQuery
@@ -46,6 +46,11 @@
 	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import {
+		NativeSelect,
+		NativeSelectOptGroup,
+		NativeSelectOption
+	} from '$lib/components/ui/native-select/index.js';
 	import { SearchField } from '$lib/components/ui/search-field/index.js';
 
 	// Searching outward at the sources (#990): every kind of every turned-on source, the best few
@@ -57,7 +62,7 @@
 	const q = $derived((page.url.searchParams.get('q') ?? '').trim());
 	const providers = $derived(enrichmentSources.providers);
 	const chosen = $derived(chosenKind(page.url.searchParams.get('kind'), providers));
-	const tabs = $derived(kindTabs(providers, chosen?.key ?? null));
+	const groupsOfKinds = $derived(kindGroups(providers));
 
 	// The field follows the address, so Back shows the words that were searched; typing changes
 	// only the field until the search is sent.
@@ -277,24 +282,30 @@
 		</p>
 
 		{#if providers.length > 0}
-			<nav aria-label="Kinds of record">
-				<ul class="flex gap-1.5 overflow-x-auto pb-1">
-					{#each tabs as tab (tab.key ?? 'all')}
-						<li class="shrink-0">
-							<Button
-								variant={tab.current ? 'secondary' : 'outline'}
-								size="sm"
-								aria-current={tab.current ? 'page' : undefined}
-								class="rounded-full pointer-coarse:min-h-11"
-								onclick={() => go(q, tab.key)}
-							>
-								{tab.label}
-								{#if tab.source}<span class="text-muted-foreground">{tab.source}</span>{/if}
-							</Button>
-						</li>
+			<div class="flex items-center gap-2">
+				<label for="kind" class="text-sm text-muted-foreground">Look in</label>
+				<NativeSelect
+					id="kind"
+					class="max-w-full min-w-0"
+					value={chosen?.key ?? ''}
+					onchange={(event) => go(q, event.currentTarget.value || null)}
+				>
+					<NativeSelectOption value="">Everything</NativeSelectOption>
+					{#each groupsOfKinds as group (group.source ?? '')}
+						{#if group.source}
+							<NativeSelectOptGroup label={group.source}>
+								{#each group.kinds as kind (kind.key)}
+									<NativeSelectOption value={kind.key}>{kind.label}</NativeSelectOption>
+								{/each}
+							</NativeSelectOptGroup>
+						{:else}
+							{#each group.kinds as kind (kind.key)}
+								<NativeSelectOption value={kind.key}>{kind.label}</NativeSelectOption>
+							{/each}
+						{/if}
 					{/each}
-				</ul>
-			</nav>
+				</NativeSelect>
+			</div>
 		{/if}
 
 		{#if !q}

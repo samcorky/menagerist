@@ -1,7 +1,7 @@
 import type { EnrichmentProviderResponse, LookupRecordResponse } from '$lib/api/client';
 import { kindKey } from '$lib/lookup-view';
 
-// What the Sources page shows and asks: the kind in its address, the tabs for each kind, the
+// What the Sources page shows and asks: the kind in its address, the kinds to choose from, the
 // lookup across every kind and the records a kind's list adds. Pure, so each rule has a test.
 
 export type ChosenKind = {
@@ -34,36 +34,27 @@ export function chosenKind(
 	};
 }
 
-export type KindTab = {
-	key: string | null;
-	label: string;
+export type KindGroup = {
+	/** "TMDB", or null when only one source is on and naming it says nothing more. */
 	source: string | null;
-	current: boolean;
+	kinds: { key: string; label: string }[];
 };
 
 /**
- * All, then each kind of each turned-on source; the chosen one is current. A kind names its
- * source only when more than one is on: with one, "Films TMDB" says nothing "Films" doesn't.
+ * The kinds to choose from, grouped by source. With one source on, "Films TMDB" says nothing
+ * "Films" doesn't, so the group is left unnamed.
  */
-export function kindTabs(
-	providers: readonly EnrichmentProviderResponse[],
-	chosen: string | null
-): KindTab[] {
+export function kindGroups(providers: readonly EnrichmentProviderResponse[]): KindGroup[] {
 	const named = providers.length > 1;
-	return [
-		{ key: null, label: 'All', source: null, current: chosen === null },
-		...providers.flatMap((provider) =>
-			provider.kinds.map((kind) => {
-				const key = kindKey(provider.key, kind.key);
-				return {
-					key,
-					label: kind.label,
-					source: named ? provider.label : null,
-					current: key === chosen
-				};
-			})
-		)
-	];
+	return providers
+		.filter((provider) => provider.kinds.length > 0)
+		.map((provider) => ({
+			source: named ? provider.label : null,
+			kinds: provider.kinds.map((kind) => ({
+				key: kindKey(provider.key, kind.key),
+				label: kind.label
+			}))
+		}));
 }
 
 /** Every kind of every turned-on source: the page looks everywhere, not only where types look. */
