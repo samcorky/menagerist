@@ -468,9 +468,13 @@
 )}
 	<!-- Images: media cards in a grid, with a card-sized place to add more last -->
 	{#if images.length > 0 || imageUploads.length > 0 || dropTile}
-		<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+		<div class="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
 			{#each imageUploads as u (u.id)}
-				<Attachment.Root orientation="vertical" state={u.progress} class="w-full">
+				<Attachment.Root
+					orientation="vertical"
+					state={u.progress}
+					class="w-full has-data-[slot=attachment-content]:w-full"
+				>
 					<Attachment.Media variant="image">
 						<img src={u.previewUrl} alt={u.name} class="opacity-60" />
 					</Attachment.Media>
@@ -497,7 +501,9 @@
 				<Attachment.Root
 					orientation="vertical"
 					state="done"
-					class="w-full {picked.has(asset.id) ? 'ring-2 ring-primary' : ''}"
+					class="w-full has-data-[slot=attachment-content]:w-full {picked.has(asset.id)
+						? 'ring-2 ring-primary'
+						: ''}"
 				>
 					<Attachment.Trigger
 						onclick={() =>
@@ -713,7 +719,7 @@
 
 	<!-- Loading skeleton -->
 	{#if loading}
-		<div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
+		<div class="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
 			{#each [1, 2, 3] as s (s)}
 				<div class="aspect-square animate-pulse rounded-2xl bg-muted"></div>
 			{/each}
