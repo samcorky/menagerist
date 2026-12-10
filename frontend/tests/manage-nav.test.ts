@@ -230,6 +230,7 @@ describe('navigationPeers', () => {
 	it('holds every destination the navigation lists, and the two hubs', () => {
 		const peers = navigationPeers();
 		for (const item of mainDestinations) expect(peers.has(item.href)).toBe(true);
+		expect(peers.has('/items/new')).toBe(true);
 		for (const group of manageGroups(() => true)) {
 			for (const item of group.items) expect(peers.has(item.href)).toBe(true);
 		}

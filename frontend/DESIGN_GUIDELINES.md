@@ -318,12 +318,11 @@ For reduced motion use transitions of at most **100 ms** or opacity-only fades; 
 
 ### Which way a page change moves
 
-A slide says "a step", a fade says "a peer". A **peer** is anything the navigation lists: the sidebar and bottom-bar destinations, and the two hubs (`navigationPeers()` in `manage-nav.ts`, so a new destination is a peer without anyone remembering to add it).
+A slide says "a step", a fade says "a peer". A **peer** is anything the navigation lists: the sidebar and bottom-bar destinations (New included), and the two hubs (`navigationPeers()` in `manage-nav.ts`, so a new destination is a peer without anyone remembering to add it).
 
 | Navigation                                                   | Motion                                     |
 | ------------------------------------------------------------ | ------------------------------------------ |
-| Between two peers (sidebar, bottom bar, a hub's tiles)       | Fade                                       |
-| Opening Home, Items, Collections or Settings from anywhere   | Fade                                       |
+| Opening a peer from anywhere, a deeper page included         | Fade                                       |
 | Into a detail page (an item, a collection, a settings group) | Slide in from the right                    |
 | In-page Back, the browser's Back, or a swipe back            | Slide in from the left                     |
 | Forward in history                                           | Slide in from the right                    |
