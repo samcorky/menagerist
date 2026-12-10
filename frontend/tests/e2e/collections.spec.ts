@@ -598,7 +598,8 @@ test.describe('collections page search', () => {
 		await expect(page.getByText('Nothing matched "zzz-no-match-zzz"')).toBeVisible();
 		await expect(page.getByTestId('empty-line')).toBeHidden();
 
-		await page.getByRole('button', { name: 'Clear search' }).click();
+		// The box has its own Clear button too; this is the one in the not-found message, below it.
+		await page.getByRole('button', { name: 'Clear search' }).last().click();
 		await expect(box(page)).toHaveValue('');
 		await expect(card(page, match.name)).toBeVisible();
 		await expect(card(page, other.name)).toBeVisible();

@@ -140,6 +140,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
@@ -1257,12 +1258,11 @@
 
 		<div class="flex flex-wrap items-center gap-2">
 			{#if !unreadable}
-				<input
+				<SearchField
 					bind:value={searchInput}
-					type="search"
 					placeholder="Search this collection…"
 					aria-label="Search this collection"
-					class="flex h-9 min-w-0 flex-1 basis-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none sm:max-w-sm sm:basis-auto md:text-sm"
+					class="flex-1 basis-full sm:max-w-sm sm:basis-auto"
 				/>
 			{/if}
 			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">

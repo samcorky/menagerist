@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -175,13 +176,10 @@
 <ResponsiveDialog.Root {open} onOpenChange={handleOpenChange}>
 	<ResponsiveDialog.Content title="Add items" size="lg" pinned>
 		<ResponsiveDialog.Body class="space-y-3">
-			<input
+			<SearchField
 				bind:value={searchInput}
-				type="search"
 				placeholder="Search your items…"
 				aria-label="Search your items"
-				autocomplete="off"
-				class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
 			/>
 
 			<div class="rounded-md border" aria-busy={loading}>
