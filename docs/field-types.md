@@ -29,6 +29,7 @@ frontend/src/lib/field-types/
   group/      ← array of objects ("Table"); column order/reorder, sub-field kinds
   quantity/   ← object {value, unit}; group sub-field
   money/      ← object {value, currency}; ISO 4217 list, group sub-field from v1
+  location/   ← object {lat, lon, label?, source?, accuracy_m?}; place/coordinates display option
   multichoice/ ← array of strings from a fixed set ("Multiple choice"); chips/checkboxes display option
   duration/   ← number of whole seconds + explicit kind: duration; m:ss entry, clock/words display
   partialdate/ ← string + pattern: YYYY, YYYY-MM or YYYY-MM-DD
@@ -130,6 +131,7 @@ export type FieldTypeDescriptor = {
 | `checklist` | `{ type: 'array', items: { type: 'object', properties: { text, done } } }` with `x-menagerist.kind: "checklist"` | ✅ structure | Each item's `done` tick is real persisted data, not a display choice - see "Ordered list and checklist" below for why this needed its own kind rather than being a `list` display variant. Only matched by its explicit `kind`. Not a group sub-field |
 | `quantity` | `{ type: 'object', properties: { value, unit } }` with `x-menagerist.kind: "quantity"` | ✅ structure | Number plus a free-text unit, e.g. "180 g". Only matched by its explicit `kind`. May be a group sub-field |
 | `money` | `{ type: 'object', properties: { value, currency } }` with `x-menagerist.kind: "money"` | ✅ structure | Number plus a fixed ISO 4217 currency, formatted two-decimal and symbol-prefixed in view mode (e.g. "£45.00"); no currency conversion. Only matched by its explicit `kind`. May be a group sub-field from v1 |
+| `location` | `{ type: 'object', properties: { lat, lon, label, source, accuracy_m }, required: ['lat', 'lon'] }` with `x-menagerist.kind: "location"` | ✅ structure + ranges | One point in decimal degrees (WGS 84), entered by hand and kept to six places in the form. "Show as": place and coordinates, place, or coordinates. Group sub-field; highlightable. Not yet searchable by distance or importable. Cases in `shared/contracts/location-values.json` |
 | `url` | `{ type: 'string', format: 'uri' }` with `x-menagerist.kind: "url"` | ✅ type (format is annotation-only) | Renders as an external link in view mode; only `http(s)` values are linkified, anything else renders as plain text (stored-XSS fix - a `javascript:` value never becomes a clickable `href`) |
 | `email` | `{ type: 'string', format: 'email' }` with `x-menagerist.kind: "email"` | ✅ type (format is annotation-only) | Renders as a `mailto:` link in view mode |
 | `phone` | `{ type: 'string', pattern: '^[0-9+()\\-\\s]{3,32}$' }` with `x-menagerist.kind: "phone"` | ✅ type + pattern | Renders as a `tel:` link in view mode; permissive pattern, not validated against a specific country's format |
@@ -156,6 +158,7 @@ import './text/text';
 import './group/group';
 import './quantity/quantity';
 import './money/money';
+import './location/location';
 import './list/list';
 import './checklist/checklist';
 import './opaque/opaque';

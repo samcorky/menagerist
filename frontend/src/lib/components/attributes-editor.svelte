@@ -21,7 +21,7 @@
 	import { coreForProp, descriptorForProp } from '$lib/field-types';
 	import { describeConstraints, parseConstraints } from '$lib/field-types/text/constraints';
 	import { createSafeValidator } from '$lib/safe-validator';
-	import { friendlyClientError, topLevelKey } from '$lib/validation-messages';
+	import { clientErrorsToFields } from '$lib/validation-messages';
 	import { listAttributeValues, promoteExtraSchemaField } from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
 	import FieldKindRow from '$lib/components/field-kind-row.svelte';
@@ -78,15 +78,11 @@
 	let scanKey = $state<string | null>(null);
 	let scannerOpen = $state(false);
 
-	let clientErrors = $derived.by(() => {
-		const errors: Record<string, string> = {};
-		if (!validator || !mergedSchema) return errors;
-		for (const err of validator.validate(rowsToAttributes(rows, mergedSchema))) {
-			const key = topLevelKey(err.instanceLocation);
-			if (key && !errors[key]) errors[key] = friendlyClientError(mergedSchema, err);
-		}
-		return errors;
-	});
+	let clientErrors = $derived(
+		validator && mergedSchema
+			? clientErrorsToFields(mergedSchema, validator.validate(rowsToAttributes(rows, mergedSchema)))
+			: {}
+	);
 
 	// Server errors show immediately; client errors only once the field has been left.
 	let fieldErrors = $derived.by(() => {
