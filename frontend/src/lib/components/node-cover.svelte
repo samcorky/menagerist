@@ -156,7 +156,11 @@
 	mark: string | null = null,
 	onfail: (() => void) | null = null
 )}
-	<div class="grid {cls} {fit && !hiRes ? 'bg-muted/40' : ''}">
+	<!-- A card's picture is held to its space: an auto row would grow to the picture's own height
+	     and have the rest clipped, whole or cropped. -->
+	<div
+		class="grid {cls} {hiRes ? '' : 'grid-cols-1 grid-rows-1'} {fit && !hiRes ? 'bg-muted/40' : ''}"
+	>
 		{#if !thumbLoaded}
 			{@render waiting(true)}
 		{/if}

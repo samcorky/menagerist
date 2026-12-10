@@ -194,3 +194,25 @@ test('a type that shows whole pictures does so for a picture a source offers too
 	await expect(picture).toBeVisible();
 	await expect(picture).toHaveCSS('object-fit', 'contain');
 });
+
+for (const settings of <Record<string, string>[]>[
+	{ card_fit: 'fill' },
+	{ card_fit: 'fit' },
+	{ card_fit: 'fit', card_style: 'picture' }
+]) {
+	// The picture is taller in shape than the space, so one left at its own height would be cut off.
+	test(`the picture keeps within its space: ${Object.values(settings).join(', ')}`, async ({
+		page,
+		request
+	}) => {
+		const type = await typeWith(request, settings);
+		const item = await itemWithPicture(request, type.slug);
+		const card = await gridCard(page, item.name);
+		const picture = card.locator('img').first();
+		await expect(picture).toHaveCSS('opacity', '1');
+		const space = await card.locator('[data-cover-hero]').boundingBox();
+		const shown = await picture.boundingBox();
+		expect(Math.abs(shown!.height - space!.height)).toBeLessThan(1);
+		expect(Math.abs(shown!.width - space!.width)).toBeLessThan(1);
+	});
+}
