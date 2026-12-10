@@ -90,12 +90,12 @@
 					<p>Only the first {MOST_IN_A_RUN.toLocaleString('en-GB')} are linked in one run.</p>
 				{/if}
 			</div>
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="button" disabled={sending || !chosen?.length} onclick={() => void start()}>
 					{sending ? 'Starting…' : 'Start linking'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</div>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

@@ -8,7 +8,12 @@ vi.mock('@lucide/svelte', async () => {
 });
 vi.mock('$lib/components/ui/responsive-dialog/index.js', async () => {
 	const Passthrough = (await import('./mocks/passthrough.svelte')).default;
-	return { Root: Passthrough, Content: Passthrough, Description: Passthrough };
+	return {
+		Root: Passthrough,
+		Content: Passthrough,
+		Description: Passthrough,
+		Footer: Passthrough
+	};
 });
 
 import SaveSmartCollectionDialog from '$lib/components/save-smart-collection-dialog.svelte';

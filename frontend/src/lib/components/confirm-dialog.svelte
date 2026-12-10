@@ -39,7 +39,7 @@
 				{/if}
 			</ResponsiveDialog.Description>
 		{/if}
-		<div class="mt-4 flex justify-end gap-2">
+		<ResponsiveDialog.Footer>
 			<Button
 				type="button"
 				variant="outline"
@@ -58,6 +58,6 @@
 			>
 				{busy ? busyLabel : confirmLabel}
 			</Button>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

@@ -100,14 +100,14 @@
 			{#if saveError}
 				<p role="alert" class="text-sm text-destructive">{saveError}</p>
 			{/if}
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button type="button" variant="outline" onclick={() => handleOpenChange(false)}>
 					Cancel
 				</Button>
 				<Button type="submit" disabled={saving}>
 					{saving ? 'Saving…' : 'Save smart collection'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

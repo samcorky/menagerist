@@ -106,12 +106,12 @@
 					<p id="edit-list-options-error" class="text-sm text-destructive">{optionsError}</p>
 				{/if}
 			</div>
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={saving}>
 					{saving ? 'Saving…' : 'Save'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
