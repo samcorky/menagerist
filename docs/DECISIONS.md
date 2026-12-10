@@ -2824,3 +2824,11 @@ The world's libraries file one name many ways, and VIAF joins their authority fi
 **Rationale:** the slug comes from the first label typed, so a typo or a change of mind stayed for good, and deleting the type means removing its connections first.
 
 **Tradeoffs:** history entries keep the slug they recorded. Nothing outside the app is changed: saved API calls, bookmarked searches and a pack or export made earlier still name the old slug, and importing one brings the old type back. The graph module reaches saved searches through a port (`StoredQueries`) that only the command-side repositories carry. Item type slugs stay immutable.
+
+---
+
+## MusicBrainz and VIAF show their logos beside their credits (2026-12-10)
+
+**Decision:** `credit-logos/musicbrainz.svg` is `MusicBrainz_logo_mini.svg` from the MetaBrainz design system, and `credit-logos/viaf.svg` is [VIAF icon.svg](https://commons.wikimedia.org/wiki/File:VIAF_icon.svg) from Wikimedia Commons. Both are unaltered and only name the source.
+
+**Tradeoffs:** neither source asks for its logo. Commons marks the VIAF drawing public domain, though the mark is still VIAF's (OCLC), and no licence file was found for the MetaBrainz design system. If either owner objects, deleting the file removes the logo.
