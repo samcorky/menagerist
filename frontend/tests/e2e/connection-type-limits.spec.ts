@@ -67,7 +67,7 @@ test('limits a connection type in the editor and offers only fitting items', asy
 	await expect(page.getByPlaceholder('Search item types…')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Add relationship type' }).click();
 	await expect(page.getByText('Connection type created')).toBeVisible();
-	await expect(page.getByText(`Joins ${bookType.label} → ${personType.label}`)).toBeVisible();
+	await expect(page.getByText(`Joins ${bookType.label} to ${personType.label}`)).toBeVisible();
 
 	const types = await (await request.get('/api/v1/edge-types?limit=100')).json();
 	const created = types.find((t: { label: string }) => t.label === label);
