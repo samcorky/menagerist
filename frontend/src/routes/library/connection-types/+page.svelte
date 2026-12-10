@@ -1,7 +1,15 @@
 <script lang="ts">
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
-	import { ArrowLeftRight, Download, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import {
+		ArrowLeft,
+		ArrowLeftRight,
+		ArrowRight,
+		Download,
+		Pencil,
+		Plus,
+		Trash2
+	} from '@lucide/svelte';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import ListFoot from '$lib/components/list-foot.svelte';
 	import { PagedList } from '$lib/paged-list.svelte';
@@ -34,7 +42,7 @@
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import ParentTypeField from '$lib/components/parent-type-field.svelte';
 	import { asApplied, familyLabel, fetchAllEdgeTypes, subtypesOf } from '$lib/edge-types';
-	import { describeLimits } from '$lib/connection-limits';
+	import { limitEnds } from '$lib/connection-limits';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import { settleSchema } from '$lib/schema-editor-items';
 
@@ -274,26 +282,38 @@
 		{#if relTypes.length > 0}
 			<ul class="divide-y rounded-xl border bg-card">
 				{#each relTypes as et (et.id)}
+					{@const ends = limitEnds(asApplied([et])[0], itemTypeLabels)}
 					<li class="flex items-center gap-3 px-3 py-2">
 						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-2">
 								<span class="truncate font-medium">{familyLabel(et, allTypes)}</span>
 								{#if et.reverse_label}
-									<span class="truncate text-sm text-muted-foreground">← {et.reverse_label}</span>
+									<span class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+										<ArrowLeft class="size-3.5 shrink-0" aria-hidden="true" />
+										<span class="sr-only">Reverse:</span>
+										<span class="truncate">{et.reverse_label}</span>
+									</span>
 								{/if}
 								<span class="shrink-0 font-mono text-xs text-muted-foreground">{et.slug}</span>
 							</div>
 							{#if et.description}
 								<p class="truncate text-sm text-muted-foreground">{et.description}</p>
 							{/if}
-							{#if describeLimits(asApplied([et])[0], itemTypeLabels)}
+							{#if ends}
 								<p class="truncate text-xs text-muted-foreground">
-									Joins {describeLimits(asApplied([et])[0], itemTypeLabels)}
+									Joins {ends[0]}
+									<ArrowRight class="inline size-3 align-[-1px]" aria-hidden="true" />
+									<span class="sr-only">to</span>
+									{ends[1]}
 								</p>
 							{/if}
 						</div>
 						<Badge variant="outline" class="hidden shrink-0 sm:inline-flex">
-							{et.directional ? 'Directional →' : 'Symmetric ↔'}
+							{#if et.directional}
+								Directional <ArrowRight aria-hidden="true" />
+							{:else}
+								Symmetric <ArrowLeftRight aria-hidden="true" />
+							{/if}
 						</Badge>
 						<IconButton
 							labelOnTouch={false}
@@ -402,7 +422,7 @@
 		/>
 		<div>
 			<Label for="rel-directional">Directional</Label>
-			<p class="text-xs text-muted-foreground">Uncheck for symmetric (A ↔ B)</p>
+			<p class="text-xs text-muted-foreground">Uncheck if it reads the same both ways</p>
 		</div>
 	</div>
 	{#if directional}

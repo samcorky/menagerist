@@ -168,7 +168,7 @@ test('carries the scanned code into the full form', async ({ page }) => {
 	const scanner = page.getByRole('dialog', { name: 'Scan barcode' });
 	await scanner.getByLabel('Or type the code').fill(EAN);
 	await scanner.getByRole('button', { name: 'Use code' }).click();
-	await capture.getByRole('button', { name: 'Use full form →' }).click();
+	await capture.getByRole('button', { name: 'Use full form' }).click();
 
 	await page.waitForURL(/\/items\/new$/);
 	await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue(EAN);
