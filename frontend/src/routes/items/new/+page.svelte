@@ -33,6 +33,10 @@
 	import { auth } from '$lib/auth.svelte.js';
 	import { clearDraft, readDraft, registerDraft } from '$lib/drafts';
 	import DraftRestore from '$lib/components/draft-restore.svelte';
+	import { untrack } from 'svelte';
+	import { textToAsk, type CaptureMatch } from '$lib/capture-matches';
+	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
+	import CaptureMatches from '$lib/components/capture-matches.svelte';
 
 	const DRAFT_KEY = 'item:new';
 	type NewItemDraft = {
@@ -64,6 +68,37 @@
 	);
 
 	let nodeSchema = $derived(effectiveSchema(nodeTypes.find((nt) => nt.slug === selectedType)));
+
+	// A typed name is looked up at the sources and the records offered; nothing is filled in
+	// until one is picked.
+	const matcher = new CaptureMatcher();
+	const chosenType = $derived(nodeTypes.find((nt) => nt.slug === selectedType));
+	const asking = $derived(textToAsk(null, name));
+	$effect(() => {
+		const type = chosenType;
+		const text = asking;
+		if (selectedType !== null && !type) return;
+		const search = () => void untrack(() => matcher.search(type, text, false));
+		if (!text) {
+			search();
+			return;
+		}
+		const timer = setTimeout(search, 800);
+		return () => clearTimeout(timer);
+	});
+
+	const typeOf = (match: CaptureMatch) => nodeTypes.find((nt) => match.typeIds.includes(nt.id));
+	let typedName = '';
+
+	function useMatch(match: CaptureMatch) {
+		if (selectedType === null) selectedType = typeOf(match)?.slug ?? null;
+		typedName = name;
+		name = match.record.title;
+	}
+
+	function leaveMatch(match: CaptureMatch) {
+		if (name === match.record.title) name = typedName;
+	}
 
 	$effect(() => {
 		void fetchAllNodeTypes().then((all) => {
@@ -187,6 +222,9 @@
 				toast.error("Couldn't add the photo", { description: uploadErrorMessage(upload) });
 			}
 		}
+		if (!(await matcher.attach(result.data.id))) {
+			toast.error("Saved, but couldn't fill it in from the source");
+		}
 		forgetDraft();
 		await goto(resolve('/items/[id]', { id: result.data.id }));
 	}
@@ -245,6 +283,13 @@
 					<Label for="name">Name</Label>
 					<Input id="name" bind:value={name} required autofocus />
 				</div>
+
+				<CaptureMatches
+					{matcher}
+					onuse={useMatch}
+					onundo={leaveMatch}
+					typeName={selectedType === null ? (match) => typeOf(match)?.label : undefined}
+				/>
 
 				<!-- Item type -->
 				<div class="space-y-2">

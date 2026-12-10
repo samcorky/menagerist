@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { ScanBarcode, X, ArrowRight } from '@lucide/svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import { resolve } from '$app/paths';
@@ -23,7 +24,7 @@
 	import type { ComboboxItem } from '$lib/components/ui/combobox/index.js';
 	import TypePicker from '$lib/components/type-picker.svelte';
 	import BarcodeScanner from '$lib/components/barcode-scanner.svelte';
-	import type { CaptureMatch } from '$lib/capture-matches';
+	import { textToAsk, type CaptureMatch } from '$lib/capture-matches';
 	import CaptureMatches from '$lib/components/capture-matches.svelte';
 	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
 	import {
@@ -124,24 +125,50 @@
 		if (item) connectTo = item;
 	}
 
-	// Types are read once a type is chosen or a code is scanned, to offer the type's fields.
+	// Types are read once a type is chosen, a code is scanned or a source has a match, to offer
+	// the type's fields and to name the type a match would set.
 	$effect(() => {
-		if (selectedType !== null || code !== null)
+		if (selectedType !== null || code !== null || matcher.matches.length > 0)
 			void loadItemTypes()
 				.then((all) => (types = all))
 				.catch(() => {});
 	});
 
-	// A scan, or another type, looks for the code at the type's sources.
+	// A scan, a typed name or another type looks at the sources.
 	const chosenType = $derived(types.find((type) => type.slug === selectedType));
+	const asking = $derived(textToAsk(scan, name));
 	$effect(() => {
 		const type = chosenType;
-		const digits = scan;
-		void matcher.search(type, digits).then(() => {
-			const only = matcher.chosen;
-			if (only) fillName(only);
-		});
+		const text = asking;
+		const byCode = scan !== null;
+		// A chosen type is waited for, so its sources are the ones asked.
+		if (selectedType !== null && !type) return;
+		const search = () =>
+			void untrack(() => matcher.search(type, text, byCode)).then(() => {
+				const only = untrack(() => matcher.automatic && matcher.chosen);
+				if (only) fillName(only);
+			});
+		// A code is asked at once; a name once the person pauses.
+		if (byCode || !text) {
+			search();
+			return;
+		}
+		const timer = setTimeout(search, 800);
+		return () => clearTimeout(timer);
 	});
+
+	const typeOf = (match: CaptureMatch) => types.find((type) => match.typeIds.includes(type.id));
+
+	function useMatch(match: CaptureMatch) {
+		if (selectedType === null) selectedType = typeOf(match)?.slug ?? null;
+		// A typed name was only the search, so the record's own title replaces it.
+		if (scan === null) {
+			givenName = match.record.title;
+			name = match.record.title;
+			return;
+		}
+		fillName(match);
+	}
 
 	function fillName(match: CaptureMatch) {
 		if (name.trim() !== '') return;
@@ -464,7 +491,12 @@
 				</div>
 			{/if}
 
-			<CaptureMatches {matcher} onuse={fillName} onundo={takeBackName} />
+			<CaptureMatches
+				{matcher}
+				onuse={useMatch}
+				onundo={takeBackName}
+				typeName={selectedType === null ? (match) => typeOf(match)?.label : undefined}
+			/>
 
 			<!-- Footer -->
 			<div class="flex items-center justify-between">
