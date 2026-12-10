@@ -12,7 +12,6 @@ import {
 
 const writtenBy = { source_types: ['book'], target_types: ['author'] };
 const publishedBy = { source_types: ['book'], target_types: ['publisher'] };
-const related = { source_types: [], target_types: ['book'] };
 
 describe('typesToLookIn', () => {
 	it('takes the far end of every connection type that has the item type at one end', () => {
@@ -23,8 +22,17 @@ describe('typesToLookIn', () => {
 		expect(typesToLookIn('author', [writtenBy])).toEqual(['book']);
 	});
 
-	it('offers nothing from a connection type with an open end', () => {
-		expect(typesToLookIn('book', [related])).toEqual([]);
+	it('offers nothing from a connection type with no limit at either end', () => {
+		expect(typesToLookIn('book', [{ source_types: [], target_types: [] }])).toEqual([]);
+	});
+
+	it('looks for the limited end where the item’s own end is open', () => {
+		const openFrom = { source_types: [], target_types: ['person'] };
+
+		expect(typesToLookIn('book', [openFrom])).toEqual(['person']);
+		expect(typesToLookIn(null, [openFrom])).toEqual(['person']);
+		// A person may sit at the open end too, so a person's page looks for people.
+		expect(typesToLookIn('person', [openFrom])).toEqual(['person']);
 	});
 
 	it('ignores connection types the item type does not fit, and an untyped item', () => {

@@ -77,8 +77,9 @@ const LONGEST_NAME = 80;
 
 /**
  * The item types a name in one of an item's fields is looked for among: the types at the far
- * end of every connection type that has the item's type at one end. An end with no limit says
- * nothing about what is likely, so a connection type with an open end offers nothing.
+ * end of every connection type that has the item's type at one end. The item's own end may be
+ * open to any type; a far end with no limit says nothing about what is likely, so it offers
+ * nothing.
  */
 export function typesToLookIn(
 	itemType: string | null | undefined,
@@ -87,7 +88,6 @@ export function typesToLookIn(
 ): string[] {
 	const found = new Set<string>();
 	for (const type of edgeTypes) {
-		if (type.source_types.length === 0 || type.target_types.length === 0) continue;
 		if (allowsItemType(type.source_types, itemType, parents)) {
 			type.target_types.forEach((slug) => found.add(slug));
 		}
