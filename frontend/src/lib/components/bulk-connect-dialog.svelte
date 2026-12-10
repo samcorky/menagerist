@@ -127,78 +127,81 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && onOpenChange(value)}>
-	<ResponsiveDialog.Content title="Connect {itemCount(ids.length)} to one item">
-		<form class="mt-4 space-y-4" onsubmit={submit}>
-			{#if types !== null && types.length === 0}
-				<p class="text-sm text-muted-foreground">
-					You have no connection types yet. Connect two items from an item's page first.
-				</p>
-			{:else}
-				<div class="space-y-1.5">
-					<Label for="bulk-connect-type">Connection</Label>
-					<NativeSelect.Root id="bulk-connect-type" bind:value={typeSlug} disabled={types === null}>
-						<NativeSelect.Option value="">Choose a connection</NativeSelect.Option>
-						{#each inFamilyOrder(types ?? []) as type (type.slug)}
-							<NativeSelect.Option value={type.slug}>
-								{familyLabel(type, types ?? [])}
-							</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-				</div>
-				<div class="space-y-1.5">
-					<Label for="bulk-connect-search">To this item</Label>
-					<Input
-						id="bulk-connect-search"
-						type="search"
-						bind:value={search}
-						placeholder="Search your items…"
-						autocomplete="off"
-					/>
-					<ul
-						class="max-h-48 divide-y overflow-y-auto rounded-md border"
-						aria-label="Matching items"
-					>
-						{#each choices as choice (choice.id)}
-							<li>
-								<label
-									class="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm pointer-coarse:min-h-11"
-								>
-									<input
-										type="radio"
-										name="bulk-connect-target"
-										class="size-4 shrink-0 accent-primary"
-										checked={target?.id === choice.id}
-										onchange={() => (target = choice)}
-										aria-label="Connect to {choice.name}"
-									/>
-									<span class="min-w-0 flex-1 truncate">{choice.name}</span>
-								</label>
-							</li>
-						{:else}
-							<li class="p-3 text-sm text-muted-foreground">No matching items.</li>
-						{/each}
-					</ul>
-				</div>
-				{#if target && chosenType && targetFits}
-					<p class="text-sm text-muted-foreground" aria-live="polite">
-						{itemCount(ids.length)}: {chosenType.label}
-						{target.name}
+	<ResponsiveDialog.Content title="Connect {itemCount(ids.length)} to one item" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={submit}>
+			<ResponsiveDialog.Body class="space-y-4">
+				{#if types !== null && types.length === 0}
+					<p class="text-sm text-muted-foreground">
+						You have no connection types yet. Connect two items from an item's page first.
 					</p>
-				{:else if target && chosenType}
-					<p class="text-sm text-muted-foreground" aria-live="polite">
-						{chosenType.label} doesn't connect to {target.name}. Pick another item.
-					</p>
+				{:else}
+					<div class="space-y-1.5">
+						<Label for="bulk-connect-type">Connection</Label>
+						<NativeSelect.Root
+							id="bulk-connect-type"
+							bind:value={typeSlug}
+							disabled={types === null}
+						>
+							<NativeSelect.Option value="">Choose a connection</NativeSelect.Option>
+							{#each inFamilyOrder(types ?? []) as type (type.slug)}
+								<NativeSelect.Option value={type.slug}>
+									{familyLabel(type, types ?? [])}
+								</NativeSelect.Option>
+							{/each}
+						</NativeSelect.Root>
+					</div>
+					<div class="space-y-1.5">
+						<Label for="bulk-connect-search">To this item</Label>
+						<Input
+							id="bulk-connect-search"
+							type="search"
+							bind:value={search}
+							placeholder="Search your items…"
+							autocomplete="off"
+						/>
+						<ul class="divide-y rounded-md border" aria-label="Matching items">
+							{#each choices as choice (choice.id)}
+								<li>
+									<label
+										class="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm pointer-coarse:min-h-11"
+									>
+										<input
+											type="radio"
+											name="bulk-connect-target"
+											class="size-4 shrink-0 accent-primary"
+											checked={target?.id === choice.id}
+											onchange={() => (target = choice)}
+											aria-label="Connect to {choice.name}"
+										/>
+										<span class="min-w-0 flex-1 truncate">{choice.name}</span>
+									</label>
+								</li>
+							{:else}
+								<li class="p-3 text-sm text-muted-foreground">No matching items.</li>
+							{/each}
+						</ul>
+					</div>
+					{#if target && chosenType && targetFits}
+						<p class="text-sm text-muted-foreground" aria-live="polite">
+							{itemCount(ids.length)}: {chosenType.label}
+							{target.name}
+						</p>
+					{:else if target && chosenType}
+						<p class="text-sm text-muted-foreground" aria-live="polite">
+							{chosenType.label} doesn't connect to {target.name}. Pick another item.
+						</p>
+					{/if}
 				{/if}
-			{/if}
-			{#if error}
-				<p role="alert" class="text-sm text-destructive">{error}</p>
-			{/if}
-			<div class="flex justify-end gap-2">
+				{#if error}
+					<p role="alert" class="text-sm text-destructive">{error}</p>
+				{/if}
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={sending || !target || !typeSlug || !targetFits}>
 					{sending ? 'Connecting…' : 'Connect'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

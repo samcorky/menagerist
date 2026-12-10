@@ -605,7 +605,7 @@
 			{confirming?.description}
 			Only start it when you need to.
 		</ResponsiveDialog.Description>
-		<div class="mt-4 flex justify-end gap-2">
+		<ResponsiveDialog.Footer>
 			<Button variant="outline" class="pointer-coarse:h-11" onclick={() => (confirming = null)}>
 				Cancel
 			</Button>
@@ -619,7 +619,7 @@
 			>
 				Run now
 			</Button>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 

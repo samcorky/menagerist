@@ -124,14 +124,14 @@
 					<p class="text-sm text-destructive" role="alert">{error}</p>
 				{/if}
 			{/if}
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button type="button" variant="outline" onclick={() => (open = false)} disabled={sending}>
 					Cancel
 				</Button>
 				<Button type="submit" disabled={!chosen || sending}>
 					{sending ? 'Connecting…' : 'Connect'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
