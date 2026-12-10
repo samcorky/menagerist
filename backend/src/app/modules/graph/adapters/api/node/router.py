@@ -663,7 +663,7 @@ async def list_node_history(
         ),
         **error_response(
             EdgeTypeNotFoundError,
-            detail="Relationship 'contains' not found",
+            detail="Connection type 'contains' not found",
         ),
         **error_response(
             ReachTooLargeError,
@@ -734,7 +734,7 @@ async def list_node_contents(
         ),
         **error_response(
             EdgeTypeNotFoundError,
-            detail="Relationship 'contains' not found",
+            detail="Connection type 'contains' not found",
         ),
         **error_response(
             ReachTooLargeError,

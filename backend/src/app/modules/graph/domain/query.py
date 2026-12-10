@@ -790,7 +790,7 @@ def _depth(
     except InvalidReachDepthError as error:
         raise InvalidQueryError(str(error), path=path) from error
     if depth > 1 and (relationship is None or direction == "any"):
-        msg = "More than one step needs a relationship and a direction of out or in."
+        msg = "More than one step needs a connection type and a direction of out or in."
         raise InvalidQueryError(msg, path=path)
     return depth
 

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
 
-/** Item types and relationship types: a compact list, with the editor in a dialog. */
+/** Item types and connection types: a compact list, with the editor in a dialog. */
 const { makeItemType, cleanUp } = ownedData();
 
 test.afterEach(({ request }) => cleanUp(request));
@@ -104,7 +104,7 @@ test('cancelling an untouched editor of a type with fields closes it without ask
 	await request.delete(`/api/v1/node-types/${id}`);
 });
 
-test('cancelling an untouched editor of a relationship type with fields closes it without asking', async ({
+test('cancelling an untouched editor of a connection type with fields closes it without asking', async ({
 	page,
 	request
 }) => {
@@ -117,8 +117,8 @@ test('cancelling an untouched editor of a relationship type with fields closes i
 	const { id } = (await made.json()) as { id: string };
 
 	await page.goto('/library/connection-types');
-	await row(page, label).getByRole('button', { name: 'Edit relationship type' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Edit relationship type' });
+	await row(page, label).getByRole('button', { name: 'Edit connection type' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit connection type' });
 	await expect(dialog.getByLabel('Field label').first()).toHaveValue('Rating');
 	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect(dialog).toBeHidden();
@@ -126,17 +126,17 @@ test('cancelling an untouched editor of a relationship type with fields closes i
 	await request.delete(`/api/v1/edge-types/${id}`);
 });
 
-test('New relationship type opens an editor in a dialog', async ({ page }) => {
+test('New connection type opens an editor in a dialog', async ({ page }) => {
 	const label = uniqueName('Dialog link');
 	await page.goto('/library/connection-types');
-	await page.getByRole('button', { name: 'New relationship type', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'New relationship type' });
+	await page.getByRole('button', { name: 'New connection type', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'New connection type' });
 	await expect(dialog).toBeVisible();
 	await dialog.getByLabel('Label', { exact: true }).fill(label);
-	await dialog.getByRole('button', { name: 'Add relationship type' }).click();
+	await dialog.getByRole('button', { name: 'Add connection type' }).click();
 	await expect(page.getByText('Connection type created')).toBeVisible();
 	await expect(dialog).toBeHidden();
 	await expect(row(page, label)).toBeVisible();
 	// Clean up the type this spec made.
-	await row(page, label).getByRole('button', { name: 'Delete relationship type' }).click();
+	await row(page, label).getByRole('button', { name: 'Delete connection type' }).click();
 });

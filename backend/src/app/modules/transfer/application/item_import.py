@@ -387,7 +387,7 @@ class _Importer:
             slug = column.relationship_type
             if not await self.graph.slug_taken(EntityKind.RELATIONSHIP_TYPE, slug):
                 raise InvalidImportFileError(
-                    f"You have no relationship type called '{slug}'."
+                    f"You have no connection type called '{slug}'."
                 )
 
     async def plan(

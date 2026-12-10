@@ -41,7 +41,7 @@ test('limits a connection type in the editor and offers only fitting items', asy
 
 	const label = `${stamp} Signed by`;
 	await page.goto('/library/connection-types');
-	await page.getByRole('button', { name: 'New relationship type' }).click();
+	await page.getByRole('button', { name: 'New connection type' }).click();
 	await page.getByLabel('Label', { exact: true }).fill(label);
 	// Search for each item type and pick it; the choice shows as a chip.
 	for (const [end, itemType] of [
@@ -65,7 +65,7 @@ test('limits a connection type in the editor and offers only fitting items', asy
 	await page.getByRole('option', { name: bookType.label, exact: true }).click();
 	await page.keyboard.press('Escape');
 	await expect(page.getByPlaceholder('Search item types…')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Add relationship type' }).click();
+	await page.getByRole('button', { name: 'Add connection type' }).click();
 	await expect(page.getByText('Connection type created')).toBeVisible();
 	await expect(page.getByText(`Joins ${bookType.label} to ${personType.label}`)).toBeVisible();
 

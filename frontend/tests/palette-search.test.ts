@@ -102,7 +102,7 @@ describe('matchPages', () => {
 		expect(matchPages('explo')).toEqual([{ label: 'Explore', path: '/explore' }]);
 	});
 	it('matches on keyword', () => {
-		expect(matchPages('connections').map((p) => p.label)).toEqual(['Relationships']);
+		expect(matchPages('connections').map((p) => p.label)).toEqual(['Connection types']);
 	});
 	it('yields nothing for an empty query', () => {
 		expect(matchPages('')).toEqual([]);

@@ -72,7 +72,7 @@ test('finds items by a connection, a linked item and a filter on the linked item
 	const dialog = await addConnectionRow(page);
 
 	await dialog
-		.getByLabel('Condition 1, relationship')
+		.getByLabel('Condition 1, connection type')
 		.selectOption({ label: `${data.label} / Director of ${data.suffix}` });
 	await shot(page, 'connection-desktop-row');
 	await dialog.getByLabel('Condition 1, direction').selectOption({ label: 'From this item' });
@@ -132,7 +132,7 @@ test('shows the connection builder on a phone in both colour schemes', async ({
 	await page.goto('/items');
 	await page.getByRole('button', { name: /^Filters/ }).click();
 	const dialog = await addConnectionRow(page);
-	await dialog.getByLabel('Condition 1, relationship').selectOption({ index: 1 });
+	await dialog.getByLabel('Condition 1, connection type').selectOption({ index: 1 });
 	await dialog.getByRole('button', { name: 'Condition 1, filter the linked item' }).click();
 	await shot(page, 'connection-phone-light');
 	await page.emulateMedia({ colorScheme: 'dark' });
@@ -209,7 +209,7 @@ test('builds "films with no viewing", saves it, and a new viewing takes the film
 	const dialog = await addConnectionRow(page);
 	await dialog.getByLabel('Condition 1, operator').selectOption({ label: 'Has no connection' });
 	await dialog
-		.getByLabel('Condition 1, relationship')
+		.getByLabel('Condition 1, connection type')
 		.selectOption({ label: `${films.label} / Viewings ${films.suffix}` });
 	await dialog.getByLabel('Condition 1, direction').selectOption({ label: 'To this item' });
 	await expect(link(page, films.unseen.name)).toBeVisible();
@@ -247,7 +247,7 @@ test('builds "connected to an item" and "a linked item of a type", and saves the
 	await page.getByRole('button', { name: /^Filters/ }).click();
 	const dialog = await addConnectionRow(page);
 	await dialog
-		.getByLabel('Condition 1, relationship')
+		.getByLabel('Condition 1, connection type')
 		.selectOption({ label: `${films.label} / Viewings ${films.suffix}` });
 	await dialog.getByLabel('Condition 1, direction').selectOption({ label: 'To this item' });
 
@@ -284,7 +284,7 @@ test('builds "connected to an item" and "a linked item of a type", and saves the
 	await expect(link(page, films.unseen.name)).toHaveCount(0);
 });
 
-test('a deleted relationship type shows a warning and an empty list, not an error', async ({
+test('a deleted connection type shows a warning and an empty list, not an error', async ({
 	page,
 	request
 }) => {
@@ -368,7 +368,7 @@ test('finds what is inside a box at any depth', async ({ page, request }) => {
 	await page.getByPlaceholder('Search items…').fill(shed.name);
 	await page.getByRole('option', { name: new RegExp(shed.name) }).click();
 	await dialog
-		.getByLabel('Condition 1, relationship')
+		.getByLabel('Condition 1, connection type')
 		.selectOption({ label: `${label} / Inside ${suffix}` });
 	await dialog.getByLabel('Condition 1, direction').selectOption({ label: 'To this item' });
 

@@ -62,7 +62,7 @@
 	<div class="flex flex-wrap items-center gap-2">
 		<NativeSelect.Root
 			class="min-w-0 flex-1 basis-48 sm:max-w-72 [&_select]:h-9"
-			aria-label="{name}, relationship"
+			aria-label="{name}, connection type"
 			value={condition.relationship ?? ''}
 			onchange={(e) => onRelationship(e.currentTarget.value)}
 		>
@@ -70,7 +70,7 @@
 			{#if unlisted && condition.relationship}
 				<NativeSelect.Option value={condition.relationship}>
 					{view.relationships === null
-						? 'Loading relationships…'
+						? 'Loading connection types…'
 						: `${condition.relationship} (no longer exists)`}
 				</NativeSelect.Option>
 			{/if}
@@ -109,12 +109,12 @@
 
 	{#if view.relationshipsFailed}
 		<div class="flex flex-wrap items-center gap-2">
-			<p role="alert" class="text-sm text-destructive">Could not load your relationships.</p>
+			<p role="alert" class="text-sm text-destructive">Could not load your connection types.</p>
 			<Button
 				variant="outline"
 				size="sm"
 				class="min-h-9"
-				aria-label="{name}, retry loading relationships"
+				aria-label="{name}, retry loading connection types"
 				onclick={() => view.retryRelationships()}
 			>
 				Retry

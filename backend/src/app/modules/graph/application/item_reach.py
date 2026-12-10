@@ -42,7 +42,7 @@ async def reach_from_item(
     guard.assert_can_view(actor, start.owner_id)
     edge_type = await repos.edge_types.get_by_slug(relationship, scope=scope)
     if edge_type is None:
-        raise EdgeTypeNotFoundError(f"Relationship '{relationship}' not found")
+        raise EdgeTypeNotFoundError(f"Connection type '{relationship}' not found")
     if edge_type.holder == "none":
         raise RelationshipHoldsNothingError(
             f"'{relationship}' does not hold items, so it has no contents or path"
