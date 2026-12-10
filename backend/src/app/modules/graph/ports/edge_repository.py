@@ -63,6 +63,14 @@ class EdgeRepository(Protocol):
         """
         ...
 
+    async def retype(self, old: str, new: str, *, scope: ContentFilter) -> int:
+        """Give every connection in `scope` of type `old` the type `new`.
+
+        Deleted ones included, so a restored connection keeps its type. Returns the
+        count.
+        """
+        ...
+
     async def has_edges_of_type(self, type_slug: str, *, scope: ContentFilter) -> bool:
         """Return True if any non-deleted edges reference `type_slug`."""
         ...

@@ -140,6 +140,17 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
             updated_at=now,
         )
 
+    def rename_slug(self, slug: str) -> None:
+        """Change the slug. Whatever names the type by it must be changed too.
+
+        Raises:
+            ValidationError: If nothing usable remains of `slug`.
+        """
+        if not slugify(slug):
+            raise ValidationError("slug must contain a letter or a number")
+        with self.changing():
+            self.slug = Slug(slug)
+
     def update(
         self,
         *,
@@ -154,7 +165,7 @@ class EdgeType(Identifiable, Owned, SoftDeletable):
         parent: str | None = None,
         clear_parent: bool = False,
     ) -> None:
-        """Apply partial changes. Slug is immutable.
+        """Apply partial changes; the slug changes only through `rename_slug`.
 
         An empty `source_types` or `target_types` removes that limit.
 

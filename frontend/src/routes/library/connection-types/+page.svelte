@@ -110,8 +110,12 @@
 		}
 	}
 
+	// Only an existing type's slug can be edited; a new one takes its label's.
+	let slug = $state('');
+
 	function openCreate() {
 		editingId = null;
+		slug = '';
 		label = '';
 		reverseLabel = '';
 		description = '';
@@ -128,6 +132,7 @@
 
 	function openEdit(et: EdgeTypeResponse) {
 		editingId = et.id;
+		slug = et.slug;
 		label = et.label;
 		reverseLabel = et.reverse_label ?? '';
 		description = et.description ?? '';
@@ -148,9 +153,11 @@
 		saving = true;
 		if (editingId) {
 			const id = editingId;
+			const before = relTypes.find((et) => et.id === id)?.slug ?? slug;
 			const result = await updateEdgeType({
 				path: { edge_type_id: id },
 				body: {
+					slug: slugify(slug) === before ? undefined : slug,
 					label,
 					reverse_label: reverseLabel || null,
 					description: description || null,
@@ -165,7 +172,11 @@
 			if (result.error || !result.data) {
 				toast.error("Couldn't save changes", { description: errorMessage(result.error) });
 			} else {
-				list.rows = relTypes.map((et) => (et.id === id ? result.data! : et));
+				// Subtypes name their parent by its slug, so a rename moves them too.
+				list.rows = relTypes.map((et) => {
+					if (et.id === id) return result.data!;
+					return et.parent === before ? { ...et, parent: result.data!.slug } : et;
+				});
 				editorOpen = false;
 				toast.success('Saved');
 				void readAllTypes();
@@ -376,6 +387,7 @@
 	busyLabel={editingId ? 'Saving…' : 'Adding…'}
 	busy={saving}
 	value={{
+		slug,
 		label,
 		reverseLabel,
 		description,
@@ -408,6 +420,27 @@
 			placeholder="e.g. Director of (optional)"
 		/>
 	</div>
+	{#if editingId}
+		<div class="space-y-1.5">
+			<Label for="rel-slug">Slug</Label>
+			<Input
+				id="rel-slug"
+				bind:value={slug}
+				type="text"
+				class="font-mono"
+				aria-describedby="rel-slug-help"
+				maxlength={100}
+				required
+			/>
+			<p id="rel-slug-help" class="text-xs text-muted-foreground">
+				{#if slug && slugify(slug) !== slug}Saved as <span class="font-mono">
+						{slugify(slug)}
+					</span>.{/if}
+				Its name in the API and in exports. Changing it takes your connections, subtypes and smart collections
+				with it; anything outside the app that uses the old one needs changing by hand.
+			</p>
+		</div>
+	{/if}
 	<ParentTypeField bind:parent types={allTypes} editing={editingType} kind="connection" />
 	<div class="space-y-1.5">
 		<Label for="rel-description">Description</Label>

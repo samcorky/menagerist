@@ -53,6 +53,10 @@ class EdgeTypeRepository(Protocol):
         """List every non-deleted subtype of the type with slug `parent` in `scope`."""
         ...
 
+    async def reparent(self, old: str, new: str, *, scope: ContentFilter) -> None:
+        """Point every subtype in `scope` of `old` at `new`, deleted ones included."""
+        ...
+
     async def list_deleted_before(
         self, cutoff: datetime, *, after: uuid.UUID | None, limit: int
     ) -> builtins.list[EdgeType]:

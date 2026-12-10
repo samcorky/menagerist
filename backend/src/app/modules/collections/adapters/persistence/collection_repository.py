@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.collections.adapters.persistence.models import CollectionModel
@@ -194,6 +194,23 @@ class SqlAlchemyCollectionRepository:
         return CollectionModel.deleted_at.is_not(None) & owned_by(
             CollectionModel, scope.user_id
         )
+
+    async def list_with_stored_queries(
+        self, *, scope: ContentFilter
+    ) -> builtins.list[Collection]:
+        """List collections, deleted ones included, holding a definition or totals."""
+        stmt = (
+            select(CollectionModel)
+            .where(owned_by(CollectionModel, scope.user_id))
+            .where(
+                or_(
+                    CollectionModel.definition.is_not(None),
+                    CollectionModel.summary.is_not(None),
+                )
+            )
+        )
+        result = await self._session.execute(stmt)
+        return [_to_domain(model) for model in result.scalars()]
 
     async def get_deleted(
         self, collection_id: uuid.UUID, *, scope: ContentFilter

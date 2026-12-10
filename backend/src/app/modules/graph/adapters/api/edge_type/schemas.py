@@ -100,6 +100,14 @@ class UpdateEdgeTypeRequest(RequestModel):
         json_schema_extra={"examples": [{"label": "Directed by", "directional": False}]}
     )
 
+    slug: str | None = Field(
+        description=(
+            "A new slug. Connections, subtypes and saved searches that named the "
+            + "old one are changed with it."
+        ),
+        default=None,
+        max_length=100,
+    )
     label: str | None = Field(
         description="Its name, read from the source item.", default=None
     )
@@ -136,6 +144,7 @@ class UpdateEdgeTypeRequest(RequestModel):
         """Convert to the application-layer command."""
         return UpdateEdgeTypeCommand(
             edge_type_id=edge_type_id,
+            slug=self.slug,
             label=self.label,
             reverse_label=self.reverse_label,
             description=self.description,

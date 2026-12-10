@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from sqlalchemy import and_, column, delete, exists, func, literal, or_, select
+from sqlalchemy import and_, column, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.modules.graph.adapters.persistence.models import EdgeModel
@@ -13,7 +14,6 @@ from app.platform.text_search import contains_any
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from datetime import datetime
 
     from sqlalchemy import ColumnElement, Select, SQLColumnExpression
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -176,6 +176,16 @@ class SqlAlchemyEdgeRepository:
             to_domain=_to_domain,
             with_total=True,
         )
+
+    async def retype(self, old: str, new: str, *, scope: ContentFilter) -> int:
+        """Move connections of type `old`, deleted ones included, to type `new`."""
+        stmt = (
+            update(EdgeModel)
+            .where(EdgeModel.type == old, owned_by(EdgeModel, scope.user_id))
+            .values(type=new, updated_at=datetime.now(UTC))
+            .returning(EdgeModel.id)
+        )
+        return len((await self._session.execute(stmt)).all())
 
     async def has_edges_of_type(self, type_slug: str, *, scope: ContentFilter) -> bool:
         """Return True if any non-deleted edges reference `type_slug`."""
