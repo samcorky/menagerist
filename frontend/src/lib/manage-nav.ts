@@ -206,7 +206,8 @@ export function manageGroups(can: ManagePermissionCheck): ManageGroup[] {
  */
 export function navigationPeers(): ReadonlySet<string> {
 	const entries = [...mainDestinations, ...manageGroups(() => true).flatMap((g) => g.items)];
-	return new Set([...entries.map((item) => item.href), '/settings', '/admin']);
+	// The two hubs, and the bottom bar's New.
+	return new Set([...entries.map((item) => item.href), '/settings', '/admin', '/items/new']);
 }
 
 /** The hub pages themselves, which list the entries below them rather than being one. */

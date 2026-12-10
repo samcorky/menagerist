@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { ArrowLeft } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -31,6 +30,7 @@
 	import RunMadeLinks from '$lib/components/run-made-links.svelte';
 	import RunReviewItem from '$lib/components/run-review-item.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import BackButton from '$lib/components/back-button.svelte';
 	import { Progress } from '$lib/components/ui/progress/index.js';
 
 	// A run in the enrichment queue (#1108): how far it has got, the controls over it, and the
@@ -128,10 +128,7 @@
 </svelte:head>
 
 <Page width="reading" class="gap-5">
-	<Button href={resolve('/sources')} variant="ghost" size="sm" class="-ml-2 self-start">
-		<ArrowLeft class="size-4" aria-hidden="true" />
-		Sources
-	</Button>
+	<BackButton fallback={resolve('/sources')} />
 
 	{#if missing}
 		<div class="rounded-xl border bg-card p-5">

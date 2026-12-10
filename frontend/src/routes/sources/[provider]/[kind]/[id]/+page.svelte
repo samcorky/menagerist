@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { ArrowLeft, ExternalLink } from '@lucide/svelte';
+	import { ExternalLink } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -45,6 +45,7 @@
 	import SourceCredits from '$lib/components/source-credits.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import BackButton from '$lib/components/back-button.svelte';
 
 	// One record at one source (#1009): the record, what the source states is linked to it, and
 	// which of those the person has. A missing one can be added as an item type whose saved source
@@ -194,10 +195,7 @@
 </svelte:head>
 
 <Page width="reading" class="gap-5">
-	<Button href={resolve('/sources')} variant="ghost" size="sm" class="-ml-2 self-start">
-		<ArrowLeft class="size-4" aria-hidden="true" />
-		Sources
-	</Button>
+	<BackButton fallback={resolve('/sources')} />
 
 	{#if loading}
 		{#if skeleton.show}

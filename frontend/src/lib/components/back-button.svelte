@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { canGoBackInApp, replaceNext } from '$lib/in-app-history.js';
 	import { sidebar } from '$lib/sidebar.svelte';
+	import { goesUpNext } from '$lib/view-transition';
 
 	// `peer` marks a page that is also a sidebar destination. There "Back" would only return to
 	// whatever was open last, which the sidebar already offers, so it shows only where the sidebar
@@ -16,6 +17,7 @@
 		if (canGoBackInApp()) history.back();
 		else {
 			replaceNext();
+			goesUpNext();
 			// Callers pass an already-resolved path.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			void goto(fallback, { replaceState: true });
