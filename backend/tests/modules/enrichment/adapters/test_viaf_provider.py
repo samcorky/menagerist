@@ -66,26 +66,33 @@ def test_it_describes_itself_as_a_key_free_source() -> None:
     info = provider.info
 
     assert (info.key, info.label, info.needs_api_key) == ("viaf", "VIAF", False)
-    assert [kind.key for kind in info.kinds] == ["person"]
+    assert [(k.key, k.label) for k in info.kinds] == [
+        ("person", "People"),
+        ("organisation", "Organisations"),
+    ]
     assert provider.has_api_key is False
     assert info.pictures_saveable is False
     assert info.attribution
     assert "ODC-By" in info.attribution
 
 
-async def test_a_name_searches_people_and_organisations_by_the_names_indexes() -> None:
-    """The names-only indexes, in VIAF's lighter form, ranked by how widely held."""
+@pytest.mark.parametrize(
+    ("kind", "index"),
+    [("person", "local.personalNames"), ("organisation", "local.corporateNames")],
+)
+async def test_a_name_searches_the_names_index_of_its_kind(
+    kind: str, index: str
+) -> None:
+    """A kind asks its own names-only index, in VIAF's lighter form, best held first."""
     provider, http = _provider()
 
-    await provider.search("person", 'Pixar "x"', limit=3, offset=4)
+    await provider.search(kind, 'Pixar "x"', limit=3, offset=4)
 
     request = http.requests[0]
     assert request.url == SEARCH
     assert request.headers == {"Accept": "application/json"}
     assert request.params == {
-        "query": (
-            '(local.personalNames all "Pixar x" or local.corporateNames all "Pixar x")'
-        ),
+        "query": f'{index} all "Pixar x"',
         "recordSchema": "BriefVIAF",
         "sortKeys": "holdingscount",
         "maximumRecords": 3,
@@ -102,12 +109,11 @@ async def test_a_name_with_every_word_comes_before_one_that_only_mentions_them()
     """
     provider, _ = _provider()
 
-    found = await provider.search("person", "Pixar")
+    found = await provider.search("organisation", "Pixar")
 
     assert [(c.external_id, c.title, c.details) for c in found] == [
         ("154056027", "Pixar firma", ("Organisation",)),
         ("125399337", "Walt Disney company", ("Organisation",)),
-        ("59246335", "John Lasseter", ("Person", "1957-")),
     ]
     assert found[0].url == f"{BASE}/en/viaf/154056027"
     assert found[0].identifiers == ("viaf:154056027",)
@@ -127,6 +133,17 @@ async def test_words_are_matched_without_regard_to_case_or_accents() -> None:
     assert found[0].external_id == "59246335"
 
 
+async def test_a_kind_offers_only_its_own_names() -> None:
+    """A search for people leaves out an organisation the index let through."""
+    provider, _ = _provider()
+
+    people = await provider.search("person", "Pixar")
+
+    assert [(c.external_id, c.details) for c in people] == [
+        ("59246335", ("Person", "1957-"))
+    ]
+
+
 async def test_a_place_or_a_title_is_not_offered() -> None:
     """Only a person's or an organisation's name is a record of this kind."""
     body = _load("search_pixar.json")
@@ -137,7 +154,7 @@ async def test_a_place_or_a_title_is_not_offered() -> None:
     )
     provider, _ = _provider(**{SEARCH: body})
 
-    found = await provider.search("person", "pixar")
+    found = await provider.search("organisation", "pixar")
 
     assert [c.external_id for c in found] == ["125399337"]
 
@@ -441,3 +458,15 @@ def test_a_cluster_without_a_number_is_not_one() -> None:
 def test_a_full_stop_ends_only_an_initial(heading: str, name: str) -> None:
     """A spelt-out forename loses the stop VIAF ends it with; an initial keeps it."""
     assert viaf_provider._written(heading, personal=True)[0] == name
+
+
+async def test_a_person_is_not_found_as_an_organisation() -> None:
+    """A number, an id or a pasted link answers only for the kind that was asked."""
+    provider, _ = _provider()
+
+    assert await provider.search("organisation", TOLKIEN) == []
+    assert await provider.find("organisation", [f"viaf:{TOLKIEN}"]) == []
+    with pytest.raises(NotFoundError):
+        await provider.fetch("organisation", TOLKIEN)
+    with pytest.raises(NotFoundError):
+        await provider.record("organisation", TOLKIEN)

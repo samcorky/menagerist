@@ -57,7 +57,12 @@ MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 50
 # A shared id names one cluster; the lookups by id return that one or nothing.
 _JSON: Final = {"Accept": "application/json"}
-_KINDS: Final = ("person",)
+# Each kind is one name type of VIAF's, searched in its own index.
+_NAME_TYPES: Final = {"person": "personal", "organisation": "corporate"}
+_INDEXES: Final = {
+    "person": "local.personalNames",
+    "organisation": "local.corporateNames",
+}
 _VIAF_ID: Final = re.compile(
     r"(?:https?://(?:www\.)?viaf\.org/(?:en/)?viaf/)?([1-9][0-9]{0,11})/?"
 )
@@ -83,7 +88,10 @@ _TRY_AGAIN: Final = frozenset(
 _INFO: Final = ProviderInfo(
     key="viaf",
     label="VIAF",
-    kinds=(RecordKind(key="person", label="People and organisations"),),
+    kinds=(
+        RecordKind(key="person", label="People"),
+        RecordKind(key="organisation", label="Organisations"),
+    ),
     needs_api_key=False,
     attribution=(
         "Data from VIAF, the Virtual International Authority File run by OCLC, "
@@ -115,7 +123,7 @@ class ViafProvider:
     async def search(
         self, kind: str, text: str, *, limit: int = 10, offset: int = 0
     ) -> list[Candidate]:
-        """Return up to `limit` people and organisations matching `text`.
+        """Return up to `limit` people or organisations (by `kind`) matching `text`.
 
         A VIAF number or link, a Wikidata id and an ISNI look the one cluster up.
 
@@ -130,7 +138,7 @@ class ViafProvider:
             if offset > 0:
                 return []
             found = await self._cluster(f"/viaf/{direct.group(1)}")
-            return [_candidate(found)] if found and _is_name(found) else []
+            return [_candidate(found)] if found and _is_name(found, kind) else []
         if shared := _shared_id(query):
             return await self.find(kind, [shared]) if offset == 0 else []
         words = " ".join(_QUOTING.sub(" ", query).split())
@@ -139,17 +147,14 @@ class ViafProvider:
         body = await self._request(
             "/viaf/search",
             {
-                "query": (
-                    f'(local.personalNames all "{words}"'
-                    + f' or local.corporateNames all "{words}")'
-                ),
+                "query": f'{_INDEXES[kind]} all "{words}"',
                 "recordSchema": "BriefVIAF",
                 "sortKeys": "holdingscount",
                 "maximumRecords": min(max(limit, 1), _MAX_LIMIT),
                 "startRecord": max(offset, 0) + 1,
             },
         )
-        names = [found for found in viaf.clusters(body) if _is_name(found)]
+        names = [found for found in viaf.clusters(body) if _is_name(found, kind)]
         # VIAF matches a word anywhere in a cluster's headings (a merged work title, a
         # related name) and ranks by how widely held a name is, so a well-held name that
         # only mentions the words would lead. A name that holds every word comes first.
@@ -173,7 +178,7 @@ class ViafProvider:
             if path is None:
                 continue
             if found := await self._cluster(path):
-                return [_candidate(found)] if _is_name(found) else []
+                return [_candidate(found)] if _is_name(found, kind) else []
         return []
 
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
@@ -184,7 +189,7 @@ class ViafProvider:
             ProviderUnavailableError: If a request fails.
         """
         _require_kind(kind)
-        cluster = await self._named(external_id)
+        cluster = await self._named(kind, external_id)
         found = viaf.viaf_id(cluster) or external_id
         ids = viaf.source_ids(cluster)
         fields: dict[str, Any] = {
@@ -212,7 +217,7 @@ class ViafProvider:
             ProviderUnavailableError: If a request fails.
         """
         _require_kind(kind)
-        return SourceRecord(record=_candidate(await self._named(external_id)))
+        return SourceRecord(record=_candidate(await self._named(kind, external_id)))
 
     async def image(self, ref: str) -> ProviderImage:
         """Refuse: this source offers no pictures.
@@ -231,16 +236,16 @@ class ViafProvider:
         """
         return await self.image(ref)
 
-    async def _named(self, external_id: str) -> Cluster:
-        """The person or organisation the number names, or not found."""
+    async def _named(self, kind: str, external_id: str) -> Cluster:
+        """The person or organisation (by `kind`) the number names, or not found."""
         found = (
             await self._cluster(f"/viaf/{external_id}")
             if re.fullmatch(r"[1-9][0-9]{0,11}", external_id)
             else None
         )
-        if found is not None and _is_name(found):
+        if found is not None and _is_name(found, kind):
             return found
-        msg = f"VIAF has no person or organisation '{external_id}'."
+        msg = f"VIAF has no {kind} '{external_id}'."
         raise NotFoundError(msg)
 
     async def _cluster(self, path: str) -> Cluster | None:
@@ -271,7 +276,7 @@ class ViafProvider:
 
 
 def _require_kind(kind: str) -> None:
-    if kind not in _KINDS:
+    if kind not in _NAME_TYPES:
         msg = f"VIAF has no records of kind '{kind}'."
         raise UnknownRecordKindError(msg)
 
@@ -309,9 +314,9 @@ def _lookup_path(scheme: str, value: str) -> str | None:
     return f"/viaf/sourceID/{quote(f'{source}|{value}', safe='')}"
 
 
-def _is_name(cluster: Cluster) -> bool:
-    """Whether it names a person or an organisation, not a place or a title."""
-    return viaf.name_type(cluster) in {"personal", "corporate"}
+def _is_name(cluster: Cluster, kind: str) -> bool:
+    """Whether it names a person or organisation as `kind` asks, not a place or work."""
+    return viaf.name_type(cluster) == _NAME_TYPES[kind]
 
 
 def _name(cluster: Cluster) -> str:
