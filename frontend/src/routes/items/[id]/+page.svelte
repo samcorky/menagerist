@@ -1276,19 +1276,31 @@
 								{/if}
 							</div>
 							<div class="mt-2 max-w-xs space-y-1.5">
-								{#if !node?.type}
-									<p class="text-xs text-muted-foreground">No item type - pick or create one:</p>
+								<!-- A type already set is changed while editing; a missing one can be set at once. -->
+								{#if node?.type && mode === 'read'}
+									<p
+										data-testid="item-type"
+										class="flex items-center gap-1.5 text-sm text-muted-foreground"
+									>
+										<TypeIcon icon={typeLook.icon} colour={typeLook.colour} class="text-sm" />
+										<span class="sr-only">Item type:</span>
+										<span class="min-w-0 truncate">{typeOfNode?.label ?? node.type}</span>
+									</p>
+								{:else}
+									{#if !node?.type}
+										<p class="text-xs text-muted-foreground">No item type - pick or create one:</p>
+									{/if}
+									{#key typePickerKey}
+										<TypePicker
+											value={node?.type ?? null}
+											{nodeTypes}
+											allowClear={!!node?.type}
+											disabled={settingType}
+											oncreate={(type) => (nodeTypes = [...nodeTypes, type])}
+											onchange={requestType}
+										/>
+									{/key}
 								{/if}
-								{#key typePickerKey}
-									<TypePicker
-										value={node?.type ?? null}
-										{nodeTypes}
-										allowClear={!!node?.type}
-										disabled={settingType}
-										oncreate={(type) => (nodeTypes = [...nodeTypes, type])}
-										onchange={requestType}
-									/>
-								{/key}
 							</div>
 						</div>
 						{#if !loading}
