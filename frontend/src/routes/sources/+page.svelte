@@ -295,12 +295,16 @@
 						{#if group.source}
 							<NativeSelectOptGroup label={group.source}>
 								{#each group.kinds as kind (kind.key)}
-									<NativeSelectOption value={kind.key}>{kind.label}</NativeSelectOption>
+									<NativeSelectOption value={kind.key}>
+										{kind.label}{group.source ? ` · ${group.source}` : ''}
+									</NativeSelectOption>
 								{/each}
 							</NativeSelectOptGroup>
 						{:else}
 							{#each group.kinds as kind (kind.key)}
-								<NativeSelectOption value={kind.key}>{kind.label}</NativeSelectOption>
+								<NativeSelectOption value={kind.key}>
+									{kind.label}{group.source ? ` · ${group.source}` : ''}
+								</NativeSelectOption>
 							{/each}
 						{/if}
 					{/each}
