@@ -7,7 +7,13 @@ import { allowsItemType, type ParentsByType } from '$lib/connection-limits';
 import { foldText } from '$lib/fold-text';
 
 /** The few things a linked name needs of the item it goes to. */
-export type LinkedItem = { id: string; name: string; type?: string | null };
+export type LinkedItem = {
+	id: string;
+	name: string;
+	type?: string | null;
+	description?: string | null;
+	created_at?: string;
+};
 
 /** One way a name's item could be connected to the item the name is on. */
 export type Way = { key: string; label: string; typeSlug: string; reverse: boolean };
@@ -17,6 +23,19 @@ export type Way = { key: string; label: string; typeSlug: string; reverse: boole
  * be connected (none once it is, or where no connection type fits), and a call to make the one
  * the person picks.
  */
+/**
+ * The line that tells two items of one name apart: their type, then their description, or when
+ * there is none, when they were added.
+ */
+export function tellApart(
+	item: LinkedItem,
+	typeLabel: string | undefined,
+	added: (value: string) => string
+): string {
+	const about = item.description?.trim() || (item.created_at && `Added ${added(item.created_at)}`);
+	return [typeLabel, about].filter(Boolean).join(' · ');
+}
+
 export type ResolvedName = LinkedItem & {
 	look: TypeLook | null;
 	ways: Way[];
@@ -31,6 +50,21 @@ const KEY = Symbol('name-links');
 /** Offer an item page's name links to the widgets below it that show its fields. */
 export function provideNameLinks(links: NameLinks): void {
 	setContext(KEY, links);
+}
+
+const CHOICES_KEY = Symbol('name-choices');
+
+/** Looks a name up that is several of the person's items: each of them, or none. */
+export type NameChoices = (name: string) => ResolvedName[];
+
+/** Offer the names that are several items, so each can ask which one is meant. */
+export function provideNameChoices(choices: NameChoices): void {
+	setContext(CHOICES_KEY, choices);
+}
+
+/** The name choices offered above, or undefined where none are. */
+export function nameChoices(): NameChoices | undefined {
+	return hasContext(CHOICES_KEY) ? getContext<NameChoices>(CHOICES_KEY) : undefined;
 }
 
 /** The name links offered above, or undefined where none are (a preview, a settings page). */
@@ -75,20 +109,19 @@ export function namesIn(kind: string | undefined, value: unknown): string[] {
 }
 
 /**
- * Each name that is exactly one item among `candidates`, ignoring case and accents, matched to
- * it. A name that is no item, or is several (a "which one?" for later), is left out. Only items
- * of `lookIn` types count, and never `selfId`, the item the names are on.
+ * Each name's items among `candidates`, ignoring case and accents: only items of `lookIn`
+ * types, never `selfId` (the item the names are on), each once however many searches returned
+ * it. A name no item has is left out.
  */
-export function linkNames(
+function itemsNamed(
 	names: readonly string[],
 	candidates: readonly LinkedItem[],
 	lookIn: readonly string[],
 	selfId: string,
 	parents?: ParentsByType
-): Map<string, LinkedItem> {
-	const links = new Map<string, LinkedItem>();
-	if (lookIn.length === 0) return links;
-	// Several searches can answer with the same item; it is still one.
+): Map<string, LinkedItem[]> {
+	const found = new Map<string, LinkedItem[]>();
+	if (lookIn.length === 0) return found;
 	const items = [...new Map(candidates.map((item) => [item.id, item])).values()];
 	for (const name of names) {
 		const key = foldText(name);
@@ -98,9 +131,42 @@ export function linkNames(
 				foldText(item.name) === key &&
 				allowsItemType(lookIn, item.type, parents)
 		);
+		if (same.length > 0) found.set(key, same);
+	}
+	return found;
+}
+
+/**
+ * Each name that is exactly one item among `candidates`, matched to it. A name that is no item,
+ * or is several (see `severalNamed`), is left out.
+ */
+export function linkNames(
+	names: readonly string[],
+	candidates: readonly LinkedItem[],
+	lookIn: readonly string[],
+	selfId: string,
+	parents?: ParentsByType
+): Map<string, LinkedItem> {
+	const links = new Map<string, LinkedItem>();
+	for (const [key, same] of itemsNamed(names, candidates, lookIn, selfId, parents)) {
 		if (same.length === 1) links.set(key, same[0]);
 	}
 	return links;
+}
+
+/** Each name that is two items or more, with them: a choice for the person, never a guess. */
+export function severalNamed(
+	names: readonly string[],
+	candidates: readonly LinkedItem[],
+	lookIn: readonly string[],
+	selfId: string,
+	parents?: ParentsByType
+): Map<string, LinkedItem[]> {
+	const several = new Map<string, LinkedItem[]>();
+	for (const [key, same] of itemsNamed(names, candidates, lookIn, selfId, parents)) {
+		if (same.length > 1) several.set(key, same);
+	}
+	return several;
 }
 
 /**

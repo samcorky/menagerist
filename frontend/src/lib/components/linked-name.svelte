@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { nameLinks, type Way } from '$lib/linked-names';
-	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
+	import { formatRelativeTime } from '$lib/format-date';
+	import { nameChoices, nameLinks, tellApart, type ResolvedName } from '$lib/linked-names';
+	import NameConnect from '$lib/components/name-connect.svelte';
+	import * as Popover from '$lib/components/ui/popover/index.js';
 
 	// A name in a field. When it is exactly one of the person's items, it links to that item, with
 	// a dotted underline (so a link is told from plain text without a colour) and its type's icon
-	// before it; otherwise it is plain text.
+	// before it. When it is several, it stays plain with a quiet "Which one?" that lists them to
+	// open or connect, never guessing. Otherwise it is plain text.
 	let { name }: { name: string } = $props();
 
 	// The icon is fetched only once a name turns out to be a link, so a page showing plain names
@@ -13,63 +16,63 @@
 	const typeIcon = () => import('./type-icon.svelte');
 
 	const links = nameLinks();
+	const choices = nameChoices();
 	const found = $derived(links?.(name));
-	let connecting = $state(false);
-
-	// Nothing is connected until the person picks; a way is only ever offered.
-	async function connect(way: Way) {
-		if (!found || connecting) return;
-		connecting = true;
-		await found.connect(way);
-		connecting = false;
-	}
+	const several = $derived(found ? [] : (choices?.(name) ?? []));
 </script>
 
-{#if found}
+{#snippet itemLink(item: ResolvedName)}
 	<a
-		href={resolve('/items/[id]', { id: found.id })}
+		href={resolve('/items/[id]', { id: item.id })}
 		data-testid="linked-name"
 		class="rounded-sm underline decoration-muted-foreground decoration-dotted underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
 	>
-		{#if found.look}
+		{#if item.look}
 			<span aria-hidden="true" class="mr-1 inline-block align-middle">
 				{#await typeIcon() then { default: TypeIcon }}
-					<TypeIcon icon={found.look.icon} colour={found.look.colour} class="text-xs" />
+					<TypeIcon icon={item.look.icon} colour={item.look.colour} class="text-xs" />
 				{/await}
 			</span>
-		{/if}{name}{#if found.look}<span class="sr-only"> ({found.look.label})</span>{/if}
+		{/if}{item.name}{#if item.look}<span class="sr-only"> ({item.look.label})</span>{/if}
 	</a>
-	{#if found.ways.length === 1}
-		<button
-			type="button"
-			data-testid="connect-name"
-			disabled={connecting}
-			aria-label="Connect {name} as {found.ways[0].label}"
-			class="ml-1 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-			onclick={() => connect(found.ways[0])}
-		>
-			Connect: {found.ways[0].label}
-		</button>
-	{:else if found.ways.length > 1}
-		<NativeSelect
-			size="sm"
-			data-testid="connect-name"
-			class="ml-1 align-middle"
-			disabled={connecting}
-			aria-label="Connect {name} as"
-			value=""
-			onchange={(event) => {
-				const way = found.ways.find((w) => w.key === event.currentTarget.value);
-				event.currentTarget.value = '';
-				if (way) void connect(way);
-			}}
-		>
-			<NativeSelectOption value="">Connect as…</NativeSelectOption>
-			{#each found.ways as way (way.key)}
-				<NativeSelectOption value={way.key}>{way.label}</NativeSelectOption>
-			{/each}
-		</NativeSelect>
-	{/if}
+{/snippet}
+
+{#if found}
+	{@render itemLink(found)}
+	<NameConnect {name} {found} />
+{:else if several.length > 1}
+	{name}
+	<Popover.Root>
+		<Popover.Trigger>
+			{#snippet child({ props })}
+				<button
+					{...props}
+					type="button"
+					data-testid="which-one"
+					aria-label="Which {name}? {several.length} of your items have this name"
+					class="ml-1 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					Which one?
+				</button>
+			{/snippet}
+		</Popover.Trigger>
+		<Popover.Content align="start" collisionPadding={8} class="w-80 max-w-[calc(100vw-2rem)] gap-2">
+			<p class="text-xs text-muted-foreground">{several.length} of your items are called {name}:</p>
+			<ul class="space-y-2">
+				{#each several as item (item.id)}
+					<li class="space-y-0.5">
+						<div class="flex flex-wrap items-center gap-x-1 gap-y-1">
+							{@render itemLink(item)}
+							<NameConnect name={item.name} found={item} />
+						</div>
+						<p class="truncate text-xs text-muted-foreground">
+							{tellApart(item, item.look?.label, formatRelativeTime)}
+						</p>
+					</li>
+				{/each}
+			</ul>
+		</Popover.Content>
+	</Popover.Root>
 {:else}
 	{name}
 {/if}
