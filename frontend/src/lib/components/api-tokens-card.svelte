@@ -562,7 +562,7 @@
 				<p class="text-xs text-muted-foreground">Give the token access to at least one area.</p>
 			{/if}
 
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button
 					type="button"
 					variant="outline"
@@ -580,7 +580,7 @@
 						Create token
 					{/if}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
@@ -639,7 +639,7 @@
 				</NativeSelect>
 			</div>
 
-			<div class="flex justify-end gap-2">
+			<ResponsiveDialog.Footer class="mt-0">
 				<Button
 					type="button"
 					variant="outline"
@@ -661,7 +661,7 @@
 						Generate new token
 					{/if}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
@@ -723,9 +723,9 @@
 						></pre>
 				</div>
 
-				<div class="flex justify-end">
+				<ResponsiveDialog.Footer class="mt-0 gap-0">
 					<Button type="button" class="pointer-coarse:h-11" onclick={closeSecret}>Done</Button>
-				</div>
+				</ResponsiveDialog.Footer>
 			</div>
 		{/if}
 	</ResponsiveDialog.Content>

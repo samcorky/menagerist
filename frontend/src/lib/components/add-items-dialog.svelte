@@ -173,8 +173,8 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={handleOpenChange}>
-	<ResponsiveDialog.Content title="Add items" size="lg">
-		<div class="mt-4 space-y-3">
+	<ResponsiveDialog.Content title="Add items" size="lg" pinned>
+		<ResponsiveDialog.Body class="space-y-3">
 			<input
 				bind:value={searchInput}
 				type="search"
@@ -184,7 +184,7 @@
 				class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
 			/>
 
-			<div class="max-h-72 overflow-y-auto rounded-md border" aria-busy={loading}>
+			<div class="rounded-md border" aria-busy={loading}>
 				{#if loadFailed}
 					<div class="flex flex-col items-start gap-2 p-4">
 						<p class="text-sm text-muted-foreground">Couldn't load your items.</p>
@@ -256,21 +256,20 @@
 			{#if addError}
 				<p role="alert" class="text-sm text-destructive">{addError}</p>
 			{/if}
-
-			<div class="flex justify-end gap-2">
-				<Button type="button" variant="outline" onclick={() => handleOpenChange(false)}>
-					Cancel
-				</Button>
-				<Button type="button" disabled={selectedCount === 0 || adding} onclick={handleAdd}>
-					{#if adding}
-						Adding…
-					{:else}
-						Add {selectedCount === 0
-							? 'items'
-							: `${selectedCount} ${selectedCount === 1 ? 'item' : 'items'}`}
-					{/if}
-				</Button>
-			</div>
-		</div>
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer>
+			<Button type="button" variant="outline" onclick={() => handleOpenChange(false)}>
+				Cancel
+			</Button>
+			<Button type="button" disabled={selectedCount === 0 || adding} onclick={handleAdd}>
+				{#if adding}
+					Adding…
+				{:else}
+					Add {selectedCount === 0
+						? 'items'
+						: `${selectedCount} ${selectedCount === 1 ? 'item' : 'items'}`}
+				{/if}
+			</Button>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
