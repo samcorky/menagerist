@@ -14,7 +14,7 @@
 	import { asApplied, familyLabel, inFamilyOrder } from '$lib/edge-types';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
+	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
@@ -152,12 +152,10 @@
 					</div>
 					<div class="space-y-1.5">
 						<Label for="bulk-connect-search">To this item</Label>
-						<Input
+						<SearchField
 							id="bulk-connect-search"
-							type="search"
 							bind:value={search}
 							placeholder="Search your items…"
-							autocomplete="off"
 						/>
 						<ul class="divide-y rounded-md border" aria-label="Matching items">
 							{#each choices as choice (choice.id)}

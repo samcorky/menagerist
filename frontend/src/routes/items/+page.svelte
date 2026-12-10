@@ -99,6 +99,7 @@
 	import { inFamilyOrder, typeNames } from '$lib/type-names';
 	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { matchContext } from '$lib/search-context';
+	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import { normaliseQuery } from '$lib/search-palette';
 	import { registerShortcut } from '$lib/shortcuts.svelte';
 
@@ -474,15 +475,6 @@
 		});
 	}
 
-	function focusRef(node: HTMLInputElement) {
-		searchEl = node;
-		return {
-			destroy() {
-				searchEl = null;
-			}
-		};
-	}
-
 	$effect(() => {
 		if (captureController.nodeCreationCount === 0) return;
 		untrack(() => void list.load(readParams(), { keepRows: true }));
@@ -562,14 +554,13 @@
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
-		<input
-			use:focusRef
+		<SearchField
+			bind:ref={searchEl}
 			onfocus={() => (searchFocused = true)}
 			onblur={() => (searchFocused = false)}
 			bind:value={searchInput}
-			type="search"
 			placeholder="Search your items…"
-			class="flex h-9 min-w-0 flex-1 basis-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none max-sm:order-1 max-sm:basis-0 sm:max-w-sm sm:basis-auto md:text-sm"
+			class="flex-1 basis-full max-sm:order-1 max-sm:basis-0 sm:max-w-sm sm:basis-auto"
 		/>
 		<!-- On a phone the search box and view toggle share a row, and Filters, Sort and Select the
 		     next: this group steps aside (contents) so its controls can be placed with `order`. -->

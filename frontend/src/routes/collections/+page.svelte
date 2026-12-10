@@ -33,6 +33,7 @@
 	import { offlineController } from '$lib/offline.svelte.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import QueryBuilder from '$lib/components/query-builder.svelte';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
@@ -351,12 +352,11 @@
 
 	{#if showControls}
 		<div class="flex flex-wrap items-center gap-2">
-			<input
+			<SearchField
 				bind:value={searchInput}
-				type="search"
 				placeholder="Search your collections…"
 				aria-label="Search your collections"
-				class="flex h-8 w-full min-w-0 flex-1 basis-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none sm:h-8 sm:max-w-sm sm:basis-auto sm:text-sm pointer-coarse:h-11"
+				class="flex-1 basis-full sm:max-w-sm sm:basis-auto"
 			/>
 			<NativeSelect.Root
 				size="sm"
