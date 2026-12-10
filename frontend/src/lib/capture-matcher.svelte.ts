@@ -8,9 +8,10 @@ import {
 import { confidentMatch, kindsToAsk, matchesOf, type CaptureMatch } from '$lib/capture-matches';
 
 /**
- * The records a scanned code finds at the sources of the chosen item type, shown in Quick
- * capture before the item is saved. It never blocks adding the item: no source, no match or a
- * source that is down all leave `matches` empty, and the form as it was.
+ * The records a scanned code or a typed name finds at the sources, offered before an item is
+ * saved: the chosen type's sources, or with no type those of every type. It never blocks adding
+ * the item: no source, no match or a source that is down all leave `matches` empty, and the
+ * form as it was.
  */
 export class CaptureMatcher {
 	matches = $state<CaptureMatch[]>([]);
@@ -19,28 +20,47 @@ export class CaptureMatcher {
 	/** Whether the choice was made for the person (one match) rather than by them. */
 	automatic = $state(false);
 	loading = $state(false);
+	/** Whether what was last asked was a scanned code rather than a typed name. */
+	byCode = $state(false);
 	private seq = 0;
+	private asked: string | null = null;
 
-	/** Look for `code` at the type's sources. A new search forgets the last. */
-	async search(type: NodeTypeResponse | undefined, code: string | null): Promise<void> {
+	/** Look for `text` at the sources. A new search forgets the last. */
+	async search(
+		type: NodeTypeResponse | undefined,
+		text: string | null,
+		byCode: boolean
+	): Promise<void> {
+		// A record the person picked stays while the type still takes it: the name typed to
+		// find it may be tidied afterwards. Another code is another thing.
+		const picked = this.automatic ? null : this.chosen;
+		if (picked && type && picked.typeIds.includes(type.id) && (!byCode || text === this.asked)) {
+			return;
+		}
 		const mine = ++this.seq;
 		this.matches = [];
 		this.chosen = null;
 		this.automatic = false;
-		if (!type || !code) {
+		this.asked = text;
+		this.byCode = byCode;
+		if (!text) {
 			this.loading = false;
 			return;
 		}
 		this.loading = true;
 		try {
-			const sources = await listTypeSources({ path: { node_type_id: type.id } });
-			const kinds = kindsToAsk(sources.data ?? []);
+			let kinds: { provider: string; kind: string }[] | undefined;
+			if (type) {
+				const sources = await listTypeSources({ path: { node_type_id: type.id } });
+				kinds = kindsToAsk(sources.data ?? []);
+				if (mine !== this.seq || kinds.length === 0) return;
+			}
+			// With no kinds named, the server asks those the person's types use.
+			const result = await lookUpRecords({ body: { text, kinds } });
 			if (mine !== this.seq) return;
-			if (kinds.length === 0) return;
-			const result = await lookUpRecords({ body: { text: code, kinds } });
-			if (mine !== this.seq) return;
-			this.matches = matchesOf(result.data ?? []);
-			const only = confidentMatch(this.matches);
+			this.matches = matchesOf(result.data ?? [], type?.id);
+			// Only a code in a chosen type is sure enough to fill in without asking.
+			const only = type && byCode ? confidentMatch(this.matches) : null;
 			this.chosen = only;
 			this.automatic = only !== null;
 		} catch {

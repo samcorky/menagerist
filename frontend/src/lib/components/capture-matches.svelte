@@ -4,21 +4,25 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 
-	// What the scanned code found at the type's sources: one record is used straight away, with
-	// a line saying where it came from; several are listed to choose from; none shows nothing.
+	// What a scanned code or a typed name found at the sources: one record for a code in a chosen
+	// type is used straight away, with a line saying where it came from; otherwise the records are
+	// listed to choose from; none shows nothing.
 	let {
 		matcher,
 		onuse,
-		onundo
+		onundo,
+		typeName
 	}: {
 		matcher: CaptureMatcher;
 		/** A record was used, by the person or for them. */
 		onuse: (match: CaptureMatch) => void;
 		onundo: (match: CaptureMatch) => void;
+		/** The type choosing this record would set, while the item has none. */
+		typeName?: (match: CaptureMatch) => string | undefined;
 	} = $props();
 
 	let changing = $state(false);
-	const listing = $derived(matcher.matches.length > 1 && (matcher.chosen === null || changing));
+	const listing = $derived(matcher.matches.length > 0 && (matcher.chosen === null || changing));
 
 	function use(match: CaptureMatch) {
 		changing = false;
@@ -30,7 +34,7 @@
 {#if matcher.loading}
 	<p role="status" class="flex items-center gap-2 text-sm text-muted-foreground">
 		<Spinner class="size-3.5" />
-		Looking for this code at your sources…
+		Looking for this {matcher.byCode ? 'code' : 'name'} at your sources…
 	</p>
 {:else if listing}
 	<div class="space-y-2 rounded-lg border border-border p-3" role="group" aria-label="Matches">
@@ -42,6 +46,8 @@
 						<p class="truncate text-sm">{match.record.title}</p>
 						<p class="truncate text-xs text-muted-foreground">
 							{match.providerLabel}{matchDetail(match) ? ` · ${matchDetail(match)}` : ''}
+							{#if typeName?.(match)}
+								· adds as {typeName(match)}{/if}
 						</p>
 					</div>
 					<Button

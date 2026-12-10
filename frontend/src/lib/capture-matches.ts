@@ -4,7 +4,8 @@ import type {
 	TypeSourceResponse
 } from '$lib/api/client';
 
-// What Quick capture offers after a scan: the records the type's sources have for the code.
+// What adding an item offers from the sources: the records they have for a scanned code or a
+// typed name.
 // Pure, so each rule has a test.
 
 export type CaptureMatch = {
@@ -12,6 +13,8 @@ export type CaptureMatch = {
 	providerLabel: string;
 	kind: string;
 	record: LookupRecordResponse;
+	/** The person's item types that take this record; the first is the one suggested. */
+	typeIds: string[];
 };
 
 /** The source and kind pairs to ask: every turned-on source the type is set up to use. */
@@ -26,16 +29,37 @@ export function kindsToAsk(
 	);
 }
 
-/** Every record the groups hold, in the order the sources gave them; a failed group has none. */
-export function matchesOf(groups: readonly LookupGroupResponse[]): CaptureMatch[] {
-	return groups.flatMap((group) =>
-		group.records.map((record) => ({
+/** How many records are listed: enough to find the one meant, short enough for a sheet. */
+const MOST_LISTED = 5;
+
+/**
+ * The records the groups hold, in the order the sources gave them; a failed group has none.
+ * `typeId` is the type already chosen. Without one, only records some type of the person's can
+ * take are kept, so that choosing one can suggest the type too.
+ */
+export function matchesOf(groups: readonly LookupGroupResponse[], typeId?: string): CaptureMatch[] {
+	const matches = groups.flatMap((group) => {
+		const typeIds = typeId ? [typeId] : (group.type_ids ?? []);
+		if (typeIds.length === 0) return [];
+		return group.records.map((record) => ({
 			provider: group.provider,
 			providerLabel: group.provider_label,
 			kind: group.kind,
-			record
-		}))
-	);
+			record,
+			typeIds
+		}));
+	});
+	return matches.slice(0, MOST_LISTED);
+}
+
+/** The shortest typed name worth asking the sources about. */
+const SHORTEST_NAME = 3;
+
+/** What to ask the sources: the scanned code, else the typed name once it says something. */
+export function textToAsk(code: string | null, name: string): string | null {
+	if (code) return code;
+	const typed = name.trim();
+	return typed.length >= SHORTEST_NAME ? typed : null;
 }
 
 /**

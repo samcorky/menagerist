@@ -189,3 +189,49 @@ test('a code no source knows adds no step', async ({ page, request }) => {
 	await expect(capture.getByText(/from Open Library/)).toHaveCount(0);
 	await expect(capture.getByText(ISBN)).toBeVisible();
 });
+
+/** The sources answer a typed name with one record a type of the person's takes. */
+async function mockName(page: Page, typeId: string) {
+	const calls = await mock(page, [edition('OL1M', 'The Hobbit', '2012')]);
+	await page.route('**/api/v1/enrichment/lookup', (route) =>
+		route.fulfill({
+			json: [
+				{
+					provider: 'open_library',
+					provider_label: 'Open Library',
+					kind: 'book',
+					kind_label: 'Books',
+					type_ids: [typeId],
+					records: [edition('OL1M', 'The Hobbit', '2012')],
+					failure: null,
+					has_more: false
+				}
+			]
+		})
+	);
+	return calls;
+}
+
+for (const place of ['Quick capture', 'the New item page'] as const) {
+	test(`with no type, ${place} suggests a match and its type`, async ({ page, request }) => {
+		const type = await makeItemType(request, uniqueName('Book'));
+		const calls = await mockName(page, type.id);
+		await page.goto(place === 'Quick capture' ? '/' : '/items/new');
+		const form = place === 'Quick capture' ? await openQuickCapture(page) : page.locator('main');
+		const name =
+			place === 'Quick capture' ? form.getByPlaceholder('Name…') : form.getByLabel('Name');
+
+		await name.fill('hobbit');
+		const matches = form.getByRole('group', { name: 'Matches' });
+		await expect(matches).toContainText(`adds as ${type.label}`);
+		// Nothing is filled in until a record is picked.
+		await expect(name).toHaveValue('hobbit');
+		await matches.getByRole('button', { name: /^Use The Hobbit/ }).click();
+
+		await expect(name).toHaveValue('The Hobbit');
+		await expect(form.getByRole('combobox', { name: 'Item type' })).toContainText(type.label);
+		await expect(form.getByText('Matched from Open Library')).toBeVisible();
+		await form.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect.poll(() => calls.link.at(-1)).toEqual({ external_id: 'OL1M' });
+	});
+}
