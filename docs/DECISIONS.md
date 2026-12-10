@@ -2860,13 +2860,13 @@ For the owner with the other 2%, "nearest 50" took 97 ms with an index on the po
 
 **Rejected:**
 
-- **PostGIS:** the official `postgis/postgis` images are built for amd64 only, so they do not run on a Raspberry Pi; the image is 529 MB against 304 MB; and it needs a superuser to install. It earns its place with areas and routes, which are out of scope.
+- **PostGIS:** it needs a superuser to install, the official image is 529 MB against 304 MB, and every install would have to change its database image. The official `postgis/postgis` images are built for amd64 only; for arm64 (a 64-bit Raspberry Pi) there is the community [`imresamu/postgis`](https://github.com/ImreSamu/docker-postgis), which its repository calls a test image. It earns its place with areas and routes, which are out of scope.
 - **`earthdistance`:** no faster than `cube` alone, needs a superuser because it is not a trusted extension, and assumes a different radius from our rule.
 - **No extension:** a B-tree or `point` index serves the radius search but not "nearest", and both need the date line handled by hand.
 
 `cube` and `btree_gist` come with the same contributed modules as `pg_trgm` and `unaccent`, which Menagerist already requires, and both are trusted, so no change to the compose file or the image. A function used in the index must name `public.cube` in full: PostgreSQL 18 builds indexes with a restricted search path.
 
-**Precision and privacy:** a location field may be set to keep places exact, or to about 100 m, 1 km or 10 km (three, two or one decimal places). Rounding happens when the value is saved, so a finer point is never stored and cannot leak through an export, a link or a backup. The cost is that raising the setting later brings nothing back (#925).
+**Precision and privacy:** a location field may be set to keep places exact (the default), or to about 100 m, 1 km or 10 km (three, two or one decimal places). Rounding happens when the value is saved, so a finer point is never stored and cannot leak through an export, a link or a backup. The cost is that raising the setting later brings nothing back (#925).
 
 **Providers:** none by default, so an install calls nobody until an administrator turns one on.
 
