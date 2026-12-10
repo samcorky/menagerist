@@ -138,3 +138,22 @@ test('the Files section folds away, and stays folded after a reload', async ({ p
 	await page.getByTestId('files-toggle').click();
 	await expect(page.getByText('receipt.txt')).toBeVisible();
 });
+
+test('cards stay wide enough to read where the window is wide but the section is not', async ({
+	page,
+	request
+}) => {
+	const item = await withMedia(request);
+	await page.setViewportSize({ width: 700, height: 800 });
+	await page.goto(`/items/${item.id}`);
+
+	const card = page
+		.getByTestId('cover-badge')
+		.locator('xpath=ancestor::*[contains(@class,"rounded-2xl")][1]');
+	for (const width of [360, 700, 1100]) {
+		await page.setViewportSize({ width, height: 800 });
+		await expect
+			.poll(async () => (await card.boundingBox())?.width ?? 0)
+			.toBeGreaterThanOrEqual(115);
+	}
+});
