@@ -89,9 +89,11 @@
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import {
 		linkNames,
+		severalNamed,
 		namesIn,
 		endsOf,
 		itemsNaming,
+		provideNameChoices,
 		provideNameLinks,
 		typesToLookIn,
 		waysToConnect,
@@ -221,6 +223,8 @@
 	});
 	const typesToLink = $derived(typesToLookIn(node?.type ?? null, edgeTypes, parentOfType));
 	let linkedNames = $state.raw(new Map<string, LinkedItem>());
+	// Names that are several of the person's items: listed to choose from, never guessed.
+	let severalNames = $state.raw(new Map<string, LinkedItem[]>());
 	$effect(() => {
 		const names = namesInFields;
 		const lookIn = typesToLink;
@@ -228,6 +232,7 @@
 		const parents = parentOfType;
 		if (names.length === 0 || lookIn.length === 0) {
 			linkedNames = new Map();
+			severalNames = new Map();
 			return;
 		}
 		let current = true;
@@ -235,14 +240,9 @@
 		const timer = setTimeout(async () => {
 			const answers = await Promise.all(names.map((q) => listNodes({ query: { q, limit: 50 } })));
 			if (!current) return;
-			const found = linkNames(
-				names,
-				answers.flatMap((a) => a.data ?? []),
-				lookIn,
-				self,
-				parents
-			);
-			linkedNames = found;
+			const candidates = answers.flatMap((a) => a.data ?? []);
+			linkedNames = linkNames(names, candidates, lookIn, self, parents);
+			severalNames = severalNamed(names, candidates, lookIn, self, parents);
 		}, 300);
 		return () => {
 			current = false;
@@ -264,6 +264,7 @@
 		const item = linkedNames.get(foldText(name));
 		return item ? offered(item) : undefined;
 	});
+	provideNameChoices((name) => (severalNames.get(foldText(name)) ?? []).map(offered));
 	// The named items not yet connected, once each however many fields name them.
 	const unconnectedNames = $derived(
 		[...new Map([...linkedNames.values()].map((item) => [item.id, item])).values()]

@@ -3,6 +3,8 @@ import {
 	endsOf,
 	itemsNaming,
 	linkNames,
+	severalNamed,
+	tellApart,
 	namesIn,
 	typesToLookIn,
 	waysToConnect
@@ -83,6 +85,40 @@ describe('linkNames', () => {
 		expect(linkNames(['Roald Dahl'], [film], ['author'], 'me').size).toBe(0);
 		expect(linkNames(['Roald Dahl'], [dahl], ['author'], 'a1').size).toBe(0);
 		expect(linkNames(['Roald Dahl'], [dahl], [], 'me').size).toBe(0);
+	});
+});
+
+describe('severalNamed', () => {
+	const dahl = { id: 'a1', name: 'Roald Dahl', type: 'author' };
+	const twin = { ...dahl, id: 'a3' };
+
+	it('gives a name that is two items or more, each once', () => {
+		const found = severalNamed(['roald dahl'], [dahl, twin, dahl], ['author'], 'me');
+
+		expect(found.get('roald dahl')?.map((item) => item.id)).toEqual(['a1', 'a3']);
+	});
+
+	it('leaves out a name that is one item, none, or only the item itself and one other', () => {
+		expect(severalNamed(['Roald Dahl'], [dahl], ['author'], 'me').size).toBe(0);
+		expect(severalNamed(['Nobody'], [dahl, twin], ['author'], 'me').size).toBe(0);
+		expect(severalNamed(['Roald Dahl'], [dahl, twin], ['author'], 'a1').size).toBe(0);
+	});
+});
+
+describe('tellApart', () => {
+	const added = () => '2 days ago';
+
+	it('gives the type and the description', () => {
+		const item = { id: '1', name: 'Sam', description: ' The singer ', created_at: 'x' };
+
+		expect(tellApart(item, 'Person', added)).toBe('Person · The singer');
+	});
+
+	it('says when it was added where there is no description', () => {
+		expect(tellApart({ id: '1', name: 'Sam', created_at: 'x' }, 'Person', added)).toBe(
+			'Person · Added 2 days ago'
+		);
+		expect(tellApart({ id: '1', name: 'Sam' }, undefined, added)).toBe('');
 	});
 });
 

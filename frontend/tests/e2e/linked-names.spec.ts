@@ -208,3 +208,36 @@ test('an item says which of your items name it, and connects them together', asy
 	await expect(page.getByTestId('connection-card')).toHaveCount(2);
 	await expect(line).toHaveCount(0);
 });
+
+test('a name that is two of your items asks which one, and connects the one picked', async ({
+	page,
+	request
+}) => {
+	const { bookType, authorType, create, label } = await seed(request);
+	const name = uniqueName('Sam Smith');
+	await create(name, authorType.slug);
+	const second = await create(name, authorType.slug);
+	const book = await create(uniqueName('Matilda'), bookType.slug, { writer: name });
+
+	await page.goto(`/items/${book.id}`);
+	const which = page.getByTestId('which-one');
+	await expect(which).toBeVisible();
+	// Nothing is guessed: the name itself is not a link until the person picks.
+	await expect(page.getByTestId('linked-name')).toHaveCount(0);
+
+	await which.click();
+	const choices = page.locator('[data-slot="popover-content"]');
+	await expect(choices.getByTestId('linked-name')).toHaveCount(2);
+	await expect(choices.locator(`a[href$="${second.id}"]`)).toBeVisible();
+	const offer = choices.locator('li').filter({ has: page.locator(`a[href$="${second.id}"]`) });
+	const control = offer.getByTestId('connect-name');
+	if ((await control.evaluate((el) => el.tagName)) === 'SELECT') {
+		await control.selectOption({ label });
+	} else {
+		await control.click();
+	}
+
+	await expect(
+		page.getByRole('region', { name: new RegExp(label) }).locator(`a[href$="${second.id}"]`)
+	).toBeVisible();
+});
