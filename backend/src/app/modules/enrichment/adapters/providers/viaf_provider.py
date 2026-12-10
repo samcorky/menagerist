@@ -330,8 +330,16 @@ def _written(heading: str, *, personal: bool) -> tuple[str, str | None]:
     name = _PARENTHESIS.sub("", name).strip(" ,") if personal else name.strip(" ,")
     family, comma, given = name.partition(",")
     if personal and comma and "," not in given and given.strip():
-        name = f"{given.strip()} {family.strip()}"
+        name = f"{_unended(given.strip())} {family.strip()}"
     return name, years
+
+
+def _unended(given: str) -> str:
+    """Drop a full stop that only ends a spelt-out forename, keeping an initial's."""
+    last = given.rsplit(" ", 1)[-1]
+    if last.endswith(".") and len(last) > 2 and "." not in last[:-1]:
+        return given[:-1]
+    return given
 
 
 def _shared_ids(cluster: Cluster) -> tuple[str, ...]:

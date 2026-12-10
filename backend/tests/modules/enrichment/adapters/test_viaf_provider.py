@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from app.modules.enrichment.adapters.providers import viaf_records
+from app.modules.enrichment.adapters.providers import viaf_provider, viaf_records
 from app.modules.enrichment.adapters.providers.viaf_provider import ViafProvider
 from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
@@ -428,3 +428,16 @@ def test_a_cluster_without_a_number_is_not_one() -> None:
         is None
     )
     assert viaf_records.clusters({"searchRetrieveResponse": {}}) == []
+
+
+@pytest.mark.parametrize(
+    ("heading", "name"),
+    [
+        ("Scull, Christina.", "Christina Scull"),
+        ("Tolkien, J.R.R. (John Ronald Reuel), 1892-1973", "J.R.R. Tolkien"),
+        ("Disney, Walt D.", "Walt D. Disney"),
+    ],
+)
+def test_a_full_stop_ends_only_an_initial(heading: str, name: str) -> None:
+    """A spelt-out forename loses the stop VIAF ends it with; an initial keeps it."""
+    assert viaf_provider._written(heading, personal=True)[0] == name
