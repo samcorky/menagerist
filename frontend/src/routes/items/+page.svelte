@@ -323,22 +323,33 @@
 
 	$effect(() => writeViewMode(viewMode));
 
-	// Pick up ?q= from the URL (the search popup's "See all results"), then drop it so the same
-	// link works again after the box has been cleared.
+	// The search text lives in the URL (`?q=`), so the search popup's "See all results", Back from
+	// an item and a reload all agree with the box. `appliedQ` is the text the URL last held.
+	let appliedQ = '';
 	$effect(() => {
 		const urlQ = normaliseQuery(page.url.searchParams.get('q'));
-		if (!urlQ) return;
-		if (urlQ !== untrack(() => q)) {
-			q = urlQ;
-		}
-		searchInput = urlQ;
-		const params = new SvelteURLSearchParams(page.url.searchParams);
-		params.delete('q');
-		const rest = params.toString();
-		void goto(resolve(rest ? `/items?${rest}` : '/items'), {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true
+		untrack(() => {
+			if (urlQ === appliedQ) return;
+			appliedQ = urlQ;
+			if (urlQ !== q) q = urlQ;
+			searchInput = urlQ;
+		});
+	});
+
+	$effect(() => {
+		const nextQ = q;
+		untrack(() => {
+			if (nextQ === appliedQ) return;
+			appliedQ = nextQ;
+			const params = new SvelteURLSearchParams(page.url.searchParams);
+			if (nextQ) params.set('q', nextQ);
+			else params.delete('q');
+			const rest = params.toString();
+			void goto(resolve(rest ? `/items?${rest}` : '/items'), {
+				replaceState: true,
+				keepFocus: true,
+				noScroll: true
+			});
 		});
 	});
 
