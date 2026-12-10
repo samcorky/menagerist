@@ -259,7 +259,7 @@ async def test_connections_inside_a_smart_collection_resolve(
     assert resolved.visible_items == frozenset({item.id})
     assert warnings == [
         QueryWarning(
-            f"{_C}.in[0].children[1]", "The relationship 'nope' no longer exists."
+            f"{_C}.in[0].children[1]", "The connection type 'nope' no longer exists."
         )
     ]
 

@@ -59,7 +59,7 @@ _REPEATED = "Repeats a connection earlier in this file."
 _CONNECTED = "You already have this connection."
 _NOUNS = {
     EntityKind.ITEM_TYPE: "an item type",
-    EntityKind.RELATIONSHIP_TYPE: "a relationship type",
+    EntityKind.RELATIONSHIP_TYPE: "a connection type",
 }
 # Counted even when a bundle holds none; the other kinds only when it holds some.
 _ALWAYS_COUNTED = (

@@ -6534,7 +6534,7 @@
                   "type": "about:blank",
                   "title": "EdgeTypeNotFoundError",
                   "status": 404,
-                  "detail": "Relationship 'contains' not found",
+                  "detail": "Connection type 'contains' not found",
                   "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/contents"
                 }
               }
@@ -6783,7 +6783,7 @@
                   "type": "about:blank",
                   "title": "EdgeTypeNotFoundError",
                   "status": 404,
-                  "detail": "Relationship 'contains' not found",
+                  "detail": "Connection type 'contains' not found",
                   "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/path"
                 }
               }
@@ -48001,7 +48001,7 @@
           "relationship_type": {
             "type": "string",
             "title": "Relationship Type",
-            "description": "The slug of the relationship type that joins them."
+            "description": "The slug of the connection type that joins them."
           },
           "item_type": {
             "type": "string",
@@ -50751,12 +50751,12 @@
           "relationship_types_created": {
             "type": "integer",
             "title": "Relationship Types Created",
-            "description": "Relationship types added."
+            "description": "Connection types added."
           },
           "relationship_types_skipped": {
             "type": "integer",
             "title": "Relationship Types Skipped",
-            "description": "Relationship types skipped because the name was taken."
+            "description": "Connection types skipped because the name was taken."
           }
         },
         "type": "object",

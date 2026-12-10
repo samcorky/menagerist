@@ -70,7 +70,7 @@ for (const { path, heading, what, emptyText } of [
 		path: '/library/connection-types',
 		heading: 'Connection types',
 		what: ['your connection types'],
-		emptyText: 'No relationship types yet'
+		emptyText: 'No connection types yet'
 	},
 	{
 		path: '/library/saved-fields',

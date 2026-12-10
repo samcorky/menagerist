@@ -107,7 +107,7 @@ def _clashes(pack: ExamplePack, report: Plan) -> list[SlugClashError]:
     }
     nouns = {
         EntityKind.ITEM_TYPE: "an item type",
-        EntityKind.RELATIONSHIP_TYPE: "a relationship type",
+        EntityKind.RELATIONSHIP_TYPE: "a connection type",
     }
     return [
         SlugClashError(kind=nouns[kind], slug=slugs[kind, e.ref])

@@ -32,7 +32,11 @@ export const PAGES: (PalettePage & { keywords: string[] })[] = [
 	{ label: 'Explore', path: '/explore', keywords: [] },
 	{ label: 'Settings', path: '/settings', keywords: [] },
 	{ label: 'Item types', path: '/library/item-types', keywords: [] },
-	{ label: 'Relationships', path: '/library/connection-types', keywords: ['connections'] },
+	{
+		label: 'Connection types',
+		path: '/library/connection-types',
+		keywords: ['connections', 'relationships']
+	},
 	{ label: 'Saved fields', path: '/library/saved-fields', keywords: [] },
 	{ label: 'Examples', path: '/library/examples', keywords: [] },
 	{ label: 'Status', path: '/status', keywords: [] },

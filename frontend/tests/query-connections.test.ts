@@ -363,7 +363,7 @@ describe('summaries', () => {
 		],
 		[
 			{ kind: 'connection', mode: 'exists', relationship: 'gone' },
-			'Has a linked item via a relationship that no longer exists'
+			'Has a linked item via a connection type that no longer exists'
 		],
 		[
 			{ kind: 'connection', mode: 'exists', where: farEnd({ kind: 'text', q: 'x' }) },
@@ -388,7 +388,7 @@ describe('summaries', () => {
 		);
 		expect(
 			describeCondition({ kind: 'connection', mode: 'exists', relationship: 'x' }, loading)
-		).toBe('Has a linked item via a relationship');
+		).toBe('Has a linked item via a connection type');
 	});
 
 	it('describes a group on one line', () => {
@@ -418,11 +418,11 @@ describe('warnings', () => {
 
 	it('maps a far-end warning to its row path key and keeps the server text', () => {
 		const marks = mapWarnings([
-			{ path: 'where.children[1]', message: "The relationship 'x' no longer exists." },
+			{ path: 'where.children[1]', message: "The connection type 'x' no longer exists." },
 			{ path: 'where.children[1].where.children[0]', message: 'This field no longer exists.' }
 		]);
 		expect([...marks.conditions]).toEqual(['1', '1.-1.0']);
-		expect(marks.messages.get('1')).toBe("The relationship 'x' no longer exists.");
+		expect(marks.messages.get('1')).toBe("The connection type 'x' no longer exists.");
 	});
 
 	it('strips the page prefix from a far-end path', () => {

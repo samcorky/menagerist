@@ -33,8 +33,8 @@ test('a connection type becomes a subtype and its connections show under the par
 
 	await page.goto('/library/connection-types');
 	const row = page.getByRole('listitem').filter({ hasText: parentOf.label }).first();
-	await row.getByRole('button', { name: 'Edit relationship type' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Edit relationship type' });
+	await row.getByRole('button', { name: 'Edit connection type' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit connection type' });
 	await dialog.getByLabel('Subtype of').selectOption({ label: family.label });
 	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByText(`${family.label} › ${parentOf.label}`)).toBeVisible();

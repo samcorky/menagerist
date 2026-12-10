@@ -130,7 +130,7 @@ class ConnectionColumnEntry(RequestModel):
 
     column: str = Field(description="The column's name in the file's header row.")
     relationship_type: str = Field(
-        description="The slug of the relationship type that joins them."
+        description="The slug of the connection type that joins them."
     )
     item_type: str = Field(
         description="The slug of the other item's type. Its name is looked up "

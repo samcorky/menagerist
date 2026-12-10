@@ -143,7 +143,7 @@
 			: condition.kind === 'connection'
 				? (view.warningMessages.get(key) ??
 					(goneRelationship
-						? `The relationship '${condition.relationship}' no longer exists.`
+						? `The connection type '${condition.relationship}' no longer exists.`
 						: missingFieldMessage(condition)))
 				: missingFieldMessage(condition)
 	);
