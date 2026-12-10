@@ -28,7 +28,7 @@ test('a long press selects an item and the bar sits above the bottom navigation'
 	const bar = page.getByRole('toolbar', { name: 'Actions for selected items' });
 	await expect(bar).toBeVisible();
 	await expect(bar.getByTestId('selection-count')).toHaveText('1 selected');
-	await expect(page).toHaveURL(/\/items$/);
+	await expect(page).toHaveURL(/\/items(\?q=\w+)?$/);
 	await expect(page.getByRole('checkbox', { name: `Select ${prefix} 1` })).toBeChecked();
 
 	const nav = await page.locator('nav.md\\:hidden').boundingBox();

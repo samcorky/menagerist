@@ -590,9 +590,9 @@
 		});
 	});
 
-	// The search box and the type select follow the URL (Back, a shared link) and write to it.
+	// The search box and the type select follow the URL (Back, a shared link) and write to it, for
+	// manual collections too, so Back from an item returns to the same narrowed list.
 	$effect(() => {
-		if (!smart) return;
 		const urlQ = page.url.searchParams.get('q') ?? '';
 		const urlType = page.url.searchParams.get('type') ?? '';
 		untrack(() => {
@@ -613,7 +613,6 @@
 	});
 
 	$effect(() => {
-		if (!smart) return;
 		const nextQ = q;
 		const nextType = selectedType;
 		untrack(() => {
@@ -726,11 +725,14 @@
 			selection.exit();
 			collection = null;
 			list.clear();
-			q = '';
-			searchInput = '';
-			selectedType = '';
-			appliedQ = '';
-			appliedType = '';
+			// Start from what the address holds, so Back to a narrowed list keeps its search and type.
+			const urlQ = page.url.searchParams.get('q') ?? '';
+			const urlType = page.url.searchParams.get('type') ?? '';
+			q = urlQ;
+			searchInput = urlQ;
+			selectedType = urlType;
+			appliedQ = urlQ;
+			appliedType = urlType;
 		});
 		void loadCollection(id);
 	});
