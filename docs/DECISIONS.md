@@ -2835,36 +2835,42 @@ The world's libraries file one name many ways, and VIAF joins their authority fi
 
 ---
 
-## Locations: a plain value, a points table indexed with `cube`, and providers the administrator chooses (2026-12-10)
+## Locations: a plain value, searched with PostGIS, and providers the administrator chooses (2026-12-10)
 
 Decides #913, ahead of the location field (#912).
 
 **Value:** a field of `kind: location` holds an object, as money does: `{ "lat", "lon" }` in decimal degrees (WGS 84), with optional `label` (a place name or address as text), `source` (`typed`, `device`, `lookup` or `photo`) and `accuracy_m`. It may be a group sub-field. Coordinates keep at most six decimal places (about 0.1 m).
 
-**Distance:** the great-circle (haversine) distance on a sphere of radius 6,371,008.8 m. That rule alone decides whether an item is within a distance, in SQL and in the in-memory evaluator, with one contract in `shared/contracts`. An index only narrows the candidates, so it cannot change a result.
+**Distance:** the great-circle (haversine) distance on a sphere of radius 6,371,008.8 m. That rule alone decides whether an item is within a distance, in SQL and in the in-memory evaluator, with one contract in `shared/contracts`. An index only narrows the candidates, so it cannot change a result. PostGIS's spherical distance differed from the rule by at most 5 parts in a billion over 100,000 pairs.
 
-**Storage:** the item's attributes stay the source of truth. Each location is also written, in the same transaction, to a points table (item, field, owner, latitude, longitude), because every field has its own key inside the attributes and no single index can cover them. The table has a GiST index on the owner and the point as x, y, z on a unit sphere, using the `cube` and `btree_gist` extensions. A radius search asks for the box around the chord length and then applies the distance rule; "nearest" orders by the index's own distance. Neither the date line nor the poles need a special case.
+**Database:** PostGIS, chosen so that areas ("what did I find inside Cornwall?") can follow points. Areas and routes are not in the first version of the location field.
 
-**Measured:** 300,000 points, 70% in 200 clusters, one owner holding 98% of them; `postgres:18-alpine` limited to one CPU and 1 GB on a desktop PC; median of five warm runs. "Within 5 km" returned the same 315 points every way.
+**Storage:** the item's attributes stay the source of truth. Each location is also written, in the same transaction, to a points table (item, field, owner, latitude, longitude), because every field has its own key inside the attributes and no single index can cover them. The columns are plain numbers; a GiST index on the owner and the point as `geography` (with `btree_gist` for the owner) serves both "within a distance" and "nearest". A function used in the index must name PostGIS's types and functions in full (`public.geography`): PostgreSQL 18 builds indexes with a restricted search path.
 
-| Method                           | Within 5 km | Nearest 50 | Who can install it |
-| -------------------------------- | ----------- | ---------- | ------------------ |
-| Scan the items' JSON, no index   | 419 ms      | 470 ms     | nothing to install |
-| B-tree on latitude and longitude | 0.4 ms      | 81 ms      | nothing to install |
-| Core GiST on `point`             | 0.4 ms      | not tried  | nothing to install |
-| `cube`, GiST on x, y, z          | 0.8 ms      | 0.8 ms     | the database owner |
-| `cube` and `earthdistance`       | 0.7 ms      | 0.9 ms     | a superuser        |
-| PostGIS `geography`              | 8.2 ms      | 9.3 ms     | a superuser        |
+**Image:** the compose files move to `postgis/postgis:18-3.6-alpine`. The official images are built for amd64 only, so a commented line beside it names the community [`imresamu/postgis:18-3.6-alpine`](https://github.com/ImreSamu/docker-postgis) for arm64, as [Dawarich](https://github.com/Freika/dawarich/blob/master/docker/docker-compose.yml) does. Both stay on Alpine, so an existing database keeps its data: swapping `postgres:18-alpine` for the PostGIS image over a test volume kept the sort order, passed an index check and enabled PostGIS with no warnings. The arm64 image has not been run.
 
-For the owner with the other 2%, "nearest 50" took 97 ms with an index on the point alone and 0.5 ms with the owner in it (58 MB of index; 45 MB without the owner).
+**Measured:** 300,000 points, 70% in 200 clusters, one owner holding 98% of them and a second the rest; one CPU and 1 GB on a desktop PC; median of five warm runs. "Within 5 km" returned the same 315 points every way.
+
+| Method                                 | Within 5 km | Nearest 50 | Index |
+| -------------------------------------- | ----------- | ---------- | ----- |
+| Scan the items' JSON, no index         | 419 ms      | 470 ms     |       |
+| `cube` on owner and x, y, z            | not timed   | 0.7 ms     | 58 MB |
+| PostGIS `geography` on owner and point | 9.7 ms      | 10.0 ms    | 40 MB |
+
+The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 
 **Rejected:**
 
-- **PostGIS:** it needs a superuser to install, the official image is 529 MB against 304 MB, and every install would have to change its database image. The official `postgis/postgis` images are built for amd64 only; for arm64 (a 64-bit Raspberry Pi) there is the community [`imresamu/postgis`](https://github.com/ImreSamu/docker-postgis), which its repository calls a test image. It earns its place with areas and routes, which are out of scope.
-- **`earthdistance`:** no faster than `cube` alone, needs a superuser because it is not a trusted extension, and assumes a different radius from our rule.
-- **No extension:** a B-tree or `point` index serves the radius search but not "nearest", and both need the date line handled by hand.
+- **`cube` alone:** faster (about 1 ms against 10), no image change and no superuser, but it only does points. Areas would later mean moving to PostGIS anyway.
+- **`cube` with `earthdistance`:** no better than `cube`, and needs a superuser.
+- **Our own image** (`postgres:18` plus the `postgresql-18-postgis-3` package): it builds and runs for amd64 and arm64 from official sources, but we would have to publish and update it, it is 722 MB against 529, and being Debian-based an existing database would need a backup and restore.
 
-`cube` and `btree_gist` come with the same contributed modules as `pg_trgm` and `unaccent`, which Menagerist already requires, and both are trusted, so no change to the compose file or the image. A function used in the index must name `public.cube` in full: PostgreSQL 18 builds indexes with a restricted search path.
+**What it costs:**
+
+- The database image grows from 304 MB to 529 MB.
+- An existing install must change its database image before upgrading, or the migration fails. A self-managed server needs PostGIS installed and a superuser to run `CREATE EXTENSION postgis`.
+- PostGIS adds a `spatial_ref_sys` table. The backup reflects every table, so it must skip that one.
+- Development, CI and the integration tests move to the same image.
 
 **Precision and privacy:** a location field may be set to keep places exact (the default), or to about 100 m, 1 km or 10 km (three, two or one decimal places). Rounding happens when the value is saved, so a finer point is never stored and cannot leak through an export, a link or a backup. The cost is that raising the setting later brings nothing back (#925).
 
