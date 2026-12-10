@@ -119,7 +119,7 @@
 				<p class="text-xs text-muted-foreground">
 					Shown live from where they come from. They are not yours until you keep one.
 				</p>
-				<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+				<div class="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
 					{#each offers as offer (`${offer.provider}:${offer.ref}`)}
 						<div
 							class="flex w-full min-w-0 flex-col gap-1.5 rounded-2xl border bg-card p-2"
