@@ -105,6 +105,18 @@ class InMemoryEdgeRepository:
         ]
         return _paged(touching, page, q)
 
+    async def retype(self, old: str, new: str, *, scope: ContentFilter) -> int:
+        """Move connections of type `old`, deleted ones included, to type `new`."""
+        found = [
+            edge
+            for edge in self._edges.values()
+            if edge.type == old and scope.covers(edge.owner_id)
+        ]
+        for edge in found:
+            edge.type = new
+            edge.touch()
+        return len(found)
+
     async def has_edges_of_type(self, type_slug: str, *, scope: ContentFilter) -> bool:
         """Return True if any non-deleted edges reference `type_slug`."""
         return any(edge.type == type_slug for edge in self._visible(scope))

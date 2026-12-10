@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
 import structlog
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.modules.graph.adapters.persistence.models import EdgeTypeModel
 from app.modules.graph.domain.edge_type import EdgeType
@@ -13,7 +14,6 @@ from app.shared_kernel.slug import Slug
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -160,6 +160,15 @@ class SqlAlchemyEdgeTypeRepository:
         )
         result = await self._session.execute(stmt)
         return [_to_domain(model) for model in result.scalars()]
+
+    async def reparent(self, old: str, new: str, *, scope: ContentFilter) -> None:
+        """Point subtypes of `old`, deleted ones included, at `new`."""
+        await self._session.execute(
+            update(EdgeTypeModel)
+            .where(EdgeTypeModel.parent == old)
+            .where(owned_by(EdgeTypeModel, scope.user_id))
+            .values(parent=new, updated_at=datetime.now(UTC))
+        )
 
     async def list_deleted_before(
         self, cutoff: datetime, *, after: uuid.UUID | None, limit: int

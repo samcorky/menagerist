@@ -116,6 +116,17 @@ class InMemoryCollectionRepository:
             reverse=True,
         )
 
+    async def list_with_stored_queries(
+        self, *, scope: ContentFilter
+    ) -> builtins.list[Collection]:
+        """List collections, deleted ones included, holding a definition or totals."""
+        return [
+            c
+            for c in self._collections.values()
+            if scope.covers(c.owner_id)
+            and (c.definition is not None or c.summary is not None)
+        ]
+
     async def get_deleted(
         self, collection_id: uuid.UUID, *, scope: ContentFilter
     ) -> Collection | None:

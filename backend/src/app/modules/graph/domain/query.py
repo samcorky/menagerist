@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Final, Literal, cast
+from typing import Any, Final, Literal, cast
 
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
@@ -1053,3 +1053,20 @@ class TypeCount:
 
     type: str | None
     count: int
+
+
+def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
+    """Return stored search JSON naming `new` wherever it followed `old`.
+
+    A connection condition and a grouping by related items name a relationship;
+    everything else is left as it was.
+    """
+    if isinstance(stored, list):
+        return [rename_relationship(part, old, new) for part in stored]
+    if not isinstance(stored, dict):
+        return stored
+    copied = {k: rename_relationship(v, old, new) for k, v in stored.items()}
+    follows = copied.get("kind") == "connection" or copied.get("by") == "related"
+    if follows and copied.get("relationship") == old:
+        copied["relationship"] = new
+    return copied

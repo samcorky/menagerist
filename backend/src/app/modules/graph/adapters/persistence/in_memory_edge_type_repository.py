@@ -87,6 +87,13 @@ class InMemoryEdgeTypeRepository:
         ]
         return sorted(found, key=lambda et: et.id)
 
+    async def reparent(self, old: str, new: str, *, scope: ContentFilter) -> None:
+        """Point subtypes of `old`, deleted ones included, at `new`."""
+        for edge_type in self._edge_types.values():
+            if edge_type.parent == old and scope.covers(edge_type.owner_id):
+                edge_type.parent = new
+                edge_type.touch()
+
     async def list_deleted_before(
         self, cutoff: datetime, *, after: uuid.UUID | None, limit: int
     ) -> builtins.list[EdgeType]:

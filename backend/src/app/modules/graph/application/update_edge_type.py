@@ -14,12 +14,18 @@ from app.modules.graph.application.edge_type_parent import (
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.edge_type import EdgeType, Holder
-from app.modules.graph.domain.errors import EdgeTypeNotFoundError, InvalidSchemaError
+from app.modules.graph.domain.errors import (
+    EdgeTypeNotFoundError,
+    EdgeTypeSlugConflictError,
+    InvalidSchemaError,
+)
+from app.modules.graph.domain.query import rename_relationship
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
+from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.slug import slugify
 
@@ -27,7 +33,6 @@ if TYPE_CHECKING:
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
-    from app.shared_kernel.content_filter import ContentFilter
 
 logger = structlog.get_logger()
 
@@ -47,6 +52,7 @@ class UpdateEdgeTypeCommand:
     attributes_schema: dict[str, Any] | None = field(default=None)
     parent: str | None = field(default=None)
     clear_parent: bool = field(default=False)
+    slug: str | None = field(default=None)
 
 
 class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, EdgeType]):
@@ -85,6 +91,8 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
                 raise EdgeTypeNotFoundError(
                     f"Edge type {command.edge_type_id} not found"
                 )
+            if command.slug is not None:
+                await self._rename(repos, edge_type, command.slug)
             parent = None if command.parent is None else slugify(command.parent)
             await _check_family(
                 repos,
@@ -111,6 +119,33 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
             await self._uow.commit()
         logger.info("edge type updated", edge_type_id=command.edge_type_id)
         return shown
+
+    async def _rename(self, repos: GraphRepos, edge_type: EdgeType, slug: str) -> None:
+        """Change the slug, and everything of the owner's that names the type by it."""
+        old, new = str(edge_type.slug), slugify(slug)
+        if new == old:
+            return
+        # The owner's own: another person's type may share the old slug.
+        owners = (
+            ContentFilter.everyone()
+            if edge_type.owner_id is None
+            else ContentFilter.of(edge_type.owner_id)
+        )
+        if new and (
+            await repos.edge_types.get_by_slug(new, scope=owners) is not None
+            or await repos.edges.has_edges_of_type(new, scope=owners)
+        ):
+            raise EdgeTypeSlugConflictError(f"The slug '{new}' is already in use")
+        edge_type.rename_slug(slug)
+        # Saved first, so the rows below never name a slug no type holds.
+        await repos.edge_types.save(edge_type)
+        moved = await repos.edges.retype(old, new, scope=owners)
+        await repos.edge_types.reparent(old, new, scope=owners)
+        if repos.stored_queries is not None:
+            await repos.stored_queries.rewrite(
+                lambda stored: rename_relationship(stored, old, new), scope=owners
+            )
+        logger.info("edge type slug renamed", old=old, new=new, connections=moved)
 
 
 async def _check_family(

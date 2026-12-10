@@ -1756,7 +1756,7 @@ The import page uploads the file once, as it is chosen, and follows the import's
 
 **Choices that are not obvious:**
 
-- The parent is a slug, not an id. Items and types already refer to a type by slug, which is immutable and unique per owner, and the rule above means a parent is never deleted while something names it.
+- The parent is a slug, not an id. Items and types already refer to a type by slug, which is unique per owner (an item type's is immutable; a connection type's can be renamed, see below), and the rule above means a parent is never deleted while something names it.
 - The checks run before anything changes, so a refused update leaves the type as it was.
 - Inherited fields, filtering, packs and the editor come in the next slices; this one is the model and its rules. Until fields are inherited, a refusal is the only answer to a clash. Later slices add merge and keep choices for attaching and detaching (#775).
 - Names: item type, parent type (has subtypes), subtype (has a parent), top-level type (no parent, used only where a subtype has to be told apart). "Kind" is not used, because the design guide reserves it for a field's kind.
@@ -2814,3 +2814,13 @@ The world's libraries file one name many ways, and VIAF joins their authority fi
 - **Two kinds, `person` and `organisation`, each searching its own index.** One kind for both put organisations among "All people" and gave no way to ask for only studios or publishers; two cost one more request in an Everything search. A number, a Wikidata id or an ISNI answers only for the kind asked, so a person's number is not found as an organisation. Places and titles in VIAF are left out. A heading is written the way a library files it (`Tolkien, J.R.R. (John Ronald Reuel), 1892-1973`), so the name is shown in the order it is said, without the dates, which are their own line. Occupations are the Library of Congress's, as they are in English.
 - **Its ids join the shared ones**: its own number (`viaf`), and the Wikidata id and ISNI the cluster states, so the same person at Open Library, Wikidata and here meet.
 - **No pictures**, and its credit is the ODC-By attribution. No logo is shown: the one on its website is OCLC's.
+
+---
+
+## A connection type's slug can be renamed (2026-12-10)
+
+**Decision:** `PATCH /edge-types/{id}` takes a `slug`. In one transaction the type, the owner's connections (deleted ones too), subtypes and the searches saved in smart collections move to the new slug. A slug already held by another of the owner's types, or by existing connections, is refused.
+
+**Rationale:** the slug comes from the first label typed, so a typo or a change of mind stayed for good, and deleting the type means removing its connections first.
+
+**Tradeoffs:** history entries keep the slug they recorded. Nothing outside the app is changed: saved API calls, bookmarked searches and a pack or export made earlier still name the old slug, and importing one brings the old type back. The graph module reaches saved searches through a port (`StoredQueries`) that only the command-side repositories carry. Item type slugs stay immutable.
