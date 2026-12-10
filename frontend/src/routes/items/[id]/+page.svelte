@@ -1457,24 +1457,6 @@
 						itemTypes={nodeTypes}
 					/>
 				{/if}
-				{#if node}
-					{#key sourcesVersion}
-						<ItemSources
-							nodeId={node.id}
-							nodeName={node.name}
-							typeSlug={node.type ?? null}
-							itemVersion={node.updated_at}
-							reviewOnOpen={page.url.searchParams.get('enrich')}
-							onreviewopened={() =>
-								void goto(resolve('/items/[id]', { id: node!.id }), {
-									replaceState: true,
-									keepFocus: true,
-									noScroll: true
-								})}
-							onchanged={() => void refreshItem()}
-						/>
-					{/key}
-				{/if}
 				<!-- Not clipped, so the lists that open under its search fields show whole. -->
 				<Card.Root class="overflow-visible">
 					<Card.Header>
@@ -1723,6 +1705,25 @@
 							{@render viewFields()}
 						</Card.Content>
 					</Card.Root>
+				{/if}
+
+				{#if node}
+					{#key sourcesVersion}
+						<ItemSources
+							nodeId={node.id}
+							nodeName={node.name}
+							typeSlug={node.type ?? null}
+							itemVersion={node.updated_at}
+							reviewOnOpen={page.url.searchParams.get('enrich')}
+							onreviewopened={() =>
+								void goto(resolve('/items/[id]', { id: node!.id }), {
+									replaceState: true,
+									keepFocus: true,
+									noScroll: true
+								})}
+							onchanged={() => void refreshItem()}
+						/>
+					{/key}
 				{/if}
 
 				{#if !loading}
