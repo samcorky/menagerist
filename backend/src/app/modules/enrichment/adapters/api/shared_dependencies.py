@@ -29,6 +29,7 @@ from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
 from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
+from app.modules.enrichment.adapters.providers.viaf_provider import ViafProvider
 from app.modules.enrichment.adapters.providers.wikidata_provider import WikidataProvider
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
@@ -60,6 +61,7 @@ def get_provider_registry() -> ProviderRegistry:
             CachedProvider(OpenLibraryProvider(http), store, settings, health),
             CachedProvider(WikidataProvider(http), store, settings, health),
             CachedProvider(MusicBrainzProvider(http), store, settings, health),
+            CachedProvider(ViafProvider(http), store, settings, health),
             CachedProvider(
                 TmdbProvider(http, token.get_secret_value() if token else None),
                 store,

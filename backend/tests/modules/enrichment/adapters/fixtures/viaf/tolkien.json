@@ -1,0 +1,127 @@
+{
+  "ns1:VIAFCluster": {
+    "ns1:viafID": 95218067,
+    "ns1:nameType": "Personal",
+    "ns1:birthDate": "1892-01-03",
+    "ns1:deathDate": "1973-09-02",
+    "ns1:mainHeadings": {
+      "ns1:data": [
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "SKMASNL",
+              "BNCHL",
+              "ARBABN"
+            ],
+            "ns1:sid": [
+              "SKMASNL|vtls006513796",
+              "BNCHL|10000000000000000011411",
+              "ARBABN|000041733"
+            ]
+          },
+          "ns1:text": "Tolkien, J.R.R. (John Ronald Reuel), 1892-1973"
+        },
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "ERRR",
+              "BNE",
+              "PTBNP"
+            ],
+            "ns1:sid": [
+              "ERRR|a1131400x",
+              "BNE|981060881502808606",
+              "PTBNP|24320"
+            ]
+          },
+          "ns1:text": "Tolkien, J.R.R. 1892-1973"
+        },
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "LIH",
+              "LNB",
+              "BNF"
+            ],
+            "ns1:sid": [
+              "LIH|LNB:V-124881;=BK",
+              "LNB|LNC10-000012786",
+              "BNF|11926763"
+            ]
+          },
+          "ns1:text": "Tolkien, John Ronald Reuel, 1892-1973"
+        }
+      ]
+    },
+    "ns1:sources": {
+      "ns1:source": [
+        {
+          "nsid": "0000000121441970",
+          "content": "ISNI|0000000121441970"
+        },
+        {
+          "nsid": "FRBNF119267630",
+          "content": "BNF|11926763"
+        },
+        {
+          "nsid": "n79005673",
+          "content": "LC|n  79005673"
+        },
+        {
+          "nsid": "Q892",
+          "content": "WKP|Q892"
+        },
+        {
+          "nsid": "http://d-nb.info/gnd/118623222",
+          "content": "DNB|118623222"
+        }
+      ]
+    },
+    "ns1:occupation": {
+      "ns1:data": [
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "LC",
+              "J9U"
+            ]
+          },
+          "ns1:text": "poets"
+        },
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "LC",
+              "J9U"
+            ]
+          },
+          "ns1:text": "philologists"
+        },
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "LC",
+              "J9U"
+            ]
+          },
+          "ns1:text": "novelists"
+        },
+        {
+          "ns1:sources": {
+            "ns1:s": [
+              "LC",
+              "J9U"
+            ]
+          },
+          "ns1:text": "college teachers"
+        },
+        {
+          "ns1:sources": {
+            "ns1:s": "KRNLK"
+          },
+          "ns1:text": "\uc791\uac00 \uc0ac\ub78c \u4f5c\u50a2"
+        }
+      ]
+    }
+  }
+}

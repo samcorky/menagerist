@@ -141,6 +141,11 @@
       "sample": "on"
     },
     {
+      "key": "sources:viaf",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:tmdb",
       "unit": "source",
       "sample": "rate-limited"

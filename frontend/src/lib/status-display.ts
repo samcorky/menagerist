@@ -22,6 +22,7 @@ import {
 	ShieldCheck,
 	TriangleAlert,
 	UserSearch,
+	Users,
 	WandSparkles,
 	Wrench
 } from '@lucide/svelte';
@@ -33,6 +34,7 @@ export type StatusIconName =
 	| 'database'
 	| 'film'
 	| 'globe'
+	| 'users'
 	| 'gauge'
 	| 'branch'
 	| 'disk'
@@ -75,6 +77,7 @@ const ICONS: Record<StatusIconName, Component> = {
 	pencil: Pencil,
 	shield: ShieldCheck,
 	server: Server,
+	users: Users,
 	wand: WandSparkles,
 	wrench: Wrench
 };
@@ -84,7 +87,8 @@ const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
 	musicbrainz: 'music',
 	openlibrary: 'book',
 	tmdb: 'film',
-	wikidata: 'globe'
+	wikidata: 'globe',
+	viaf: 'users'
 };
 
 /** What a check with no recognised name gets; a known check must never land on it. */
@@ -100,6 +104,7 @@ export function formatLabel(camel: string): string {
 		.replace(/\bCors\b/g, 'CORS')
 		.replace(/^Tmdb$/, 'TMDB')
 		.replace(/^Musicbrainz$/, 'MusicBrainz')
+		.replace(/^Viaf$/, 'VIAF')
 		.replace(/\bHttps?\b/g, (word) => word.toUpperCase());
 }
 

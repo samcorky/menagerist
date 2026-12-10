@@ -1,0 +1,261 @@
+{
+  "searchRetrieveResponse": {
+    "xmlns:xsd": "http://www.w3.org/2001/XMLSchema",
+    "xmlns": "http://www.loc.gov/zing/srw/",
+    "records": {
+      "xmlns:ns1": "http://www.loc.gov/zing/srw/",
+      "record": [
+        {
+          "recordPosition": {
+            "xsi:type": "xsd:positiveInteger",
+            "content": 1
+          },
+          "recordSchema": {
+            "xsi:type": "xsd:string",
+            "content": "http://viaf.org/BriefVIAFCluster"
+          },
+          "xsi:type": "ns1:recordType",
+          "recordPacking": {
+            "xsi:type": "xsd:string",
+            "content": "xml"
+          },
+          "recordData": {
+            "v:VIAFCluster": {
+              "xmlns:srw": "http://www.loc.gov/zing/srw/",
+              "v:mainHeadings": {
+                "v:data": [
+                  {
+                    "xmlns:void": "http://rdfs.org/ns/void#",
+                    "xmlns": "http://viaf.org/viaf/terms#",
+                    "v:text": "Walt Disney company",
+                    "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                    "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                    "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                    "v:sources": {
+                      "v:sid": [
+                        "JPG|500115074",
+                        "BNC|981058514967706706"
+                      ],
+                      "v:s": [
+                        "JPG",
+                        "BNC"
+                      ]
+                    }
+                  },
+                  {
+                    "xmlns:void": "http://rdfs.org/ns/void#",
+                    "xmlns": "http://viaf.org/viaf/terms#",
+                    "v:text": "Walt Disney Productions",
+                    "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                    "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                    "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                    "v:sources": {
+                      "v:sid": "PTBNP|247122",
+                      "v:s": "PTBNP"
+                    }
+                  }
+                ]
+              },
+              "v:viafID": {
+                "xmlns:void": "http://rdfs.org/ns/void#",
+                "xmlns": "http://viaf.org/viaf/terms#",
+                "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "content": 125399337
+              },
+              "xmlns:v": "http://viaf.org/viaf/terms#",
+              "v:nameType": {
+                "xmlns:void": "http://rdfs.org/ns/void#",
+                "xmlns": "http://viaf.org/viaf/terms#",
+                "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "content": "Corporate"
+              },
+              "xmlns:mx": "http://www.loc.gov/MARC21/slim"
+            },
+            "xsi:type": "ns1:stringOrXmlFragment"
+          }
+        },
+        {
+          "recordPosition": {
+            "xsi:type": "xsd:positiveInteger",
+            "content": 2
+          },
+          "recordSchema": {
+            "xsi:type": "xsd:string",
+            "content": "http://viaf.org/BriefVIAFCluster"
+          },
+          "xsi:type": "ns1:recordType",
+          "recordPacking": {
+            "xsi:type": "xsd:string",
+            "content": "xml"
+          },
+          "recordData": {
+            "v:VIAFCluster": {
+              "xmlns:srw": "http://www.loc.gov/zing/srw/",
+              "v:mainHeadings": {
+                "v:data": [
+                  {
+                    "xmlns:void": "http://rdfs.org/ns/void#",
+                    "xmlns": "http://viaf.org/viaf/terms#",
+                    "v:text": "Pixar firma",
+                    "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                    "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                    "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                    "v:sources": {
+                      "v:sid": [
+                        "W2Z|2050313",
+                        "BNCHL|10000000000000000259513"
+                      ],
+                      "v:s": [
+                        "W2Z",
+                        "BNCHL"
+                      ]
+                    }
+                  },
+                  {
+                    "xmlns:void": "http://rdfs.org/ns/void#",
+                    "xmlns": "http://viaf.org/viaf/terms#",
+                    "v:text": "Pixar (Firm)",
+                    "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                    "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                    "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                    "v:sources": {
+                      "v:sid": [
+                        "LC|n  88295388",
+                        "ISNI|0000000122969507"
+                      ],
+                      "v:s": [
+                        "LC",
+                        "ISNI"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "v:viafID": {
+                "xmlns:void": "http://rdfs.org/ns/void#",
+                "xmlns": "http://viaf.org/viaf/terms#",
+                "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "content": 154056027
+              },
+              "xmlns:v": "http://viaf.org/viaf/terms#",
+              "v:nameType": {
+                "xmlns:void": "http://rdfs.org/ns/void#",
+                "xmlns": "http://viaf.org/viaf/terms#",
+                "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "content": "Corporate"
+              },
+              "xmlns:mx": "http://www.loc.gov/MARC21/slim"
+            },
+            "xsi:type": "ns1:stringOrXmlFragment"
+          }
+        },
+        {
+          "recordPosition": {
+            "xsi:type": "xsd:positiveInteger",
+            "content": 3
+          },
+          "recordSchema": {
+            "xsi:type": "xsd:string",
+            "content": "http://viaf.org/BriefVIAFCluster"
+          },
+          "xsi:type": "ns1:recordType",
+          "recordPacking": {
+            "xsi:type": "xsd:string",
+            "content": "xml"
+          },
+          "recordData": {
+            "v:VIAFCluster": {
+              "xmlns:srw": "http://www.loc.gov/zing/srw/",
+              "v:mainHeadings": {
+                "v:data": [
+                  {
+                    "xmlns:void": "http://rdfs.org/ns/void#",
+                    "xmlns": "http://viaf.org/viaf/terms#",
+                    "v:text": "Lasseter, John, 1957-....",
+                    "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                    "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                    "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                    "v:sources": {
+                      "v:sid": [
+                        "BIBSYS|90880754",
+                        "PLWABN|9810641192005606"
+                      ],
+                      "v:s": [
+                        "BIBSYS",
+                        "PLWABN"
+                      ]
+                    }
+                  },
+                  {
+                    "xmlns:void": "http://rdfs.org/ns/void#",
+                    "xmlns": "http://viaf.org/viaf/terms#",
+                    "v:text": "Lasseter, John",
+                    "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                    "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                    "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                    "v:sources": {
+                      "v:sid": [
+                        "NTA|152797297",
+                        "CAOONL|ncf11476275"
+                      ],
+                      "v:s": [
+                        "NTA",
+                        "CAOONL"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "v:viafID": {
+                "xmlns:void": "http://rdfs.org/ns/void#",
+                "xmlns": "http://viaf.org/viaf/terms#",
+                "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "content": 59246335
+              },
+              "xmlns:v": "http://viaf.org/viaf/terms#",
+              "v:nameType": {
+                "xmlns:void": "http://rdfs.org/ns/void#",
+                "xmlns": "http://viaf.org/viaf/terms#",
+                "xmlns:foaf": "http://xmlns.com/foaf/0.1/",
+                "xmlns:owl": "http://www.w3.org/2002/07/owl#",
+                "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+                "content": "Personal"
+              },
+              "xmlns:mx": "http://www.loc.gov/MARC21/slim"
+            },
+            "xsi:type": "ns1:stringOrXmlFragment"
+          }
+        }
+      ],
+      "xsi:type": "ns1:recordsType"
+    },
+    "numberOfRecords": {
+      "xsi:type": "xsd:nonNegativeInteger",
+      "content": 34
+    },
+    "xsi:schemaLocation": "http://www.loc.gov/zing/srw/ http://www.loc.gov/standards/sru/sru1-1archive/xml-files/srw-types.xsd",
+    "resultSetIdleTime": {
+      "xsi:type": "xsd:positiveInteger",
+      "content": 1
+    },
+    "nextRecordPosition": {
+      "xsi:type": "xsd:positiveInteger",
+      "content": 6
+    },
+    "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+    "version": {
+      "xsi:type": "xsd:string",
+      "content": 1.1
+    }
+  }
+}
