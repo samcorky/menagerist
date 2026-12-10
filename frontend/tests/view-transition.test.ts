@@ -100,7 +100,7 @@ describe('navigationDirection', () => {
 describe('navigationDirection between peers', () => {
 	const peers = new Set(['/items', '/library/item-types', '/library/saved-fields', '/admin/users']);
 
-	it('only fades when both ends are destinations, since they are peers and not steps', () => {
+	it('only fades between two destinations, since they are peers and not steps', () => {
 		expect(
 			navigationDirection(
 				{
@@ -128,19 +128,19 @@ describe('navigationDirection between peers', () => {
 		).toBe('forward');
 	});
 
-	it('still slides from a page that is not a destination, to one that is', () => {
+	it('fades to a destination from a page that is not one', () => {
 		expect(
 			navigationDirection(
 				{ type: 'link', from: at(null, '/items/123'), to: at(null, '/library/item-types') },
 				peers
 			)
-		).toBe('forward');
+		).toBe('fade');
 	});
 
-	it('slides when the start is unknown, and keeps Back as a slide back', () => {
+	it('fades when the start is unknown, and keeps Back as a slide back', () => {
 		expect(
 			navigationDirection({ type: 'goto', from: null, to: at(null, '/library/item-types') }, peers)
-		).toBe('forward');
+		).toBe('fade');
 		expect(
 			navigationDirection(
 				{

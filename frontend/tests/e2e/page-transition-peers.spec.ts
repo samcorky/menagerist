@@ -45,3 +45,18 @@ test('switching between two sidebar destinations fades; opening an item slides i
 	await expect(page).toHaveURL(new RegExp(`/items/${item.id}`));
 	await expect.poll(() => directions(page)).toEqual(['forward']);
 });
+
+test('a navigation destination fades in from a page the navigation does not list', async ({
+	page,
+	request
+}) => {
+	test.skip(!!test.info().project.name.match(/mobile/i), 'the sidebar is a drawer on a phone');
+	const item = await makeItem(request, uniqueName('Peer test'));
+	await page.goto(`/items/${item.id}`);
+	await expect(page.getByText(item.name).first()).toBeVisible();
+	await watchDirections(page);
+
+	await page.getByRole('link', { name: 'Saved fields' }).click();
+	await expect(page).toHaveURL(/\/library\/saved-fields/);
+	await expect.poll(() => directions(page)).toEqual(['fade']);
+});
