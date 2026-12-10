@@ -4,8 +4,11 @@ import {
 	AUTO_SEARCH_DELAY_MS,
 	appendRecords,
 	chosenKind,
+	chosenKinds,
 	everyKind,
-	kindTabs,
+	kindGroups,
+	kindPresets,
+	kindsSummary,
 	searchesAsTyped,
 	seeAllLabel,
 	sourcesQuery
@@ -59,34 +62,26 @@ describe('the kind in the address', () => {
 	);
 });
 
-describe('the kind tabs', () => {
-	it('offers every kind after All, marking the chosen one', () => {
-		const tabs = kindTabs(providers, 'tmdb:person');
-
-		expect(tabs.map((tab) => [tab.key, tab.label, tab.current])).toEqual([
-			[null, 'All', false],
-			['tmdb:movie', 'Films', false],
-			['tmdb:person', 'People', true],
-			['open_library:book', 'Books', false]
+describe('the kinds to choose from', () => {
+	it('groups every kind under its source', () => {
+		expect(kindGroups(providers)).toEqual([
+			{
+				source: 'TMDB',
+				kinds: [
+					{ key: 'tmdb:movie', label: 'Films' },
+					{ key: 'tmdb:person', label: 'People' }
+				]
+			},
+			{ source: 'Open Library', kinds: [{ key: 'open_library:book', label: 'Books' }] }
 		]);
 	});
 
-	it('marks All when no kind is chosen', () => {
-		expect(kindTabs(providers, null)[0].current).toBe(true);
+	it('leaves the source unnamed when only one is on', () => {
+		expect(kindGroups(providers.slice(0, 1)).map((group) => group.source)).toEqual([null]);
 	});
 
-	it('names the source beside each kind only when more than one source is on', () => {
-		expect(kindTabs(providers, null).map((tab) => tab.source)).toEqual([
-			null,
-			'TMDB',
-			'TMDB',
-			'Open Library'
-		]);
-		expect(kindTabs(providers.slice(0, 1), null).map((tab) => tab.source)).toEqual([
-			null,
-			null,
-			null
-		]);
+	it('leaves out a source with no kinds', () => {
+		expect(kindGroups([{ ...providers[0], kinds: [] }])).toEqual([]);
 	});
 });
 
@@ -96,9 +91,9 @@ describe('what is asked', () => {
 	});
 
 	it('keeps the words and the kind in the address', () => {
-		expect(sourcesQuery('dune  part two', null)).toBe('?q=dune++part+two');
-		expect(sourcesQuery('dune', 'tmdb:movie')).toBe('?q=dune&kind=tmdb%3Amovie');
-		expect(sourcesQuery('', null)).toBe('');
+		expect(sourcesQuery('dune  part two')).toBe('?q=dune++part+two');
+		expect(sourcesQuery('dune', ['tmdb:movie'])).toBe('?q=dune&kind=tmdb%3Amovie');
+		expect(sourcesQuery('')).toBe('');
 	});
 });
 
@@ -133,5 +128,58 @@ describe('searching as the person types', () => {
 		['star trek', 'star', true]
 	])('typing %j over %j searches: %s', (draft, searched, expected) => {
 		expect(searchesAsTyped(draft, searched)).toBe(expected);
+	});
+});
+
+describe('choosing several kinds', () => {
+	const wide = [
+		provider('tmdb', 'TMDB', [
+			['movie', 'Films'],
+			['tv', 'TV series'],
+			['person', 'People']
+		]),
+		provider('viaf', 'VIAF', [
+			['person', 'People'],
+			['organisation', 'Organisations']
+		]),
+		provider('open_library', 'Open Library', [
+			['book', 'Books'],
+			['author', 'Authors']
+		])
+	];
+
+	it('writes each kind into the address', () => {
+		expect(sourcesQuery('dune', ['tmdb:movie', 'tmdb:tv'])).toBe(
+			'?q=dune&kind=tmdb%3Amovie&kind=tmdb%3Atv'
+		);
+		expect(sourcesQuery('', ['tmdb:movie'])).toBe('');
+	});
+
+	it('reads the kinds in source order, once each, ignoring unknown ones', () => {
+		const found = chosenKinds(
+			['open_library:book', 'tmdb:movie', 'tmdb:movie', 'nope:x', 'tmdb'],
+			wide
+		);
+
+		expect(found.map((kind) => kind.key)).toEqual(['tmdb:movie', 'open_library:book']);
+	});
+
+	it('offers a preset only where it spans two kinds or more', () => {
+		expect(kindPresets(wide)).toEqual([
+			{ label: 'All people', keys: ['tmdb:person', 'viaf:person', 'open_library:author'] },
+			{ label: 'Films and TV', keys: ['tmdb:movie', 'tmdb:tv'] }
+		]);
+		expect(kindPresets([wide[1]])).toEqual([]);
+	});
+
+	it('summarises the choice', () => {
+		const presets = kindPresets(wide);
+		const pick = (...keys: string[]) => chosenKinds(keys, wide);
+
+		expect(kindsSummary([], presets, true)).toBe('Everything');
+		expect(kindsSummary(pick('viaf:person'), presets, true)).toBe('People · VIAF');
+		expect(kindsSummary(pick('viaf:person'), presets, false)).toBe('People');
+		expect(kindsSummary(pick('tmdb:tv', 'tmdb:movie'), presets, true)).toBe('Films and TV');
+		expect(kindsSummary(pick('tmdb:movie', 'viaf:person'), presets, true)).toBe('2 kinds');
 	});
 });
