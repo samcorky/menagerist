@@ -103,8 +103,9 @@ _SHELL_HEADERS: dict[str, str] = {
     "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Cross-Origin-Opener-Policy": "same-origin",
-    # The API default denies the camera; the app's own pages scan barcodes with it.
-    "Permissions-Policy": "geolocation=(), microphone=(), camera=(self)",
+    # The API default denies both; the app's own pages scan barcodes with the camera
+    # and fill a location field from the device's position.
+    "Permissions-Policy": "geolocation=(self), microphone=(), camera=(self)",
 }
 
 
