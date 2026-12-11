@@ -571,6 +571,12 @@ test('location field: filled from the device position when asked', async ({ page
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Coin'));
 	await chooseItemType(page, typeLabel);
+	const position = page.getByLabel('Found at position');
+	await position.fill('///filled.count.soap');
+	await expect(page.getByText('what3words addresses cannot be read here')).toBeVisible();
+	await position.fill('9C3XGV2Q+8X');
+	await page.getByLabel('Found at place').click();
+	await expect(position).toHaveValue(/^51\.50\d+, -0\.1\d+$/);
 	await page.getByRole('button', { name: 'Use my position' }).click();
 	await expect(page.getByLabel('Found at position')).toHaveValue('50.2632, -5.051');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
