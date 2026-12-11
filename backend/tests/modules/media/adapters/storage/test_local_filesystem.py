@@ -1,6 +1,8 @@
+import asyncio
 import hashlib
 import os
 import pathlib
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -374,3 +376,36 @@ async def test_a_file_that_cannot_be_deleted_is_left_without_an_error(
 
     left = [path.name for path in tmp_path.rglob("*") if path.is_file()]
     assert left == [f"{asset.id}.thumb"]
+
+
+@pytest.mark.parametrize("busy", [2, 100])
+async def test_replacing_a_file_still_being_read_is_retried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, busy: int
+) -> None:
+    """Windows refuses while a reader has it open; give up only if it never lets go."""
+    storage = LocalFilesystemMediaStorage(tmp_path)
+    asset_id = uuid.uuid7()
+    replace = os.replace
+    calls = 0
+
+    def held(source: str, target: str) -> None:
+        nonlocal calls
+        calls += 1
+        if calls <= busy:
+            raise PermissionError
+        replace(source, target)
+
+    async def at_once(_: float) -> None:
+        return
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"data"
+
+    monkeypatch.setattr(os, "replace", held)
+    monkeypatch.setattr(asyncio, "sleep", at_once)
+
+    if busy > 20:
+        with pytest.raises(PermissionError):
+            await storage.store(asset_id, MediaStatus.STAGED, chunks())
+    else:
+        assert (await storage.store(asset_id, MediaStatus.STAGED, chunks()))[0] == 4

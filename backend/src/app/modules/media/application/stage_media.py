@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.stored_location import strip_stored_location
 from app.modules.media.domain.content_type_safety import (
     guessed_type_matches,
     resolve_trusted_content_type,
@@ -43,6 +44,8 @@ class StageMediaCommand:
     max_size: int | None = field(default=None)
     source_provider: str | None = field(default=None)
     source_ref: str | None = field(default=None)
+    # Take where a picture was taken out of the file before it is kept.
+    remove_location: bool = field(default=False)
 
 
 class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset]):
@@ -95,6 +98,13 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
             command.stream,
             max_size=command.max_size,
         )
+
+        if command.remove_location and trusted_content_type.startswith("image/"):
+            stripped = await strip_stored_location(
+                self._storage, self._image_processor, asset_id, MediaStatus.STAGED
+            )
+            if stripped:
+                _, size, sha256 = stripped
 
         asset = MediaAsset.create(
             asset_id=asset_id,

@@ -23,6 +23,23 @@ logger = structlog.get_logger()
 _CHUNK_SIZE = 64 * 1024
 
 
+# Windows refuses to replace a file another request is still reading; wait for it.
+_REPLACE_ATTEMPTS = 20
+_REPLACE_WAIT_SECONDS = 0.1
+
+
+async def _replace(source: Path, target: Path) -> None:
+    """Move `source` over `target`, retrying while the target is held open."""
+    for _ in range(_REPLACE_ATTEMPTS - 1):
+        try:
+            await asyncio.to_thread(os.replace, str(source), str(target))
+        except PermissionError:
+            await asyncio.sleep(_REPLACE_WAIT_SECONDS)
+        else:
+            return
+    await asyncio.to_thread(os.replace, str(source), str(target))
+
+
 class LocalFilesystemMediaStorage:
     """Filesystem-backed media storage with sharded paths and atomic moves."""
 
@@ -67,7 +84,7 @@ class LocalFilesystemMediaStorage:
                         )
                     hasher.update(chunk)
                     await f.write(chunk)
-            await asyncio.to_thread(os.replace, str(tmp), str(path))
+            await _replace(tmp, path)
         except Exception:
             with suppress(FileNotFoundError):
                 await asyncio.to_thread(tmp.unlink)
@@ -179,7 +196,7 @@ class LocalFilesystemMediaStorage:
         try:
             async with aiofiles.open(tmp, "wb") as f:
                 await f.write(data)
-            await asyncio.to_thread(os.replace, str(tmp), str(path))
+            await _replace(tmp, path)
         except Exception:
             with suppress(FileNotFoundError):
                 await asyncio.to_thread(tmp.unlink)

@@ -2886,7 +2886,7 @@ The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 - Every export and shared link takes locations through one function that applies the setting, each with a test, and says what it will include before sending. Backups are not exports: they keep the exact point.
 - A less precise field also leaves out the place name, which may be a full address.
 - Someone who is not allowed the exact point must not be able to search by distance from it, which would narrow it down.
-- Photos can carry GPS data of their own, whatever the field says. Stripping it is part of #925.
+- Photos can carry GPS data of their own, whatever the field says. Each person chooses whether it is taken out of what they upload (kept by default, because it cannot be put back), and can remove it from a photo they already have. The position is overwritten in the file, so the picture is not re-encoded. It is read from the file when asked for and stored nowhere else; searching photos by place (#1348) would change that. Videos are not covered.
 
 **Providers:** none by default, so an install calls nobody until an administrator turns one on.
 

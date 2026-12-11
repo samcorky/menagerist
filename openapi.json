@@ -14487,7 +14487,7 @@
           "Media"
         ],
         "summary": "Stage Media",
-        "description": "Stage an upload, streaming it to temporary storage.\n\n**Requires permission:** `media:item:write`",
+        "description": "Stage an upload, streaming it to temporary storage.\n\nA picture's GPS position is taken out if you have asked for that in your settings.\n\n**Requires permission:** `media:item:write`",
         "operationId": "stage_media",
         "requestBody": {
           "content": {
@@ -14546,6 +14546,20 @@
                   "asset_id": "$response.body#/id"
                 },
                 "description": "Delete media with the id from this response."
+              },
+              "GetMediaLocation": {
+                "operationId": "get_media_location",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Get media location with the id from this response."
+              },
+              "RemoveMediaLocation": {
+                "operationId": "remove_media_location",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Remove media location with the id from this response."
               },
               "StreamMediaContent": {
                 "operationId": "stream_media_content",
@@ -14822,7 +14836,7 @@
           "Media"
         ],
         "summary": "Upload And Attach Media",
-        "description": "Stream a file to storage and attach it to a graph entity in one request.\n\n**Requires permission:** `media:item:write`",
+        "description": "Stream a file to storage and attach it to a graph entity in one request.\n\nA picture's GPS position is taken out if you have asked for that in your settings.\n\n**Requires permission:** `media:item:write`",
         "operationId": "upload_and_attach_media",
         "requestBody": {
           "content": {
@@ -15200,6 +15214,20 @@
                 },
                 "description": "Delete media with the id from this response."
               },
+              "GetMediaLocation": {
+                "operationId": "get_media_location",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Get media location with the id from this response."
+              },
+              "RemoveMediaLocation": {
+                "operationId": "remove_media_location",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Remove media location with the id from this response."
+              },
               "StreamMediaContent": {
                 "operationId": "stream_media_content",
                 "parameters": {
@@ -15508,6 +15536,20 @@
                   "asset_id": "$response.body#/id"
                 },
                 "description": "Delete media with the id from this response."
+              },
+              "GetMediaLocation": {
+                "operationId": "get_media_location",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Get media location with the id from this response."
+              },
+              "RemoveMediaLocation": {
+                "operationId": "remove_media_location",
+                "parameters": {
+                  "asset_id": "$response.body#/id"
+                },
+                "description": "Remove media location with the id from this response."
               },
               "StreamMediaContent": {
                 "operationId": "stream_media_content",
@@ -15945,6 +15987,383 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "media:item:write"
+      }
+    },
+    "/api/v1/media/{asset_id}/location": {
+      "get": {
+        "tags": [
+          "v1",
+          "Media"
+        ],
+        "summary": "Get Media Location",
+        "description": "Say where a picture records it was taken, read from the file each time.\n\n**Requires permission:** `media:item:read`",
+        "operationId": "get_media_location",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The media asset's id.",
+              "title": "Asset Id"
+            },
+            "description": "The media asset's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaLocationResponse"
+                },
+                "example": {
+                  "location": {
+                    "lat": 51.5074,
+                    "lon": -0.1278
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested media asset does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "MediaAssetNotFoundError",
+                  "status": 404,
+                  "detail": "Media asset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "media:item:read"
+      },
+      "delete": {
+        "tags": [
+          "v1",
+          "Media"
+        ],
+        "summary": "Remove Media Location",
+        "description": "Take the GPS position out of a stored picture. It cannot be undone.\n\nThe picture itself is not re-encoded. Succeeds if there was nothing to remove.\n\n**Requires permission:** `media:item:write`",
+        "operationId": "remove_media_location",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The media asset's id.",
+              "title": "Asset Id"
+            },
+            "description": "The media asset's id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested media asset does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "MediaAssetNotFoundError",
+                  "status": 404,
+                  "detail": "Media asset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/location"
                     }
                   }
                 }
@@ -52636,6 +53055,35 @@
           }
         ]
       },
+      "MediaLocationResponse": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the file records no position."
+          }
+        },
+        "type": "object",
+        "required": [
+          "location"
+        ],
+        "title": "MediaLocationResponse",
+        "description": "Where a picture records it was taken.",
+        "examples": [
+          {
+            "location": {
+              "lat": 51.5074,
+              "lon": -0.1278
+            }
+          }
+        ]
+      },
       "MediaPermission": {
         "type": "string",
         "enum": [
@@ -54946,6 +55394,33 @@
             "state": "running",
             "total": 2000,
             "unit": "count"
+          }
+        ]
+      },
+      "PhotoPoint": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat",
+            "description": "Latitude."
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon",
+            "description": "Longitude."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "PhotoPoint",
+        "description": "A position in decimal degrees (WGS 84).",
+        "examples": [
+          {
+            "lat": 51.5074,
+            "lon": -0.1278
           }
         ]
       },

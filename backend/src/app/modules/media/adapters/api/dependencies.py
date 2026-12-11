@@ -8,6 +8,8 @@ from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.attach_target_access import (
     get_attach_target_access,
 )
+from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.media.adapters.imaging.pillow_processor import PillowImageProcessor
 from app.modules.media.adapters.persistence.unit_of_work import (
     build_media_repos,
@@ -24,11 +26,14 @@ from app.modules.media.application.clear_media_cover import ClearMediaCover
 from app.modules.media.application.delete_media import DeleteMedia
 from app.modules.media.application.detach_media import DetachMedia
 from app.modules.media.application.get_media import GetMedia
+from app.modules.media.application.get_media_location import GetMediaLocation
 from app.modules.media.application.list_node_media import ListNodeMedia
 from app.modules.media.application.orphan_media import OrphanMedia
 from app.modules.media.application.promote_media import PromoteMedia
+from app.modules.media.application.remove_media_location import RemoveMediaLocation
 from app.modules.media.application.set_media_cover import SetMediaCover
 from app.modules.media.application.set_media_set import SetMediaSet
+from app.modules.media.application.setting_keys import REMOVE_PHOTO_LOCATION
 from app.modules.media.application.stage_media import StageMedia
 from app.modules.media.application.update_media import UpdateMedia
 from app.modules.media.application.upload_and_attach_media import UploadAndAttachMedia
@@ -40,6 +45,8 @@ from app.modules.media.ports.unit_of_work import MediaRepos, MediaUnitOfWork
 from app.platform.config.media import MediaSettings, get_media_settings
 from app.platform.database import get_session_factory
 from app.shared_kernel.access_guard import AccessGuard
+from app.shared_kernel.actor import Actor
+from app.shared_kernel.settings import SettingsReader
 
 
 def get_media_uow(
@@ -81,6 +88,32 @@ def get_stage_media_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> StageMedia:
     return StageMedia(uow, guard, storage, image_processor)
+
+
+async def get_removes_photo_location(
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    reader: Annotated[SettingsReader, Depends(get_settings_reader)],
+) -> bool:
+    """Whether this person wants the location taken out of what they upload."""
+    return await reader.get(REMOVE_PHOTO_LOCATION, user_id=actor.id)
+
+
+def get_media_location_use_case(
+    repos: Annotated[MediaRepos, Depends(get_media_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    storage: Annotated[MediaStoragePort, Depends(get_media_storage)],
+    image_processor: Annotated[ImageProcessorPort, Depends(get_image_processor)],
+) -> GetMediaLocation:
+    return GetMediaLocation(repos, guard, storage, image_processor)
+
+
+def get_remove_media_location_use_case(
+    uow: Annotated[MediaUnitOfWork, Depends(get_media_uow)],
+    storage: Annotated[MediaStoragePort, Depends(get_media_storage)],
+    image_processor: Annotated[ImageProcessorPort, Depends(get_image_processor)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> RemoveMediaLocation:
+    return RemoveMediaLocation(uow, guard, storage, image_processor)
 
 
 def get_get_media_use_case(

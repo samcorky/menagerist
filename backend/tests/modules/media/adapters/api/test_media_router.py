@@ -12,6 +12,7 @@ from app.modules.media.adapters.api.dependencies import (
     get_media_repos,
     get_media_storage,
     get_media_uow,
+    get_removes_photo_location,
 )
 from app.modules.media.adapters.imaging.in_memory_image_processor import (
     InMemoryImageProcessor,
@@ -384,3 +385,39 @@ def test_stage_refuses_a_decompression_bomb_with_400(
     assert response.status_code == 400
     assert response.json()["title"] == "ImageTooLargeError"
     assert storage._files == {}
+
+
+def test_a_pictures_location_can_be_read_and_removed() -> None:
+    """GET says where; DELETE takes it out of the file."""
+    app, _, _ = _app_with_in_memory_media()
+    client = TestClient(app)
+    asset = client.post(
+        "/api/v1/media",
+        files={"file": ("a.jpg", TINY_JPEG + b"GPS", "image/jpeg")},
+    ).json()
+    url = f"/api/v1/media/{asset['id']}/location"
+
+    found = client.get(url)
+
+    assert found.json() == {"location": {"lat": 51.5074, "lon": -0.1278}}
+    assert found.headers["Cache-Control"] == "private, no-store"
+    assert client.delete(url).status_code == 204
+    assert client.get(url).json() == {"location": None}
+    assert (
+        client.get(f"/api/v1/media/{asset['id']}").json()["sha256"] != (asset["sha256"])
+    )
+
+
+def test_an_upload_drops_its_location_for_someone_who_asked() -> None:
+    """The preference reaches the stored file."""
+    app, _, _ = _app_with_in_memory_media()
+    app.dependency_overrides[get_removes_photo_location] = lambda: True
+    client = TestClient(app)
+
+    asset = client.post(
+        "/api/v1/media",
+        files={"file": ("a.jpg", TINY_JPEG + b"GPS", "image/jpeg")},
+    ).json()
+
+    content = client.get(f"/api/v1/media/{asset['id']}/content").content
+    assert b"GPS" not in content

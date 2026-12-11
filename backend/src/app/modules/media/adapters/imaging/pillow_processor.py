@@ -3,6 +3,7 @@ import io
 import structlog
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from app.modules.media.adapters.imaging import location_metadata
 from app.modules.media.domain.errors import ImageTooLargeError
 from app.modules.media.ports.image_processor import ThumbnailResult
 from app.platform.imaging import (
@@ -28,6 +29,16 @@ class PillowImageProcessor:
     content-type check is what should keep non-image bytes from reaching
     this in the first place.
     """
+
+    @staticmethod
+    def read_location(data: bytes) -> tuple[float, float] | None:
+        """Return the (latitude, longitude) the file records, or None."""
+        return location_metadata.read_location(data)
+
+    @staticmethod
+    def remove_location(data: bytes) -> bytes | None:
+        """Return the file without its location, or None if it holds none."""
+        return location_metadata.remove_location(data)
 
     @staticmethod
     def generate_thumbnail(
