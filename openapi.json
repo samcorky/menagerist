@@ -44415,7 +44415,7 @@
           "System"
         ],
         "summary": "Where map tiles come from",
-        "description": "Tell anyone signed in which tile source an administrator chose, if any.",
+        "description": "Tell anyone signed in which map services an administrator chose, if any.",
         "operationId": "get_map_source",
         "responses": {
           "200": {
@@ -44426,6 +44426,7 @@
                   "$ref": "#/components/schemas/MapResponse"
                 },
                 "example": {
+                  "address_lookup": true,
                   "tiles": {
                     "attribution": "\u00a9 OpenStreetMap contributors",
                     "max_zoom": 19,
@@ -44540,6 +44541,370 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/system/places": {
+      "get": {
+        "tags": [
+          "v1",
+          "System"
+        ],
+        "summary": "Find places by name or address",
+        "description": "Ask the lookup service an administrator chose; the words are sent to it.",
+        "operationId": "look_up_places",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "A place name or address.",
+              "title": "Q"
+            },
+            "description": "A place name or address."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesResponse"
+                },
+                "example": {
+                  "places": [
+                    {
+                      "label": "Truro, England, United Kingdom",
+                      "lat": 50.2632,
+                      "lon": -5.051
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/places"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/places"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/system/places"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/system/places"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/places"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/system/places"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/system/places"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/places/address": {
+      "get": {
+        "tags": [
+          "v1",
+          "System"
+        ],
+        "summary": "Find the address at a point",
+        "description": "Ask the lookup service an administrator chose; the position is sent to it.",
+        "operationId": "describe_place",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "description": "Latitude in degrees.",
+              "title": "Lat"
+            },
+            "description": "Latitude in degrees."
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "description": "Longitude in degrees.",
+              "title": "Lon"
+            },
+            "description": "Longitude in degrees."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressResponse"
+                },
+                "example": {
+                  "place": {
+                    "label": "6 Boscawen Street, Truro, TR1 2EL, United Kingdom",
+                    "lat": 50.2631507,
+                    "lon": -5.0509269
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/places/address"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/places/address"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/system/places/address"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/system/places/address"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/places/address"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/system/places/address"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/system/places/address"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/system/version/detail": {
@@ -45729,6 +46094,36 @@
         "examples": [
           {
             "added": 2
+          }
+        ]
+      },
+      "AddressResponse": {
+        "properties": {
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null where there is no address, such as at sea."
+          }
+        },
+        "type": "object",
+        "required": [
+          "place"
+        ],
+        "title": "AddressResponse",
+        "description": "The address at a point.",
+        "examples": [
+          {
+            "place": {
+              "label": "6 Boscawen Street, Truro, TR1 2EL, United Kingdom",
+              "lat": 50.2631507,
+              "lon": -5.0509269
+            }
           }
         ]
       },
@@ -52975,16 +53370,23 @@
               }
             ],
             "description": "The tile source, or null when no maps are shown."
+          },
+          "address_lookup": {
+            "type": "boolean",
+            "title": "Address Lookup",
+            "description": "Whether places can be looked up by name or address."
           }
         },
         "type": "object",
         "required": [
-          "tiles"
+          "tiles",
+          "address_lookup"
         ],
         "title": "MapResponse",
         "description": "What the app needs to draw a map.",
         "examples": [
           {
+            "address_lookup": true,
             "tiles": {
               "attribution": "\u00a9 OpenStreetMap contributors",
               "max_zoom": 19,
@@ -55619,6 +56021,69 @@
           {
             "lat": 51.5074,
             "lon": -0.1278
+          }
+        ]
+      },
+      "PlaceResponse": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat",
+            "description": "Latitude in degrees."
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon",
+            "description": "Longitude in degrees."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the service calls it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon",
+          "label"
+        ],
+        "title": "PlaceResponse",
+        "description": "A place the lookup service found.",
+        "examples": [
+          {
+            "label": "10 Downing Street, London, SW1A 2AA, United Kingdom",
+            "lat": 51.5034878,
+            "lon": -0.1276965
+          }
+        ]
+      },
+      "PlacesResponse": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceResponse"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "None when no match."
+          }
+        },
+        "type": "object",
+        "required": [
+          "places"
+        ],
+        "title": "PlacesResponse",
+        "description": "The places that matched, best first.",
+        "examples": [
+          {
+            "places": [
+              {
+                "label": "Truro, England, United Kingdom",
+                "lat": 50.2632,
+                "lon": -5.051
+              }
+            ]
           }
         ]
       },

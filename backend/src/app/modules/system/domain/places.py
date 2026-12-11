@@ -1,0 +1,38 @@
+"""Places found by name or address, and the ways looking one up can fail."""
+
+from dataclasses import dataclass
+
+from app.shared_kernel.errors import (
+    ConflictError,
+    TooManyRequestsError,
+    UnavailableError,
+    ValidationError,
+)
+
+MAX_PLACE_TEXT = 200
+MAX_PLACE_MATCHES = 5
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlaceMatch:
+    """One answer: a point and what the lookup service calls it."""
+
+    lat: float
+    lon: float
+    label: str
+
+
+class AddressLookupOffError(ConflictError):
+    """No lookup service has been set up."""
+
+
+class AddressLookupUnavailableError(UnavailableError):
+    """The lookup service could not be reached, or its reply could not be read."""
+
+
+class AddressLookupBusyError(TooManyRequestsError):
+    """Lookups are already going out as fast as the service should be asked."""
+
+
+class InvalidPlaceQueryError(ValidationError):
+    """There is nothing to look up, or the position is not on the globe."""

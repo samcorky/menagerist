@@ -18,6 +18,7 @@ from app.modules.settings.domain.setting import SettingScope, StoredSetting
 from app.modules.system.adapters.api import dependencies
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
+    get_geocoder,
     get_get_about_use_case,
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
@@ -36,6 +37,7 @@ from app.modules.system.adapters.platform.checks import database_pool_utilizatio
 from app.modules.system.adapters.platform.in_memory_app_info_adapter import (
     InMemoryAppInfoAdapter,
 )
+from app.modules.system.adapters.platform.in_memory_geocoder import InMemoryGeocoder
 from app.modules.system.adapters.platform.in_memory_health_check_adapter import (
     InMemoryHealthCheckAdapter,
 )
@@ -55,6 +57,7 @@ from app.modules.system.application.get_version_detail import (
 )
 from app.modules.system.domain.app_info import AppInfo
 from app.modules.system.domain.map_tiles import MapTiles
+from app.modules.system.domain.places import PlaceMatch
 from app.modules.system.domain.readiness import (
     CheckObservation,
     CheckStatus,
@@ -949,6 +952,8 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/v1/system/health/ready/detail", "get"): "get_health_ready_detail",
         ("/api/v1/system/about", "get"): "get_about",
         ("/api/v1/system/map", "get"): "get_map_source",
+        ("/api/v1/system/places", "get"): "look_up_places",
+        ("/api/v1/system/places/address", "get"): "describe_place",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",
@@ -985,4 +990,38 @@ def test_a_signed_in_person_is_told_where_map_tiles_come_from(
     response = TestClient(app).get("/api/v1/system/map")
 
     assert response.status_code == 200
-    assert response.json() == {"tiles": expected}
+    assert response.json() == {"tiles": expected, "address_lookup": False}
+
+
+def test_places_are_looked_up_through_the_chosen_service() -> None:
+    """By name or by point; the map answer says lookup is there."""
+    app = create_app()
+    as_user(app, uuid.UUID(int=7), "member")
+    truro = PlaceMatch(lat=50.26, lon=-5.05, label="Truro")
+
+    async def geocoder() -> InMemoryGeocoder:
+        return InMemoryGeocoder([truro])
+
+    app.dependency_overrides[get_geocoder] = geocoder
+    client = TestClient(app)
+    found = {"lat": 50.26, "lon": -5.05, "label": "Truro"}
+
+    assert client.get("/api/v1/system/map").json()["address_lookup"] is True
+    assert client.get("/api/v1/system/places?q=tru").json() == {"places": [found]}
+    at = client.get("/api/v1/system/places/address?lat=50.26&lon=-5.05")
+    assert at.json() == {"place": found}
+    nowhere = client.get("/api/v1/system/places/address?lat=0&lon=0")
+    assert nowhere.json() == {"place": None}
+
+
+def test_looking_up_with_no_service_is_a_conflict() -> None:
+    """Off until an administrator sets one."""
+    app = create_app()
+    as_user(app, uuid.UUID(int=7), "member")
+
+    async def geocoder() -> None:
+        return None
+
+    app.dependency_overrides[get_geocoder] = geocoder
+
+    assert TestClient(app).get("/api/v1/system/places?q=x").status_code == 409

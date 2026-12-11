@@ -7,10 +7,13 @@
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 	import { currentPosition } from './device';
 	import { pointOf } from './format';
-	import { mapSource } from './map-source';
+	import type { PlaceResponse } from '$lib/api/client';
+	import { addressAt } from './lookup';
+	import { addressLookup, mapSource } from './map-source';
 	import type { Point } from './maps';
 	import { positionParts, whyUnreadable } from './parse';
 	import PlaceMap from './PlaceMap.svelte';
+	import PlaceSearch from './PlaceSearch.svelte';
 
 	let {
 		value,
@@ -38,6 +41,7 @@
 	let locating = $state(false);
 	let problem = $state('');
 	let picking = $state(false);
+	let naming = $state(false);
 
 	// What the box says now, as numbers, for the pin.
 	const point = $derived(pointOf({ lat: Number(current.lat), lon: Number(current.lon) }));
@@ -47,6 +51,25 @@
 		draft = asText(parts);
 		problem = '';
 		emit(parts, current.label ?? '');
+	}
+
+	function found(place: PlaceResponse) {
+		const parts = positionParts(`${place.lat}, ${place.lon}`);
+		draft = asText(parts);
+		problem = '';
+		onChange({ ...parts, label: place.label, source: 'lookup' });
+	}
+
+	/** Fill the place name from the position, which stays as it is. */
+	async function nameIt() {
+		if (!point) return;
+		naming = true;
+		problem = '';
+		const answer = await addressAt(point.lat, point.lon);
+		naming = false;
+		if (typeof answer === 'string') problem = answer;
+		else if (!answer) problem = 'There is no address at that position.';
+		else relabelled(answer.label);
 	}
 
 	// Re-sync only when the value holds a position the box does not already say.
@@ -95,13 +118,17 @@
 		if (problem) return problem;
 		const unreadable = whyUnreadable(draft);
 		if (unreadable) return unreadable;
-		if (current.label && !draft)
-			return 'Addresses cannot be looked up yet, so add the position too.';
+		if (current.label && !draft) return 'Add the position too, so it can be found by place.';
 		return '';
 	});
 </script>
 
 <div class="flex min-w-0 flex-1 flex-col gap-2">
+	{#await addressLookup() then lookup}
+		{#if lookup}
+			<PlaceSearch label="{ariaLabel} search" onpick={found} />
+		{/if}
+	{/await}
 	<div class="flex flex-wrap gap-2">
 		<Input
 			value={draft}
@@ -143,11 +170,27 @@
 			{/if}
 		{/await}
 	{/if}
-	<Input
-		value={current.label ?? ''}
-		oninput={(e) => relabelled((e.target as HTMLInputElement).value)}
-		placeholder="Place name or address (optional)"
-		aria-label="{ariaLabel} place"
-	/>
+	<div class="flex flex-wrap gap-2">
+		<Input
+			value={current.label ?? ''}
+			oninput={(e) => relabelled((e.target as HTMLInputElement).value)}
+			class="min-w-48 flex-1"
+			placeholder="Place name or address (optional)"
+			aria-label="{ariaLabel} place"
+		/>
+		{#await addressLookup() then lookup}
+			{#if lookup && point}
+				<Button
+					type="button"
+					variant="outline"
+					class="pointer-coarse:h-11"
+					disabled={naming}
+					onclick={nameIt}
+				>
+					{naming ? 'Finding…' : 'Find address'}
+				</Button>
+			{/if}
+		{/await}
+	</div>
 	<p class="text-xs text-muted-foreground empty:hidden" role="status">{hint}</p>
 </div>

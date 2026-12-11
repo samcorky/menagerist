@@ -5,7 +5,9 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { currentPosition } from '$lib/field-types/location/device';
 	import { roundCoordinate } from '$lib/field-types/location/format';
+	import { addressLookup } from '$lib/field-types/location/map-source';
 	import { parsePosition, whyUnreadable } from '$lib/field-types/location/parse';
+	import PlaceSearch from '$lib/field-types/location/PlaceSearch.svelte';
 
 	let {
 		lat,
@@ -50,6 +52,12 @@
 		emit(found);
 	}
 
+	function picked(place: { lat: number; lon: number }) {
+		draft = `${roundCoordinate(place.lat)}, ${roundCoordinate(place.lon)}`;
+		problem = '';
+		emit(place);
+	}
+
 	const hint = $derived(problem || whyUnreadable(draft));
 </script>
 
@@ -72,3 +80,8 @@
 	{locating ? 'Finding you…' : 'Near me'}
 </Button>
 <p class="basis-full text-xs text-muted-foreground empty:hidden" role="status">{hint}</p>
+{#await addressLookup() then lookup}
+	{#if lookup}
+		<PlaceSearch label="{label}, search by name" onpick={picked} />
+	{/if}
+{/await}
