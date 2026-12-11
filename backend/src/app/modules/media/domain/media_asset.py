@@ -136,6 +136,12 @@ class MediaAsset(Identifiable, Owned, Timestamped):
 
             self.filename = final_filename
 
+    def replace_content(self, *, size: int, sha256: str) -> None:
+        """Record that the stored file was rewritten, as to remove its location."""
+        with self.changing():
+            self.size = size
+            self.sha256 = sha256
+
     def promote(self) -> None:
         """Transition from staged to attached."""
         if self.status is not MediaStatus.STAGED:

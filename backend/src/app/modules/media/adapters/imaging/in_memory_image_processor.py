@@ -16,6 +16,16 @@ class InMemoryImageProcessor:
         self._too_large = too_large
         self._fake_thumbnail_bytes = fake_thumbnail_bytes
 
+    @staticmethod
+    def read_location(data: bytes) -> tuple[float, float] | None:
+        """A file holding the `GPS` marker was taken at one fixed point."""
+        return (51.5074, -0.1278) if b"GPS" in data else None
+
+    @staticmethod
+    def remove_location(data: bytes) -> bytes | None:
+        """Treat a `GPS` marker as the location, blanking it in place."""
+        return data.replace(b"GPS", b"   ") if b"GPS" in data else None
+
     def generate_thumbnail(
         self, data: bytes, *, max_dimension: int = 320
     ) -> ThumbnailResult | None:

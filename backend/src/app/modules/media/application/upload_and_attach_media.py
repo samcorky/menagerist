@@ -47,6 +47,7 @@ class UploadAndAttachMediaCommand:
     max_size: int | None = field(default=None)
     source_provider: str | None = field(default=None)
     source_ref: str | None = field(default=None)
+    remove_location: bool = field(default=False)
 
 
 class UploadAndAttachMedia(
@@ -105,6 +106,7 @@ class UploadAndAttachMedia(
                     max_size=command.max_size,
                     source_provider=command.source_provider,
                     source_ref=command.source_ref,
+                    remove_location=command.remove_location,
                 ),
                 actor,
             )

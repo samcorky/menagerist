@@ -1184,7 +1184,9 @@ class World:
         asset = _created(
             a.post(
                 "/api/v1/media/attachments",
-                files={"file": ("poster-alpha.jpg", TINY_JPEG, "image/jpeg")},
+                # The marker the in-memory processor reads as a location, so that
+                # asking where A's picture was taken has something to leak.
+                files={"file": ("poster-alpha.jpg", TINY_JPEG + b"GPS", "image/jpeg")},
                 data={"target_type": "node", "target_id": item["id"]},
             )
         )
