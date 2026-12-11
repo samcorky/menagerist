@@ -1,27 +1,39 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import Page from '$lib/components/page.svelte';
-	import { Telescope } from '@lucide/svelte';
+	import * as Item from '$lib/components/ui/item/index.js';
+	import { ChevronRight, MapPinned, Waypoints } from '@lucide/svelte';
 </script>
 
 <svelte:head>
 	<title>Explore - Menagerist</title>
 </svelte:head>
 
-<Page width="fluid">
+<Page>
 	<div>
 		<h1 class="font-heading text-3xl font-semibold tracking-tight">Explore</h1>
-		<p class="mt-1 text-muted-foreground">See how your items connect to each other.</p>
+		<p class="mt-1 text-muted-foreground">Look at your collection from other angles.</p>
 	</div>
 
-	<div class="flex flex-col items-center gap-5 py-16 text-center">
-		<div class="flex size-16 items-center justify-center rounded-2xl bg-muted">
-			<Telescope class="size-8 text-muted-foreground" />
-		</div>
-		<div class="space-y-1.5">
-			<p class="font-heading text-xl font-semibold">Coming soon</p>
-			<p class="max-w-xs text-sm text-muted-foreground">
-				The connections map will let you visually explore connections across all your items.
-			</p>
-		</div>
-	</div>
+	<Item.Group>
+		<Item.Root variant="outline">
+			{#snippet child({ props })}
+				<a href={resolve('/explore/map')} {...props}>
+					<Item.Media variant="icon"><MapPinned aria-hidden="true" /></Item.Media>
+					<Item.Content>
+						<Item.Title>Map</Item.Title>
+						<Item.Description>See where your items are.</Item.Description>
+					</Item.Content>
+					<Item.Actions><ChevronRight class="size-4" aria-hidden="true" /></Item.Actions>
+				</a>
+			{/snippet}
+		</Item.Root>
+		<Item.Root variant="muted">
+			<Item.Media variant="icon"><Waypoints aria-hidden="true" /></Item.Media>
+			<Item.Content>
+				<Item.Title>Connections map</Item.Title>
+				<Item.Description>How your items connect to each other. Coming soon.</Item.Description>
+			</Item.Content>
+		</Item.Root>
+	</Item.Group>
 </Page>

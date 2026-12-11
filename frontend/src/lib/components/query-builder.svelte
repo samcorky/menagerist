@@ -55,6 +55,7 @@
 		description = 'Show only the items that match. Changes apply as you go.',
 		saving = false,
 		inline = false,
+		sortable = true,
 		onsave,
 		oncancel,
 		onchange
@@ -88,6 +89,8 @@
 		saving?: boolean;
 		/** Render the conditions in place instead of in a dialog of their own. */
 		inline?: boolean;
+		/** Whether to offer an order; not where nothing is listed. */
+		sortable?: boolean;
 		/** When `oncancel` is set, keep the draft until Save. */
 		onsave?: () => void;
 		oncancel?: () => void;
@@ -300,57 +303,60 @@
 			<QueryGroup group={shown.where} path={[]} {view} />
 		{/if}
 
-		<div class="flex flex-col gap-2 border-t pt-4">
-			<span class="text-sm font-medium" id={sortLabelId}>Sort by</span>
-			<div class="flex flex-wrap gap-2" role="group" aria-labelledby={sortLabelId}>
-				<Combobox.Root
-					class="h-9 min-w-0 flex-1 basis-48"
-					aria-label="Sort by"
-					items={sortItems}
-					value={sortChoice}
-					searchPlaceholder="Search fields…"
-					emptyText="No matching fields"
-					onValueChange={(next) => chooseSort(next, sortDir)}
-				/>
-				<NativeSelect.Root
-					class="min-w-0 basis-36 [&_select]:h-9"
-					aria-label="Sort direction"
-					disabled={sortChoice === 'default'}
-					value={sortDir}
-					onchange={(e) =>
-						chooseSort(sortChoice, e.currentTarget.value === 'desc' ? 'desc' : 'asc')}
-				>
-					<NativeSelect.Option value="asc">
-						{byPlace ? 'Nearest first' : 'Ascending'}
-					</NativeSelect.Option>
-					<NativeSelect.Option value="desc">
-						{byPlace ? 'Furthest first' : 'Descending'}
-					</NativeSelect.Option>
-				</NativeSelect.Root>
-			</div>
-			{#if byPlace}
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-sm text-muted-foreground">From</span>
-					{#key sortChoice}
-						<QueryPositionInput
-							lat={sortFrom.lat}
-							lon={sortFrom.lon}
-							label="Sort from this position"
-							onchange={(point) => builder.setSort(sortFromValue(sortChoice, sortDir, point ?? {}))}
-						/>
-					{/key}
+		{#if sortable}
+			<div class="flex flex-col gap-2 border-t pt-4">
+				<span class="text-sm font-medium" id={sortLabelId}>Sort by</span>
+				<div class="flex flex-wrap gap-2" role="group" aria-labelledby={sortLabelId}>
+					<Combobox.Root
+						class="h-9 min-w-0 flex-1 basis-48"
+						aria-label="Sort by"
+						items={sortItems}
+						value={sortChoice}
+						searchPlaceholder="Search fields…"
+						emptyText="No matching fields"
+						onValueChange={(next) => chooseSort(next, sortDir)}
+					/>
+					<NativeSelect.Root
+						class="min-w-0 basis-36 [&_select]:h-9"
+						aria-label="Sort direction"
+						disabled={sortChoice === 'default'}
+						value={sortDir}
+						onchange={(e) =>
+							chooseSort(sortChoice, e.currentTarget.value === 'desc' ? 'desc' : 'asc')}
+					>
+						<NativeSelect.Option value="asc">
+							{byPlace ? 'Nearest first' : 'Ascending'}
+						</NativeSelect.Option>
+						<NativeSelect.Option value="desc">
+							{byPlace ? 'Furthest first' : 'Descending'}
+						</NativeSelect.Option>
+					</NativeSelect.Root>
 				</div>
-				{#if sortFrom.lat === undefined}
-					<p class="text-sm text-muted-foreground">Add a position to sort by distance.</p>
+				{#if byPlace}
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="text-sm text-muted-foreground">From</span>
+						{#key sortChoice}
+							<QueryPositionInput
+								lat={sortFrom.lat}
+								lon={sortFrom.lon}
+								label="Sort from this position"
+								onchange={(point) =>
+									builder.setSort(sortFromValue(sortChoice, sortDir, point ?? {}))}
+							/>
+						{/key}
+					</div>
+					{#if sortFrom.lat === undefined}
+						<p class="text-sm text-muted-foreground">Add a position to sort by distance.</p>
+					{/if}
 				{/if}
-			{/if}
-			{#if sortWarned || staleSort}
-				<p class="flex items-start gap-1.5 text-sm">
-					<TriangleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-					<span>{STALE_SORT_MESSAGE}</span>
-				</p>
-			{/if}
-		</div>
+				{#if sortWarned || staleSort}
+					<p class="flex items-start gap-1.5 text-sm">
+						<TriangleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+						<span>{STALE_SORT_MESSAGE}</span>
+					</p>
+				{/if}
+			</div>
+		{/if}
 	</div>
 
 	<p class="sr-only" role="status" aria-live="polite">{announcement}</p>
