@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
+	import ViewToggle from '$lib/components/view-toggle.svelte';
+	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
+	import { mapSource } from '$lib/field-types/location/map-source';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
@@ -16,7 +19,6 @@
 	import {
 		BookmarkPlus,
 		EyeOff,
-		List,
 		ListChecks,
 		Plus,
 		SearchX,
@@ -30,7 +32,12 @@
 	import NodeSkeleton from '$lib/components/node-skeleton.svelte';
 	import ListFoot from '$lib/components/list-foot.svelte';
 	import { toast } from 'svelte-sonner';
-	import type { CollectionResponse, NodeResponse, NodeTypeResponse } from '$lib/api/client';
+	import type {
+		CollectionResponse,
+		MapTilesResponse,
+		NodeResponse,
+		NodeTypeResponse
+	} from '$lib/api/client';
 	import { cachedItemTypes, refreshItemTypes } from '$lib/palette-sources';
 	import { fetchItemFields, fetchSavedFields, type ItemField } from '$lib/item-fields';
 	import * as Alert from '$lib/components/ui/alert/index.js';
@@ -59,7 +66,7 @@
 	import type { PageResult } from '$lib/paging';
 	import { createCountTracker } from '$lib/query/search-count';
 	import { combineWithSaved, narrowFilterCount, saveBlockReason } from '$lib/query/narrow';
-	import { countConditions, emptyQuery, removeAt } from '$lib/query/tree';
+	import { combine, countConditions, emptyQuery, removeAt } from '$lib/query/tree';
 	import { pickEmptyLine } from '$lib/empty-lines';
 	import {
 		mapWarnings,
@@ -159,6 +166,10 @@
 	let searchEl = $state<HTMLInputElement | null>(null);
 	let searchFocused = $state(false);
 	let viewMode = $state<ViewMode>(readViewMode());
+	// Null where an administrator has turned maps off: a map chosen before then shows as the list.
+	let tiles = $state<MapTilesResponse | null>();
+	void mapSource().then((found) => (tiles = found));
+	const mapMode = $derived(viewMode === 'map' && tiles !== null);
 	let exampleItemIds = $state<ReadonlySet<string>>(new Set());
 	let exampleFilter = $state<ExampleFilter>(readExampleFilter());
 	const showExampleFilter = $derived(exampleItemIds.size > 0 || exampleFilter !== 'all');
@@ -324,6 +335,12 @@
 	let selectedTypeLabel = $derived(selectedType ? typeName.path(selectedType) : selectedType);
 
 	$effect(() => writeViewMode(viewMode));
+
+	function chooseView(mode: ViewMode) {
+		// The map has nothing to tick.
+		if (mode === 'map') selection.exit();
+		viewMode = mode;
+	}
 
 	// The search text lives in the URL (`?q=`), so the search popup's "See all results", Back from
 	// an item and a reload all agree with the box. `appliedQ` is the text the URL last held.
@@ -583,69 +600,50 @@
 					</Badge>
 				{/if}
 			</Button>
-			<NativeSelect.Root
-				size="sm"
-				class="shrink-0 max-sm:order-5 max-sm:min-w-36 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
-				aria-label="Sort by"
-				value={sortChoice}
-				onchange={(e) => setSort(e.currentTarget.value)}
-			>
-				{#each SORT_CHOICES as choice (choice.value)}
-					<NativeSelect.Option value={choice.value}>{choice.label}</NativeSelect.Option>
-				{/each}
-				{#if sortChoice === CUSTOM_SORT}
-					<NativeSelect.Option value={CUSTOM_SORT} disabled>Custom sort</NativeSelect.Option>
-				{/if}
-			</NativeSelect.Root>
-			{#if showExampleFilter}
+			{#if !mapMode}
 				<NativeSelect.Root
 					size="sm"
-					class="max-sm:order-6 max-sm:min-w-44 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
-					aria-label="Examples"
-					value={exampleFilter}
-					onchange={(e) => setExampleFilter(e.currentTarget.value as ExampleFilter)}
+					class="shrink-0 max-sm:order-5 max-sm:min-w-36 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
+					aria-label="Sort by"
+					value={sortChoice}
+					onchange={(e) => setSort(e.currentTarget.value)}
 				>
-					{#each exampleFilters as filter (filter)}
-						<NativeSelect.Option value={filter}>
-							{EXAMPLE_FILTER_LABELS[filter]}
-						</NativeSelect.Option>
+					{#each SORT_CHOICES as choice (choice.value)}
+						<NativeSelect.Option value={choice.value}>{choice.label}</NativeSelect.Option>
 					{/each}
+					{#if sortChoice === CUSTOM_SORT}
+						<NativeSelect.Option value={CUSTOM_SORT} disabled>Custom sort</NativeSelect.Option>
+					{/if}
 				</NativeSelect.Root>
+				{#if showExampleFilter}
+					<NativeSelect.Root
+						size="sm"
+						class="max-sm:order-6 max-sm:min-w-44 max-sm:flex-1 max-sm:[&_select[data-size]]:h-11"
+						aria-label="Examples"
+						value={exampleFilter}
+						onchange={(e) => setExampleFilter(e.currentTarget.value as ExampleFilter)}
+					>
+						{#each exampleFilters as filter (filter)}
+							<NativeSelect.Option value={filter}>
+								{EXAMPLE_FILTER_LABELS[filter]}
+							</NativeSelect.Option>
+						{/each}
+					</NativeSelect.Root>
+				{/if}
+				{#if showSelect}
+					<Button
+						variant={selection.active ? 'secondary' : 'outline'}
+						class="max-sm:order-7 max-sm:h-11 max-sm:w-11 max-sm:px-0"
+						aria-pressed={selection.active}
+						onclick={() => (selection.active ? selection.exit() : selection.enter())}
+					>
+						<ListChecks />
+						<span class="max-sm:sr-only">Select</span>
+					</Button>
+				{/if}
 			{/if}
-			{#if showSelect}
-				<Button
-					variant={selection.active ? 'secondary' : 'outline'}
-					class="max-sm:order-7 max-sm:h-11 max-sm:w-11 max-sm:px-0"
-					aria-pressed={selection.active}
-					onclick={() => (selection.active ? selection.exit() : selection.enter())}
-				>
-					<ListChecks />
-					<span class="max-sm:sr-only">Select</span>
-				</Button>
-			{/if}
-			<div class="flex items-center gap-1 max-sm:order-2">
-				<button
-					onclick={() => (viewMode = 'list')}
-					class="relative rounded-md p-1.5 transition-colors after:absolute after:-inset-1.5 after:content-[''] {viewMode ===
-					'list'
-						? 'bg-muted text-foreground'
-						: 'text-muted-foreground hover:text-foreground'}"
-					aria-label="List view"
-					aria-pressed={viewMode === 'list'}
-				>
-					<List class="size-4" />
-				</button>
-				<button
-					onclick={() => (viewMode = 'grid')}
-					class="relative rounded-md p-1.5 transition-colors after:absolute after:-inset-1.5 after:content-[''] {viewMode ===
-					'grid'
-						? 'bg-muted text-foreground'
-						: 'text-muted-foreground hover:text-foreground'}"
-					aria-label="Grid view"
-					aria-pressed={viewMode === 'grid'}
-				>
-					<LayoutGrid class="size-4" />
-				</button>
+			<div class="max-sm:order-2">
+				<ViewToggle mode={mapMode ? 'map' : viewMode} maps={!!tiles} onchange={chooseView} />
 			</div>
 		</div>
 	</div>
@@ -720,14 +718,14 @@
 					<TriangleAlert />
 					<Alert.Description>{TOO_MANY_MESSAGE}</Alert.Description>
 				</Alert.Root>
-			{:else if countLine}
+			{:else if countLine && !mapMode}
 				<p class="text-sm text-muted-foreground">{countLine}</p>
 			{/if}
 			{#if searchTextIgnored(filter, q)}
 				<p class="text-sm text-muted-foreground">{SEARCH_TOO_LONG_MESSAGE}</p>
 			{/if}
 		</div>
-	{:else if countLine}
+	{:else if countLine && !mapMode}
 		<p class="text-sm text-muted-foreground">{countLine}</p>
 	{/if}
 	{#if canSave}
@@ -760,140 +758,153 @@
 		/>
 	{/if}
 
-	{#if loadingDisplay.show && shownItems.length === 0}
-		<NodeSkeleton view={viewMode} count={8} />
-	{:else if viewMode === 'grid'}
-		<div
-			data-slot="node-grid"
-			aria-busy={reloading}
-			class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2 transition-opacity {reloading
-				? 'opacity-60'
-				: ''}"
-		>
-			{#each rows as item (item.id)}
-				<NodeGridCard
-					{item}
-					selectable={selection.active}
-					selected={selection.has(item.id)}
-					onselect={() => selection.toggle(item.id)}
-					onlongpress={canSelect && !selection.active ? () => pick(item.id) : undefined}
-					schema={schemaOf(item.type)}
-					categoryLabel={allCategories.find((c) => c.slug === item.type)?.label}
-					categoryParent={typeName.parentOf(item.type)?.label}
-					typeIcon={appearanceOf(item.type, allCategories).icon}
-					showSourcePicture={showsSourcePicture(item.type, allCategories)}
-					look={cardLookOf(item.type, allCategories)}
-					typeColour={appearanceOf(item.type, allCategories).colour}
-					match={q ? matchContext(item, schemaOf(item.type), q) : null}
-					isExample={exampleItemIds.has(item.id)}
-				/>
-			{/each}
-		</div>
+	{#if mapMode}
+		<ItemsMap
+			query={combine(filter, { type: selectedType, q })}
+			type={selectedType}
+			{catalogue}
+			typeName={typeName.short}
+			narrowed={q !== '' || selectedType !== null || conditionCount > 0}
+			memory="items"
+			revision={captureController.nodeCreationCount}
+			class="h-[calc(100dvh-27rem)] min-h-72 sm:h-[calc(100dvh-20rem)]"
+		/>
 	{:else}
-		<Item.Group
-			class="max-w-5xl transition-opacity {reloading ? 'opacity-60' : ''}"
-			aria-busy={reloading}
-		>
-			{#each rows as item (item.id)}
-				<NodeCard
-					{item}
-					selectable={selection.active}
-					selected={selection.has(item.id)}
-					onselect={() => selection.toggle(item.id)}
-					onlongpress={canSelect && !selection.active ? () => pick(item.id) : undefined}
-					schema={schemaOf(item.type)}
-					categoryLabel={allCategories.find((c) => c.slug === item.type)?.label}
-					categoryParent={typeName.parentOf(item.type)?.label}
-					typeIcon={appearanceOf(item.type, allCategories).icon}
-					showSourcePicture={showsSourcePicture(item.type, allCategories)}
-					look={cardLookOf(item.type, allCategories)}
-					typeColour={appearanceOf(item.type, allCategories).colour}
-					match={q ? matchContext(item, schemaOf(item.type), q) : null}
-					isExample={exampleItemIds.has(item.id)}
-				/>
-			{/each}
-		</Item.Group>
-	{/if}
+		{#if loadingDisplay.show && shownItems.length === 0}
+			<NodeSkeleton view={viewMode === 'grid' ? 'grid' : 'list'} count={8} />
+		{:else if viewMode === 'grid'}
+			<div
+				data-slot="node-grid"
+				aria-busy={reloading}
+				class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2 transition-opacity {reloading
+					? 'opacity-60'
+					: ''}"
+			>
+				{#each rows as item (item.id)}
+					<NodeGridCard
+						{item}
+						selectable={selection.active}
+						selected={selection.has(item.id)}
+						onselect={() => selection.toggle(item.id)}
+						onlongpress={canSelect && !selection.active ? () => pick(item.id) : undefined}
+						schema={schemaOf(item.type)}
+						categoryLabel={allCategories.find((c) => c.slug === item.type)?.label}
+						categoryParent={typeName.parentOf(item.type)?.label}
+						typeIcon={appearanceOf(item.type, allCategories).icon}
+						showSourcePicture={showsSourcePicture(item.type, allCategories)}
+						look={cardLookOf(item.type, allCategories)}
+						typeColour={appearanceOf(item.type, allCategories).colour}
+						match={q ? matchContext(item, schemaOf(item.type), q) : null}
+						isExample={exampleItemIds.has(item.id)}
+					/>
+				{/each}
+			</div>
+		{:else}
+			<Item.Group
+				class="max-w-5xl transition-opacity {reloading ? 'opacity-60' : ''}"
+				aria-busy={reloading}
+			>
+				{#each rows as item (item.id)}
+					<NodeCard
+						{item}
+						selectable={selection.active}
+						selected={selection.has(item.id)}
+						onselect={() => selection.toggle(item.id)}
+						onlongpress={canSelect && !selection.active ? () => pick(item.id) : undefined}
+						schema={schemaOf(item.type)}
+						categoryLabel={allCategories.find((c) => c.slug === item.type)?.label}
+						categoryParent={typeName.parentOf(item.type)?.label}
+						typeIcon={appearanceOf(item.type, allCategories).icon}
+						showSourcePicture={showsSourcePicture(item.type, allCategories)}
+						look={cardLookOf(item.type, allCategories)}
+						typeColour={appearanceOf(item.type, allCategories).colour}
+						match={q ? matchContext(item, schemaOf(item.type), q) : null}
+						isExample={exampleItemIds.has(item.id)}
+					/>
+				{/each}
+			</Item.Group>
+		{/if}
 
-	{#if items.length > 0 && shownItems.length === 0 && !loading && !hasMore}
-		<div class="flex flex-col items-center gap-3 py-12 text-center">
-			<EyeOff class="size-10 text-muted-foreground/50" />
-			<p class="text-sm text-muted-foreground">
-				{#if exampleFilter === 'only'}
-					No example items match.
+		{#if items.length > 0 && shownItems.length === 0 && !loading && !hasMore}
+			<div class="flex flex-col items-center gap-3 py-12 text-center">
+				<EyeOff class="size-10 text-muted-foreground/50" />
+				<p class="text-sm text-muted-foreground">
+					{#if exampleFilter === 'only'}
+						No example items match.
+					{:else}
+						{q || selectedType
+							? 'Everything that matched is a hidden example.'
+							: 'All your items are hidden examples.'} Choose All items to see them.
+					{/if}
+				</p>
+				<Button variant="outline" size="sm" onclick={() => setExampleFilter('all')}>
+					Show all items
+				</Button>
+			</div>
+		{:else if loadFailed}
+			<LoadFailed what="your items" onretry={() => void list.retry()} />
+		{:else if items.length === 0 && !loading && !filterError && !tooMany}
+			<div class="flex flex-col items-center gap-3 py-12 text-center">
+				{#if searching && conditionCount > 0}
+					<SearchX class="size-10 text-muted-foreground/50" />
+					<div>
+						<p class="font-medium">No items match these filters</p>
+						<p class="text-sm text-muted-foreground">
+							Change a condition, or clear the filters to see everything.
+						</p>
+					</div>
+					<Button variant="ghost" size="sm" onclick={clearFilters}>Clear filters</Button>
+				{:else if q}
+					<SearchX class="size-10 text-muted-foreground/50" />
+					<div>
+						<p class="font-medium">Nothing matched "{q}"</p>
+						<p class="text-sm text-muted-foreground">Try a different search term</p>
+					</div>
+					<Button variant="ghost" size="sm" onclick={() => (searchInput = '')}>Clear search</Button>
+				{:else if selectedType}
+					<LayoutGrid class="size-10 text-muted-foreground/50" />
+					<div>
+						<p class="font-medium">No {selectedTypeLabel} items yet</p>
+						<p class="text-sm text-muted-foreground">
+							Add one, or <button
+								class="underline underline-offset-2 hover:text-foreground"
+								onclick={() => selectType(null)}
+							>
+								clear this filter
+							</button> to see everything.
+						</p>
+					</div>
+					<Button size="sm" onclick={() => goto(resolve('/items/new'))}>
+						<Plus class="size-4" />
+						New item
+					</Button>
 				{:else}
-					{q || selectedType
-						? 'Everything that matched is a hidden example.'
-						: 'All your items are hidden examples.'} Choose All items to see them.
+					<LayoutGrid class="size-10 text-muted-foreground/50" />
+					<div>
+						<p class="font-medium" data-testid="empty-line">{emptyLine}</p>
+						<p class="text-sm text-muted-foreground">Add your first item to get started</p>
+					</div>
+					<Button onclick={() => goto(resolve('/items/new'))}>
+						<Plus class="size-4" />
+						Add your first item
+					</Button>
 				{/if}
-			</p>
-			<Button variant="outline" size="sm" onclick={() => setExampleFilter('all')}>
-				Show all items
-			</Button>
-		</div>
-	{:else if loadFailed}
-		<LoadFailed what="your items" onretry={() => void list.retry()} />
-	{:else if items.length === 0 && !loading && !filterError && !tooMany}
-		<div class="flex flex-col items-center gap-3 py-12 text-center">
-			{#if searching && conditionCount > 0}
-				<SearchX class="size-10 text-muted-foreground/50" />
-				<div>
-					<p class="font-medium">No items match these filters</p>
-					<p class="text-sm text-muted-foreground">
-						Change a condition, or clear the filters to see everything.
-					</p>
-				</div>
-				<Button variant="ghost" size="sm" onclick={clearFilters}>Clear filters</Button>
-			{:else if q}
-				<SearchX class="size-10 text-muted-foreground/50" />
-				<div>
-					<p class="font-medium">Nothing matched "{q}"</p>
-					<p class="text-sm text-muted-foreground">Try a different search term</p>
-				</div>
-				<Button variant="ghost" size="sm" onclick={() => (searchInput = '')}>Clear search</Button>
-			{:else if selectedType}
-				<LayoutGrid class="size-10 text-muted-foreground/50" />
-				<div>
-					<p class="font-medium">No {selectedTypeLabel} items yet</p>
-					<p class="text-sm text-muted-foreground">
-						Add one, or <button
-							class="underline underline-offset-2 hover:text-foreground"
-							onclick={() => selectType(null)}
-						>
-							clear this filter
-						</button> to see everything.
-					</p>
-				</div>
-				<Button size="sm" onclick={() => goto(resolve('/items/new'))}>
-					<Plus class="size-4" />
-					New item
-				</Button>
-			{:else}
-				<LayoutGrid class="size-10 text-muted-foreground/50" />
-				<div>
-					<p class="font-medium" data-testid="empty-line">{emptyLine}</p>
-					<p class="text-sm text-muted-foreground">Add your first item to get started</p>
-				</div>
-				<Button onclick={() => goto(resolve('/items/new'))}>
-					<Plus class="size-4" />
-					Add your first item
-				</Button>
-			{/if}
-		</div>
-	{/if}
+			</div>
+		{/if}
 
-	<ListFoot
-		{loading}
-		{hasMore}
-		failed={pageFailed}
-		rows={shownItems.length}
-		total={countableTotal}
-		noun="item"
-		lines={END_LINES}
-		lineKey={page.url.pathname}
-		onload={() => void list.loadMore()}
-		onretry={() => void list.retry()}
-	/>
+		<ListFoot
+			{loading}
+			{hasMore}
+			failed={pageFailed}
+			rows={shownItems.length}
+			total={countableTotal}
+			noun="item"
+			lines={END_LINES}
+			lineKey={page.url.pathname}
+			onload={() => void list.loadMore()}
+			onretry={() => void list.retry()}
+		/>
+	{/if}
 </Page>
 
 <SaveSmartCollectionDialog bind:open={saveOpen} query={saveQuery} onsaved={savedAsSmart} />

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { leavingPage } from '$lib/leaving-page';
 	import { readViewMode, writeViewMode, type ViewMode } from '$lib/view-mode';
+	import ViewToggle from '$lib/components/view-toggle.svelte';
+	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
+	import { mapSource } from '$lib/field-types/location/map-source';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -13,9 +16,7 @@
 		Download,
 		EyeOff,
 		HousePlus,
-		LayoutGrid,
 		Library,
-		List,
 		ListChecks,
 		Pencil,
 		Plus,
@@ -31,6 +32,7 @@
 	import { toast } from 'svelte-sonner';
 	import { absoluteUrl, shareLinkWithFeedback } from '$lib/share';
 	import {
+		type MapTilesResponse,
 		addItemsToCollection,
 		countNodeTypes,
 		deleteCollection,
@@ -87,7 +89,7 @@
 		updateConfirmation
 	} from '$lib/query/narrow';
 	import { SearchError, type SearchWarning } from '$lib/query/search';
-	import { countConditions, emptyQuery, removeAt } from '$lib/query/tree';
+	import { combine, countConditions, emptyQuery, removeAt } from '$lib/query/tree';
 	import { pickEmptyLine } from '$lib/empty-lines';
 	import type { Path, Query, SortKey } from '$lib/query/types';
 	import { mapWarnings, pathKey, splitDetail } from '$lib/query/warnings';
@@ -223,6 +225,10 @@
 	let q = $state('');
 	let selectedType = $state('');
 	let viewMode = $state<ViewMode>(readViewMode());
+	// Null where an administrator has turned maps off: a map chosen before then shows as the list.
+	let tiles = $state<MapTilesResponse | null>();
+	void mapSource().then((found) => (tiles = found));
+	const mapMode = $derived(viewMode === 'map' && tiles !== null);
 	let exampleCollectionIds = $state<ReadonlySet<string>>(new Set());
 	let exampleItemIds = $state<ReadonlySet<string>>(new Set());
 	let exampleFilter = $state<ExampleFilter>(readExampleFilter());
@@ -295,6 +301,18 @@
 	const adhocKey = $derived(queryKey(adhoc));
 	const adhocCount = $derived(countConditions(adhoc));
 	const basics = $derived({ q, type: selectedType || null });
+	// What the map shows: a smart collection's own search, or a manual one's members, narrowed.
+	const mapQuery = $derived(
+		smart
+			? combineWithSaved(storedQuery ?? emptyQuery(), adhoc, basics)
+			: combine(
+					{
+						...emptyQuery(),
+						where: { op: 'and', children: [{ kind: 'collection', mode: 'any', in: [canonicalId] }] }
+					},
+					basics
+				)
+	);
 	const narrowCount = $derived(narrowFilterCount(adhoc, basics));
 	const narrowed = $derived(smart && storedQuery !== null && needsNarrowing(adhoc, basics));
 	const storedKey = $derived(storedQuery ? queryKey(storedQuery) : '');
@@ -487,6 +505,12 @@
 
 	// Shares the items page's view preference
 	$effect(() => writeViewMode(viewMode));
+
+	function chooseView(mode: ViewMode) {
+		// The map has nothing to tick.
+		if (mode === 'map') selection.exit();
+		viewMode = mode;
+	}
 
 	$effect(() => {
 		const value = searchInput;
@@ -1285,7 +1309,7 @@
 						{/if}
 					</Button>
 				{/if}
-				{#if !unreadable}
+				{#if !unreadable && !mapMode}
 					<NativeSelect.Root
 						size="sm"
 						class="shrink-0 max-sm:[&_select[data-size]]:h-11"
@@ -1329,7 +1353,7 @@
 						{/each}
 					</NativeSelect.Root>
 				{/if}
-				{#if showExampleFilter}
+				{#if showExampleFilter && !mapMode}
 					<NativeSelect.Root
 						size="sm"
 						class="max-sm:[&_select[data-size]]:h-11"
@@ -1344,7 +1368,7 @@
 						{/each}
 					</NativeSelect.Root>
 				{/if}
-				{#if canSelect && rows.length > 0}
+				{#if canSelect && rows.length > 0 && !mapMode}
 					<Button
 						variant={selection.active ? 'secondary' : 'outline'}
 						size="sm"
@@ -1356,30 +1380,9 @@
 						Select
 					</Button>
 				{/if}
-				<div class="flex items-center gap-1">
-					<button
-						onclick={() => (viewMode = 'list')}
-						class="relative rounded-md p-1.5 transition-colors after:absolute after:-inset-2.5 after:content-[''] {viewMode ===
-						'list'
-							? 'bg-muted text-foreground'
-							: 'text-muted-foreground hover:text-foreground'}"
-						aria-label="List view"
-						aria-pressed={viewMode === 'list'}
-					>
-						<List class="size-4" />
-					</button>
-					<button
-						onclick={() => (viewMode = 'grid')}
-						class="relative rounded-md p-1.5 transition-colors after:absolute after:-inset-2.5 after:content-[''] {viewMode ===
-						'grid'
-							? 'bg-muted text-foreground'
-							: 'text-muted-foreground hover:text-foreground'}"
-						aria-label="Grid view"
-						aria-pressed={viewMode === 'grid'}
-					>
-						<LayoutGrid class="size-4" />
-					</button>
-				</div>
+				{#if !unreadable}
+					<ViewToggle mode={mapMode ? 'map' : viewMode} maps={!!tiles} onchange={chooseView} />
+				{/if}
 			</div>
 		</div>
 
@@ -1469,50 +1472,29 @@
 			</BulkToolbar>
 		{/if}
 
-		{#if loadingDisplay.show && shownItems.length === 0}
-			<NodeSkeleton view={viewMode} count={8} />
-		{:else if viewMode === 'grid'}
-			<div data-slot="node-grid" class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
-				{#each rows as item (item.id)}
-					<div class="relative">
-						<NodeGridCard
-							{item}
-							selectable={selection.active}
-							selected={selection.has(item.id)}
-							onselect={() => selection.toggle(item.id)}
-							onlongpress={canSelect && !selection.active ? () => pick(item.id) : undefined}
-							schema={schemaOf(item.type)}
-							categoryLabel={itemTypes.find((t) => t.slug === item.type)?.label}
-							categoryParent={typeName.parentOf(item.type)?.label}
-							typeIcon={appearanceOf(item.type, itemTypes).icon}
-							showSourcePicture={showsSourcePicture(item.type, itemTypes)}
-							look={cardLookOf(item.type, itemTypes)}
-							typeColour={appearanceOf(item.type, itemTypes).colour}
-							match={q ? matchContext(item, schemaOf(item.type), q) : null}
-							isExample={exampleItemIds.has(item.id)}
-						/>
-						{#if !smart && !selection.active}
-							<button
-								type="button"
-								onclick={() => void handleRemove(item)}
-								disabled={removingId === item.id}
-								data-remove-id={item.id}
-								aria-label="Remove {item.name} from this collection"
-								title="Remove from collection"
-								class="absolute top-2 right-2 rounded-full bg-background/90 p-1.5 text-muted-foreground shadow-sm transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-							>
-								<X class="size-4" />
-							</button>
-						{/if}
-					</div>
-				{/each}
-			</div>
+		{#if mapMode && collection && !unreadable}
+			<ItemsMap
+				query={mapQuery}
+				type={selectedType || null}
+				{catalogue}
+				typeName={typeName.short}
+				narrowed={q !== '' || selectedType !== '' || adhocCount > 0}
+				memory="collection:{collection.id}"
+				revision={collection.item_count}
+				nothing="Nothing in this collection has a place yet"
+				class="h-[calc(100dvh-29rem)] min-h-72 sm:h-[calc(100dvh-20rem)]"
+			/>
 		{:else}
-			<Item.Group class="max-w-5xl">
-				{#each rows as item (item.id)}
-					<div role="listitem" class="flex items-stretch gap-2">
-						<div class="min-w-0 flex-1">
-							<NodeCard
+			{#if loadingDisplay.show && shownItems.length === 0}
+				<NodeSkeleton view={viewMode === 'grid' ? 'grid' : 'list'} count={8} />
+			{:else if viewMode === 'grid'}
+				<div
+					data-slot="node-grid"
+					class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2"
+				>
+					{#each rows as item (item.id)}
+						<div class="relative">
+							<NodeGridCard
 								{item}
 								selectable={selection.active}
 								selected={selection.has(item.id)}
@@ -1528,106 +1510,146 @@
 								match={q ? matchContext(item, schemaOf(item.type), q) : null}
 								isExample={exampleItemIds.has(item.id)}
 							/>
+							{#if !smart && !selection.active}
+								<button
+									type="button"
+									onclick={() => void handleRemove(item)}
+									disabled={removingId === item.id}
+									data-remove-id={item.id}
+									aria-label="Remove {item.name} from this collection"
+									title="Remove from collection"
+									class="absolute top-2 right-2 rounded-full bg-background/90 p-1.5 text-muted-foreground shadow-sm transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+								>
+									<X class="size-4" />
+								</button>
+							{/if}
 						</div>
-						{#if !smart && !selection.active}
-							<button
-								type="button"
-								onclick={() => void handleRemove(item)}
-								disabled={removingId === item.id}
-								data-remove-id={item.id}
-								aria-label="Remove {item.name} from this collection"
-								title="Remove from collection"
-								class="relative shrink-0 self-center rounded-md p-2 text-muted-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-							>
-								<X class="size-4" />
-							</button>
+					{/each}
+				</div>
+			{:else}
+				<Item.Group class="max-w-5xl">
+					{#each rows as item (item.id)}
+						<div role="listitem" class="flex items-stretch gap-2">
+							<div class="min-w-0 flex-1">
+								<NodeCard
+									{item}
+									selectable={selection.active}
+									selected={selection.has(item.id)}
+									onselect={() => selection.toggle(item.id)}
+									onlongpress={canSelect && !selection.active ? () => pick(item.id) : undefined}
+									schema={schemaOf(item.type)}
+									categoryLabel={itemTypes.find((t) => t.slug === item.type)?.label}
+									categoryParent={typeName.parentOf(item.type)?.label}
+									typeIcon={appearanceOf(item.type, itemTypes).icon}
+									showSourcePicture={showsSourcePicture(item.type, itemTypes)}
+									look={cardLookOf(item.type, itemTypes)}
+									typeColour={appearanceOf(item.type, itemTypes).colour}
+									match={q ? matchContext(item, schemaOf(item.type), q) : null}
+									isExample={exampleItemIds.has(item.id)}
+								/>
+							</div>
+							{#if !smart && !selection.active}
+								<button
+									type="button"
+									onclick={() => void handleRemove(item)}
+									disabled={removingId === item.id}
+									data-remove-id={item.id}
+									aria-label="Remove {item.name} from this collection"
+									title="Remove from collection"
+									class="relative shrink-0 self-center rounded-md p-2 text-muted-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+								>
+									<X class="size-4" />
+								</button>
+							{/if}
+						</div>
+					{/each}
+				</Item.Group>
+			{/if}
+
+			{#if itemsFailed}
+				<LoadFailed what="the items in this collection" onretry={() => void list.retry()} />
+			{:else if items.length > 0 && shownItems.length === 0 && !loading && !hasMore}
+				<div class="flex flex-col items-center gap-3 py-12 text-center">
+					<EyeOff class="size-10 text-muted-foreground/50" />
+					<p class="text-sm text-muted-foreground">
+						{#if exampleFilter === 'only'}
+							No example items match.
+						{:else}
+							Everything here is a hidden example. Choose All items to see them.
 						{/if}
-					</div>
-				{/each}
-			</Item.Group>
-		{/if}
-
-		{#if itemsFailed}
-			<LoadFailed what="the items in this collection" onretry={() => void list.retry()} />
-		{:else if items.length > 0 && shownItems.length === 0 && !loading && !hasMore}
-			<div class="flex flex-col items-center gap-3 py-12 text-center">
-				<EyeOff class="size-10 text-muted-foreground/50" />
-				<p class="text-sm text-muted-foreground">
-					{#if exampleFilter === 'only'}
-						No example items match.
+					</p>
+					<Button variant="outline" size="sm" onclick={() => setExampleFilter('all')}>
+						Show all items
+					</Button>
+				</div>
+			{:else if items.length === 0 && !loading && !headerLoading && (adhocError || tooLarge)}
+				<!-- The notice above says why; there is nothing to list. -->
+			{:else if items.length === 0 && !loading && !headerLoading && unreadable}
+				<!-- The conditions message above says why; there is nothing to list. -->
+			{:else if items.length === 0 && !loading && !headerLoading}
+				<div class="flex flex-col items-center gap-3 py-12 text-center">
+					{#if narrowed}
+						<SearchX class="size-10 text-muted-foreground/50" />
+						<div>
+							<p class="font-medium">No items match your filters</p>
+							<p class="text-sm text-muted-foreground">
+								Change a filter, or clear them to see the whole collection.
+							</p>
+						</div>
+						<Button variant="ghost" size="sm" onclick={clearNarrowing}>Clear</Button>
+					{:else if smart}
+						<SearchX class="size-10 text-muted-foreground/50" />
+						<div>
+							<p class="font-medium">No items match these conditions</p>
+							<p class="text-sm text-muted-foreground">Items appear here as soon as they match.</p>
+						</div>
+						<Button variant="outline" onclick={openConditions}>
+							<SlidersHorizontal class="size-4" />
+							Edit conditions
+						</Button>
+					{:else if q}
+						<SearchX class="size-10 text-muted-foreground/50" />
+						<div>
+							<p class="font-medium">Nothing matched "{q}"</p>
+							<p class="text-sm text-muted-foreground">Try a different search term</p>
+						</div>
+						<Button variant="ghost" size="sm" onclick={() => (searchInput = '')}>
+							Clear search
+						</Button>
+					{:else if selectedType}
+						<SearchX class="size-10 text-muted-foreground/50" />
+						<div>
+							<p class="font-medium">Nothing matched this type</p>
+							<p class="text-sm text-muted-foreground">
+								No {typeLabels[selectedType] ?? selectedType} items in this collection
+							</p>
+						</div>
+						<Button variant="ghost" size="sm" onclick={() => selectType('')}>Show all types</Button>
 					{:else}
-						Everything here is a hidden example. Choose All items to see them.
+						<Library class="size-10 text-muted-foreground/50" />
+						<div>
+							<p class="font-medium" data-testid="empty-line">{emptyLine}</p>
+							<p class="text-sm text-muted-foreground">Add items here, or from any item's page.</p>
+						</div>
+						<Button onclick={openAdd}>
+							<Plus class="size-4" />
+							Add items
+						</Button>
 					{/if}
-				</p>
-				<Button variant="outline" size="sm" onclick={() => setExampleFilter('all')}>
-					Show all items
-				</Button>
-			</div>
-		{:else if items.length === 0 && !loading && !headerLoading && (adhocError || tooLarge)}
-			<!-- The notice above says why; there is nothing to list. -->
-		{:else if items.length === 0 && !loading && !headerLoading && unreadable}
-			<!-- The conditions message above says why; there is nothing to list. -->
-		{:else if items.length === 0 && !loading && !headerLoading}
-			<div class="flex flex-col items-center gap-3 py-12 text-center">
-				{#if narrowed}
-					<SearchX class="size-10 text-muted-foreground/50" />
-					<div>
-						<p class="font-medium">No items match your filters</p>
-						<p class="text-sm text-muted-foreground">
-							Change a filter, or clear them to see the whole collection.
-						</p>
-					</div>
-					<Button variant="ghost" size="sm" onclick={clearNarrowing}>Clear</Button>
-				{:else if smart}
-					<SearchX class="size-10 text-muted-foreground/50" />
-					<div>
-						<p class="font-medium">No items match these conditions</p>
-						<p class="text-sm text-muted-foreground">Items appear here as soon as they match.</p>
-					</div>
-					<Button variant="outline" onclick={openConditions}>
-						<SlidersHorizontal class="size-4" />
-						Edit conditions
-					</Button>
-				{:else if q}
-					<SearchX class="size-10 text-muted-foreground/50" />
-					<div>
-						<p class="font-medium">Nothing matched "{q}"</p>
-						<p class="text-sm text-muted-foreground">Try a different search term</p>
-					</div>
-					<Button variant="ghost" size="sm" onclick={() => (searchInput = '')}>Clear search</Button>
-				{:else if selectedType}
-					<SearchX class="size-10 text-muted-foreground/50" />
-					<div>
-						<p class="font-medium">Nothing matched this type</p>
-						<p class="text-sm text-muted-foreground">
-							No {typeLabels[selectedType] ?? selectedType} items in this collection
-						</p>
-					</div>
-					<Button variant="ghost" size="sm" onclick={() => selectType('')}>Show all types</Button>
-				{:else}
-					<Library class="size-10 text-muted-foreground/50" />
-					<div>
-						<p class="font-medium" data-testid="empty-line">{emptyLine}</p>
-						<p class="text-sm text-muted-foreground">Add items here, or from any item's page.</p>
-					</div>
-					<Button onclick={openAdd}>
-						<Plus class="size-4" />
-						Add items
-					</Button>
-				{/if}
-			</div>
-		{/if}
+				</div>
+			{/if}
 
-		<ListFoot
-			{loading}
-			{hasMore}
-			failed={pageFailed}
-			rows={shownItems.length}
-			total={countableTotal}
-			noun="item"
-			onload={() => void list.loadMore()}
-			onretry={() => void list.retry()}
-		/>
+			<ListFoot
+				{loading}
+				{hasMore}
+				failed={pageFailed}
+				rows={shownItems.length}
+				total={countableTotal}
+				noun="item"
+				onload={() => void list.loadMore()}
+				onretry={() => void list.retry()}
+			/>
+		{/if}
 	{/if}
 	{#if collection}
 		<BulkLinkDialog

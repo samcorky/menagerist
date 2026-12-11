@@ -255,6 +255,8 @@ On an item's page, connections are **cards grouped by relationship**, in the ord
 
 **Explore → Map** shows where items are, narrowed by the same search box, item type and Filters as Items (kept in the address, with no sort). Places close together on screen share one numbered marker; tapping it zooms in, or, where they are all at one spot, lists them in a card over the foot of the map. The line under the map says how many places are in view and how many matching items have none. Coming back from an item finds the map where it was left.
 
+**Map view.** My items and a collection offer **Map** beside List and Grid, remembered per device like them. It is the same map, showing what the page's search and filters find (a collection's, only what it holds). What belongs to a list is put away while it shows: sorting, selecting and the Examples choice. Where maps are turned off, a remembered Map shows as the list.
+
 ## 18. Smart Groups
 
 Surface useful groups automatically rather than requiring manual configuration: Recently added, Favourites, Signed items, Items missing information, Items from the 1990s, Most connected and Recently viewed. Explain membership in one line if the name is insufficient.
