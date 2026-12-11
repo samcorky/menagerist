@@ -18,6 +18,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
     get_get_health_use_case,
+    get_get_map_tiles_use_case,
     get_get_version_detail_use_case,
     get_get_version_use_case,
     get_get_web_app_manifest_use_case,
@@ -39,6 +40,7 @@ from app.modules.system.application.get_health_ready_detail import (
     GetHealthReadyDetail,
     GetHealthReadyDetailQuery,
 )
+from app.modules.system.application.get_map_tiles import GetMapTiles, GetMapTilesQuery
 from app.modules.system.application.get_version import GetVersion, GetVersionQuery
 from app.modules.system.application.get_version_detail import (
     GetVersionDetail,
@@ -269,6 +271,51 @@ class VersionResponse(BaseModel):
     current_version: Annotated[
         str,
         Field(description="Current version of the application.", examples=["1.2.3"]),
+    ]
+
+
+class MapTilesResponse(BaseModel):
+    """Where map tiles are fetched from."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    "attribution": "© OpenStreetMap contributors",
+                    "max_zoom": 19,
+                }
+            ]
+        }
+    )
+
+    url: Annotated[
+        str, Field(description="Address template with {z}, {x} and {y} placeholders.")
+    ]
+    attribution: Annotated[str, Field(description="Credit to show on every map.")]
+    max_zoom: Annotated[int, Field(description="Highest zoom level served.")]
+
+
+class MapResponse(BaseModel):
+    """What the app needs to draw a map."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "tiles": {
+                        "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                        "attribution": "© OpenStreetMap contributors",
+                        "max_zoom": 19,
+                    }
+                }
+            ]
+        }
+    )
+
+    tiles: Annotated[
+        MapTilesResponse | None,
+        Field(description="The tile source, or null when no maps are shown."),
     ]
 
 
@@ -937,6 +984,28 @@ async def get_about(
         name=app_info.name,
         current_version=app_info.version,
         repository_url=app_info.repository_url,
+    )
+
+
+@router.get(
+    "/map",
+    summary="Where map tiles come from",
+    operation_id="get_map_source",
+)
+async def get_map_source(
+    use_case: Annotated[GetMapTiles, Depends(get_get_map_tiles_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> MapResponse:
+    """Tell anyone signed in which tile source an administrator chose, if any."""
+    tiles = await use_case.handle(GetMapTilesQuery(), actor)
+    return MapResponse(
+        tiles=None
+        if tiles is None
+        else MapTilesResponse(
+            url=tiles.url,
+            attribution=tiles.attribution,
+            max_zoom=tiles.max_zoom,
+        )
     )
 
 

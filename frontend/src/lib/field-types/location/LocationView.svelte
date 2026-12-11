@@ -8,9 +8,16 @@
 	import { readPropMeta } from '$lib/schema-meta';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 	import { locationText, pointOf } from './format';
+	import { mapSource } from './map-source';
 	import { mapApp, mapLink } from './maps';
+	import PlaceMap from './PlaceMap.svelte';
 
-	let { value, prop }: { value: unknown; prop: JsonSchemaProperty } = $props();
+	// `roomy` is a place with space for a map, such as an item's own page; not a table cell.
+	let {
+		value,
+		prop,
+		roomy = false
+	}: { value: unknown; prop: JsonSchemaProperty; roomy?: boolean } = $props();
 
 	const display = $derived(readPropMeta(prop).display);
 	const coordinates = $derived(locationText(value, 'coordinates'));
@@ -54,5 +61,12 @@
 				Copy
 			</Button>
 		</div>
+	{/if}
+	{#if roomy && point}
+		{#await mapSource() then tiles}
+			{#if tiles}
+				<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
+			{/if}
+		{/await}
 	{/if}
 </div>

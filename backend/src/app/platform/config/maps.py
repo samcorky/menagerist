@@ -1,14 +1,75 @@
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import AfterValidator, Field, StringConstraints
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Labels, Scope, Tunable
 
+# The host goes into the page's security policy, so only a plain host and port pass.
+_TILE_ADDRESS = re.compile(r"https?://[A-Za-z0-9.-]+(:\d+)?/\S*")
+
+
+def _tile_template(value: str) -> str:
+    if value and not (
+        _TILE_ADDRESS.fullmatch(value)
+        and all(part in value for part in ("{z}", "{x}", "{y}"))
+    ):
+        msg = (
+            "give an address such as https://tiles.example.org/{z}/{x}/{y}.png, "
+            + "with {z}, {x} and {y} where the tile numbers go"
+        )
+        raise ValueError(msg)
+    return value
+
 
 class MapSettings(MenageristBaseSettings, group="maps", label="Maps and places"):
-    """How places open. People choose; the deployment sets the default."""
+    """Where maps come from, and how places are shown to each person."""
+
+    tile_url: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=500),
+        AfterValidator(_tile_template),
+        Field(
+            title="Map tile address",
+            description=(
+                "Where map pictures come from, as an address with {z}, {x} and "
+                + "{y} in it. Empty shows no maps. Browsers fetch tiles directly, so "
+                + "the provider sees each viewer's IP address, can tell where the "
+                + "places on their maps are, and sees any key here. The default is "
+                + "OpenStreetMap's own server, which guarantees nothing and forbids "
+                + "bulk or offline fetching: https://operations.osmfoundation.org/policies/tiles/"
+            ),
+        ),
+        Tunable(),
+    ] = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    tile_attribution: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=200),
+        Field(
+            title="Map credit",
+            description="Shown on every map, as the tile provider asks.",
+        ),
+        Tunable(),
+    ] = "© OpenStreetMap contributors"
+    tile_max_zoom: Annotated[
+        int,
+        Field(
+            title="Closest map zoom",
+            description="The highest zoom level the tile provider serves.",
+            ge=1,
+            le=22,
+        ),
+        Tunable(),
+    ] = 19
+
+    distance_units: Annotated[
+        Literal["kilometres", "miles"],
+        Labels({"kilometres": "Kilometres", "miles": "Miles"}),
+        Field(title="Distances in", description="The scale shown on maps."),
+        Tunable(scope=Scope.USER),
+    ] = "kilometres"
 
     map_app: Annotated[
         Literal["openstreetmap", "google", "apple", "device"],

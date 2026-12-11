@@ -44408,6 +44408,140 @@
         ]
       }
     },
+    "/api/v1/system/map": {
+      "get": {
+        "tags": [
+          "v1",
+          "System"
+        ],
+        "summary": "Where map tiles come from",
+        "description": "Tell anyone signed in which tile source an administrator chose, if any.",
+        "operationId": "get_map_source",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapResponse"
+                },
+                "example": {
+                  "tiles": {
+                    "attribution": "\u00a9 OpenStreetMap contributors",
+                    "max_zoom": 19,
+                    "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/map"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/map"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/system/map"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/system/map"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/map"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/system/map"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/version/detail": {
       "get": {
         "tags": [
@@ -52826,6 +52960,70 @@
             "name": "Add an item",
             "short_name": "Add item",
             "url": "/items/new"
+          }
+        ]
+      },
+      "MapResponse": {
+        "properties": {
+          "tiles": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapTilesResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tile source, or null when no maps are shown."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tiles"
+        ],
+        "title": "MapResponse",
+        "description": "What the app needs to draw a map.",
+        "examples": [
+          {
+            "tiles": {
+              "attribution": "\u00a9 OpenStreetMap contributors",
+              "max_zoom": 19,
+              "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            }
+          }
+        ]
+      },
+      "MapTilesResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Address template with {z}, {x} and {y} placeholders."
+          },
+          "attribution": {
+            "type": "string",
+            "title": "Attribution",
+            "description": "Credit to show on every map."
+          },
+          "max_zoom": {
+            "type": "integer",
+            "title": "Max Zoom",
+            "description": "Highest zoom level served."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "attribution",
+          "max_zoom"
+        ],
+        "title": "MapTilesResponse",
+        "description": "Where map tiles are fetched from.",
+        "examples": [
+          {
+            "attribution": "\u00a9 OpenStreetMap contributors",
+            "max_zoom": 19,
+            "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           }
         ]
       },

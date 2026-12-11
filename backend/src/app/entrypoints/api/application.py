@@ -74,7 +74,7 @@ from app.modules.settings.adapters.api.me_router import (
     router as personal_settings_router,
 )
 from app.modules.settings.adapters.api.router import router as settings_router
-from app.modules.system.adapters.api.dependencies import get_branding
+from app.modules.system.adapters.api.dependencies import get_branding, get_map_tiles
 from app.modules.system.adapters.api.router import (
     manifest_router as system_manifest_router,
     probes_router as system_probes_router,
@@ -208,6 +208,7 @@ def create_app() -> FastAPI:
             branding=get_branding,
             public_origin=api_settings.public_origin,
             version=load_app_info().version,
+            tiles=get_map_tiles,
         )
         fastapi_app.mount("/", spa, name="spa")
 

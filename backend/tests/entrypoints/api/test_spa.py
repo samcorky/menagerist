@@ -7,6 +7,7 @@ from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
 from app.entrypoints.api.spa import SpaStaticFiles
+from app.modules.system.domain.map_tiles import MapTiles
 from app.platform.config import get_api_settings
 
 if TYPE_CHECKING:
@@ -257,3 +258,36 @@ def test_unknown_api_paths_are_problem_responses_but_assets_are_not(
     assert asset.status_code == 404
     assert asset.headers["content-type"] != "application/problem+json"
     assert app_client.get("/explore").text == _SHELL_HTML
+
+
+@pytest.mark.parametrize("path", ["/", "/items/1"])
+def test_the_shell_lets_pictures_load_from_the_tile_host(dist: Path, path: str) -> None:
+    """The page may load pictures from the chosen tile host."""
+
+    async def tiles() -> MapTiles:
+        return MapTiles(
+            url="https://tiles.example.org:8443/{z}/{x}/{y}.png?key=abc",
+            attribution="Example",
+            max_zoom=19,
+        )
+
+    app = Starlette(routes=[Mount("/", SpaStaticFiles(directory=dist, tiles=tiles))])
+
+    csp = TestClient(app).get(path).headers["content-security-policy"]
+
+    # The host and port alone: no path or key, and nothing else may load from it.
+    assert "img-src 'self' blob: data: https://tiles.example.org:8443;" in csp
+    assert csp.count("tiles.example.org") == 1
+
+
+def test_the_shell_names_no_tile_host_while_none_is_set(dist: Path) -> None:
+    """With no tile source, only the app's own pictures load."""
+
+    async def tiles() -> None:
+        return None
+
+    app = Starlette(routes=[Mount("/", SpaStaticFiles(directory=dist, tiles=tiles))])
+
+    csp = TestClient(app).get("/").headers["content-security-policy"]
+
+    assert "img-src 'self' blob: data:;" in csp

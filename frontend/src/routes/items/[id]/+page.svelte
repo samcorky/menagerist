@@ -1087,13 +1087,20 @@
 		{#if rawValue !== undefined}
 			{@const desc = coreForProp(prop)}
 			{@const ViewWidget = desc?.ViewWidget}
-			<div class="flex gap-2 {prop.type === 'array' ? 'items-start' : 'items-center'}">
+			<!-- A location carries a map, which on a phone needs the whole width. -->
+			<div
+				class="flex gap-2 {desc?.kind === 'location'
+					? 'flex-col items-stretch sm:flex-row sm:items-start'
+					: prop.type === 'array'
+						? 'items-start'
+						: 'items-center'}"
+			>
 				<span class="w-32 shrink-0 pt-0.5 text-sm text-muted-foreground">
 					{prop.title || key}
 				</span>
 				<div class="flex-1 text-sm">
 					{#if ViewWidget}
-						<ViewWidget value={rawValue} {prop} />
+						<ViewWidget value={rawValue} {prop} roomy />
 					{:else if desc?.kind === 'text'}
 						<LinkedName name={String(rawValue)} />
 					{:else}

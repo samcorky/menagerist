@@ -344,6 +344,10 @@ ALLOWED: dict[Route, str] = {
         "the same for everyone who is signed in: version and where the source "
         + "lives, no content (router tests)"
     ),
+    ("GET", "/api/v1/system/map"): (
+        "the same for everyone who is signed in: the instance's map tile source, "
+        + "no content (router tests)"
+    ),
     ("GET", "/api/v1/system/version/detail"): DIAGNOSTICS,
     ("POST", "/api/v1/system/version/check"): DIAGNOSTICS,
     ("DELETE", "/api/v1/enrichment/cache"): (

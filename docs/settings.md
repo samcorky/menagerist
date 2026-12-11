@@ -121,10 +121,14 @@ Logging settings.
 
 ## Maps and places
 
-How places open. People choose; the deployment sets the default.
+Where maps come from, and how places are shown to each person.
 
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_MAPS_TILE_URL` | text | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | any | Admin setting | Where map pictures come from, as an address with {z}, {x} and {y} in it. Empty shows no maps. Browsers fetch tiles directly, so the provider sees each viewer's IP address, can tell where the places on their maps are, and sees any key here. The default is OpenStreetMap's own server, which guarantees nothing and forbids bulk or offline fetching: https://operations.osmfoundation.org/policies/tiles/ |
+| `MENAGERIST_MAPS_TILE_ATTRIBUTION` | text | `© OpenStreetMap contributors` | any | Admin setting | Shown on every map, as the tile provider asks. |
+| `MENAGERIST_MAPS_TILE_MAX_ZOOM` | whole number | `19` | 1 to 22 | Admin setting | The highest zoom level the tile provider serves. |
+| `MENAGERIST_MAPS_DISTANCE_UNITS` | text | `kilometres` | `kilometres`, `miles` | Personal | The scale shown on maps. |
 | `MENAGERIST_MAPS_MAP_APP` | text | `openstreetmap` | `openstreetmap`, `google`, `apple`, `device` | Personal | Where 'Open in maps' goes. Nothing is sent until you follow the link. A device's map app is mostly found on phones. |
 | `MENAGERIST_MAPS_REMOVE_PHOTO_LOCATION` | true or false | `false` | any | Personal | Takes the GPS position out of a photo as it is uploaded. It cannot be put back. Photos you already have are left as they are. |
 
