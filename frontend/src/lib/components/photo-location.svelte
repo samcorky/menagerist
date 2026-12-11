@@ -6,7 +6,9 @@
 	import { getMediaLocation, removeMediaLocation } from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
 	import { locationText } from '$lib/field-types/location/format';
+	import { mapSource } from '$lib/field-types/location/map-source';
 	import { mapApp, mapLink } from '$lib/field-types/location/maps';
+	import PlaceMap from '$lib/field-types/location/PlaceMap.svelte';
 	import { preferences } from '$lib/preferences.svelte';
 
 	// Where a picture says it was taken, read from its file when it is looked at, and a way to
@@ -51,6 +53,18 @@
 	<section aria-label="Where it was taken" class="space-y-2 border-t border-white/15 pt-3 text-sm">
 		<h3 class="text-white/70">Taken at</h3>
 		<p>{locationText(point, 'coordinates')}</p>
+		{#await mapSource() then tiles}
+			{#if tiles}
+				<!-- The map's own keys must not also drive the viewer; Escape still closes it. -->
+				<div
+					role="presentation"
+					class="text-foreground"
+					onkeydown={(event) => event.key !== 'Escape' && event.stopPropagation()}
+				>
+					<PlaceMap {tiles} {point} label="Where it was taken, on a map" />
+				</div>
+			{/if}
+		{/await}
 		{#if confirming}
 			<p class="text-white/70">The position is taken out of the file. It cannot be put back.</p>
 			<div class="flex flex-wrap gap-2">

@@ -52,6 +52,7 @@ from app.modules.system.application.get_about import GetAbout
 from app.modules.system.application.get_health import GetHealth
 from app.modules.system.application.get_health_ready import GetHealthReady
 from app.modules.system.application.get_health_ready_detail import GetHealthReadyDetail
+from app.modules.system.application.get_map_tiles import GetMapTiles
 from app.modules.system.application.get_version import GetVersion
 from app.modules.system.application.get_version_detail import (
     GetVersionDetail,
@@ -63,9 +64,13 @@ from app.modules.system.application.setting_keys import (
     BRANDING_DESCRIPTION,
     BRANDING_NAME,
     BRANDING_SHORT_NAME,
+    MAP_TILE_ATTRIBUTION,
+    MAP_TILE_MAX_ZOOM,
+    MAP_TILE_URL,
     RELEASE_CHANNEL,
 )
 from app.modules.system.domain.branding import Branding
+from app.modules.system.domain.map_tiles import MapTiles
 from app.modules.system.domain.release import ReleaseChannel
 from app.platform.app_info import load_app_info
 from app.platform.config.api import get_api_settings
@@ -165,6 +170,26 @@ async def get_branding() -> Branding:
         short_name=await reader.get(BRANDING_SHORT_NAME),
         description=description or load_app_info().project.description or "",
     )
+
+
+async def get_map_tiles() -> MapTiles | None:
+    """The tile source maps are drawn from, or None while no address is set."""
+    reader = get_settings_reader()
+    url = await reader.get(MAP_TILE_URL)
+    if not url:
+        return None
+    return MapTiles(
+        url=url,
+        attribution=await reader.get(MAP_TILE_ATTRIBUTION),
+        max_zoom=await reader.get(MAP_TILE_MAX_ZOOM),
+    )
+
+
+def get_get_map_tiles_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    tiles: Annotated[MapTiles | None, Depends(get_map_tiles)],
+) -> GetMapTiles:
+    return GetMapTiles(guard, tiles=tiles)
 
 
 def get_get_web_app_manifest_use_case(

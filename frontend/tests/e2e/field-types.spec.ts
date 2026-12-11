@@ -585,6 +585,36 @@ test('location field: filled from the device position when asked', async ({ page
 	await expect(page.getByText('50.2632, -5.051', { exact: true })).toBeVisible();
 });
 
+test('location field: a pin is put on a map, moved by keyboard, and shown', async ({ page }) => {
+	const typeLabel = uniqueName('Spot');
+	await createItemType(page, {
+		label: typeLabel,
+		fields: [{ label: 'Found at', kind: 'location' }]
+	});
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(uniqueName('Fossil'));
+	await chooseItemType(page, typeLabel);
+
+	await page.getByRole('button', { name: 'Pick on map' }).click();
+	const map = page.getByTestId('place-map');
+	// A drawn tile shows the page's security policy lets the tile host in.
+	await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
+	await map.click({ position: { x: 200, y: 100 } });
+	const position = page.getByLabel('Found at position');
+	await expect(position).toHaveValue(/^-?\d+(\.\d+)?, -?\d+(\.\d+)?$/);
+
+	const before = await position.inputValue();
+	await map.getByTitle('Pin: drag it, or use the arrow keys').press('ArrowRight');
+	await expect(position).not.toHaveValue(before);
+
+	await position.fill('50.2632, -5.051');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
+
+	await expect(map.locator('.place-pin')).toBeVisible();
+	await expect(map.getByText('© OpenStreetMap contributors')).toBeVisible();
+});
+
 test('location field: opens in the map the person chose, and copies', async ({
 	page,
 	context,

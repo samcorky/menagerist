@@ -47,8 +47,10 @@ if TYPE_CHECKING:
     from starlette.types import Scope
 
     from app.modules.system.domain.branding import Branding
+    from app.modules.system.domain.map_tiles import MapTiles
 
     type BrandingSource = Callable[[], Awaitable[Branding]]
+    type TileSource = Callable[[], Awaitable[MapTiles | None]]
 
 # StaticFiles types a file from the system's MIME tables, which not every host maps
 # for the web app manifest; browsers will not treat it as one without this type.
@@ -85,6 +87,7 @@ _OFFLINE_PAGE_CSP = "; ".join(
     ]
 )
 
+_IMG_SRC = "img-src 'self' blob: data:"
 _SHELL_CSP = "; ".join(
     [
         "default-src 'self'",
@@ -93,7 +96,7 @@ _SHELL_CSP = "; ".join(
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self' data: https://fonts.gstatic.com",
-        "img-src 'self' blob: data:",
+        _IMG_SRC,
         "connect-src 'self'",
     ]
 )
@@ -157,12 +160,14 @@ class SpaStaticFiles(StaticFiles):
         branding: BrandingSource | None = None,
         public_origin: str | None = None,
         version: str | None = None,
+        tiles: TileSource | None = None,
     ) -> None:
         super().__init__(directory=directory)
         self._shell_path = Path(directory) / _SHELL
         self._branding = branding
         self._public_origin = public_origin
         self._version = version
+        self._tiles = tiles
         self._template: tuple[int, ShellTemplate] | None = None
 
     async def get_response(self, path: str, scope: Scope) -> Response:
@@ -183,12 +188,12 @@ class SpaStaticFiles(StaticFiles):
                 raise
             if self._branding is not None:
                 return await self._branded_shell(self._branding, scope)
-            return self._shell(await self._negotiated(_SHELL, scope))
+            return await self._shell(await self._negotiated(_SHELL, scope))
 
         if path == _SHELL:
             if self._branding is not None:
                 return await self._branded_shell(self._branding, scope)
-            return self._shell(response)
+            return await self._shell(response)
 
         response.headers.update(_asset_headers(path))
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -241,11 +246,16 @@ class SpaStaticFiles(StaticFiles):
             path=scope["path"],
             version=self._version,
         )
-        return self._shell(Response(body, media_type="text/html"))
+        return await self._shell(Response(body, media_type="text/html"))
 
-    @staticmethod
-    def _shell(response: Response) -> Response:
+    async def _shell(self, response: Response) -> Response:
         for name, value in _SHELL_HEADERS.items():
             response.headers[name] = value
+        # Pictures load from here, and from the map tile host when one is chosen.
+        tiles = None if self._tiles is None else await self._tiles()
+        if tiles is not None:
+            response.headers["Content-Security-Policy"] = _SHELL_CSP.replace(
+                _IMG_SRC, f"{_IMG_SRC} {tiles.origin}"
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
