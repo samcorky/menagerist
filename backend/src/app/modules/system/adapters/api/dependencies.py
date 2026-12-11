@@ -65,6 +65,7 @@ from app.modules.system.application.get_web_app_manifest import GetWebAppManifes
 from app.modules.system.application.look_up_places import LookUpPlaces
 from app.modules.system.application.run_browser_check import RunBrowserCheck
 from app.modules.system.application.setting_keys import (
+    ADDRESS_LOOKUP_ENABLED,
     ADDRESS_LOOKUP_URL,
     BRANDING_DESCRIPTION,
     BRANDING_NAME,
@@ -209,9 +210,11 @@ def _geocoder_for(url: str) -> Geocoder:
 
 
 async def get_geocoder() -> Geocoder | None:
-    """The address lookup service the administrator chose, or None."""
-    url = await get_settings_reader().get(ADDRESS_LOOKUP_URL)
-    return _geocoder_for(url) if url else None
+    """The address lookup service, or None until an administrator turns it on."""
+    settings = get_settings_reader()
+    if not await settings.get(ADDRESS_LOOKUP_ENABLED):
+        return None
+    return _geocoder_for(await settings.get(ADDRESS_LOOKUP_URL))
 
 
 def get_look_up_places_use_case(
