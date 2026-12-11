@@ -402,8 +402,13 @@ def test_a_pictures_location_can_be_read_and_removed() -> None:
 
     assert found.json() == {"location": {"lat": 51.5074, "lon": -0.1278}}
     assert found.headers["Cache-Control"] == "private, no-store"
+    assert client.get(f"/api/v1/media/{asset['id']}").json()["taken_at"] == {
+        "lat": 51.5074,
+        "lon": -0.1278,
+    }
     assert client.delete(url).status_code == 204
     assert client.get(url).json() == {"location": None}
+    assert client.get(f"/api/v1/media/{asset['id']}").json()["taken_at"] is None
     assert (
         client.get(f"/api/v1/media/{asset['id']}").json()["sha256"] != (asset["sha256"])
     )

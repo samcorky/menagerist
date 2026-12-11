@@ -50,6 +50,42 @@ def cleanup() -> dict[str, object]:
 
 
 @media_app.command
+def backfill_positions() -> dict[str, object]:
+    """Record where stored pictures say they were taken.
+
+    Pictures added before positions were kept have none recorded until this reads them.
+    """
+    from app.entrypoints.api.shared.access_guard import get_access_guard
+    from app.modules.media.adapters.imaging.pillow_processor import PillowImageProcessor
+    from app.modules.media.adapters.persistence.unit_of_work import create_media_uow
+    from app.modules.media.adapters.storage.local_filesystem import (
+        LocalFilesystemMediaStorage,
+    )
+    from app.modules.media.application.backfill_media_positions import (
+        BackfillMediaPositions,
+        BackfillMediaPositionsCommand,
+    )
+    from app.platform.config.media import get_media_settings
+    from app.platform.database import get_session_factory, run_async
+    from app.shared_kernel.actor import SYSTEM_ACTOR
+
+    settings = get_media_settings()
+
+    async def _run() -> int:
+        uow = create_media_uow(get_session_factory())
+        storage = LocalFilesystemMediaStorage(settings.storage_path)
+        use_case = BackfillMediaPositions(
+            uow, get_access_guard(), storage, PillowImageProcessor()
+        )
+        return await use_case.handle(BackfillMediaPositionsCommand(), SYSTEM_ACTOR)
+
+    with activity("Reading where pictures were taken"):
+        found = run_async(_run())
+    logger.info("media position backfill complete", found=found)
+    return {"message": "Positions recorded", "found": found}
+
+
+@media_app.command
 def regenerate_thumbnails(
     *,
     max_dimension: int = 320,

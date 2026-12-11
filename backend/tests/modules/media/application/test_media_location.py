@@ -1,4 +1,4 @@
-"""A picture's location: read from the file, removed from it, never stored beside it."""
+"""A picture's location: read from the file, kept beside it, removed from both."""
 
 import hashlib
 import uuid
@@ -185,3 +185,37 @@ async def test_an_unknown_picture_is_not_found() -> None:
         await world.where(uuid.uuid7())
     with pytest.raises(MediaAssetNotFoundError):
         await world.remove(uuid.uuid7())
+
+
+async def test_an_upload_records_the_position_it_keeps() -> None:
+    """What the file says is what the record holds."""
+    world = World()
+
+    kept = await world.upload(TAKEN_SOMEWHERE)
+    stripped = await world.upload(TAKEN_SOMEWHERE, remove_location=True)
+    nowhere = await world.upload(b"pixels only")
+
+    assert kept.position == (51.5074, -0.1278)
+    assert stripped.position is None
+    assert nowhere.position is None
+
+
+async def test_removing_a_location_forgets_the_position() -> None:
+    """The record never claims a place the file no longer says."""
+    world = World()
+    asset = await world.upload(TAKEN_SOMEWHERE)
+
+    await world.remove(asset.id)
+
+    assert world.assets._assets[asset.id].position is None
+
+
+async def test_removing_forgets_a_position_the_file_no_longer_has() -> None:
+    """A record that fell out of step with its file is put right."""
+    world = World()
+    asset = await world.upload(b"pixels only")
+    asset.record_position((1.0, 2.0))
+
+    await world.remove(asset.id)
+
+    assert world.assets._assets[asset.id].position is None

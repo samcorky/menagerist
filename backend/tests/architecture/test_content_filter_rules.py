@@ -308,6 +308,7 @@ UNSCOPED_USE_CASES = {
     "CleanupExpiredMedia": "system maintenance job",
     "RemoveStrayMediaFiles": "system maintenance job",
     "RegenerateThumbnails": "system maintenance job",
+    "BackfillMediaPositions": "system maintenance job",
     # System-actor hard deletes run by example-pack removal, by id.
     "PurgeNode": "system purge",
     "PurgeEdge": "system purge",

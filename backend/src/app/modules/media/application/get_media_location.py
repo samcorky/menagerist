@@ -28,7 +28,7 @@ class GetMediaLocationQuery:
 class GetMediaLocation(
     QueryHandler[MediaRepos, GetMediaLocationQuery, tuple[float, float] | None]
 ):
-    """Read a picture's location from its file; nothing about it is stored."""
+    """Read a picture's location from its file, the source of truth for it."""
 
     access: ClassVar[Access] = Content(MediaPermission.ITEM_READ)
 

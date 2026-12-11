@@ -2,15 +2,13 @@
 	import { Package, X } from '@lucide/svelte';
 	import type { MapGroupResponse, MapItemResponse, NodeMediaItemResponse } from '$lib/api/client';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { runWithConcurrency } from '$lib/concurrency';
 	import ClusterMap from '$lib/field-types/location/ClusterMap.svelte';
 	import { mapSource } from '$lib/field-types/location/map-source';
 	import { around, type Area } from '$lib/field-types/location/map-places';
-	import { photoPoint } from '$lib/photo-locations';
 	import { groupPhotos, type PhotoPlace } from '$lib/photo-map';
 
-	// Where an item's pictures say they were taken. Each is read from its file, a few at a time,
-	// so nothing is stored and a picture whose position was taken out simply is not shown.
+	// Where an item's pictures say they were taken, from the positions kept beside them. A
+	// picture whose position was taken out is not shown.
 	let {
 		photos,
 		onopen
@@ -19,48 +17,36 @@
 		onopen: (photo: NodeMediaItemResponse) => void;
 	} = $props();
 
-	const READ_AT_ONCE = 4;
-
 	let tiles = $state<Awaited<ReturnType<typeof mapSource>>>();
 	void mapSource().then((found) => (tiles = found));
 
-	let found = $state.raw<PhotoPlace[]>([]);
-	let reading = $state(true);
 	let view = $state.raw<{ area: Area; columns: number } | null>(null);
 	let map = $state<ClusterMap>();
 	let picked = $state.raw<MapItemResponse[] | null>(null);
 	let fitted = false;
 
-	// Read the pictures' positions again when the set of pictures changes.
-	$effect(() => {
-		const wanted = [...photos];
-		let current = true;
-		reading = true;
-		const placed: PhotoPlace[] = [];
-		void runWithConcurrency(wanted, READ_AT_ONCE, async (photo) => {
-			const point = await photoPoint(photo.id);
-			if (!current || !point) return;
-			placed.push({
-				id: photo.id,
-				name: photo.filename,
-				thumbnail: photo.thumbnail_url ?? null,
-				...point
-			});
-		}).then(() => {
-			if (!current) return;
-			found = placed;
-			reading = false;
-		});
-		return () => {
-			current = false;
-		};
-	});
+	// The pictures whose file says where they were taken, as the server has recorded.
+	const found = $derived<PhotoPlace[]>(
+		photos.flatMap((photo) =>
+			photo.taken_at
+				? [
+						{
+							id: photo.id,
+							name: photo.filename,
+							thumbnail: photo.thumbnail_url ?? null,
+							lat: photo.taken_at.lat,
+							lon: photo.taken_at.lon
+						}
+					]
+				: []
+		)
+	);
 
 	const groups = $derived(view ? groupPhotos(found, view.area, view.columns) : []);
 
 	// Move to the pictures once they are known.
 	$effect(() => {
-		if (reading || fitted || found.length === 0 || !map) return;
+		if (fitted || found.length === 0 || !map) return;
 		const box = around(
 			found.map((p) => ({ south: p.lat, north: p.lat, west: p.lon, east: p.lon }))
 		);
@@ -81,11 +67,9 @@
 	}
 
 	const line = $derived(
-		reading
-			? 'Reading where the pictures were taken…'
-			: found.length === 0
-				? 'None of these pictures says where it was taken.'
-				: `${found.length} of ${photos.length} ${photos.length === 1 ? 'picture' : 'pictures'} ${found.length === 1 ? 'says where it was' : 'say where they were'} taken`
+		found.length === 0
+			? 'None of these pictures says where it was taken.'
+			: `${found.length} of ${photos.length} ${photos.length === 1 ? 'picture' : 'pictures'} ${found.length === 1 ? 'says where it was' : 'say where they were'} taken`
 	);
 </script>
 

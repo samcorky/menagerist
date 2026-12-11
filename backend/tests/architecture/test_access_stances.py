@@ -65,6 +65,7 @@ EXPECTED_SYSTEM: frozenset[str] = frozenset(
         "media.PurgeAttachment",
         "media.RemoveStrayMediaFiles",
         "media.RegenerateThumbnails",
+        "media.BackfillMediaPositions",
         "presets.PurgeExpiredPresets",
         "scheduling.TickSchedules",
         "scheduling.CheckJobExecution",
