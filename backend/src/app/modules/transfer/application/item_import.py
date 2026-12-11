@@ -12,6 +12,7 @@ import structlog
 
 from app.modules.transfer.application.cell_values import (
     convert_cell,
+    convert_place_pair,
     suggest_day_month_order,
 )
 from app.modules.transfer.application.csv_rows import (
@@ -77,6 +78,8 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 _BUILT_IN = ("name", "description", "tags")
+# A column mapped to `field.lat` or `field.lon` is half of a location field's place.
+_PART = "."
 _SAMPLE_ROWS = 5
 # Kinds the import builds on but never makes, so its preview does not list them.
 _NOT_LISTED = (EntityKind.ITEM_TYPE, EntityKind.RELATIONSHIP_TYPE)
@@ -147,14 +150,16 @@ def build_item_bundle(
             not in the file.
     """
     columns, kept = _columns(table.headers, mapping, fields)
+    pairs = _place_pairs(columns)
     key_index = None if key_field is None else _key_index(key_field, columns, kept)
     by_key = {field.key: field for field in fields}
+    places = [(lat, lon, by_key[key]) for key, (lat, lon) in pairs.items()]
     # Each filled column: its index, how to read it, and the item's own definition
     # when the column is kept as an extra field rather than one of the type's.
     filled: list[tuple[int, FieldSpec, dict[str, Any] | None]] = [
         (index, by_key[key], None)
         for key, index in columns.items()
-        if key not in _BUILT_IN
+        if key not in _BUILT_IN and _PART not in key
     ]
     filled.extend(_extras(table, kept))
     items: list[BundleItem] = []
@@ -165,26 +170,10 @@ def build_item_bundle(
         found: list[CellProblem] = []
         if not name:
             found.append(CellProblem(row=number, field="Name", message="name is empty"))
-        attributes: dict[str, object] = {}
-        own: dict[str, Any] = {}
-        for index, spec, prop in filled:
-            try:
-                value = convert_cell(
-                    cells[index],
-                    spec,
-                    list_separator=list_separator,
-                    day_month_order=day_month_order,
-                )
-            except CellValueError as error:
-                found.append(
-                    CellProblem(row=number, field=spec.title, message=str(error))
-                )
-                continue
-            if value is None:
-                continue
-            attributes[spec.key] = value
-            if prop is not None:
-                own[spec.key] = prop
+        attributes, own, wrong = _row_values(
+            number, cells, filled, places, list_separator, day_month_order
+        )
+        found.extend(wrong)
         if found:
             problems.extend(found)
             continue
@@ -228,6 +217,49 @@ def build_item_bundle(
     return bundle, problems
 
 
+def _row_values(
+    number: int,
+    cells: Sequence[str],
+    filled: Sequence[tuple[int, FieldSpec, dict[str, Any] | None]],
+    places: Sequence[tuple[int, int, FieldSpec]],
+    list_separator: str,
+    day_month_order: DayMonthOrder,
+) -> tuple[dict[str, object], dict[str, Any], list[CellProblem]]:
+    """Convert a row's cells: its values, its kept fields' definitions, its problems."""
+    attributes: dict[str, object] = {}
+    own: dict[str, Any] = {}
+    problems: list[CellProblem] = []
+    for index, spec, prop in filled:
+        try:
+            value = convert_cell(
+                cells[index],
+                spec,
+                list_separator=list_separator,
+                day_month_order=day_month_order,
+            )
+        except CellValueError as error:
+            problems.append(
+                CellProblem(row=number, field=spec.title, message=str(error))
+            )
+            continue
+        if value is None:
+            continue
+        attributes[spec.key] = value
+        if prop is not None:
+            own[spec.key] = prop
+    for lat_index, lon_index, spec in places:
+        try:
+            place = convert_place_pair(cells[lat_index], cells[lon_index], spec)
+        except CellValueError as error:
+            problems.append(
+                CellProblem(row=number, field=spec.title, message=str(error))
+            )
+            continue
+        if place is not None:
+            attributes[spec.key] = place
+    return attributes, own, problems
+
+
 def _columns(
     headers: Sequence[str],
     mapping: Sequence[ColumnMapping],
@@ -251,6 +283,30 @@ def _columns(
         raise InvalidImportFileError("Map a column to name: every item needs one.")
     _check_kept(kept, by_key)
     return columns, kept
+
+
+def _place_pairs(columns: dict[str, int]) -> dict[str, tuple[int, int]]:
+    """Each location field filled from a latitude column and a longitude column.
+
+    Raises:
+        InvalidImportFileError: a field has only one of the two.
+    """
+    halves: dict[str, dict[str, int]] = {}
+    for target, index in columns.items():
+        if _PART in target:
+            key, _, part = target.rpartition(_PART)
+            halves.setdefault(key, {})[part] = index
+    pairs: dict[str, tuple[int, int]] = {}
+    for key, found in halves.items():
+        if set(found) != {"lat", "lon"}:
+            raise InvalidImportFileError(
+                f"Map a latitude column and a longitude column to '{key}', or one "
+                + "column holding both."
+            )
+        if key in columns:
+            raise InvalidImportFileError(f"'{key}' is mapped more than once.")
+        pairs[key] = (found["lat"], found["lon"])
+    return pairs
 
 
 def _key_index(
@@ -339,6 +395,12 @@ def _check_target(target: str, by_key: dict[str, FieldSpec]) -> None:
     """Refuse a target that is not a field of the type or cannot be filled."""
     if target in _BUILT_IN:
         return
+    key, _, part = target.rpartition(_PART)
+    if part in {"lat", "lon"}:
+        half = by_key.get(key)
+        if half is None or half.kind != "location":
+            raise InvalidImportFileError(f"'{key}' is not a location field.")
+        target = key
     field = by_key.get(target)
     if field is None:
         raise InvalidImportFileError(f"'{target}' is not a field of this item type.")
