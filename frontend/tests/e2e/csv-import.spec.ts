@@ -89,6 +89,68 @@ test('a bad value stops the import and names where it is', async ({ page, reques
 	await expect(page.getByRole('button', { name: 'Add 2 items' })).toBeVisible();
 });
 
+test('latitude and longitude columns fill a location field (#923)', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Coin'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					found: {
+						title: 'Found at',
+						type: 'object',
+						properties: {
+							lat: { type: 'number', minimum: -90, maximum: 90 },
+							lon: { type: 'number', minimum: -180, maximum: 180 }
+						},
+						required: ['lat', 'lon'],
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	prefix = uniqueName('Coin').replace(/\W+/g, '');
+	const file = (rows: string[]) => ({
+		name: 'coins.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(['Name,Latitude,Longitude', ...rows].join('\n') + '\n')
+	});
+
+	// A pair the wrong way round is named, with its row, rather than guessed at.
+	await chooseFileAndType(
+		page,
+		file([`${prefix}A,51.507222,-0.1275`, `${prefix}B,-122.4,37.7`]),
+		type.label
+	);
+	await expect(page.getByLabel('Latitude')).toHaveValue('found.lat');
+	await expect(page.getByLabel('Longitude')).toHaveValue('found.lon');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/import-places.png` });
+	await page.getByRole('button', { name: 'Preview' }).click();
+	await expect(page.getByText(/Row 3, Found at: latitude -122.4 is outside/)).toBeVisible();
+
+	await page.goto('/items/import');
+	await page.locator('input[type=file]').setInputFiles(file([`${prefix}A,51.507222,-0.1275`]));
+	await page.getByRole('combobox', { name: 'Item type' }).click();
+	await page.getByPlaceholder('Search item types…').fill(type.label);
+	await page.getByRole('option', { name: new RegExp(type.label) }).click();
+	await page.getByRole('button', { name: 'Next' }).click();
+	await page.getByRole('button', { name: 'Preview' }).click();
+	await page.getByRole('button', { name: 'Add 1 item' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	const nodes = await listAll<{ name: string; attributes: Record<string, unknown> }>(
+		request,
+		'/api/v1/nodes'
+	);
+	expect(nodes.find((n) => n.name === `${prefix}A`)?.attributes.found).toEqual({
+		lat: 51.507222,
+		lon: -0.1275
+	});
+});
+
 test('a file the server refuses is explained on the first step', async ({ page, request }) => {
 	const type = await makeType(request);
 	prefix = uniqueName('Sig').replace(/\W+/g, '');

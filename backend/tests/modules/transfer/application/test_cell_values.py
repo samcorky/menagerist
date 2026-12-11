@@ -4,6 +4,7 @@ import pytest
 
 from app.modules.transfer.application.cell_values import (
     convert_cell,
+    convert_place_pair,
     suggest_day_month_order,
 )
 from app.modules.transfer.domain.errors import CellValueError
@@ -245,3 +246,13 @@ def test_suggest_day_first_unsure_when_nothing_decides() -> None:
         guess = suggest_day_month_order(cells)
         assert guess is not None
         assert (guess.order, guess.certain) == (DayMonthOrder.DAY_FIRST, False)
+
+
+def test_a_place_pair_with_an_empty_half_or_a_field_that_cannot_be_imported() -> None:
+    """Both empty leaves the field out; an unimportable field refuses."""
+    place = _field(kind="location", json_type="object")
+
+    assert convert_place_pair(" ", "", place) is None
+    assert convert_place_pair("1.5", "-2", place) == {"lat": 1.5, "lon": -2}
+    with pytest.raises(CellValueError, match="Nope"):
+        convert_place_pair("1", "2", _field(importable=False, reason="Nope"))
