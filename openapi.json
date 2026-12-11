@@ -3208,6 +3208,261 @@
         "x-required-permission": "graph:item:read"
       }
     },
+    "/api/v1/nodes/map": {
+      "post": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "Map Nodes",
+        "description": "Group the places of the items a condition tree matches, for a map.\n\n`query` is as for `POST /nodes/search`; its sort is ignored. The area is cut\ninto squares and each with places in it is one group, so the answer stays\nsmall however many items there are.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "map_nodes",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NodeMapRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeMapResponse"
+                },
+                "example": {
+                  "groups": [
+                    {
+                      "area": {
+                        "east": -5.04,
+                        "north": 50.28,
+                        "south": 50.26,
+                        "west": -5.06
+                      },
+                      "count": 3,
+                      "items": [],
+                      "lat": 50.27,
+                      "lon": -5.05
+                    }
+                  ],
+                  "unplaced": 8,
+                  "unplaced_capped": false,
+                  "warnings": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a query is malformed or does not fit the item types.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidQueryError",
+                  "status": 400,
+                  "detail": "where.children[0]: Unknown condition kind.",
+                  "instance": "https://menagerist.example/api/v1/nodes/map"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/map"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests recently; wait for `Retry-After` seconds.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RateLimitedError",
+                  "status": 429,
+                  "detail": "Too many requests. Try again later.",
+                  "instance": "https://menagerist.example/api/v1/nodes/map"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/map"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
+      }
+    },
     "/api/v1/nodes/search/counts": {
       "post": {
         "tags": [
@@ -53358,6 +53613,199 @@
           }
         ]
       },
+      "MapAreaSchema": {
+        "properties": {
+          "south": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "South",
+            "description": "The southern latitude."
+          },
+          "west": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "West",
+            "description": "The western longitude."
+          },
+          "north": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "North",
+            "description": "The northern latitude."
+          },
+          "east": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "East",
+            "description": "The eastern longitude; less than `west` crosses 180 degrees."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "south",
+          "west",
+          "north",
+          "east"
+        ],
+        "title": "MapAreaSchema",
+        "description": "A part of the world, between two latitudes and two longitudes.",
+        "examples": [
+          {
+            "east": -5.04,
+            "north": 50.28,
+            "south": 50.26,
+            "west": -5.06
+          }
+        ]
+      },
+      "MapFieldSchema": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The field's key."
+          },
+          "sub_key": {
+            "type": "string",
+            "title": "Sub Key",
+            "description": "A table's column, else empty.",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "MapFieldSchema",
+        "description": "One location field.",
+        "examples": [
+          {
+            "key": "found_at",
+            "sub_key": ""
+          }
+        ]
+      },
+      "MapGroupResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many places."
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat",
+            "description": "Their mean latitude."
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon",
+            "description": "Their mean longitude."
+          },
+          "area": {
+            "$ref": "#/components/schemas/MapAreaSchema",
+            "description": "The smallest box holding them."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MapItemResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Whose they are, only when all are at one spot; at most ten."
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "lat",
+          "lon",
+          "area",
+          "items"
+        ],
+        "title": "MapGroupResponse",
+        "description": "The places in one square of the map.",
+        "examples": [
+          {
+            "area": {
+              "east": -5.04,
+              "north": 50.28,
+              "south": 50.26,
+              "west": -5.06
+            },
+            "count": 1,
+            "items": [
+              {
+                "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                "name": "Blue plaque",
+                "type": "plaque"
+              }
+            ],
+            "lat": 50.27,
+            "lon": -5.05
+          }
+        ]
+      },
+      "MapItemResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The item."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Its name."
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "Its item type's slug, if it has one."
+          },
+          "cover_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Thumbnail Url",
+            "description": "Where its cover thumbnail can be fetched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type"
+        ],
+        "title": "MapItemResponse",
+        "description": "An item at one spot on a map.",
+        "examples": [
+          {
+            "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+            "name": "Blue plaque",
+            "type": "plaque"
+          }
+        ]
+      },
       "MapResponse": {
         "properties": {
           "tiles": {
@@ -54291,6 +54739,122 @@
             "by": "related",
             "direction": "out",
             "relationship": "made-by"
+          }
+        ]
+      },
+      "NodeMapRequest": {
+        "properties": {
+          "query": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Query",
+            "description": "The condition tree: `v`, an optional `where` group and `sort`."
+          },
+          "area": {
+            "$ref": "#/components/schemas/MapAreaSchema",
+            "description": "The part of the world to look at."
+          },
+          "columns": {
+            "type": "integer",
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Columns",
+            "description": "How many squares to cut the area's longer side into.",
+            "default": 16
+          },
+          "field": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapFieldSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this field's places; every place if null."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query",
+          "area"
+        ],
+        "title": "NodeMapRequest",
+        "description": "Request body for the places of the items a condition tree matches.",
+        "examples": [
+          {
+            "area": {
+              "east": 1.8,
+              "north": 55.8,
+              "south": 49.9,
+              "west": -6.4
+            },
+            "columns": 16,
+            "query": {
+              "sort": [],
+              "v": 1
+            }
+          }
+        ]
+      },
+      "NodeMapResponse": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/MapGroupResponse"
+            },
+            "type": "array",
+            "title": "Groups",
+            "description": "South to north, then west."
+          },
+          "unplaced": {
+            "type": "integer",
+            "title": "Unplaced",
+            "description": "How many matching items have no place."
+          },
+          "unplaced_capped": {
+            "type": "boolean",
+            "title": "Unplaced Capped",
+            "description": "True when `unplaced` is a lower bound, not the exact count."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/QueryWarningResponse"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Parts of the query that no longer apply."
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "unplaced",
+          "unplaced_capped",
+          "warnings"
+        ],
+        "title": "NodeMapResponse",
+        "description": "Grouped places, and how many matching items have none.",
+        "examples": [
+          {
+            "groups": [
+              {
+                "area": {
+                  "east": -5.04,
+                  "north": 50.28,
+                  "south": 50.26,
+                  "west": -5.06
+                },
+                "count": 3,
+                "items": [],
+                "lat": 50.27,
+                "lon": -5.05
+              }
+            ],
+            "unplaced": 8,
+            "unplaced_capped": false,
+            "warnings": []
           }
         ]
       },

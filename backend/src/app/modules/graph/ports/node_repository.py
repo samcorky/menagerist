@@ -13,6 +13,7 @@ if TYPE_CHECKING:
         ResolvedGroup,
         ResolvedMeasure,
     )
+    from app.modules.graph.domain.location import Box, PointField, PointGroup
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.query import (
         Cursor,
@@ -159,6 +160,33 @@ class NodeRepository(Protocol):
         With `limit`, the result never exceeds it and the database stops
         counting once it has found that many. With `ids`, only those nodes count.
         """
+        ...
+
+    async def map_points(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        area: Box,
+        cell: float,
+        field: PointField | None = None,
+    ) -> builtins.list[PointGroup]:
+        """Return the places of matching items inside `area`, grouped by square.
+
+        A place is any location value, or only those of `field`. Grouping is as
+        `domain.location.group_points`, with squares `cell` degrees on a side.
+        """
+        ...
+
+    async def count_unplaced(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        field: PointField | None = None,
+        limit: int,
+    ) -> int:
+        """Return how many matching items have no place (in `field`), up to `limit`."""
         ...
 
     async def aggregate(

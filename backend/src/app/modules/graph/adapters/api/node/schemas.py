@@ -15,11 +15,13 @@ from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.update_node import UpdateNodeCommand
 from app.modules.graph.domain.history import ChangeCause, HistoryEntry, SubjectKind
+from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
     from app.modules.graph.application.aggregate_nodes import AggregateNodesResult
+    from app.modules.graph.application.map_nodes import MapNodesResult
     from app.modules.graph.application.preview_duplicate import DuplicatePreview
     from app.modules.graph.application.search_node_counts import SearchCount
     from app.modules.graph.application.search_nodes import SearchNodesResult
@@ -605,6 +607,206 @@ class NodeSearchResponse(BaseModel):
             total=result.total,
             total_capped=result.total_capped,
             next_cursor=result.next_cursor,
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in result.warnings
+            ],
+        )
+
+
+class MapAreaSchema(RequestModel):
+    """A part of the world, between two latitudes and two longitudes."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"south": 50.26, "west": -5.06, "north": 50.28, "east": -5.04}]
+        }
+    )
+
+    south: float = Field(description="The southern latitude.", ge=-90, le=90)
+    west: float = Field(description="The western longitude.", ge=-180, le=180)
+    north: float = Field(description="The northern latitude.", ge=-90, le=90)
+    east: float = Field(
+        description="The eastern longitude; less than `west` crosses 180 degrees.",
+        ge=-180,
+        le=180,
+    )
+
+    def to_domain(self) -> Box:
+        """Return the area as a domain box."""
+        return Box(south=self.south, west=self.west, north=self.north, east=self.east)
+
+    @classmethod
+    def from_domain(cls, box: Box) -> MapAreaSchema:
+        """Build from a domain box."""
+        return cls(south=box.south, west=box.west, north=box.north, east=box.east)
+
+
+class MapFieldSchema(RequestModel):
+    """One location field."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"key": "found_at", "sub_key": ""}]}
+    )
+
+    key: str = Field(description="The field's key.")
+    sub_key: str = Field(default="", description="A table's column, else empty.")
+
+
+class NodeMapRequest(RequestModel):
+    """Request body for the places of the items a condition tree matches."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "query": {"v": 1, "where": None, "sort": []},
+                    "area": {"south": 49.9, "west": -6.4, "north": 55.8, "east": 1.8},
+                    "columns": 16,
+                }
+            ]
+        }
+    )
+
+    query: dict[str, Any] = Field(
+        description="The condition tree: `v`, an optional `where` group and `sort`."
+    )
+    area: MapAreaSchema = Field(description="The part of the world to look at.")
+    columns: int = Field(
+        default=16,
+        description="How many squares to cut the area's longer side into.",
+        ge=1,
+        le=32,
+        strict=True,
+    )
+    field: MapFieldSchema | None = Field(
+        default=None, description="Only this field's places; every place if null."
+    )
+
+
+class MapItemResponse(BaseModel):
+    """An item at one spot on a map."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                    "name": "Blue plaque",
+                    "type": "plaque",
+                }
+            ]
+        }
+    )
+
+    id: uuid.UUID = Field(description="The item.")
+    name: str = Field(description="Its name.")
+    type: str | None = Field(description="Its item type's slug, if it has one.")
+    cover_thumbnail_url: str | None = Field(
+        default=None, description="Where its cover thumbnail can be fetched."
+    )
+
+
+class MapGroupResponse(BaseModel):
+    """The places in one square of the map."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "count": 1,
+                    "lat": 50.27,
+                    "lon": -5.05,
+                    "area": {
+                        "south": 50.26,
+                        "west": -5.06,
+                        "north": 50.28,
+                        "east": -5.04,
+                    },
+                    "items": [
+                        {
+                            "id": "0192a1b2-3c4d-7e5f-8a9b-0c1d2e3f4a5b",
+                            "name": "Blue plaque",
+                            "type": "plaque",
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+
+    count: int = Field(description="How many places.")
+    lat: float = Field(description="Their mean latitude.")
+    lon: float = Field(description="Their mean longitude.")
+    area: MapAreaSchema = Field(description="The smallest box holding them.")
+    items: list[MapItemResponse] = Field(
+        description="Whose they are, only when all are at one spot; at most ten."
+    )
+
+
+class NodeMapResponse(BaseModel):
+    """Grouped places, and how many matching items have none."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "groups": [
+                        {
+                            "count": 3,
+                            "lat": 50.27,
+                            "lon": -5.05,
+                            "area": {
+                                "south": 50.26,
+                                "west": -5.06,
+                                "north": 50.28,
+                                "east": -5.04,
+                            },
+                            "items": [],
+                        }
+                    ],
+                    "unplaced": 8,
+                    "unplaced_capped": False,
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    groups: list[MapGroupResponse] = Field(description="South to north, then west.")
+    unplaced: int = Field(description="How many matching items have no place.")
+    unplaced_capped: bool = Field(
+        description="True when `unplaced` is a lower bound, not the exact count."
+    )
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, result: MapNodesResult) -> NodeMapResponse:
+        """Build a response from a `MapNodesResult`."""
+        return cls(
+            groups=[
+                MapGroupResponse(
+                    count=group.count,
+                    lat=group.lat,
+                    lon=group.lon,
+                    area=MapAreaSchema.from_domain(group.area),
+                    items=[
+                        MapItemResponse(
+                            id=node.id,
+                            name=node.name,
+                            type=node.type,
+                            cover_thumbnail_url=result.covers.get(node.id),
+                        )
+                        for node_id in group.node_ids
+                        if (node := result.nodes.get(node_id)) is not None
+                    ],
+                )
+                for group in result.groups
+            ],
+            unplaced=result.unplaced,
+            unplaced_capped=result.unplaced_capped,
             warnings=[
                 QueryWarningResponse(path=w.path, message=w.message)
                 for w in result.warnings

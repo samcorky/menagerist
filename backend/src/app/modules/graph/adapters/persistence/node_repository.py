@@ -60,6 +60,7 @@ from app.modules.graph.application.field_kinds import KIND_OPERATORS
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain import reach as reach_rules
 from app.modules.graph.domain.aggregate import GroupValue
+from app.modules.graph.domain.location import SPOT_ITEMS, Box, PointGroup, longitude
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import (
     ConnectionCondition,
@@ -90,6 +91,7 @@ if TYPE_CHECKING:
         ResolvedGroup,
         ResolvedMeasure,
     )
+    from app.modules.graph.domain.location import PointField
     from app.modules.graph.domain.query import Cursor, ResolvedQuery
     from app.modules.graph.domain.reach import ReachDirection
     from app.modules.graph.ports.external_conditions import ExternalConditions
@@ -160,6 +162,16 @@ def _in_scope(scope: ContentFilter) -> ColumnElement[bool]:
     Rows with no owner are visible only under `everyone()`.
     """
     return and_(NodeModel.deleted_at.is_(None), owned_by(NodeModel, scope.user_id))
+
+
+def _of_field(field: PointField | None) -> tuple[ColumnElement[bool], ...]:
+    """Narrow points to one field's, if one is named."""
+    if field is None:
+        return ()
+    return (
+        NodePointModel.field == field.key,
+        NodePointModel.sub_key == field.sub_key,
+    )
 
 
 def _id_in(ids: collections.abc.Collection[uuid.UUID]) -> ColumnElement[bool]:
@@ -444,6 +456,100 @@ class SqlAlchemyNodeRepository:
         if limit is not None:
             matches = matches.limit(limit)
         stmt = select(func.count()).select_from(matches.subquery())
+        await _jit_off_for_text(self._session, has_text=_has_text(resolved))
+        return int((await self._run(stmt, resolved)).scalar_one())
+
+    async def map_points(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        area: Box,
+        cell: float,
+        field: PointField | None = None,
+    ) -> builtins.list[PointGroup]:
+        """Return the places of matching items inside `area`, grouped by square."""
+        logger.debug("grouping places", cell=cell)
+        east = case(
+            (NodePointModel.lon < area.west, NodePointModel.lon - area.west + 360),
+            else_=NodePointModel.lon - area.west,
+        )
+        inside_lon = (
+            and_(NodePointModel.lon >= area.west, NodePointModel.lon <= area.east)
+            if area.west <= area.east
+            else or_(NodePointModel.lon >= area.west, NodePointModel.lon <= area.east)
+        )
+        points = (
+            select(
+                NodePointModel.node_id.label("node_id"),
+                NodePointModel.lat.label("lat"),
+                east.label("east"),
+            )
+            .join(NodeModel, NodeModel.id == NodePointModel.node_id)
+            .where(
+                _in_scope(scope),
+                NodePointModel.lat.between(area.south, area.north),
+                inside_lon,
+                *_of_field(field),
+            )
+        )
+        where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
+        if where is not None:
+            points = points.where(where)
+        found = points.subquery()
+        row = func.floor((found.c.lat - area.south) / cell)
+        column = func.floor(found.c.east / cell)
+        ids = func.array_agg(aggregate_order_by(found.c.node_id, found.c.node_id))
+        stmt = (
+            select(
+                func.count().label("places"),
+                func.avg(found.c.lat).label("lat"),
+                func.avg(found.c.east).label("east"),
+                func.min(found.c.lat).label("south"),
+                func.max(found.c.lat).label("north"),
+                func.min(found.c.east).label("west"),
+                func.max(found.c.east).label("far_east"),
+                ids[1:SPOT_ITEMS].label("ids"),
+            )
+            .group_by(row, column)
+            .order_by(row, column)
+        )
+        await _jit_off_for_text(self._session, has_text=_has_text(resolved))
+        return [
+            PointGroup(
+                count=g.places,
+                lat=g.lat,
+                lon=longitude(area.west + g.east),
+                area=Box(
+                    south=g.south,
+                    west=longitude(area.west + g.west),
+                    north=g.north,
+                    east=longitude(area.west + g.far_east),
+                ),
+                node_ids=tuple(dict.fromkeys(g.ids))
+                if g.south == g.north and g.west == g.far_east
+                else (),
+            )
+            for g in await self._run(stmt, resolved)
+        ]
+
+    async def count_unplaced(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        field: PointField | None = None,
+        limit: int,
+    ) -> int:
+        """Return how many matching items have no place, up to `limit`."""
+        placed = select(NodePointModel.node_id).where(
+            NodePointModel.node_id == NodeModel.id, *_of_field(field)
+        )
+        matches = select(NodeModel.id).where(_in_scope(scope), ~placed.exists())
+        where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
+        if where is not None:
+            matches = matches.where(where)
+        stmt = select(func.count()).select_from(matches.limit(limit).subquery())
         await _jit_off_for_text(self._session, has_text=_has_text(resolved))
         return int((await self._run(stmt, resolved)).scalar_one())
 

@@ -710,6 +710,12 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateCollectionRequest": lambda s: {"json": {"name": "Mine"}},
     "AddItemsRequest": lambda s: {"json": {"item_ids": [s.item2]}},
     "RemoveItemsRequest": lambda s: {"json": {"item_ids": [s.item2]}},
+    "NodeMapRequest": lambda _: {
+        "json": {
+            "query": {"v": 1},
+            "area": {"south": -90, "west": -180, "north": 90, "east": 180},
+        }
+    },
     "DeleteNodesRequest": lambda s: {"json": {"ids": [s.item2]}},
     "TagNodesRequest": lambda s: {"json": {"ids": [s.item2], "add": ["stolen"]}},
     "CreateUserRequest": lambda s: {
@@ -745,7 +751,18 @@ def _aggregates_nothing(response: Response) -> str | None:
     return f"read A's items: {body}"
 
 
+def _maps_nothing(response: Response) -> str | None:
+    """B's map has none of A's places, and counts none of A's items."""
+    if response.status_code != 200:
+        return f"expected 200, got {response.status_code}"
+    body = response.json()
+    if body["groups"] == [] and body["unplaced"] == 0:
+        return None
+    return f"read A's items: {body}"
+
+
 SPECIAL[("POST", "/api/v1/nodes/aggregate")] = _aggregates_nothing
+SPECIAL[("POST", "/api/v1/nodes/map")] = _maps_nothing
 SPECIAL[("POST", "/api/v1/nodes/delete")] = _unknown_items
 SPECIAL[("POST", "/api/v1/nodes/tags")] = _unknown_items
 
