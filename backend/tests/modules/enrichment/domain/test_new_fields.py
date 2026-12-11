@@ -134,3 +134,10 @@ def test_the_fields_the_item_already_has_of_its_own_are_kept() -> None:
 
     assert changes.own_schema == own
     assert build_undo(item, changes).own_schema == own
+
+
+def test_a_place_can_be_kept_as_a_location_or_as_words() -> None:
+    """A location first, then its name alone."""
+    place = {"lat": 50.2, "lon": -5.0, "label": "Truro"}
+
+    assert suggested_kinds(place) == (TargetKind.LOCATION, TargetKind.TEXT)

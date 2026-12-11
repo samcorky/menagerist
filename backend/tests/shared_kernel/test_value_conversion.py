@@ -175,8 +175,43 @@ def test_every_built_in_kind_has_a_converter() -> None:
             "url",
             "tags",
             "list",
+            "location",
         }
     )
+
+
+def test_a_place_with_a_point_fills_a_location() -> None:
+    """It is marked as looked up, with the name where it has one."""
+    named = {"lat": 50.2, "lon": -5, "label": " Truro "}
+
+    assert value_converters.convert(named, "location") == {
+        "lat": 50.2,
+        "lon": -5,
+        "label": "Truro",
+        "source": "lookup",
+    }
+    assert value_converters.convert({"lat": 0, "lon": 0}, "location") == {
+        "lat": 0,
+        "lon": 0,
+        "source": "lookup",
+    }
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["Truro", None, {"lat": 1}, {"lat": 91, "lon": 0}, {"lat": True, "lon": 0}],
+)
+def test_words_and_half_points_are_not_a_location(value: object) -> None:
+    """Nothing here turns a name into a point."""
+    assert value_converters.convert(value, "location") is None
+
+
+def test_a_place_fills_a_text_field_with_its_name() -> None:
+    """A field kept as words goes on working."""
+    place = {"lat": 50.2, "lon": -5, "label": "Truro"}
+
+    assert value_converters.convert(place, "text") == "Truro"
+    assert value_converters.convert({"lat": 1, "lon": 1}, "text") is None
 
 
 def test_a_kind_with_no_converter_converts_nothing() -> None:

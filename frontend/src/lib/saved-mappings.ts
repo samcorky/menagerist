@@ -28,7 +28,8 @@ const FILLABLE: ReadonlySet<string> = new Set([
 	'tags',
 	'list',
 	'choice',
-	'multichoice'
+	'multichoice',
+	'location'
 ]);
 
 /** Where a source's field can be sent on a type: the core fields, then the parent's and its own. */
