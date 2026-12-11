@@ -19,6 +19,7 @@ from app.modules.backup.adapters.persistence.user_database_snapshot import (
 from app.modules.backup.adapters.storage.in_memory_backup_reader import (
     InMemoryBackupReader,
 )
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.shared_kernel.content_filter import ContentFilter
 
 pytestmark = pytest.mark.integration
@@ -85,7 +86,9 @@ async def test_links_export_for_the_owner_only_and_import_to_the_destination(
                 text("DELETE FROM nodes WHERE id=:id"), {"id": item}
             )
 
-        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+        restorer = SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        )
         await restorer.import_user(
             InMemoryBackupReader(members).members(), new_owner_id=destination
         )

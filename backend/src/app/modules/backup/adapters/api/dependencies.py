@@ -9,6 +9,7 @@ from app.entrypoints.api.shared.backup_dependencies import (
     get_picture_files,
     get_setup_gate,
 )
+from app.entrypoints.api.shared.bridges.derived_rows import rebuild_derived_rows
 from app.entrypoints.api.shared.progress import make_reporter
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.backup.adapters.persistence.database_restorer import (
@@ -73,7 +74,7 @@ def get_database_restorer(
     factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ) -> DatabaseRestorer:
     """Build the transactional instance database restorer."""
-    return SqlAlchemyDatabaseRestorer(factory)
+    return SqlAlchemyDatabaseRestorer(factory, rebuild_derived=rebuild_derived_rows)
 
 
 def get_create_backup(
