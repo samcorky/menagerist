@@ -2,7 +2,7 @@ import hashlib
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -14,6 +14,8 @@ from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
+    get_describe_place_use_case,
+    get_geocoder,
     get_get_about_use_case,
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
@@ -22,6 +24,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_get_version_detail_use_case,
     get_get_version_use_case,
     get_get_web_app_manifest_use_case,
+    get_look_up_places_use_case,
     get_release_channel,
     get_run_browser_check_use_case,
     get_update_checks_enabled,
@@ -29,6 +32,10 @@ from app.modules.system.adapters.api.dependencies import (
 from app.modules.system.application.check_for_updates import (
     CheckForUpdates,
     CheckForUpdatesCommand,
+)
+from app.modules.system.application.describe_place import (
+    DescribePlace,
+    DescribePlaceQuery,
 )
 from app.modules.system.application.get_about import GetAbout, GetAboutQuery
 from app.modules.system.application.get_health import GetHealth, GetHealthQuery
@@ -50,11 +57,16 @@ from app.modules.system.application.get_web_app_manifest import (
     GetWebAppManifest,
     GetWebAppManifestQuery,
 )
+from app.modules.system.application.look_up_places import (
+    LookUpPlaces,
+    LookUpPlacesQuery,
+)
 from app.modules.system.application.run_browser_check import (
     RunBrowserCheck,
     RunBrowserCheckQuery,
 )
 from app.modules.system.domain.browser_check import BrowserCheckResult, BrowserRequest
+from app.modules.system.domain.places import MAX_PLACE_TEXT, PlaceMatch
 from app.modules.system.domain.readiness import (
     CheckObservation as DomainCheckObservation,
     CheckStatus,
@@ -66,6 +78,7 @@ from app.modules.system.domain.release import (
     ReleaseStatus,
     UpdateChecksDisabledError,
 )
+from app.modules.system.ports.geocoder import Geocoder
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError
 
@@ -307,7 +320,8 @@ class MapResponse(BaseModel):
                         "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
                         "attribution": "© OpenStreetMap contributors",
                         "max_zoom": 19,
-                    }
+                    },
+                    "address_lookup": True,
                 }
             ]
         }
@@ -317,6 +331,78 @@ class MapResponse(BaseModel):
         MapTilesResponse | None,
         Field(description="The tile source, or null when no maps are shown."),
     ]
+    address_lookup: Annotated[
+        bool, Field(description="Whether places can be looked up by name or address.")
+    ]
+
+
+class PlaceResponse(BaseModel):
+    """A place the lookup service found."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "lat": 51.5034878,
+                    "lon": -0.1276965,
+                    "label": "10 Downing Street, London, SW1A 2AA, United Kingdom",
+                }
+            ]
+        }
+    )
+
+    lat: Annotated[float, Field(description="Latitude in degrees.")]
+    lon: Annotated[float, Field(description="Longitude in degrees.")]
+    label: Annotated[str, Field(description="What the service calls it.")]
+
+
+class PlacesResponse(BaseModel):
+    """The places that matched, best first."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "places": [
+                        {
+                            "lat": 50.2632,
+                            "lon": -5.051,
+                            "label": "Truro, England, United Kingdom",
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+
+    places: Annotated[list[PlaceResponse], Field(description="None when no match.")]
+
+
+class AddressResponse(BaseModel):
+    """The address at a point."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "place": {
+                        "lat": 50.2631507,
+                        "lon": -5.0509269,
+                        "label": "6 Boscawen Street, Truro, TR1 2EL, United Kingdom",
+                    }
+                }
+            ]
+        }
+    )
+
+    place: Annotated[
+        PlaceResponse | None,
+        Field(description="Null where there is no address, such as at sea."),
+    ]
+
+
+def _place(match: PlaceMatch) -> PlaceResponse:
+    return PlaceResponse(lat=match.lat, lon=match.lon, label=match.label)
 
 
 class AboutResponse(BaseModel):
@@ -995,8 +1081,9 @@ async def get_about(
 async def get_map_source(
     use_case: Annotated[GetMapTiles, Depends(get_get_map_tiles_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
+    geocoder: Annotated[Geocoder | None, Depends(get_geocoder)],
 ) -> MapResponse:
-    """Tell anyone signed in which tile source an administrator chose, if any."""
+    """Tell anyone signed in which map services an administrator chose, if any."""
     tiles = await use_case.handle(GetMapTilesQuery(), actor)
     return MapResponse(
         tiles=None
@@ -1005,8 +1092,42 @@ async def get_map_source(
             url=tiles.url,
             attribution=tiles.attribution,
             max_zoom=tiles.max_zoom,
-        )
+        ),
+        address_lookup=geocoder is not None,
     )
+
+
+@router.get(
+    "/places",
+    summary="Find places by name or address",
+    operation_id="look_up_places",
+)
+async def look_up_places(
+    q: Annotated[
+        str, Query(description="A place name or address.", max_length=MAX_PLACE_TEXT)
+    ],
+    use_case: Annotated[LookUpPlaces, Depends(get_look_up_places_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> PlacesResponse:
+    """Ask the lookup service an administrator chose; the words are sent to it."""
+    found = await use_case.handle(LookUpPlacesQuery(text=q), actor)
+    return PlacesResponse(places=[_place(match) for match in found])
+
+
+@router.get(
+    "/places/address",
+    summary="Find the address at a point",
+    operation_id="describe_place",
+)
+async def describe_place(
+    lat: Annotated[float, Query(description="Latitude in degrees.", ge=-90, le=90)],
+    lon: Annotated[float, Query(description="Longitude in degrees.", ge=-180, le=180)],
+    use_case: Annotated[DescribePlace, Depends(get_describe_place_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> AddressResponse:
+    """Ask the lookup service an administrator chose; the position is sent to it."""
+    found = await use_case.handle(DescribePlaceQuery(lat=lat, lon=lon), actor)
+    return AddressResponse(place=None if found is None else _place(found))
 
 
 @router.get(

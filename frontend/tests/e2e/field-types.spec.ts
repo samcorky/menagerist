@@ -585,6 +585,38 @@ test('location field: filled from the device position when asked', async ({ page
 	await expect(page.getByText('50.2632, -5.051', { exact: true })).toBeVisible();
 });
 
+test('location field: filled by looking the place up', async ({ page }) => {
+	// The lookup service is stood in for, so the test asks nobody outside.
+	await page.route('**/api/v1/system/map', async (route) => {
+		const real = await route.fetch();
+		await route.fulfill({ json: { ...(await real.json()), address_lookup: true } });
+	});
+	await page.route('**/api/v1/system/places?**', (route) =>
+		route.fulfill({
+			json: { places: [{ lat: 50.2632, lon: -5.051, label: 'Truro, Cornwall' }] }
+		})
+	);
+	const typeLabel = uniqueName('Look');
+	await createItemType(page, {
+		label: typeLabel,
+		fields: [{ label: 'Found at', kind: 'location' }]
+	});
+
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(uniqueName('Token'));
+	await chooseItemType(page, typeLabel);
+	await page.getByLabel('Found at search').fill('truro');
+	await page.getByLabel('Found at search').press('Enter');
+	await page.getByRole('button', { name: 'Truro, Cornwall' }).click();
+
+	await expect(page.getByLabel('Found at position')).toHaveValue('50.2632, -5.051');
+	await expect(page.getByLabel('Found at place')).toHaveValue('Truro, Cornwall');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+	await expect(page.getByText('50.2632, -5.051', { exact: true })).toBeVisible();
+	await expect(page.getByText('Truro, Cornwall')).toBeVisible();
+});
+
 test('location field: a pin is put on a map, moved by keyboard, and shown', async ({ page }) => {
 	const typeLabel = uniqueName('Spot');
 	await createItemType(page, {
