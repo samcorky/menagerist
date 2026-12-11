@@ -179,7 +179,10 @@
 			ops = DATE_OPERATORS;
 		} else if (condition.kind === 'field' && !isBlank(condition)) {
 			kind = field?.kind ?? '';
-			ops = field ? operatorsForKind(field.kind) : [condition.op];
+			// A box is drawn on a map, not typed, so it is only offered where one is already set.
+			ops = field
+				? operatorsForKind(field.kind).filter((op) => op !== 'within' || condition.op === 'within')
+				: [condition.op];
 		} else return [];
 		const options = ops.map((op) => ({ value: op, label: operatorLabel(kind, op) }));
 		if (!condition.op || ops.includes(condition.op)) return options;

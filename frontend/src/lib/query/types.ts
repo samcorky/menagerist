@@ -1,10 +1,14 @@
+import type { BoxValue, NearValue } from './place';
+
 export type Operand =
 	| string
 	| number
 	| boolean
 	| { rel: string }
 	| { ref: string }
-	| { value: number; currency: string };
+	| { value: number; currency: string }
+	| NearValue
+	| BoxValue;
 
 export type Value = Operand | Operand[];
 

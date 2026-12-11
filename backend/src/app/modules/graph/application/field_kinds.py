@@ -20,6 +20,7 @@ KIND_OPERATORS: Final[Mapping[str, frozenset[str]]] = {
     "money": _ORDERED,
     "date": _ORDERED,
     "partialdate": _ORDERED,
+    "location": frozenset({"near", "within", "empty", "not_empty"}),
     "boolean": frozenset({"=", "!="}),
     "choice": frozenset({"=", "!=", "in", "not_in", "empty", "not_empty"}),
     "multichoice": frozenset({"has", "empty", "not_empty"}),

@@ -84,6 +84,12 @@
     "empty",
     "not_empty"
   ],
+  "location": [
+    "near",
+    "within",
+    "empty",
+    "not_empty"
+  ],
   "date": [
     "=",
     "!=",

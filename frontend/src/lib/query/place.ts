@@ -1,0 +1,56 @@
+/** The values of the location conditions: near a point, or within a box. */
+
+export type NearValue = { lat: number; lon: number; radius_m: number };
+export type BoxValue = { south: number; west: number; north: number; east: number };
+export type DistanceUnits = 'kilometres' | 'miles';
+
+/** Half way round the Earth, in metres: nothing is farther (backend graph/domain/location.py). */
+export const MAX_RADIUS_M = Math.PI * 6_371_008.8;
+
+const METRES: Record<DistanceUnits, number> = { kilometres: 1000, miles: 1609.344 };
+export const UNIT_LABELS: Record<DistanceUnits, string> = { kilometres: 'km', miles: 'miles' };
+/** The distance a new "near" condition starts with. */
+export const DEFAULT_DISTANCE: Record<DistanceUnits, number> = { kilometres: 5, miles: 3 };
+
+export function distanceUnits(preference: unknown): DistanceUnits {
+	return preference === 'miles' ? 'miles' : 'kilometres';
+}
+
+export function toMetres(distance: number, units: DistanceUnits): number {
+	return Math.round(distance * METRES[units]);
+}
+
+/** The distance as a person reads it, to at most two decimal places. */
+export function fromMetres(metres: number, units: DistanceUnits): number {
+	return Math.round((metres / METRES[units]) * 100) / 100;
+}
+
+const within = (value: unknown, limit: number) =>
+	typeof value === 'number' && Math.abs(value) <= limit;
+
+function hasKeys(value: unknown, keys: string): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && Object.keys(value).sort().join() === keys;
+}
+
+export function isNearValue(value: unknown): value is NearValue {
+	if (!hasKeys(value, 'lat,lon,radius_m')) return false;
+	const radius = value.radius_m;
+	return (
+		within(value.lat, 90) &&
+		within(value.lon, 180) &&
+		typeof radius === 'number' &&
+		radius > 0 &&
+		radius <= MAX_RADIUS_M
+	);
+}
+
+export function isBoxValue(value: unknown): value is BoxValue {
+	return (
+		hasKeys(value, 'east,north,south,west') &&
+		within(value.south, 90) &&
+		within(value.north, 90) &&
+		within(value.west, 180) &&
+		within(value.east, 180) &&
+		(value.south as number) <= (value.north as number)
+	);
+}

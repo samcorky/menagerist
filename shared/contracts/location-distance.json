@@ -1,0 +1,219 @@
+{
+  "earth_radius_m": 6371008.8,
+  "distances": [
+    {
+      "name": "the same point",
+      "from": [
+        51.5,
+        -0.12
+      ],
+      "to": [
+        51.5,
+        -0.12
+      ],
+      "metres": 0
+    },
+    {
+      "name": "one degree along the equator",
+      "from": [
+        0,
+        0
+      ],
+      "to": [
+        0,
+        1
+      ],
+      "metres": 111195.08
+    },
+    {
+      "name": "London to Paris",
+      "from": [
+        51.5074,
+        -0.1278
+      ],
+      "to": [
+        48.8566,
+        2.3522
+      ],
+      "metres": 343556.53
+    },
+    {
+      "name": "across the 180th meridian",
+      "from": [
+        0,
+        179.5
+      ],
+      "to": [
+        0,
+        -179.5
+      ],
+      "metres": 111195.08
+    },
+    {
+      "name": "pole to pole",
+      "from": [
+        90,
+        0
+      ],
+      "to": [
+        -90,
+        0
+      ],
+      "metres": 20015114.44
+    }
+  ],
+  "near": [
+    {
+      "name": "inside the radius",
+      "centre": [
+        50.266,
+        -5.0527
+      ],
+      "radius_m": 2000,
+      "point": [
+        50.2632,
+        -5.051
+      ],
+      "expected": true
+    },
+    {
+      "name": "outside the radius",
+      "centre": [
+        50.266,
+        -5.0527
+      ],
+      "radius_m": 300,
+      "point": [
+        50.2632,
+        -5.051
+      ],
+      "expected": false
+    },
+    {
+      "name": "near over the 180th meridian",
+      "centre": [
+        0,
+        179.999
+      ],
+      "radius_m": 500,
+      "point": [
+        0,
+        -179.999
+      ],
+      "expected": true
+    },
+    {
+      "name": "near over the pole",
+      "centre": [
+        89.999,
+        0
+      ],
+      "radius_m": 500,
+      "point": [
+        89.999,
+        180
+      ],
+      "expected": true
+    }
+  ],
+  "boxes": [
+    {
+      "name": "inside",
+      "box": {
+        "south": 49.9,
+        "west": -5.8,
+        "north": 50.9,
+        "east": -4.2
+      },
+      "point": [
+        50.26,
+        -5.05
+      ],
+      "expected": true
+    },
+    {
+      "name": "on an edge",
+      "box": {
+        "south": 49.9,
+        "west": -5.8,
+        "north": 50.9,
+        "east": -4.2
+      },
+      "point": [
+        50.9,
+        -4.2
+      ],
+      "expected": true
+    },
+    {
+      "name": "north of it",
+      "box": {
+        "south": 49.9,
+        "west": -5.8,
+        "north": 50.9,
+        "east": -4.2
+      },
+      "point": [
+        51.5,
+        -5.0
+      ],
+      "expected": false
+    },
+    {
+      "name": "east of it",
+      "box": {
+        "south": 49.9,
+        "west": -5.8,
+        "north": 50.9,
+        "east": -4.2
+      },
+      "point": [
+        50.26,
+        -3.0
+      ],
+      "expected": false
+    },
+    {
+      "name": "crossing the 180th meridian, west side",
+      "box": {
+        "south": -20,
+        "west": 170,
+        "north": -10,
+        "east": -170
+      },
+      "point": [
+        -15,
+        175
+      ],
+      "expected": true
+    },
+    {
+      "name": "crossing the 180th meridian, east side",
+      "box": {
+        "south": -20,
+        "west": 170,
+        "north": -10,
+        "east": -170
+      },
+      "point": [
+        -15,
+        -175
+      ],
+      "expected": true
+    },
+    {
+      "name": "outside a box that crosses it",
+      "box": {
+        "south": -20,
+        "west": 170,
+        "north": -10,
+        "east": -170
+      },
+      "point": [
+        -15,
+        0
+      ],
+      "expected": false
+    }
+  ]
+}

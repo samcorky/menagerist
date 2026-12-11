@@ -21,6 +21,7 @@ import {
 	operatorsForKind,
 	operatorTakesValue
 } from './operators';
+import { isBoxValue, isNearValue } from './place';
 
 // A media set is named by a media field's key, as the server checks it.
 const SET_KEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -53,6 +54,8 @@ function isRec(value: unknown): value is Rec {
 
 /** Operators the server accepts structurally (backend graph/domain/query.py). */
 const OPERATORS = new Set([
+	'near',
+	'within',
 	'=',
 	'!=',
 	'~',
@@ -120,6 +123,7 @@ function operand(value: unknown): Operand | null {
 		const currency = str(value.currency);
 		return currency === null ? null : { value: value.value, currency };
 	}
+	if (isNearValue(value) || isBoxValue(value)) return { ...value };
 	return null;
 }
 
@@ -145,6 +149,8 @@ function comparisonValue(op: string, data: Rec): Value | null | undefined {
 	if (op === 'between') return operands(raw, BETWEEN_LENGTH, BETWEEN_LENGTH);
 	if (LIST_OPERATORS.has(op)) return operands(raw, 1, MAX_LIST_LENGTH);
 	if (op === 'has' && Array.isArray(raw)) return operands(raw, 1, MAX_LIST_LENGTH);
+	if (op === 'near') return isNearValue(raw) ? { ...raw } : null;
+	if (op === 'within') return isBoxValue(raw) ? { ...raw } : null;
 	return operand(raw);
 }
 
