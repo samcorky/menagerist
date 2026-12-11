@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { photoPlaces } from '$lib/photo-place.svelte';
 	import { preferences } from '$lib/preferences.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { goto } from '$app/navigation';
@@ -601,6 +602,14 @@
 	}
 
 	/** Read the item again after a review filled it in or put it back, without the skeleton. */
+	// A place offered by a photo and accepted is read back.
+	let placesSeen = photoPlaces.set;
+	$effect(() => {
+		if (photoPlaces.set === placesSeen) return;
+		placesSeen = photoPlaces.set;
+		untrack(() => void refreshItem());
+	});
+
 	async function refreshItem() {
 		const [result, types] = await Promise.all([
 			getNode({ path: { node_id: nodeId } }),

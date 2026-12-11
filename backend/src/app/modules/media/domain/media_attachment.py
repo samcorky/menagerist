@@ -42,6 +42,8 @@ class MediaAttachment(Identifiable, Timestamped):
     # The media field this belongs to (its set); none is the item's default set. The
     # cover marker above is separate, so a picture can be the cover and be in a set.
     field_key: str | None = field(default=None)
+    # The attached picture's position, passed on from its upload and never saved.
+    taken_at: tuple[float, float] | None = field(default=None)
 
     def __post_init__(self) -> None:
         """Refuse a set that is not a plain field key."""

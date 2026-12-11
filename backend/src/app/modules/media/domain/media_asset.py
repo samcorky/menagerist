@@ -48,6 +48,9 @@ class MediaAsset(Identifiable, Owned, Timestamped):
     # and its reference to the picture), so it can be credited. None for own uploads.
     source_provider: str | None = None
     source_ref: str | None = None
+    # Where the picture says it was taken, as (latitude, longitude). Known only while it
+    # is being uploaded, so the person can be offered it: it is never saved.
+    taken_at: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         """Validate invariants after construction."""

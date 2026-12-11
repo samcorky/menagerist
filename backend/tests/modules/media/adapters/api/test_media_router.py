@@ -85,6 +85,7 @@ def test_stage_and_get_round_trip() -> None:
 
     get_response = client.get(f"/api/v1/media/{body['id']}")
     assert get_response.status_code == 200
+    assert body["taken_at"] is None
     assert get_response.json() == body
 
 
