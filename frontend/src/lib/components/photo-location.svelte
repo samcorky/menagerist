@@ -9,7 +9,6 @@
 	import { mapSource } from '$lib/field-types/location/map-source';
 	import { mapApp, mapLink } from '$lib/field-types/location/maps';
 	import PlaceMap from '$lib/field-types/location/PlaceMap.svelte';
-	import { forgetPhotoPoint } from '$lib/photo-locations';
 	import { emptyPlaceField, photoPlaces, setPlace } from '$lib/photo-place.svelte';
 	import { preferences } from '$lib/preferences.svelte';
 
@@ -54,7 +53,6 @@
 			return;
 		}
 		point = null;
-		forgetPhotoPoint(assetId);
 		toast.success('Location removed from the picture');
 	}
 

@@ -68,10 +68,15 @@ class RemoveMediaLocation(
                 self._storage, self._image_processor, asset.id, asset.status
             )
             if stripped is None:
+                if asset.position is not None:
+                    asset.record_position(None)
+                    await repos.assets.save(asset)
+                    await self._uow.commit()
                 return
             original, size, sha256 = stripped
             try:
                 asset.replace_content(size=size, sha256=sha256)
+                asset.record_position(None)
                 await repos.assets.save(asset)
                 await self._uow.commit()
             except BaseException:
