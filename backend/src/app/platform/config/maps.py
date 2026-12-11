@@ -24,6 +24,16 @@ def _tile_template(value: str) -> str:
     return value
 
 
+_SERVICE_ADDRESS = re.compile(r"(https?://[A-Za-z0-9.-]+(:\d+)?(/[A-Za-z0-9._~/-]*)?)?")
+
+
+def _service_address(value: str) -> str:
+    if not _SERVICE_ADDRESS.fullmatch(value):
+        msg = "give an address such as https://photon.komoot.io, or leave it empty"
+        raise ValueError(msg)
+    return value
+
+
 class MapSettings(MenageristBaseSettings, group="maps", label="Maps and places"):
     """Where maps come from, and how places are shown to each person."""
 
@@ -63,6 +73,24 @@ class MapSettings(MenageristBaseSettings, group="maps", label="Maps and places")
         ),
         Tunable(),
     ] = 19
+
+    address_lookup_url: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=500),
+        AfterValidator(_service_address),
+        Field(
+            title="Address lookup service",
+            description=(
+                "The address of a Photon service, which turns a place name or "
+                + "address into a point and back. Empty turns lookup off. What a "
+                + "person looks up, typed words or a position, is sent from this "
+                + "server to that service. The public one, https://photon.komoot.io, "
+                + "is for light use and guarantees nothing; heavier users should run "
+                + "their own."
+            ),
+        ),
+        Tunable(),
+    ] = ""
 
     distance_units: Annotated[
         Literal["kilometres", "miles"],

@@ -24,6 +24,7 @@ from app.modules.system.adapters.persistence.update_check_store import (
     SqlAlchemyUpdateCheckStore,
 )
 from app.modules.system.adapters.platform.app_info_adapter import PackageAppInfoAdapter
+from app.modules.system.adapters.platform.cached_geocoder import CachedGeocoder
 from app.modules.system.adapters.platform.checks.cors_configuration_check import (
     CorsConfigurationCheck,
 )
@@ -43,11 +44,13 @@ from app.modules.system.adapters.platform.checks.proxy_configuration_check impor
     ProxyConfigurationCheck,
 )
 from app.modules.system.adapters.platform.checks.storage_check import StorageCheck
+from app.modules.system.adapters.platform.photon_geocoder import PhotonGeocoder
 from app.modules.system.adapters.platform.readiness_check_registry import (
     ReadinessCheckRegistry,
 )
 from app.modules.system.adapters.scheduling.jobs import image_provider, release_provider
 from app.modules.system.application.check_for_updates import CheckForUpdates
+from app.modules.system.application.describe_place import DescribePlace
 from app.modules.system.application.get_about import GetAbout
 from app.modules.system.application.get_health import GetHealth
 from app.modules.system.application.get_health_ready import GetHealthReady
@@ -59,8 +62,10 @@ from app.modules.system.application.get_version_detail import (
     VersionDetailSources,
 )
 from app.modules.system.application.get_web_app_manifest import GetWebAppManifest
+from app.modules.system.application.look_up_places import LookUpPlaces
 from app.modules.system.application.run_browser_check import RunBrowserCheck
 from app.modules.system.application.setting_keys import (
+    ADDRESS_LOOKUP_URL,
     BRANDING_DESCRIPTION,
     BRANDING_NAME,
     BRANDING_SHORT_NAME,
@@ -72,6 +77,7 @@ from app.modules.system.application.setting_keys import (
 from app.modules.system.domain.branding import Branding
 from app.modules.system.domain.map_tiles import MapTiles
 from app.modules.system.domain.release import ReleaseChannel
+from app.modules.system.ports.geocoder import Geocoder
 from app.platform.app_info import load_app_info
 from app.platform.config.api import get_api_settings
 from app.platform.config.backup import get_backup_settings
@@ -79,6 +85,8 @@ from app.platform.config.media import get_media_settings
 from app.platform.config.outbound_http import get_outbound_http_settings
 from app.platform.config.release import get_release_settings
 from app.platform.database import get_session_factory
+from app.platform.outbound_http import outbound_http
+from app.platform.short_lived_store import get_short_lived_store
 from app.platform.storage_probe import storage_directories
 
 if TYPE_CHECKING:
@@ -190,6 +198,34 @@ def get_get_map_tiles_use_case(
     tiles: Annotated[MapTiles | None, Depends(get_map_tiles)],
 ) -> GetMapTiles:
     return GetMapTiles(guard, tiles=tiles)
+
+
+@lru_cache(maxsize=4)
+def _geocoder_for(url: str) -> Geocoder:
+    """One per service, so its throttle and fallback are shared by every request."""
+    return CachedGeocoder(
+        PhotonGeocoder(outbound_http(), url), get_short_lived_store(), source=url
+    )
+
+
+async def get_geocoder() -> Geocoder | None:
+    """The address lookup service the administrator chose, or None."""
+    url = await get_settings_reader().get(ADDRESS_LOOKUP_URL)
+    return _geocoder_for(url) if url else None
+
+
+def get_look_up_places_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    geocoder: Annotated[Geocoder | None, Depends(get_geocoder)],
+) -> LookUpPlaces:
+    return LookUpPlaces(guard, geocoder=geocoder)
+
+
+def get_describe_place_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    geocoder: Annotated[Geocoder | None, Depends(get_geocoder)],
+) -> DescribePlace:
+    return DescribePlace(guard, geocoder=geocoder)
 
 
 def get_get_web_app_manifest_use_case(

@@ -130,3 +130,49 @@ test('items are listed nearest first from a position', async ({ page, request })
 	await dialog.getByLabel('Sort direction').selectOption({ label: 'Furthest first' });
 	await expect(ours.first()).toHaveText(new RegExp(names.london));
 });
+
+test('a position can be chosen by looking a place up', async ({ page, request }) => {
+	// The lookup service is stood in for, so the test asks nobody outside.
+	await page.route('**/api/v1/system/map', async (route) => {
+		const real = await route.fetch();
+		await route.fulfill({ json: { ...(await real.json()), address_lookup: true } });
+	});
+	await page.route('**/api/v1/system/places?**', (route) =>
+		route.fulfill({
+			json: { places: [{ lat: 50.2632, lon: -5.051, label: 'Truro, Cornwall' }] }
+		})
+	);
+	const type = await makeItemType(request, uniqueName('Look'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					spot: {
+						title: 'Spot',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+
+	await page.goto('/items');
+	await page.getByRole('button', { name: /^Filters/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Filters' });
+	await dialog.getByRole('combobox', { name: 'Condition 1, field' }).click();
+	await page.getByPlaceholder('Search fields…').fill(`${type.label} Spot`);
+	await page.getByRole('option', { name: 'Spot', exact: true }).click();
+
+	const search = dialog.getByLabel('Condition 1, value, position, search by name');
+	await search.fill('truro');
+	await search.press('Enter');
+	await dialog.getByRole('button', { name: 'Truro, Cornwall' }).click();
+
+	await expect(dialog.getByLabel('Condition 1, value, position', { exact: true })).toHaveValue(
+		'50.2632, -5.051'
+	);
+});
