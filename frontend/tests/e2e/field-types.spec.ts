@@ -659,6 +659,87 @@ test('location field: a pin is put on a map, moved by keyboard, and shown', asyn
 	await expect(map.getByText('© OpenStreetMap contributors')).toBeVisible();
 });
 
+test('location field: the map can wait behind a button', async ({ page, request }) => {
+	const typed = await request.post('/api/v1/node-types', {
+		data: {
+			label: uniqueName('Pinned'),
+			slug: `pinned-${Date.now()}`,
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					spot: {
+						title: 'Spot',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						'x-menagerist': { kind: 'location', map: 'button' }
+					}
+				}
+			}
+		}
+	});
+	expect(typed.status(), await typed.text()).toBe(201);
+	const made = await request.post('/api/v1/nodes', {
+		data: {
+			name: uniqueName('Pin'),
+			type: ((await typed.json()) as { slug: string }).slug,
+			attributes: { spot: { lat: 50.2632, lon: -5.051, label: 'Truro' } }
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+
+	await page.goto(`/items/${((await made.json()) as { id: string }).id}`);
+	await expect(page.getByTestId('place-map')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Show map' }).click();
+	const popup = page.getByRole('dialog', { name: 'Truro' });
+	await expect(popup.getByTestId('place-map').locator('.place-pin')).toBeVisible();
+});
+
+test('location field: a table cell opens its map on request', async ({ page, request }) => {
+	const typed = await request.post('/api/v1/node-types', {
+		data: {
+			label: uniqueName('Touring'),
+			slug: `touring-${Date.now()}`,
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					stops: {
+						title: 'Stops',
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								at: {
+									title: 'At',
+									type: 'object',
+									properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+									'x-menagerist': { kind: 'location' }
+								}
+							}
+						},
+						'x-menagerist': { kind: 'group' }
+					}
+				}
+			}
+		}
+	});
+	expect(typed.status(), await typed.text()).toBe(201);
+	const made = await request.post('/api/v1/nodes', {
+		data: {
+			name: uniqueName('Tour'),
+			type: ((await typed.json()) as { slug: string }).slug,
+			attributes: { stops: [{ at: { lat: 50.2632, lon: -5.051, label: 'Truro' } }] }
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+
+	await page.goto(`/items/${((await made.json()) as { id: string }).id}`);
+	const cell = page.getByRole('cell').filter({ hasText: 'Truro' });
+	await expect(cell.getByRole('link', { name: 'Open in maps' })).toBeVisible();
+	await cell.getByRole('button', { name: 'Show map' }).click();
+	const popup = page.getByRole('dialog', { name: 'Truro' });
+	await expect(popup.getByTestId('place-map').locator('.place-pin')).toBeVisible();
+});
+
 test('location field: opens in the map the person chose, and copies', async ({
 	page,
 	context,
