@@ -233,11 +233,20 @@ class MediaAssetResponse(BaseModel):
     )
     created_at: datetime = Field(description="When it was uploaded.")
     updated_at: datetime = Field(description="When it last changed.")
+    taken_at: PhotoPoint | None = Field(
+        default=None,
+        description="In the reply to an upload, where the picture says it was taken, "
+        + "to offer for the item; it is not saved. Null otherwise.",
+    )
 
     @classmethod
-    def from_domain(cls, asset: MediaAsset) -> MediaAssetResponse:
+    def from_domain(
+        cls, asset: MediaAsset, *, uploaded: bool = False
+    ) -> MediaAssetResponse:
         """Build a response from a domain `MediaAsset`."""
+        point = asset.taken_at if uploaded else None
         return cls(
+            taken_at=PhotoPoint(lat=point[0], lon=point[1]) if point else None,
             id=asset.id,
             filename=asset.filename,
             content_type=asset.content_type,
@@ -344,11 +353,20 @@ class MediaAttachmentResponse(BaseModel):
         + "fields; null for the item's default set."
     )
     created_at: datetime = Field(description="When it was attached.")
+    taken_at: PhotoPoint | None = Field(
+        default=None,
+        description="In the reply to an upload, where the picture says it was taken, "
+        + "to offer for the item; it is not saved. Null otherwise.",
+    )
 
     @classmethod
-    def from_domain(cls, attachment: MediaAttachment) -> MediaAttachmentResponse:
+    def from_domain(
+        cls, attachment: MediaAttachment, *, uploaded: bool = False
+    ) -> MediaAttachmentResponse:
         """Build a response from a domain `MediaAttachment`."""
+        point = attachment.taken_at if uploaded else None
         return cls(
+            taken_at=PhotoPoint(lat=point[0], lon=point[1]) if point else None,
             id=attachment.id,
             asset_id=attachment.asset_id,
             target_type=attachment.target_type.value,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { offerPhotoPlace } from '$lib/photo-place.svelte';
 	import { untrack } from 'svelte';
 	import { ScanBarcode, X, ArrowRight } from '@lucide/svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
@@ -245,7 +246,12 @@
 			staging = false;
 			return;
 		}
-		stagedAsset = { id: result.data.id, filename: result.data.filename, previewUrl };
+		stagedAsset = {
+			id: result.data.id,
+			filename: result.data.filename,
+			previewUrl,
+			takenAt: result.data.taken_at
+		};
 		staging = false;
 	}
 
@@ -283,6 +289,7 @@
 				path: { asset_id: stagedAsset.id },
 				body: { target_type: 'node', target_id: result.data.id, attribute_key: 'cover' }
 			});
+			void offerPhotoPlace(result.data.id, stagedAsset.takenAt);
 		}
 		if (choice && connectTo) {
 			// The item is already saved; a failed connection leaves it there and says so.

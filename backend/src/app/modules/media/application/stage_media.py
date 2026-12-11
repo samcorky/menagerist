@@ -99,12 +99,9 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
             max_size=command.max_size,
         )
 
+        taken_at: tuple[float, float] | None = None
         if command.remove_location and trusted_content_type.startswith("image/"):
-            stripped = await strip_stored_location(
-                self._storage, self._image_processor, asset_id, MediaStatus.STAGED
-            )
-            if stripped:
-                _, size, sha256 = stripped
+            size, sha256, taken_at = await self._strip(asset_id, size, sha256)
 
         asset = MediaAsset.create(
             asset_id=asset_id,
@@ -116,6 +113,7 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
             source_provider=command.source_provider,
             source_ref=command.source_ref,
         )
+        asset.taken_at = taken_at
 
         if (
             is_thumbnailable_image(trusted_content_type)
@@ -129,6 +127,8 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
                     )
                 ]
             )
+            if asset.taken_at is None:
+                asset.taken_at = await self._read_location(thumbnail_data)
             try:
                 result = await asyncio.to_thread(
                     self._image_processor.generate_thumbnail, thumbnail_data
@@ -153,3 +153,21 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
             "media staged", asset_id=asset.id, filename=loggable(command.filename)
         )
         return asset
+
+    async def _read_location(self, data: bytes) -> tuple[float, float] | None:
+        return await asyncio.to_thread(self._image_processor.read_location, data)
+
+    async def _strip(
+        self, asset_id: uuid.UUID, size: int, sha256: str
+    ) -> tuple[int, str, tuple[float, float] | None]:
+        """Take the position out of the staged file.
+
+        It is read before it goes, so it can still be offered for the item.
+        """
+        stripped = await strip_stored_location(
+            self._storage, self._image_processor, asset_id, MediaStatus.STAGED
+        )
+        if stripped is None:
+            return size, sha256, None
+        original, size, sha256 = stripped
+        return size, sha256, await self._read_location(original)

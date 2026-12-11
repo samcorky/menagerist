@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { offerPhotoPlace } from '$lib/photo-place.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -209,6 +210,7 @@
 				path: { asset_id: stagedAsset.id },
 				body: { target_type: 'node', target_id: result.data.id, attribute_key: 'cover' }
 			});
+			void offerPhotoPlace(result.data.id, stagedAsset.takenAt);
 		} else if (photo) {
 			const upload = await uploadAndAttachMedia({
 				body: {
@@ -221,6 +223,7 @@
 			if (upload.error) {
 				toast.error("Couldn't add the photo", { description: uploadErrorMessage(upload) });
 			}
+			void offerPhotoPlace(result.data.id, upload.data?.taken_at);
 		}
 		if (!(await matcher.attach(result.data.id))) {
 			toast.error("Saved, but couldn't fill it in from the source");

@@ -6,6 +6,8 @@ export type StagedPhoto = {
 	id: string;
 	filename: string;
 	previewUrl: string;
+	/** Where the photo says it was taken, to offer once the item exists. */
+	takenAt?: { lat: number; lon: number } | null;
 };
 
 export type PendingCapture = {

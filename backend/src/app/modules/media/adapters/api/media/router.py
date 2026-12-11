@@ -167,7 +167,7 @@ async def stage_media(
         ),
         actor,
     )
-    return MediaAssetResponse.from_domain(asset)
+    return MediaAssetResponse.from_domain(asset, uploaded=True)
 
 
 # ── Upload + attach in one shot ────────────────────────────────────────────────
@@ -238,7 +238,7 @@ async def upload_and_attach_media(
         ),
         actor,
     )
-    return MediaAttachmentResponse.from_domain(attachment)
+    return MediaAttachmentResponse.from_domain(attachment, uploaded=True)
 
 
 # ── Node media listing ─────────────────────────────────────────────────────────

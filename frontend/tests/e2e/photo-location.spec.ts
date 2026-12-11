@@ -63,3 +63,54 @@ test('an upload drops its location for someone who asked', async ({ request }) =
 	const where = await request.get(`/api/v1/media/${asset}/location`);
 	expect(await where.json()).toEqual({ location: null });
 });
+
+test('a photo offers where it was taken for an empty location field (#924)', async ({
+	page,
+	request
+}) => {
+	// Removed from the file, and still offered for the item.
+	const set = await request.patch('/api/v1/me/settings', {
+		data: { values: { 'maps.remove_photo_location': true } }
+	});
+	expect(set.ok(), await set.text()).toBeTruthy();
+	const item = await makeItem(request, uniqueName('Coin'));
+	const fields = await request.patch(`/api/v1/nodes/${item.id}`, {
+		headers: { 'Content-Type': 'application/merge-patch+json' },
+		data: {
+			extra_schema: {
+				$schema: 'https://json-schema.org/draft/2020-12/schema',
+				type: 'object',
+				properties: {
+					found: {
+						title: 'Found at',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						required: ['lat', 'lon'],
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(fields.ok(), await fields.text()).toBeTruthy();
+
+	await page.goto(`/items/${item.id}`);
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({ name: 'find.jpg', mimeType: 'image/jpeg', buffer: photo });
+	await expect(page.getByRole('button', { name: 'Set Found at' })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		// Let the toast finish sliding in.
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${shots}/photo-place.png` });
+	}
+	await page.getByRole('button', { name: 'Set Found at' }).click();
+
+	const stored = async () =>
+		(await (await request.get(`/api/v1/nodes/${item.id}`)).json()).attributes.found;
+	await expect.poll(stored).toMatchObject({ source: 'photo' });
+	// The page reads the item again, so the field shows without a reload.
+	await expect(page.getByTestId('item-main').getByText('51.507222, -0.1275')).toBeVisible();
+});

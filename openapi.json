@@ -54059,6 +54059,17 @@
             "format": "date-time",
             "title": "Updated At",
             "description": "When it last changed."
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the reply to an upload, where the picture says it was taken, to offer for the item; it is not saved. Null otherwise."
           }
         },
         "type": "object",
@@ -54152,6 +54163,17 @@
             "format": "date-time",
             "title": "Created At",
             "description": "When it was attached."
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In the reply to an upload, where the picture says it was taken, to offer for the item; it is not saved. Null otherwise."
           }
         },
         "type": "object",

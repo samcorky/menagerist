@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { offerPhotoPlace } from '$lib/photo-place.svelte';
 	import { onDestroy, type Snippet } from 'svelte';
 	import {
 		X,
@@ -262,6 +263,7 @@
 				if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
 				await loadMedia();
 				if (attributeKey === 'cover') oncoverchange?.();
+				void offerPhotoPlace(nodeId, result.data.taken_at);
 			}
 		});
 	}

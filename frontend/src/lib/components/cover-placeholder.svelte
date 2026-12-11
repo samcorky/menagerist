@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { offerPhotoPlace } from '$lib/photo-place.svelte';
 	import { toast } from 'svelte-sonner';
 	import { errorMessage } from '$lib/api/errors';
 	import FileDrop from '$lib/components/file-drop.svelte';
@@ -49,6 +50,7 @@
 			return;
 		}
 		onuploaded?.();
+		void offerPhotoPlace(nodeId, result.data.taken_at);
 	}
 </script>
 

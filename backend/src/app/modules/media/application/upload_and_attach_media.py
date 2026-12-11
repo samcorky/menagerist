@@ -130,6 +130,7 @@ class UploadAndAttachMedia(
             )
 
             await self._uow.commit()
+        attachment.taken_at = asset.taken_at
 
         logger.info(
             "media uploaded and attached",
