@@ -19,6 +19,7 @@ from app.modules.graph.adapters.persistence.type_slugs import slugs as _slugs
 from app.modules.graph.application.field_kinds import KIND_OPERATORS
 from app.modules.graph.application.schema_meta import NAMESPACE
 from app.modules.graph.domain import reach as reach_rules
+from app.modules.graph.domain.location import PlacePoint, group_points, points_of
 from app.modules.graph.domain.query import ItemFieldUse, SearchHit, TypeCount
 from app.modules.graph.domain.reach import Reached
 from app.shared_kernel.paging import Page, page_rows, timestamp_value
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
         ResolvedMeasure,
     )
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.location import Box, PointField, PointGroup
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.query import Cursor, ResolvedQuery
     from app.modules.graph.domain.reach import ReachDirection
@@ -411,6 +413,38 @@ class InMemoryNodeRepository:
         count = len(hits)
         return count if limit is None else min(count, limit)
 
+    async def map_points(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        area: Box,
+        cell: float,
+        field: PointField | None = None,
+    ) -> builtins.list[PointGroup]:
+        """Return the places of matching items inside `area`, grouped by square."""
+        return group_points(
+            (
+                (hit.node.id, point.lat, point.lon)
+                for hit in self._matching(scope, resolved)
+                for point in _places(hit.node, field)
+            ),
+            area,
+            cell,
+        )
+
+    async def count_unplaced(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        field: PointField | None = None,
+        limit: int,
+    ) -> int:
+        """Return how many matching items have no place, up to `limit`."""
+        hits = self._matching(scope, resolved)
+        return min(sum(1 for h in hits if not _places(h.node, field)), limit)
+
     async def aggregate(
         self,
         *,
@@ -772,3 +806,11 @@ class InMemoryNodeRepository:
         for row in claimed:
             row.owner_id = owner_id
         return len(claimed)
+
+
+def _places(node: Node, field: PointField | None) -> builtins.list[PlacePoint]:
+    return [
+        point
+        for point in points_of(node.attributes)
+        if field is None or (point.field, point.sub_key) == (field.key, field.sub_key)
+    ]
