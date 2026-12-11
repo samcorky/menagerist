@@ -18,7 +18,6 @@ from app.modules.settings.domain.setting import SettingScope, StoredSetting
 from app.modules.system.adapters.api import dependencies
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
-    get_geocoder,
     get_get_about_use_case,
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
@@ -27,6 +26,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_release_channel,
     get_update_checks_enabled,
 )
+from app.modules.system.adapters.api.geocoder_dependencies import get_geocoder
 from app.modules.system.adapters.persistence.in_memory_update_check_store import (
     InMemoryUpdateCheckStore,
 )

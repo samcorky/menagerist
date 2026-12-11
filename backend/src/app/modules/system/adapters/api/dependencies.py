@@ -19,12 +19,12 @@ from app.entrypoints.api.shared.bridges.sign_in_protection_check import (
     SignInProtectionCheck,
 )
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
+from app.modules.system.adapters.api.geocoder_dependencies import get_geocoder
 from app.modules.system.adapters.persistence.unit_of_work import create_system_uow
 from app.modules.system.adapters.persistence.update_check_store import (
     SqlAlchemyUpdateCheckStore,
 )
 from app.modules.system.adapters.platform.app_info_adapter import PackageAppInfoAdapter
-from app.modules.system.adapters.platform.cached_geocoder import CachedGeocoder
 from app.modules.system.adapters.platform.checks.cors_configuration_check import (
     CorsConfigurationCheck,
 )
@@ -44,7 +44,6 @@ from app.modules.system.adapters.platform.checks.proxy_configuration_check impor
     ProxyConfigurationCheck,
 )
 from app.modules.system.adapters.platform.checks.storage_check import StorageCheck
-from app.modules.system.adapters.platform.photon_geocoder import PhotonGeocoder
 from app.modules.system.adapters.platform.readiness_check_registry import (
     ReadinessCheckRegistry,
 )
@@ -65,8 +64,6 @@ from app.modules.system.application.get_web_app_manifest import GetWebAppManifes
 from app.modules.system.application.look_up_places import LookUpPlaces
 from app.modules.system.application.run_browser_check import RunBrowserCheck
 from app.modules.system.application.setting_keys import (
-    ADDRESS_LOOKUP_ENABLED,
-    ADDRESS_LOOKUP_URL,
     BRANDING_DESCRIPTION,
     BRANDING_NAME,
     BRANDING_SHORT_NAME,
@@ -86,8 +83,6 @@ from app.platform.config.media import get_media_settings
 from app.platform.config.outbound_http import get_outbound_http_settings
 from app.platform.config.release import get_release_settings
 from app.platform.database import get_session_factory
-from app.platform.outbound_http import outbound_http
-from app.platform.short_lived_store import get_short_lived_store
 from app.platform.storage_probe import storage_directories
 
 if TYPE_CHECKING:
@@ -199,22 +194,6 @@ def get_get_map_tiles_use_case(
     tiles: Annotated[MapTiles | None, Depends(get_map_tiles)],
 ) -> GetMapTiles:
     return GetMapTiles(guard, tiles=tiles)
-
-
-@lru_cache(maxsize=4)
-def _geocoder_for(url: str) -> Geocoder:
-    """One per service, so its throttle and fallback are shared by every request."""
-    return CachedGeocoder(
-        PhotonGeocoder(outbound_http(), url), get_short_lived_store(), source=url
-    )
-
-
-async def get_geocoder() -> Geocoder | None:
-    """The address lookup service, or None until an administrator turns it on."""
-    settings = get_settings_reader()
-    if not await settings.get(ADDRESS_LOOKUP_ENABLED):
-        return None
-    return _geocoder_for(await settings.get(ADDRESS_LOOKUP_URL))
 
 
 def get_look_up_places_use_case(

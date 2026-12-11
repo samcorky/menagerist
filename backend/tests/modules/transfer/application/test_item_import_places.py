@@ -20,8 +20,12 @@ from app.modules.transfer.application.item_import import (
     PlanItemImport,
 )
 from app.modules.transfer.domain.bundle import BundleItemType
-from app.modules.transfer.domain.errors import InvalidImportFileError
-from app.modules.transfer.domain.tabular import ColumnMapping
+from app.modules.transfer.domain.errors import (
+    InvalidImportFileError,
+    PlaceLookupUnavailableError,
+)
+from app.modules.transfer.domain.tabular import MAX_ADDRESS_LOOKUPS, ColumnMapping
+from app.modules.transfer.ports.place_lookup import FoundPlace
 from app.modules.transfer.ports.unit_of_work import TransferRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
@@ -191,3 +195,147 @@ async def test_a_half_a_place_or_a_double_mapping_is_refused(
         await PlanItemImport(
             _repos(), InMemoryAccessGuard(), t.presets, t.graph
         ).handle(request, ALICE)
+
+
+ADDRESS = (
+    ColumnMapping(column="name", target="name"),
+    ColumnMapping(column="address", target="found.address"),
+)
+LONDON = FoundPlace(lat=51.5074, lon=-0.1278, label="London, England")
+
+
+class _Places:
+    """A lookup that knows a few addresses, and counts what it was asked."""
+
+    def __init__(self, *, down: bool = False) -> None:
+        self.asked: list[str] = []
+        self._down = down
+
+    async def find(self, text: str) -> FoundPlace | None:
+        self.asked.append(text)
+        if self._down:
+            raise PlaceLookupUnavailableError("busy")
+        return LONDON if text.lower().startswith("london") else None
+
+
+def _planner(t: Targets, places: _Places | None) -> PlanItemImport:
+    return PlanItemImport(
+        _repos(), InMemoryAccessGuard(), t.presets, t.graph, places=places
+    )
+
+
+async def test_an_address_column_is_looked_up_once_for_each_address(
+    shared: Shared,
+) -> None:
+    """Spacing and case do not make a different address; the answer is kept."""
+    t = await _with_type(shared)
+    places = _Places()
+    request = _request(
+        "name,address",
+        'A,London\nB,"  london "\nC,\n',
+        ADDRESS,
+    )
+
+    await ImportItems(
+        create_in_memory_transfer_uow(_repos()),
+        InMemoryAccessGuard(),
+        t.presets,
+        t.graph,
+        places=places,
+    ).handle(request, ALICE)
+
+    assert places.asked == ["London"]
+    assert await _found(shared) == {
+        "A": {
+            "lat": 51.5074,
+            "lon": -0.1278,
+            "label": "London, England",
+            "source": "lookup",
+        },
+        "B": {
+            "lat": 51.5074,
+            "lon": -0.1278,
+            "label": "London, England",
+            "source": "lookup",
+        },
+        "C": None,
+    }
+
+
+async def test_an_address_nothing_matches_names_the_row(shared: Shared) -> None:
+    """The row is reported, not guessed at."""
+    t = await _with_type(shared)
+    request = _request("name,address", "A,London\nB,Atlantis\n", ADDRESS)
+
+    plan = await _planner(t, _Places()).handle(request, ALICE)
+
+    assert not plan.ready
+    assert plan.blockers[0].reason == "Row 3, Found at: no place found for 'Atlantis'."
+
+
+async def test_an_address_column_needs_the_lookup_to_be_on(shared: Shared) -> None:
+    """Without a lookup service the mapping is refused."""
+    t = await _with_type(shared)
+    request = _request("name,address", "A,London\n", ADDRESS)
+
+    with pytest.raises(InvalidImportFileError, match="Address lookup is not set up"):
+        await _planner(t, None).handle(request, ALICE)
+
+
+async def test_a_lookup_that_is_down_stops_the_plan(shared: Shared) -> None:
+    """A service that cannot answer is not a missing place."""
+    t = await _with_type(shared)
+    request = _request("name,address", "A,London\n", ADDRESS)
+
+    with pytest.raises(PlaceLookupUnavailableError):
+        await _planner(t, _Places(down=True)).handle(request, ALICE)
+
+
+async def test_too_many_different_addresses_are_refused(shared: Shared) -> None:
+    """The service is asked once a second, so a file may only ask so many."""
+    t = await _with_type(shared)
+    rows = "".join(f"P{n},London {n}\n" for n in range(MAX_ADDRESS_LOOKUPS + 1))
+    places = _Places()
+
+    with pytest.raises(InvalidImportFileError, match="at most 50"):
+        await _planner(t, places).handle(_request("name,address", rows, ADDRESS), ALICE)
+
+    assert places.asked == []
+
+
+async def test_a_file_with_no_address_column_never_asks(shared: Shared) -> None:
+    """The lookup is only for files that need it, so none is needed otherwise."""
+    t = await _with_type(shared)
+    places = _Places()
+
+    await _planner(t, places).handle(
+        _request("name,latitude,longitude", "A,1,2\n", PAIR), ALICE
+    )
+
+    assert places.asked == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ColumnMapping(column="where", target="found"),
+        ColumnMapping(column="lat", target="found.lat"),
+    ],
+)
+async def test_an_address_and_another_place_column_are_refused(
+    shared: Shared, extra: ColumnMapping
+) -> None:
+    """A field is filled one way."""
+    t = await _with_type(shared)
+    request = _request(
+        "name,address,where,lat,lon",
+        "A,London,1 2,3,4\n",
+        (
+            *ADDRESS,
+            extra,
+            ColumnMapping(column="lon", target="found.lon"),
+        ),
+    )
+
+    with pytest.raises(InvalidImportFileError):
+        await _planner(t, _Places()).handle(request, ALICE)
