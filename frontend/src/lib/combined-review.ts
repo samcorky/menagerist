@@ -1,3 +1,4 @@
+import { placesBody, type PlaceChoices } from '$lib/place-choices';
 import type {
 	ApplyComparisonRequest,
 	CombinedReviewResponse,
@@ -118,7 +119,8 @@ export function applyComparisonBody(
 	mappings: Record<string, Record<string, string>>,
 	newFields: NewFieldRequest[] = [],
 	newChoices: NewChoiceRequest[] = [],
-	pictures: PictureChoices = NO_PICTURES
+	pictures: PictureChoices = NO_PICTURES,
+	places: Record<string, PlaceChoices> = {}
 ): ApplyComparisonRequest {
 	const fields = review.rows
 		.filter((row) => choices.ticks[row.target])
@@ -138,8 +140,20 @@ export function applyComparisonBody(
 		mappings,
 		...(newFields.length > 0 && { new_fields: newFields }),
 		...(newChoices.length > 0 && { new_choices: newChoices }),
-		...(kept.length > 0 && { pictures: kept })
+		...(kept.length > 0 && { pictures: kept }),
+		...(Object.values(places).some((chosen) => Object.keys(chosen).length > 0) && {
+			places: sourcePlacesBody(places)
+		})
 	};
+}
+
+/** The places chosen at each source, as a read or an apply is sent them. */
+export function sourcePlacesBody(places: Record<string, PlaceChoices>) {
+	return Object.fromEntries(
+		Object.entries(places)
+			.filter(([, chosen]) => Object.keys(chosen).length > 0)
+			.map(([provider, chosen]) => [provider, placesBody(chosen)])
+	);
 }
 
 /** The fields with something to decide, and those the item already has as the sources say. */

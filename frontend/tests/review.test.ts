@@ -24,6 +24,7 @@ const row = (over: Partial<ReviewRowResponse> = {}): ReviewRowResponse => ({
 	ticked: true,
 	options: ['name', 'description'],
 	new_kinds: ['text'],
+	needs_lookup: false,
 	basis: 'same_name',
 	...over
 });

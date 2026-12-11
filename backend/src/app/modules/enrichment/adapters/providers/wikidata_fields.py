@@ -73,7 +73,9 @@ def _place(entity: Entity) -> object:
     """A place's name, with its point where it has one."""
     name = str(claims.label(entity))
     point = claims.coordinates(entity)
-    return name if point is None else {"lat": point[0], "lon": point[1], "label": name}
+    if point is None:
+        return {"label": name}
+    return {"lat": point[0], "lon": point[1], "label": name}
 
 
 def labelled(named: Mapping[str, Entity], ids: Iterable[str]) -> list[Entity]:

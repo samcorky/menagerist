@@ -53,6 +53,7 @@ from app.modules.enrichment.domain.combined_review import Outcome
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.new_choices import ChoiceOffer, NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.places import ChosenPlace, needs_lookup
 from app.modules.enrichment.domain.review import Basis
 from app.platform.request_model import RequestModel
 from app.shared_kernel.paging import Cursor, decode_cursor
@@ -960,6 +961,7 @@ class NewFieldRequest(RequestModel):
 
 
 REVIEW_ROW_EXAMPLE: dict[str, Any] = {
+    "needs_lookup": False,
     "source_field": "page_count",
     "value": 412,
     "target": "pages",
@@ -984,6 +986,43 @@ REVIEW_EXAMPLE: dict[str, Any] = {
     "taken_keys": ["description", "name", "pages"],
     "choice_offers": [],
 }
+
+
+CHOSEN_PLACE_EXAMPLE: dict[str, Any] = {
+    "lat": 50.2632,
+    "lon": -5.051,
+    "label": "Truro, Cornwall, England",
+}
+
+
+class ChosenPlaceRequest(RequestModel):
+    """The match a person chose for a place a source only names."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [CHOSEN_PLACE_EXAMPLE]}
+    )
+
+    lat: float = Field(description="Latitude in degrees.", ge=-90, le=90)
+    lon: float = Field(description="Longitude in degrees.", ge=-180, le=180)
+    label: str = Field(description="The match's name.", min_length=1, max_length=500)
+
+    def to_domain(self) -> ChosenPlace:
+        """Convert to the domain value."""
+        return ChosenPlace(lat=self.lat, lon=self.lon, label=self.label)
+
+
+def _chosen(places: dict[str, ChosenPlaceRequest]) -> dict[str, ChosenPlace]:
+    return {name: place.to_domain() for name, place in places.items()}
+
+
+_PLACES_ONE: Final = (
+    "The match chosen for a field with `needs_lookup`, by the source's field name. "
+    + "It stands in for the name."
+)
+_PLACES_EACH: Final = (
+    "The match chosen for a field with `needs_lookup`, by source and then by the "
+    + "source's field name. It stands in for the name."
+)
 
 
 class ReviewRequest(RequestModel):
@@ -1019,6 +1058,9 @@ class ReviewRequest(RequestModel):
         max_length=50,
         description="Choices to add to fields, from the review's `choice_offers`.",
     )
+    places: dict[str, ChosenPlaceRequest] = Field(
+        default_factory=dict, description=_PLACES_ONE, max_length=100
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewItemQuery:
         """Convert to the application query."""
@@ -1029,6 +1071,7 @@ class ReviewRequest(RequestModel):
             mapping=self.mapping,
             new_fields=[added.to_domain() for added in self.new_fields],
             new_choices=[added.to_domain() for added in self.new_choices],
+            places=_chosen(self.places),
         )
 
 
@@ -1063,6 +1106,10 @@ class ReviewRowResponse(BaseModel):
         description="Why it would go to the target: `chosen` (saved for the type), "
         + "`same_name` or `similar_name`. Null when there is no target."
     )
+    needs_lookup: bool = Field(
+        description="Whether the value names a place without saying where it is. "
+        + "Send the match the person chooses in `places`."
+    )
 
     @classmethod
     def from_domain(cls, row: ReviewRow) -> ReviewRowResponse:
@@ -1078,6 +1125,7 @@ class ReviewRowResponse(BaseModel):
             options=list(row.options),
             new_kinds=_new_kinds(row.new_kinds),
             basis=row.basis,
+            needs_lookup=needs_lookup(row.value),
         )
 
 
@@ -1157,6 +1205,7 @@ OFFER_EXAMPLE: dict[str, Any] = {
     "value": "1964-09-02",
 }
 UNMAPPED_FIELD_EXAMPLE: dict[str, Any] = {
+    "needs_lookup": False,
     "provider": "tmdb",
     "source_field": "popularity",
     "value": 41.2,
@@ -1254,6 +1303,9 @@ class CombinedReviewRequest(RequestModel):
         max_length=50,
         description="Choices to add to fields, from the review's `choice_offers`.",
     )
+    places: dict[str, dict[str, ChosenPlaceRequest]] = Field(
+        default_factory=dict, description=_PLACES_EACH, max_length=20
+    )
 
     def to_query(self, item_id: uuid.UUID) -> ReviewAllSourcesQuery:
         """Convert to the application query."""
@@ -1263,6 +1315,7 @@ class CombinedReviewRequest(RequestModel):
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
             new_choices=[added.to_domain() for added in self.new_choices],
+            places={key: _chosen(found) for key, found in self.places.items()},
         )
 
 
@@ -1337,6 +1390,10 @@ class UnmappedFieldResponse(BaseModel):
     new_kinds: list[NewFieldKind] = Field(
         description="The kinds of new field that could hold the value, the best first."
     )
+    needs_lookup: bool = Field(
+        description="Whether the value names a place without saying where it is. "
+        + "Send the match the person chooses in `places`."
+    )
 
     @classmethod
     def from_domain(cls, found: UnmappedField) -> UnmappedFieldResponse:
@@ -1347,6 +1404,7 @@ class UnmappedFieldResponse(BaseModel):
             value=found.value,
             options=list(found.options),
             new_kinds=_new_kinds(found.new_kinds),
+            needs_lookup=needs_lookup(found.value),
         )
 
 
@@ -1532,6 +1590,9 @@ class ApplyComparisonRequest(RequestModel):
         max_length=50,
         description="Choices to add to fields, from the review's `choice_offers`.",
     )
+    places: dict[str, dict[str, ChosenPlaceRequest]] = Field(
+        default_factory=dict, description=_PLACES_EACH, max_length=20
+    )
 
     def to_command(self, item_id: uuid.UUID) -> ApplyAllSourcesCommand:
         """Convert to the application command."""
@@ -1545,6 +1606,7 @@ class ApplyComparisonRequest(RequestModel):
             mappings=self.mappings,
             new_fields=[added.to_domain() for added in self.new_fields],
             new_choices=[added.to_domain() for added in self.new_choices],
+            places={key: _chosen(found) for key, found in self.places.items()},
             pictures=[
                 AcceptedPicture(provider=p.provider, ref=p.ref, as_cover=p.as_cover)
                 for p in self.pictures
@@ -1718,6 +1780,9 @@ class ApplyReviewRequest(RequestModel):
         max_length=50,
         description="Choices to add to fields, from the review's `choice_offers`.",
     )
+    places: dict[str, ChosenPlaceRequest] = Field(
+        default_factory=dict, description=_PLACES_ONE, max_length=100
+    )
 
     def to_command(self, item_id: uuid.UUID) -> ApplyReviewCommand:
         """Convert to the application command."""
@@ -1733,6 +1798,7 @@ class ApplyReviewRequest(RequestModel):
             mapping=self.mapping,
             new_fields=[added.to_domain() for added in self.new_fields],
             new_choices=[added.to_domain() for added in self.new_choices],
+            places=_chosen(self.places),
         )
 
 

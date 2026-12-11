@@ -533,6 +533,7 @@ def test_a_review_shows_each_field_against_the_item_and_changes_nothing(
             "options": ["name", "year"],
             "new_kinds": ["number", "text", "partialdate"],
             "basis": "same_name",
+            "needs_lookup": False,
         }
     ]
     assert offered[0]["link"] is None
@@ -1166,6 +1167,7 @@ def test_a_combined_review_lists_what_goes_nowhere(
             "value": "Neo",
             "options": ["name"],
             "new_kinds": ["text", "longtext"],
+            "needs_lookup": False,
         }
     ]
     assert unmatched["sources"][0]["status"] == "not_matched"
@@ -1367,3 +1369,82 @@ def test_a_larger_picture_of_a_source_that_is_off_is_refused(
 
     assert response.status_code == 409
     assert films.calls == 0
+
+
+_TRURO = {"lat": 50.2632, "lon": -5.051, "label": "Truro, Cornwall, England"}
+_BORN = {"key": "born_at", "label": "Born at", "kind": "location"}
+
+
+def _born_somewhere(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> TestClient:
+    named = InMemoryEnrichmentProvider(
+        films.info,
+        {"movie": {"m1": ("The Matrix", {"birth_place": {"label": "Truro"}})}},
+    )
+    client = _sources_client(["films"], named, books)
+    _set_up_films(client)
+    return client
+
+
+def test_a_chosen_place_stands_in_for_a_name_and_is_what_gets_written(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """A source names a place; the person's match gives it a point."""
+    client = _born_somewhere(films, books)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    asked = {"provider": "films", "external_id": "m1"}
+
+    before = client.post(f"{base}/review", json=asked).json()
+    chosen = {**asked, "places": {"birth_place": _TRURO}, "new_fields": [_BORN]}
+    review = client.post(
+        f"{base}/review", json={**chosen, "mapping": {"birth_place": "born_at"}}
+    ).json()
+    applied = client.post(
+        f"{base}/apply",
+        json={
+            **chosen,
+            "version": review["version"],
+            "fields": [{"source_field": "birth_place", "target": "born_at"}],
+        },
+    )
+
+    [named] = before["rows"]
+    assert named["needs_lookup"] is True
+    assert "location" not in named["new_kinds"]
+    [row] = review["rows"]
+    assert row["needs_lookup"] is False
+    assert row["converted"] == {**_TRURO, "source": "lookup"}
+    assert applied.status_code == 200
+    assert applied.json()["applied"] == ["birth_place"]
+
+
+def test_a_chosen_place_is_used_across_all_sources(
+    films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
+) -> None:
+    """The combined review takes the choice by source and then by field."""
+    client = _born_somewhere(films, books)
+    base = f"/api/v1/enrichment/items/{ITEM}"
+    asked = {"records": {"films": "m1"}}
+
+    before = client.post(f"{base}/comparison", json=asked).json()
+    chosen = {
+        **asked,
+        "places": {"films": {"birth_place": _TRURO}},
+        "new_fields": [_BORN],
+        "mappings": {"films": {"birth_place": "born_at"}},
+    }
+    review = client.post(f"{base}/comparison", json=chosen).json()
+    applied = client.post(
+        f"{base}/comparison/apply",
+        json={
+            **chosen,
+            "version": review["version"],
+            "fields": [{"target": "born_at", "provider": "films"}],
+        },
+    )
+
+    assert before["unmapped"][0]["needs_lookup"] is True
+    [row] = review["rows"]
+    assert row["offers"][0]["value"] == {**_TRURO, "source": "lookup"}
+    assert applied.json()["applied"] == ["born_at"]

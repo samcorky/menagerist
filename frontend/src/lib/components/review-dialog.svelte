@@ -9,6 +9,7 @@
 		reviewItem,
 		type NewChoiceRequest,
 		type NewFieldRequest,
+		type PlaceResponse,
 		type ReviewResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
@@ -25,6 +26,7 @@
 		type Choices
 	} from '$lib/review';
 	import { newField, type NewFieldKind } from '$lib/new-field';
+	import { placesBody, withoutPlace, withPlace, type PlaceChoices } from '$lib/place-choices';
 	import { announceApplied } from '$lib/undo-enrichment';
 
 	// Review what a record at a source would change on an item, field by field. Nothing is
@@ -57,6 +59,7 @@
 	let redirected = $state<Record<string, string>>({});
 	let newFields = $state<NewFieldRequest[]>([]);
 	let newChoices = $state<NewChoiceRequest[]>([]);
+	let places = $state<PlaceChoices>({});
 	let loading = $state(false);
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
@@ -74,6 +77,7 @@
 			redirected = {};
 			newFields = [];
 			newChoices = [];
+			places = {};
 			choices = { ticks: {}, targets: {} };
 			void load();
 		});
@@ -94,7 +98,8 @@
 				external_id: recordId ?? undefined,
 				mapping: redirected,
 				new_fields: newFields,
-				new_choices: newChoices
+				new_choices: newChoices,
+				places: placesBody(places)
 			}
 		});
 		if (mine !== requestId) return null;
@@ -141,6 +146,20 @@
 		}
 	}
 
+	/** Read the review again with a place chosen for a name, or taken back. */
+	async function choosePlaces(next: PlaceChoices) {
+		const before = places;
+		places = next;
+		const problem = await load({ keep: true });
+		if (problem !== null) {
+			places = before;
+			toast.error("Couldn't use that place", { description: problem });
+		}
+	}
+
+	const place = (field: string, from: string, found: PlaceResponse) =>
+		void choosePlaces(withPlace(places, field, from, found));
+
 	function tick(field: string, on: boolean) {
 		touched.add(field);
 		choices = { ...choices, ticks: { ...choices.ticks, [field]: on } };
@@ -167,7 +186,7 @@
 		const count = summary(review, choices.ticks);
 		const result = await applyReview({
 			path: { node_id: itemId },
-			body: applyBody(review, choices.ticks, provider, newFields, newChoices)
+			body: applyBody(review, choices.ticks, provider, newFields, newChoices, places)
 		});
 		applying = false;
 		if (result.error || !result.data) {
@@ -228,6 +247,9 @@
 								ontick={(on) => tick(row.source_field, on)}
 								ontarget={(target) => chooseTarget(row.source_field, target)}
 								onadd={(label, kind) => addField(row.source_field, label, kind)}
+								lookedUp={places[row.source_field]?.from ?? null}
+								onplace={(from, found) => place(row.source_field, from, found)}
+								onunplace={() => void choosePlaces(withoutPlace(places, row.source_field))}
 							/>
 						{/each}
 					</ul>

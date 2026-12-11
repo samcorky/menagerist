@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
@@ -13,6 +13,7 @@ from app.modules.enrichment.domain.new_choices import (
     choice_offers,
 )
 from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.places import ChosenPlace, with_places
 from app.modules.enrichment.domain.review import ReviewRow, build_rows
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -45,6 +46,8 @@ class ReviewItemQuery:
     mapping: dict[str, str] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
     new_choices: list[NewChoice] = field(default_factory=list)
+    # The match chosen for each source field that names a place without a point.
+    places: dict[str, ChosenPlace] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -109,6 +112,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         if external_id is None:
             raise ValidationError("Choose a record to look at first.")
         record = await provider.fetch(source.kind, external_id)
+        record = replace(record, fields=with_places(record.fields, query.places))
         # What was applied before only speaks for the record it was applied from.
         same_record = link is not None and link.external_id == record.external_id
         mapping = {
