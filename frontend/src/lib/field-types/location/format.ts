@@ -1,6 +1,33 @@
 /** How the "Show as" choice reads a location; `both` is the default. */
 export type LocationDisplay = 'both' | 'coordinates' | 'label';
 
+/** How closely a field shows a place; saved places stay exact, only the showing is reduced. */
+export type LocationPrecision = 'exact' | '100m' | '1km' | '10km';
+
+// Decimal places of a degree: 0.001 is about 110 m, 0.01 about 1.1 km, 0.1 about 11 km.
+const PRECISION_PLACES: Record<Exclude<LocationPrecision, 'exact'>, number> = {
+	'100m': 3,
+	'1km': 2,
+	'10km': 1
+};
+
+/** The precision a field's stored choice names; anything unknown means exact. */
+export function precisionOf(stored: unknown): LocationPrecision {
+	return stored === '100m' || stored === '1km' || stored === '10km' ? stored : 'exact';
+}
+
+/**
+ * A stored place as a field of this precision shows it. A reduced place has its name dropped as
+ * well, since a name such as a street address would give the exact place away.
+ */
+export function blurPlace(raw: unknown, precision: LocationPrecision): unknown {
+	if (precision === 'exact') return raw;
+	const point = pointOf(raw);
+	if (!point) return raw;
+	const places = PRECISION_PLACES[precision];
+	return { lat: roundCoordinate(point.lat, places), lon: roundCoordinate(point.lon, places) };
+}
+
 /** About 0.1 m, the most a coordinate keeps (see DECISIONS, "Locations"). */
 const PLACES = 6;
 
