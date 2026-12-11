@@ -30,6 +30,18 @@ class MapSettings(MenageristBaseSettings, group="maps", label="Maps and places")
         Tunable(scope=Scope.USER),
     ] = "openstreetmap"
 
+    remove_photo_location: Annotated[
+        bool,
+        Field(
+            title="Remove location from photos you add",
+            description=(
+                "Takes the GPS position out of a photo as it is uploaded. It cannot "
+                + "be put back. Photos you already have are left as they are."
+            ),
+        ),
+        Tunable(scope=Scope.USER),
+    ] = False
+
 
 @lru_cache(maxsize=1)
 def get_map_settings() -> MapSettings:

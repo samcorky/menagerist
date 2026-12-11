@@ -18,6 +18,7 @@
 		ZoomOut
 	} from '@lucide/svelte';
 	import BackLayer from '$lib/components/back-layer.svelte';
+	import PhotoLocation from '$lib/components/photo-location.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { formatDay } from '$lib/format-date';
 	import type { NodeMediaItemResponse } from '$lib/api/client';
@@ -462,6 +463,7 @@
 							<dt class="text-white/70">Cover</dt>
 							<dd>{isCover ? 'This is the cover' : 'Not the cover'}</dd>
 						</dl>
+						<PhotoLocation assetId={current.id} />
 						<div class="flex flex-col gap-2">
 							<Button
 								variant="secondary"

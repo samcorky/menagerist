@@ -174,6 +174,34 @@ _EXAMPLE: dict[str, Any] = {
 }
 
 
+class PhotoPoint(BaseModel):
+    """A position in decimal degrees (WGS 84)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"lat": 51.5074, "lon": -0.1278}]}
+    )
+
+    lat: float = Field(description="Latitude.")
+    lon: float = Field(description="Longitude.")
+
+
+class MediaLocationResponse(BaseModel):
+    """Where a picture records it was taken."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"location": {"lat": 51.5074, "lon": -0.1278}}]}
+    )
+
+    location: PhotoPoint | None = Field(
+        description="Null when the file records no position."
+    )
+
+    @classmethod
+    def from_point(cls, point: tuple[float, float] | None) -> MediaLocationResponse:
+        """Build a response from a (latitude, longitude) pair."""
+        return cls(location=PhotoPoint(lat=point[0], lon=point[1]) if point else None)
+
+
 class MediaAssetResponse(BaseModel):
     """A media asset as returned by the API."""
 

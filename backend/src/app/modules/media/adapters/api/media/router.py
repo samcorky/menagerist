@@ -34,9 +34,12 @@ from app.modules.media.adapters.api.dependencies import (
     get_detach_media_use_case,
     get_get_media_use_case,
     get_list_node_media_use_case,
+    get_media_location_use_case,
     get_media_storage,
     get_orphan_media_use_case,
     get_promote_media_use_case,
+    get_remove_media_location_use_case,
+    get_removes_photo_location,
     get_set_media_cover_use_case,
     get_set_media_set_use_case,
     get_stage_media_use_case,
@@ -56,6 +59,7 @@ from app.modules.media.adapters.api.media.schemas import (
     DetachMediaRequest,
     MediaAssetResponse,
     MediaAttachmentResponse,
+    MediaLocationResponse,
     NodeMediaItemResponse,
     SetRequest,
     UpdateMediaRequest,
@@ -65,6 +69,10 @@ from app.modules.media.application.clear_media_cover import ClearMediaCover
 from app.modules.media.application.delete_media import DeleteMedia, DeleteMediaCommand
 from app.modules.media.application.detach_media import DetachMedia
 from app.modules.media.application.get_media import GetMedia, GetMediaQuery
+from app.modules.media.application.get_media_location import (
+    GetMediaLocation,
+    GetMediaLocationQuery,
+)
 from app.modules.media.application.list_node_media import (
     ListNodeMedia,
     ListNodeMediaQuery,
@@ -73,6 +81,10 @@ from app.modules.media.application.orphan_media import OrphanMedia, OrphanMediaC
 from app.modules.media.application.promote_media import (
     PromoteMedia,
     PromoteMediaCommand,
+)
+from app.modules.media.application.remove_media_location import (
+    RemoveMediaLocation,
+    RemoveMediaLocationCommand,
 )
 from app.modules.media.application.set_media_cover import SetMediaCover
 from app.modules.media.application.set_media_set import SetMediaSet
@@ -137,8 +149,12 @@ async def stage_media(
     use_case: Annotated[StageMedia, Depends(get_stage_media_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
     settings: Annotated[MediaSettings, Depends(get_media_settings)],
+    remove_location: Annotated[bool, Depends(get_removes_photo_location)],
 ) -> MediaAssetResponse:
-    """Stage an upload, streaming it to temporary storage."""
+    """Stage an upload, streaming it to temporary storage.
+
+    A picture's GPS position is taken out if you have asked for that in your settings.
+    """
     sniffed_content_type, stream = await sniff_and_rechain(_chunks(file))
     asset = await use_case.handle(
         StageMediaCommand(
@@ -147,6 +163,7 @@ async def stage_media(
             stream=stream,
             sniffed_content_type=sniffed_content_type,
             max_size=settings.max_upload_size,
+            remove_location=remove_location,
         ),
         actor,
     )
@@ -184,6 +201,7 @@ async def upload_and_attach_media(
     use_case: Annotated[UploadAndAttachMedia, Depends(get_upload_and_attach_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
     settings: Annotated[MediaSettings, Depends(get_media_settings)],
+    remove_location: Annotated[bool, Depends(get_removes_photo_location)],
     target_type: Annotated[AttachmentTarget, Form()],
     target_id: Annotated[
         uuid.UUID, Form(description="The id of what to attach it to.")
@@ -200,7 +218,10 @@ async def upload_and_attach_media(
         ),
     ] = None,
 ) -> MediaAttachmentResponse:
-    """Stream a file to storage and attach it to a graph entity in one request."""
+    """Stream a file to storage and attach it to a graph entity in one request.
+
+    A picture's GPS position is taken out if you have asked for that in your settings.
+    """
     sniffed_content_type, stream = await sniff_and_rechain(_chunks(file))
     attachment = await use_case.handle(
         UploadAndAttachMediaCommand(
@@ -213,6 +234,7 @@ async def upload_and_attach_media(
             attribute_key=attribute_key,
             field_key=field_key,
             max_size=settings.max_upload_size,
+            remove_location=remove_location,
         ),
         actor,
     )
@@ -298,6 +320,50 @@ async def update_media(
     asset = await update_use_case.handle(payload.to_command(asset_id), actor)
     cond.set_response_etag(asset)
     return MediaAssetResponse.from_domain(asset)
+
+
+_NOT_FOUND = error_response(
+    MediaAssetNotFoundError,
+    detail="Media asset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+)
+
+
+@router.get(
+    "/{asset_id}/location",
+    response_model=MediaLocationResponse,
+    operation_id="get_media_location",
+    responses={**_NOT_FOUND},
+)
+async def get_media_location(
+    asset_id: AssetId,
+    response: Response,
+    use_case: Annotated[GetMediaLocation, Depends(get_media_location_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> MediaLocationResponse:
+    """Say where a picture records it was taken, read from the file each time."""
+    point = await use_case.handle(GetMediaLocationQuery(asset_id=asset_id), actor)
+    response.headers["Cache-Control"] = "private, no-store"
+    return MediaLocationResponse.from_point(point)
+
+
+@router.delete(
+    "/{asset_id}/location",
+    status_code=204,
+    operation_id="remove_media_location",
+    responses={**_NOT_FOUND},
+)
+async def remove_media_location(
+    asset_id: AssetId,
+    use_case: Annotated[
+        RemoveMediaLocation, Depends(get_remove_media_location_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> None:
+    """Take the GPS position out of a stored picture. It cannot be undone.
+
+    The picture itself is not re-encoded. Succeeds if there was nothing to remove.
+    """
+    await use_case.handle(RemoveMediaLocationCommand(asset_id=asset_id), actor)
 
 
 @router.get(

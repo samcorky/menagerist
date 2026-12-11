@@ -126,6 +126,7 @@ How places open. People choose; the deployment sets the default.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_MAPS_MAP_APP` | text | `openstreetmap` | `openstreetmap`, `google`, `apple`, `device` | Personal | Where 'Open in maps' goes. Nothing is sent until you follow the link. A device's map app is mostly found on phones. |
+| `MENAGERIST_MAPS_REMOVE_PHOTO_LOCATION` | true or false | `false` | any | Personal | Takes the GPS position out of a photo as it is uploaded. It cannot be put back. Photos you already have are left as they are. |
 
 ## Media
 
