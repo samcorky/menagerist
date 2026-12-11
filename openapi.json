@@ -29122,6 +29122,7 @@
                 "example": {
                   "rows": [
                     {
+                      "needs_lookup": false,
                       "source_field": "page_count",
                       "value": 412,
                       "target": "pages",
@@ -46690,6 +46691,18 @@
             "maxItems": 50,
             "title": "New Choices",
             "description": "Choices to add to fields, from the review's `choice_offers`."
+          },
+          "places": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/ChosenPlaceRequest"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Places",
+            "description": "The match chosen for a field with `needs_lookup`, by source and then by the source's field name. It stands in for the name."
           }
         },
         "additionalProperties": false,
@@ -46829,6 +46842,15 @@
             "maxItems": 50,
             "title": "New Choices",
             "description": "Choices to add to fields, from the review's `choice_offers`."
+          },
+          "places": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ChosenPlaceRequest"
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Places",
+            "description": "The match chosen for a field with `needs_lookup`, by the source's field name. It stands in for the name."
           }
         },
         "additionalProperties": false,
@@ -48647,6 +48669,47 @@
           }
         ]
       },
+      "ChosenPlaceRequest": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "description": "Latitude in degrees."
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "description": "Longitude in degrees."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Label",
+            "description": "The match's name."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lat",
+          "lon",
+          "label"
+        ],
+        "title": "ChosenPlaceRequest",
+        "description": "The match a person chose for a place a source only names.",
+        "examples": [
+          {
+            "label": "Truro, Cornwall, England",
+            "lat": 50.2632,
+            "lon": -5.051
+          }
+        ]
+      },
       "ClearedCacheResponse": {
         "properties": {
           "entries": {
@@ -48939,6 +49002,18 @@
             "maxItems": 50,
             "title": "New Choices",
             "description": "Choices to add to fields, from the review's `choice_offers`."
+          },
+          "places": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/ChosenPlaceRequest"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Places",
+            "description": "The match chosen for a field with `needs_lookup`, by source and then by the source's field name. It stands in for the name."
           }
         },
         "additionalProperties": false,
@@ -57897,6 +57972,15 @@
             "maxItems": 50,
             "title": "New Choices",
             "description": "Choices to add to fields, from the review's `choice_offers`."
+          },
+          "places": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ChosenPlaceRequest"
+            },
+            "type": "object",
+            "maxProperties": 100,
+            "title": "Places",
+            "description": "The match chosen for a field with `needs_lookup`, by the source's field name. It stands in for the name."
           }
         },
         "additionalProperties": false,
@@ -58029,6 +58113,7 @@
                 "basis": "similar_name",
                 "converted": 412,
                 "current": 400,
+                "needs_lookup": false,
                 "new_kinds": [
                   "number",
                   "text"
@@ -58127,6 +58212,11 @@
               }
             ],
             "description": "Why it would go to the target: `chosen` (saved for the type), `same_name` or `similar_name`. Null when there is no target."
+          },
+          "needs_lookup": {
+            "type": "boolean",
+            "title": "Needs Lookup",
+            "description": "Whether the value names a place without saying where it is. Send the match the person chooses in `places`."
           }
         },
         "type": "object",
@@ -58140,7 +58230,8 @@
           "ticked",
           "options",
           "new_kinds",
-          "basis"
+          "basis",
+          "needs_lookup"
         ],
         "title": "ReviewRowResponse",
         "description": "One field of the source and where it would go on the item.",
@@ -58149,6 +58240,7 @@
             "basis": "similar_name",
             "converted": 412,
             "current": 400,
+            "needs_lookup": false,
             "new_kinds": [
               "number",
               "text"
@@ -60677,6 +60769,11 @@
             "type": "array",
             "title": "New Kinds",
             "description": "The kinds of new field that could hold the value, the best first."
+          },
+          "needs_lookup": {
+            "type": "boolean",
+            "title": "Needs Lookup",
+            "description": "Whether the value names a place without saying where it is. Send the match the person chooses in `places`."
           }
         },
         "type": "object",
@@ -60685,12 +60782,14 @@
           "source_field",
           "value",
           "options",
-          "new_kinds"
+          "new_kinds",
+          "needs_lookup"
         ],
         "title": "UnmappedFieldResponse",
         "description": "A source's field that goes nowhere on the item.",
         "examples": [
           {
+            "needs_lookup": false,
             "new_kinds": [
               "number",
               "text"

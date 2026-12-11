@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
@@ -20,6 +20,7 @@ from app.modules.enrichment.domain.errors import (
 )
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.places import ChosenPlace, with_places
 from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
@@ -70,6 +71,8 @@ class ApplyReviewCommand:
     mapping: dict[str, str] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
     new_choices: list[NewChoice] = field(default_factory=list)
+    # The match chosen for each source field that names a place without a point.
+    places: dict[str, ChosenPlace] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -137,6 +140,7 @@ class ApplyReview(
                 msg = f"'{provider.info.label}' does not allow its values to be kept."
                 raise StorageNotAllowedError(msg)
             record = await provider.fetch(source.kind, command.external_id)
+            record = replace(record, fields=with_places(record.fields, command.places))
             converted, hashes = self._convert(command, item, record)
             changes = build_changes(item, converted)
             written = await self._item_fields.write(

@@ -434,6 +434,12 @@ def _body(response: OutboundResponse) -> dict[str, object]:
         raise _unreadable("not a json object") from exc
 
 
+def _place(value: object) -> dict[str, str] | None:
+    """A place TMDB names without saying where it is."""
+    name = string_or_none(value)
+    return None if name is None else {"label": name}
+
+
 def _year(date: object) -> int | None:
     """The year a `YYYY-MM-DD` date starts with, or None."""
     value = string_or_none(date)
@@ -660,7 +666,7 @@ def _person_fields(doc: dict[str, object]) -> dict[str, object]:
         "biography": string_or_none(doc.get("biography")),
         "birthday": string_or_none(doc.get("birthday")),
         "deathday": string_or_none(doc.get("deathday")),
-        "place_of_birth": string_or_none(doc.get("place_of_birth")),
+        "place_of_birth": _place(doc.get("place_of_birth")),
         "known_for_department": string_or_none(doc.get("known_for_department")),
         "known_for": _best_known(doc.get("combined_credits")),
         "imdb_id": string_or_none(doc.get("imdb_id")) or _external_id(doc, "imdb_id"),

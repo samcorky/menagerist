@@ -1,7 +1,7 @@
 """Reading all of an item type's sources for one item, for a review or an apply."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -14,6 +14,7 @@ from app.modules.enrichment.domain.errors import (
     SourceNotUsedError,
     UnknownProviderError,
 )
+from app.modules.enrichment.domain.places import ChosenPlace, with_places
 from app.modules.enrichment.domain.provider import EnrichedRecord
 from app.modules.enrichment.domain.type_source import TypeSource, field_order
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
@@ -120,6 +121,7 @@ class SourceReader:
         *,
         records: Mapping[str, str],
         mappings: Mapping[str, Mapping[str, str]],
+        places: Mapping[str, Mapping[str, ChosenPlace]] | None = None,
         scope: ContentFilter,
     ) -> SourcesRead:
         """Read each source that can be.
@@ -128,7 +130,9 @@ class SourceReader:
             SourceNotUsedError: If the type has no sources, or `records` or
                 `mappings` name one it does not use.
         """
-        sources = await self._sources(repos, item_id, (*records, *mappings), scope)
+        sources = await self._sources(
+            repos, item_id, (*records, *mappings, *(places or {})), scope
+        )
         links = {
             link.provider: link
             for link in await repos.links.list_for_item(item_id, scope=scope)
@@ -152,6 +156,8 @@ class SourceReader:
                     ask.source, ask.provider, SourceStatus.UNAVAILABLE, message=record
                 )
                 continue
+            chosen = (places or {}).get(provider, {})
+            record = replace(record, fields=with_places(record.fields, chosen))
             # What was applied before only speaks for the record it was applied from.
             linked = ask.link is not None and ask.link.external_id == record.external_id
             found[provider] = _state(

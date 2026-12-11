@@ -179,7 +179,7 @@ async def test_a_person_is_fetched_with_dates_places_and_shared_ids() -> None:
     assert record.fields["name"] == "Val Kilmer"
     assert record.fields["birth_date"] == "1959-12-31"
     assert record.fields["death_date"] == "2025-04-01"
-    assert record.fields["birth_place"] == "Los Angeles"
+    assert record.fields["birth_place"] == {"label": "Los Angeles"}
     assert record.fields["occupations"] == ["film actor", "voice actor"]
     assert record.fields["also_known_as"][0] == "Val Edward Kilmer"
     assert record.fields["imdb_id"] == "nm0000174"
@@ -286,7 +286,7 @@ async def test_a_birthplace_with_no_point_on_earth_is_its_name(
 
     record = await WikidataProvider(http).fetch("person", "Q42")
 
-    assert record.fields["birth_place"] == "Truro"
+    assert record.fields["birth_place"] == {"label": "Truro"}
 
 
 async def test_a_sparse_record_leaves_fields_empty_and_asks_for_no_labels() -> None:
