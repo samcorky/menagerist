@@ -57,3 +57,9 @@ test('explore: places at one spot are counted, and listed when tapped', async ({
 	await page.keyboard.press('Escape');
 	await expect(card).toHaveCount(0);
 });
+
+test('explore: says when a search has no places, rather than none here', async ({ page }) => {
+	await page.goto(`/explore/map?q=nowhere${Date.now()}`);
+	await expect(page.getByText('Nothing that matches has a place')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0);
+});

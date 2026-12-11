@@ -104,6 +104,8 @@
 	let view = $state.raw<{ area: Area; columns: number } | null>(null);
 	let result = $state.raw<NodeMapResponse | null>(null);
 	let problem = $state<string | null>(null);
+	// Whether the search has no places anywhere, not just none in view.
+	let nowhere = $state(false);
 	let picked = $state.raw<{ items: MapItemResponse[]; count: number } | null>(null);
 	// Move to what is found the first time, unless the map was left somewhere.
 	let wantsFit = left.view === null;
@@ -131,7 +133,14 @@
 			problem = answer;
 			return;
 		}
+		let none = false;
+		if (answer.groups.length === 0) {
+			const everywhere = await fetchPlaces(query, WORLD, 1, field);
+			if (mine !== reads) return;
+			none = typeof everywhere !== 'string' && everywhere.groups.length === 0;
+		}
 		problem = null;
+		nowhere = none;
 		result = answer;
 	}
 
@@ -363,13 +372,20 @@
 				class="h-[calc(100dvh-22rem)] min-h-80 sm:h-[calc(100dvh-18rem)]"
 			/>
 			{#if result && result.groups.length === 0}
+				<!-- Clear of the zoom buttons in the top left corner. -->
 				<div
-					class="absolute inset-x-0 top-3 z-10 mx-auto flex w-fit items-center gap-3 rounded-md border bg-background px-3 py-2 text-sm shadow-sm"
+					class="absolute top-3 right-3 left-14 z-10 mx-auto flex w-fit items-center gap-3 rounded-md border bg-background px-3 py-2 text-sm shadow-sm"
 				>
-					Nothing to show here
-					<Button size="sm" class="pointer-coarse:h-11" onclick={() => void showAll()}>
-						Show all
-					</Button>
+					{#if !nowhere}
+						Nothing in this area
+						<Button size="sm" class="pointer-coarse:h-11" onclick={() => void showAll()}>
+							Show all
+						</Button>
+					{:else if q || selectedType || countConditions(filter) || field}
+						Nothing that matches has a place
+					{:else}
+						None of your items has a place yet
+					{/if}
 				</div>
 			{/if}
 			{#if picked}

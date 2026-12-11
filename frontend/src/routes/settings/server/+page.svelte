@@ -374,7 +374,7 @@
 	{@const restart = restartNote(item)}
 	{@const stale = staleNote(item)}
 	<li
-		class="grid gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] {highlighted ===
+		class="grid grid-cols-1 gap-x-8 gap-y-2 px-4 py-3 transition-colors duration-700 motion-reduce:transition-none lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] {highlighted ===
 		item.key
 			? 'bg-accent'
 			: ''}"
@@ -392,7 +392,8 @@
 				{@render origin(item)}
 			</div>
 			{#if item.description}
-				<p class="text-sm text-muted-foreground">{item.description}</p>
+				<!-- A description may hold a web address longer than a phone is wide. -->
+				<p class="text-sm [overflow-wrap:anywhere] text-muted-foreground">{item.description}</p>
 			{/if}
 			{#if locked}<p class="text-sm text-muted-foreground">{locked}</p>{/if}
 			{#if restart}<p class="text-sm text-muted-foreground">{restart}</p>{/if}
