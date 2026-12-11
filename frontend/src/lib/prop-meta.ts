@@ -8,6 +8,8 @@ export const NAMESPACE = 'x-menagerist';
 export type PropertyMeta = {
 	kind?: string;
 	display?: string;
+	/** A location field's map: on the page, or behind a button. */
+	map?: string;
 	archived?: boolean;
 	search?: boolean;
 	suggest?: boolean;

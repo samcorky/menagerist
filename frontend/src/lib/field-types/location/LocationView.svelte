@@ -1,8 +1,10 @@
 <script lang="ts">
 	import Copy from '@lucide/svelte/icons/copy';
+	import MapIcon from '@lucide/svelte/icons/map';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { copyText } from '$lib/clipboard';
 	import { preferences } from '$lib/preferences.svelte';
 	import { readPropMeta } from '$lib/schema-meta';
@@ -20,6 +22,8 @@
 	}: { value: unknown; prop: JsonSchemaProperty; roomy?: boolean } = $props();
 
 	const display = $derived(readPropMeta(prop).display);
+	const inline = $derived(roomy && readPropMeta(prop).map !== 'button');
+	let looking = $state(false);
 	const coordinates = $derived(locationText(value, 'coordinates'));
 	const place = $derived(locationText(value, 'label'));
 	const point = $derived(pointOf(value));
@@ -42,27 +46,56 @@
 		{/if}
 	{/if}
 	{#if href}
-		<div class="flex flex-wrap gap-2">
+		<!-- A table cell has room for icons only. -->
+		<div class="flex flex-wrap {roomy ? 'gap-2' : 'gap-1'}">
+			{#if !inline}
+				{#await mapSource() then tiles}
+					{#if tiles}
+						<Button
+							type="button"
+							variant="outline"
+							size={roomy ? 'sm' : 'icon'}
+							class={roomy ? 'pointer-coarse:h-11' : 'pointer-coarse:size-11'}
+							aria-label={roomy ? undefined : 'Show map'}
+							title={roomy ? undefined : 'Show map'}
+							onclick={() => (looking = true)}
+						>
+							<MapIcon aria-hidden="true" />
+							{roomy ? 'Show map' : ''}
+						</Button>
+					{/if}
+				{/await}
+			{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- another site or the device's map app -->
 			<Button
 				{href}
 				variant="outline"
-				size="sm"
-				class="pointer-coarse:h-11"
+				size={roomy ? 'sm' : 'icon'}
+				class={roomy ? 'pointer-coarse:h-11' : 'pointer-coarse:size-11'}
+				aria-label={roomy ? undefined : 'Open in maps'}
+				title={roomy ? undefined : 'Open in maps'}
 				target={app === 'device' ? undefined : '_blank'}
 				rel="noopener noreferrer"
 			>
 				<MapPin aria-hidden="true" />
-				Open in maps
+				{roomy ? 'Open in maps' : ''}
 			</Button>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			<Button type="button" variant="ghost" size="sm" class="pointer-coarse:h-11" onclick={copy}>
+			<Button
+				type="button"
+				variant="ghost"
+				size={roomy ? 'sm' : 'icon'}
+				class={roomy ? 'pointer-coarse:h-11' : 'pointer-coarse:size-11'}
+				aria-label={roomy ? undefined : 'Copy'}
+				title={roomy ? undefined : 'Copy'}
+				onclick={copy}
+			>
 				<Copy aria-hidden="true" />
-				Copy
+				{roomy ? 'Copy' : ''}
 			</Button>
 		</div>
 	{/if}
-	{#if roomy && point}
+	{#if inline && point}
 		{#await mapSource() then tiles}
 			{#if tiles}
 				<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
@@ -70,3 +103,16 @@
 		{/await}
 	{/if}
 </div>
+{#if !inline && point}
+	<ResponsiveDialog.Root bind:open={looking}>
+		<ResponsiveDialog.Content title={place || coordinates} size="lg">
+			<div class="mt-4">
+				{#await mapSource() then tiles}
+					{#if tiles}
+						<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
+					{/if}
+				{/await}
+			</div>
+		</ResponsiveDialog.Content>
+	</ResponsiveDialog.Root>
+{/if}

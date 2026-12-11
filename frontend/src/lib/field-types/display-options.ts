@@ -1,9 +1,12 @@
 import type { EditorField } from '$lib/schema-types';
 import type { DisplayOption } from './registry';
 
+// Options kept in the property's own metadata; the rest are a descriptor's `config`.
+const inMeta = (key: string): key is 'display' | 'map' => key === 'display' || key === 'map';
+
 /** Current value of a display option for a field (its default when unset). */
 export function displayValue(field: EditorField, option: DisplayOption): string {
-	const stored = option.key === 'display' ? field.meta?.display : field.config?.[option.key];
+	const stored = inMeta(option.key) ? field.meta?.[option.key] : field.config?.[option.key];
 	return typeof stored === 'string' || typeof stored === 'number' ? String(stored) : option.default;
 }
 
@@ -24,10 +27,10 @@ export function setDisplayValue(
 	option: DisplayOption,
 	value: string
 ): EditorField {
-	if (option.key === 'display') {
+	if (inMeta(option.key)) {
 		const meta = { ...field.meta };
-		if (value === option.default) delete meta.display;
-		else meta.display = value;
+		if (value === option.default) delete meta[option.key];
+		else meta[option.key] = value;
 		return { ...field, meta };
 	}
 	return { ...field, config: { ...field.config, [option.key]: value } };
