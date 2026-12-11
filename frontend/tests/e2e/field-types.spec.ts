@@ -578,3 +578,43 @@ test('location field: filled from the device position when asked', async ({ page
 
 	await expect(page.getByText('50.2632, -5.051', { exact: true })).toBeVisible();
 });
+
+test('location field: opens in the map the person chose, and copies', async ({
+	page,
+	context,
+	request
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const typeLabel = uniqueName('Shop');
+	await createItemType(page, {
+		label: typeLabel,
+		fields: [{ label: 'Address', kind: 'location' }]
+	});
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(uniqueName('Records'));
+	await chooseItemType(page, typeLabel);
+	await page.getByLabel('Address position').fill('51.5074, -0.1278');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
+	const item = page.url();
+
+	const open = page.getByRole('link', { name: 'Open in maps' });
+	await expect(open).toHaveAttribute('href', /openstreetmap\.org\/\?mlat=51\.5074&mlon=-0\.1278/);
+	await page.getByRole('button', { name: 'Copy', exact: true }).click();
+	await expect(page.getByText('Position copied')).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('51.5074, -0.1278');
+
+	const set = async (value: string) => {
+		const res = await request.patch('/api/v1/me/settings', {
+			data: { values: { 'maps.map_app': value } }
+		});
+		expect(res.ok(), await res.text()).toBeTruthy();
+	};
+	await set('google');
+	try {
+		await page.goto(item);
+		await expect(open).toHaveAttribute('href', /google\.com\/maps\/search.*51\.5074,-0\.1278/);
+	} finally {
+		await set('openstreetmap');
+	}
+});
