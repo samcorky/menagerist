@@ -29,6 +29,29 @@ async function addPhoto(request: Parameters<typeof makeItem>[0], itemId: string)
 	return (await res.json()).asset_id;
 }
 
+/** Give an item a location field of its own, called Found at. */
+async function addLocationField(request: Parameters<typeof makeItem>[0], itemId: string) {
+	const fields = await request.patch(`/api/v1/nodes/${itemId}`, {
+		headers: { 'Content-Type': 'application/merge-patch+json' },
+		data: {
+			extra_schema: {
+				$schema: 'https://json-schema.org/draft/2020-12/schema',
+				type: 'object',
+				properties: {
+					found: {
+						title: 'Found at',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						required: ['lat', 'lon'],
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(fields.ok(), await fields.text()).toBeTruthy();
+}
+
 test('the viewer says where a photo was taken and removes it', async ({ page, request }) => {
 	const item = await makeItem(request, uniqueName('Coin'));
 	const asset = await addPhoto(request, item.id);
@@ -74,25 +97,7 @@ test('a photo offers where it was taken for an empty location field (#924)', asy
 	});
 	expect(set.ok(), await set.text()).toBeTruthy();
 	const item = await makeItem(request, uniqueName('Coin'));
-	const fields = await request.patch(`/api/v1/nodes/${item.id}`, {
-		headers: { 'Content-Type': 'application/merge-patch+json' },
-		data: {
-			extra_schema: {
-				$schema: 'https://json-schema.org/draft/2020-12/schema',
-				type: 'object',
-				properties: {
-					found: {
-						title: 'Found at',
-						type: 'object',
-						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
-						required: ['lat', 'lon'],
-						'x-menagerist': { kind: 'location' }
-					}
-				}
-			}
-		}
-	});
-	expect(fields.ok(), await fields.text()).toBeTruthy();
+	await addLocationField(request, item.id);
 
 	await page.goto(`/items/${item.id}`);
 	await page
@@ -113,4 +118,66 @@ test('a photo offers where it was taken for an empty location field (#924)', asy
 	await expect.poll(stored).toMatchObject({ source: 'photo' });
 	// The page reads the item again, so the field shows without a reload.
 	await expect(page.getByTestId('item-main').getByText('51.507222, -0.1275')).toBeVisible();
+});
+
+test("the viewer sets the item's place from a photo it already has (#924)", async ({
+	page,
+	request
+}) => {
+	const item = await makeItem(request, uniqueName('Coin'));
+	await addLocationField(request, item.id);
+	await addPhoto(request, item.id);
+
+	await page.goto(`/items/${item.id}`);
+	await page
+		.getByRole('button', { name: /find\.jpg/ })
+		.first()
+		.click();
+	const details = page.getByTestId('viewer-details');
+	await details.getByRole('button', { name: 'Set Found at' }).click();
+
+	const stored = async () =>
+		(await (await request.get(`/api/v1/nodes/${item.id}`)).json()).attributes.found;
+	await expect.poll(stored).toMatchObject({ source: 'photo' });
+	// Filled, so it is not offered again, and never written over.
+	await expect(details.getByRole('button', { name: 'Set Found at' })).toHaveCount(0);
+});
+
+test('the gallery shows on a map where its pictures were taken', async ({ page, request }) => {
+	const item = await makeItem(request, uniqueName('Coin'));
+	await addPhoto(request, item.id);
+	const plain = await request.post('/api/v1/media/attachments', {
+		multipart: {
+			target_type: 'node',
+			target_id: item.id,
+			file: {
+				name: 'plain.jpg',
+				mimeType: 'image/jpeg',
+				buffer: readFileSync('tests/e2e/assets/cover-landscape.jpg')
+			}
+		}
+	});
+	expect(plain.ok(), await plain.text()).toBeTruthy();
+
+	await page.goto(`/items/${item.id}`);
+	await page.getByTestId('media-toolbar').getByRole('button', { name: 'Map' }).click();
+
+	const map = page.getByTestId('photo-map');
+	await expect(map.getByRole('status')).toHaveText('1 of 2 pictures says where it was taken');
+	await expect(map.locator('.place-pin')).toHaveCount(1);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.waitForTimeout(800);
+		await map.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/gallery-map.png` });
+	}
+
+	// The map may still be settling, so a first tap can miss the marker: tap until it opens.
+	const details = page.getByTestId('viewer-details');
+	await expect(async () => {
+		if (!(await details.isVisible())) {
+			await map.getByRole('button', { name: 'find.jpg' }).click({ timeout: 2000 });
+		}
+		await expect(details).toBeVisible({ timeout: 2000 });
+	}).toPass();
 });

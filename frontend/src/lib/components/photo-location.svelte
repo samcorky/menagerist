@@ -9,16 +9,28 @@
 	import { mapSource } from '$lib/field-types/location/map-source';
 	import { mapApp, mapLink } from '$lib/field-types/location/maps';
 	import PlaceMap from '$lib/field-types/location/PlaceMap.svelte';
+	import { forgetPhotoPoint } from '$lib/photo-locations';
+	import { emptyPlaceField, photoPlaces, setPlace } from '$lib/photo-place.svelte';
 	import { preferences } from '$lib/preferences.svelte';
 
 	// Where a picture says it was taken, read from its file when it is looked at, and a way to
 	// take that out of the file. Shown on the viewer's dark panel; nothing at all when the
 	// picture records no place.
-	let { assetId }: { assetId: string } = $props();
+	let { assetId, itemId }: { assetId: string; itemId: string } = $props();
 
 	let point = $state<{ lat: number; lon: number } | null>(null);
 	let confirming = $state(false);
 	let removing = $state(false);
+
+	// Somewhere on the item to keep it, if there is an empty location field.
+	let field = $state<{ key: string; title: string } | null>(null);
+	$effect(() => {
+		void photoPlaces.set;
+		const item = itemId;
+		void emptyPlaceField(item).then((found) => {
+			if (item === itemId) field = found;
+		});
+	});
 
 	const app = $derived(mapApp(preferences.value('maps.map_app')));
 
@@ -42,6 +54,7 @@
 			return;
 		}
 		point = null;
+		forgetPhotoPoint(assetId);
 		toast.success('Location removed from the picture');
 	}
 
@@ -93,6 +106,15 @@
 					<MapPin aria-hidden="true" /> Open in maps
 				</Button>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{#if field}
+					<Button
+						variant="outline"
+						class={outline}
+						onclick={() => point && setPlace(itemId, field!, point)}
+					>
+						<MapPin aria-hidden="true" /> Set {field.title}
+					</Button>
+				{/if}
 				<Button variant="outline" class={outline} onclick={() => (confirming = true)}>
 					<MapPinOff aria-hidden="true" /> Remove location
 				</Button>

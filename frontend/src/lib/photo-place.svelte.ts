@@ -31,7 +31,12 @@ export function emptyLocationField(
 	return null;
 }
 
-async function setPlace(itemId: string, key: string, point: PhotoPoint) {
+/** Write a photo's position to the item's field, reading the item again first. */
+export async function setPlace(
+	itemId: string,
+	field: { key: string; title: string },
+	point: PhotoPoint
+) {
 	// Read again, so nothing changed since the offer was made is written over.
 	const current = await getNode({ path: { node_id: itemId } });
 	if (!current.data) return void toast.error(errorMessage(current.error));
@@ -40,28 +45,33 @@ async function setPlace(itemId: string, key: string, point: PhotoPoint) {
 		body: {
 			attributes: {
 				...current.data.attributes,
-				[key]: { lat: point.lat, lon: point.lon, source: 'photo' }
+				[field.key]: { lat: point.lat, lon: point.lon, source: 'photo' }
 			}
 		}
 	});
 	if (result.error) return void toast.error(errorMessage(result.error));
 	photoPlaces.set += 1;
+	toast.success(`${field.title} set from the photo`);
+}
+
+/** The item's first empty location field, or null where there is none or it cannot be read. */
+export async function emptyPlaceField(itemId: string) {
+	const [item, types] = await Promise.all([
+		getNode({ path: { node_id: itemId } }),
+		fetchAllNodeTypes()
+	]);
+	return item.data && types ? emptyLocationField(item.data, types) : null;
 }
 
 /** Offer the position a photo was taken at, where the item has somewhere empty to keep it. */
 export async function offerPhotoPlace(itemId: string, point: PhotoPoint | null | undefined) {
 	if (!point) return;
-	const [item, types] = await Promise.all([
-		getNode({ path: { node_id: itemId } }),
-		fetchAllNodeTypes()
-	]);
-	if (!item.data || !types) return;
-	const field = emptyLocationField(item.data, types);
+	const field = await emptyPlaceField(itemId);
 	if (!field) return;
 	toast('This photo says where it was taken', {
 		id: `photo-place-${itemId}`,
 		description: locationText(point),
 		duration: 15000,
-		action: { label: `Set ${field.title}`, onClick: () => void setPlace(itemId, field.key, point) }
+		action: { label: `Set ${field.title}`, onClick: () => void setPlace(itemId, field, point) }
 	});
 }
