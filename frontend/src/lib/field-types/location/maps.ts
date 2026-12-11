@@ -3,16 +3,14 @@ export type MapApp = 'openstreetmap' | 'google' | 'apple' | 'device';
 
 export const MAP_APPS: readonly MapApp[] = ['openstreetmap', 'google', 'apple', 'device'];
 
+export type Point = { lat: number; lon: number };
+
 export function mapApp(preference: unknown): MapApp {
 	return MAP_APPS.find((app) => app === preference) ?? 'openstreetmap';
 }
 
 /** A link to the point. Nothing is requested until the person follows it. */
-export function mapLink(
-	{ lat, lon }: { lat: number; lon: number },
-	app: MapApp,
-	label = ''
-): string {
+export function mapLink({ lat, lon }: Point, app: MapApp, label = ''): string {
 	const point = `${lat},${lon}`;
 	switch (app) {
 		case 'google':

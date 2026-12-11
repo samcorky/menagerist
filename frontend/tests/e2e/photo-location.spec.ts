@@ -40,6 +40,7 @@ test('the viewer says where a photo was taken and removes it', async ({ page, re
 		.click();
 	const details = page.getByTestId('viewer-details');
 	await expect(details.getByText('51.507222, -0.1275')).toBeVisible();
+	await expect(details.getByTestId('place-map').locator('.place-pin')).toBeVisible();
 
 	await details.getByRole('button', { name: 'Remove location' }).click();
 	await details.getByRole('button', { name: 'Remove for good' }).click();

@@ -30,6 +30,12 @@ export const E2E_ADMIN: Credentials = {
 	password: 'e2e-admin-password-1'
 };
 
+// One light grey pixel, which a map stretches to a tile.
+const BLANK_TILE = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN49+4dAAWqAtSUnzybAAAAAElFTkSuQmCC',
+	'base64'
+);
+
 // The device cookie's name, with or without the `__Host-Http-` prefix.
 const DEVICE = 'menagerist-device';
 
@@ -159,6 +165,10 @@ export const test = base.extend<object, { workerBaseURL: string; workerSession: 
 	// A route handler still awaiting `route.fetch()` when a test ends (a search fired by its last
 	// keystroke) would otherwise throw "Test ended" and be reported against the next test.
 	page: async ({ page }, use) => {
+		// Maps are on by default: answer for the tile server, so no test calls it.
+		await page.route('https://tile.openstreetmap.org/**', (route) =>
+			route.fulfill({ contentType: 'image/png', body: BLANK_TILE })
+		);
 		await use(page);
 		await page.unrouteAll({ behavior: 'ignoreErrors' });
 	},

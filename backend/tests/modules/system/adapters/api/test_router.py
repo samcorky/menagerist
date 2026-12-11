@@ -22,6 +22,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
     get_get_version_detail_use_case,
+    get_map_tiles,
     get_release_channel,
     get_update_checks_enabled,
 )
@@ -53,6 +54,7 @@ from app.modules.system.application.get_version_detail import (
     VersionDetailSources,
 )
 from app.modules.system.domain.app_info import AppInfo
+from app.modules.system.domain.map_tiles import MapTiles
 from app.modules.system.domain.readiness import (
     CheckObservation,
     CheckStatus,
@@ -946,8 +948,41 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/health/ready", "get"): "get_health_ready",
         ("/api/v1/system/health/ready/detail", "get"): "get_health_ready_detail",
         ("/api/v1/system/about", "get"): "get_about",
+        ("/api/v1/system/map", "get"): "get_map_source",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",
         ("/api/v1/system/browser", "post"): "run_browser_check",
     }
+
+
+@pytest.mark.parametrize(
+    ("tiles", "expected"),
+    [
+        (None, None),
+        (
+            MapTiles(url="https://t.example/{z}/{x}/{y}", attribution="T", max_zoom=18),
+            {
+                "url": "https://t.example/{z}/{x}/{y}",
+                "attribution": "T",
+                "max_zoom": 18,
+            },
+        ),
+    ],
+)
+def test_a_signed_in_person_is_told_where_map_tiles_come_from(
+    tiles: MapTiles | None, expected: dict[str, object] | None
+) -> None:
+    """The tile source, or null while maps are off."""
+    app = create_app()
+    as_user(app, uuid.UUID(int=7), "member")
+
+    async def source() -> MapTiles | None:
+        return tiles
+
+    app.dependency_overrides[get_map_tiles] = source
+
+    response = TestClient(app).get("/api/v1/system/map")
+
+    assert response.status_code == 200
+    assert response.json() == {"tiles": expected}

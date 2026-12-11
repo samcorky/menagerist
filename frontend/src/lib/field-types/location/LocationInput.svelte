@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import LocateFixed from '@lucide/svelte/icons/locate-fixed';
+	import MapIcon from '@lucide/svelte/icons/map';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 	import { currentPosition } from './device';
+	import { pointOf } from './format';
+	import { mapSource } from './map-source';
+	import type { Point } from './maps';
 	import { positionParts, whyUnreadable } from './parse';
+	import PlaceMap from './PlaceMap.svelte';
 
 	let {
 		value,
@@ -32,6 +37,17 @@
 	let draft = $state(untrack(() => asText(current)));
 	let locating = $state(false);
 	let problem = $state('');
+	let picking = $state(false);
+
+	// What the box says now, as numbers, for the pin.
+	const point = $derived(pointOf({ lat: Number(current.lat), lon: Number(current.lon) }));
+
+	function pinned(to: Point) {
+		const parts = positionParts(`${to.lat}, ${to.lon}`);
+		draft = asText(parts);
+		problem = '';
+		emit(parts, current.label ?? '');
+	}
 
 	// Re-sync only when the value holds a position the box does not already say.
 	$effect(() => {
@@ -105,7 +121,28 @@
 			<LocateFixed aria-hidden="true" />
 			{locating ? 'Finding you…' : 'Use my position'}
 		</Button>
+		{#await mapSource() then tiles}
+			{#if tiles}
+				<Button
+					type="button"
+					variant="outline"
+					class="pointer-coarse:h-11"
+					aria-expanded={picking}
+					onclick={() => (picking = !picking)}
+				>
+					<MapIcon aria-hidden="true" />
+					{picking ? 'Hide map' : 'Pick on map'}
+				</Button>
+			{/if}
+		{/await}
 	</div>
+	{#if picking}
+		{#await mapSource() then tiles}
+			{#if tiles}
+				<PlaceMap {tiles} {point} label="Map for {ariaLabel}" onmove={pinned} />
+			{/if}
+		{/await}
+	{/if}
 	<Input
 		value={current.label ?? ''}
 		oninput={(e) => relabelled((e.target as HTMLInputElement).value)}

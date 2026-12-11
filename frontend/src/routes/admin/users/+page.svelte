@@ -383,7 +383,7 @@
 </svelte:head>
 
 {#snippet nameEditor(user: UserResponse, compact: boolean)}
-	{#if editing?.id === user.id}
+	{#if editing && editing.id === user.id}
 		<form
 			class="flex flex-col gap-1.5"
 			onsubmit={(e) => {

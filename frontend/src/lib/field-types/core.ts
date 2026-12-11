@@ -38,7 +38,8 @@ export type FieldCore = {
 		prop: JsonSchemaProperty;
 	}>;
 	/** Optional widget for read-mode display. Falls back to String(value) when absent. */
-	ViewWidget?: Component<{ value: unknown; prop: JsonSchemaProperty }>;
+	/** `roomy` says there is space for more than a line, such as a location's map. */
+	ViewWidget?: Component<{ value: unknown; prop: JsonSchemaProperty; roomy?: boolean }>;
 };
 
 const cores = new Map<string, FieldCore>();
