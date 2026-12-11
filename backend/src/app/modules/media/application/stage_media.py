@@ -100,7 +100,10 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
         )
 
         taken_at: tuple[float, float] | None = None
-        if command.remove_location and trusted_content_type.startswith("image/"):
+        stripping = command.remove_location and trusted_content_type.startswith(
+            "image/"
+        )
+        if stripping:
             size, sha256, taken_at = await self._strip(asset_id, size, sha256)
 
         asset = MediaAsset.create(
@@ -127,8 +130,7 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
                     )
                 ]
             )
-            if asset.taken_at is None:
-                asset.taken_at = await self._read_location(thumbnail_data)
+            await self._note_position(asset, thumbnail_data, stripping=stripping)
             try:
                 result = await asyncio.to_thread(
                     self._image_processor.generate_thumbnail, thumbnail_data
@@ -153,6 +155,16 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
             "media staged", asset_id=asset.id, filename=loggable(command.filename)
         )
         return asset
+
+    async def _note_position(
+        self, asset: MediaAsset, data: bytes, *, stripping: bool
+    ) -> None:
+        """Note where the file says it was taken, to offer and, if kept, to record."""
+        if asset.taken_at is None:
+            asset.taken_at = await self._read_location(data)
+            # A stripped file says nowhere, so nothing is recorded for it.
+            if not stripping:
+                asset.position = asset.taken_at
 
     async def _read_location(self, data: bytes) -> tuple[float, float] | None:
         return await asyncio.to_thread(self._image_processor.read_location, data)

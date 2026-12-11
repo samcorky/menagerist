@@ -48,8 +48,12 @@ class MediaAsset(Identifiable, Owned, Timestamped):
     # and its reference to the picture), so it can be credited. None for own uploads.
     source_provider: str | None = None
     source_ref: str | None = None
-    # Where the picture says it was taken, as (latitude, longitude). Known only while it
-    # is being uploaded, so the person can be offered it: it is never saved.
+    # Where the stored file says it was taken, as (latitude, longitude), kept beside it
+    # so pictures can be placed on a map without opening each one. The file is the
+    # source of truth: None for a file with no position, and once it is removed.
+    position: tuple[float, float] | None = None
+    # Where the picture said it was taken while it was being uploaded, so the person can
+    # be offered it even when it is then removed from the file. Never saved.
     taken_at: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
@@ -106,6 +110,7 @@ class MediaAsset(Identifiable, Owned, Timestamped):
             thumbnail_height=self.thumbnail_height,
             source_provider=self.source_provider,
             source_ref=self.source_ref,
+            position=self.position,
             created_at=now,
             updated_at=now,
         )
@@ -144,6 +149,11 @@ class MediaAsset(Identifiable, Owned, Timestamped):
         with self.changing():
             self.size = size
             self.sha256 = sha256
+
+    def record_position(self, position: tuple[float, float] | None) -> None:
+        """Record where the stored file says it was taken, or None for nowhere."""
+        with self.changing():
+            self.position = position
 
     def promote(self) -> None:
         """Transition from staged to attached."""

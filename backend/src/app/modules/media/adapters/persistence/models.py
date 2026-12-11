@@ -25,6 +25,9 @@ class MediaAssetModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     source_ref: Mapped[str | None] = mapped_column(default=None)
     thumbnail_width: Mapped[int | None] = mapped_column(default=None)
     thumbnail_height: Mapped[int | None] = mapped_column(default=None)
+    # Where the stored file says it was taken; none for a file that says nowhere.
+    position_lat: Mapped[float | None] = mapped_column(default=None)
+    position_lon: Mapped[float | None] = mapped_column(default=None)
 
 
 class MediaAttachmentModel(IdentifiableMixin, TimestampedMixin, Base):

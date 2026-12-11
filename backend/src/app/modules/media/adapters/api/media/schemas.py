@@ -235,8 +235,10 @@ class MediaAssetResponse(BaseModel):
     updated_at: datetime = Field(description="When it last changed.")
     taken_at: PhotoPoint | None = Field(
         default=None,
-        description="In the reply to an upload, where the picture says it was taken, "
-        + "to offer for the item; it is not saved. Null otherwise.",
+        description="Where the file says the picture was taken; null if it says "
+        + "nowhere, or if the position was taken out of it. In the reply to an upload "
+        + "it is where the picture said it was taken, even if that was then taken "
+        + "out, to offer for the item.",
     )
 
     @classmethod
@@ -244,7 +246,7 @@ class MediaAssetResponse(BaseModel):
         cls, asset: MediaAsset, *, uploaded: bool = False
     ) -> MediaAssetResponse:
         """Build a response from a domain `MediaAsset`."""
-        point = asset.taken_at if uploaded else None
+        point = (asset.taken_at or asset.position) if uploaded else asset.position
         return cls(
             taken_at=PhotoPoint(lat=point[0], lon=point[1]) if point else None,
             id=asset.id,
@@ -303,6 +305,11 @@ class NodeMediaItemResponse(BaseModel):
     )
     created_at: datetime = Field(description="When it was uploaded.")
     updated_at: datetime = Field(description="When it last changed.")
+    taken_at: PhotoPoint | None = Field(
+        default=None,
+        description="Where the file says the picture was taken; null if it says "
+        + "nowhere, or if the position was taken out of it.",
+    )
     attribute_key: AttachmentKey | None = Field(
         description="The slot it fills on the item, such as `cover`; null if none."
     )

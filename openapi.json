@@ -54069,7 +54069,7 @@
                 "type": "null"
               }
             ],
-            "description": "In the reply to an upload, where the picture says it was taken, to offer for the item; it is not saved. Null otherwise."
+            "description": "Where the file says the picture was taken; null if it says nowhere, or if the position was taken out of it. In the reply to an upload it is where the picture said it was taken, even if that was then taken out, to offer for the item."
           }
         },
         "type": "object",
@@ -55297,6 +55297,17 @@
             "format": "date-time",
             "title": "Updated At",
             "description": "When it last changed."
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the file says the picture was taken; null if it says nowhere, or if the position was taken out of it."
           },
           "attribute_key": {
             "anyOf": [
