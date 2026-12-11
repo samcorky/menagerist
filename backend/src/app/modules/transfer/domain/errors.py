@@ -1,6 +1,11 @@
 """Errors raised for malformed bundle content and impossible run changes."""
 
-from app.shared_kernel.errors import ConflictError, NotFoundError, ValidationError
+from app.shared_kernel.errors import (
+    ConflictError,
+    NotFoundError,
+    UnavailableError,
+    ValidationError,
+)
 
 
 class InvalidBundleError(ValidationError):
@@ -21,6 +26,10 @@ class InvalidImportFileError(ValidationError):
 
 class CellValueError(ValidationError):
     """Raised when a spreadsheet cell cannot become its field's value."""
+
+
+class PlaceLookupUnavailableError(UnavailableError):
+    """Raised when addresses cannot be looked up now: the service is busy or down."""
 
 
 class UnknownFormatError(ValidationError):

@@ -43,6 +43,8 @@ class DayMonthOrderGuess:
 
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
 MAX_IMPORT_ROWS = 50_000
+# Different addresses a file may have looked up; the service is asked once a second.
+MAX_ADDRESS_LOOKUPS = 50
 # Problems a preview lists by name; the rest are counted.
 MAX_LISTED_PROBLEMS = 20
 

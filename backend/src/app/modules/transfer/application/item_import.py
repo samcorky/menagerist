@@ -5,11 +5,16 @@ plan and apply as any other import. One bad value blocks the run, so the preview
 every problem (up to a cap) by spreadsheet row and field.
 """
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
 
+from app.modules.transfer.application.address_columns import (
+    address_text,
+    look_up_addresses,
+)
 from app.modules.transfer.application.cell_values import (
     convert_cell,
     convert_place_pair,
@@ -61,14 +66,13 @@ from app.modules.transfer.domain.tabular import (
     ExtraFieldKind,
     FieldSpec,
 )
+from app.modules.transfer.ports.place_lookup import FoundPlace, PlaceLookup
 from app.modules.transfer.ports.unit_of_work import TransferRepos, TransferUnitOfWork
 from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.cqrs import CommandHandler, QueryHandler, UseCase
 from app.shared_kernel.progress import NULL_PROGRESS, Phase
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from app.modules.transfer.ports.source_link_repository import SourceLinkRepository
     from app.modules.transfer.ports.targets import GraphTarget, PresetTarget
     from app.shared_kernel.access_guard import AccessGuard
@@ -136,6 +140,7 @@ def build_item_bundle(
     day_month_order: DayMonthOrder = DayMonthOrder.DAY_FIRST,
     key_field: str | None = None,
     connections: Sequence[ConnectionColumn] = (),
+    addresses: Mapping[str, FoundPlace | None] | None = None,
 ) -> tuple[Bundle, list[CellProblem]]:
     """Turn the rows into a bundle of items of `item_type`, with what is wrong.
 
@@ -153,7 +158,6 @@ def build_item_bundle(
     pairs = _place_pairs(columns)
     key_index = None if key_field is None else _key_index(key_field, columns, kept)
     by_key = {field.key: field for field in fields}
-    places = [(lat, lon, by_key[key]) for key, (lat, lon) in pairs.items()]
     # Each filled column: its index, how to read it, and the item's own definition
     # when the column is kept as an extra field rather than one of the type's.
     filled: list[tuple[int, FieldSpec, dict[str, Any] | None]] = [
@@ -162,6 +166,16 @@ def build_item_bundle(
         if key not in _BUILT_IN and _PART not in key
     ]
     filled.extend(_extras(table, kept))
+    reading = _Reading(
+        filled=filled,
+        places=[(lat, lon, by_key[key]) for key, (lat, lon) in pairs.items()],
+        searched=[
+            (index, by_key[key]) for key, index in address_columns(columns).items()
+        ],
+        addresses=addresses or {},
+        list_separator=list_separator,
+        day_month_order=day_month_order,
+    )
     items: list[BundleItem] = []
     rows: list[ImportedRow] = []
     problems: list[CellProblem] = []
@@ -170,9 +184,7 @@ def build_item_bundle(
         found: list[CellProblem] = []
         if not name:
             found.append(CellProblem(row=number, field="Name", message="name is empty"))
-        attributes, own, wrong = _row_values(
-            number, cells, filled, places, list_separator, day_month_order
-        )
+        attributes, own, wrong = _row_values(number, cells, reading)
         found.extend(wrong)
         if found:
             problems.extend(found)
@@ -217,25 +229,79 @@ def build_item_bundle(
     return bundle, problems
 
 
-def _row_values(
+@dataclass(frozen=True, kw_only=True, eq=False)
+class _Reading:
+    """How each row's cells become values: the columns, and what was looked up."""
+
+    filled: Sequence[tuple[int, FieldSpec, dict[str, Any] | None]]
+    # A location field's latitude and longitude columns.
+    places: Sequence[tuple[int, int, FieldSpec]]
+    # A location field's address column, found by the lookup service.
+    searched: Sequence[tuple[int, FieldSpec]]
+    addresses: Mapping[str, FoundPlace | None]
+    list_separator: str
+    day_month_order: DayMonthOrder
+
+
+def _place_values(
     number: int,
     cells: Sequence[str],
-    filled: Sequence[tuple[int, FieldSpec, dict[str, Any] | None]],
-    places: Sequence[tuple[int, int, FieldSpec]],
-    list_separator: str,
-    day_month_order: DayMonthOrder,
+    reading: _Reading,
+    attributes: dict[str, object],
+    problems: list[CellProblem],
+) -> None:
+    """Add the places that latitude and longitude columns give."""
+    for lat_index, lon_index, spec in reading.places:
+        try:
+            place = convert_place_pair(cells[lat_index], cells[lon_index], spec)
+        except CellValueError as error:
+            problems.append(
+                CellProblem(row=number, field=spec.title, message=str(error))
+            )
+            continue
+        if place is not None:
+            attributes[spec.key] = place
+
+
+def _address_values(
+    number: int,
+    cells: Sequence[str],
+    reading: _Reading,
+    attributes: dict[str, object],
+    problems: list[CellProblem],
+) -> None:
+    """Add the places that address columns name, as the lookup found them."""
+    for index, spec in reading.searched:
+        text = address_text(cells[index])
+        if not text:
+            continue
+        match = reading.addresses.get(text.casefold())
+        if match is None:
+            message = f"no place found for '{text}'"
+            problems.append(CellProblem(row=number, field=spec.title, message=message))
+            continue
+        attributes[spec.key] = {
+            "lat": match.lat,
+            "lon": match.lon,
+            "label": match.label,
+            "source": "lookup",
+        }
+
+
+def _row_values(
+    number: int, cells: Sequence[str], reading: _Reading
 ) -> tuple[dict[str, object], dict[str, Any], list[CellProblem]]:
     """Convert a row's cells: its values, its kept fields' definitions, its problems."""
     attributes: dict[str, object] = {}
     own: dict[str, Any] = {}
     problems: list[CellProblem] = []
-    for index, spec, prop in filled:
+    for index, spec, prop in reading.filled:
         try:
             value = convert_cell(
                 cells[index],
                 spec,
-                list_separator=list_separator,
-                day_month_order=day_month_order,
+                list_separator=reading.list_separator,
+                day_month_order=reading.day_month_order,
             )
         except CellValueError as error:
             problems.append(
@@ -247,16 +313,8 @@ def _row_values(
         attributes[spec.key] = value
         if prop is not None:
             own[spec.key] = prop
-    for lat_index, lon_index, spec in places:
-        try:
-            place = convert_place_pair(cells[lat_index], cells[lon_index], spec)
-        except CellValueError as error:
-            problems.append(
-                CellProblem(row=number, field=spec.title, message=str(error))
-            )
-            continue
-        if place is not None:
-            attributes[spec.key] = place
+    _place_values(number, cells, reading, attributes, problems)
+    _address_values(number, cells, reading, attributes, problems)
     return attributes, own, problems
 
 
@@ -293,8 +351,8 @@ def _place_pairs(columns: dict[str, int]) -> dict[str, tuple[int, int]]:
     """
     halves: dict[str, dict[str, int]] = {}
     for target, index in columns.items():
-        if _PART in target:
-            key, _, part = target.rpartition(_PART)
+        key, _, part = target.rpartition(_PART)
+        if part in {"lat", "lon"}:
             halves.setdefault(key, {})[part] = index
     pairs: dict[str, tuple[int, int]] = {}
     for key, found in halves.items():
@@ -303,10 +361,26 @@ def _place_pairs(columns: dict[str, int]) -> dict[str, tuple[int, int]]:
                 f"Map a latitude column and a longitude column to '{key}', or one "
                 + "column holding both."
             )
-        if key in columns:
+        if key in columns or f"{key}{_PART}address" in columns:
             raise InvalidImportFileError(f"'{key}' is mapped more than once.")
         pairs[key] = (found["lat"], found["lon"])
     return pairs
+
+
+def address_columns(columns: Mapping[str, int]) -> dict[str, int]:
+    """Each location field filled from a column of addresses, with its column.
+
+    Raises:
+        InvalidImportFileError: a field also has a single column of its own.
+    """
+    found: dict[str, int] = {}
+    for target, index in columns.items():
+        key, _, part = target.rpartition(_PART)
+        if part == "address":
+            if key in columns:
+                raise InvalidImportFileError(f"'{key}' is mapped more than once.")
+            found[key] = index
+    return found
 
 
 def _key_index(
@@ -396,7 +470,7 @@ def _check_target(target: str, by_key: dict[str, FieldSpec]) -> None:
     if target in _BUILT_IN:
         return
     key, _, part = target.rpartition(_PART)
-    if part in {"lat", "lon"}:
+    if part in {"lat", "lon", "address"}:
         half = by_key.get(key)
         if half is None or half.kind != "location":
             raise InvalidImportFileError(f"'{key}' is not a location field.")
@@ -428,9 +502,15 @@ def _tags(
 class _Importer:
     """Reads the file and plans it into the type, for each of the use cases."""
 
-    def __init__(self, presets: PresetTarget, graph: GraphTarget) -> None:
+    def __init__(
+        self,
+        presets: PresetTarget,
+        graph: GraphTarget,
+        places: PlaceLookup | None = None,
+    ) -> None:
         self.presets = presets
         self.graph = graph
+        self.places = places
 
     async def fields(self, slug: str) -> list[FieldSpec]:
         fields = await self.graph.item_type_fields(slug)
@@ -462,8 +542,13 @@ class _Importer:
         await progress.start("read")
         fields = await self.fields(request.item_type)
         await self._check_connections(request.connections)
+        table = read_csv(request.data)
+        columns, _ = _columns(table.headers, request.mapping, fields)
+        addresses = await look_up_addresses(
+            table, address_columns(columns), self.places
+        )
         bundle, problems = build_item_bundle(
-            read_csv(request.data),
+            table,
             request.mapping,
             fields,
             request.item_type,
@@ -471,6 +556,7 @@ class _Importer:
             request.day_month_order,
             request.key_field,
             request.connections,
+            addresses,
         )
         listed = [(p.row, f"Row {p.row}, {p.field}: {p.message}.") for p in problems]
         rows = [item for item in bundle.items if item.lookup is None]
@@ -597,10 +683,15 @@ class PlanItemImport(QueryHandler[TransferRepos, ItemImportRequest, Plan]):
         guard: AccessGuard,
         presets: PresetTarget,
         graph: GraphTarget,
+        *,
+        places: PlaceLookup | None = None,
     ) -> None:
-        """Initialise with the link store, the access guard and the targets."""
+        """Initialise with the link store, the access guard and the targets.
+
+        `places` finds the places an address column names.
+        """
         super().__init__(repos, guard)
-        self._importer = _Importer(presets, graph)
+        self._importer = _Importer(presets, graph, places)
 
     async def _handle(self, request: ItemImportRequest, actor: Actor) -> Plan:
         """Plan the items and connections, leaving out the types they build on."""
@@ -638,10 +729,12 @@ class ImportItems(CommandHandler[TransferUnitOfWork, ItemImportRequest, AppliedB
         presets: PresetTarget,
         graph: GraphTarget,
         progress: ProgressReporter = NULL_PROGRESS,
+        *,
+        places: PlaceLookup | None = None,
     ) -> None:
         """Initialise with the unit of work, the access guard and the targets."""
         super().__init__(uow, guard)
-        self._importer = _Importer(presets, graph)
+        self._importer = _Importer(presets, graph, places)
         self._progress = progress
 
     async def _handle(self, request: ItemImportRequest, actor: Actor) -> AppliedBundle:

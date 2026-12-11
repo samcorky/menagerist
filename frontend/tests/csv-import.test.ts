@@ -110,6 +110,16 @@ describe('targetOptions', () => {
 		]);
 	});
 
+	it('offers an address to look up only where address lookup is on', () => {
+		const found = [field('found', { title: 'Found at', kind: 'location' })];
+
+		expect(targetOptions(found).map((o) => o.value)).not.toContain('found.address');
+		expect(targetOptions(found, true).at(-1)).toMatchObject({
+			value: 'found.address',
+			label: 'Found at: address to look up'
+		});
+	});
+
 	it('disables a field that cannot be imported and says why', () => {
 		const options = targetOptions([
 			field('value', { importable: false, reason: 'Value cannot be imported yet.' })
