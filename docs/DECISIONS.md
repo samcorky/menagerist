@@ -2843,11 +2843,18 @@ Decides #913, ahead of the location field (#912).
 
 **Distance:** the great-circle (haversine) distance on a sphere of radius 6,371,008.8 m. That rule alone decides whether an item is within a distance, in SQL and in the in-memory evaluator, with one contract in `shared/contracts`. An index only narrows the candidates, so it cannot change a result. PostGIS's spherical distance differed from the rule by at most 5 parts in a billion over 100,000 pairs.
 
-**Database:** PostGIS, chosen so that areas ("what did I find inside Cornwall?") can follow points. Areas and routes are not in the first version of the location field.
+**Database:** PostGIS where it is there, chosen so that areas ("what did I find inside Cornwall?") can follow points. Areas and routes are not in the first version of the location field.
+
+**PostGIS is optional.** An upgrade never fails, and the app never refuses to start, because the database lacks it:
+
+- The points table is plain PostgreSQL and is always created. Without PostGIS, distance search answers from it with the haversine rule and no index: the same results, slower on a large collection (not yet timed). Areas are unavailable, and say why.
+- The app detects what the database offers. There is no setting, which could disagree with it.
+- System status warns when PostGIS is missing and says how to add it. Readiness does not fail: an optional feature must not mark the container unhealthy.
+- The extension and the index are created at startup when they can be and are missing, not only in a migration, so adding PostGIS later needs no other step. Where the database user may not create the extension, status says so.
 
 **Storage:** the item's attributes stay the source of truth. Each location is also written, in the same transaction, to a points table (item, field, owner, latitude, longitude), because every field has its own key inside the attributes and no single index can cover them. The columns are plain numbers; a GiST index on the owner and the point as `geography` (with `btree_gist` for the owner) serves both "within a distance" and "nearest". A function used in the index must name PostGIS's types and functions in full (`public.geography`): PostgreSQL 18 builds indexes with a restricted search path.
 
-**Image:** the compose files move to `postgis/postgis:18-3.6-alpine`. The official images are built for amd64 only, so a commented line beside it names the community [`imresamu/postgis:18-3.6-alpine`](https://github.com/ImreSamu/docker-postgis) for arm64, as [Dawarich](https://github.com/Freika/dawarich/blob/master/docker/docker-compose.yml) does. Both stay on Alpine, so an existing database keeps its data: swapping `postgres:18-alpine` for the PostGIS image over a test volume kept the sort order, passed an index check and enabled PostGIS with no warnings. The arm64 image has not been run.
+**Image:** the compose files, which new installs copy, move to `postgis/postgis:18-3.6-alpine`. The official images are built for amd64 only, so a commented line beside it names the community [`imresamu/postgis:18-3.6-alpine`](https://github.com/ImreSamu/docker-postgis) for arm64, as [Dawarich](https://github.com/Freika/dawarich/blob/master/docker/docker-compose.yml) does. Both stay on Alpine, so an existing database keeps its data: swapping `postgres:18-alpine` for the PostGIS image over a test volume kept the sort order, passed an index check and enabled PostGIS with no warnings. The arm64 image has not been run.
 
 **Measured:** 300,000 points, 70% in 200 clusters, one owner holding 98% of them and a second the rest; one CPU and 1 GB on a desktop PC; median of five warm runs. "Within 5 km" returned the same 315 points every way.
 
@@ -2868,9 +2875,11 @@ The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 **What it costs:**
 
 - The database image grows from 304 MB to 529 MB.
-- An existing install must change its database image before upgrading, or the migration fails. A self-managed server needs PostGIS installed and a superuser to run `CREATE EXTENSION postgis`.
+- An existing install keeps working on its old image, and changes it when it wants the index or areas. A self-managed server needs PostGIS installed and a superuser to run `CREATE EXTENSION postgis`.
+- Once the extension is enabled, the database needs an image that has PostGIS: going back to a plain one breaks it.
+- Both ways, with PostGIS and without, need their own tests of the same contract.
 - PostGIS adds a `spatial_ref_sys` table. The backup reflects every table, so it must skip that one.
-- Development, CI and the integration tests move to the same image.
+- Development and CI move to the PostGIS image, and the integration tests run without it as well.
 
 **Precision and privacy:** the exact point is stored. A location field says how much of it leaves the app: exact (the default), about 100 m, 1 km or 10 km (three, two or one decimal places), or left out. Rounding on save was rejected: a find spot or a hiding place rounded to 1 km cannot be found again, and nothing brings it back. The risk is what other people are sent, so (#925):
 
