@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { runWithConcurrency } from '$lib/concurrency';
 	import { offerPhotoPlace } from '$lib/photo-place.svelte';
 	import { onDestroy, type Snippet } from 'svelte';
 	import {
@@ -11,7 +12,8 @@
 		Pencil,
 		Download,
 		Trash2,
-		MoreVertical
+		MoreVertical,
+		MapIcon
 	} from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -38,6 +40,8 @@
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import FileDrop from './file-drop.svelte';
 	import MediaViewer from './media-viewer.svelte';
+	import PhotoMap from './photo-map.svelte';
+	import { mapSource } from '$lib/field-types/location/map-source';
 	import SourcePictures from './source-pictures.svelte';
 	import { enrichmentProviders } from '$lib/provider-labels';
 	import { sourceLabel } from '$lib/source-pictures';
@@ -98,6 +102,11 @@
 	$effect(() => {
 		void enrichmentProviders().then((list) => (providers = list));
 	});
+
+	// A map of where the pictures were taken, offered when maps are on and there are pictures.
+	let mapsOn = $state(false);
+	void mapSource().then((tiles) => (mapsOn = tiles !== null));
+	let showMap = $state(false);
 
 	let viewerOpen = $state(false);
 	let viewerIndex = $state(0);
@@ -184,23 +193,6 @@
 	$effect(() => {
 		void loadMedia();
 	});
-
-	async function runWithConcurrency<T>(
-		items: T[],
-		limit: number,
-		worker: (item: T, index: number) => Promise<void>
-	): Promise<void> {
-		let nextIndex = 0;
-		async function runNext(): Promise<void> {
-			while (nextIndex < items.length) {
-				const index = nextIndex;
-				nextIndex += 1;
-				await worker(items[index], index);
-			}
-		}
-		const poolSize = Math.min(limit, items.length);
-		await Promise.all(Array.from({ length: poolSize }, () => runNext()));
-	}
 
 	async function uploadFiles(files: FileList | File[], fieldKey: string | null = null) {
 		const target = setFor(sets, fieldKey);
@@ -743,9 +735,23 @@
 					</Button>
 					<Button variant="outline" size="sm" onclick={endSelecting}>Cancel</Button>
 				{:else}
+					{#if mapsOn && displayImages.length > 0}
+						<Button
+							variant="outline"
+							size="sm"
+							class="mr-auto"
+							aria-pressed={showMap}
+							onclick={() => (showMap = !showMap)}
+						>
+							<MapIcon /> Map
+						</Button>
+					{/if}
 					<Button variant="outline" size="sm" onclick={() => (selecting = true)}>Select</Button>
 				{/if}
 			</div>
+		{/if}
+		{#if showMap && mapsOn && displayImages.length > 0}
+			<PhotoMap photos={displayImages} onopen={openViewer} />
 		{/if}
 
 		{#if sets.length === 0}
@@ -858,6 +864,7 @@
 </div>
 
 <MediaViewer
+	{nodeId}
 	bind:open={viewerOpen}
 	bind:index={viewerIndex}
 	items={viewerImages}
