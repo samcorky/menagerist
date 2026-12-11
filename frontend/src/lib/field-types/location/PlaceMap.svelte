@@ -32,9 +32,12 @@
 	let map = $state.raw<Leaflet.Map | null>(null);
 	let library: typeof Leaflet | null = null;
 	let marker: Leaflet.Marker | null = null;
+	// Where the person last put the pin on this map, which needs no zooming to.
+	let putHere: Point | null = null;
 
 	function move(to: Leaflet.LatLng) {
-		onmove?.(tidyPoint({ lat: to.lat, lon: to.lng }));
+		putHere = tidyPoint({ lat: to.lat, lon: to.lng });
+		onmove?.(putHere);
 	}
 
 	function onPinKey(event: KeyboardEvent) {
@@ -136,8 +139,13 @@
 		if (!map) return;
 		const to = point;
 		place(to);
-		if (to && !map.getBounds().contains([to.lat, to.lon])) {
-			map.setView([to.lat, to.lon], Math.max(map.getZoom(), Math.min(ZOOM, tiles.max_zoom)));
+		if (!to) return;
+		const close = Math.min(ZOOM, tiles.max_zoom);
+		const pinnedHere =
+			putHere && Math.abs(putHere.lat - to.lat) < 1e-5 && Math.abs(putHere.lon - to.lon) < 1e-5;
+		// A place typed, searched for or found is gone to, close enough to see it.
+		if (!pinnedHere && (map.getZoom() < close || !map.getBounds().contains([to.lat, to.lon]))) {
+			map.setView([to.lat, to.lon], Math.max(map.getZoom(), close));
 		}
 	});
 </script>

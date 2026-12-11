@@ -533,7 +533,7 @@ test('duration field: unreadable text shows an error and the save is rejected un
 	await expect(page.getByText('3:45', { exact: true })).toBeVisible();
 });
 
-test('location field: out of range is explained, then saved and shown', async ({ page }) => {
+test('location field: chosen from a pasted link, then saved and shown', async ({ page }) => {
 	const typeLabel = uniqueName('Plaque');
 	await createItemType(page, {
 		label: typeLabel,
@@ -543,14 +543,18 @@ test('location field: out of range is explained, then saved and shown', async ({
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Blue plaque'));
 	await chooseItemType(page, typeLabel);
+	await page.getByRole('button', { name: 'Choose Found at' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose Found at' });
+	const box = picker.getByLabel('Position', { exact: true });
+	const use = picker.getByRole('button', { name: 'Use this place' });
 
-	const position = page.getByLabel('Found at position');
-	await position.fill('95, -0.14158751');
-	await page.getByLabel('Found at place').click();
-	await expect(page.getByText('Latitude must be between -90 and 90')).toBeVisible();
+	await box.fill('95, -0.14158751');
+	await expect(picker.getByText('Latitude runs from -90 to 90')).toBeVisible();
+	await expect(use).toBeDisabled();
 
-	await position.fill('https://www.openstreetmap.org/?mlat=51.501009&mlon=-0.14158751');
-	await page.getByLabel('Found at place').fill('Buckingham Palace');
+	await box.fill('https://www.openstreetmap.org/?mlat=51.501009&mlon=-0.14158751');
+	await picker.getByLabel('Place name (optional)').fill('Buckingham Palace');
+	await use.click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
 
@@ -571,14 +575,17 @@ test('location field: filled from the device position when asked', async ({ page
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Coin'));
 	await chooseItemType(page, typeLabel);
-	const position = page.getByLabel('Found at position');
-	await position.fill('///filled.count.soap');
-	await expect(page.getByText('what3words addresses cannot be read here')).toBeVisible();
-	await position.fill('9C3XGV2Q+8X');
-	await page.getByLabel('Found at place').click();
-	await expect(position).toHaveValue(/^51\.50\d+, -0\.1\d+$/);
-	await page.getByRole('button', { name: 'Use my position' }).click();
-	await expect(page.getByLabel('Found at position')).toHaveValue('50.2632, -5.051');
+	await page.getByRole('button', { name: 'Choose Found at' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose Found at' });
+	const box = picker.getByLabel('Position', { exact: true });
+	const chosen = picker.getByTestId('chosen-position');
+	await box.fill('///filled.count.soap');
+	await expect(picker.getByText('what3words addresses cannot be read here')).toBeVisible();
+	await box.fill('9C3XGV2Q+8X');
+	await expect(chosen).toHaveText(/^51\.50\d+, -0\.1\d+$/);
+	await picker.getByRole('button', { name: 'Use my position' }).click();
+	await expect(chosen).toHaveText('50.2632, -5.051');
+	await picker.getByRole('button', { name: 'Use this place' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
 
@@ -605,12 +612,15 @@ test('location field: filled by looking the place up', async ({ page }) => {
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Token'));
 	await chooseItemType(page, typeLabel);
-	await page.getByLabel('Found at search').fill('truro');
-	await page.getByLabel('Found at search').press('Enter');
-	await page.getByRole('button', { name: 'Truro, Cornwall' }).click();
-
-	await expect(page.getByLabel('Found at position')).toHaveValue('50.2632, -5.051');
-	await expect(page.getByLabel('Found at place')).toHaveValue('Truro, Cornwall');
+	await page.getByRole('button', { name: 'Choose Found at' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose Found at' });
+	const box = picker.getByLabel('Search or paste a position');
+	await box.fill('truro');
+	await box.press('Enter');
+	await picker.getByRole('button', { name: 'Truro, Cornwall' }).click();
+	await expect(picker.getByTestId('chosen-position')).toHaveText('50.2632, -5.051');
+	await expect(picker.getByLabel('Place name (optional)')).toHaveValue('Truro, Cornwall');
+	await picker.getByRole('button', { name: 'Use this place' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 
 	await expect(page.getByText('50.2632, -5.051', { exact: true })).toBeVisible();
@@ -627,19 +637,21 @@ test('location field: a pin is put on a map, moved by keyboard, and shown', asyn
 	await page.getByLabel('Name').fill(uniqueName('Fossil'));
 	await chooseItemType(page, typeLabel);
 
-	await page.getByRole('button', { name: 'Pick on map' }).click();
+	await page.getByRole('button', { name: 'Choose Found at' }).click();
 	const map = page.getByTestId('place-map');
 	// A drawn tile shows the page's security policy lets the tile host in.
 	await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
 	await map.click({ position: { x: 200, y: 100 } });
-	const position = page.getByLabel('Found at position');
-	await expect(position).toHaveValue(/^-?\d+(\.\d+)?, -?\d+(\.\d+)?$/);
+	const picker = page.getByRole('dialog', { name: 'Choose Found at' });
+	const chosen = picker.getByTestId('chosen-position');
+	await expect(chosen).toHaveText(/^-?\d+(\.\d+)?, -?\d+(\.\d+)?$/);
 
-	const before = await position.inputValue();
+	const before = await chosen.innerText();
 	await map.getByTitle('Pin: drag it, or use the arrow keys').press('ArrowRight');
-	await expect(position).not.toHaveValue(before);
+	await expect(chosen).not.toHaveText(before);
 
-	await position.fill('50.2632, -5.051');
+	await picker.getByLabel('Position', { exact: true }).fill('50.2632, -5.051');
+	await picker.getByRole('button', { name: 'Use this place' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
 
@@ -661,7 +673,9 @@ test('location field: opens in the map the person chose, and copies', async ({
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(uniqueName('Records'));
 	await chooseItemType(page, typeLabel);
-	await page.getByLabel('Address position').fill('51.5074, -0.1278');
+	await page.getByRole('button', { name: 'Choose Address' }).click();
+	await page.getByLabel('Position', { exact: true }).fill('51.5074, -0.1278');
+	await page.getByRole('button', { name: 'Use this place' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
 	const item = page.url();

@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import LocateFixed from '@lucide/svelte/icons/locate-fixed';
+	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import { currentPosition } from '$lib/field-types/location/device';
 	import { roundCoordinate } from '$lib/field-types/location/format';
-	import { addressLookup } from '$lib/field-types/location/map-source';
-	import { parsePosition, whyUnreadable } from '$lib/field-types/location/parse';
-	import PlaceSearch from '$lib/field-types/location/PlaceSearch.svelte';
+	import PlacePickerDialog from '$lib/field-types/location/PlacePickerDialog.svelte';
 
 	let {
 		lat,
@@ -17,26 +14,23 @@
 	}: {
 		lat: number | undefined;
 		lon: number | undefined;
-		/** The accessible name of the box. */
+		/** What the position is for, in the name of its button. */
 		label: string;
-		/** The position typed or found, or null while there is none to read. */
-		onchange: (point: { lat: number; lon: number } | null) => void;
+		onchange: (point: { lat: number; lon: number }) => void;
 	} = $props();
 
-	let draft = $state(
-		untrack(() => (lat === undefined || lon === undefined ? '' : `${lat}, ${lon}`))
-	);
+	let choosing = $state(false);
 	let locating = $state(false);
 	let problem = $state('');
+	// A search keeps only the position; the name is remembered while the row is on screen.
+	let name = $state('');
 
-	function emit(point: { lat: number; lon: number } | null) {
-		onchange(point && { lat: roundCoordinate(point.lat), lon: roundCoordinate(point.lon) });
-	}
+	const position = $derived(lat === undefined || lon === undefined ? '' : `${lat}, ${lon}`);
 
-	function typed(text: string) {
-		draft = text;
+	function emit(point: { lat: number; lon: number }, called = '') {
+		name = called;
 		problem = '';
-		emit(parsePosition(text));
+		onchange({ lat: roundCoordinate(point.lat), lon: roundCoordinate(point.lon) });
 	}
 
 	async function nearMe() {
@@ -44,30 +38,29 @@
 		problem = '';
 		const found = await currentPosition();
 		locating = false;
-		if (typeof found === 'string') {
-			problem = found;
-			return;
-		}
-		draft = `${roundCoordinate(found.lat)}, ${roundCoordinate(found.lon)}`;
-		emit(found);
+		if (typeof found === 'string') problem = found;
+		else emit(found);
 	}
-
-	function picked(place: { lat: number; lon: number }) {
-		draft = `${roundCoordinate(place.lat)}, ${roundCoordinate(place.lon)}`;
-		problem = '';
-		emit(place);
-	}
-
-	const hint = $derived(problem || whyUnreadable(draft));
 </script>
 
-<Input
-	class="h-9 min-w-48 flex-1"
-	placeholder="Map link or 51.5074, -0.1278"
-	aria-label={label}
-	value={draft}
-	oninput={(e) => typed(e.currentTarget.value)}
-/>
+<span class="min-w-40 flex-1 text-sm wrap-break-word" data-testid="query-position">
+	{#if position}
+		{name ? `${name} (${position})` : position}
+	{:else}
+		<span class="text-muted-foreground">No position yet</span>
+	{/if}
+</span>
+<Button
+	type="button"
+	variant="outline"
+	size="sm"
+	class="min-h-9"
+	aria-label="{label}, choose place"
+	onclick={() => (choosing = true)}
+>
+	<MapPin aria-hidden="true" />
+	Choose place
+</Button>
 <Button
 	type="button"
 	variant="outline"
@@ -79,9 +72,11 @@
 	<LocateFixed aria-hidden="true" />
 	{locating ? 'Finding you…' : 'Near me'}
 </Button>
-<p class="basis-full text-xs text-muted-foreground empty:hidden" role="status">{hint}</p>
-{#await addressLookup() then lookup}
-	{#if lookup}
-		<PlaceSearch label="{label}, search by name" onpick={picked} />
-	{/if}
-{/await}
+<p class="basis-full text-xs text-muted-foreground empty:hidden" role="status">{problem}</p>
+<PlacePickerDialog
+	bind:open={choosing}
+	title="Choose a place"
+	named={false}
+	value={position ? { lat: String(lat), lon: String(lon) } : null}
+	onuse={(place) => emit({ lat: Number(place.lat), lon: Number(place.lon) }, place.label)}
+/>
