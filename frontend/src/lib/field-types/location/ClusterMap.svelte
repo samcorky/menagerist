@@ -75,7 +75,7 @@
 				{
 					center: from ? [from.lat, from.lon] : [30, 0],
 					zoom: from?.zoom ?? 2,
-					minZoom: 1,
+					minZoom: 0,
 					maxZoom: tiles.max_zoom,
 					worldCopyJump: true
 				},

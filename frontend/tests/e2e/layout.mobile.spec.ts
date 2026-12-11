@@ -541,6 +541,8 @@ for (const size of SIZES) {
 				'/admin',
 				'/admin/users',
 				'/settings/server',
+				'/settings/server?section=maps',
+				'/explore/map',
 				'/admin/devices',
 				'/admin/backups',
 				'/admin/scheduled-tasks'
