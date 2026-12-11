@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
+from app.modules.graph.domain.location import MAX_RADIUS_M, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
 from app.shared_kernel.errors import ValidationError
@@ -40,12 +41,15 @@ _OPERATORS: Final = frozenset(
         "has",
         "incomplete",
         "complete",
+        "near",
+        "within",
     }
 )
 _NO_VALUE: Final = frozenset({"empty", "not_empty", "incomplete", "complete"})
 # Each matches items of the named type for which its positive form does not.
 COMPLEMENT_OPERATORS: Final[Mapping[str, str]] = {"!=": "=", "not_in": "in"}
 _DATE_OPERATORS: Final = frozenset({"=", ">", ">=", "<", "<=", "between"})
+_PLACE_OPERANDS: Final[Mapping[str, type]] = {"near": NearPoint, "within": Box}
 _GROUP_OPS: Final = ("and", "or", "not")
 _SORT_BYS: Final = frozenset({"name", "created", "updated", "edited", "field"})
 _MEDIA_TYPES: Final = frozenset({"image", "document"})
@@ -105,7 +109,15 @@ class Money:
 
 
 type Scalar = str | int | float | bool
-type Operand = Scalar | Money | RelativeDate | FieldReference | tuple[Operand, ...]
+type Operand = (
+    Scalar
+    | Money
+    | NearPoint
+    | Box
+    | RelativeDate
+    | FieldReference
+    | tuple[Operand, ...]
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -557,8 +569,52 @@ def _mapping_operand(raw: Mapping[object, object], path: str) -> Operand:
             value=float(value),
             currency=_string(raw["currency"], path, name="currency"),
         )
+    if keys == {"lat", "lon", "radius_m"}:
+        return _near_point(raw, path)
+    if keys == {"south", "west", "north", "east"}:
+        return _box(raw, path)
     msg = "That is not a valid value."
     raise InvalidQueryError(msg, path=path)
+
+
+def _degrees(raw: object, limit: float, path: str, *, name: str) -> float:
+    if (
+        isinstance(raw, bool)
+        or not isinstance(raw, int | float)
+        or not -limit <= raw <= limit
+    ):
+        msg = f"'{name}' must be a number from -{limit} to {limit}."
+        raise InvalidQueryError(msg, path=path)
+    return float(raw)
+
+
+def _near_point(raw: Mapping[object, object], path: str) -> NearPoint:
+    radius = raw["radius_m"]
+    if (
+        isinstance(radius, bool)
+        or not isinstance(radius, int | float)
+        or not 0 < radius <= MAX_RADIUS_M
+    ):
+        msg = "'radius_m' must be more than 0 and no farther than half way round."
+        raise InvalidQueryError(msg, path=path)
+    return NearPoint(
+        lat=_degrees(raw["lat"], 90, path, name="lat"),
+        lon=_degrees(raw["lon"], 180, path, name="lon"),
+        radius_m=float(radius),
+    )
+
+
+def _box(raw: Mapping[object, object], path: str) -> Box:
+    box = Box(
+        south=_degrees(raw["south"], 90, path, name="south"),
+        west=_degrees(raw["west"], 180, path, name="west"),
+        north=_degrees(raw["north"], 90, path, name="north"),
+        east=_degrees(raw["east"], 180, path, name="east"),
+    )
+    if box.south > box.north:
+        msg = "'south' must not be north of 'north'."
+        raise InvalidQueryError(msg, path=path)
+    return box
 
 
 def _operand(raw: object, path: str) -> Operand:
@@ -604,7 +660,16 @@ def _value(op: str, data: Mapping[str, object], path: str) -> Operand | None:
         return (_operand(raw, path),)
     if op in {"in", "not_in", "has"}:
         return _operand_list(raw, path, op=op)
-    return _operand(raw, path)
+    return _single_value(op, raw, path)
+
+
+def _single_value(op: str, raw: object, path: str) -> Operand:
+    value = _operand(raw, path)
+    shape = _PLACE_OPERANDS.get(op)
+    if shape is not None and not isinstance(value, shape):
+        msg = f"'{op}' needs a place."
+        raise InvalidQueryError(msg, path=path)
+    return value
 
 
 def _text(data: Mapping[str, object], path: str) -> TextCondition:

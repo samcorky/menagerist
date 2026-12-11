@@ -25,6 +25,7 @@ import {
 	operatorsForKind,
 	operatorTakesValue
 } from './operators';
+import { isBoxValue, isNearValue } from './place';
 import { describeCondition, type SummaryLookup } from './summary';
 import { pathKey } from './warnings';
 import {
@@ -223,7 +224,8 @@ export function withSubject(c: Condition, subject: string, catalogue: Catalogue)
 	return conditionFor(subject, catalogue);
 }
 
-export type ValueShape = 'none' | 'single' | 'range' | 'multi' | 'list' | 'boolean';
+export type ValueShape =
+	'none' | 'single' | 'range' | 'multi' | 'list' | 'boolean' | 'near' | 'box';
 
 const TEXT_KINDS = new Set(['text', 'url', 'email', 'phone', 'longtext']);
 
@@ -233,6 +235,8 @@ export function valueShape(kind: string, op: string): ValueShape {
 	if (op === 'between') return 'range';
 	if (LIST_OPERATORS.has(op)) return TEXT_KINDS.has(kind) ? 'list' : 'multi';
 	if (op === 'has') return 'multi';
+	if (op === 'near') return 'near';
+	if (op === 'within') return 'box';
 	if (kind === 'boolean') return 'boolean';
 	return 'single';
 }
@@ -250,6 +254,10 @@ const DATE_LABELS: Record<string, string> = {
 };
 
 export function operatorLabel(kind: string, op: string): string {
+	if (kind === 'location') {
+		if (op === 'empty') return 'is not set';
+		if (op === 'not_empty') return 'is set';
+	}
 	if (kind === 'date' || kind === 'partialdate')
 		return DATE_LABELS[op] ?? OPERATOR_LABELS[op] ?? op;
 	return OPERATOR_LABELS[op] ?? op;
@@ -676,6 +684,14 @@ export function operandProblem(kind: string, operand: unknown): string | null {
 function valueProblem(kind: string, op: string, value: unknown): string | null {
 	const shape = valueShape(kind, op);
 	if (shape === 'none') return null;
+	if (shape === 'near') {
+		return isNearValue(value) ? null : 'Add a position and a distance.';
+	}
+	if (shape === 'box') {
+		return isBoxValue(value)
+			? null
+			: 'Give all four edges, with the south one no farther north than the north one.';
+	}
 	if (shape === 'range') {
 		if (!Array.isArray(value) || value.length !== 2) return 'Enter both ends of the range.';
 		return operandProblem(kind, value[0]) ?? operandProblem(kind, value[1]);

@@ -4,7 +4,9 @@ import type { JsonSchemaProperty } from '$lib/schema-types';
 import type { ItemField } from '$lib/item-fields';
 import { mediaSetsOf } from '$lib/media-sets';
 import { typeNames } from '$lib/type-names';
+import { preferences } from '$lib/preferences.svelte';
 import { operatorsForKind } from './operators';
+import { distanceUnits } from './place';
 import type { SummaryLookup } from './summary';
 
 /** Kinds whose conditions may compare with another field (backend REF_KINDS). */
@@ -420,6 +422,7 @@ export function summaryLookup(
 	connections: Pick<SummaryLookup, 'relationship' | 'itemName'> = {}
 ): SummaryLookup {
 	return {
+		distanceUnits: () => distanceUnits(preferences.value('maps.distance_units')),
 		collectionName,
 		...connections,
 		typeLabel: (slug) => typeLabel(catalogue, slug),
