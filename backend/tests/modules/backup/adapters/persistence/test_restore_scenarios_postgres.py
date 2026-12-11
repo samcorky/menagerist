@@ -33,6 +33,7 @@ from app.modules.backup.application.restore_backup import (
     RestoreBackupCommand,
 )
 from app.modules.backup.domain.errors import CorruptBackupError, IncompatibleBackupError
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.modules.graph.adapters.persistence.node_repository import (
     SqlAlchemyNodeRepository,
 )
@@ -122,7 +123,9 @@ async def test_restore_into_empty_database_round_trips(
                 app_version="test",
             ).handle(CreateBackupCommand(), SYSTEM_ACTOR)
 
-            restorer = SqlAlchemyDatabaseRestorer(factory)
+            restorer = SqlAlchemyDatabaseRestorer(
+                factory, rebuild_derived=rebuild_points
+            )
             revision_before = await restorer.schema_revision()
             await RestoreBackup(
                 backup_store,
@@ -194,7 +197,7 @@ async def test_restore_with_items_and_media_round_trips(
         )
         await RestoreBackup(
             store,
-            SqlAlchemyDatabaseRestorer(factory),
+            SqlAlchemyDatabaseRestorer(factory, rebuild_derived=rebuild_points),
             target_media,
             LocalBackupWorkspace(tmp_path / "backups"),
             get_access_guard(),
@@ -302,7 +305,7 @@ async def test_restore_refused_across_a_real_migration(
                 LocalFilesystemMediaStorage(root / "media"),
             )
             pre_migration_revision = await SqlAlchemyDatabaseRestorer(
-                factory
+                factory, rebuild_derived=rebuild_points
             ).schema_revision()
             assert pre_migration_revision == PRE_FAVOURITES_REVISION
             backup = await CreateBackup(
@@ -333,7 +336,9 @@ async def test_restore_refused_across_a_real_migration(
                 )
             assert migrated_favourite_count == 1
 
-            restorer_after_migration = SqlAlchemyDatabaseRestorer(factory)
+            restorer_after_migration = SqlAlchemyDatabaseRestorer(
+                factory, rebuild_derived=rebuild_points
+            )
             assert (
                 await restorer_after_migration.schema_revision() == FAVOURITES_REVISION
             )
@@ -365,7 +370,9 @@ async def test_restore_refused_across_a_real_migration(
                     await connection.execute(text("DELETE FROM presets"))
                 await RestoreBackup(
                     store,
-                    SqlAlchemyDatabaseRestorer(rollback_factory),
+                    SqlAlchemyDatabaseRestorer(
+                        rollback_factory, rebuild_derived=rebuild_points
+                    ),
                     media,
                     LocalBackupWorkspace(root),
                     get_access_guard(),
@@ -437,7 +444,7 @@ async def test_restore_refuses_a_truncated_archive(
         with pytest.raises(CorruptBackupError):
             await RestoreBackup(
                 store,
-                SqlAlchemyDatabaseRestorer(factory),
+                SqlAlchemyDatabaseRestorer(factory, rebuild_derived=rebuild_points),
                 media,
                 LocalBackupWorkspace(tmp_path / "backups"),
                 get_access_guard(),

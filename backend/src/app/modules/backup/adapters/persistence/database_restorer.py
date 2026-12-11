@@ -23,7 +23,8 @@ def _check_row_size(size: int) -> None:
 
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Awaitable, Callable
+    from uuid import UUID
 
     from sqlalchemy import Table
     from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
@@ -31,11 +32,22 @@ if TYPE_CHECKING:
     from app.modules.backup.ports.archive_member import ArchiveMember
 
 
+if TYPE_CHECKING:
+    type RebuildDerived = Callable[[AsyncConnection, UUID | None], Awaitable[None]]
+
+
 class SqlAlchemyDatabaseRestorer:
     """Replace instance rows atomically without changing the migration revision."""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        *,
+        rebuild_derived: RebuildDerived,
+    ) -> None:
+        """`rebuild_derived` remakes the tables no backup carries, from the rows."""
         self._session_factory = session_factory
+        self._rebuild_derived = rebuild_derived
 
     async def schema_revision(self) -> str:
         """Return the target database's sorted migration revisions."""
@@ -117,6 +129,7 @@ class SqlAlchemyDatabaseRestorer:
                 raise CorruptBackupError(
                     f"Missing restore tables: {sorted(expected.keys() - seen)}"
                 )
+            await self._rebuild_derived(connection, None)
 
     @staticmethod
     async def _load(

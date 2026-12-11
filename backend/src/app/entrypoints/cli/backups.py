@@ -69,6 +69,7 @@ async def restore_backup(
 
     from app.entrypoints.api.shared.backup_dependencies import get_picture_files
     from app.entrypoints.api.shared.backup_operations import media_files
+    from app.entrypoints.api.shared.bridges.derived_rows import rebuild_derived_rows
     from app.modules.backup.adapters.persistence.database_restorer import (
         SqlAlchemyDatabaseRestorer,
     )
@@ -102,7 +103,9 @@ async def restore_backup(
         async with media_files() as media:
             await RestoreBackup(
                 instance_store(get_backup_settings()),
-                SqlAlchemyDatabaseRestorer(factory),
+                SqlAlchemyDatabaseRestorer(
+                    factory, rebuild_derived=rebuild_derived_rows
+                ),
                 media,
                 instance_workspace(get_backup_settings()),
                 guard,
@@ -164,6 +167,7 @@ async def import_user_data(
     from app.entrypoints.api.shared.bridges.backup_user_validator import (
         BackupUserImportValidator,
     )
+    from app.entrypoints.api.shared.bridges.derived_rows import rebuild_derived_rows
     from app.modules.backup.adapters.persistence.user_database_restorer import (
         SqlAlchemyUserDatabaseRestorer,
     )
@@ -203,7 +207,9 @@ async def import_user_data(
         await ImportUserData(
             store,
             SqlAlchemyUserDatabaseRestorer(
-                get_session_factory(), BackupUserImportValidator()
+                get_session_factory(),
+                BackupUserImportValidator(),
+                rebuild_derived=rebuild_derived_rows,
             ),
             media,
             workspace,

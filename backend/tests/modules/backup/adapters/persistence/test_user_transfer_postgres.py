@@ -18,6 +18,7 @@ from app.modules.backup.adapters.storage.in_memory_backup_reader import (
     InMemoryBackupReader,
 )
 from app.modules.backup.domain.errors import ImportCollisionError
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.shared_kernel.content_filter import ContentFilter
 
 pytestmark = pytest.mark.integration
@@ -96,7 +97,9 @@ async def test_reflected_user_transfer_keeps_other_accounts(
         assert [(row["user_id"], row["node_id"]) for row in starred] == [
             (str(owner), str(item))
         ]
-        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+        restorer = SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        )
         with pytest.raises(ImportCollisionError):
             await restorer.import_user(
                 InMemoryBackupReader(members).members(), new_owner_id=destination
@@ -206,7 +209,9 @@ async def test_presets_export_whole_and_import_without_reusing_donor_rows(
                 '{"options": ["a"]}', 1, now(), now())"""),
                 {"id": uuid7(), "owner": other},
             )
-        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+        restorer = SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        )
         await restorer.import_user(
             InMemoryBackupReader(members).members(), new_owner_id=destination
         )

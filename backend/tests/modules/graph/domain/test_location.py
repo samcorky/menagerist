@@ -5,7 +5,14 @@ from typing import Any
 
 import pytest
 
-from app.modules.graph.domain.location import EARTH_RADIUS_M, Box, distance_m, in_box
+from app.modules.graph.domain.location import (
+    EARTH_RADIUS_M,
+    Box,
+    PlacePoint,
+    distance_m,
+    in_box,
+    points_of,
+)
 from app.platform.shared_data import shared_data_path
 
 CONTRACT = json.loads(
@@ -40,3 +47,20 @@ def test_box(case: dict[str, Any]) -> None:
     lat, lon = case["point"]
 
     assert in_box(lat, lon, Box(**case["box"])) is case["expected"]
+
+
+def test_the_points_of_an_items_values_and_table_rows() -> None:
+    """Anything shaped like a place is a point, wherever it sits one level down."""
+    attributes = {
+        "where": {"lat": 1, "lon": 2.5, "label": "here"},
+        "stops": [{"at": {"lat": 3, "lon": 4}, "note": "x"}, "odd", {"at": None}],
+        "text": "Truro",
+        "half": {"lat": 1},
+        "yes": {"lat": True, "lon": 0},
+        "off": {"lat": 91, "lon": 0},
+    }
+
+    assert points_of(attributes) == [
+        PlacePoint(field="where", sub_key="", position=0, lat=1.0, lon=2.5),
+        PlacePoint(field="stops", sub_key="at", position=0, lat=3.0, lon=4.0),
+    ]

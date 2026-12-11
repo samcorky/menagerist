@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Table
     from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
+    from app.modules.backup.adapters.persistence.database_restorer import RebuildDerived
     from app.modules.backup.ports.archive_member import ArchiveMember
     from app.modules.backup.ports.user_import_validator import UserImportValidator
 
@@ -43,8 +44,10 @@ class SqlAlchemyUserDatabaseRestorer(SqlAlchemyDatabaseRestorer):
         self,
         session_factory: async_sessionmaker[AsyncSession],
         validator: UserImportValidator,
+        *,
+        rebuild_derived: RebuildDerived,
     ) -> None:
-        super().__init__(session_factory)
+        super().__init__(session_factory, rebuild_derived=rebuild_derived)
         self._validator = validator
 
     async def import_user(
@@ -76,6 +79,7 @@ class SqlAlchemyUserDatabaseRestorer(SqlAlchemyDatabaseRestorer):
                         if "id" in row:
                             imported[name].add(str(row["id"]))
                 require_all_tables(seen)
+                await self._rebuild_derived(connection, new_owner_id)
         except IntegrityError as exc:
             raise ImportCollisionError(
                 "An imported identifier already exists or a reference is invalid."
