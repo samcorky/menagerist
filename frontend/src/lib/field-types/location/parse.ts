@@ -1,4 +1,5 @@
 import { roundCoordinate } from './format';
+import { decodePlusCode, isShortPlusCode } from './plus-code';
 
 /** A point read from what someone typed or pasted. Nothing is ever fetched to read it. */
 export type Position = { lat: number; lon: number; accuracy?: number };
@@ -74,17 +75,33 @@ function mapLink(url: URL): Position | null {
 }
 
 /** Share links that only the service can expand, so they hold no position to read. */
-export function isShortMapLink(text: string): boolean {
+function isShortMapLink(text: string): boolean {
 	return /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|osm\.org\/go|maps\.apple\/p)(\/|$)/i.test(
 		text.trim()
 	);
 }
 
-/** The point in coordinates, a `geo:` link or a map link, or null if there is none. */
+const WHAT3WORDS = /^(\/\/\/|https?:\/\/(w3w\.co|(www\.)?what3words\.com)\/)\p{L}+(\.\p{L}+){2}$/iu;
+
+/** Why something recognisable holds no position here, or "" when there is nothing to add. */
+export function whyUnreadable(text: string): string {
+	if (isShortMapLink(text)) {
+		return 'Short links hold no position. Open it, then copy the address from the browser.';
+	}
+	if (WHAT3WORDS.test(text.trim())) {
+		return 'what3words addresses cannot be read here. Add coordinates, and keep the words as the place name.';
+	}
+	if (isShortPlusCode(text)) {
+		return 'Shortened Plus Codes cannot be read yet. Paste the full code, a map link or coordinates.';
+	}
+	return '';
+}
+
+/** The point in coordinates, a Plus Code, a `geo:` link or a map link, or null if none. */
 export function parsePosition(text: string): Position | null {
 	const trimmed = text.trim();
 	if (/^geo:/i.test(trimmed)) return geoLink(trimmed);
-	if (!/^https?:\/\//i.test(trimmed)) return pair(trimmed);
+	if (!/^https?:\/\//i.test(trimmed)) return pair(trimmed) ?? decodePlusCode(trimmed);
 	try {
 		return mapLink(new URL(trimmed));
 	} catch {

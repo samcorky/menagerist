@@ -5,7 +5,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 	import { currentPosition } from './device';
-	import { isShortMapLink, positionParts } from './parse';
+	import { positionParts, whyUnreadable } from './parse';
 
 	let {
 		value,
@@ -77,9 +77,8 @@
 
 	const hint = $derived.by(() => {
 		if (problem) return problem;
-		if (isShortMapLink(draft)) {
-			return 'Short links hold no position. Open it, then copy the address from the browser.';
-		}
+		const unreadable = whyUnreadable(draft);
+		if (unreadable) return unreadable;
 		if (current.label && !draft)
 			return 'Addresses cannot be looked up yet, so add the position too.';
 		return '';
