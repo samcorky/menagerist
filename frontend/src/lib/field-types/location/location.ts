@@ -28,8 +28,10 @@ register({
 	formatSummary: (value, prop) =>
 		locationSummary(value, displayOf(readPropMeta(prop).display)) || null,
 	formatError: (keyword, value) => {
-		if (keyword === 'required') return 'Enter both a latitude and a longitude';
-		if (keyword === 'type' && value === 'number') return 'Latitude and longitude must be numbers';
+		// Missing or unreadable parts both mean the position box did not hold a point.
+		if (keyword === 'required' || (keyword === 'type' && value === 'number')) {
+			return 'Paste a map link, or coordinates such as 51.5074, -0.1278';
+		}
 		if (keyword !== 'minimum' && keyword !== 'maximum') return null;
 		const limit = Math.abs(Number(value));
 		if (limit === 90) return 'Latitude must be between -90 and 90';

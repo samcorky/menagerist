@@ -544,13 +544,12 @@ test('location field: out of range is explained, then saved and shown', async ({
 	await page.getByLabel('Name').fill(uniqueName('Blue plaque'));
 	await chooseItemType(page, typeLabel);
 
-	const latitude = page.getByLabel('Found at latitude');
-	await latitude.fill('95');
-	await page.getByLabel('Found at longitude').fill('-0.14158751');
+	const position = page.getByLabel('Found at position');
+	await position.fill('95, -0.14158751');
 	await page.getByLabel('Found at place').click();
 	await expect(page.getByText('Latitude must be between -90 and 90')).toBeVisible();
 
-	await latitude.fill('51.501009');
+	await position.fill('https://www.openstreetmap.org/?mlat=51.501009&mlon=-0.14158751');
 	await page.getByLabel('Found at place').fill('Buckingham Palace');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
@@ -558,4 +557,24 @@ test('location field: out of range is explained, then saved and shown', async ({
 	await expect(page.getByText('Buckingham Palace', { exact: true })).toBeVisible();
 	await page.reload();
 	await expect(page.getByText('51.501009, -0.141588', { exact: true })).toBeVisible();
+});
+
+test('location field: filled from the device position when asked', async ({ page, context }) => {
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 50.2632, longitude: -5.051, accuracy: 12 });
+	const typeLabel = uniqueName('Find');
+	await createItemType(page, {
+		label: typeLabel,
+		fields: [{ label: 'Found at', kind: 'location' }]
+	});
+
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(uniqueName('Coin'));
+	await chooseItemType(page, typeLabel);
+	await page.getByRole('button', { name: 'Use my position' }).click();
+	await expect(page.getByLabel('Found at position')).toHaveValue('50.2632, -5.051');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
+
+	await expect(page.getByText('50.2632, -5.051', { exact: true })).toBeVisible();
 });

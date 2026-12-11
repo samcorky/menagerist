@@ -1,7 +1,11 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import LocateFixed from '@lucide/svelte/icons/locate-fixed';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
-	import { roundCoordinate } from './format';
+	import { currentPosition } from './device';
+	import { isShortMapLink, positionParts } from './parse';
 
 	let {
 		value,
@@ -21,45 +25,93 @@
 			: {}
 	);
 
-	function change(part: 'lat' | 'lon' | 'label', text: string) {
-		const next: Record<string, string> = { ...current, [part]: text };
-		// Where a point came from, and how sure it was, no longer holds once it is moved by hand.
-		if (part !== 'label') {
-			delete next.source;
-			delete next.accuracy_m;
+	function asText({ lat, lon }: Record<string, string>): string {
+		return lon ? `${lat ?? ''}, ${lon}` : (lat ?? '');
+	}
+
+	let draft = $state(untrack(() => asText(current)));
+	let locating = $state(false);
+	let problem = $state('');
+
+	// Re-sync only when the value holds a position the box does not already say.
+	$effect(() => {
+		const { lat, lon } = current;
+		const said = positionParts(untrack(() => draft));
+		if (said.lat !== lat || said.lon !== lon) draft = asText(untrack(() => current));
+	});
+
+	function emit(parts: Record<string, string>, label: string) {
+		onChange(label ? { ...parts, label } : parts);
+	}
+
+	function typed(text: string) {
+		draft = text;
+		problem = '';
+		emit(positionParts(text), current.label ?? '');
+	}
+
+	function relabelled(label: string) {
+		const { label: _, ...position } = current;
+		emit(position, label);
+	}
+
+	/** On leaving the box, show the point that was read from it. */
+	function settle() {
+		const parts = positionParts(draft);
+		if (parts.lon) draft = asText(parts);
+	}
+
+	async function locate() {
+		locating = true;
+		problem = '';
+		const found = await currentPosition();
+		locating = false;
+		if (typeof found === 'string') {
+			problem = found;
+			return;
 		}
-		// Nothing typed at all is no location, not an incomplete one.
-		onChange(next.lat || next.lon || next.label ? next : {});
+		const parts = positionParts(`geo:${found.lat},${found.lon};u=${found.accuracy ?? 0}`);
+		draft = asText(parts);
+		emit(parts, current.label ?? '');
 	}
 
-	/** On leaving a coordinate, keep it to the places a location holds. */
-	function settle(part: 'lat' | 'lon') {
-		const text = current[part];
-		if (!text) return;
-		const rounded = String(roundCoordinate(Number(text)));
-		if (rounded !== 'NaN' && rounded !== text) change(part, rounded);
-	}
-
-	const text = (e: Event) => (e.target as HTMLInputElement).value;
+	const hint = $derived.by(() => {
+		if (problem) return problem;
+		if (isShortMapLink(draft)) {
+			return 'Short links hold no position. Open it, then copy the address from the browser.';
+		}
+		if (current.label && !draft)
+			return 'Addresses cannot be looked up yet, so add the position too.';
+		return '';
+	});
 </script>
 
-<div class="grid min-w-0 flex-1 grid-cols-2 gap-2">
-	{#each [['lat', 'Latitude'], ['lon', 'Longitude']] as const as [part, name] (part)}
+<div class="flex min-w-0 flex-1 flex-col gap-2">
+	<div class="flex flex-wrap gap-2">
 		<Input
-			type="number"
-			step="any"
-			value={current[part] ?? ''}
-			oninput={(e) => change(part, text(e))}
-			onchange={() => settle(part)}
-			placeholder={name}
-			aria-label="{ariaLabel} {name.toLowerCase()}"
+			value={draft}
+			oninput={(e) => typed((e.target as HTMLInputElement).value)}
+			onblur={settle}
+			class="min-w-48 flex-1"
+			placeholder="Map link or 51.5074, -0.1278"
+			aria-label="{ariaLabel} position"
 		/>
-	{/each}
+		<Button
+			type="button"
+			variant="outline"
+			class="pointer-coarse:h-11"
+			disabled={locating}
+			onclick={locate}
+		>
+			<LocateFixed aria-hidden="true" />
+			{locating ? 'Finding you…' : 'Use my position'}
+		</Button>
+	</div>
 	<Input
 		value={current.label ?? ''}
-		oninput={(e) => change('label', text(e))}
-		class="col-span-2"
+		oninput={(e) => relabelled((e.target as HTMLInputElement).value)}
 		placeholder="Place name or address (optional)"
 		aria-label="{ariaLabel} place"
 	/>
+	<p class="text-xs text-muted-foreground empty:hidden" role="status">{hint}</p>
 </div>

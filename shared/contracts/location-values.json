@@ -106,14 +106,14 @@
         "lat": 51.5
       },
       "keyword": "required",
-      "message": "Enter both a latitude and a longitude"
+      "message": "Paste a map link, or coordinates such as 51.5074, -0.1278"
     },
     {
       "value": {
         "label": "Somewhere"
       },
       "keyword": "required",
-      "message": "Enter both a latitude and a longitude"
+      "message": "Paste a map link, or coordinates such as 51.5074, -0.1278"
     },
     {
       "value": {
@@ -121,7 +121,7 @@
         "lon": 0
       },
       "keyword": "type",
-      "message": "Latitude and longitude must be numbers"
+      "message": "Paste a map link, or coordinates such as 51.5074, -0.1278"
     }
   ],
   "formatted": [

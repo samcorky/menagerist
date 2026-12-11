@@ -12,7 +12,7 @@ export type FieldFlag = {
 	kinds: ReadonlySet<string>;
 };
 
-/** Kinds whose input fits on one row, so they can be filled in from quick capture. */
+/** Kinds whose input is small enough to be filled in from quick capture. */
 export const QUICK_CAPTURE_KINDS: ReadonlySet<string> = new Set([
 	'text',
 	'number',
@@ -24,6 +24,7 @@ export const QUICK_CAPTURE_KINDS: ReadonlySet<string> = new Set([
 	'rating',
 	'money',
 	'quantity',
+	'location',
 	'duration',
 	'url',
 	'email',

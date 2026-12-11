@@ -27,7 +27,7 @@ describe('flagsFor', () => {
 	});
 
 	it('lists the fourteen one-line kinds, all registered', () => {
-		expect(QUICK_CAPTURE_KINDS.size).toBe(14);
+		expect(QUICK_CAPTURE_KINDS.size).toBe(15);
 		const registered = allDescriptors().map((d) => d.kind);
 		for (const kind of QUICK_CAPTURE_KINDS) expect(registered).toContain(kind);
 	});
