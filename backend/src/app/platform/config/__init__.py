@@ -26,6 +26,7 @@ from app.platform.config.identity_cli import (
     get_identity_cli_settings,
 )
 from app.platform.config.logging import LoggingSettings, LogLevel, get_logging_settings
+from app.platform.config.maps import MapSettings, get_map_settings
 from app.platform.config.media import MediaSettings, get_media_settings
 from app.platform.config.name_matches import NameMatchSettings, get_name_match_settings
 from app.platform.config.outbound_http import (
@@ -54,6 +55,7 @@ INSTANCE_SETTINGS = (
     get_home_settings,
     get_identity_settings,
     get_logging_settings,
+    get_map_settings,
     get_media_settings,
     get_musicbrainz_settings,
     get_name_match_settings,
@@ -83,6 +85,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     IdentitySettings,
     IdentityCliSettings,
     LoggingSettings,
+    MapSettings,
     MediaSettings,
     MusicBrainzSettings,
     NameMatchSettings,
@@ -115,6 +118,7 @@ __all__ = [
     "IdentitySettings",
     "LogLevel",
     "LoggingSettings",
+    "MapSettings",
     "MediaSettings",
     "MenageristBaseSettings",
     "MusicBrainzSettings",
@@ -142,6 +146,7 @@ __all__ = [
     "get_identity_cli_settings",
     "get_identity_settings",
     "get_logging_settings",
+    "get_map_settings",
     "get_media_settings",
     "get_musicbrainz_settings",
     "get_name_match_settings",

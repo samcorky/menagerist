@@ -84,6 +84,7 @@ def test_startup_log_does_not_contain_the_password(
         "HomeSettings",
         "IdentitySettings",
         "LoggingSettings",
+        "MapSettings",
         "MediaSettings",
         "MusicBrainzSettings",
         "NameMatchSettings",
