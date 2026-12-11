@@ -46,19 +46,22 @@
 		{/if}
 	{/if}
 	{#if href}
-		<div class="flex flex-wrap gap-2">
+		<!-- A table cell has room for icons only. -->
+		<div class="flex flex-wrap {roomy ? 'gap-2' : 'gap-1'}">
 			{#if !inline}
 				{#await mapSource() then tiles}
 					{#if tiles}
 						<Button
 							type="button"
 							variant="outline"
-							size="sm"
-							class="pointer-coarse:h-11"
+							size={roomy ? 'sm' : 'icon'}
+							class={roomy ? 'pointer-coarse:h-11' : 'pointer-coarse:size-11'}
+							aria-label={roomy ? undefined : 'Show map'}
+							title={roomy ? undefined : 'Show map'}
 							onclick={() => (looking = true)}
 						>
 							<MapIcon aria-hidden="true" />
-							Show map
+							{roomy ? 'Show map' : ''}
 						</Button>
 					{/if}
 				{/await}
@@ -67,18 +70,28 @@
 			<Button
 				{href}
 				variant="outline"
-				size="sm"
-				class="pointer-coarse:h-11"
+				size={roomy ? 'sm' : 'icon'}
+				class={roomy ? 'pointer-coarse:h-11' : 'pointer-coarse:size-11'}
+				aria-label={roomy ? undefined : 'Open in maps'}
+				title={roomy ? undefined : 'Open in maps'}
 				target={app === 'device' ? undefined : '_blank'}
 				rel="noopener noreferrer"
 			>
 				<MapPin aria-hidden="true" />
-				Open in maps
+				{roomy ? 'Open in maps' : ''}
 			</Button>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			<Button type="button" variant="ghost" size="sm" class="pointer-coarse:h-11" onclick={copy}>
+			<Button
+				type="button"
+				variant="ghost"
+				size={roomy ? 'sm' : 'icon'}
+				class={roomy ? 'pointer-coarse:h-11' : 'pointer-coarse:size-11'}
+				aria-label={roomy ? undefined : 'Copy'}
+				title={roomy ? undefined : 'Copy'}
+				onclick={copy}
+			>
 				<Copy aria-hidden="true" />
-				Copy
+				{roomy ? 'Copy' : ''}
 			</Button>
 		</div>
 	{/if}
