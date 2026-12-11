@@ -19,6 +19,7 @@ from app.modules.enrichment.adapters.providers.wikidata_fields import (
     fields_of,
     labelled,
     people_of,
+    places,
     referenced,
     shared_ids,
     year_line,
@@ -270,7 +271,12 @@ class WikidataProvider:
             ProviderUnavailableError: If a request fails.
         """
         record = await self._record(kind, external_id)
-        named = await self._entities(referenced(kind, record), "labels")
+        located = places(kind, record)
+        named = await self._entities(
+            [item for item in referenced(kind, record) if item not in located],
+            "labels",
+        )
+        named |= await self._entities(located, "labels|claims")
         found = str(record["id"])
         return EnrichedRecord(
             external_id=found,

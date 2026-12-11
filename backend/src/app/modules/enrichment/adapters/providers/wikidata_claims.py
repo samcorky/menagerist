@@ -11,6 +11,7 @@ type Entity = dict[str, Any]
 
 ITEM_ID: Final = re.compile(r"Q[1-9][0-9]{0,11}")
 MAX_ENTRIES: Final = 20
+_EARTH: Final = "Q2"
 # A claim's date: a signed year, then month and day (zeroes where not known).
 _TIME: Final = re.compile(r"\+([0-9]{4})-([0-9]{2})-([0-9]{2})T")
 _DAY: Final = 11
@@ -92,6 +93,22 @@ def amount(entity: Entity, prop: str, *, unit: str = "1") -> int | None:
         match = _AMOUNT.fullmatch(str(stated.get("amount")))
         if match and str(stated.get("unit")).rsplit("/", 1)[-1] == unit:
             return int(match.group(1))
+    return None
+
+
+def coordinates(entity: Entity, prop: str = "P625") -> tuple[float, float] | None:
+    """The latitude and longitude stated for a place on Earth, or None."""
+    for value in values(entity, prop):
+        stated = mapping(value)
+        lat, lon = stated.get("latitude"), stated.get("longitude")
+        if (
+            str(stated.get("globe")).rsplit("/", 1)[-1] == _EARTH
+            and isinstance(lat, int | float)
+            and isinstance(lon, int | float)
+            and -90 <= lat <= 90
+            and -180 <= lon <= 180
+        ):
+            return round(lat, 6), round(lon, 6)
     return None
 
 

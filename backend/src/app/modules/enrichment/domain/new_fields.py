@@ -29,7 +29,12 @@ class NewField:
     kind: TargetKind
 
 
+_PLACES: Final = (TargetKind.LOCATION, TargetKind.TEXT)
+
+
 def _preferred(value: object) -> tuple[TargetKind, ...]:
+    if isinstance(value, dict):
+        return _PLACES
     if isinstance(value, list):
         return _SEVERAL
     if isinstance(value, int | float) and not isinstance(value, bool):
