@@ -16,7 +16,7 @@ from app.modules.graph.adapters.persistence.text_match import (
     sort_key,
     text_matches,
 )
-from app.modules.graph.domain.location import distance_m, in_box
+from app.modules.graph.domain.location import distance_m, in_box, point_of
 from app.modules.graph.domain.query import (
     COMPLEMENT_OPERATORS,
     CollectionCondition,
@@ -144,12 +144,10 @@ def _test_money(op: str, value: object, operand: Any) -> bool:  # noqa: ANN401
 
 
 def _test_location(op: str, value: object, operand: Any) -> bool:  # noqa: ANN401
-    if not isinstance(value, Mapping):
+    point = point_of(value)
+    if point is None:
         return False
-    lat = _number(value.get("lat"))
-    lon = _number(value.get("lon"))
-    if lat is None or lon is None:
-        return False
+    lat, lon = point
     if op == "within":
         return in_box(lat, lon, cast("Box", operand))
     near = cast("NearPoint", operand)

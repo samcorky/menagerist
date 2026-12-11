@@ -20,6 +20,7 @@ from app.modules.backup.adapters.storage.in_memory_backup_reader import (
     InMemoryBackupReader,
 )
 from app.modules.backup.domain.errors import CorruptBackupError
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.shared_kernel.content_filter import ContentFilter
 
 pytestmark = pytest.mark.integration
@@ -89,7 +90,9 @@ async def test_sources_export_for_the_owners_live_types_and_import_to_the_destin
                     text(f"DELETE FROM {table} WHERE owner_id=:o"), {"o": owner}
                 )
 
-        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+        restorer = SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        )
         await restorer.import_user(
             InMemoryBackupReader(members).members(), new_owner_id=destination
         )
@@ -136,7 +139,9 @@ async def test_a_source_for_a_type_outside_the_archive_is_refused(
         }
         line = json.dumps(row).encode() + b"\n"
         members["data/enrichment_type_sources.ndjson"] = line
-        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+        restorer = SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        )
 
         with pytest.raises(CorruptBackupError):
             await restorer.import_user(

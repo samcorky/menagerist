@@ -20,6 +20,7 @@ from app.modules.backup.domain.errors import (
     RestoreTargetNotEmptyError,
 )
 from app.modules.backup.ports.archive_member import ArchiveMember
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.platform.advisory_locks import AdvisoryLock
 
 if TYPE_CHECKING:
@@ -42,7 +43,9 @@ async def test_instance_restore_bounds_each_row_and_rolls_back(
         monkeypatch.setattr(
             "app.modules.backup.adapters.persistence.database_restorer.MAX_ROW_BYTES", 8
         )
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         with pytest.raises(CorruptBackupError, match="size limit"):
             await restorer.restore_instance(
                 _members({"data/users.ndjson": data}), replace=True, setup_only=False
@@ -94,7 +97,9 @@ async def test_restore_round_trip_and_clear_sessions(snapshot_database: str) -> 
     """Replacement preserves content and revision but invalidates sign-ins."""
     engine = create_async_engine(snapshot_database)
     try:
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         assert await restorer.is_empty()
         revision = await restorer.schema_revision()
         await _seed(engine)
@@ -140,7 +145,9 @@ async def test_non_empty_target_is_unchanged(
     try:
         await _seed(engine)
         original = await _capture(engine)
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         with pytest.raises(RestoreTargetNotEmptyError):
             await restorer.restore_instance(
                 _members(original), replace=replace, setup_only=setup_only
@@ -203,7 +210,9 @@ async def test_failed_replacement_rolls_back(
             if damage == "duplicate":
                 yield ArchiveMember(name="data/users.ndjson", chunks=byte_chunks(b""))
 
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         expected = OSError if damage == "stream" else CorruptBackupError
         with pytest.raises(expected):
             await restorer.restore_instance(
@@ -223,7 +232,9 @@ async def test_restore_into_fresh_target(snapshot_database: str) -> None:
         async with engine.begin() as connection:
             await connection.execute(text("DELETE FROM nodes"))
             await connection.execute(text("DELETE FROM users"))
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         await restorer.restore_instance(
             _members(original), replace=False, setup_only=True
         )
@@ -242,7 +253,9 @@ async def test_json_null_and_sql_null_remain_distinct(snapshot_database: str) ->
                 text("UPDATE nodes SET extra_schema = 'null'::jsonb")
             )
         original = await _capture(engine)
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         await restorer.restore_instance(
             _members(original), replace=True, setup_only=False
         )
@@ -272,7 +285,9 @@ async def test_multiple_batches_restore_all_rows(snapshot_database: str) -> None
         original["data/nodes.ndjson"] = b"".join(
             json.dumps(item).encode() + b"\n" for item in rows
         )
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         await restorer.restore_instance(
             _members(original), replace=True, setup_only=False
         )
@@ -299,7 +314,9 @@ async def test_constraint_failure_rolls_back(snapshot_database: str) -> None:
         row = json.loads(damaged["data/nodes.ndjson"])
         row["name"] = None
         damaged["data/nodes.ndjson"] = json.dumps(row).encode() + b"\n"
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         with pytest.raises(IntegrityError):
             await restorer.restore_instance(
                 _members(damaged), replace=True, setup_only=False
@@ -316,7 +333,9 @@ async def test_unclassified_target_table_is_refused(snapshot_database: str) -> N
         original = await _capture(engine)
         async with engine.begin() as connection:
             await connection.execute(text("CREATE TABLE future_table (id integer)"))
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         with pytest.raises(CorruptBackupError, match="future_table"):
             await restorer.restore_instance(
                 _members(original), replace=True, setup_only=False
@@ -331,7 +350,9 @@ async def test_first_run_restore_waits_for_setup(snapshot_database: str) -> None
     task: asyncio.Task[None] | None = None
     try:
         original = await _capture(engine)
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         async with engine.begin() as connection:
             await connection.execute(
                 text("SELECT pg_advisory_xact_lock(:key)"),
@@ -363,7 +384,9 @@ async def test_owned_preset_counts_as_instance_content(snapshot_database: str) -
     """Presets are ordinary kept content now, with no seeded rows to ignore."""
     engine = create_async_engine(snapshot_database)
     try:
-        restorer = SqlAlchemyDatabaseRestorer(async_sessionmaker(engine))
+        restorer = SqlAlchemyDatabaseRestorer(
+            async_sessionmaker(engine), rebuild_derived=rebuild_points
+        )
         assert await restorer.is_empty()
         async with engine.begin() as connection:
             await connection.execute(

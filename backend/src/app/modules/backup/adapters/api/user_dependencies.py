@@ -7,6 +7,7 @@ from app.entrypoints.api.shared.backup_dependencies import get_user_media_files
 from app.entrypoints.api.shared.bridges.backup_user_validator import (
     BackupUserImportValidator,
 )
+from app.entrypoints.api.shared.bridges.derived_rows import rebuild_derived_rows
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.backup.adapters.api.dependencies import get_backup_workspace
@@ -63,7 +64,9 @@ def get_user_database_restorer(
     factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ) -> UserDatabaseRestorer:
     """Build transactional imports with domain validation."""
-    return SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+    return SqlAlchemyUserDatabaseRestorer(
+        factory, BackupUserImportValidator(), rebuild_derived=rebuild_derived_rows
+    )
 
 
 async def get_export_user_data(

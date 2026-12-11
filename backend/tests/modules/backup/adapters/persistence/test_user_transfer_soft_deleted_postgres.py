@@ -19,6 +19,7 @@ from app.modules.backup.adapters.persistence.user_database_snapshot import (
 from app.modules.backup.adapters.storage.in_memory_backup_reader import (
     InMemoryBackupReader,
 )
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.shared_kernel.content_filter import ContentFilter
 
 pytestmark = pytest.mark.integration
@@ -170,7 +171,9 @@ async def test_export_skips_soft_deleted_rows_and_import_skips_old_ones(
             await connection.execute(text("DELETE FROM edges"))
             await connection.execute(text("DELETE FROM collections"))
             await connection.execute(text("DELETE FROM nodes"))
-        restorer = SqlAlchemyUserDatabaseRestorer(factory, BackupUserImportValidator())
+        restorer = SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        )
 
         await restorer.import_user(
             InMemoryBackupReader(old).members(), new_owner_id=destination

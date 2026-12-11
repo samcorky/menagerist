@@ -34,7 +34,12 @@ from app.modules.graph.adapters.persistence.aggregate_sql import (
     read_groups as read_aggregate_groups,
     statement as aggregate_statement,
 )
-from app.modules.graph.adapters.persistence.models import NodeFavouriteModel, NodeModel
+from app.modules.graph.adapters.persistence.models import (
+    NodeFavouriteModel,
+    NodeModel,
+    NodePointModel,
+)
+from app.modules.graph.adapters.persistence.node_points import write_points
 from app.modules.graph.adapters.persistence.query_env import QueryEnv
 from app.modules.graph.adapters.persistence.query_sql import (
     after_clause,
@@ -263,6 +268,7 @@ class SqlAlchemyNodeRepository:
         logger.debug("adding node", node_id=node.id)
         self._session.add(_to_model(node))
         await self._session.flush()
+        await write_points(self._session, node.id, node.owner_id, node.attributes)
         if node.favourite and node.owner_id is not None:
             self._session.add(
                 NodeFavouriteModel(
@@ -276,6 +282,7 @@ class SqlAlchemyNodeRepository:
         logger.debug("saving node", node_id=node.id)
         await self._session.merge(_to_model(node))
         await self._session.flush()
+        await write_points(self._session, node.id, node.owner_id, node.attributes)
 
     async def mark_edited(
         self, node_id: uuid.UUID, at: datetime, *, scope: ContentFilter
@@ -968,4 +975,6 @@ class SqlAlchemyNodeRepository:
         self, owner_id: uuid.UUID, *, legacy_owner_ids: frozenset[uuid.UUID]
     ) -> int:
         """Give `owner_id` every node with no owner or a legacy owner."""
-        return await claim_rows(self._session, NodeModel, owner_id, legacy_owner_ids)
+        claimed = await claim_rows(self._session, NodeModel, owner_id, legacy_owner_ids)
+        await claim_rows(self._session, NodePointModel, owner_id, legacy_owner_ids)
+        return claimed

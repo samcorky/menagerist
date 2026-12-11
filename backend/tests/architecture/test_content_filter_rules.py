@@ -61,6 +61,7 @@ from app.modules.graph.adapters.persistence.models import (
     EdgeModel,
     HistoryEntryModel,
     NodeModel,
+    NodePointModel,
 )
 from app.modules.graph.adapters.persistence.node_repository import (
     SqlAlchemyNodeRepository,
@@ -377,6 +378,9 @@ OWNED_MODELS = (
 # `CollectionModel.owner_id` is NOT NULL (every collection has an owner from the
 # start), so it declares its own column instead of the nullable mixin.
 OWNER_COLUMN_WITHOUT_MIXIN = (CollectionModel,)
+# Derived from an item and only ever used to pick among items the query has already
+# scoped; its repository writes the item's own owner.
+OWNER_COPIED_FROM_ITEM = (NodePointModel,)
 # A setting value is not content: its `owner_id` is part of the row's address (NULL
 # means instance-wide) and the repository always filters on scope, owner and key.
 OWNER_IN_ADDRESS_NOT_CONTENT = (SettingValueModel,)
@@ -397,5 +401,6 @@ def test_every_model_with_an_owner_column_is_known() -> None:
         and not issubclass(mapper.class_, OwnedMixin)
         and mapper.class_ not in OWNER_COLUMN_WITHOUT_MIXIN
         and mapper.class_ not in OWNER_IN_ADDRESS_NOT_CONTENT
+        and mapper.class_ not in OWNER_COPIED_FROM_ITEM
     )
     assert unknown == []

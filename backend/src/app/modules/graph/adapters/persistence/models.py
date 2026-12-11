@@ -53,6 +53,28 @@ class NodeTypeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     )
 
 
+class NodePointModel(Base):
+    """Where an item's values are, so a search by place need not read every item.
+
+    Derived from `nodes.attributes` by `domain.location.points_of` and written
+    with them. A search by place is answered from here, so every way of writing
+    items has to keep it in step.
+    """
+
+    __tablename__ = "node_points"
+    __table_args__ = (Index("ix_node_points_field_lat", "field", "sub_key", "lat"),)
+
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("nodes.id", ondelete="CASCADE"), primary_key=True
+    )
+    field: Mapped[str] = mapped_column(primary_key=True)
+    sub_key: Mapped[str] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    lat: Mapped[float]
+    lon: Mapped[float]
+
+
 class NodeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     """ORM row for a node - the storage shape, kept separate from `domain.Node`."""
 

@@ -30,6 +30,7 @@ from app.modules.backup.application.restore_on_first_run import (
     RestoreOnFirstRunCommand,
 )
 from app.modules.backup.domain.errors import RestoreTargetNotEmptyError
+from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.modules.identity.adapters.persistence.unit_of_work import create_identity_uow
 from app.modules.identity.adapters.persistence.user_repository import (
     SqlAlchemyUserRepository,
@@ -131,7 +132,7 @@ async def test_first_run_restores_credentials_and_rolls_back_media_failure(
         restore = RestoreOnFirstRun(
             gate,
             store,
-            SqlAlchemyDatabaseRestorer(factory),
+            SqlAlchemyDatabaseRestorer(factory, rebuild_derived=rebuild_points),
             target_media,
             workspace,
             get_access_guard(),

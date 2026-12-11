@@ -11,6 +11,7 @@ give the same answer here. Three rules keep it honest:
 """
 
 import json
+import math
 import operator
 import sys
 from decimal import Decimal
@@ -44,6 +45,7 @@ from app.modules.graph.adapters.persistence.models import (
     EdgeModel,
     NodeFavouriteModel,
     NodeModel,
+    NodePointModel,
 )
 from app.modules.graph.adapters.persistence.reach_sql import walk
 from app.modules.graph.adapters.persistence.search_sql import (
@@ -51,7 +53,7 @@ from app.modules.graph.adapters.persistence.search_sql import (
     search_clause,
     unaccent_ilike,
 )
-from app.modules.graph.domain.location import EARTH_RADIUS_M
+from app.modules.graph.domain.location import EARTH_RADIUS_M, Box
 from app.modules.graph.domain.query import (
     COMPLEMENT_OPERATORS,
     CollectionCondition,
@@ -90,6 +92,7 @@ if TYPE_CHECKING:
     from sqlalchemy.sql.selectable import FromClause, TableValuedAlias
 
     from app.modules.graph.adapters.persistence.query_env import QueryEnv
+    from app.modules.graph.domain.location import NearPoint
     from app.modules.graph.domain.reach import ReachDirection
 
 type _Expr = ColumnElement[Any]
@@ -230,29 +233,6 @@ def _test_money(op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
     return and_(currency == value_currency, _cmp(op, amount, value))
 
 
-def _test_location(op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
-    lat = _num(j["lat"])
-    lon = _num(j["lon"])
-    if op == "within":
-        inside = and_(lat >= operand.south, lat <= operand.north)
-        east_of_west = lon >= operand.west
-        west_of_east = lon <= operand.east
-        if operand.west <= operand.east:
-            return and_(inside, east_of_west, west_of_east)
-        return and_(inside, or_(east_of_west, west_of_east))
-    # The haversine rule of `domain.location.distance_m`, in the same order.
-    half_phi = func.sin(func.radians(lat - operand.lat) / 2)
-    half_lambda = func.sin(func.radians(lon - operand.lon) / 2)
-    a = func.power(half_phi, 2) + (
-        func.cos(func.radians(operand.lat))
-        * func.cos(func.radians(lat))
-        * func.power(half_lambda, 2)
-    )
-    metres = 2 * EARTH_RADIUS_M * func.asin(func.least(1.0, func.sqrt(a)))
-    # `least` skips a NULL, which would put a missing point half way round.
-    return and_(lat.is_not(None), lon.is_not(None), metres <= operand.radius_m)
-
-
 def _test_date(op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
     return _ordered(op, _str(j).collate(_C), operand)
 
@@ -307,7 +287,6 @@ _TESTS: Final[Mapping[str, Callable[[str, _Expr, Any], _Bool]]] = {
     **dict.fromkeys(_NUMERIC, _test_numeric),
     **dict.fromkeys(_TEXTUAL, _test_text),
     "money": _test_money,
-    "location": _test_location,
     "date": _test_date,
     "partialdate": _test_partial_date,
     "choice": _test_choice,
@@ -354,8 +333,48 @@ def _column_test(
     return _any_row(rows, _test_value(kind, op, cell, operand))
 
 
+def _by_place(condition: FieldCondition) -> _Bool:
+    """Items with a point of this field near the place, or inside the box.
+
+    Read from `node_points`, so an index finds them without reading the items.
+    """
+    operand = condition.value
+    lat, lon = NodePointModel.lat, NodePointModel.lon
+    where: list[_Bool] = [
+        NodePointModel.field == condition.key,
+        NodePointModel.sub_key == (condition.sub_key or ""),
+    ]
+    if isinstance(operand, Box):
+        east_of_west = lon >= operand.west
+        west_of_east = lon <= operand.east
+        where += [lat >= operand.south, lat <= operand.north]
+        if operand.west <= operand.east:
+            where += [east_of_west, west_of_east]
+        else:
+            where.append(or_(east_of_west, west_of_east))
+    else:
+        near = type_cast("NearPoint", operand)
+        # Two points are at least as far apart as their latitudes are, so this
+        # band holds every match and is what the index narrows by.
+        reach = math.degrees(near.radius_m / EARTH_RADIUS_M) + 1e-9
+        # The haversine rule of `domain.location.distance_m`, in the same order.
+        half_phi = func.sin(func.radians(lat - near.lat) / 2)
+        half_lambda = func.sin(func.radians(lon - near.lon) / 2)
+        a = func.power(half_phi, 2) + (
+            func.cos(func.radians(near.lat))
+            * func.cos(func.radians(lat))
+            * func.power(half_lambda, 2)
+        )
+        metres = 2 * EARTH_RADIUS_M * func.asin(func.least(1.0, func.sqrt(a)))
+        where += [lat >= near.lat - reach, lat <= near.lat + reach]
+        where.append(metres <= near.radius_m)
+    return NodeModel.id.in_(select(NodePointModel.node_id).where(*where))
+
+
 def _field_test(condition: FieldCondition, kind: str, ctx: ResolvedQuery) -> _Bool:
     """The condition's test with a complement read as its positive; never NULL."""
+    if condition.op in {"near", "within"}:
+        return _by_place(condition)
     op = COMPLEMENT_OPERATORS.get(condition.op, condition.op)
     operand = None if condition.value is None else _operand(condition.value, kind, ctx)
     if condition.sub_key is not None:
