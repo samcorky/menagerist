@@ -1,7 +1,8 @@
 <script lang="ts">
-	import type { ReviewRowResponse } from '$lib/api/client';
+	import type { PlaceResponse, ReviewRowResponse } from '$lib/api/client';
 	import FieldTargetSelect from '$lib/components/field-target-select.svelte';
 	import NewFieldForm from '$lib/components/new-field-form.svelte';
+	import PlaceLookup from '$lib/components/place-lookup.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import type { NewFieldKind } from '$lib/new-field';
 	import { basisWords, rowStatusWords, sourceFieldName, valueText } from '$lib/review';
@@ -16,7 +17,10 @@
 		own,
 		ontick,
 		ontarget,
-		onadd
+		onadd,
+		lookedUp = null,
+		onplace,
+		onunplace
 	}: {
 		row: ReviewRowResponse;
 		/** The name of each item field a value can go to, by key. */
@@ -30,6 +34,10 @@
 		ontarget: (target: string) => void;
 		/** Add a field for the value; resolves to why it could not be, or null. */
 		onadd: (label: string, kind: NewFieldKind) => Promise<string | null>;
+		/** The name a chosen place was looked up from. */
+		lookedUp?: string | null;
+		onplace: (from: string, place: PlaceResponse) => void;
+		onunplace: () => void;
 	} = $props();
 
 	let adding = $state(false);
@@ -75,6 +83,14 @@
 	<div class="min-w-0 text-sm">
 		<p class="text-xs text-muted-foreground md:hidden">From the source</p>
 		<p class="break-words {placed ? '' : 'text-muted-foreground'}">{incoming}</p>
+		{#if row.needs_lookup || lookedUp !== null}
+			<PlaceLookup
+				name={valueText(row.value)}
+				from={lookedUp}
+				onchoose={(place) => onplace(valueText(row.value), place)}
+				onclear={onunplace}
+			/>
+		{/if}
 	</div>
 	<div class="min-w-0">
 		{#if row.options.length > 0 || row.new_kinds.length > 0}

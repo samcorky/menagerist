@@ -429,7 +429,7 @@ async def test_a_person_is_born_and_dies_with_the_ids_other_sources_share() -> N
     fields = record.fields
     assert (fields["birth_date"], fields["birth_year"]) == ("1940-10-09", 1940)
     assert (fields["death_date"], fields["death_year"]) == ("1980-12-08", 1980)
-    assert fields["birth_place"] == "Liverpool"
+    assert fields["birth_place"] == {"label": "Liverpool"}
     assert fields["gender"] == "Male"
     assert fields["formed"] is None
     assert fields["wikidata_id"] == "Q1203"

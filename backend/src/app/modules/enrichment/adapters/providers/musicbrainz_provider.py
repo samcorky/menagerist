@@ -737,7 +737,7 @@ def _artist_fields(body: Mapping[str, object]) -> dict[str, object]:
         # A person is born and dies; a band forms and disbands.
         "birth_date": begin if person else None,
         "birth_year": _year(begin) if person else None,
-        "birth_place": born_at if person else None,
+        "birth_place": {"label": born_at} if person and born_at else None,
         "death_date": end if person else None,
         "death_year": _year(end) if person else None,
         "formed": None if person else begin,

@@ -7,6 +7,7 @@
 	import {
 		applyItemComparison,
 		compareItemSources,
+		type PlaceResponse,
 		type CombinedReviewResponse,
 		type NewChoiceRequest,
 		type NewFieldRequest
@@ -25,6 +26,7 @@
 		NO_PICTURES,
 		pictureKey,
 		sourceNote,
+		sourcePlacesBody,
 		splitRows,
 		tickAllEmpty,
 		tickedCount,
@@ -35,6 +37,7 @@
 		type PictureChoices
 	} from '$lib/combined-review';
 	import { newField, pointingElsewhere, type NewFieldKind } from '$lib/new-field';
+	import { withoutPlace, withPlace, type PlaceChoices } from '$lib/place-choices';
 	import { announceApplied } from '$lib/undo-enrichment';
 
 	// What all of the item's sources say, field by field. Nothing is written until Apply, and an
@@ -59,6 +62,7 @@
 	let mappings = $state<Record<string, Record<string, string>>>({});
 	let newFields = $state<NewFieldRequest[]>([]);
 	let newChoices = $state<NewChoiceRequest[]>([]);
+	let places = $state<Record<string, PlaceChoices>>({});
 	let loading = $state(false);
 	let applying = $state(false);
 	let failure = $state<string | null>(null);
@@ -79,6 +83,7 @@
 			mappings = {};
 			newFields = [];
 			newChoices = [];
+			places = {};
 			choices = { ticks: {}, picks: {} };
 			pictureChoices = NO_PICTURES;
 			unreadable.clear();
@@ -97,7 +102,12 @@
 		failure = null;
 		const result = await compareItemSources({
 			path: { node_id: itemId },
-			body: { mappings, new_fields: newFields, new_choices: newChoices }
+			body: {
+				mappings,
+				new_fields: newFields,
+				new_choices: newChoices,
+				places: sourcePlacesBody(places)
+			}
 		});
 		if (mine !== requestId) return null;
 		loading = false;
@@ -176,6 +186,21 @@
 		void load();
 	}
 
+	/** Read the comparison again with a place chosen for a name, or taken back. */
+	async function choosePlaces(provider: string, next: PlaceChoices) {
+		const before = places;
+		places = { ...places, [provider]: next };
+		const problem = await load({ keep: true });
+		if (problem !== null) {
+			places = before;
+			toast.error("Couldn't use that place", { description: problem });
+		}
+	}
+
+	function chooseFor(provider: string, field: string, from: string, found: PlaceResponse) {
+		void choosePlaces(provider, withPlace(places[provider] ?? {}, field, from, found));
+	}
+
 	function acceptEmpty() {
 		if (!review) return;
 		choices = { ...choices, ticks: tickAllEmpty(review, choices.ticks) };
@@ -195,7 +220,8 @@
 				mappings,
 				newFields,
 				newChoices,
-				pictureChoices
+				pictureChoices,
+				places
 			)
 		});
 		applying = false;
@@ -373,6 +399,14 @@
 									own={review.own_fields}
 									ontarget={(target) => place(found.provider, found.source_field, target)}
 									onadd={(label, kind) => addField(found.provider, found.source_field, label, kind)}
+									lookedUp={places[found.provider]?.[found.source_field]?.from ?? null}
+									onplace={(from, match) =>
+										chooseFor(found.provider, found.source_field, from, match)}
+									onunplace={() =>
+										void choosePlaces(
+											found.provider,
+											withoutPlace(places[found.provider] ?? {}, found.source_field)
+										)}
 								/>
 							{/each}
 						</ul>

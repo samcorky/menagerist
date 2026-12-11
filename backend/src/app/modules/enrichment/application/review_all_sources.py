@@ -23,6 +23,7 @@ from app.modules.enrichment.domain.new_choices import (
     choice_offers,
 )
 from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.places import ChosenPlace
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
@@ -52,6 +53,8 @@ class ReviewAllSourcesQuery:
     item_id: uuid.UUID
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
+    # The match chosen for a named place, by provider and then by source field.
+    places: dict[str, dict[str, ChosenPlace]] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
     new_choices: list[NewChoice] = field(default_factory=list)
 
@@ -130,6 +133,7 @@ class ReviewAllSources(
             query.item_id,
             records=query.records,
             mappings=query.mappings,
+            places=query.places,
             scope=scope,
         )
         review = combine(found.values, item, given=found.given, order=found.order)

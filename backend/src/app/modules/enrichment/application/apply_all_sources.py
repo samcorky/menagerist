@@ -24,6 +24,7 @@ from app.modules.enrichment.domain.contributions import Contribution, contributi
 from app.modules.enrichment.domain.errors import ItemNotFoundError
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
+from app.modules.enrichment.domain.places import ChosenPlace
 from app.modules.enrichment.domain.review import build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
@@ -93,6 +94,8 @@ class ApplyAllSourcesCommand:
     fields: list[AcceptedValue]
     records: dict[str, str] = field(default_factory=dict)
     mappings: dict[str, dict[str, str]] = field(default_factory=dict)
+    # The match chosen for a named place, by provider and then by source field.
+    places: dict[str, dict[str, ChosenPlace]] = field(default_factory=dict)
     new_fields: list[NewField] = field(default_factory=list)
     new_choices: list[NewChoice] = field(default_factory=list)
     pictures: list[AcceptedPicture] = field(default_factory=list)
@@ -171,6 +174,7 @@ class ApplyAllSources(
                 command.item_id,
                 records=command.records,
                 mappings=command.mappings,
+                places=command.places,
                 scope=scope,
             )
             rows = combine(

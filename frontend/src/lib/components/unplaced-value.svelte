@@ -1,7 +1,8 @@
 <script lang="ts">
-	import type { UnmappedFieldResponse } from '$lib/api/client';
+	import type { PlaceResponse, UnmappedFieldResponse } from '$lib/api/client';
 	import FieldTargetSelect from '$lib/components/field-target-select.svelte';
 	import NewFieldForm from '$lib/components/new-field-form.svelte';
+	import PlaceLookup from '$lib/components/place-lookup.svelte';
 	import type { NewFieldKind } from '$lib/new-field';
 	import { sourceFieldName, valueText } from '$lib/review';
 
@@ -12,7 +13,10 @@
 		fields,
 		own,
 		ontarget,
-		onadd
+		onadd,
+		lookedUp = null,
+		onplace,
+		onunplace
 	}: {
 		found: UnmappedFieldResponse;
 		/** The source's name. */
@@ -24,6 +28,10 @@
 		ontarget: (target: string) => void;
 		/** Add a field for the value; resolves to why it could not be, or null. */
 		onadd: (label: string, kind: NewFieldKind) => Promise<string | null>;
+		/** The name a chosen place was looked up from. */
+		lookedUp?: string | null;
+		onplace: (from: string, place: PlaceResponse) => void;
+		onunplace: () => void;
 	} = $props();
 
 	let adding = $state(false);
@@ -34,6 +42,14 @@
 	<div class="min-w-0 flex-1 basis-40 text-sm">
 		<p class="break-words">{name}: {valueText(found.value)}</p>
 		<p class="text-xs text-muted-foreground">{source}</p>
+		{#if found.needs_lookup || lookedUp !== null}
+			<PlaceLookup
+				name={valueText(found.value)}
+				from={lookedUp}
+				onchoose={(place) => onplace(valueText(found.value), place)}
+				onclear={onunplace}
+			/>
+		{/if}
 	</div>
 	{#if found.options.length > 0 || found.new_kinds.length > 0}
 		<div class="w-full sm:w-56">

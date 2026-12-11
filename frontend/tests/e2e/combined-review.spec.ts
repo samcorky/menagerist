@@ -230,6 +230,57 @@ test('a value with nowhere to go can be given a field on this item', async ({ pa
 	});
 });
 
+test('a place a source only names is looked up, chosen and sent (#1361)', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const item = await makeItem(request, 'Ann', type.slug);
+	const truro = { lat: 50.2632, lon: -5.051, label: 'Truro, Cornwall, England' };
+	const named = {
+		provider: 'tmdb',
+		source_field: 'place_of_birth',
+		value: { label: 'Truro' },
+		options: [],
+		new_kinds: ['text'],
+		needs_lookup: true
+	};
+	const chosen = {
+		...named,
+		value: truro,
+		new_kinds: ['location', 'text'],
+		needs_lookup: false
+	};
+	await page.route('**/api/v1/system/map', (route) =>
+		route.fulfill({ json: { tiles: null, address_lookup: true } })
+	);
+	await page.route('**/api/v1/system/places?**', (route) =>
+		route.fulfill({ json: { places: [truro] } })
+	);
+	const dialog = await openReview(page, item.id, [], { ...REVIEW, unmapped: [named] });
+	const asked: unknown[] = [];
+	await page.route('**/enrichment/items/*/comparison', (route) => {
+		const body = route.request().postDataJSON();
+		asked.push(body.places);
+		return route.fulfill({
+			json: { ...REVIEW, unmapped: [body.places?.tmdb ? chosen : named] }
+		});
+	});
+
+	await dialog.getByText('Not placed (1)').click();
+	await dialog.getByRole('button', { name: 'Find on map' }).click();
+	await dialog.getByRole('button', { name: truro.label }).click();
+
+	await expect(dialog.getByText('Looked up from “Truro”')).toBeVisible();
+	await expect.poll(() => asked.at(-1)).toEqual({ tmdb: { place_of_birth: truro } });
+	await expect(dialog.getByText('Place of birth: Truro, Cornwall, England')).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/place-lookup.png` });
+
+	await dialog.getByRole('button', { name: 'Remove the place looked up from Truro' }).click();
+	await expect(dialog.getByRole('button', { name: 'Find on map' })).toBeVisible();
+});
+
 test('backing out of a new field leaves it to be asked for again', async ({ page, request }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'The Matrix', type.slug);

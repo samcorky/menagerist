@@ -1,4 +1,5 @@
 import { locationText } from '$lib/field-types/location/format';
+import { placesBody, type PlaceChoices } from '$lib/place-choices';
 import type {
 	ApplyReviewRequest,
 	FieldStatus,
@@ -75,7 +76,8 @@ export function applyBody(
 	ticks: Record<string, boolean>,
 	provider: string,
 	newFields: NewFieldRequest[] = [],
-	newChoices: NewChoiceRequest[] = []
+	newChoices: NewChoiceRequest[] = [],
+	places: PlaceChoices = {}
 ): ApplyReviewRequest {
 	const fields = review.rows
 		.filter((row) => row.target !== null && ticks[row.source_field])
@@ -91,7 +93,8 @@ export function applyBody(
 		fields,
 		mapping,
 		...(newFields.length > 0 && { new_fields: newFields }),
-		...(newChoices.length > 0 && { new_choices: newChoices })
+		...(newChoices.length > 0 && { new_choices: newChoices }),
+		...(Object.keys(places).length > 0 && { places: placesBody(places) })
 	};
 }
 
