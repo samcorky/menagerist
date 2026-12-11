@@ -1,0 +1,171 @@
+{
+  "schema": {
+    "title": "Where",
+    "type": "object",
+    "properties": {
+      "lat": {
+        "title": "Latitude",
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90
+      },
+      "lon": {
+        "title": "Longitude",
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
+      },
+      "label": {
+        "title": "Place",
+        "type": "string"
+      },
+      "source": {
+        "title": "Source",
+        "type": "string",
+        "enum": [
+          "typed",
+          "device",
+          "lookup",
+          "photo"
+        ]
+      },
+      "accuracy_m": {
+        "title": "Accuracy in metres",
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "lat",
+      "lon"
+    ],
+    "x-menagerist": {
+      "kind": "location"
+    }
+  },
+  "valid": [
+    {
+      "lat": 0,
+      "lon": 0
+    },
+    {
+      "lat": 90,
+      "lon": 180
+    },
+    {
+      "lat": -90,
+      "lon": -180
+    },
+    {
+      "lat": 51.501009,
+      "lon": -0.141588,
+      "label": "Buckingham Palace"
+    },
+    {
+      "lat": -33.8568,
+      "lon": 151.2153,
+      "source": "device",
+      "accuracy_m": 12
+    }
+  ],
+  "invalid": [
+    {
+      "value": {
+        "lat": 90.000001,
+        "lon": 0
+      },
+      "keyword": "maximum",
+      "message": "Latitude must be between -90 and 90"
+    },
+    {
+      "value": {
+        "lat": -91,
+        "lon": 0
+      },
+      "keyword": "minimum",
+      "message": "Latitude must be between -90 and 90"
+    },
+    {
+      "value": {
+        "lat": 0,
+        "lon": 180.5
+      },
+      "keyword": "maximum",
+      "message": "Longitude must be between -180 and 180"
+    },
+    {
+      "value": {
+        "lat": 0,
+        "lon": -181
+      },
+      "keyword": "minimum",
+      "message": "Longitude must be between -180 and 180"
+    },
+    {
+      "value": {
+        "lat": 51.5
+      },
+      "keyword": "required",
+      "message": "Enter both a latitude and a longitude"
+    },
+    {
+      "value": {
+        "label": "Somewhere"
+      },
+      "keyword": "required",
+      "message": "Enter both a latitude and a longitude"
+    },
+    {
+      "value": {
+        "lat": "north",
+        "lon": 0
+      },
+      "keyword": "type",
+      "message": "Latitude and longitude must be numbers"
+    }
+  ],
+  "formatted": [
+    {
+      "value": {
+        "lat": 51.501009,
+        "lon": -0.141588,
+        "label": "Buckingham Palace"
+      },
+      "coordinates": "51.501009, -0.141588",
+      "both": "Buckingham Palace (51.501009, -0.141588)",
+      "label": "Buckingham Palace",
+      "summary": "Buckingham Palace"
+    },
+    {
+      "value": {
+        "lat": 51.5,
+        "lon": -0.1
+      },
+      "coordinates": "51.5, -0.1",
+      "both": "51.5, -0.1",
+      "label": "51.5, -0.1",
+      "summary": "51.5, -0.1"
+    },
+    {
+      "value": {
+        "lat": 51.50100949,
+        "lon": -0.14158751,
+        "label": "  "
+      },
+      "coordinates": "51.501009, -0.141588",
+      "both": "51.501009, -0.141588",
+      "label": "51.501009, -0.141588",
+      "summary": "51.501009, -0.141588"
+    },
+    {
+      "value": {
+        "lat": -1e-07,
+        "lon": 10
+      },
+      "coordinates": "0, 10",
+      "both": "0, 10",
+      "label": "0, 10",
+      "summary": "0, 10"
+    }
+  ]
+}

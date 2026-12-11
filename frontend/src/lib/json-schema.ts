@@ -20,6 +20,11 @@ type JsonSchemaPropertyBase =
 			items: { type: 'string'; enum?: string[] };
 			uniqueItems?: boolean;
 	  }
-	| { title: string; type: 'object'; properties: Record<string, JsonSchemaProperty> };
+	| {
+			title: string;
+			type: 'object';
+			properties: Record<string, JsonSchemaProperty>;
+			required?: string[];
+	  };
 
 export type JsonSchemaProperty = JsonSchemaPropertyBase & { 'x-menagerist'?: PropertyMeta };

@@ -532,3 +532,30 @@ test('duration field: unreadable text shows an error and the save is rejected un
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
 	await expect(page.getByText('3:45', { exact: true })).toBeVisible();
 });
+
+test('location field: out of range is explained, then saved and shown', async ({ page }) => {
+	const typeLabel = uniqueName('Plaque');
+	await createItemType(page, {
+		label: typeLabel,
+		fields: [{ label: 'Found at', kind: 'location' }]
+	});
+
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(uniqueName('Blue plaque'));
+	await chooseItemType(page, typeLabel);
+
+	const latitude = page.getByLabel('Found at latitude');
+	await latitude.fill('95');
+	await page.getByLabel('Found at longitude').fill('-0.14158751');
+	await page.getByLabel('Found at place').click();
+	await expect(page.getByText('Latitude must be between -90 and 90')).toBeVisible();
+
+	await latitude.fill('51.501009');
+	await page.getByLabel('Found at place').fill('Buckingham Palace');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
+
+	await expect(page.getByText('Buckingham Palace', { exact: true })).toBeVisible();
+	await page.reload();
+	await expect(page.getByText('51.501009, -0.141588', { exact: true })).toBeVisible();
+});

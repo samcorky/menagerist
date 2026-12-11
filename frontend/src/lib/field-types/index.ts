@@ -17,6 +17,7 @@ import './text/text';
 import './group/group';
 import './quantity/quantity';
 import './money/money';
+import './location/location';
 import './list/list';
 import './checklist/checklist';
 import './media/media';

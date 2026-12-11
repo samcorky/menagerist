@@ -25,6 +25,8 @@ const ALLOWED: Record<string, string[]> = {
 	quantity: ['quantity'],
 	// Object-shaped like quantity: its stored value is `{value, currency}`, not a scalar.
 	money: ['money'],
+	// Object-shaped too: `{lat, lon}` cannot become text, or text a point, without conversion.
+	location: ['location'],
 	// Plain strings, same as date: can degrade to text without losing data.
 	url: ['url', ...TO_TEXT],
 	email: ['email', ...TO_TEXT],
