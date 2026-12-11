@@ -119,6 +119,14 @@ Logging settings.
 | `MENAGERIST_LOG_JSON_OUTPUT` | true or false | `false` | any | Deployment only | Emit structured logs as JSON instead of the development format. |
 | `MENAGERIST_LOG_ACCESS` | true or false | `true` | any | Deployment only | Emit HTTP access log entries for application requests. |
 
+## Maps and places
+
+How places open. People choose; the deployment sets the default.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_MAPS_MAP_APP` | text | `openstreetmap` | `openstreetmap`, `google`, `apple`, `device` | Personal | Where 'Open in maps' goes. Nothing is sent until you follow the link. A device's map app is mostly found on phones. |
+
 ## Media
 
 Configuration for the media module.
