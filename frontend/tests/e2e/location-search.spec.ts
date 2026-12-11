@@ -57,7 +57,10 @@ test('items are found near a place or the device, and by having none', async ({
 	await page.getByRole('option', { name: 'Spot', exact: true }).click();
 	await expect(dialog.getByLabel('Condition 1, operator')).toHaveValue('near');
 
-	await dialog.getByLabel('Condition 1, value, position').fill('50.266, -5.0527');
+	const picker = page.getByRole('dialog', { name: 'Choose a place' });
+	await dialog.getByRole('button', { name: 'Condition 1, value, position, choose place' }).click();
+	await picker.getByLabel('Position', { exact: true }).fill('50.266, -5.0527');
+	await picker.getByRole('button', { name: 'Use this place' }).click();
 	await expect(itemLink(page, names.truro)).toBeVisible();
 	await expect(itemLink(page, names.london)).toHaveCount(0);
 
@@ -124,7 +127,10 @@ test('items are listed nearest first from a position', async ({ page, request })
 	await page.getByRole('option', { name: 'Spot', exact: true }).click();
 	await expect(dialog.getByText('Add a position to sort by distance.')).toBeVisible();
 
-	await dialog.getByLabel('Sort from this position').fill('50.266, -5.0527');
+	await dialog.getByRole('button', { name: 'Sort from this position, choose place' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose a place' });
+	await picker.getByLabel('Position', { exact: true }).fill('50.266, -5.0527');
+	await picker.getByRole('button', { name: 'Use this place' }).click();
 	await expect(ours.first()).toHaveText(new RegExp(names.truro));
 
 	await dialog.getByLabel('Sort direction').selectOption({ label: 'Furthest first' });
@@ -167,12 +173,15 @@ test('a position can be chosen by looking a place up', async ({ page, request })
 	await page.getByPlaceholder('Search fields…').fill(`${type.label} Spot`);
 	await page.getByRole('option', { name: 'Spot', exact: true }).click();
 
-	const search = dialog.getByLabel('Condition 1, value, position, search by name');
+	await dialog.getByRole('button', { name: 'Condition 1, value, position, choose place' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose a place' });
+	const search = picker.getByLabel('Search or paste a position');
 	await search.fill('truro');
 	await search.press('Enter');
-	await dialog.getByRole('button', { name: 'Truro, Cornwall' }).click();
+	await picker.getByRole('button', { name: 'Truro, Cornwall' }).click();
+	await picker.getByRole('button', { name: 'Use this place' }).click();
 
-	await expect(dialog.getByLabel('Condition 1, value, position', { exact: true })).toHaveValue(
-		'50.2632, -5.051'
+	await expect(dialog.getByTestId('query-position')).toHaveText(
+		'Truro, Cornwall (50.2632, -5.051)'
 	);
 });
