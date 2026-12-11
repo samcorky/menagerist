@@ -52,7 +52,9 @@ def _fits_sort_key(key: SortKey, value: object, kinds: Mapping[FieldKey, str]) -
     kind = kinds.get((key.type or "", key.key or "", None))
     if kind is None:
         return False
-    return _is_number(value) if kind in _NUMERIC_KINDS else isinstance(value, str)
+    if key.by == "distance" or kind in _NUMERIC_KINDS:
+        return _is_number(value)
+    return isinstance(value, str)
 
 
 def _check_cursor_types(

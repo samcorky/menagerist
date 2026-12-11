@@ -21,6 +21,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
             "old": {"type": "string", "x-menagerist": {"archived": True}},
             "genres": {"type": "array", "items": {"type": "string", "enum": ["a"]}},
             "stock": {"type": "number"},
+            "venue": {"type": "object", "x-menagerist": {"kind": "location"}},
             "reorder_at": {"type": "number"},
             "title_en": {"type": "string"},
             "cast": {
@@ -147,6 +148,24 @@ def test_sort_keys_resolve_and_must_be_sortable() -> None:
     }
     with pytest.raises(InvalidQueryError, match=r"sort\[0\]"):
         resolve_fields(parse_query(sort_genres), SCHEMAS)
+
+
+def test_only_a_location_sorts_by_distance() -> None:
+    """And a location sorts no other way."""
+    origin = {"type": "film", "lat": 0, "lon": 0}
+
+    def sort(by: str, key: str) -> Query:
+        entry = {**origin, "by": by, "key": key}
+        if by == "field":
+            del entry["lat"], entry["lon"]
+        return parse_query({"v": 1, "sort": [entry]})
+
+    assert resolve_fields(sort("distance", "venue"), SCHEMAS).kinds == {
+        ("film", "venue", None): "location"
+    }
+    for query in (sort("distance", "rating"), sort("field", "venue")):
+        with pytest.raises(InvalidQueryError, match=r"sort\[0\]"):
+            resolve_fields(query, SCHEMAS)
 
 
 def _date_query(op: str, value: Any) -> Query:  # noqa: ANN401

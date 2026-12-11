@@ -34,6 +34,7 @@ from app.modules.graph.domain.query import (
     QueryWarning,
     RelationshipInfo,
     RelativeDate,
+    SortKey,
     walk_conditions,
 )
 
@@ -268,16 +269,17 @@ def _resolve_sort(
     kinds: dict[FieldKey, str],
     warnings: list[QueryWarning],
     index: int,
-    type_slug: str,
-    key: str,
+    sort: SortKey,
 ) -> None:
     path = f"sort[{index}]"
+    type_slug, key = sort.type or "", sort.key or ""
     prop, gone = _find(schemas, type_slug, key, None)
     if prop is None:
         warnings.append(QueryWarning(path, gone or ""))
         return
     kind = kind_of(prop)
-    if kind not in SORTABLE_KINDS:
+    wanted = {"location"} if sort.by == "distance" else SORTABLE_KINDS
+    if kind is None or kind not in wanted:
         raise InvalidQueryError(f"The field '{key}' cannot be sorted on.", path=path)
     kinds[(type_slug, key, None)] = kind
 
@@ -299,8 +301,8 @@ def resolve_fields(query: Query, schemas: _Schemas) -> FieldResolution:
         elif isinstance(condition, DateCondition):
             _check_date_condition(condition, path)
     for index, key in enumerate(query.sort):
-        if key.by == "field" and key.type and key.key:
-            _resolve_sort(schemas, kinds, warnings, index, key.type, key.key)
+        if key.type and key.key:
+            _resolve_sort(schemas, kinds, warnings, index, key)
     return FieldResolution(kinds=kinds, warnings=warnings, stale=frozenset(stale))
 
 

@@ -203,6 +203,23 @@
       }
     },
     {
+      "name": "sort by distance",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "distance",
+            "type": "gig",
+            "key": "where",
+            "lat": 50.26,
+            "lon": -5.05,
+            "dir": "asc"
+          }
+        ]
+      }
+    },
+    {
       "name": "sort with three keys",
       "query": {
         "v": 1,
@@ -2626,6 +2643,56 @@
     }
   ],
   "invalid": [
+    {
+      "name": "sort by distance from nowhere",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "distance",
+            "type": "gig",
+            "key": "where",
+            "lon": -5.05
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by distance off the globe",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "distance",
+            "type": "gig",
+            "key": "where",
+            "lat": 50.26,
+            "lon": 200
+          }
+        ]
+      }
+    },
+    {
+      "name": "a field sort takes no origin",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "field",
+            "type": "gig",
+            "key": "where",
+            "lat": 50.26,
+            "lon": -5.05
+          }
+        ]
+      }
+    },
     {
       "name": "near without a place",
       "path": "where.children[0]",

@@ -36,6 +36,7 @@ SCHEMA: dict[str, Any] = {
         "title": {"type": "string", "x-menagerist": {"kind": "text"}},
         "price": {"type": "object", "x-menagerist": {"kind": "money"}},
         "released": {"type": "string", "format": "date"},
+        "venue": {"type": "object", "x-menagerist": {"kind": "location"}},
         "old_rating": {"type": "number", "x-menagerist": {"archived": True}},
     },
 }
@@ -171,6 +172,7 @@ _FIELD_RATING = {"by": "field", "type": "film", "key": "rating"}
 _FIELD_PRICE = {"by": "field", "type": "film", "key": "price"}
 _FIELD_TITLE = {"by": "field", "type": "film", "key": "title"}
 _FIELD_DATE = {"by": "field", "type": "film", "key": "released"}
+_DISTANCE = {"by": "distance", "type": "film", "key": "venue", "lat": 0, "lon": 0}
 _STALE = {"by": "field", "type": "film", "key": "gone"}
 
 
@@ -186,6 +188,7 @@ _STALE = {"by": "field", "type": "film", "key": "gone"}
         (_FIELD_DATE, 3),
         (_STALE, "x"),
         (_STALE, 3),
+        (_DISTANCE, "x"),
     ],
 )
 async def test_cursor_value_of_the_wrong_type_is_rejected(
@@ -212,6 +215,7 @@ async def test_cursor_value_of_the_wrong_type_is_rejected(
         (_STALE, None),
         ({"by": "name"}, None),
         (_FIELD_RATING, None),
+        (_DISTANCE, 1200.5),
     ],
 )
 async def test_cursor_value_of_the_right_type_is_accepted(

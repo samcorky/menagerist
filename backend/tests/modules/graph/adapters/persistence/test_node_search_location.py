@@ -15,7 +15,7 @@ from app.modules.graph.adapters.persistence.node_repository import (
 )
 from app.modules.graph.application.query_resolution import resolve_fields
 from app.modules.graph.domain.node import Node
-from app.modules.graph.domain.query import ResolvedQuery, parse_query
+from app.modules.graph.domain.query import Cursor, ResolvedQuery, parse_query
 from app.platform.shared_data import shared_data_path
 from app.shared_kernel.content_filter import ContentFilter
 
@@ -162,3 +162,58 @@ async def test_a_table_column_matches_when_any_row_is_near(
     near = {"lat": 0, "lon": 0, "radius_m": 100}
 
     assert await _names(repository, "near", near, key="stops", sub_key="at") == {"tour"}
+
+
+async def _by_distance(
+    repo: NodeRepository, direction: str, *, limit: int = 50
+) -> list[str]:
+    """Names from the nearest or furthest to the origin, read a page at a time."""
+    origin = {"type": "gig", "key": "where", "lat": 0, "lon": 0}
+    query = parse_query(
+        {"v": 1, "sort": [{"by": "distance", "dir": direction, **origin}]}
+    )
+    resolution = resolve_fields(query, SCHEMAS)
+    resolved = ResolvedQuery(
+        query=query,
+        field_kinds=resolution.kinds,
+        search_exclusions={},
+        today=date(2026, 10, 14),
+        stale=resolution.stale,
+    )
+    names: list[str] = []
+    after: Cursor | None = None
+    while True:
+        hits = await repo.search(
+            scope=ContentFilter.of(OWNER), resolved=resolved, after=after, limit=limit
+        )
+        names += [hit.node.name for hit in hits]
+        if len(hits) < limit:
+            return names
+        after = Cursor(sort_values=hits[-1].sort_values, id=hits[-1].node.id)
+
+
+@pytest.mark.parametrize("limit", [1, 2, 50])
+async def test_sorting_by_distance_pages_through_with_the_unplaced_last(
+    repository: NodeRepository, limit: int
+) -> None:
+    """Either direction, across page breaks and ties; no place always comes last."""
+    await _add(repository, "none", {})
+    await _add(repository, "far", {"where": _point(0, 20)})
+    await _add(repository, "near", {"where": _point(0.1, 0.1)})
+    await _add(repository, "middle", {"where": _point(5, 5)})
+    await _add(repository, "also middle", {"where": _point(5, 5)})
+
+    assert await _by_distance(repository, "asc", limit=limit) == [
+        "near",
+        "middle",
+        "also middle",
+        "far",
+        "none",
+    ]
+    assert await _by_distance(repository, "desc", limit=limit) == [
+        "far",
+        "middle",
+        "also middle",
+        "near",
+        "none",
+    ]

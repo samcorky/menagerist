@@ -511,6 +511,11 @@ def _field_sort_value(node: Node, key: SortKey, ctx: ResolvedQuery) -> SortValue
     if kind is None or node.type not in family:
         return None
     value = node.attributes.get(key.key or "")
+    if key.by == "distance":
+        point = point_of(value)
+        if point is None:
+            return None
+        return distance_m(key.lat or 0.0, key.lon or 0.0, *point)
     if kind in _NUMERIC:
         return _number(value)
     if kind == "money":

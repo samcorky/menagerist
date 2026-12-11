@@ -8,7 +8,7 @@ Checking fields against item types happens in the application layer.
 import re
 import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
@@ -51,7 +51,9 @@ COMPLEMENT_OPERATORS: Final[Mapping[str, str]] = {"!=": "=", "not_in": "in"}
 _DATE_OPERATORS: Final = frozenset({"=", ">", ">=", "<", "<=", "between"})
 _PLACE_OPERANDS: Final[Mapping[str, type]] = {"near": NearPoint, "within": Box}
 _GROUP_OPS: Final = ("and", "or", "not")
-_SORT_BYS: Final = frozenset({"name", "created", "updated", "edited", "field"})
+_SORT_BYS: Final = frozenset(
+    {"name", "created", "updated", "edited", "field", "distance"}
+)
 _MEDIA_TYPES: Final = frozenset({"image", "document"})
 # A set of an item's media is named by a media field's key, as the media module checks.
 _SET_KEY: Final = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -346,12 +348,17 @@ class Group:
 
 @dataclass(frozen=True, kw_only=True)
 class SortKey:
-    """One ordering key; nulls always sort last."""
+    """One ordering key; nulls always sort last.
 
-    by: Literal["name", "created", "updated", "edited", "field"]
+    `distance` orders by how far a location field is from `lat` and `lon`.
+    """
+
+    by: Literal["name", "created", "updated", "edited", "field", "distance"]
     dir: Literal["asc", "desc"] = "asc"
     type: str | None = None
     key: str | None = None
+    lat: float | None = None
+    lon: float | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -958,6 +965,8 @@ _GROUP_KEYS: Final = frozenset({"op", "children"})
 _QUERY_KEYS: Final = frozenset({"v", "where", "sort"})
 _SORT_KEYS: Final = frozenset({"by", "dir"})
 _FIELD_SORT_KEYS: Final = _SORT_KEYS | {"type", "key"}
+_DISTANCE_SORT_KEYS: Final = _FIELD_SORT_KEYS | {"lat", "lon"}
+_SORT_KEYS_BY: Final = {"field": _FIELD_SORT_KEYS, "distance": _DISTANCE_SORT_KEYS}
 
 
 def _only_known(data: Mapping[str, object], allowed: frozenset[str], path: str) -> None:
@@ -989,22 +998,32 @@ _CONDITION_PARSERS: Final[
 def _sort_key(item: object, path: str) -> SortKey:
     by = item.get("by") if isinstance(item, Mapping) else None
     if not isinstance(item, Mapping) or not isinstance(by, str) or by not in _SORT_BYS:
-        msg = "Sort by name, created, updated or field."
+        msg = "Sort by name, created, updated, field or distance."
         raise InvalidQueryError(msg, path=path)
     direction = item.get("dir", "asc")
     if not isinstance(direction, str) or direction not in {"asc", "desc"}:
         msg = "'dir' must be asc or desc."
         raise InvalidQueryError(msg, path=path)
-    _only_known(item, _FIELD_SORT_KEYS if by == "field" else _SORT_KEYS, path)
-    by = cast("Literal['name', 'created', 'updated', 'edited', 'field']", item["by"])
+    _only_known(item, _SORT_KEYS_BY.get(by, _SORT_KEYS), path)
+    by = cast(
+        "Literal['name', 'created', 'updated', 'edited', 'field', 'distance']",
+        item["by"],
+    )
     direction = cast("Literal['asc', 'desc']", direction)
-    if by != "field":
+    if by not in _SORT_KEYS_BY:
         return SortKey(by=by, dir=direction)
-    return SortKey(
+    field = SortKey(
         by=by,
         dir=direction,
         type=_string(item.get("type"), path, name="type"),
         key=_string(item.get("key"), path, name="key"),
+    )
+    if by == "field":
+        return field
+    return replace(
+        field,
+        lat=_degrees(item.get("lat"), 90, path, name="lat"),
+        lon=_degrees(item.get("lon"), 180, path, name="lon"),
     )
 
 

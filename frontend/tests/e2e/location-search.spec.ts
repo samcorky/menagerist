@@ -83,3 +83,50 @@ test('items are found near a place or the device, and by having none', async ({
 	await expect(itemLink(page, names.lost)).toBeVisible();
 	await expect(itemLink(page, names.london)).toHaveCount(0);
 });
+
+test('items are listed nearest first from a position', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Near'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					spot: {
+						title: 'Spot',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	const suffix = uniqueName('x').replace(/\W+/g, '');
+	const names = { london: `London${suffix}`, truro: `Truro${suffix}` };
+	for (const [name, spot] of [
+		[names.london, { lat: 51.5074, lon: -0.1278 }],
+		[names.truro, { lat: 50.2632, lon: -5.051 }]
+	] as const) {
+		const made = await request.post('/api/v1/nodes', {
+			data: { name, type: type.slug, attributes: { spot } }
+		});
+		expect(made.status(), await made.text()).toBe(201);
+		seededItemIds.push(((await made.json()) as { id: string }).id);
+	}
+	const ours = page.getByRole('link', { name: new RegExp(suffix) });
+
+	await page.goto('/items');
+	await page.getByRole('button', { name: /^Filters/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Filters' });
+	await dialog.getByRole('combobox', { name: 'Sort by' }).click();
+	await page.getByPlaceholder('Search fields…').fill(`${type.label} Spot`);
+	await page.getByRole('option', { name: 'Spot', exact: true }).click();
+	await expect(dialog.getByText('Add a position to sort by distance.')).toBeVisible();
+
+	await dialog.getByLabel('Sort from this position').fill('50.266, -5.0527');
+	await expect(ours.first()).toHaveText(new RegExp(names.truro));
+
+	await dialog.getByLabel('Sort direction').selectOption({ label: 'Furthest first' });
+	await expect(ours.first()).toHaveText(new RegExp(names.london));
+});

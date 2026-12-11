@@ -25,7 +25,7 @@ import {
 	operatorsForKind,
 	operatorTakesValue
 } from './operators';
-import { isBoxValue, isNearValue } from './place';
+import { isBoxValue, isNearValue, isPoint } from './place';
 import { describeCondition, type SummaryLookup } from './summary';
 import { pathKey } from './warnings';
 import {
@@ -803,7 +803,9 @@ export function applyDraft(draft: Query, catalogue: Catalogue): AppliedDraft {
 		return { op: group.op, children };
 	};
 	const where = draft.where ? walk(draft.where, [], []) : null;
-	return { query: { ...draft, where }, toApplied };
+	// A distance sort waits for the position it measures from.
+	const sort = draft.sort.filter((key) => key.by !== 'distance' || isPoint(key));
+	return { query: { ...draft, where, sort }, toApplied };
 }
 
 /** Invert `toApplied`: an applied path key to its draft path. */
@@ -905,16 +907,27 @@ export type SortChoice = { value: string; label: string };
 export function sortValue(sort: SortKey[]): string {
 	const first = sort[0];
 	if (!first) return 'default';
-	if (first.by === 'field') return fieldSubject(first.type ?? '', first.key ?? '');
+	if (first.by === 'field' || first.by === 'distance')
+		return fieldSubject(first.type ?? '', first.key ?? '');
 	return first.by;
 }
 
-export function sortFromValue(value: string, dir: 'asc' | 'desc'): SortKey[] {
+/**
+ * The sort for a choice. `from` is given for a location field, which sorts by distance from
+ * that position; the position may still be missing.
+ */
+export function sortFromValue(
+	value: string,
+	dir: 'asc' | 'desc',
+	from?: { lat?: number; lon?: number }
+): SortKey[] {
 	if (value === 'name' || value === 'created' || value === 'updated' || value === 'edited')
 		return [{ by: value, dir }];
 	const field = parseFieldSubject(value);
-	if (field) return [{ by: 'field', type: field.type, key: field.key, dir }];
-	return [];
+	if (!field) return [];
+	const key = { type: field.type, key: field.key, dir };
+	if (!from) return [{ by: 'field', ...key }];
+	return [{ by: 'distance', ...key, ...from }];
 }
 
 export function isDateCondition(c: Condition): c is DateCondition {
