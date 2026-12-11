@@ -27,6 +27,35 @@ SHAPES: Final[Mapping[str, Mapping[str, Any]]] = {
     "url": {"type": "string", "format": "uri"},
     "list": {"type": "array", "items": {"type": "string"}},
     "choice": {"type": "string"},
+    "location": {
+        "type": "object",
+        "properties": {
+            "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90,
+            },
+            "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180,
+            },
+            "label": {"title": "Place", "type": "string"},
+            "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": ["typed", "device", "lookup", "photo"],
+            },
+            "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0,
+            },
+        },
+        "required": ["lat", "lon"],
+    },
 }
 # What the frontend's field keys look like; `__proto__` and `constructor` would be
 # found on every object there.

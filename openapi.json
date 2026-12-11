@@ -54209,7 +54209,8 @@
           "partialdate",
           "url",
           "tags",
-          "list"
+          "list",
+          "location"
         ],
         "title": "NewFieldKind",
         "description": "The kinds a field added from a review can have: none that needs choices."

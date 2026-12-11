@@ -9,7 +9,7 @@ and an unregistered kind converts nothing.
 
 import math
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Final
 
 from app.shared_kernel.dates import read_date
@@ -93,8 +93,32 @@ def to_number(value: object) -> int | float | None:
     return value
 
 
+def _degrees(value: object, limit: int) -> float | None:
+    number = to_number(value) if _is_number(value) else None
+    return None if number is None or not -limit <= number <= limit else number
+
+
+def to_location(value: object) -> dict[str, object] | None:
+    """A place with its point, as a location field holds it, else `None`.
+
+    Only a source or a lookup gives one: words alone are never turned into a point.
+    """
+    if not isinstance(value, Mapping):
+        return None
+    lat = _degrees(value.get("lat"), 90)
+    lon = _degrees(value.get("lon"), 180)
+    if lat is None or lon is None:
+        return None
+    place: dict[str, object] = {"lat": lat, "lon": lon, "source": "lookup"}
+    if label := _words(value.get("label")):
+        place["label"] = label
+    return place
+
+
 def _words(value: object) -> str | None:
-    """One value as text, or `None` if it has none."""
+    """One value as text, or `None` if it has none. A place is its name."""
+    if isinstance(value, Mapping):
+        value = value.get("label")
     if isinstance(value, str):
         return value.strip() or None
     if _is_number(value):
@@ -165,6 +189,7 @@ def default_converters() -> ConverterRegistry:
     registry.register("url", to_web_address)
     registry.register("tags", to_tags)
     registry.register("list", to_ordered_list)
+    registry.register("location", to_location)
     return registry
 
 

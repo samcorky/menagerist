@@ -166,6 +166,9 @@ describe('statusWords', () => {
 describe('valueText', () => {
 	it('shows each kind of value as text a person can read', () => {
 		expect(valueText('Dune')).toBe('Dune');
+		expect(valueText({ lat: 50.2632, lon: -5.051, label: 'Truro' })).toBe(
+			'Truro (50.2632, -5.051)'
+		);
 		expect(valueText(412)).toBe('412');
 		expect(valueText(['Frank Herbert', 'Brian Herbert'])).toBe('Frank Herbert, Brian Herbert');
 		expect(valueText({ a: 1 })).toBe('{"a":1}');

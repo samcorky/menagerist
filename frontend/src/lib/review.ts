@@ -1,3 +1,4 @@
+import { locationText } from '$lib/field-types/location/format';
 import type {
 	ApplyReviewRequest,
 	FieldStatus,
@@ -114,7 +115,7 @@ export function valueText(value: unknown): string {
 	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 	if (typeof value === 'number') return String(value);
 	if (Array.isArray(value)) return value.map(valueText).filter(Boolean).join(', ');
-	return JSON.stringify(value);
+	return locationText(value) || JSON.stringify(value);
 }
 
 /** A source's field name as a label: `page_count` reads "Page count". */

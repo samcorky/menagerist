@@ -28,6 +28,7 @@ class TargetKind(StrEnum):
     ORDERED_LIST = "list"
     CHOICE = "choice"
     MULTI_CHOICE = "multichoice"
+    LOCATION = "location"
 
 
 # Kinds that hold only what the field offers.

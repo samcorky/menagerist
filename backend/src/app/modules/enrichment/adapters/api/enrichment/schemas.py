@@ -877,6 +877,7 @@ class NewFieldKind(StrEnum):
     URL = "url"
     TAGS = "tags"
     ORDERED_LIST = "list"
+    LOCATION = "location"
 
 
 def _new_kinds(kinds: tuple[TargetKind, ...]) -> list[NewFieldKind]:

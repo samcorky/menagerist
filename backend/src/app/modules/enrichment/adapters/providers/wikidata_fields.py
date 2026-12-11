@@ -36,6 +36,8 @@ _REFERENCES: dict[str, dict[str, str]] = {
 }
 # Fields that hold one name rather than a list of them.
 _SINGLE = frozenset({"original_language", "birth_place"})
+# Fields that name a place, which carry its point where the place's record has one.
+_PLACES = frozenset({"birth_place"})
 _CREDITS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "movie": (("directors", "Directed by", "P57"), ("cast", "Cast", "P161")),
     "tv": (("creators", "Created by", "P170"), ("cast", "Cast", "P161")),
@@ -57,6 +59,23 @@ def referenced(kind: str, record: Entity) -> list[str]:
     ]
 
 
+def places(kind: str, record: Entity) -> list[str]:
+    """The records whose coordinates `fields_of` needs as well as their names."""
+    return [
+        item
+        for field, prop in _REFERENCES[kind].items()
+        if field in _PLACES
+        for item in _listed(record, prop)[:1]
+    ]
+
+
+def _place(entity: Entity) -> object:
+    """A place's name, with its point where it has one."""
+    name = str(claims.label(entity))
+    point = claims.coordinates(entity)
+    return name if point is None else {"lat": point[0], "lon": point[1], "label": name}
+
+
 def labelled(named: Mapping[str, Entity], ids: Iterable[str]) -> list[Entity]:
     """The records among `ids` that have a name, in order."""
     return [e for item in ids if (e := named.get(item)) and claims.label(e)]
@@ -75,7 +94,11 @@ def fields_of(
     """The record's fields, bar its own id and address."""
     names: dict[str, object] = {}
     for field, prop in _REFERENCES[kind].items():
-        found = [str(claims.label(e)) for e in labelled(named, _listed(record, prop))]
+        entities = labelled(named, _listed(record, prop))
+        if field in _PLACES:
+            names[field] = next((_place(e) for e in entities), None)
+            continue
+        found = [str(claims.label(e)) for e in entities]
         names[field] = next(iter(found), None) if field in _SINGLE else found
     title = claims.label(record) or ""
     description = claims.text(record, "descriptions")

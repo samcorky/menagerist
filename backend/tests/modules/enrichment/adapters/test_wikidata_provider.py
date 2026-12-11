@@ -235,6 +235,60 @@ async def test_a_date_is_given_as_precisely_as_the_source_knows_it(
     assert record.fields["birth_date"] == expected
 
 
+def _statement(value: object) -> dict[str, Any]:
+    return {"rank": "normal", "mainsnak": {"datavalue": {"value": value}}}
+
+
+def _town(**coordinate: object) -> dict[str, Any]:
+    return {
+        "id": "Q65",
+        "labels": {"en": {"value": "Truro"}},
+        "claims": {"P625": [_statement(coordinate)]},
+    }
+
+
+EARTH = "http://www.wikidata.org/entity/Q2"
+
+
+async def test_a_birthplace_carries_its_point() -> None:
+    """The place's own record says where it is."""
+    http = Wikidata(
+        Q42=_person(P19=[_statement({"id": "Q65"})]),
+        Q65=_town(latitude=50.263195123, longitude=-5.051, globe=EARTH),
+    )
+
+    record = await WikidataProvider(http).fetch("person", "Q42")
+
+    assert record.fields["birth_place"] == {
+        "lat": 50.263195,
+        "lon": -5.051,
+        "label": "Truro",
+    }
+
+
+@pytest.mark.parametrize(
+    "coordinate",
+    [
+        {"latitude": 1, "longitude": 1, "globe": "http://www.wikidata.org/entity/Q405"},
+        {"latitude": 91, "longitude": 0, "globe": EARTH},
+        {"latitude": 0, "longitude": 181, "globe": EARTH},
+        {"globe": EARTH},
+    ],
+    ids=["on the moon", "past a pole", "past 180", "no numbers"],
+)
+async def test_a_birthplace_with_no_point_on_earth_is_its_name(
+    coordinate: dict[str, object],
+) -> None:
+    """A name is still worth having."""
+    http = Wikidata(
+        Q42=_person(P19=[_statement({"id": "Q65"})]), Q65=_town(**coordinate)
+    )
+
+    record = await WikidataProvider(http).fetch("person", "Q42")
+
+    assert record.fields["birth_place"] == "Truro"
+
+
 async def test_a_sparse_record_leaves_fields_empty_and_asks_for_no_labels() -> None:
     """Nothing referred to means no second request."""
     http = Wikidata(Q42=_person())
