@@ -5,12 +5,15 @@ The rule is shared with other adapters through
 """
 
 import math
-from collections.abc import Mapping
+import uuid
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
 # The mean radius of the Earth (IUGG), for the great-circle distance on a sphere.
 EARTH_RADIUS_M: Final = 6_371_008.8
+# How many items a group lists when they are all at one spot.
+SPOT_ITEMS: Final = 10
 # Half way round the world: nothing is farther.
 MAX_RADIUS_M: Final = math.pi * EARTH_RADIUS_M
 
@@ -115,3 +118,83 @@ def in_box(lat: float, lon: float, box: Box) -> bool:
     if box.west <= box.east:
         return box.west <= lon <= box.east
     return lon >= box.west or lon <= box.east
+
+
+@dataclass(frozen=True, kw_only=True)
+class PointField:
+    """One location field; `sub_key` is a table's column, else empty."""
+
+    key: str
+    sub_key: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class PointGroup:
+    """The places in one square of a map's grid.
+
+    `lat` and `lon` are their mean and `area` the smallest box holding them.
+    `node_ids` lists whose they are only when they are all at one spot, where
+    zooming in would never part them.
+    """
+
+    count: int
+    lat: float
+    lon: float
+    area: Box
+    node_ids: tuple[uuid.UUID, ...] = ()
+
+
+def east_of(west: float, lon: float) -> float:
+    """Degrees travelled eastwards from `west` to `lon`, from 0 to 360."""
+    return lon - west + 360 if lon < west else lon - west
+
+
+def longitude(degrees: float) -> float:
+    """Bring a longitude carried past the 180th meridian back into range."""
+    return degrees - 360 if degrees > 180 else degrees
+
+
+def grid_cell(area: Box, columns: int) -> float:
+    """The side in degrees of a square that cuts the longer side into `columns`."""
+    width = area.east - area.west
+    if width <= 0:
+        width += 360
+    return max(width, area.north - area.south, 1e-6) / columns
+
+
+def group_points(
+    points: Iterable[tuple[uuid.UUID, float, float]], area: Box, cell: float
+) -> list[PointGroup]:
+    """Group the (item, latitude, longitude) points inside `area` by grid square.
+
+    Groups come south to north, then west to east.
+    """
+    squares: dict[tuple[int, int], list[tuple[uuid.UUID, float, float]]] = {}
+    for node_id, lat, lon in points:
+        if not in_box(lat, lon, area):
+            continue
+        east = east_of(area.west, lon)
+        square = (math.floor((lat - area.south) / cell), math.floor(east / cell))
+        squares.setdefault(square, []).append((node_id, lat, east))
+    groups: list[PointGroup] = []
+    for square in sorted(squares):
+        members = squares[square]
+        lats = [lat for _, lat, _ in members]
+        easts = [east for _, _, east in members]
+        one_spot = min(lats) == max(lats) and min(easts) == max(easts)
+        ids = sorted(node_id for node_id, _, _ in members)[:SPOT_ITEMS]
+        groups.append(
+            PointGroup(
+                count=len(members),
+                lat=sum(lats) / len(members),
+                lon=longitude(area.west + sum(easts) / len(members)),
+                area=Box(
+                    south=min(lats),
+                    west=longitude(area.west + min(easts)),
+                    north=max(lats),
+                    east=longitude(area.west + max(easts)),
+                ),
+                node_ids=tuple(dict.fromkeys(ids)) if one_spot else (),
+            )
+        )
+    return groups

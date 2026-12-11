@@ -50,6 +50,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_item_fields_use_case,
     get_list_node_history_use_case,
     get_list_nodes_use_case,
+    get_map_nodes_use_case,
     get_preview_duplicate_use_case,
     get_promote_extra_schema_field_use_case,
     get_purge_deleted_node_use_case,
@@ -72,6 +73,8 @@ from app.modules.graph.adapters.api.node.schemas import (
     NodeAggregateResponse,
     NodeContentsEntryResponse,
     NodeCountResponse,
+    NodeMapRequest,
+    NodeMapResponse,
     NodeResponse,
     NodeSearchCountsRequest,
     NodeSearchCountsResponse,
@@ -119,6 +122,7 @@ from app.modules.graph.application.list_node_history import (
     ListNodeHistoryQuery,
 )
 from app.modules.graph.application.list_nodes import ListNodes, ListNodesQuery, NodeSort
+from app.modules.graph.application.map_nodes import MapNodes, MapNodesQuery
 from app.modules.graph.application.preview_duplicate import (
     PreviewDuplicate,
     PreviewDuplicateQuery,
@@ -149,6 +153,7 @@ from app.modules.graph.domain.errors import (
     NodeTypeNotFoundError,
     RelationshipHoldsNothingError,
 )
+from app.modules.graph.domain.location import PointField
 from app.modules.graph.domain.query import InvalidQueryError
 from app.modules.graph.domain.reach import InvalidReachDepthError, ReachTooLargeError
 from app.shared_kernel.actor import Actor
@@ -300,6 +305,45 @@ async def search_nodes(
         actor,
     )
     return NodeSearchResponse.from_result(result)
+
+
+@router.post(
+    "/map",
+    response_model=NodeMapResponse,
+    operation_id="map_nodes",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses={
+        **RATE_LIMITED_RESPONSE,
+        **error_response(
+            InvalidQueryError, detail="where.children[0]: Unknown condition kind."
+        ),
+    },
+)
+async def map_nodes(
+    body: NodeMapRequest,
+    use_case: Annotated[MapNodes, Depends(get_map_nodes_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> NodeMapResponse:
+    """Group the places of the items a condition tree matches, for a map.
+
+    `query` is as for `POST /nodes/search`; its sort is ignored. The area is cut
+    into squares and each with places in it is one group, so the answer stays
+    small however many items there are.
+    """
+    result = await use_case.handle(
+        MapNodesQuery(
+            query=body.query,
+            area=body.area.to_domain(),
+            columns=body.columns,
+            field=(
+                PointField(key=body.field.key, sub_key=body.field.sub_key)
+                if body.field
+                else None
+            ),
+        ),
+        actor,
+    )
+    return NodeMapResponse.from_result(result)
 
 
 @router.post(

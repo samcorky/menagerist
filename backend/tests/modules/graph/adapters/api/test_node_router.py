@@ -1006,3 +1006,32 @@ def test_aggregate_nodes_groups_by_a_related_item() -> None:
     ]
     assert other["id"] != film["id"]
     assert missing.status_code == 400
+
+
+def test_map_nodes_groups_places_and_counts_the_rest() -> None:
+    """POST /nodes/map answers with groups, their items and the unplaced count."""
+    client = TestClient(_app_with_in_memory_graph())
+    spot = {"lat": 50.26, "lon": -5.05}
+    placed = client.post(
+        "/api/v1/nodes", json={"name": "Plaque", "attributes": {"where": spot}}
+    ).json()
+    client.post("/api/v1/nodes", json={"name": "Nowhere"})
+    body = {
+        "query": {"v": 1},
+        "area": {"south": 40, "west": -10, "north": 60, "east": 10},
+    }
+
+    every = client.post("/api/v1/nodes/map", json=body)
+    other = client.post("/api/v1/nodes/map", json={**body, "field": {"key": "x"}})
+
+    assert every.status_code == 200
+    [group] = every.json()["groups"]
+    assert (group["count"], group["items"][0]["id"]) == (1, placed["id"])
+    assert group["area"] == {
+        "south": 50.26,
+        "west": -5.05,
+        "north": 50.26,
+        "east": -5.05,
+    }
+    assert every.json()["unplaced"] == 1
+    assert (other.json()["groups"], other.json()["unplaced"]) == ([], 2)

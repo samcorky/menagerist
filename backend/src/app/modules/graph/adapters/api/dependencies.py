@@ -67,6 +67,7 @@ from app.modules.graph.application.list_shared_subtype_fields import (
     ListSharedSubtypeFields,
 )
 from app.modules.graph.application.list_subtypes import ListSubtypes
+from app.modules.graph.application.map_nodes import MapNodes
 from app.modules.graph.application.plan_parent_change import PlanParentChange
 from app.modules.graph.application.preview_duplicate import PreviewDuplicate
 from app.modules.graph.application.promote_extra_schema_field import (
@@ -200,6 +201,15 @@ def get_search_nodes_use_case(
     today: Annotated[Today, Depends(get_today)],
 ) -> SearchNodes:
     return SearchNodes(repos, guard, item_covers=item_covers, today=today)
+
+
+def get_map_nodes_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    item_covers: Annotated[MediaItemCovers, Depends(get_item_covers)],
+    today: Annotated[Today, Depends(get_today)],
+) -> MapNodes:
+    return MapNodes(repos, guard, item_covers=item_covers, today=today)
 
 
 def get_search_node_counts_use_case(

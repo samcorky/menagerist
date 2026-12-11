@@ -136,6 +136,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.PurgeNodeTypeAttribute": "graph:node_type:purge_attribute",
     "graph.AggregateNodes": "graph:item:read",
     "graph.SearchNodeCounts": "graph:item:read",
+    "graph.MapNodes": "graph:item:read",
     "graph.SearchNodes": "graph:item:read",
     "graph.RestoreNode": "graph:item:write",
     "graph.UpdateEdge": "graph:item:write",
