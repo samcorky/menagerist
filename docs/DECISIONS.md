@@ -2832,3 +2832,58 @@ The world's libraries file one name many ways, and VIAF joins their authority fi
 **Decision:** `credit-logos/musicbrainz.svg` is `MusicBrainz_logo_mini.svg` from the MetaBrainz design system, and `credit-logos/viaf.svg` is [VIAF icon.svg](https://commons.wikimedia.org/wiki/File:VIAF_icon.svg) from Wikimedia Commons. Both are unaltered and only name the source.
 
 **Tradeoffs:** neither source asks for its logo. Commons marks the VIAF drawing public domain, though the mark is still VIAF's (OCLC), and no licence file was found for the MetaBrainz design system. If either owner objects, deleting the file removes the logo.
+
+---
+
+## Locations: a plain value, searched with PostGIS, and providers the administrator chooses (2026-12-10)
+
+Decides #913, ahead of the location field (#912).
+
+**Value:** a field of `kind: location` holds an object, as money does: `{ "lat", "lon" }` in decimal degrees (WGS 84), with optional `label` (a place name or address as text), `source` (`typed`, `device`, `lookup` or `photo`) and `accuracy_m`. It may be a group sub-field. Coordinates keep at most six decimal places (about 0.1 m).
+
+**Distance:** the great-circle (haversine) distance on a sphere of radius 6,371,008.8 m. That rule alone decides whether an item is within a distance, in SQL and in the in-memory evaluator, with one contract in `shared/contracts`. An index only narrows the candidates, so it cannot change a result. PostGIS's spherical distance differed from the rule by at most 5 parts in a billion over 100,000 pairs.
+
+**Database:** PostGIS, chosen so that areas ("what did I find inside Cornwall?") can follow points. Areas and routes are not in the first version of the location field.
+
+**Storage:** the item's attributes stay the source of truth. Each location is also written, in the same transaction, to a points table (item, field, owner, latitude, longitude), because every field has its own key inside the attributes and no single index can cover them. The columns are plain numbers; a GiST index on the owner and the point as `geography` (with `btree_gist` for the owner) serves both "within a distance" and "nearest". A function used in the index must name PostGIS's types and functions in full (`public.geography`): PostgreSQL 18 builds indexes with a restricted search path.
+
+**Image:** the compose files move to `postgis/postgis:18-3.6-alpine`. The official images are built for amd64 only, so a commented line beside it names the community [`imresamu/postgis:18-3.6-alpine`](https://github.com/ImreSamu/docker-postgis) for arm64, as [Dawarich](https://github.com/Freika/dawarich/blob/master/docker/docker-compose.yml) does. Both stay on Alpine, so an existing database keeps its data: swapping `postgres:18-alpine` for the PostGIS image over a test volume kept the sort order, passed an index check and enabled PostGIS with no warnings. The arm64 image has not been run.
+
+**Measured:** 300,000 points, 70% in 200 clusters, one owner holding 98% of them and a second the rest; one CPU and 1 GB on a desktop PC; median of five warm runs. "Within 5 km" returned the same 315 points every way.
+
+| Method                                 | Within 5 km | Nearest 50 | Index |
+| -------------------------------------- | ----------- | ---------- | ----- |
+| Scan the items' JSON, no index         | 419 ms      | 470 ms     |       |
+| `cube` on owner and x, y, z            | not timed   | 0.7 ms     | 58 MB |
+| PostGIS `geography` on owner and point | 9.7 ms      | 10.0 ms    | 40 MB |
+
+The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
+
+**Rejected:**
+
+- **`cube` alone:** faster (about 1 ms against 10), no image change and no superuser, but it only does points. Areas would later mean moving to PostGIS anyway.
+- **`cube` with `earthdistance`:** no better than `cube`, and needs a superuser.
+- **Our own image** (`postgres:18` plus the `postgresql-18-postgis-3` package): it builds and runs for amd64 and arm64 from official sources, but we would have to publish and update it, it is 722 MB against 529, and being Debian-based an existing database would need a backup and restore.
+
+**What it costs:**
+
+- The database image grows from 304 MB to 529 MB.
+- An existing install must change its database image before upgrading, or the migration fails. A self-managed server needs PostGIS installed and a superuser to run `CREATE EXTENSION postgis`.
+- PostGIS adds a `spatial_ref_sys` table. The backup reflects every table, so it must skip that one.
+- Development, CI and the integration tests move to the same image.
+
+**Precision and privacy:** the exact point is stored. A location field says how much of it leaves the app: exact (the default), about 100 m, 1 km or 10 km (three, two or one decimal places), or left out. Rounding on save was rejected: a find spot or a hiding place rounded to 1 km cannot be found again, and nothing brings it back. The risk is what other people are sent, so (#925):
+
+- Every export and shared link takes locations through one function that applies the setting, each with a test, and says what it will include before sending. Backups are not exports: they keep the exact point.
+- A less precise field also leaves out the place name, which may be a full address.
+- Someone who is not allowed the exact point must not be able to search by distance from it, which would narrow it down.
+- Photos can carry GPS data of their own, whatever the field says. Stripping it is part of #925.
+
+**Providers:** none by default, so an install calls nobody until an administrator turns one on.
+
+- **Map tiles:** a URL template with its attribution text and highest zoom. OpenStreetMap's own server is a documented example, not a built-in default: its [tile policy](https://operations.osmfoundation.org/policies/tiles/) gives no service guarantee, requires visible attribution, a `Referer` and caching, and forbids bulk or offline fetching.
+- **Address lookup:** a port, `search(text)` returning places (`lat`, `lon`, `label`, `attribution`), each provider declaring its key, rate limit and whether results may be stored, as enrichment providers do. [Photon](https://photon.komoot.io/) ships first, with a configurable address so a self-hosted one can be used; the public server asks for fair use and guarantees nothing.
+- **Later:** Nominatim, whose [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request a second across all of an application's users, forbids autocomplete and requires an identifying `User-Agent`, which many independent installs cannot honour together on the public server. Keyed commercial hosts, whose terms have not been checked.
+- **Google:** not in the first version. Its [geocoding policy](https://developers.google.com/maps/documentation/geocoding/policies) allows coordinates to be cached for 30 days only, which does not fit a place kept on an item, and its tiles need their own attribution and caching rules.
+
+**Still open for later issues:** how the points table is rebuilt when a field's kind or an item's type changes (#920), and which map library draws the map (#918). Timings on a Raspberry Pi have not been taken.
