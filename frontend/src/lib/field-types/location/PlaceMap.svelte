@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type * as Leaflet from 'leaflet';
-	import { preferences } from '$lib/preferences.svelte';
 	import type { MapTilesResponse } from '$lib/api/client';
-	import { arrowStep, plainText, tidyPoint } from './map-helpers';
+	import { baseMap, loadLeaflet, PIN } from './map-base';
+	import { arrowStep, tidyPoint } from './map-helpers';
 	import type { Point } from './maps';
 
 	// A map of one place. With `onmove` the pin can be put and moved: by clicking, dragging,
@@ -23,10 +23,6 @@
 
 	// Close enough to place it, without a tile giving away the very spot.
 	const ZOOM = 15;
-	const PIN =
-		'<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true">' +
-		'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" fill="currentColor" stroke="white" stroke-width="1.5"/>' +
-		'<circle cx="12" cy="10" r="3" fill="white"/></svg>';
 
 	let failed = $state(false);
 	let map = $state.raw<Leaflet.Map | null>(null);
@@ -84,38 +80,22 @@
 		let made: Leaflet.Map | null = null;
 		let resized: ResizeObserver | null = null;
 		void (async () => {
-			const [{ default: L }] = await Promise.all([
-				import('leaflet'),
-				import('leaflet/dist/leaflet.css')
-			]);
+			const L = await loadLeaflet();
 			if (gone) return;
 			library = L;
-			const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 			const start = untrack(() => point);
-			made = L.map(node, {
-				center: start ? [start.lat, start.lon] : [30, 0],
-				zoom: start ? Math.min(ZOOM, tiles.max_zoom) : 1,
-				// A page scroll that passes over the map must not zoom it.
-				scrollWheelZoom: false,
-				zoomAnimation: !still,
-				fadeAnimation: !still,
-				markerZoomAnimation: !still,
-				inertia: !still
-			});
-			made.attributionControl.setPrefix(false);
-			let drawn = 0;
-			L.tileLayer(tiles.url, {
-				maxZoom: tiles.max_zoom,
-				attribution: plainText(tiles.attribution)
-			})
-				.on('tileload', () => {
-					drawn += 1;
-					failed = false;
-				})
-				.on('tileerror', () => (failed = drawn === 0))
-				.addTo(made);
-			const miles = untrack(() => preferences.value('maps.distance_units')) === 'miles';
-			L.control.scale({ metric: !miles, imperial: miles }).addTo(made);
+			made = baseMap(
+				L,
+				node,
+				tiles,
+				{
+					center: start ? [start.lat, start.lon] : [30, 0],
+					zoom: start ? Math.min(ZOOM, tiles.max_zoom) : 1,
+					// A page scroll that passes over the map must not zoom it.
+					scrollWheelZoom: false
+				},
+				(none) => (failed = none)
+			);
 			made.on('click', (event) => {
 				if (!onmove) return;
 				place({ lat: event.latlng.lat, lon: event.latlng.lng });
@@ -162,12 +142,3 @@
 		<p class="text-xs text-muted-foreground" role="status">The map pictures could not be loaded.</p>
 	{/if}
 </div>
-
-<style>
-	:global(.place-pin) {
-		color: var(--primary);
-	}
-	:global(.dark .leaflet-tile-pane) {
-		filter: brightness(0.75) contrast(1.1);
-	}
-</style>
