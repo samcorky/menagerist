@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 
 test('explore: places show on a map, and one opens its item', async ({ page, request }) => {
@@ -62,4 +63,75 @@ test('explore: says when a search has no places, rather than none here', async (
 	await page.goto(`/explore/map?q=nowhere${Date.now()}`);
 	await expect(page.getByText('Nothing that matches has a place')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0);
+});
+
+/** Two places and an item without one, all named after `word`. */
+async function placed(request: APIRequestContext, word: string): Promise<string[]> {
+	const ids: string[] = [];
+	for (const [name, attributes] of [
+		['Plaque', { spot: { lat: 50.2632, lon: -5.051 } }],
+		['Post box', { spot: { lat: 57.4778, lon: -4.2247 } }],
+		['Postcard', {}]
+	] as const) {
+		const made = await request.post('/api/v1/nodes', {
+			data: { name: `${name} ${word}`, attributes }
+		});
+		expect(made.status(), await made.text()).toBe(201);
+		ids.push((await made.json()).id);
+	}
+	return ids;
+}
+
+test('items: the map view shows what the search finds, and is remembered (#921)', async ({
+	page,
+	request
+}) => {
+	const word = `browsed${Date.now()}`;
+	await placed(request, word);
+
+	await page.goto(`/items?q=${word}`);
+	await page.getByRole('button', { name: 'Map view' }).click();
+
+	const map = page.getByTestId('cluster-map');
+	await expect(map.locator('.place-pin')).toHaveCount(2);
+	const count = page.getByRole('status').filter({ hasText: 'in view' });
+	await expect(count).toHaveText('2 places in view · 1 item has no place');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/items-map.png` });
+	// Nothing to sort or tick on a map.
+	await expect(page.getByLabel('Sort by')).toHaveCount(0);
+
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Map view' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(map.locator('.place-pin')).toHaveCount(2);
+
+	await page.getByRole('button', { name: 'List view' }).click();
+	await expect(map).toHaveCount(0);
+	await expect(page.getByLabel('Sort by')).toBeVisible();
+});
+
+test('collections: the map view shows only what the collection holds (#921)', async ({
+	page,
+	request
+}) => {
+	const word = `held${Date.now()}`;
+	const [plaque, , postcard] = await placed(request, word);
+	const made = await request.post('/api/v1/collections', { data: { name: `Trip ${word}` } });
+	expect(made.status(), await made.text()).toBe(201);
+	const collection = await made.json();
+	const added = await request.put(`/api/v1/collections/${collection.id}/items`, {
+		data: { item_ids: [plaque, postcard] }
+	});
+	expect(added.ok(), await added.text()).toBe(true);
+
+	await page.goto(`/collections/${collection.id}`);
+	await page.getByRole('button', { name: 'Map view' }).click();
+
+	await expect(page.getByTestId('cluster-map').locator('.place-pin')).toHaveCount(1);
+	await expect(page.getByRole('status').filter({ hasText: 'in view' })).toHaveText(
+		'1 place in view · 1 item has no place'
+	);
 });
