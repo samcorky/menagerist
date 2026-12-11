@@ -1,4 +1,5 @@
 import { OPERATOR_LABELS, operatorTakesValue } from './operators';
+import { fromMetres, isBoxValue, isNearValue, UNIT_LABELS, type DistanceUnits } from './place';
 import {
 	isGroup,
 	MAX_CONNECTION_DEPTH,
@@ -19,6 +20,8 @@ export type RelationshipInfo = {
 };
 
 export type SummaryLookup = {
+	/** What distances are written in; kilometres when absent. */
+	distanceUnits?(): DistanceUnits;
 	typeLabel(slug: string): string;
 	/** The label of a media set by its key; when absent the key is shown as words. */
 	mediaSetLabel?(key: string): string | null;
@@ -97,16 +100,24 @@ function safeJson(value: unknown): string {
 }
 
 /** One value as text: field references, money, booleans and plain scalars. */
-function operandText(operand: Operand | unknown): string {
+function operandText(operand: Operand | unknown, units: DistanceUnits = 'kilometres'): string {
 	if (typeof operand === 'boolean') return operand ? 'yes' : 'no';
 	if (isRec(operand)) {
+		if (isNearValue(operand)) {
+			const far = `${fromMetres(operand.radius_m, units)} ${UNIT_LABELS[units]}`;
+			return `${far} of ${operand.lat}, ${operand.lon}`;
+		}
+		if (isBoxValue(operand)) {
+			const { south, north, west, east } = operand;
+			return `latitude ${south} to ${north}, longitude ${west} to ${east}`;
+		}
 		if (typeof operand.ref === 'string') return operand.ref;
 		if (typeof operand.rel === 'string') return operand.rel;
 		if (typeof operand.value === 'number' && typeof operand.currency === 'string')
 			return `${operand.value.toFixed(2)} ${operand.currency}`;
 		return safeJson(operand);
 	}
-	if (Array.isArray(operand)) return operand.map(operandText).join(', ');
+	if (Array.isArray(operand)) return operand.map((each) => operandText(each)).join(', ');
 	return String(operand);
 }
 
@@ -116,12 +127,15 @@ function valueText(op: string, value: Value | undefined, format: Format = operan
 	if (value === undefined) return '';
 	if (op === 'between' && Array.isArray(value) && value.length === 2)
 		return `${format(value[0])} and ${format(value[1])}`;
-	return Array.isArray(value) ? value.map(format).join(', ') : format(value);
+	return Array.isArray(value) ? value.map((each) => format(each)).join(', ') : format(value);
 }
 
 /** Uses the lookup's formatter for plain operands; references and offsets stay as they are. */
 function fieldFormat(c: Extract<Condition, { kind: 'field' }>, lookup: SummaryLookup): Format {
 	return (operand) => {
+		// A place to search around is not a value of the field, so no field formatter reads it.
+		if (isNearValue(operand) || isBoxValue(operand))
+			return operandText(operand, lookup.distanceUnits?.());
 		if (isRec(operand) && typeof operand.ref === 'string')
 			return lookup.fieldLabel(c.type ?? '', operand.ref);
 		const plain = !(isRec(operand) && ('ref' in operand || 'rel' in operand));
@@ -176,11 +190,18 @@ function fieldHead(
 	return { head: `${lookup.typeLabel(c.type ?? '')}: ${field}`, kind };
 }
 
+/** How a place condition reads in a chip: "Where is within 5 km of …". */
+function placeWords(kind: string | null | undefined, op: string): string | undefined {
+	if (kind !== 'location') return undefined;
+	if (op === 'empty') return 'is not set';
+	return op === 'not_empty' ? 'is set' : undefined;
+}
+
 function describeField(c: Extract<Condition, { kind: 'field' }>, lookup: SummaryLookup): string {
 	const { head, kind } = fieldHead(c, lookup);
 	if (kind && DATE_KINDS.has(kind) && operatorTakesValue(c.op) && c.value !== undefined)
 		return `${head} ${datePhrase(c.op, c.value, fieldFormat(c, lookup))}`;
-	const op = OPERATOR_LABELS[c.op] ?? c.op;
+	const op = placeWords(kind, c.op) ?? OPERATOR_LABELS[c.op] ?? c.op;
 	const value = operatorTakesValue(c.op) ? valueText(c.op, c.value, fieldFormat(c, lookup)) : '';
 	return `${head} ${op}${value ? ` ${value}` : ''}`;
 }

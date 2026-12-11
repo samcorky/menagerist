@@ -2,6 +2,8 @@
 	import { untrack } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { coreForProp } from '$lib/field-types';
+	import BoxInput from '$lib/components/query-box-input.svelte';
+	import NearInput from '$lib/components/query-near-input.svelte';
 	import DateInput from '$lib/field-types/date/DateInput.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Combobox from '$lib/components/ui/combobox/index.js';
@@ -478,6 +480,10 @@
 			{@render operandInput(field, from, `${label} from`, (o, d) => setEnd(0, o, d))}
 			<span class="text-sm text-muted-foreground">and</span>
 			{@render operandInput(field, to, `${label} to`, (o, d) => setEnd(1, o, d))}
+		{:else if shape === 'near'}
+			<NearInput value={condition.value} {label} onchange={(v) => setValue(v, true)} />
+		{:else if shape === 'box'}
+			<BoxInput value={condition.value} {label} onchange={(v) => setValue(v, true)} />
 		{:else if shape === 'multi'}
 			{@const selected = stringList(condition.value)}
 			{@render chips(fieldOptions(field), selected, label, (o) => toggleListValue(selected, o))}

@@ -51,6 +51,7 @@ from app.modules.graph.adapters.persistence.search_sql import (
     search_clause,
     unaccent_ilike,
 )
+from app.modules.graph.domain.location import EARTH_RADIUS_M
 from app.modules.graph.domain.query import (
     COMPLEMENT_OPERATORS,
     CollectionCondition,
@@ -229,6 +230,29 @@ def _test_money(op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
     return and_(currency == value_currency, _cmp(op, amount, value))
 
 
+def _test_location(op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
+    lat = _num(j["lat"])
+    lon = _num(j["lon"])
+    if op == "within":
+        inside = and_(lat >= operand.south, lat <= operand.north)
+        east_of_west = lon >= operand.west
+        west_of_east = lon <= operand.east
+        if operand.west <= operand.east:
+            return and_(inside, east_of_west, west_of_east)
+        return and_(inside, or_(east_of_west, west_of_east))
+    # The haversine rule of `domain.location.distance_m`, in the same order.
+    half_phi = func.sin(func.radians(lat - operand.lat) / 2)
+    half_lambda = func.sin(func.radians(lon - operand.lon) / 2)
+    a = func.power(half_phi, 2) + (
+        func.cos(func.radians(operand.lat))
+        * func.cos(func.radians(lat))
+        * func.power(half_lambda, 2)
+    )
+    metres = 2 * EARTH_RADIUS_M * func.asin(func.least(1.0, func.sqrt(a)))
+    # `least` skips a NULL, which would put a missing point half way round.
+    return and_(lat.is_not(None), lon.is_not(None), metres <= operand.radius_m)
+
+
 def _test_date(op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
     return _ordered(op, _str(j).collate(_C), operand)
 
@@ -283,6 +307,7 @@ _TESTS: Final[Mapping[str, Callable[[str, _Expr, Any], _Bool]]] = {
     **dict.fromkeys(_NUMERIC, _test_numeric),
     **dict.fromkeys(_TEXTUAL, _test_text),
     "money": _test_money,
+    "location": _test_location,
     "date": _test_date,
     "partialdate": _test_partial_date,
     "choice": _test_choice,

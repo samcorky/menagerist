@@ -35,6 +35,6 @@ def test_an_invalid_location_is_refused(case: dict[str, Any]) -> None:
     assert case["keyword"] in keywords
 
 
-def test_a_location_is_not_yet_a_search_condition() -> None:
-    """Searching by place is a condition of its own (#920)."""
-    assert kind_of(CONTRACT["schema"]) is None
+def test_a_location_can_be_searched_by_place() -> None:
+    """Its schema is read as a kind with conditions of its own."""
+    assert kind_of(CONTRACT["schema"]) == "location"

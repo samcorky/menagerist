@@ -1,6 +1,77 @@
 {
   "valid": [
     {
+      "name": "near a point",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "near",
+              "value": {
+                "lat": 50.26,
+                "lon": -5.05,
+                "radius_m": 5000
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "within a box",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "within",
+              "value": {
+                "south": 49.9,
+                "west": -5.8,
+                "north": 50.9,
+                "east": -4.2
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "within a box over the 180th meridian",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "within",
+              "value": {
+                "south": -20,
+                "west": 170,
+                "north": -10,
+                "east": -170
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
       "name": "sort by edited desc",
       "query": {
         "v": 1,
@@ -2555,6 +2626,148 @@
     }
   ],
   "invalid": [
+    {
+      "name": "near without a place",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "near",
+              "value": 5
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "near given a box",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "near",
+              "value": {
+                "south": 49.9,
+                "west": -5.8,
+                "north": 50.9,
+                "east": -4.2
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "within given a point",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "within",
+              "value": {
+                "lat": 50.26,
+                "lon": -5.05,
+                "radius_m": 5000
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "near with no distance",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "near",
+              "value": {
+                "lat": 50,
+                "lon": 0,
+                "radius_m": 0
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "latitude off the globe",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "near",
+              "value": {
+                "lat": 91,
+                "lon": 0,
+                "radius_m": 10
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "box upside down",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "type": "film",
+              "key": "year",
+              "op": "within",
+              "value": {
+                "south": 2,
+                "west": 0,
+                "north": 1,
+                "east": 1
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
     {
       "name": "query is an array",
       "path": "",

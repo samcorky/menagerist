@@ -5,10 +5,10 @@ scenario in `test_node_search.py`.
 """
 
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, date
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from app.modules.graph.adapters.persistence.text_match import (
     description_blank,
@@ -16,6 +16,7 @@ from app.modules.graph.adapters.persistence.text_match import (
     sort_key,
     text_matches,
 )
+from app.modules.graph.domain.location import distance_m, in_box
 from app.modules.graph.domain.query import (
     COMPLEMENT_OPERATORS,
     CollectionCondition,
@@ -50,6 +51,7 @@ from app.modules.graph.domain.query import (
 if TYPE_CHECKING:
     from app.modules.graph.adapters.persistence.query_env import QueryEnv
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.location import Box, NearPoint
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.reach import ReachDirection
 
@@ -141,6 +143,19 @@ def _test_money(op: str, value: object, operand: Any) -> bool:  # noqa: ANN401
     )
 
 
+def _test_location(op: str, value: object, operand: Any) -> bool:  # noqa: ANN401
+    if not isinstance(value, Mapping):
+        return False
+    lat = _number(value.get("lat"))
+    lon = _number(value.get("lon"))
+    if lat is None or lon is None:
+        return False
+    if op == "within":
+        return in_box(lat, lon, cast("Box", operand))
+    near = cast("NearPoint", operand)
+    return distance_m(near.lat, near.lon, lat, lon) <= near.radius_m
+
+
 def _test_date(op: str, value: object, operand: Any) -> bool:  # noqa: ANN401
     if not isinstance(value, str):
         return False
@@ -181,16 +196,21 @@ def _test_checklist(op: str, value: object) -> bool:
     return open_rows if op == "incomplete" else bool(rows) and not open_rows
 
 
+_PLAIN_TESTS: Final[Mapping[str, Callable[[str, object, Any], bool]]] = {
+    "money": _test_money,
+    "location": _test_location,
+    "date": _test_date,
+    "partialdate": _test_partial_date,
+}
+
+
 def _test(kind: str, op: str, value: object, operand: Any) -> bool:  # noqa: ANN401
     """Whether a present, non-null `value` satisfies `op` against `operand`."""
     if kind in _NUMERIC:
         return _test_numeric(op, value, operand)
-    if kind == "money":
-        return _test_money(op, value, operand)
-    if kind == "date":
-        return _test_date(op, value, operand)
-    if kind == "partialdate":
-        return _test_partial_date(op, value, operand)
+    plain = _PLAIN_TESTS.get(kind)
+    if plain is not None:
+        return plain(op, value, operand)
     if kind in _TEXTUAL or kind == "choice":
         return _test_text(kind, op, value, operand)
     if kind == "boolean":

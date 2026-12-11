@@ -18,6 +18,7 @@ from app.modules.graph.application.field_kinds import (
     kind_of,
 )
 from app.modules.graph.application.schema_meta import NAMESPACE
+from app.modules.graph.domain.location import Box, NearPoint
 from app.modules.graph.domain.query import (
     ConnectionCondition,
     DateCondition,
@@ -114,6 +115,7 @@ _CHECKS: Final[Mapping[str, Callable[[Operand], bool]]] = {
     **dict.fromkeys(("number", "duration", "rating"), _is_number),
     **dict.fromkeys(_TEXT_KINDS, _is_text),
     "money": lambda operand: isinstance(operand, Money),
+    "location": lambda operand: isinstance(operand, NearPoint | Box),
     "date": _is_date,
     "partialdate": _is_partial_date,
     "boolean": lambda operand: isinstance(operand, bool),

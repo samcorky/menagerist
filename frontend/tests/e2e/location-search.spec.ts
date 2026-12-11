@@ -1,0 +1,85 @@
+import { test, expect, type Page } from './fixtures';
+import { ownedData, uniqueName } from './helpers';
+
+/** Finding items by place from the Filters panel. Conditions name this test's own item type. */
+
+const { makeItemType, cleanUp } = ownedData();
+const seededItemIds: string[] = [];
+
+test.afterEach(async ({ request }) => {
+	for (const id of seededItemIds.splice(0)) await request.delete(`/api/v1/nodes/${id}`);
+	await cleanUp(request);
+});
+
+const itemLink = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(name) });
+
+test('items are found near a place or the device, and by having none', async ({
+	page,
+	context,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Find'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					spot: {
+						title: 'Spot',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	const suffix = uniqueName('x').replace(/\W+/g, '');
+	const names = { truro: `Truro${suffix}`, london: `London${suffix}`, lost: `Lost${suffix}` };
+	for (const [name, attributes] of [
+		[names.truro, { spot: { lat: 50.2632, lon: -5.051 } }],
+		[names.london, { spot: { lat: 51.5074, lon: -0.1278 } }],
+		[names.lost, {}]
+	] as const) {
+		const made = await request.post('/api/v1/nodes', {
+			data: { name, type: type.slug, attributes }
+		});
+		expect(made.status(), await made.text()).toBe(201);
+		seededItemIds.push(((await made.json()) as { id: string }).id);
+	}
+
+	await page.goto('/items');
+	await page.getByRole('button', { name: /^Filters/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Filters' });
+	await dialog.getByRole('combobox', { name: 'Condition 1, field' }).click();
+	await page.getByPlaceholder('Search fields…').fill(`${type.label} Spot`);
+	await page.getByRole('option', { name: 'Spot', exact: true }).click();
+	await expect(dialog.getByLabel('Condition 1, operator')).toHaveValue('near');
+
+	await dialog.getByLabel('Condition 1, value, position').fill('50.266, -5.0527');
+	await expect(itemLink(page, names.truro)).toBeVisible();
+	await expect(itemLink(page, names.london)).toHaveCount(0);
+
+	// The device's own position, asked for when the button is pressed.
+	await context.grantPermissions(['geolocation']);
+	await context.setGeolocation({ latitude: 51.5, longitude: -0.12 });
+	await dialog.getByRole('button', { name: 'Near me' }).click();
+	await expect(itemLink(page, names.london)).toBeVisible();
+	await expect(itemLink(page, names.truro)).toHaveCount(0);
+
+	await dialog.getByLabel('Condition 1, value, distance in km').fill('400');
+	await expect(itemLink(page, names.truro)).toBeVisible();
+
+	// The link keeps the search, and the chip says what it is.
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await page.reload();
+	await expect(page.getByText(/Spot is within 400 km of 51\.5, -0\.12/)).toBeVisible();
+	await expect(itemLink(page, names.london)).toBeVisible();
+	await expect(itemLink(page, names.lost)).toHaveCount(0);
+
+	await page.getByRole('button', { name: /^Filters/ }).click();
+	await dialog.getByLabel('Condition 1, operator').selectOption({ label: 'is not set' });
+	await expect(itemLink(page, names.lost)).toBeVisible();
+	await expect(itemLink(page, names.london)).toHaveCount(0);
+});
