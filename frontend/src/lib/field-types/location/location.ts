@@ -23,6 +23,15 @@ register({
 				{ value: 'coordinates', label: 'Coordinates' }
 			],
 			default: 'both'
+		},
+		{
+			key: 'map',
+			label: 'Map',
+			choices: [
+				{ value: 'inline', label: 'Show on the page' },
+				{ value: 'button', label: 'Open on request' }
+			],
+			default: 'inline'
 		}
 	],
 	formatSummary: (value, prop) =>

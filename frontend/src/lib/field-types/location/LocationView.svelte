@@ -1,8 +1,10 @@
 <script lang="ts">
 	import Copy from '@lucide/svelte/icons/copy';
+	import MapIcon from '@lucide/svelte/icons/map';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { copyText } from '$lib/clipboard';
 	import { preferences } from '$lib/preferences.svelte';
 	import { readPropMeta } from '$lib/schema-meta';
@@ -20,6 +22,8 @@
 	}: { value: unknown; prop: JsonSchemaProperty; roomy?: boolean } = $props();
 
 	const display = $derived(readPropMeta(prop).display);
+	const inline = $derived(roomy && readPropMeta(prop).map !== 'button');
+	let looking = $state(false);
 	const coordinates = $derived(locationText(value, 'coordinates'));
 	const place = $derived(locationText(value, 'label'));
 	const point = $derived(pointOf(value));
@@ -43,6 +47,22 @@
 	{/if}
 	{#if href}
 		<div class="flex flex-wrap gap-2">
+			{#if !inline}
+				{#await mapSource() then tiles}
+					{#if tiles}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							class="pointer-coarse:h-11"
+							onclick={() => (looking = true)}
+						>
+							<MapIcon aria-hidden="true" />
+							Show map
+						</Button>
+					{/if}
+				{/await}
+			{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- another site or the device's map app -->
 			<Button
 				{href}
@@ -62,7 +82,7 @@
 			</Button>
 		</div>
 	{/if}
-	{#if roomy && point}
+	{#if inline && point}
 		{#await mapSource() then tiles}
 			{#if tiles}
 				<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
@@ -70,3 +90,16 @@
 		{/await}
 	{/if}
 </div>
+{#if !inline && point}
+	<ResponsiveDialog.Root bind:open={looking}>
+		<ResponsiveDialog.Content title={place || coordinates} size="lg">
+			<div class="mt-4">
+				{#await mapSource() then tiles}
+					{#if tiles}
+						<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
+					{/if}
+				{/await}
+			</div>
+		</ResponsiveDialog.Content>
+	</ResponsiveDialog.Root>
+{/if}
