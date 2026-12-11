@@ -73,6 +73,7 @@ def test_shell_lets_its_own_pages_use_the_camera_for_barcode_scanning(
     resp = client.get("/items")
 
     assert "camera=(self)" in resp.headers["Permissions-Policy"]
+    assert "geolocation=(self)" in resp.headers["Permissions-Policy"]
     assert "microphone=()" in resp.headers["Permissions-Policy"]
     assert "'wasm-unsafe-eval'" in resp.headers["Content-Security-Policy"]
     assert "'unsafe-eval'" not in resp.headers["Content-Security-Policy"].replace(
