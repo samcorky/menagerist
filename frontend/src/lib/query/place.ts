@@ -28,6 +28,13 @@ export function fromMetres(metres: number, units: DistanceUnits): number {
 const within = (value: unknown, limit: number) =>
 	typeof value === 'number' && Math.abs(value) <= limit;
 
+/** A latitude and longitude that are both there and on the globe, whatever else is too. */
+export function isPoint(value: unknown): value is { lat: number; lon: number } {
+	if (typeof value !== 'object' || value === null) return false;
+	const { lat, lon } = value as Record<string, unknown>;
+	return within(lat, 90) && within(lon, 180);
+}
+
 function hasKeys(value: unknown, keys: string): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && Object.keys(value).sort().join() === keys;
 }

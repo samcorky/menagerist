@@ -1,3 +1,5 @@
+import type { Catalogue } from '$lib/query/fields';
+import { nodeSortParams } from '$lib/query/sort-choices';
 import { describe, expect, it } from 'vitest';
 import {
 	applyDraft,
@@ -367,6 +369,20 @@ describe('sort', () => {
 			{ by: 'field', type: 'film', key: 'rating', dir: 'asc' }
 		]);
 		expect(sortValue(sortFromValue(value, 'asc'))).toBe(value);
+	});
+
+	it('sorts a location by distance, and sends nothing until it has a position', () => {
+		const value = fieldSubject('gig', 'where');
+		const waiting = sortFromValue(value, 'desc', {});
+		expect(waiting).toEqual([{ by: 'distance', type: 'gig', key: 'where', dir: 'desc' }]);
+		expect(sortValue(waiting)).toBe(value);
+
+		const empty = { v: 1 as const, where: null };
+		const catalogue = { fields: [], loaded: false } as unknown as Catalogue;
+		expect(applyDraft({ ...empty, sort: waiting }, catalogue).query.sort).toEqual([]);
+		const ready = sortFromValue(value, 'asc', { lat: 50, lon: -5 });
+		expect(applyDraft({ ...empty, sort: ready }, catalogue).query.sort).toEqual(ready);
+		expect(nodeSortParams(ready)).toEqual({});
 	});
 });
 

@@ -333,6 +333,26 @@ def _column_test(
     return _any_row(rows, _test_value(kind, op, cell, operand))
 
 
+def _metres(
+    lat: SQLColumnExpression[float],
+    lon: SQLColumnExpression[float],
+    from_lat: float,
+    from_lon: float,
+) -> ColumnElement[float]:
+    """The haversine rule of `domain.location.distance_m`, in the same order."""
+    half_phi = func.sin(func.radians(lat - from_lat) / 2)
+    half_lambda = func.sin(func.radians(lon - from_lon) / 2)
+    a = func.power(half_phi, 2) + (
+        func.cos(func.radians(from_lat))
+        * func.cos(func.radians(lat))
+        * func.power(half_lambda, 2)
+    )
+    return type_cast(
+        "ColumnElement[float]",
+        2 * EARTH_RADIUS_M * func.asin(func.least(1.0, func.sqrt(a))),
+    )
+
+
 def _by_place(condition: FieldCondition) -> _Bool:
     """Items with a point of this field near the place, or inside the box.
 
@@ -357,17 +377,8 @@ def _by_place(condition: FieldCondition) -> _Bool:
         # Two points are at least as far apart as their latitudes are, so this
         # band holds every match and is what the index narrows by.
         reach = math.degrees(near.radius_m / EARTH_RADIUS_M) + 1e-9
-        # The haversine rule of `domain.location.distance_m`, in the same order.
-        half_phi = func.sin(func.radians(lat - near.lat) / 2)
-        half_lambda = func.sin(func.radians(lon - near.lon) / 2)
-        a = func.power(half_phi, 2) + (
-            func.cos(func.radians(near.lat))
-            * func.cos(func.radians(lat))
-            * func.power(half_lambda, 2)
-        )
-        metres = 2 * EARTH_RADIUS_M * func.asin(func.least(1.0, func.sqrt(a)))
         where += [lat >= near.lat - reach, lat <= near.lat + reach]
-        where.append(metres <= near.radius_m)
+        where.append(_metres(lat, lon, near.lat, near.lon) <= near.radius_m)
     return NodeModel.id.in_(select(NodePointModel.node_id).where(*where))
 
 
@@ -726,6 +737,23 @@ def _field_sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
     return case((in_family, text), else_=null()).collate(_C)
 
 
+def _distance_sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
+    """Metres from the key's point to the item's place; NULL for an item with none."""
+    if (key.type or "", key.key or "", None) not in ctx.field_kinds:
+        return cast(null(), Float)
+    metres = _metres(
+        NodePointModel.lat, NodePointModel.lon, key.lat or 0.0, key.lon or 0.0
+    )
+    place = select(metres).where(
+        NodePointModel.node_id == NodeModel.id,
+        NodePointModel.field == key.key,
+        NodePointModel.sub_key == "",
+        NodePointModel.position == 0,
+    )
+    in_family = NodeModel.type.in_((key.type, *ctx.families.get(key.type or "", ())))
+    return case((in_family, place.scalar_subquery()), else_=null())
+
+
 def _epoch(stamp: SQLColumnExpression[Any]) -> _Expr:
     """Seconds since the epoch; `timezone` makes it IMMUTABLE, so indexable."""
     return cast(func.extract("epoch", func.timezone("UTC", stamp)), Float)
@@ -740,7 +768,13 @@ def _sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
         return _epoch(NodeModel.updated_at)
     if key.by == "edited":
         return _epoch(NodeModel.edited_at)
+    if key.by == "distance":
+        return _distance_sort_expression(key, ctx)
     return _field_sort_expression(key, ctx)
+
+
+# Sorts of a value an item may lack.
+_MAY_BE_NULL: Final = frozenset({"field", "distance"})
 
 
 def sort_expressions(ctx: ResolvedQuery) -> list[_Expr]:
@@ -757,7 +791,7 @@ def order_by(ctx: ResolvedQuery, exprs: list[_Expr]) -> list[_Expr]:
     terms = []
     for expr, key in zip(exprs, ctx.query.sort, strict=True):
         term = expr.desc() if key.dir == "desc" else expr.asc()
-        terms.append(term if key.by != "field" else term.nulls_last())
+        terms.append(term.nulls_last() if key.by in _MAY_BE_NULL else term)
     return [*terms, NodeModel.id.asc()]
 
 
@@ -784,7 +818,7 @@ def after_clause(ctx: ResolvedQuery, exprs: list[_Expr], cursor: Cursor) -> _Boo
     if not ctx.query.sort:
         return after
     first, value = ctx.query.sort[0], cursor.sort_values[0]
-    if first.by == "field" or value is None:
+    if first.by in _MAY_BE_NULL or value is None:
         return after
     # Implied by `after`; as a plain range it lets an index start at the cursor.
     bound = exprs[0] <= value if first.dir == "desc" else exprs[0] >= value

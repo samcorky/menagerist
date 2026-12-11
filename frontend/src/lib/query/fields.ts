@@ -374,9 +374,11 @@ export function filterableFields(catalogue: Catalogue): FieldInfo[] {
 	return catalogue.fields.filter((f) => !f.archived && operatorsForKind(f.kind).length > 0);
 }
 
-/** Top-level fields the server can sort on. */
+/** Top-level fields the server can sort on; a location sorts by distance. */
 export function sortableFields(catalogue: Catalogue): FieldInfo[] {
-	return catalogue.fields.filter((f) => !f.archived && !f.subKey && SORTABLE_KINDS.has(f.kind));
+	return catalogue.fields.filter(
+		(f) => !f.archived && !f.subKey && (SORTABLE_KINDS.has(f.kind) || f.kind === 'location')
+	);
 }
 
 /** Other top-level fields of the same kind on the same type, for "compare with another field". */

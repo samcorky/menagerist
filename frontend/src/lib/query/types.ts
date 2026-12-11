@@ -106,10 +106,13 @@ export type Group = { op: GroupOp; children: (Group | Condition)[] };
 export type Node = Group | Condition;
 
 export type SortKey = {
-	by: 'name' | 'created' | 'updated' | 'edited' | 'field';
+	by: 'name' | 'created' | 'updated' | 'edited' | 'field' | 'distance';
 	dir?: 'asc' | 'desc';
 	type?: string;
 	key?: string;
+	/** Where `distance` measures from; missing only while the row is being filled in. */
+	lat?: number;
+	lon?: number;
 };
 
 export type Query = { v: 1; where: Group | null; sort: SortKey[] };

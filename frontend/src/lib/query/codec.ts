@@ -21,7 +21,7 @@ import {
 	operatorsForKind,
 	operatorTakesValue
 } from './operators';
-import { isBoxValue, isNearValue } from './place';
+import { isBoxValue, isNearValue, isPoint } from './place';
 
 // A media set is named by a media field's key, as the server checks it.
 const SET_KEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -327,13 +327,22 @@ function condition(data: Rec): Condition | null {
 function sortKey(data: unknown): SortKey | null {
 	if (!isRec(data)) return null;
 	const by = data.by;
-	if (!['name', 'created', 'updated', 'edited', 'field'].includes(by as string)) return null;
+	if (!['name', 'created', 'updated', 'edited', 'field', 'distance'].includes(by as string))
+		return null;
 	const out: SortKey = { by: by as SortKey['by'] };
 	if (data.dir !== undefined) {
 		if (data.dir !== 'asc' && data.dir !== 'desc') return null;
 		out.dir = data.dir;
 	}
-	if (by === 'field') {
+	if (by === 'distance') {
+		const origin: unknown = data;
+		if (!isPoint(origin)) return null;
+		out.lat = origin.lat;
+		out.lon = origin.lon;
+	} else if ('lat' in data || 'lon' in data) {
+		return null;
+	}
+	if (by === 'field' || by === 'distance') {
 		const type = str(data.type);
 		const key = str(data.key);
 		if (type === null || key === null) return null;

@@ -8,6 +8,7 @@
 	import type { ComboboxItem } from '$lib/components/ui/combobox/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
+	import QueryPositionInput from '$lib/components/query-position-input.svelte';
 	import QueryGroup from '$lib/components/query-group.svelte';
 	import {
 		applyDraft,
@@ -225,6 +226,19 @@
 			sortGroups.some((g) => g.fields.some((f) => fieldSubject(f.type, f.key) === sortChoice))
 	);
 	const staleSort = $derived(sortIsKnown ? null : parseFieldSubject(sortChoice));
+	// A location sorts by distance, so it also asks where to measure from.
+	const sortsByPlace = (value: string) => {
+		const subject = parseFieldSubject(value);
+		return subject !== null && findField(catalogue, subject.type, subject.key)?.kind === 'location';
+	};
+	const sortFrom = $derived({ lat: draft.sort[0]?.lat, lon: draft.sort[0]?.lon });
+	const byPlace = $derived(sortsByPlace(sortChoice));
+
+	function chooseSort(value: string, dir: 'asc' | 'desc') {
+		const from = sortFrom.lat === undefined ? {} : sortFrom;
+		builder.setSort(sortFromValue(value, dir, sortsByPlace(value) ? from : undefined));
+	}
+
 	const sortItems = $derived.by((): ComboboxItem[] => {
 		const items: ComboboxItem[] = [
 			{ value: 'default', label: 'Order added (default)' },
@@ -296,7 +310,7 @@
 					value={sortChoice}
 					searchPlaceholder="Search fields…"
 					emptyText="No matching fields"
-					onValueChange={(next) => builder.setSort(sortFromValue(next, sortDir))}
+					onValueChange={(next) => chooseSort(next, sortDir)}
 				/>
 				<NativeSelect.Root
 					class="min-w-0 basis-36 [&_select]:h-9"
@@ -304,14 +318,32 @@
 					disabled={sortChoice === 'default'}
 					value={sortDir}
 					onchange={(e) =>
-						builder.setSort(
-							sortFromValue(sortChoice, e.currentTarget.value === 'desc' ? 'desc' : 'asc')
-						)}
+						chooseSort(sortChoice, e.currentTarget.value === 'desc' ? 'desc' : 'asc')}
 				>
-					<NativeSelect.Option value="asc">Ascending</NativeSelect.Option>
-					<NativeSelect.Option value="desc">Descending</NativeSelect.Option>
+					<NativeSelect.Option value="asc">
+						{byPlace ? 'Nearest first' : 'Ascending'}
+					</NativeSelect.Option>
+					<NativeSelect.Option value="desc">
+						{byPlace ? 'Furthest first' : 'Descending'}
+					</NativeSelect.Option>
 				</NativeSelect.Root>
 			</div>
+			{#if byPlace}
+				<div class="flex flex-wrap items-center gap-2">
+					<span class="text-sm text-muted-foreground">From</span>
+					{#key sortChoice}
+						<QueryPositionInput
+							lat={sortFrom.lat}
+							lon={sortFrom.lon}
+							label="Sort from this position"
+							onchange={(point) => builder.setSort(sortFromValue(sortChoice, sortDir, point ?? {}))}
+						/>
+					{/key}
+				</div>
+				{#if sortFrom.lat === undefined}
+					<p class="text-sm text-muted-foreground">Add a position to sort by distance.</p>
+				{/if}
+			{/if}
 			{#if sortWarned || staleSort}
 				<p class="flex items-start gap-1.5 text-sm">
 					<TriangleAlert class="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
