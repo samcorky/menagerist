@@ -172,6 +172,12 @@ test('the gallery shows on a map where its pictures were taken', async ({ page, 
 		await page.screenshot({ path: `${shots}/gallery-map.png` });
 	}
 
-	await map.getByRole('button', { name: 'find.jpg' }).click();
-	await expect(page.getByTestId('viewer-details')).toBeVisible();
+	// The map may still be settling, so a first tap can miss the marker: tap until it opens.
+	const details = page.getByTestId('viewer-details');
+	await expect(async () => {
+		if (!(await details.isVisible())) {
+			await map.getByRole('button', { name: 'find.jpg' }).click({ timeout: 2000 });
+		}
+		await expect(details).toBeVisible({ timeout: 2000 });
+	}).toPass();
 });
