@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
+from app.entrypoints.api.shared.bridges.transfer_places import get_place_lookup
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     GraphPackTarget,
     PresetPackTarget,
@@ -55,6 +56,7 @@ def build_run_queued_imports(
             PresetPackTarget(build_preset_stores(session_factory), actor),
             GraphPackTarget(build_graph_stores(session_factory), actor),
             progress,
+            places=get_place_lookup(),
         )
 
     def reporter(import_id: uuid.UUID) -> ProgressReporter:

@@ -33,6 +33,7 @@
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import SuggestInput from '$lib/components/suggest-input.svelte';
 	import { getCore } from '$lib/field-types';
+	import { addressLookup } from '$lib/field-types/location/map-source';
 	import { fieldNameSuggestions, matchItemField } from '$lib/field-suggestions';
 	import { fetchItemFields, type ItemField } from '$lib/item-fields';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
@@ -118,7 +119,10 @@
 	// The person's connection types, loaded once a column is connected.
 	const lookups = new ConnectionLookups();
 
-	const options = $derived(inspection ? targetOptions(inspection.fields) : []);
+	let lookupOn = $state(false);
+	void addressLookup().then((on) => (lookupOn = on));
+
+	const options = $derived(inspection ? targetOptions(inspection.fields, lookupOn) : []);
 	const kept = $derived(keptDetails(choices));
 	// Every kept detail needs a name, as every item does.
 	const named = $derived(hasName(choices) && kept.every((detail) => detail.title.trim() !== ''));

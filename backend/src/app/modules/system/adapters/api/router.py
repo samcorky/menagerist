@@ -15,7 +15,6 @@ from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRou
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
     get_describe_place_use_case,
-    get_geocoder,
     get_get_about_use_case,
     get_get_health_ready_detail_use_case,
     get_get_health_ready_use_case,
@@ -29,6 +28,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_run_browser_check_use_case,
     get_update_checks_enabled,
 )
+from app.modules.system.adapters.api.geocoder_dependencies import get_geocoder
 from app.modules.system.application.check_for_updates import (
     CheckForUpdates,
     CheckForUpdatesCommand,

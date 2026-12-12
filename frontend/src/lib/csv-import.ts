@@ -75,16 +75,32 @@ export interface TargetOption {
 	hint?: string;
 }
 
-/** What a column can be matched to: the built-ins, then the type's fields. */
-export function targetOptions(fields: ItemImportFieldResponse[]): TargetOption[] {
+/**
+ * What a column can be matched to: the built-ins, then the type's fields. A place can come from one
+ * column ("51.5, -0.1") or from a latitude column and a longitude column, so it has three entries,
+ * and a fourth, a column of addresses to look up, where address lookup is on.
+ */
+export function targetOptions(
+	fields: ItemImportFieldResponse[],
+	addressLookup = false
+): TargetOption[] {
 	return [
 		...BUILT_IN_TARGETS.map((t) => ({ value: t.value, label: t.label, disabled: false })),
-		...fields.map((f) => ({
-			value: f.key,
-			label: f.title,
-			disabled: !f.importable,
-			hint: f.importable ? undefined : (f.reason ?? undefined)
-		}))
+		...fields.flatMap((f): TargetOption[] => {
+			const base = {
+				disabled: !f.importable,
+				hint: f.importable ? undefined : (f.reason ?? undefined)
+			};
+			if (f.kind !== 'location') return [{ value: f.key, label: f.title, ...base }];
+			return [
+				{ value: f.key, label: `${f.title} (latitude, longitude)`, ...base },
+				{ value: `${f.key}.lat`, label: `${f.title}: latitude`, ...base },
+				{ value: `${f.key}.lon`, label: `${f.title}: longitude`, ...base },
+				...(addressLookup
+					? [{ value: `${f.key}.address`, label: `${f.title}: address to look up`, ...base }]
+					: [])
+			];
+		})
 	];
 }
 
