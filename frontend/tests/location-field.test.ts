@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import '$lib/field-types';
 import { propertyFromField, fieldFromProperty } from '$lib/field-types/registry';
-import { locationSummary, locationText, roundCoordinate } from '$lib/field-types/location/format';
+import {
+	blurPlace,
+	locationSummary,
+	locationText,
+	precisionOf,
+	roundCoordinate
+} from '$lib/field-types/location/format';
 import { rowsToAttributes } from '$lib/attribute-rows';
 import { createSafeValidator } from '$lib/safe-validator';
 import { clientErrorsToFields, serverErrorsToFields } from '$lib/validation-messages';
@@ -66,5 +72,41 @@ describe('a location field', () => {
 			where: { lat: 51.5, lon: -0.1, label: 'Here' }
 		});
 		expect(rowsToAttributes([{ key: 'where', value: {} }], schema)).toEqual({});
+	});
+
+	describe('precision', () => {
+		const home = { lat: 51.507351, lon: -0.127758, label: '10 Downing Street' };
+
+		it('rounds when shown and drops the name of a reduced place', () => {
+			expect(blurPlace(home, 'exact')).toBe(home);
+			expect(blurPlace(home, '100m')).toEqual({ lat: 51.507, lon: -0.128 });
+			expect(blurPlace(home, '1km')).toEqual({ lat: 51.51, lon: -0.13 });
+			expect(blurPlace(home, '10km')).toEqual({ lat: 51.5, lon: -0.1 });
+			expect(locationText(blurPlace(home, '1km'))).toBe('51.51, -0.13');
+		});
+
+		it('leaves what holds no point alone, and reads an unknown choice as exact', () => {
+			expect(blurPlace({ label: 'Somewhere' }, '1km')).toEqual({ label: 'Somewhere' });
+			expect(precisionOf('1km')).toBe('1km');
+			expect(precisionOf('weird')).toBe('exact');
+			expect(precisionOf(undefined)).toBe('exact');
+		});
+
+		it('is chosen on the field and applied to its card summary', () => {
+			const blurred = propertyFromField({
+				key: 'where',
+				label: 'Where',
+				kind: 'location',
+				required: false,
+				options: [],
+				subFields: [],
+				meta: { precision: '1km' }
+			} as never);
+			const summary = locationSummary(
+				blurPlace(home, precisionOf(blurred['x-menagerist']?.precision))
+			);
+
+			expect(summary).toBe('51.51, -0.13');
+		});
 	});
 });

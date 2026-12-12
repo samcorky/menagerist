@@ -9,7 +9,7 @@
 	import { preferences } from '$lib/preferences.svelte';
 	import { readPropMeta } from '$lib/schema-meta';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
-	import { locationText, pointOf } from './format';
+	import { blurPlace, locationText, pointOf, precisionOf } from './format';
 	import { mapSource } from './map-source';
 	import { mapApp, mapLink } from './maps';
 	import PlaceMap from './PlaceMap.svelte';
@@ -24,9 +24,11 @@
 	const display = $derived(readPropMeta(prop).display);
 	const inline = $derived(roomy && readPropMeta(prop).map !== 'button');
 	let looking = $state(false);
-	const coordinates = $derived(locationText(value, 'coordinates'));
-	const place = $derived(locationText(value, 'label'));
-	const point = $derived(pointOf(value));
+	// A reduced place is blurred first, so nothing below can show or link the exact one.
+	const shown = $derived(blurPlace(value, precisionOf(readPropMeta(prop).precision)));
+	const coordinates = $derived(locationText(shown, 'coordinates'));
+	const place = $derived(locationText(shown, 'label'));
+	const point = $derived(pointOf(shown));
 	const app = $derived(mapApp(preferences.value('maps.map_app')));
 	const href = $derived(point && mapLink(point, app, place === coordinates ? '' : place));
 
