@@ -735,7 +735,6 @@ test('location field: a reduced precision shows a rounded place and no name', as
 	await page.getByRole('button', { name: 'Export', exact: true }).click();
 	const ask = page.getByRole('dialog', { name: 'Download with rounded places?' });
 	await expect(ask).toBeVisible();
-	await page.screenshot({ path: 'location-export.png' });
 	const saving = page.waitForEvent('download');
 	await ask.getByRole('button', { name: 'Download' }).click();
 	const file = JSON.parse(await readFile(await (await saving).path(), 'utf8')) as {
