@@ -2,7 +2,8 @@ import type { EditorField } from '$lib/schema-types';
 import type { DisplayOption } from './registry';
 
 // Options kept in the property's own metadata; the rest are a descriptor's `config`.
-const inMeta = (key: string): key is 'display' | 'map' => key === 'display' || key === 'map';
+const inMeta = (key: string): key is 'display' | 'map' | 'precision' =>
+	key === 'display' || key === 'map' || key === 'precision';
 
 /** Current value of a display option for a field (its default when unset). */
 export function displayValue(field: EditorField, option: DisplayOption): string {

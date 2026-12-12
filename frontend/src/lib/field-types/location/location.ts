@@ -1,6 +1,6 @@
 import { register } from '../registry';
 import { readPropMeta } from '$lib/prop-meta';
-import { locationSummary, type LocationDisplay } from './format';
+import { blurPlace, locationSummary, precisionOf, type LocationDisplay } from './format';
 import LocationInput from './LocationInput.svelte';
 import LocationView from './LocationView.svelte';
 
@@ -25,6 +25,17 @@ register({
 			default: 'both'
 		},
 		{
+			key: 'precision',
+			label: 'Precision',
+			choices: [
+				{ value: 'exact', label: 'Exact' },
+				{ value: '100m', label: 'About 100 m' },
+				{ value: '1km', label: 'About 1 km' },
+				{ value: '10km', label: 'About 10 km' }
+			],
+			default: 'exact'
+		},
+		{
 			key: 'map',
 			label: 'Map',
 			choices: [
@@ -35,7 +46,10 @@ register({
 		}
 	],
 	formatSummary: (value, prop) =>
-		locationSummary(value, displayOf(readPropMeta(prop).display)) || null,
+		locationSummary(
+			blurPlace(value, precisionOf(readPropMeta(prop).precision)),
+			displayOf(readPropMeta(prop).display)
+		) || null,
 	formatError: (keyword, value) => {
 		// Missing or unreadable parts both mean the position box did not hold a point.
 		if (keyword === 'required' || (keyword === 'type' && value === 'number')) {

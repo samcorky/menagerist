@@ -10,6 +10,8 @@ export type PropertyMeta = {
 	display?: string;
 	/** A location field's map: on the page, or behind a button. */
 	map?: string;
+	/** A location field's precision when shown: exact, 100m, 1km or 10km. */
+	precision?: string;
 	archived?: boolean;
 	search?: boolean;
 	suggest?: boolean;

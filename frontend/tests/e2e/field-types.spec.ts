@@ -694,6 +694,44 @@ test('location field: the map can wait behind a button', async ({ page, request 
 	await expect(popup.getByTestId('place-map').locator('.place-pin')).toBeVisible();
 });
 
+test('location field: a reduced precision shows a rounded place and no name', async ({
+	page,
+	request
+}) => {
+	const typed = await request.post('/api/v1/node-types', {
+		data: {
+			label: uniqueName('Hidden'),
+			slug: `hidden-${Date.now()}`,
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					spot: {
+						title: 'Spot',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						'x-menagerist': { kind: 'location', precision: '1km', map: 'button' }
+					}
+				}
+			}
+		}
+	});
+	expect(typed.status(), await typed.text()).toBe(201);
+	const made = await request.post('/api/v1/nodes', {
+		data: {
+			name: uniqueName('Stash'),
+			type: ((await typed.json()) as { slug: string }).slug,
+			attributes: { spot: { lat: 50.263201, lon: -5.051034, label: '12 Quay Street' } }
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+
+	await page.goto(`/items/${((await made.json()) as { id: string }).id}`);
+	await expect(page.getByText('50.26, -5.05')).toBeVisible();
+	await expect(page.getByText('Quay Street')).toHaveCount(0);
+	await expect(page.getByText('50.263201')).toHaveCount(0);
+	await page.screenshot({ path: 'location-precision.png' });
+});
+
 test('location field: a table cell opens its map on request', async ({ page, request }) => {
 	const typed = await request.post('/api/v1/node-types', {
 		data: {
