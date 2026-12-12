@@ -1,3 +1,5 @@
+import { precisionOf } from '$lib/field-types/location/format';
+import { readPropMeta } from '$lib/prop-meta';
 import { generateFieldKey } from '$lib/field-key';
 import { readPages } from '$lib/paging';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
@@ -85,6 +87,26 @@ export async function exportCollectionBundle(collectionId: string): Promise<Pres
 	if (result.error || !result.data)
 		throw result.error ?? new Error('Could not export the collection');
 	return result.data;
+}
+
+// Whether a schema has a location field, a table column included, that shows less than exactly.
+function hasReducedPlace(schema: unknown): boolean {
+	const properties = (schema as { properties?: Record<string, object> } | null)?.properties;
+	return Object.values(properties ?? {}).some((prop) => {
+		const meta = readPropMeta(prop);
+		return meta.kind === 'location'
+			? precisionOf(meta.precision) !== 'exact'
+			: hasReducedPlace((prop as { items?: unknown }).items);
+	});
+}
+
+/** Whether the server rounded places in this file, as a field of its items asks. */
+export function roundsPlaces(bundle: PresetBundle): boolean {
+	return [
+		...(bundle.item_types ?? []).map((t) => t.attributes_schema),
+		...(bundle.relationship_types ?? []).map((t) => t.attributes_schema),
+		...(bundle.items ?? []).map((i) => i.extra_schema)
+	].some(hasReducedPlace);
 }
 
 /** Parse a bundle file's text, checking only the envelope. The server validates the rest. */

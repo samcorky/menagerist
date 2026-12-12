@@ -20,6 +20,7 @@ from app.modules.transfer.domain.errors import InvalidBundleError, UnknownFormat
 from app.modules.transfer.domain.plan import PlanAction
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.content_filter import ContentFilter
 
 if TYPE_CHECKING:
     from tests.modules.conftest import Shared
@@ -118,6 +119,61 @@ async def test_an_unknown_format_is_refused_both_ways(shared: Shared) -> None:
         await _export(shared, ALICE).handle(
             ExportBundleQuery(preset_ids=[uuid.uuid7()], format="csv"), ALICE
         )
+
+
+async def test_an_export_gives_each_place_only_as_precisely_as_its_field(
+    shared: Shared,
+) -> None:
+    """Items and connections leave with their places rounded and unnamed."""
+    spot = {
+        "type": "object",
+        "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}},
+        "x-menagerist": {"kind": "location", "precision": "1km"},
+    }
+    schema = {"type": "object", "properties": {"spot": spot}}
+    home = {"lat": 51.507351, "lon": -0.127758, "label": "Home"}
+    data = {
+        "format": "menagerist-bundle",
+        "version": 3,
+        "presets": [],
+        "item_types": [
+            {"ref": "t", "slug": "find", "label": "Find", "attributes_schema": schema}
+        ],
+        "relationship_types": [
+            {"ref": "r", "slug": "near", "label": "Near", "attributes_schema": schema}
+        ],
+        "items": [
+            {"ref": "a", "name": "A", "type_ref": "t", "attributes": {"spot": home}},
+            {
+                "ref": "b",
+                "name": "B",
+                "attributes": {"mine": home},
+                "extra_schema": {"type": "object", "properties": {"mine": spot}},
+            },
+        ],
+        "connections": [
+            {
+                "source_ref": "a",
+                "target_ref": "b",
+                "type_ref": "r",
+                "attributes": {"spot": home},
+            }
+        ],
+    }
+    await _import(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+    made = await shared.graph_repos.nodes.list(
+        scope=ContentFilter.of(ALICE.id), after=None, limit=10
+    )
+
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(item_ids=[node.id for node in made]), ALICE
+    )
+
+    rounded = {"lat": 51.51, "lon": -0.13}
+    assert sorted(
+        (i["name"], *i["attributes"].values()) for i in exported["items"]
+    ) == [("A", rounded), ("B", rounded)]
+    assert [c["attributes"] for c in exported["connections"]] == [{"spot": rounded}]
 
 
 class _BigCollection:

@@ -7,7 +7,14 @@
 	import { page } from '$app/state';
 	import { Copy, Download, Pencil, Plus, Star, Trash2, X } from '@lucide/svelte';
 	import ShareIcon from '$lib/components/share-icon.svelte';
-	import { downloadBundle, exportItemsBundle, presetFilename } from '$lib/preset-packs';
+	import {
+		downloadBundle,
+		exportItemsBundle,
+		presetFilename,
+		roundsPlaces,
+		type PresetBundle
+	} from '$lib/preset-packs';
+	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
 	import {
 		createEdge,
 		createEdges,
@@ -382,13 +389,17 @@
 	let confirmDeleteNode = $state(false);
 	let duplicateOpen = $state(false);
 	let exporting = $state(false);
+	let roundedExport = $state<{ bundle: PresetBundle; filename: string } | null>(null);
 
 	/** Save this item, with its type and the lists the type uses, as a file to import again. */
 	async function handleExport() {
 		if (!node || exporting) return;
 		exporting = true;
 		try {
-			downloadBundle(await exportItemsBundle([node.id]), presetFilename(node.name));
+			const filename = presetFilename(node.name);
+			const bundle = await exportItemsBundle([node.id]);
+			if (roundsPlaces(bundle)) roundedExport = { bundle, filename };
+			else downloadBundle(bundle, filename);
 		} catch (error) {
 			const description = error instanceof Error ? error.message : errorMessage(error);
 			toast.error("Couldn't export", { description });
@@ -1910,6 +1921,8 @@
 		{/if}
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
+
+<RoundedDownloadDialog pending={roundedExport} onClose={() => (roundedExport = null)} />
 
 <ConfirmDialog
 	open={pendingType !== null}
