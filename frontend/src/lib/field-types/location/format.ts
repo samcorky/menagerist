@@ -16,6 +16,21 @@ export function precisionOf(stored: unknown): LocationPrecision {
 	return stored === '100m' || stored === '1km' || stored === '10km' ? stored : 'exact';
 }
 
+const COARSENESS: LocationPrecision[] = ['exact', '100m', '1km', '10km'];
+
+/** The least precise of these, which is how much a map of several fields may show. */
+export function coarsest(precisions: readonly LocationPrecision[]): LocationPrecision {
+	return precisions.reduce(
+		(worst, next) => (COARSENESS.indexOf(next) > COARSENESS.indexOf(worst) ? next : worst),
+		'exact' as LocationPrecision
+	);
+}
+
+/** Decimal places a point keeps at this precision, or null for all of them. */
+export function placesFor(precision: LocationPrecision): number | null {
+	return precision === 'exact' ? null : PRECISION_PLACES[precision];
+}
+
 /**
  * A stored place as a field of this precision shows it. A reduced place has its name dropped as
  * well, since a name such as a street address would give the exact place away.

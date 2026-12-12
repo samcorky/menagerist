@@ -1,7 +1,13 @@
 // The places of matching items, and the arithmetic of showing them on a map that wraps.
-import { mapNodes, type MapAreaSchema, type NodeMapResponse } from '$lib/api/client';
+import {
+	mapNodes,
+	type MapAreaSchema,
+	type MapGroupResponse,
+	type NodeMapResponse
+} from '$lib/api/client';
 import { errorMessage } from '$lib/api/errors';
 import type { Query } from '$lib/query/types';
+import { placesFor, roundCoordinate, type LocationPrecision } from './format';
 
 export type Area = MapAreaSchema;
 export type Field = { key: string; sub_key: string };
@@ -70,4 +76,30 @@ export async function fetchPlaces(
 	} catch {
 		return failed;
 	}
+}
+
+/**
+ * The groups as a map of fields of this precision may show them: each at its rounded place, with
+ * its box widened to whole steps so that it still holds the group without giving its edges away.
+ */
+export function blurGroups(
+	groups: readonly MapGroupResponse[],
+	precision: LocationPrecision
+): MapGroupResponse[] {
+	const places = placesFor(precision);
+	if (places === null) return [...groups];
+	const scale = 10 ** places;
+	const down = (value: number) => roundCoordinate(Math.floor(value * scale) / scale, places);
+	const up = (value: number) => roundCoordinate(Math.ceil(value * scale) / scale, places);
+	return groups.map((group) => ({
+		...group,
+		lat: roundCoordinate(group.lat, places),
+		lon: roundCoordinate(group.lon, places),
+		area: {
+			south: down(group.area.south),
+			west: down(group.area.west),
+			north: up(group.area.north),
+			east: up(group.area.east)
+		}
+	}));
 }

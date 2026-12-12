@@ -26,7 +26,9 @@
 	import type { Catalogue } from '$lib/query/fields';
 	import type { Query } from '$lib/query/types';
 	import ClusterMap from './ClusterMap.svelte';
-	import { around, fetchPlaces, WORLD, type Area, type Field } from './map-places';
+	import { coarsest, precisionOf } from './format';
+	import { around, blurGroups, fetchPlaces, WORLD, type Area, type Field } from './map-places';
+	import { readPropMeta } from '$lib/schema-meta';
 	import { mapSource } from './map-source';
 
 	// The places of the items a search finds, on a map, on whichever page asks for it. Moving the
@@ -77,6 +79,21 @@
 		fieldChoices.find((choice) => choice.value === fieldParam)?.field ?? null
 	);
 
+	// What the map may show of a place: the least precise of the fields it could be showing.
+	const precision = $derived(
+		coarsest(
+			catalogue.fields
+				.filter(
+					(f) =>
+						f.kind === 'location' &&
+						!f.archived &&
+						(type === null || f.type === type) &&
+						(!field || (f.key === field.key && (f.subKey ?? '') === field.sub_key))
+				)
+				.map((f) => precisionOf(readPropMeta(f.prop).precision))
+		)
+	);
+
 	// What is asked for, as one string so that a re-read happens only when it changes.
 	const asked = $derived(JSON.stringify({ query, field, revision }));
 
@@ -92,6 +109,7 @@
 	let wantsFit = untrack(() => !left.has(memory));
 	let reads = 0;
 
+	const shownGroups = $derived(blurGroups(result?.groups ?? [], precision));
 	const inView = $derived(result?.groups.reduce((sum, g) => sum + g.count, 0) ?? 0);
 
 	function plural(count: number, one: string, many: string): string {
@@ -130,7 +148,7 @@
 		const { query, field } = JSON.parse(asked) as { query: Query; field: Field | null };
 		const everywhere = await fetchPlaces(query, WORLD, 32, field);
 		if (typeof everywhere === 'string') return;
-		const box = around(everywhere.groups.map((g) => g.area));
+		const box = around(blurGroups(everywhere.groups, precision).map((g) => g.area));
 		if (box) map?.fit(box);
 	}
 
@@ -229,7 +247,7 @@
 		<ClusterMap
 			bind:this={map}
 			{tiles}
-			groups={result?.groups ?? []}
+			groups={shownGroups}
 			start={left.get(memory) ?? null}
 			label="Map of your items"
 			{onview}
