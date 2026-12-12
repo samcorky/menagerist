@@ -75,7 +75,7 @@ services:
 
   traefik:
     profiles: [traefik]
-    image: traefik:v3.8.0
+    image: traefik:v3.8.2
     depends_on:
       app:
         condition: service_healthy
