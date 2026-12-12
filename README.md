@@ -79,6 +79,7 @@ Updating, rolling back, choosing an image tag, tuning the database and keeping y
 - **Find it.** Search names, descriptions and field values; filter by type or any field; sort by several things at once; save a search as a smart collection that updates itself.
 - **See the whole.** Home shows what you added and last worked on, what needs tidying and how much is in collections. Totals, averages and more over money and number fields, on Home or a collection, can be split by type or tag.
 - **Fill it in.** Look an item up at an outside source and take the details you want. See [Filling items in from outside sources](#filling-items-in-from-outside-sources).
+- **Know where things are.** A location field holds where something is, was found or was bought: search by distance, see items on a map, fill it from a photo, and choose how precisely it is shown.
 - **Bring it in.** Import a CSV file into an item type, with a preview before anything is written.
 - **Make it yours.** Dark mode, a layout that works on a phone, and a quick-capture sheet (`Cmd/Ctrl+K`) to add an item from anywhere. Example packs (music, recipes, movies, comic-con posters, electronic parts, games, coins and notes, and more) show how it fits together.
 - **Run it yourself.** One container plus Postgres and a background worker. Local accounts, each seeing only their own items. Back up and restore from the command line or the admin page, with an automatic backup before each upgrade.
