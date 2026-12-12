@@ -12,7 +12,66 @@
     {
       "slug": "place",
       "label": "Place",
-      "description": "A location."
+      "description": "A location.",
+      "attributesSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location": {
+            "title": "Location",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "label": {
+                "title": "Place",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "device",
+                  "lookup",
+                  "photo"
+                ]
+              },
+              "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "x-menagerist": {
+              "kind": "location"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "location"
+            }
+          ],
+          "required": []
+        }
+      }
     },
     {
       "slug": "organisation",
