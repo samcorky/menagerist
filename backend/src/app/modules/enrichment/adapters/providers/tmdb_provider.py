@@ -1,4 +1,4 @@
-"""TMDB as an enrichment source: films, TV series, people and film collections.
+"""TMDB as an enrichment source: films, television, people and film collections.
 
 Uses TMDB's version 3 API with the owner's own "API Read Access Token", sent as a bearer
 token and never logged. TMDB's terms allow personal, non-commercial use only and ask for
@@ -21,6 +21,21 @@ import structlog
 
 from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
+from app.modules.enrichment.adapters.providers._tmdb_parts import (
+    PICTURE_REF,
+    SITE,
+    episode_candidate,
+    episode_fields,
+    episode_of,
+    episodes_of,
+    part_candidates,
+    part_page,
+    picture_ref,
+    season_candidate,
+    season_fields,
+    season_of,
+    seasons_group,
+)
 from app.modules.enrichment.adapters.providers._values import (
     MAX_LARGE_PICTURE_BYTES,
     MAX_PICTURE_BYTES,
@@ -45,8 +60,12 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
+from app.modules.enrichment.domain.series_parts import parse_series_part
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.modules.enrichment.domain.tmdb_identifiers import parse_tmdb_reference
+from app.modules.enrichment.domain.tmdb_identifiers import (
+    parse_tmdb_part_address,
+    parse_tmdb_reference,
+)
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
@@ -64,16 +83,16 @@ logger = structlog.get_logger()
 
 BASE_URL: Final = "https://api.themoviedb.org/3"
 _HOST: Final = "api.themoviedb.org"
-_SITE: Final = "https://www.themoviedb.org"
 # Posters and profile photos at a width that suits a result row; TMDB documents this
 # base address and its sizes, and serves them without the token.
 _PICTURE_URL: Final = "https://image.tmdb.org/t/p/w185/{ref}"
 # The size kept as a person's own: sharp at the width of the cover on an item page.
 _LARGE_PICTURE_URL: Final = "https://image.tmdb.org/t/p/w780/{ref}"
 _PICTURE_HOST: Final = "image.tmdb.org"
-# A picture's file name without its leading slash: the only thing put in the address.
-_PICTURE_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,60}\.(?:jpg|png)")
 _RECORD_ID: Final = re.compile(r"[1-9][0-9]{0,8}")
+_SEASON_ID: Final = re.compile(r"([1-9][0-9]{0,8})-([0-9]{1,4})")
+_EPISODE_ID: Final = re.compile(r"([1-9][0-9]{0,8})-([0-9]{1,4})-([1-9][0-9]{0,3})")
+_PARTS_OF_A_SERIES: Final = frozenset({"season", "episode"})
 # A long-running series' whole-run cast alone can pass a megabyte.
 MAX_BODY_BYTES: Final = 4_194_304
 MAX_TEXT: Final = 200
@@ -93,12 +112,17 @@ _BAD_TOKEN: Final = "TMDB did not accept the access token set on this server."
 _TRY_AGAIN: Final = frozenset(
     {ReplyProblem.FAILED, ReplyProblem.RATE_LIMITED, ReplyProblem.SERVER_ERROR}
 )
+_HINT: Final = """\
+For a season or episode, type the series' name then S2 or S2E3. \
+Or paste a TMDB link, or tmdb: and its number, to go straight to it."""
 _INFO: Final = ProviderInfo(
     key="tmdb",
     label="TMDB",
     kinds=(
         RecordKind(key="movie", label="Films"),
         RecordKind(key="tv", label="TV series"),
+        RecordKind(key="season", label="TV seasons"),
+        RecordKind(key="episode", label="TV episodes"),
         RecordKind(key="person", label="People"),
         # Not "Collections": that is what a group of a person's own items is called.
         RecordKind(key="collection", label="Film collections"),
@@ -112,7 +136,7 @@ _INFO: Final = ProviderInfo(
         + "certified, or otherwise approved by TMDB."
     ),
     website="https://www.themoviedb.org",
-    search_hint="Or paste a TMDB link, or tmdb: and its number, to go straight to it.",
+    search_hint=_HINT,
     field_names=FIELD_NAMES,
 )
 # What a kind's records call their title and date, in TMDB's own words.
@@ -168,6 +192,10 @@ class TmdbProvider:
         query = text.strip()
         if not query:
             return []
+        if kind in _PARTS_OF_A_SERIES:
+            found = await self._search_parts(kind, query)
+            start = max(offset, 0)
+            return found[start : start + min(max(limit, 1), _MAX_LIMIT)]
         reference = parse_tmdb_reference(query)
         if reference is not None and reference.kind not in (None, kind):
             # TMDB numbers films, series and people separately: this is another kind.
@@ -194,6 +222,8 @@ class TmdbProvider:
             ProviderUnavailableError: If TMDB cannot be reached or read.
         """
         _require_kind(kind)
+        if kind in _PARTS_OF_A_SERIES:
+            return await self._fetch_part(kind, external_id)
         body = await self._record_body(kind, external_id)
         fields = _fields(kind, body)
         return EnrichedRecord(
@@ -207,7 +237,7 @@ class TmdbProvider:
                     (f"tmdb{kind}", external_id),
                 ]
             ),
-            image=_picture_ref(body.get(_PICTURE_KEYS[kind])),
+            image=picture_ref(body.get(_PICTURE_KEYS[kind])),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
@@ -221,6 +251,8 @@ class TmdbProvider:
             ProviderUnavailableError: If TMDB cannot be reached or read.
         """
         _require_kind(kind)
+        if kind in _PARTS_OF_A_SERIES:
+            return await self._part_record(kind, external_id)
         body = await self._record_body(kind, external_id)
         found = _candidate(kind, body)
         if found is None:
@@ -247,6 +279,107 @@ class TmdbProvider:
             related=tuple(group for group in _related(kind, body) if group.records),
         )
 
+    async def _search_parts(self, kind: str, query: str) -> list[Candidate]:
+        """The seasons or episodes of the series the words or a pasted address name.
+
+        TMDB searches neither by name: the best match among its series is taken, and
+        with no season number its first season's episodes are listed.
+        """
+        season: int | None
+        episode: int | None
+        address = parse_tmdb_part_address(query)
+        if address is not None:
+            series, season, episode = address
+        else:
+            wanted = parse_series_part(query)
+            name = wanted.name if wanted else query
+            season = wanted.season if wanted else None
+            episode = wanted.episode if wanted else None
+            reference = parse_tmdb_reference(name)
+            if reference is not None and reference.exact:
+                if reference.kind not in (None, "tv"):
+                    return []
+                series = reference.id
+            else:
+                matches = await self._by_name("tv", name[:MAX_TEXT], 1, 0)
+                if not matches:
+                    return []
+                series = matches[0].external_id
+        number = None
+        if kind == "episode":
+            number = 1 if season is None else season
+        show = await self._show(series, number)
+        return [] if show is None else part_candidates(kind, show, season, episode)
+
+    async def _show(self, series: str, season: int | None) -> dict[str, object] | None:
+        """A series, with season `season` if one is wanted; None when there is none."""
+        params: dict[str, str | int] = {"language": _LANGUAGE}
+        if season is not None:
+            params["append_to_response"] = f"season/{season}"
+        response = await self._get(f"/tv/{series}", params, missing_ok=True)
+        if response.status == HTTPStatus.NOT_FOUND:
+            return None
+        return _body(response)
+
+    async def _read_part(
+        self, kind: str, external_id: str
+    ) -> tuple[dict[str, object], dict[str, object]]:
+        """A series, and the season or episode of it that `external_id` names."""
+        msg = f"TMDB has no {kind} '{external_id}'."
+        pattern = _SEASON_ID if kind == "season" else _EPISODE_ID
+        found = pattern.fullmatch(external_id)
+        if found is None:
+            raise NotFoundError(msg)
+        season = int(found.group(2))
+        show = await self._show(found.group(1), season)
+        if show is None:
+            raise NotFoundError(msg)
+        part = (
+            season_of(show, season)
+            if kind == "season"
+            else episode_of(show, season, int(found.group(3)))
+        )
+        if part is None:
+            raise NotFoundError(msg)
+        return show, part
+
+    async def _fetch_part(self, kind: str, external_id: str) -> EnrichedRecord:
+        show, part = await self._read_part(kind, external_id)
+        if kind == "season":
+            fields = season_fields(show, part)
+            image = part.get("poster_path")
+        else:
+            fields = episode_fields(show, part)
+            image = part.get("still_path")
+        return EnrichedRecord(
+            external_id=external_id,
+            kind=kind,
+            fields=fields,
+            identifiers=(),
+            image=picture_ref(image),
+        )
+
+    async def _part_record(self, kind: str, external_id: str) -> SourceRecord:
+        show, part = await self._read_part(kind, external_id)
+        make = season_candidate if kind == "season" else episode_candidate
+        found = make(show, part)
+        if found is None:
+            raise _unreadable("record has no number or title")
+        series: list[object] = [_candidate("tv", show)]
+        groups = [("series", "Series", "tv", series)]
+        if kind == "season":
+            number = whole_number(part.get("season_number")) or 0
+            episodes: list[object] = [
+                episode_candidate(show, e) for e in episodes_of(show, number)
+            ]
+            groups.append(("episodes", "Episodes", "episode", episodes))
+        else:
+            in_season = whole_number(part.get("season_number"))
+            own = None if in_season is None else season_of(show, in_season)
+            seasons: list[object] = [season_candidate(show, own) if own else None]
+            groups.append(("season", "Season", "season", seasons))
+        return part_page(found, part.get("overview"), groups)
+
     async def _record_body(self, kind: str, external_id: str) -> dict[str, object]:
         if not _RECORD_ID.fullmatch(external_id):
             msg = f"TMDB has no {kind} '{external_id}'."
@@ -267,7 +400,8 @@ class TmdbProvider:
             ProviderUnavailableError: If TMDB cannot be reached or read.
         """
         _require_kind(kind)
-        if kind == "collection":
+        # TMDB looks no season or episode up by a number of its own.
+        if kind == "collection" or kind in _PARTS_OF_A_SERIES:
             return []
         known = dict(identifier.partition(":")[::2] for identifier in identifiers)
         number = known.get(f"tmdb{kind}", "")
@@ -310,7 +444,7 @@ class TmdbProvider:
 
     async def _picture(self, ref: str, url: str, max_bytes: int) -> ProviderImage:
         """Fetch picture `ref` from `url`, never sending the token."""
-        if not _PICTURE_REF.fullmatch(ref):
+        if not PICTURE_REF.fullmatch(ref):
             raise NotFoundError("TMDB has no such picture.")
         try:
             response = await checked_get(
@@ -441,13 +575,6 @@ def _place(value: object) -> dict[str, str] | None:
     return None if name is None else {"label": name}
 
 
-def _picture_ref(path: object) -> str | None:
-    """A picture's file name from the path TMDB gives (`/abc.jpg`), if it is plain."""
-    name = string_or_none(path)
-    name = name.lstrip("/") if name else None
-    return name if name and _PICTURE_REF.fullmatch(name) else None
-
-
 def _names(value: object) -> list[str]:
     """The `name` of each object in a list."""
     if not isinstance(value, list):
@@ -484,8 +611,8 @@ def _candidate(kind: str, doc: object) -> Candidate | None:
         external_id=str(number),
         title=title,
         details=tuple(line for line in lines if line),
-        image=_picture_ref(doc.get(_PICTURE_KEYS[kind])),
-        url=f"{_SITE}/{kind}/{number}",
+        image=picture_ref(doc.get(_PICTURE_KEYS[kind])),
+        url=f"{SITE}/{kind}/{number}",
         identifiers=identifiers([(f"tmdb{kind}", str(number))]),
     )
 
@@ -506,7 +633,7 @@ def _known_for_line(value: object) -> str | None:
 def _fields(kind: str, doc: dict[str, object]) -> dict[str, object]:
     """TMDB's own field names for a record; missing data is an empty list or None."""
     number = whole_number(doc.get("id"))
-    fields: dict[str, object] = {"url": f"{_SITE}/{kind}/{number}"}
+    fields: dict[str, object] = {"url": f"{SITE}/{kind}/{number}"}
     if kind == "movie":
         fields |= _movie_fields(doc)
     elif kind == "tv":
@@ -698,6 +825,7 @@ def _related(kind: str, doc: dict[str, object]) -> list[RelatedRecords]:
         return [
             _people("creators", "Created by", _list(doc.get("created_by"))),
             _cast(doc),
+            seasons_group(doc),
         ]
     if kind == "collection":
         parts = _list(doc.get("parts"))
@@ -747,8 +875,8 @@ def _person(entry: dict[str, object], roles: list[str]) -> Candidate | None:
         external_id=str(number),
         title=name,
         details=(role,) if role else (),
-        image=_picture_ref(entry.get("profile_path")),
-        url=f"{_SITE}/person/{number}",
+        image=picture_ref(entry.get("profile_path")),
+        url=f"{SITE}/person/{number}",
         identifiers=identifiers([("tmdbperson", str(number))]),
         link_detail=role or None,
     )

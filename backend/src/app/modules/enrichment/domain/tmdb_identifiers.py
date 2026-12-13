@@ -25,6 +25,13 @@ _LABELLED: Final = re.compile(rf"tmdb\s*[:#\-]?\s*(?P<id>{_ID})", re.IGNORECASE)
 _BARE: Final = re.compile(_ID)
 
 
+_PART_ADDRESS: Final = re.compile(
+    rf"(?:{_HOST}{_LANGUAGE})?tv/(?P<id>{_ID})(?:-[^/?#]*)?"
+    + r"/season/(?P<season>\d{1,4})(?:/episode/(?P<episode>\d{1,4}))?(?:[/?#].*)?",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True, kw_only=True)
 class TmdbReference:
     """A record a person named by its number, and whether the text can only mean it.
@@ -54,3 +61,16 @@ def parse_tmdb_reference(text: str) -> TmdbReference | None:
     if _BARE.fullmatch(text):
         return TmdbReference(id=text, kind=None, exact=False)
     return None
+
+
+def parse_tmdb_part_address(text: str) -> tuple[str, int, int | None] | None:
+    """The series number, season and episode a season's or episode's address names."""
+    found = _PART_ADDRESS.fullmatch(text.strip())
+    if found is None:
+        return None
+    episode = found.group("episode")
+    return (
+        found.group("id"),
+        int(found.group("season")),
+        int(episode) if episode else None,
+    )
