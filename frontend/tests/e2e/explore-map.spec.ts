@@ -10,7 +10,16 @@ test('explore: places show on a map, and one opens its item', async ({ page, req
 		['Postcard', {}]
 	] as const) {
 		const made = await request.post('/api/v1/nodes', {
-			data: { name: `${name} ${word}`, attributes }
+			data: {
+				name: `${name} ${word}`,
+				attributes,
+				extra_schema: {
+					type: 'object',
+					properties: {
+						spot: { type: 'object', title: 'Found at', 'x-menagerist': { kind: 'location' } }
+					}
+				}
+			}
 		});
 		expect(made.status(), await made.text()).toBe(201);
 	}
@@ -29,6 +38,11 @@ test('explore: places show on a map, and one opens its item', async ({ page, req
 
 	await map.getByRole('button', { name: `Plaque ${word}` }).click();
 	const card = page.getByRole('dialog', { name: 'At this place' });
+	// The card says which field put the item here.
+	await expect(card).toContainText('Found at');
+	await expect(card).toContainText('50.2632, -5.051');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/map-card.png` });
 	await card.getByRole('link', { name: `Plaque ${word}` }).click();
 	await expect(page).toHaveURL(/\/items\//);
 	await expect(page.getByText(`Plaque ${word}`)).toBeVisible();
