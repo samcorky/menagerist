@@ -922,6 +922,18 @@ class WorldExternalConditions:
         """No source is checked in this world."""
         return None
 
+    def source_link_predicate(self, *_args: object) -> object:
+        """Not used by the in-memory evaluator."""
+        raise NotImplementedError
+
+    def source_link_matches(self, _node_id: uuid.UUID, mode: str, *_: object) -> bool:
+        """No item in this world is linked to a source."""
+        return mode == "none"
+
+    async def sources_of_types(self, *_args: object) -> dict[str, frozenset[str]]:
+        """No type in this world uses a source."""
+        return {}
+
     def source_picture_predicate(self, *_args: object) -> object:
         """Not used by the in-memory evaluator."""
         raise NotImplementedError

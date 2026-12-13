@@ -20,16 +20,23 @@ from app.modules.collections.adapters.persistence.membership_repository import (
     SqlAlchemyMembershipRepository,
 )
 from app.modules.collections.domain.collection import Collection, Membership
-from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
+from app.modules.enrichment.adapters.persistence.models import (
+    EnrichmentLinkModel,
+    TypeSourceModel,
+)
 from app.modules.graph.adapters.persistence.in_memory_external_conditions import (
     InMemoryExternalConditions,
 )
 from app.modules.graph.adapters.persistence.in_memory_node_repository import (
     InMemoryNodeRepository,
 )
+from app.modules.graph.adapters.persistence.in_memory_node_type_repository import (
+    InMemoryNodeTypeRepository,
+)
 from app.modules.graph.application.collection_expansion import GONE
 from app.modules.graph.application.prepare_query import prepare_query
 from app.modules.graph.domain.node import Node
+from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.domain.query import InvalidQueryError
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.modules.media.adapters.persistence.models import (
@@ -37,7 +44,6 @@ from app.modules.media.adapters.persistence.models import (
     MediaAttachmentModel,
 )
 from app.shared_kernel.content_filter import ContentFilter
-from app.shared_kernel.paging import Page
 from app.shared_kernel.slug import Slug
 
 if TYPE_CHECKING:
@@ -126,6 +132,8 @@ SOURCE_PICTURES: dict[str, tuple[uuid.UUID, str | None, str]] = {
 }
 # The sources that are turned on; "books" is off.
 ENABLED_SOURCES = frozenset({"films"})
+# Alice's item type and what it uses; only the one that is on can be asked for.
+TYPE_SOURCES = ("films", "books")
 
 # Attachments: item -> (asset owner, content type, status, attribute key).
 # (owner, content type, status, slot such as the cover, set the file is in)
@@ -361,6 +369,48 @@ CASES: list[tuple[str, dict[str, Any], set[str], uuid.UUID]] = [
         set(),
         BOB,
     ),
+    (
+        "linked to any source, on or off, with or without a picture",
+        _where({"kind": "source_link", "mode": "has"}),
+        {"bare", "doc", "staged"},
+        ALICE,
+    ),
+    (
+        "linked to no source",
+        _where({"kind": "source_link", "mode": "none"}),
+        ALL_ALICE - {"bare", "doc", "staged"},
+        ALICE,
+    ),
+    (
+        "linked to a chosen source",
+        _where({"kind": "source_link", "mode": "has", "in": ["books", "discs"]}),
+        {"staged"},
+        ALICE,
+    ),
+    (
+        "not linked to a chosen source",
+        _where({"kind": "source_link", "mode": "none", "in": ["films"]}),
+        ALL_ALICE - {"bare", "doc"},
+        ALICE,
+    ),
+    (
+        "linked to every source its type uses",
+        _where({"kind": "source_link", "mode": "has", "every": True}),
+        {"bare", "doc"},
+        ALICE,
+    ),
+    (
+        "missing a source its type uses",
+        _where({"kind": "source_link", "mode": "none", "every": True}),
+        ALL_ALICE - {"bare", "doc"},
+        ALICE,
+    ),
+    (
+        "a type that uses no source is neither complete nor missing one",
+        _where({"kind": "source_link", "mode": "none", "every": True}),
+        set(),
+        BOB,
+    ),
 ]
 
 
@@ -383,7 +433,9 @@ async def _seed_memory(provider: InMemoryExternalConditions) -> GraphRepos:
                 attribute_key=key,
             )
     provider.enable_sources(ENABLED_SOURCES)
+    provider.use_sources("thing", TYPE_SOURCES)
     for name, (link_owner, image, source) in SOURCE_PICTURES.items():
+        provider.add_source_link(ids[name], owner_id=link_owner, provider=source)
         provider.add_source_picture(
             ids[name], owner_id=link_owner, image=image, provider=source
         )
@@ -396,23 +448,24 @@ async def _seed_memory(provider: InMemoryExternalConditions) -> GraphRepos:
         )
     for cid, (owner, definition) in SMART.items():
         provider.add_collection(cid, owner_id=owner, definition=definition)
-    return _repos(nodes, provider)
+    repos = _repos(nodes, provider)
+    await repos.node_types.add(_thing())
+    return repos
+
+
+def _thing() -> NodeType:
+    return NodeType.create(owner_id=ALICE, slug="thing", label="Thing")
 
 
 def _repos(nodes: Any, provider: InMemoryExternalConditions | None) -> GraphRepos:  # noqa: ANN401
     return GraphRepos(
         nodes=nodes,
         edges=None,  # type: ignore[arg-type]
-        node_types=_NoTypes(),  # type: ignore[arg-type]
+        node_types=InMemoryNodeTypeRepository(),
         edge_types=None,  # type: ignore[arg-type]
         external=provider,
         definitions=provider,
     )
-
-
-class _NoTypes:
-    async def list(self, *, scope: Any, page: Any) -> Page[Any]:  # noqa: ANN401
-        return Page(items=[])
 
 
 async def _enabled() -> frozenset[str]:
@@ -472,6 +525,21 @@ async def _seed_postgres(session: AsyncSession) -> GraphRepos:
                 updated_at=NOW,
             )
         )
+    thing = _thing()
+    await repos.node_types.add(thing)
+    session.add_all(
+        TypeSourceModel(
+            id=uuid.uuid7(),
+            owner_id=ALICE,
+            type_id=thing.id,
+            provider=source,
+            kind="movie",
+            mapping={},
+            created_at=NOW,
+            updated_at=NOW,
+        )
+        for source in TYPE_SOURCES
+    )
     collections = SqlAlchemyCollectionRepository(session)
     memberships = SqlAlchemyMembershipRepository(session)
     definitions: dict[uuid.UUID, tuple[uuid.UUID, dict[str, Any] | None, bool]] = {

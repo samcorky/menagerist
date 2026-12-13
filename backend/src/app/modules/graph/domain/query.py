@@ -202,6 +202,20 @@ class SourcePictureCondition:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SourceLinkCondition:
+    """The item is (`has`) or is not (`none`) linked to an outside source's record.
+
+    With no `providers` any source counts; with some, a link to any of them. `every`
+    asks instead for a link to every source the item's type uses, so `none` is an item
+    still missing one; an item whose type uses no sources matches neither.
+    """
+
+    mode: Literal["has", "none"]
+    providers: tuple[str, ...] = ()
+    every: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
 class ManualTarget:
     """A manual collection, matched by its membership rows."""
 
@@ -331,6 +345,7 @@ type Condition = (
     | TagCondition
     | MediaCondition
     | SourcePictureCondition
+    | SourceLinkCondition
     | CollectionCondition
     | ConnectionCondition
     | DateCondition
@@ -486,6 +501,9 @@ class ResolvedQuery:
     # The sources that are turned on, read only when a source picture condition needs
     # them; None leaves a match's source unchecked.
     source_providers: frozenset[str] | None = None
+    # By item type, the sources an item of it is linked to when fully linked; only the
+    # types that use any, and read only when a condition asks.
+    required_sources: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 def walk_conditions(
@@ -779,6 +797,32 @@ def _source_picture(data: Mapping[str, object], path: str) -> SourcePictureCondi
     return SourcePictureCondition(mode=cast("Literal['has', 'none']", mode))
 
 
+def _source_link(data: Mapping[str, object], path: str) -> SourceLinkCondition:
+    mode = data.get("mode")
+    if not isinstance(mode, str) or mode not in {"has", "none"}:
+        msg = "'mode' must be has or none."
+        raise InvalidQueryError(msg, path=path)
+    kind = cast("Literal['has', 'none']", mode)
+    every = data.get("every", False)
+    if not isinstance(every, bool):
+        msg = "'every' must be true or false."
+        raise InvalidQueryError(msg, path=path)
+    if "in" not in data:
+        return SourceLinkCondition(mode=kind, every=every)
+    raw = data["in"]
+    if every:
+        msg = "Give 'in' or 'every', not both."
+        raise InvalidQueryError(msg, path=path)
+    if (
+        not isinstance(raw, list)
+        or not 1 <= len(raw) <= MAX_LIST_LENGTH
+        or not all(isinstance(k, str) and 0 < len(k) <= MAX_TEXT_LENGTH for k in raw)
+    ):
+        msg = f"'in' must list 1 to {MAX_LIST_LENGTH} sources."
+        raise InvalidQueryError(msg, path=path)
+    return SourceLinkCondition(mode=kind, providers=tuple(dict.fromkeys(raw)))
+
+
 def _collection_id(raw: object, path: str) -> uuid.UUID:
     try:
         if isinstance(raw, str):
@@ -952,6 +996,7 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "tag": frozenset({"kind", "mode", "tags"}),
     "media": frozenset({"kind", "mode", "type", "field", "cover"}),
     "source_picture": frozenset({"kind", "mode"}),
+    "source_link": frozenset({"kind", "mode", "in", "every"}),
     "collection": frozenset({"kind", "mode", "in"}),
     "connection": frozenset(
         {"kind", "mode", "relationship", "direction", "item", "where", "depth"}
@@ -989,6 +1034,7 @@ _CONDITION_PARSERS: Final[
     "tag": _tag,
     "media": _media,
     "source_picture": _source_picture,
+    "source_link": _source_link,
     "collection": _collection,
     "date": _date,
     "field": _field,

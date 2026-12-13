@@ -310,6 +310,20 @@ function condition(data: Rec): Condition | null {
 			if (Object.keys(rest).length > 0) return null;
 			return { kind: 'source_picture', mode };
 		}
+		case 'source_link': {
+			const { kind: _kind, mode, every, in: keys, ...rest } = data;
+			if (mode !== 'has' && mode !== 'none') return null;
+			if (Object.keys(rest).length > 0) return null;
+			if (every !== undefined && typeof every !== 'boolean') return null;
+			if (!('in' in data))
+				return every ? { kind: 'source_link', mode, every } : { kind: 'source_link', mode };
+			const listed =
+				Array.isArray(keys) &&
+				keys.length >= 1 &&
+				keys.length <= 50 &&
+				keys.every((k) => typeof k === 'string' && k.length >= 1 && k.length <= 200);
+			return every || !listed ? null : { kind: 'source_link', mode, in: keys as string[] };
+		}
 		case 'collection': {
 			const { mode } = data;
 			if (mode !== 'any' && mode !== 'none') return null;
