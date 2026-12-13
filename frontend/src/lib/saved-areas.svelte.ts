@@ -43,7 +43,7 @@ class SavedAreas {
 	/** The areas matching `text`, or why they cannot be had. */
 	async find(text: string): Promise<AreaResponse[] | string> {
 		try {
-			const result = await lookUpAreas({ query: { q: text } });
+			const result = await lookUpAreas({ body: { text } });
 			return result.data ? result.data.areas : told(result.error, FAILED);
 		} catch {
 			return FAILED;

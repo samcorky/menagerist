@@ -103,6 +103,7 @@ describe('saved areas', () => {
 	it('gives the areas found, or why there are none', async () => {
 		api.lookUpAreas.mockResolvedValueOnce({ data: { areas: [] } });
 		expect(await savedAreas.find('x')).toEqual([]);
+		expect(api.lookUpAreas).toHaveBeenCalledWith({ body: { text: 'x' } });
 		api.lookUpAreas.mockRejectedValueOnce(new Error('offline'));
 		expect(await savedAreas.find('x')).toContain('did not answer');
 	});

@@ -202,7 +202,7 @@ test('filters by an area looked up by name, and keeps it (#1341)', async ({ page
 		const real = await route.fetch();
 		await route.fulfill({ json: { ...(await real.json()), area_lookup: true } });
 	});
-	await page.route('**/api/v1/system/places/areas?**', (route) =>
+	await page.route('**/api/v1/places/areas/search', (route) =>
 		route.fulfill({ json: { areas: [{ label: name, outline }] } })
 	);
 	const type = await makeItemType(request, uniqueName('Look'));
