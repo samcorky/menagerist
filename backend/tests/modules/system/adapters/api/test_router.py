@@ -948,7 +948,7 @@ def test_system_operation_ids_are_unchanged() -> None:
         (path, method): op["operationId"]
         for path, item in schema["paths"].items()
         for method, op in item.items()
-        if "/system/" in path or path.startswith("/api/health")
+        if "/system/" in path or "/places/" in path or path.startswith("/api/health")
     }
     assert ids == {
         ("/api/health", "get"): "get_health",
@@ -956,9 +956,9 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/v1/system/health/ready/detail", "get"): "get_health_ready_detail",
         ("/api/v1/system/about", "get"): "get_about",
         ("/api/v1/system/map", "get"): "get_map_source",
-        ("/api/v1/system/places", "get"): "look_up_places",
-        ("/api/v1/system/places/address", "get"): "describe_place",
-        ("/api/v1/system/places/areas", "get"): "look_up_areas",
+        ("/api/v1/places/search", "post"): "look_up_places",
+        ("/api/v1/places/address", "post"): "describe_place",
+        ("/api/v1/places/areas/search", "post"): "look_up_areas",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",
@@ -1016,10 +1016,11 @@ def test_places_are_looked_up_through_the_chosen_service() -> None:
     found = {"lat": 50.26, "lon": -5.05, "label": "Truro"}
 
     assert client.get("/api/v1/system/map").json()["address_lookup"] is True
-    assert client.get("/api/v1/system/places?q=tru").json() == {"places": [found]}
-    at = client.get("/api/v1/system/places/address?lat=50.26&lon=-5.05")
+    named = client.post("/api/v1/places/search", json={"text": "tru"})
+    assert named.json() == {"places": [found]}
+    at = client.post("/api/v1/places/address", json={"lat": 50.26, "lon": -5.05})
     assert at.json() == {"place": found}
-    nowhere = client.get("/api/v1/system/places/address?lat=0&lon=0")
+    nowhere = client.post("/api/v1/places/address", json={"lat": 0, "lon": 0})
     assert nowhere.json() == {"place": None}
 
 
@@ -1033,7 +1034,9 @@ def test_looking_up_with_no_service_is_a_conflict() -> None:
 
     app.dependency_overrides[get_geocoder] = geocoder
 
-    assert TestClient(app).get("/api/v1/system/places?q=x").status_code == 409
+    asked = TestClient(app).post("/api/v1/places/search", json={"text": "x"})
+
+    assert asked.status_code == 409
 
 
 def test_area_outlines_are_looked_up_once_turned_on() -> None:
@@ -1048,11 +1051,13 @@ def test_area_outlines_are_looked_up_once_turned_on() -> None:
 
     app.dependency_overrides[get_area_lookup] = lookup
     client = TestClient(app)
-    assert client.get("/api/v1/system/places/areas?q=wood").status_code == 409
+    wood = {"text": "wood"}
+    off = client.post("/api/v1/places/areas/search", json=wood)
+    assert off.status_code == 409
 
     areas[0] = InMemoryAreaLookup([AreaMatch(label="A wood", outline=(ring,))])
 
     assert client.get("/api/v1/system/map").json()["area_lookup"] is True
-    assert client.get("/api/v1/system/places/areas?q=wood").json() == {
+    assert client.post("/api/v1/places/areas/search", json=wood).json() == {
         "areas": [{"label": "A wood", "outline": [[list(c) for c in ring]]}]
     }

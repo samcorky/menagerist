@@ -7,7 +7,7 @@ const told = (error: unknown) => (error as { detail?: string } | undefined)?.det
 /** The places matching `text`, or why they cannot be had. */
 export async function findPlaces(text: string): Promise<PlaceResponse[] | string> {
 	try {
-		const result = await lookUpPlaces({ query: { q: text } });
+		const result = await lookUpPlaces({ body: { text } });
 		return result.data ? result.data.places : told(result.error);
 	} catch {
 		return FAILED;
@@ -17,7 +17,7 @@ export async function findPlaces(text: string): Promise<PlaceResponse[] | string
 /** The address at a point, null where there is none, or why it cannot be had. */
 export async function addressAt(lat: number, lon: number): Promise<PlaceResponse | null | string> {
 	try {
-		const result = await describePlace({ query: { lat, lon } });
+		const result = await describePlace({ body: { lat, lon } });
 		return result.data ? result.data.place : told(result.error);
 	} catch {
 		return FAILED;

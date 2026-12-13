@@ -348,15 +348,15 @@ ALLOWED: dict[Route, str] = {
         "the same for everyone who is signed in: the instance's map tile source, "
         + "no content (router tests)"
     ),
-    ("GET", "/api/v1/system/places"): (
+    ("POST", "/api/v1/places/search"): (
         "asks the instance's lookup service about words the caller typed, reading "
         + "and keeping no owned content (use case and router tests)"
     ),
-    ("GET", "/api/v1/system/places/areas"): (
+    ("POST", "/api/v1/places/areas/search"): (
         "asks the instance's area service about words the caller typed, reading "
         + "and keeping no owned content (use case and router tests)"
     ),
-    ("GET", "/api/v1/system/places/address"): (
+    ("POST", "/api/v1/places/address"): (
         "asks the instance's lookup service about a position the caller gave, "
         + "reading and keeping no owned content (use case and router tests)"
     ),

@@ -2,7 +2,7 @@ import hashlib
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -83,6 +83,7 @@ from app.modules.system.domain.release import (
 )
 from app.modules.system.ports.area_lookup import AreaLookup
 from app.modules.system.ports.geocoder import Geocoder
+from app.platform.request_model import RequestModel
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError
 
@@ -96,6 +97,10 @@ public_router = APIRouter(
     prefix="/system", tags=["System"], route_class=PermissionAwareRoute
 )
 router = APIRouter(prefix="/system", tags=["System"], route_class=PermissionAwareRoute)
+# Lookups ask a service outside, so they are `POST` actions, not reads.
+places_router = APIRouter(
+    prefix="/places", tags=["Places"], route_class=PermissionAwareRoute
+)
 # Browsers fetch the manifest from the origin root, outside `/api`.
 manifest_router = APIRouter(route_class=PermissionAwareRoute)
 
@@ -342,6 +347,38 @@ class MapResponse(BaseModel):
     area_lookup: Annotated[
         bool, Field(description="Whether the outlines of places can be looked up.")
     ]
+
+
+class PlaceSearchRequest(RequestModel):
+    """A place name or address to find."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"text": "Truro"}]})
+
+    text: Annotated[
+        str,
+        Field(description="A place name or address.", max_length=MAX_PLACE_TEXT),
+    ]
+
+
+class AreaSearchRequest(RequestModel):
+    """The name of a place whose outline is wanted."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"text": "New Forest"}]})
+
+    text: Annotated[
+        str, Field(description="The name of a place.", max_length=MAX_PLACE_TEXT)
+    ]
+
+
+class PointAddressRequest(RequestModel):
+    """A position to find the address of."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"lat": 51.5033, "lon": -0.1277}]}
+    )
+
+    lat: Annotated[float, Field(description="Latitude in degrees.", ge=-90, le=90)]
+    lon: Annotated[float, Field(description="Longitude in degrees.", ge=-180, le=180)]
 
 
 class PlaceResponse(BaseModel):
@@ -1149,54 +1186,49 @@ async def get_map_source(
     )
 
 
-@router.get(
-    "/places",
+@places_router.post(
+    "/search",
     summary="Find places by name or address",
     operation_id="look_up_places",
 )
 async def look_up_places(
-    q: Annotated[
-        str, Query(description="A place name or address.", max_length=MAX_PLACE_TEXT)
-    ],
+    payload: PlaceSearchRequest,
     use_case: Annotated[LookUpPlaces, Depends(get_look_up_places_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> PlacesResponse:
     """Ask the lookup service an administrator chose; the words are sent to it."""
-    found = await use_case.handle(LookUpPlacesQuery(text=q), actor)
+    found = await use_case.handle(LookUpPlacesQuery(text=payload.text), actor)
     return PlacesResponse(places=[_place(match) for match in found])
 
 
-@router.get(
-    "/places/areas",
+@places_router.post(
+    "/areas/search",
     summary="Find the outline of a place by name",
     operation_id="look_up_areas",
 )
 async def look_up_areas(
-    q: Annotated[
-        str,
-        Query(description="The name of a place.", max_length=MAX_PLACE_TEXT),
-    ],
+    payload: AreaSearchRequest,
     use_case: Annotated[LookUpAreas, Depends(get_look_up_areas_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> AreasResponse:
     """Ask the area service an administrator chose; the name is sent to it."""
-    found = await use_case.handle(LookUpAreasQuery(text=q), actor)
+    found = await use_case.handle(LookUpAreasQuery(text=payload.text), actor)
     return AreasResponse(areas=[_area(match) for match in found])
 
 
-@router.get(
-    "/places/address",
+@places_router.post(
+    "/address",
     summary="Find the address at a point",
     operation_id="describe_place",
 )
 async def describe_place(
-    lat: Annotated[float, Query(description="Latitude in degrees.", ge=-90, le=90)],
-    lon: Annotated[float, Query(description="Longitude in degrees.", ge=-180, le=180)],
+    payload: PointAddressRequest,
     use_case: Annotated[DescribePlace, Depends(get_describe_place_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> AddressResponse:
     """Ask the lookup service an administrator chose; the position is sent to it."""
-    found = await use_case.handle(DescribePlaceQuery(lat=lat, lon=lon), actor)
+    query = DescribePlaceQuery(lat=payload.lat, lon=payload.lon)
+    found = await use_case.handle(query, actor)
     return AddressResponse(place=None if found is None else _place(found))
 
 
