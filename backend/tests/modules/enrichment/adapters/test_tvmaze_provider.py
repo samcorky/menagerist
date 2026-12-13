@@ -245,6 +245,7 @@ async def test_a_series_page_links_its_creators_and_cast() -> None:
     )
     assert page.summary is not None
     assert page.record.identifiers[0] == "imdb:tt0436992"
+    assert page.record.details == ("2005 · BBC One",)
 
 
 async def test_a_person_page_links_the_series_they_acted_in() -> None:
@@ -557,6 +558,7 @@ async def test_a_season_page_links_its_series_and_episodes() -> None:
     assert [c.external_id for c in series.records] == ["169"]
     assert [c.external_id for c in episodes.records] == ["21", "22"]
     assert page.summary == "Deeper in."
+    assert page.record.details == ("2009 · 13 episodes",)
     assert len(http.requests) == 1
 
 

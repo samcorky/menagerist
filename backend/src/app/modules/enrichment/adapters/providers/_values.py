@@ -4,9 +4,11 @@ A reply is outside data: each reader returns an empty value for anything of the 
 shape rather than raising, so one odd field never fails a whole lookup.
 """
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
+    from app.modules.enrichment.domain.provider import Candidate
     from app.shared_kernel.outbound_http import OutboundResponse
 
 # The pictures a source may serve: no vector images, which can carry script.
@@ -62,3 +64,9 @@ def shorten(value: object, length: int = _LINE_LENGTH) -> str | None:
     if len(value) <= length:
         return value
     return value[:length].rsplit(" ", 1)[0].rstrip(",.;: ") + "…"
+
+
+def without_summary(candidate: Candidate, summary: str | None) -> Candidate:
+    """`candidate` less its cut-short summary, for a page that shows it whole."""
+    cut = shorten(summary)
+    return replace(candidate, details=tuple(d for d in candidate.details if d != cut))

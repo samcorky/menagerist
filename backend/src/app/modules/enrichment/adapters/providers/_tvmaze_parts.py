@@ -17,6 +17,7 @@ from app.modules.enrichment.adapters.providers._values import (
     shorten,
     string_or_none,
     whole_number,
+    without_summary,
     year_of,
 )
 from app.modules.enrichment.domain.provider import Candidate, SourceRecord
@@ -190,9 +191,10 @@ def season_page(
     ]
     found = season_candidate(show, season)
     assert found is not None
+    summary = plain(season.get("summary"))
     return SourceRecord(
-        record=found,
-        summary=plain(season.get("summary")),
+        record=without_summary(found, summary),
+        summary=summary,
         related=tuple(g for g in groups if g.records),
     )
 
@@ -210,8 +212,9 @@ def episode_page(
     ]
     found = episode_candidate(show, episode)
     assert found is not None
+    summary = plain(episode.get("summary"))
     return SourceRecord(
-        record=found,
-        summary=plain(episode.get("summary")),
+        record=without_summary(found, summary),
+        summary=summary,
         related=tuple(g for g in groups if g.records),
     )

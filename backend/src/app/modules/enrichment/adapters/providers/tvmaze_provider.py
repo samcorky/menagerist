@@ -52,6 +52,7 @@ from app.modules.enrichment.adapters.providers._values import (
     shorten,
     string_or_none,
     whole_number,
+    without_summary,
     year_of,
 )
 from app.modules.enrichment.domain.errors import (
@@ -259,11 +260,13 @@ class TvmazeProvider:
         if found is None:
             raise _unreadable("record has no number or name")
         groups = _series_links(body) if kind == "tv" else _person_links(body)
+        summary = plain(body.get("summary"))
         return SourceRecord(
             record=replace(
-                found, identifiers=_identifiers(kind, found.external_id, body)
+                without_summary(found, summary),
+                identifiers=_identifiers(kind, found.external_id, body),
             ),
-            summary=plain(body.get("summary")),
+            summary=summary,
             related=tuple(group for group in groups if group.records),
         )
 
