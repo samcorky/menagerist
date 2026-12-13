@@ -11,6 +11,7 @@ from app.modules.enrichment.adapters.providers._values import (
     shorten,
     string_or_none,
     whole_number,
+    without_summary,
     year_of,
 )
 from app.modules.enrichment.domain.provider import (
@@ -217,6 +218,7 @@ def part_page(
             related.append(
                 RelatedRecords(key=key, label=label, kind=kind, records=records)
             )
+    text = string_or_none(summary)
     return SourceRecord(
-        record=record, summary=string_or_none(summary), related=tuple(related)
+        record=without_summary(record, text), summary=text, related=tuple(related)
     )

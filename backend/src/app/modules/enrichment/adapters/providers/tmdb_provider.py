@@ -44,6 +44,7 @@ from app.modules.enrichment.adapters.providers._values import (
     string_or_none,
     strings,
     whole_number,
+    without_summary,
     year_of,
 )
 from app.modules.enrichment.domain.errors import (
@@ -267,14 +268,8 @@ class TmdbProvider:
         )
         summary_key = "biography" if kind == "person" else "overview"
         summary = string_or_none(body.get(summary_key))
-        # A result shows the overview cut short as a line; the page shows it whole.
-        shortened = shorten(summary)
         return SourceRecord(
-            record=replace(
-                found,
-                details=tuple(d for d in found.details if d != shortened),
-                identifiers=shared,
-            ),
+            record=replace(without_summary(found, summary), identifiers=shared),
             summary=summary,
             related=tuple(group for group in _related(kind, body) if group.records),
         )

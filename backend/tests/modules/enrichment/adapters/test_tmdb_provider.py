@@ -1235,6 +1235,10 @@ async def test_a_season_page_links_its_series_and_episodes() -> None:
     season = await source.record("season", "1396-2")
     one = await source.record("episode", "1396-2-1")
 
+    assert (season.summary, season.record.details) == (
+        "Deeper in.",
+        ("2009 · 13 episodes",),
+    )
     assert [(g.key, len(g.records)) for g in season.related] == [
         ("series", 1),
         ("episodes", 2),
