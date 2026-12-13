@@ -1,0 +1,195 @@
+{
+  "format": "menagerist-example-pack",
+  "version": 8,
+  "id": "places",
+  "presets": [],
+  "relationship_types": [
+    {
+      "ref": "near",
+      "slug": "places-near",
+      "label": "Near",
+      "description": "Two places close enough to visit on the same day.",
+      "directional": false
+    }
+  ],
+  "item_types": [
+    {
+      "ref": "place",
+      "slug": "places-place",
+      "icon": "globe",
+      "colour": "green",
+      "label": "Place to visit",
+      "description": "A shop, museum or market worth the trip, with where it is.",
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "location": {
+            "title": "Location",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "label": {
+                "title": "Place",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "device",
+                  "lookup",
+                  "photo"
+                ]
+              },
+              "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "x-menagerist": {
+              "kind": "location"
+            }
+          },
+          "visited": {
+            "title": "Visited",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string",
+            "x-menagerist": {
+              "kind": "longtext"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "location"
+            },
+            {
+              "key": "visited"
+            },
+            {
+              "key": "notes"
+            }
+          ],
+          "required": []
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "ref": "spinning-jenny",
+      "type": "place",
+      "name": "The Spinning Jenny",
+      "description": "A record shop with a listening booth at the back.",
+      "attributes": {
+        "location": {
+          "lat": 51.4505,
+          "lon": -2.5949,
+          "label": "Queen Square, Bristol"
+        },
+        "visited": "2026-05-16",
+        "notes": "Ask to see the box under the counter."
+      }
+    },
+    {
+      "ref": "tin-toy-museum",
+      "type": "place",
+      "name": "The Tin Toy Museum",
+      "description": "Two floors of clockwork and one very patient guide.",
+      "attributes": {
+        "location": {
+          "lat": 53.9619,
+          "lon": -1.087,
+          "label": "Museum Gardens, York"
+        },
+        "visited": "2026-08-02"
+      }
+    },
+    {
+      "ref": "meadow-market",
+      "type": "place",
+      "name": "Meadow Collectors' Market",
+      "description": "Stalls on the first Sunday of the month.",
+      "attributes": {
+        "location": {
+          "lat": 55.9413,
+          "lon": -3.192,
+          "label": "The Meadows, Edinburgh"
+        },
+        "notes": "Take cash."
+      }
+    },
+    {
+      "ref": "paper-lantern",
+      "type": "place",
+      "name": "Paper Lantern Books",
+      "description": "Second-hand comics and film annuals.",
+      "attributes": {
+        "location": {
+          "lat": 51.4846,
+          "lon": -3.1861,
+          "label": "Bute Park, Cardiff"
+        },
+        "visited": "2026-03-21"
+      }
+    },
+    {
+      "ref": "quay-curios",
+      "type": "place",
+      "name": "Quay Curios",
+      "description": "Coins, medals and the odd ship in a bottle.",
+      "attributes": {
+        "location": {
+          "lat": 50.263,
+          "lon": -5.05,
+          "label": "Lemon Quay, Truro"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "spinning-jenny",
+      "to": "paper-lantern",
+      "type": "near"
+    }
+  ],
+  "collections": [
+    {
+      "ref": "still-to-visit",
+      "name": "Still to visit",
+      "description": "Places with no visit yet.",
+      "items": [
+        "meadow-market",
+        "quay-curios"
+      ]
+    }
+  ]
+}
