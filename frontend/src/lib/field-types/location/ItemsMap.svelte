@@ -14,11 +14,13 @@
 	import { SvelteURL } from 'svelte/reactivity';
 	import { Package, X } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
-	import type {
-		MapGroupResponse,
-		MapItemResponse,
-		MapTilesResponse,
-		NodeMapResponse
+	import {
+		getNode,
+		type MapAreaSchema,
+		type MapGroupResponse,
+		type MapItemResponse,
+		type MapTilesResponse,
+		type NodeMapResponse
 	} from '$lib/api/client';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -30,6 +32,7 @@
 	import { around, blurGroups, fetchPlaces, WORLD, type Area, type Field } from './map-places';
 	import { readPropMeta } from '$lib/schema-meta';
 	import { mapSource } from './map-source';
+	import { placesAt, type PlaceOfItem } from './place-fields';
 
 	// The places of the items a search finds, on a map, on whichever page asks for it. Moving the
 	// map keeps the search; the field chosen is kept in the page's address.
@@ -104,7 +107,13 @@
 	let problem = $state<string | null>(null);
 	// Whether the search has no places anywhere, not just none in view.
 	let nowhere = $state(false);
-	let picked = $state.raw<{ items: MapItemResponse[]; count: number } | null>(null);
+	let picked = $state.raw<{
+		items: MapItemResponse[];
+		count: number;
+		area: MapAreaSchema;
+	} | null>(null);
+	// What the card says of each item picked, read once the card is open.
+	let details = $state.raw<Record<string, { places: PlaceOfItem[]; description: string }>>({});
 	// Move to what is found the first time, unless the map was left somewhere.
 	let wantsFit = untrack(() => !left.has(memory));
 	let reads = 0;
@@ -158,6 +167,26 @@
 		picked = null;
 	});
 
+	$effect(() => {
+		const card = picked;
+		details = {};
+		if (!card) return;
+		const chosen = untrack(() => field);
+		for (const { id } of card.items) {
+			void getNode({ path: { node_id: id } }).then(({ data }) => {
+				// The card may have closed, or moved on to another spot.
+				if (!data || picked !== card) return;
+				details = {
+					...details,
+					[id]: {
+						places: placesAt(data, catalogue, card.area, chosen),
+						description: data.description?.trim() ?? ''
+					}
+				};
+			});
+		}
+	});
+
 	// Read again when the map moves or what is asked for changes, once it settles.
 	$effect(() => {
 		void asked;
@@ -178,7 +207,7 @@
 
 	async function pick(group: MapGroupResponse) {
 		if (group.items.length) {
-			picked = { items: group.items, count: group.count };
+			picked = { items: group.items, count: group.count, area: group.area };
 		} else if (!map?.atClosest()) {
 			map?.fit(group.area);
 		} else {
@@ -187,7 +216,7 @@
 			const closer = await fetchPlaces(query, group.area, 32, field);
 			if (typeof closer === 'string') return void toast.error(closer);
 			const items = new SvelteMap(closer.groups.flatMap((g) => g.items).map((i) => [i.id, i]));
-			picked = { items: [...items.values()].slice(0, 10), count: group.count };
+			picked = { items: [...items.values()].slice(0, 10), count: group.count, area: group.area };
 		}
 	}
 
@@ -293,10 +322,11 @@
 				</div>
 				<ul>
 					{#each picked.items as item (item.id)}
+						{@const detail = details[item.id]}
 						<li>
 							<a
 								href={resolve('/items/[id]', { id: item.id })}
-								class="flex items-center gap-3 rounded-md p-2 hover:bg-muted"
+								class="flex items-start gap-3 rounded-md p-2 hover:bg-muted"
 							>
 								{#if item.cover_thumbnail_url}
 									<img
@@ -311,11 +341,24 @@
 										<Package class="size-5 text-muted-foreground" aria-hidden="true" />
 									</span>
 								{/if}
-								<span class="min-w-0">
+								<span class="min-w-0 flex-1">
 									<span class="block truncate font-medium">{item.name}</span>
 									<span class="block truncate text-xs text-muted-foreground">
 										{typeName(item.type)}
 									</span>
+									{#each detail?.places ?? [] as at, i (i)}
+										<span class="mt-1 block border-l-2 border-primary pl-2">
+											<span class="block text-xs font-medium text-muted-foreground">
+												{at.field}
+											</span>
+											<span class="block text-sm break-words">{at.place}</span>
+										</span>
+									{/each}
+									{#if picked.items.length === 1 && detail?.description}
+										<span class="mt-1 line-clamp-3 block text-sm text-muted-foreground">
+											{detail.description}
+										</span>
+									{/if}
 								</span>
 							</a>
 						</li>
