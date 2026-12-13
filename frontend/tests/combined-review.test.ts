@@ -7,6 +7,8 @@ import type {
 import {
 	appliedWords,
 	applyComparisonBody,
+	canPick,
+	offerText,
 	choicesFor,
 	NO_PICTURES,
 	pictureKey,
@@ -33,6 +35,7 @@ const row = (over: Partial<CombinedRowResponse> = {}): CombinedRowResponse => ({
 	chosen_from: ['wiki'],
 	status: 'new',
 	ticked: true,
+	combined: false,
 	...over
 });
 
@@ -40,6 +43,7 @@ const list = (over: Partial<CombinedRowResponse> = {}) =>
 	row({
 		target: 'aka',
 		outcome: 'merged',
+		combined: true,
 		proposed: ['One', 'Two'],
 		chosen_from: ['wiki', 'films'],
 		...over
@@ -231,5 +235,36 @@ describe('pictures', () => {
 		expect(appliedWords(1, 0)).toBe('Filled in 1 field');
 		expect(appliedWords(3, 1)).toBe('Filled in 3 fields and kept 1 picture');
 		expect(appliedWords(0, 2)).toBe('Kept 2 pictures');
+	});
+});
+
+describe('choosing whose list to take', () => {
+	it('keeps a source picked for a combined list, or combined itself', () => {
+		const shown = review([list()]);
+		const touched = new Set(['aka']);
+		for (const picked of ['films', null]) {
+			const before = { ticks: { aka: true }, picks: { aka: picked } };
+			expect(choicesFor(shown, touched, before).picks.aka).toBe(picked);
+		}
+	});
+
+	it('takes an uncombined list from the first source', () => {
+		const tracks = list({ outcome: 'differ', combined: false, chosen_from: ['wiki'] });
+		const { picks } = choicesFor(review([tracks]), new Set(), { ticks: {}, picks: {} });
+		expect(picks.aka).toBe('wiki');
+	});
+
+	it('offers a choice only where there is one', () => {
+		expect(canPick(row())).toBe(true);
+		expect(canPick(row({ outcome: 'agree' }))).toBe(false);
+		expect(canPick(list())).toBe(true);
+		expect(canPick(list({ status: 'same' }))).toBe(false);
+		expect(canPick(list({ offers: [row().offers[0]] }))).toBe(false);
+	});
+
+	it('names a list by its length', () => {
+		expect(offerText(['a'], String)).toBe('1 entry');
+		expect(offerText(['a', 'b'], String)).toBe('2 entries');
+		expect(offerText(136, String)).toBe('136');
 	});
 });

@@ -16,11 +16,9 @@ import type {
 export type CombinedChoices = {
 	/** Whether each item field is ticked, by field. */
 	ticks: Record<string, boolean>;
-	/** The source whose value each field takes; null for a list, which takes the merged one. */
+	/** The source whose value each field takes; null for a combined list, taken as proposed. */
 	picks: Record<string, string | null>;
 };
-
-const isList = (row: CombinedRowResponse) => Array.isArray(row.proposed);
 
 const offeredBy = (row: CombinedRowResponse, provider: string | null | undefined) =>
 	row.offers.some((offer) => offer.provider === provider);
@@ -40,11 +38,24 @@ export function choicesFor(
 		const field = row.target;
 		const kept = touched.has(field);
 		ticks[field] = kept ? before.ticks[field] === true : row.ticked;
-		const fallback = isList(row) ? null : (row.chosen_from[0] ?? row.offers[0].provider);
-		picks[field] =
-			kept && !isList(row) && offeredBy(row, before.picks[field]) ? before.picks[field] : fallback;
+		const fallback = row.combined ? null : (row.chosen_from[0] ?? row.offers[0].provider);
+		const picked = before.picks[field];
+		const stands = offeredBy(row, picked) || (row.combined && picked === null);
+		picks[field] = kept && stands ? picked : fallback;
 	}
 	return { ticks, picks };
+}
+
+/** Whether there is a choice to make of whose value a field takes. */
+export function canPick(row: CombinedRowResponse): boolean {
+	if (!row.combined) return row.outcome === 'differ';
+	return row.offers.length > 1 && row.status !== 'same';
+}
+
+/** One source's value as a choice: a list by how long it is, being too long to read there. */
+export function offerText(value: unknown, text: (value: unknown) => string): string {
+	if (!Array.isArray(value)) return text(value);
+	return value.length === 1 ? '1 entry' : `${value.length} entries`;
 }
 
 /** What would be written for a field, given the source picked. */

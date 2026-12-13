@@ -166,7 +166,7 @@
 		choices = { ...choices, ticks: { ...choices.ticks, [field]: on } };
 	}
 
-	function pick(field: string, provider: string) {
+	function pick(field: string, provider: string | null) {
 		touched.add(field);
 		// Picking a source's value means it is wanted.
 		choices = {
