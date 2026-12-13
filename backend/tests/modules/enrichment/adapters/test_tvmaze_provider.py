@@ -58,7 +58,8 @@ def test_it_describes_itself_as_keyless_and_credited() -> None:
         False,
         False,
     )
-    assert [kind.key for kind in info.kinds] == ["tv", "person"]
+    kinds = [kind.key for kind in info.kinds]
+    assert kinds == ["tv", "season", "episode", "person"]
     assert (info.storage_allowed, info.pictures_saveable) == (True, True)
     assert info.attribution is not None
     assert "CC BY-SA" in info.attribution
@@ -235,7 +236,8 @@ async def test_a_series_page_links_its_creators_and_cast() -> None:
     """Each cast member keeps the part played."""
     page = await TvmazeProvider(world(SHOW, fixture("show"))).record("tv", "210")
 
-    creators, cast = page.related
+    creators, cast, seasons = page.related
+    assert [c.external_id for c in seasons.records] == ["210-1", "210-2"]
     assert [c.title for c in creators.records] == ["Sydney Newman", "Verity Lambert"]
     assert (cast.records[0].title, cast.records[0].link_detail) == (
         "Matt Smith",
@@ -350,3 +352,257 @@ async def test_a_kind_it_does_not_search_is_refused() -> None:
     """Films are another source's."""
     with pytest.raises(UnknownRecordKindError):
         await TvmazeProvider(InMemoryOutboundHttp()).search("movie", "x")
+
+
+def season(number: int, **extra: object) -> dict[str, object]:
+    """A season as TVmaze writes one."""
+    return {"id": 700 + number, "number": number, "name": "", **extra}
+
+
+def episode(own: int, in_season: int, number: int) -> dict[str, object]:
+    """An episode as TVmaze writes one."""
+    return {
+        "id": own,
+        "name": f"Episode {own}",
+        "season": in_season,
+        "number": number,
+        "airdate": "2008-01-20",
+        "runtime": 60,
+        "summary": "<p>It begins.</p>",
+        "url": f"https://www.tvmaze.com/episodes/{own}/x",
+        "image": {"medium": f"{PICTURE}/medium_landscape/4/{own}.jpg"},
+    }
+
+
+SEASON_TWO = season(
+    2,
+    premiereDate="2009-03-08",
+    endDate="2009-05-31",
+    episodeOrder=13,
+    network={"name": "AMC"},
+    summary="<p>Deeper in.</p>",
+    url="https://www.tvmaze.com/seasons/702/x",
+    image={"medium": f"{PICTURE}/medium_portrait/4/9.jpg"},
+)
+SHOW_WITH_PARTS = {
+    "id": 169,
+    "name": "Breaking Bad",
+    "_embedded": {
+        "seasons": [season(1), SEASON_TWO, {"id": 1}],
+        "episodes": [episode(11, 1, 1), episode(21, 2, 1), episode(22, 2, 2), {}],
+    },
+}
+EPISODE = {**episode(22, 2, 2), "_embedded": {"show": {"id": 169, "name": "BB"}}}
+ONE_EPISODE = f"{API}/episodes/22"
+BY_NAME = f"{API}/singlesearch/shows"
+PARTS = f"{API}/shows/169"
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "found"),
+    [
+        ("season", "Breaking Bad", ["169-1", "169-2"]),
+        ("season", "Breaking Bad Season 2", ["169-2"]),
+        ("season", "Breaking Bad: series 2", ["169-2"]),
+        ("season", "Breaking Bad S2E2", ["169-2"]),
+        ("episode", "Breaking Bad", ["11", "21", "22"]),
+        ("episode", "Breaking Bad - S02", ["21", "22"]),
+        ("episode", "Breaking Bad S02E02", ["22"]),
+        ("episode", "Breaking Bad 2x02", ["22"]),
+        ("episode", "Breaking Bad season 2, episode 2", ["22"]),
+    ],
+)
+async def test_seasons_and_episodes_are_found_by_their_series(
+    kind: str, text: str, found: list[str]
+) -> None:
+    """The series by name, its parts read with it, narrowed by the numbers given."""
+    http = world(BY_NAME, SHOW_WITH_PARTS)
+
+    result = await TvmazeProvider(http).search(kind, text)
+
+    assert [c.external_id for c in result] == found
+    assert [dict(r.params or {}) for r in http.requests] == [
+        {"q": "Breaking Bad", "embed": f"{kind}s"}
+    ]
+
+
+async def test_a_season_and_an_episode_say_which_they_are() -> None:
+    """A season carries its series' name, an episode its numbers."""
+    provider = TvmazeProvider(world(BY_NAME, SHOW_WITH_PARTS))
+
+    [two] = await provider.search("season", "Breaking Bad S2")
+    [first] = await provider.search("episode", "Breaking Bad", limit=1)
+
+    assert (two.title, two.details, two.image) == (
+        "Breaking Bad: Season 2",
+        ("2009 · 13 episodes", "Deeper in."),
+        "4~9.jpg",
+    )
+    assert (first.title, first.details[0]) == (
+        "Episode 11",
+        "Breaking Bad · S01E01 · 2008",
+    )
+    assert (first.image, first.identifiers) == ("w~4~11.jpg", ("tvmazeepisode:11",))
+
+
+@pytest.mark.parametrize(
+    ("kind", "text"),
+    [("season", "tvmaze:169"), ("season", "shows/169"), ("episode", "shows/169 S2")],
+)
+async def test_a_pasted_series_lists_its_parts(kind: str, text: str) -> None:
+    """For two series of one name, the address says which."""
+    http = world(PARTS, SHOW_WITH_PARTS)
+
+    result = await TvmazeProvider(http).search(kind, text)
+
+    assert result
+    assert http.requests[0].params == {"embed": f"{kind}s"}
+
+
+@pytest.mark.parametrize(
+    "text", ["tvmaze:22", "https://www.tvmaze.com/episodes/22/x", "episodes/22"]
+)
+async def test_a_pasted_episode_is_read_with_its_series(text: str) -> None:
+    """One request, the series embedded."""
+    http = world(ONE_EPISODE, EPISODE)
+
+    [found] = await TvmazeProvider(http).search("episode", text)
+
+    assert found.details[0] == "BB · S02E02 · 2008"
+    assert http.requests[0].params == {"embed": "show"}
+
+
+async def test_a_series_or_episode_that_is_not_there_finds_nothing() -> None:
+    """An empty answer to a search."""
+    no_series = world(BY_NAME, {}, 404)
+    no_episode = world(ONE_EPISODE, {}, 404)
+
+    assert await TvmazeProvider(no_series).search("season", "Nothing") == []
+    assert await TvmazeProvider(no_episode).search("episode", "tvmaze:22") == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "text"),
+    [
+        ("episode", "tvmaze:22"),
+        ("episode", "people/1"),
+        ("season", "people/1"),
+        ("season", "episodes/22"),
+    ],
+)
+async def test_a_part_that_names_something_else_is_not_asked_for(
+    kind: str, text: str
+) -> None:
+    """Another kind of record, or a later page of one record."""
+    http = InMemoryOutboundHttp()
+
+    assert await TvmazeProvider(http).search(kind, text, offset=10) == []
+    assert http.requests == []
+
+
+async def test_an_episode_is_found_by_its_number_and_a_season_is_not() -> None:
+    """Only TVmaze states these numbers."""
+    http = world(ONE_EPISODE, EPISODE)
+    provider = TvmazeProvider(http)
+
+    found = await provider.find("episode", ["tvmazeepisode:22"])
+
+    assert [c.external_id for c in found] == ["22"]
+    assert await provider.find("season", ["tvmazeseason:702"]) == []
+    assert len(http.requests) == 1
+
+
+async def test_a_season_is_fetched_by_its_series_and_number() -> None:
+    """The season's own facts, with the series it belongs to."""
+    http = world(PARTS, SHOW_WITH_PARTS)
+
+    record = await TvmazeProvider(http).fetch("season", "169-2")
+
+    assert http.requests[0].params == {"embed[0]": "seasons"}
+    assert record.fields == {
+        "url": "https://www.tvmaze.com/seasons/702/x",
+        "name": "Breaking Bad: Season 2",
+        "series": "Breaking Bad",
+        "season_number": 2,
+        "overview": "Deeper in.",
+        "air_date": "2009-03-08",
+        "air_year": 2009,
+        "last_air_date": "2009-05-31",
+        "number_of_episodes": 13,
+        "networks": ["AMC"],
+    }
+    assert (record.image, record.identifiers) == ("4~9.jpg", ())
+
+
+async def test_an_episode_is_fetched_with_its_numbers() -> None:
+    """A page elsewhere is not taken for its own."""
+    body = {**EPISODE, "url": "https://elsewhere.example/1"}
+
+    record = await TvmazeProvider(world(ONE_EPISODE, body)).fetch("episode", "22")
+
+    fields = record.fields
+    assert fields["url"] == "https://www.tvmaze.com/episodes/22"
+    assert (fields["series"], fields["season_number"]) == ("BB", 2)
+    assert (fields["episode_number"], fields["runtime"]) == (2, 60)
+    assert record.identifiers == ("tvmazeepisode:22",)
+
+
+async def test_a_season_page_links_its_series_and_episodes() -> None:
+    """Only that season's episodes."""
+    http = world(PARTS, SHOW_WITH_PARTS)
+
+    page = await TvmazeProvider(http).record("season", "169-2")
+
+    series, episodes = page.related
+    assert [c.external_id for c in series.records] == ["169"]
+    assert [c.external_id for c in episodes.records] == ["21", "22"]
+    assert page.summary == "Deeper in."
+    assert len(http.requests) == 1
+
+
+async def test_an_episode_page_links_its_series_and_season() -> None:
+    """Both are named from the one reply."""
+    provider = TvmazeProvider(world(ONE_EPISODE, EPISODE))
+
+    page = await provider.record("episode", "22")
+
+    series, its_season = page.related
+    assert [(c.external_id, c.title) for c in series.records] == [("169", "BB")]
+    assert [(c.external_id, c.title) for c in its_season.records] == [
+        ("169-2", "BB: Season 2")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("kind", "number", "url", "body", "status"),
+    [
+        ("season", "169", PARTS, {}, 200),
+        ("season", "169-9", PARTS, SHOW_WITH_PARTS, 200),
+        ("season", "169-1", PARTS, {}, 404),
+        ("episode", "x", ONE_EPISODE, {}, 200),
+        ("episode", "22", ONE_EPISODE, {}, 404),
+    ],
+)
+async def test_a_missing_part_is_not_found(
+    kind: str, number: str, url: str, body: object, status: int
+) -> None:
+    """A bad number, a season the series lacks, or a missing reply."""
+    with pytest.raises(NotFoundError):
+        await TvmazeProvider(world(url, body, status)).fetch(kind, number)
+
+
+async def test_a_nameless_episode_is_unreadable() -> None:
+    """It could not be shown."""
+    provider = TvmazeProvider(world(ONE_EPISODE, {"id": 22}))
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider.fetch("episode", "22")
+
+
+async def test_a_wide_picture_is_read_at_its_own_small_size() -> None:
+    """An episode's still."""
+    small = f"{PICTURE}/medium_landscape/4/11.jpg"
+
+    picture = await TvmazeProvider(world(small, b"wide")).image("w~4~11.jpg")
+
+    assert picture.data == b"wide"

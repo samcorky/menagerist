@@ -2934,9 +2934,10 @@ Records, CDs and pressings (#1199), with the owner's own personal access token. 
 
 ## TVmaze values and pictures may be kept, under CC BY-SA (2026-12-13)
 
-Television series and people (#1403), with no key. It is off until `enrichment_tvmaze.enabled` is turned on.
+Television series, seasons, episodes and people (#1403), with no key. It is off until `enrichment_tvmaze.enabled` is turned on.
 
 - **Values and pictures can be kept.** The data is licensed CC BY-SA 4.0 and may be used for any purpose with credit and share-alike; its pictures may be linked to and cached indefinitely.
 - **Credit and share-alike.** The source declares a credit naming TVmaze and the licence, and each record links to its TVmaze page. A person's library is their own private copy; passing on values saved from TVmaze, as in an export, is bound by share-alike, which Menagerist states and does not enforce.
 - **One lookup a second,** within the 20 requests in 10 seconds it allows, since a lookup by another database's number is answered with a redirect.
-- **Not yet done.** Seasons and episodes are not records of their own, and a series has no episode count: TVmaze leaves a running season's length empty.
+- **Seasons and episodes** are records of their own. TVmaze searches neither by name, so the words name the series, with numbers after it to narrow (`Breaking Bad S2E3`), and its best match is read with all of them in one request. A season is known by its series' number and its own, since TVmaze does not say which series a season's number belongs to; a pasted season address is therefore not read.
+- **Not yet done.** A series has no episode count: TVmaze leaves a running season's length empty.

@@ -47,7 +47,15 @@ _BARCODE: Final = re.compile(r"[0-9]{8,14}")
 # TMDB and TVmaze number each kind of record separately, so each is a scheme.
 # TheTVDB's number for a series is one TVmaze states.
 _NUMBERED: Final = frozenset(
-    {"tmdbmovie", "tmdbtv", "tmdbperson", "tvmazetv", "tvmazeperson", "tvdbtv"}
+    {
+        "tmdbmovie",
+        "tmdbtv",
+        "tmdbperson",
+        "tvmazetv",
+        "tvmazeperson",
+        "tvmazeepisode",
+        "tvdbtv",
+    }
 )
 # Kinds that sources name differently but that are the same sort of thing.
 _SAME_KINDS: Final = (
