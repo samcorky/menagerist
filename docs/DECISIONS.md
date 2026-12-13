@@ -2885,8 +2885,9 @@ The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 
 - Every export and shared link takes locations through one function that applies the setting, each with a test, and says what it will include before sending. Backups are not exports: they keep the exact point.
 - A less precise field also leaves out the place name, which may be a full address.
+- The same rounding applies where a place is shown (the item page, cards and maps), so a screen shared with someone gives away no more than a file would. Built so far: exact and the three rounded choices, for what is shown and for item and collection files. "Left out" is not built, and there are no shared links yet.
 - Someone who is not allowed the exact point must not be able to search by distance from it, which would narrow it down.
-- Photos can carry GPS data of their own, whatever the field says. Each person chooses whether it is taken out of what they upload (kept by default, because it cannot be put back), and can remove it from a photo they already have. The position is overwritten in the file, so the picture is not re-encoded. It is read from the file when asked for and stored nowhere else; searching photos by place (#1348) would change that. Videos are not covered.
+- Photos can carry GPS data of their own, whatever the field says. Each person chooses whether it is taken out of what they upload (kept by default, because it cannot be put back), and can remove it from a photo they already have. The position is overwritten in the file, so the picture is not re-encoded. The file is the source of truth; the position is also kept with the photo's record, so a gallery's map does not read every file, and is never recorded for a photo stripped on upload. Videos are not covered.
 
 **Providers:** map tiles come from OpenStreetMap unless an administrator changes or empties the address; address lookup is off until one turns it on.
 
