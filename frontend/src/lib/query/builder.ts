@@ -924,7 +924,7 @@ export function chipModels(
 			text,
 			warning,
 			message: flagged
-				? flagged.condition.kind === 'connection'
+				? saysWhy(flagged.condition)
 					? (messages.get(pathKey(flagged.path)) ?? missingFieldMessage(flagged.condition))
 					: missingFieldMessage(flagged.condition)
 				: null
@@ -1036,7 +1036,6 @@ export function stringList(value: unknown): string[] {
 export const STALE_FIELD_MESSAGE = 'This field no longer exists, so nothing matches.';
 export const STALE_COLLECTION_MESSAGE =
 	'A collection here no longer exists, so it matches nothing.';
-export const STALE_AREA_MESSAGE = 'That area no longer exists, so nothing matches.';
 export const STALE_CONNECTION_MESSAGE =
 	'A connection type or item here no longer exists, so it matches nothing.';
 export const NO_ITEM_FIELD_MESSAGE = 'No item has this field.';
@@ -1045,12 +1044,15 @@ export const NO_ITEM_FIELD_NOTE = 'no item has this field';
 export const GONE_SAVED_FIELD_MESSAGE = 'This saved field was removed.';
 export const GONE_SAVED_FIELD_NOTE = 'removed';
 
+/** Whether the server's own words say why, there being more than one thing that can be gone. */
+export const saysWhy = (c: Condition): boolean =>
+	c.kind === 'connection' || (c.kind === 'field' && c.op === 'in_area');
+
 /** What to say about a field row that cannot be matched. */
 export function missingFieldMessage(c: Condition): string {
 	if (c.kind === 'collection') return STALE_COLLECTION_MESSAGE;
 	if (c.kind === 'connection') return STALE_CONNECTION_MESSAGE;
 	if (c.kind === 'field' && c.origin !== undefined) return GONE_SAVED_FIELD_MESSAGE;
-	if (c.kind === 'field' && c.op === 'in_area') return STALE_AREA_MESSAGE;
 	return c.kind === 'field' && c.field_kind !== undefined
 		? NO_ITEM_FIELD_MESSAGE
 		: STALE_FIELD_MESSAGE;
