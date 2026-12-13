@@ -15,6 +15,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_reposi
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
 )
@@ -61,6 +64,7 @@ async def _pictures(
         InMemoryAccessGuard(),
         ProviderRegistry([films]),
         InMemoryProviderSettings(enabled or []),
+        InMemoryItemTypes(),
     )
 
 

@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     import builtins
     import collections.abc
     import uuid
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
         EdgeStore,
@@ -513,6 +513,17 @@ class InMemoryNodeRepository:
         for node in self._visible(scope):
             if node.type == type_slug:
                 node.type = None
+
+    async def types_of(
+        self, node_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, str]:
+        """Return the type slug of each of these non-deleted nodes that has one."""
+        wanted = set(node_ids)
+        return {
+            node.id: node.type
+            for node in self._visible(scope)
+            if node.id in wanted and node.type is not None
+        }
 
     def _with_attribute(
         self,

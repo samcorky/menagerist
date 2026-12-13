@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import SessionItemValues
-from app.entrypoints.api.shared.bridges.enrichment_item_types import SessionItemTypes
+from app.entrypoints.api.shared.bridges.graph_item_types import SessionItemTypes
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
 from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
 from app.modules.enrichment.adapters.api.dependencies import (
