@@ -4,11 +4,15 @@ import uuid
 
 import pytest
 
+from app.modules.system.adapters.platform.in_memory_area_lookup import (
+    InMemoryAreaLookup,
+)
 from app.modules.system.adapters.platform.in_memory_geocoder import InMemoryGeocoder
 from app.modules.system.application.describe_place import (
     DescribePlace,
     DescribePlaceQuery,
 )
+from app.modules.system.application.look_up_areas import LookUpAreas, LookUpAreasQuery
 from app.modules.system.application.look_up_places import (
     LookUpPlaces,
     LookUpPlacesQuery,
@@ -75,3 +79,23 @@ async def test_nothing_is_looked_up_until_a_service_is_set() -> None:
         await DescribePlace(guard, geocoder=None).handle(
             DescribePlaceQuery(lat=0, lon=0), PERSON
         )
+
+
+@pytest.mark.parametrize("text", ["", "x" * 201])
+async def test_an_area_needs_a_name_to_look_up(text: str) -> None:
+    """Nothing is sent otherwise; the words are tidied."""
+    areas = InMemoryAreaLookup()
+    use_case = LookUpAreas(InMemoryAccessGuard(), areas=areas)
+
+    with pytest.raises(InvalidPlaceQueryError):
+        await use_case.handle(LookUpAreasQuery(text=text), PERSON)
+    assert await use_case.handle(LookUpAreasQuery(text=" wood "), PERSON) == []
+    assert areas.asked == ["wood"]
+
+
+async def test_areas_are_not_looked_up_while_the_service_is_off() -> None:
+    """Off until an administrator turns it on."""
+    use_case = LookUpAreas(InMemoryAccessGuard(), areas=None)
+
+    with pytest.raises(AddressLookupOffError):
+        await use_case.handle(LookUpAreasQuery(text="wood"), PERSON)

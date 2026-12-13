@@ -16,6 +16,7 @@ from app.entrypoints.api.shared.authorisation import RoleAuthorisationAdapter
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.modules.settings.domain.setting import SettingScope, StoredSetting
 from app.modules.system.adapters.api import dependencies
+from app.modules.system.adapters.api.area_lookup_dependencies import get_area_lookup
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
     get_get_about_use_case,
@@ -37,6 +38,9 @@ from app.modules.system.adapters.platform.checks import database_pool_utilizatio
 from app.modules.system.adapters.platform.in_memory_app_info_adapter import (
     InMemoryAppInfoAdapter,
 )
+from app.modules.system.adapters.platform.in_memory_area_lookup import (
+    InMemoryAreaLookup,
+)
 from app.modules.system.adapters.platform.in_memory_geocoder import InMemoryGeocoder
 from app.modules.system.adapters.platform.in_memory_health_check_adapter import (
     InMemoryHealthCheckAdapter,
@@ -57,7 +61,7 @@ from app.modules.system.application.get_version_detail import (
 )
 from app.modules.system.domain.app_info import AppInfo
 from app.modules.system.domain.map_tiles import MapTiles
-from app.modules.system.domain.places import PlaceMatch
+from app.modules.system.domain.places import AreaMatch, PlaceMatch
 from app.modules.system.domain.readiness import (
     CheckObservation,
     CheckStatus,
@@ -954,6 +958,7 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/v1/system/map", "get"): "get_map_source",
         ("/api/v1/system/places", "get"): "look_up_places",
         ("/api/v1/system/places/address", "get"): "describe_place",
+        ("/api/v1/system/places/areas", "get"): "look_up_areas",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",
@@ -990,7 +995,11 @@ def test_a_signed_in_person_is_told_where_map_tiles_come_from(
     response = TestClient(app).get("/api/v1/system/map")
 
     assert response.status_code == 200
-    assert response.json() == {"tiles": expected, "address_lookup": False}
+    assert response.json() == {
+        "tiles": expected,
+        "address_lookup": False,
+        "area_lookup": False,
+    }
 
 
 def test_places_are_looked_up_through_the_chosen_service() -> None:
@@ -1025,3 +1034,25 @@ def test_looking_up_with_no_service_is_a_conflict() -> None:
     app.dependency_overrides[get_geocoder] = geocoder
 
     assert TestClient(app).get("/api/v1/system/places?q=x").status_code == 409
+
+
+def test_area_outlines_are_looked_up_once_turned_on() -> None:
+    """A conflict until then; the map answer says when it is there."""
+    app = create_app()
+    as_user(app, uuid.UUID(int=7), "member")
+    ring = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0))
+    areas: list[InMemoryAreaLookup | None] = [None]
+
+    async def lookup() -> InMemoryAreaLookup | None:
+        return areas[0]
+
+    app.dependency_overrides[get_area_lookup] = lookup
+    client = TestClient(app)
+    assert client.get("/api/v1/system/places/areas?q=wood").status_code == 409
+
+    areas[0] = InMemoryAreaLookup([AreaMatch(label="A wood", outline=(ring,))])
+
+    assert client.get("/api/v1/system/map").json()["area_lookup"] is True
+    assert client.get("/api/v1/system/places/areas?q=wood").json() == {
+        "areas": [{"label": "A wood", "outline": [[list(c) for c in ring]]}]
+    }

@@ -45,14 +45,14 @@ class CachedGeocoder:
         self._geocoder = geocoder
         self._store = store
         self._source = source
-        self._fallback = InMemoryShortLivedStore()
+        self._throttle = LookupThrottle(store)
 
     async def search(self, text: str) -> list[PlaceMatch]:
         """Return the cached answer, or ask the service and keep it."""
         address = self._address("search", " ".join(text.split()).casefold())
         found = _matches(await self._remembered(address))
         if found is None:
-            await self._admit()
+            await self._throttle.admit()
             found = await self._geocoder.search(text)
             await self._remember(address, found)
         return found
@@ -62,7 +62,7 @@ class CachedGeocoder:
         address = self._address("reverse", f"{lat},{lon}")
         found = _matches(await self._remembered(address))
         if found is None:
-            await self._admit()
+            await self._throttle.admit()
             match = await self._geocoder.reverse(lat, lon)
             found = [] if match is None else [match]
             await self._remember(address, found)
@@ -86,7 +86,20 @@ class CachedGeocoder:
         except ShortLivedStoreError:
             logger.warning("address lookup cache unavailable")
 
-    async def _admit(self) -> None:
+
+class LookupThrottle:
+    """One lookup a second, shared by every service and everyone asking."""
+
+    def __init__(self, store: ShortLivedStore) -> None:
+        self._store = store
+        self._fallback = InMemoryShortLivedStore()
+
+    async def admit(self) -> None:
+        """Wait for a turn.
+
+        Raises:
+            AddressLookupBusyError: If too many are already queued.
+        """
         for attempt in range(_ATTEMPTS):
             window = await self._hit()
             if window.count <= 1:

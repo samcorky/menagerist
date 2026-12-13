@@ -156,3 +156,7 @@ overrides:
   - files: ["**#/paths/~1api~1v1~1enrichment~1types~1%7Bnode_type_id%7D~1sources"]
     rules:
       ibm-resource-response-consistency: "off"
+  # An outline is rings of [longitude, latitude] pairs, nested as GeoJSON has them.
+  - files: ["**#/components/schemas/AreaResponse"]
+    rules:
+      ibm-no-array-of-arrays: "off"

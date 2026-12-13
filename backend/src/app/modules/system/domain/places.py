@@ -8,6 +8,7 @@ from app.shared_kernel.errors import (
     UnavailableError,
     ValidationError,
 )
+from app.shared_kernel.outline import Outline
 
 MAX_PLACE_TEXT = 200
 MAX_PLACE_MATCHES = 5
@@ -20,6 +21,14 @@ class PlaceMatch:
     lat: float
     lon: float
     label: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class AreaMatch:
+    """One answer: an outline and what the lookup service calls it."""
+
+    label: str
+    outline: Outline
 
 
 class AddressLookupOffError(ConflictError):
