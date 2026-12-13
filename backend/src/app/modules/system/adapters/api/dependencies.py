@@ -19,6 +19,7 @@ from app.entrypoints.api.shared.bridges.sign_in_protection_check import (
     SignInProtectionCheck,
 )
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
+from app.modules.system.adapters.api.area_lookup_dependencies import get_area_lookup
 from app.modules.system.adapters.api.geocoder_dependencies import get_geocoder
 from app.modules.system.adapters.persistence.unit_of_work import create_system_uow
 from app.modules.system.adapters.persistence.update_check_store import (
@@ -61,6 +62,7 @@ from app.modules.system.application.get_version_detail import (
     VersionDetailSources,
 )
 from app.modules.system.application.get_web_app_manifest import GetWebAppManifest
+from app.modules.system.application.look_up_areas import LookUpAreas
 from app.modules.system.application.look_up_places import LookUpPlaces
 from app.modules.system.application.run_browser_check import RunBrowserCheck
 from app.modules.system.application.setting_keys import (
@@ -75,6 +77,7 @@ from app.modules.system.application.setting_keys import (
 from app.modules.system.domain.branding import Branding
 from app.modules.system.domain.map_tiles import MapTiles
 from app.modules.system.domain.release import ReleaseChannel
+from app.modules.system.ports.area_lookup import AreaLookup
 from app.modules.system.ports.geocoder import Geocoder
 from app.platform.app_info import load_app_info
 from app.platform.config.api import get_api_settings
@@ -201,6 +204,13 @@ def get_look_up_places_use_case(
     geocoder: Annotated[Geocoder | None, Depends(get_geocoder)],
 ) -> LookUpPlaces:
     return LookUpPlaces(guard, geocoder=geocoder)
+
+
+def get_look_up_areas_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    areas: Annotated[AreaLookup | None, Depends(get_area_lookup)],
+) -> LookUpAreas:
+    return LookUpAreas(guard, areas=areas)
 
 
 def get_describe_place_use_case(

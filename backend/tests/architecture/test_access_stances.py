@@ -93,6 +93,7 @@ EXPECTED_OWN_ACCOUNT: frozenset[str] = frozenset(
         "system.DescribePlace",
         "system.GetAbout",
         "system.GetMapTiles",
+        "system.LookUpAreas",
         "system.LookUpPlaces",
         "identity.AdoptDeviceName",
         "identity.ChangePassword",

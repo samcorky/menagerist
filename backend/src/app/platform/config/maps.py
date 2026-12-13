@@ -101,6 +101,35 @@ class MapSettings(MenageristBaseSettings, group="maps", label="Maps and places")
         Tunable(),
     ] = "https://photon.komoot.io"
 
+    area_lookup_enabled: Annotated[
+        bool,
+        Field(
+            title="Area lookup",
+            description=(
+                "Lets people find the outline of a place by name, such as a town or "
+                + "a forest, to search inside it. The name they look up is sent from "
+                + "this server to the lookup service."
+            ),
+        ),
+        Tunable(),
+    ] = False
+    area_lookup_url: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=500),
+        AfterValidator(_service_address),
+        Field(
+            title="Area lookup service",
+            description=(
+                "The address of the Nominatim service that area names are sent to. "
+                + "The public one, filled in here, is run by OpenStreetMap for light "
+                + "use, guarantees nothing and may withdraw access. Using it means "
+                + "following its policy: "
+                + "https://operations.osmfoundation.org/policies/nominatim/"
+            ),
+        ),
+        Tunable(),
+    ] = "https://nominatim.openstreetmap.org"
+
     distance_units: Annotated[
         Literal["kilometres", "miles"],
         Labels({"kilometres": "Kilometres", "miles": "Miles"}),

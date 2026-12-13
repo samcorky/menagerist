@@ -352,6 +352,10 @@ ALLOWED: dict[Route, str] = {
         "asks the instance's lookup service about words the caller typed, reading "
         + "and keeping no owned content (use case and router tests)"
     ),
+    ("GET", "/api/v1/system/places/areas"): (
+        "asks the instance's area service about words the caller typed, reading "
+        + "and keeping no owned content (use case and router tests)"
+    ),
     ("GET", "/api/v1/system/places/address"): (
         "asks the instance's lookup service about a position the caller gave, "
         + "reading and keeping no owned content (use case and router tests)"
