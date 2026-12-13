@@ -25,9 +25,11 @@ from app.modules.enrichment.adapters.providers._values import (
     MAX_LARGE_PICTURE_BYTES,
     MAX_PICTURE_BYTES,
     picture_type,
+    shorten,
     string_or_none,
     strings,
     whole_number,
+    year_of,
 )
 from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
@@ -80,7 +82,6 @@ _MAX_LIMIT: Final = 40
 # TMDB answers a search 20 records a page.
 _PAGE_SIZE: Final = 20
 _LANGUAGE: Final = "en-GB"
-_OVERVIEW_LENGTH: Final = 160
 _CAST_LENGTH: Final = 10
 _KNOWN_FOR_LENGTH: Final = 8
 _UNREACHABLE: Final = "TMDB could not be reached just now. Try again later."
@@ -235,7 +236,7 @@ class TmdbProvider:
         summary_key = "biography" if kind == "person" else "overview"
         summary = string_or_none(body.get(summary_key))
         # A result shows the overview cut short as a line; the page shows it whole.
-        shortened = _shorten(summary)
+        shortened = shorten(summary)
         return SourceRecord(
             record=replace(
                 found,
@@ -440,23 +441,6 @@ def _place(value: object) -> dict[str, str] | None:
     return None if name is None else {"label": name}
 
 
-def _year(date: object) -> int | None:
-    """The year a `YYYY-MM-DD` date starts with, or None."""
-    value = string_or_none(date)
-    return int(value[:4]) if value and value[:4].isdigit() else None
-
-
-def _shorten(value: object, length: int = _OVERVIEW_LENGTH) -> str | None:
-    """A long text cut at a word boundary, with an ellipsis."""
-    value = string_or_none(value)
-    if value is None:
-        return None
-    value = " ".join(value.split())
-    if len(value) <= length:
-        return value
-    return value[:length].rsplit(" ", 1)[0].rstrip(",.;: ") + "…"
-
-
 def _picture_ref(path: object) -> str | None:
     """A picture's file name from the path TMDB gives (`/abc.jpg`), if it is plain."""
     name = string_or_none(path)
@@ -491,11 +475,11 @@ def _candidate(kind: str, doc: object) -> Candidate | None:
         )
     else:
         original = string_or_none(doc.get(original_key))
-        year = _year(doc.get(date_key))
+        year = year_of(doc.get(date_key))
         facts = [str(year)] if year else []
         if original and original != title:
             facts.append(original)
-        lines = (" · ".join(facts) or None, _shorten(doc.get("overview")))
+        lines = (" · ".join(facts) or None, shorten(doc.get("overview")))
     return Candidate(
         external_id=str(number),
         title=title,
@@ -587,7 +571,7 @@ def _movie_fields(doc: dict[str, object]) -> dict[str, object]:
         "tagline": string_or_none(doc.get("tagline")),
         "overview": string_or_none(doc.get("overview")),
         "release_date": string_or_none(doc.get("release_date")),
-        "release_year": _year(doc.get("release_date")),
+        "release_year": year_of(doc.get("release_date")),
         "runtime": runtime if runtime else None,
         "genres": _names(doc.get("genres")),
         "directors": directors,
@@ -610,7 +594,7 @@ def _series_fields(doc: dict[str, object]) -> dict[str, object]:
         "tagline": string_or_none(doc.get("tagline")),
         "overview": string_or_none(doc.get("overview")),
         "first_air_date": string_or_none(doc.get("first_air_date")),
-        "first_air_year": _year(doc.get("first_air_date")),
+        "first_air_year": year_of(doc.get("first_air_date")),
         "last_air_date": string_or_none(doc.get("last_air_date")),
         "number_of_seasons": whole_number(doc.get("number_of_seasons")),
         "number_of_episodes": whole_number(doc.get("number_of_episodes")),
@@ -647,7 +631,7 @@ def _collection_fields(doc: dict[str, object]) -> dict[str, object]:
     # A film with no date is last: it is usually one not yet released.
     parts.sort(key=lambda p: string_or_none(p.get("release_date")) or "9999")
     titles = [t for p in parts if (t := string_or_none(p.get("title")))]
-    years = [y for p in parts if (y := _year(p.get("release_date"))) is not None]
+    years = [y for p in parts if (y := year_of(p.get("release_date"))) is not None]
     return {
         "name": string_or_none(doc.get("name")) or "",
         "original_name": string_or_none(doc.get("original_name")),
@@ -867,7 +851,7 @@ def _work(kind: str, credit: dict[str, object], roles: list[str]) -> Candidate |
     if found is None:
         return None
     _title_key, _original_key, date_key = _TITLE_KEYS[kind]
-    year = _year(credit.get(date_key))
+    year = year_of(credit.get(date_key))
     role = ", ".join(dict.fromkeys(r for r in roles if r))
     line = " · ".join(part for part in (str(year) if year else "", role) if part)
     return replace(found, details=(line,) if line else ())

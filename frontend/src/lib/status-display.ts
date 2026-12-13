@@ -88,6 +88,7 @@ const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
 	discogs: 'music',
 	openlibrary: 'book',
 	tmdb: 'film',
+	tvmaze: 'film',
 	wikidata: 'globe',
 	viaf: 'users'
 };

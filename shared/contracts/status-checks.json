@@ -156,6 +156,11 @@
       "sample": "on"
     },
     {
+      "key": "sources:tvmaze",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:enrichmentSources",
       "unit": "source",
       "sample": "unknown"

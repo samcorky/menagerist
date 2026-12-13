@@ -44,8 +44,11 @@ _DISCOGS: Final = frozenset(
 # A product barcode (UPC, EAN) is 8 to 14 digits, however many leading zeros it was
 # written with, so it is kept as 14 digits.
 _BARCODE: Final = re.compile(r"[0-9]{8,14}")
-# TMDB numbers films, series and people separately, so each is a scheme.
-_NUMBERED: Final = frozenset({"tmdbmovie", "tmdbtv", "tmdbperson"})
+# TMDB and TVmaze number each kind of record separately, so each is a scheme.
+# TheTVDB's number for a series is one TVmaze states.
+_NUMBERED: Final = frozenset(
+    {"tmdbmovie", "tmdbtv", "tmdbperson", "tvmazetv", "tvmazeperson", "tvdbtv"}
+)
 # Kinds that sources name differently but that are the same sort of thing.
 _SAME_KINDS: Final = (
     ("person", "author", "artist"),

@@ -1,0 +1,40 @@
+[
+  {
+    "score": 0.5,
+    "person": {
+      "id": 348525,
+      "url": "https://www.tvmaze.com/people/348525/will-tennant",
+      "name": "Will Tennant",
+      "country": null,
+      "birthday": null,
+      "deathday": null,
+      "gender": "Male",
+      "image": null,
+      "updated": 1757898531,
+      "_links": {
+        "self": {
+          "href": "https://api.tvmaze.com/people/348525"
+        }
+      }
+    }
+  },
+  {
+    "score": 0.5,
+    "person": {
+      "id": 355321,
+      "url": "https://www.tvmaze.com/people/355321/wilfred-tennant",
+      "name": "Wilfred Tennant",
+      "country": null,
+      "birthday": null,
+      "deathday": null,
+      "gender": "Male",
+      "image": null,
+      "updated": 1661175561,
+      "_links": {
+        "self": {
+          "href": "https://api.tvmaze.com/people/355321"
+        }
+      }
+    }
+  }
+]

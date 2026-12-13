@@ -2931,3 +2931,12 @@ Records, CDs and pressings (#1199), with the owner's own personal access token. 
 **Why:** an ordered list is one sequence. Two sources' track lists put together listed every track twice, because the two write the lines differently.
 
 **Cost:** genres or labels held in an ordered list field no longer combine. A tags or multiple-choice field does.
+
+## TVmaze values and pictures may be kept, under CC BY-SA (2026-12-13)
+
+Television series and people (#1403), with no key. It is off until `enrichment_tvmaze.enabled` is turned on.
+
+- **Values and pictures can be kept.** The data is licensed CC BY-SA 4.0 and may be used for any purpose with credit and share-alike; its pictures may be linked to and cached indefinitely.
+- **Credit and share-alike.** The source declares a credit naming TVmaze and the licence, and each record links to its TVmaze page. A person's library is their own private copy; passing on values saved from TVmaze, as in an export, is bound by share-alike, which Menagerist states and does not enforce.
+- **One lookup a second,** within the 20 requests in 10 seconds it allows, since a lookup by another database's number is answered with a redirect.
+- **Not yet done.** Seasons and episodes are not records of their own, and a series has no episode count: TVmaze leaves a running season's length empty.

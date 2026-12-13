@@ -97,6 +97,7 @@ def test_startup_log_does_not_contain_the_password(
         "ServerSettings",
         "DiscogsSettings",
         "TmdbSettings",
+        "TvmazeSettings",
         "TransferSettings",
         "ViafSettings",
         "WikidataSettings",
