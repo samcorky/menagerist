@@ -61,7 +61,7 @@ from app.modules.identity.domain.errors import (
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ForbiddenError
 
-router = APIRouter(tags=["Users"], route_class=PermissionAwareRoute)
+router = APIRouter(route_class=PermissionAwareRoute)
 
 _SIGNED_IN = error_response(SessionRequiredError, detail="Sign in to continue.")
 _FORBIDDEN = error_response(
@@ -94,6 +94,7 @@ def _crop(x: int | None, y: int | None, size: int | None) -> CropSquare | None:
 
 @router.put(
     "/me/avatar",
+    tags=["Account"],
     response_model=UserResponse,
     operation_id="set_own_avatar",
     summary="Set your picture",
@@ -143,6 +144,7 @@ async def set_own_avatar(
 
 @router.post(
     "/me/avatar/cat",
+    tags=["Account"],
     response_model=UserResponse,
     operation_id="set_own_avatar_from_cat_service",
     summary="Use a random cat as your picture",
@@ -174,6 +176,7 @@ async def set_own_avatar_from_cat_service(
 
 @router.delete(
     "/me/avatar",
+    tags=["Account"],
     response_model=UserResponse,
     operation_id="clear_own_avatar",
     summary="Go back to your initials",
@@ -190,6 +193,7 @@ async def clear_own_avatar(
 
 @router.delete(
     "/users/{user_id}/avatar",
+    tags=["Users"],
     response_model=UserResponse,
     operation_id="clear_user_avatar",
     summary="Remove someone's picture",
@@ -211,6 +215,7 @@ async def clear_user_avatar(
 
 @router.get(
     "/users/{user_id}/avatar/{size}",
+    tags=["Users"],
     response_class=Response,
     operation_id="get_user_avatar",
     summary="Load someone's picture",

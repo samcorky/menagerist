@@ -407,11 +407,11 @@ def test_swagger_security_schemes() -> None:
     assert paths["/api/v1/users"]["get"]["security"] == cookie
     assert paths["/api/v1/sessions"]["get"]["security"] == cookie
     for path, method in (
-        ("/api/v1/tokens", "get"),
-        ("/api/v1/tokens", "post"),
-        ("/api/v1/tokens/{token_id}", "delete"),
-        ("/api/v1/tokens/{token_id}/rotate", "post"),
-        ("/api/v1/tokens/grants", "get"),
+        ("/api/v1/me/tokens", "get"),
+        ("/api/v1/me/tokens", "post"),
+        ("/api/v1/me/tokens/{token_id}", "delete"),
+        ("/api/v1/me/tokens/{token_id}/rotate", "post"),
+        ("/api/v1/me/tokens/grants", "get"),
         ("/api/v1/me", "get"),
     ):
         assert paths[path][method]["security"] == cookie, (path, method)

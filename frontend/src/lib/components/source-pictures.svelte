@@ -61,11 +61,11 @@
 		const id = nodeId;
 		let current = true;
 		void (async () => {
-			const sources = await listItemSources({ path: { node_id: id } });
+			const sources = await listItemSources({ path: { item_id: id } });
 			const linked = (sources.data ?? []).filter((source) => source.link !== null);
 			// A match made before pictures were remembered gets its picture now, so its card can show
 			// it. The server reads it from the source itself; a failure changes nothing here.
-			if (linked.length > 0) void refreshSourcePictures({ path: { node_id: id } });
+			if (linked.length > 0) void refreshSourcePictures({ path: { item_id: id } });
 			const found = await Promise.all(
 				linked.map((source) =>
 					lookUpSourceRecord({
@@ -86,7 +86,7 @@
 	async function keep(offer: SourcePictureOffer, fieldKey: string | null, asCover: boolean) {
 		busy = `${offer.provider}:${offer.ref}`;
 		const result = await saveSourcePicture({
-			path: { node_id: nodeId },
+			path: { item_id: nodeId },
 			body: { provider: offer.provider, ref: offer.ref, field_key: fieldKey, as_cover: asCover }
 		});
 		busy = null;

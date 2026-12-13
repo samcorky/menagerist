@@ -63,8 +63,8 @@ describe('pictureOf', () => {
 
 describe('larger', () => {
 	it('asks the server for the bigger version of the same picture', () => {
-		expect(larger('/api/v1/enrichment/providers/tmdb/images/p.jpg')).toBe(
-			'/api/v1/enrichment/providers/tmdb/images/p.jpg?size=large'
+		expect(larger('/api/v1/enrichment/sources/tmdb/images/p.jpg')).toBe(
+			'/api/v1/enrichment/sources/tmdb/images/p.jpg?size=large'
 		);
 	});
 

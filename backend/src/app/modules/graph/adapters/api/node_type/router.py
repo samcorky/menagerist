@@ -386,7 +386,7 @@ async def delete_node_type(
 
 
 @router.get(
-    "/{node_type_id}/attributes/{key}/usage",
+    "/{node_type_id}/fields/{key}/usage",
     response_model=AttributeUsageResponse,
     operation_id="get_node_type_attribute_usage",
     responses=error_response(
@@ -423,7 +423,7 @@ async def count_node_type_attribute_usage(
 
 
 @router.get(
-    "/{node_type_id}/attributes/{key}/values",
+    "/{node_type_id}/fields/{key}/values",
     response_model=list[AttributeValueCountResponse],
     operation_id="list_attribute_values",
     responses=error_response(
@@ -457,7 +457,7 @@ async def list_attribute_values(
 
 
 @router.delete(
-    "/{node_type_id}/attributes/{key}",
+    "/{node_type_id}/fields/{key}",
     status_code=204,
     operation_id="purge_node_type_attribute",
     responses={

@@ -240,9 +240,9 @@ def test_preview_lists_what_would_be_left_behind(world: _World) -> None:
     source = _types(world)
 
     person = world.client.get(
-        f"{BASE}/{source}/duplicate/preview", params={"type": "person"}
+        f"{BASE}/{source}/duplicate/plan", params={"type": "person"}
     )
-    untyped = world.client.get(f"{BASE}/{source}/duplicate/preview")
+    untyped = world.client.get(f"{BASE}/{source}/duplicate/plan")
 
     assert person.status_code == 200
     assert person.json() == {"left_behind": [{"key": "ink", "label": "Ink"}]}
@@ -254,7 +254,7 @@ def test_preview_of_an_unknown_type_is_404(world: _World) -> None:
     source = world.create("Alien")
 
     response = world.client.get(
-        f"{BASE}/{source}/duplicate/preview", params={"type": "robot"}
+        f"{BASE}/{source}/duplicate/plan", params={"type": "robot"}
     )
 
     assert response.status_code == 404

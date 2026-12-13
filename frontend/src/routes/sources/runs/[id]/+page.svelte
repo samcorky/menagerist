@@ -197,7 +197,7 @@
 							{busy}
 							ondismiss={() =>
 								void act(() =>
-									dismissEnrichmentRunItem({ path: { run_id: id, node_id: result.item_id } })
+									dismissEnrichmentRunItem({ path: { run_id: id, item_id: result.item_id } })
 								)}
 						/>
 					{/each}

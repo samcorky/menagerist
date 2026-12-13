@@ -102,9 +102,9 @@ describe('SourceRecordCard', () => {
 		expect(html({ withPictures: true })).not.toContain('<img');
 		const out = html({
 			withPictures: true,
-			candidate: candidate({ image_url: '/api/v1/enrichment/providers/tmdb/images/a.jpg' })
+			candidate: candidate({ image_url: '/api/v1/enrichment/sources/tmdb/images/a.jpg' })
 		});
-		expect(out).toContain('src="/api/v1/enrichment/providers/tmdb/images/a.jpg"');
+		expect(out).toContain('src="/api/v1/enrichment/sources/tmdb/images/a.jpg"');
 		expect(out).toContain('alt=""');
 	});
 

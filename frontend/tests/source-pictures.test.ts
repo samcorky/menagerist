@@ -24,13 +24,13 @@ const view = (
 	}) as unknown as SourceRecordResponse;
 
 const url = (provider: string, ref: string) =>
-	`/api/v1/enrichment/providers/${provider}/images/${ref}`;
+	`/api/v1/enrichment/sources/${provider}/images/${ref}`;
 
 describe('refOf', () => {
 	it("is the source's reference to the picture, the last part of its address", () => {
 		expect(refOf(url('tmdb', 'abc123.jpg'))).toBe('abc123.jpg');
 		expect(refOf(url('open_library', '9705237'))).toBe('9705237');
-		expect(refOf('/api/v1/enrichment/providers/tmdb/images/a%20b.jpg')).toBe('a b.jpg');
+		expect(refOf('/api/v1/enrichment/sources/tmdb/images/a%20b.jpg')).toBe('a b.jpg');
 	});
 
 	it('is null for an address that is not a source picture', () => {

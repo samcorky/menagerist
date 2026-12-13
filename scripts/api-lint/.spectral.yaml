@@ -142,7 +142,7 @@ overrides:
   # The settings schemas are JSON Schema documents, and the instance and personal
   # settings are lists that PATCH returns in the same shape as GET.
   - files:
-      - "**#/paths/~1api~1v1~1settings~1schema"
+      - "**#/paths/~1api~1v1~1settings~1instance~1schema"
       - "**#/paths/~1api~1v1~1me~1settings~1schema"
     rules:
       ibm-accept-and-return-models: "off"

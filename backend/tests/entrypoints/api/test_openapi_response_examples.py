@@ -156,7 +156,7 @@ def test_common_error_examples_cite_the_operations_own_url(
     schema: dict[str, Any],
 ) -> None:
     """A 401 or 500 on /settings shows /settings, not some other route."""
-    for path in ("/api/v1/settings/instance", "/api/v1/settings/schema"):
+    for path in ("/api/v1/settings/instance", "/api/v1/settings/instance/schema"):
         for operation in schema["paths"][path].values():
             for code in ("401", "500"):
                 for body in _problem_bodies(operation["responses"][code]):

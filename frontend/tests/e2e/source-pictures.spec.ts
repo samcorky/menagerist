@@ -29,7 +29,7 @@ async function mockSources(page: Page) {
 		website: null,
 		pictures_saveable: saveable
 	});
-	await page.route('**/api/v1/enrichment/providers', (route) =>
+	await page.route('**/api/v1/enrichment/sources', (route) =>
 		route.fulfill({ json: [provider('tmdb', 'TMDB', true), provider('locked', 'Locked', false)] })
 	);
 	await page.route('**/enrichment/items/*/sources', (route) =>
@@ -54,7 +54,7 @@ async function mockSources(page: Page) {
 			]
 		})
 	);
-	await page.route('**/api/v1/enrichment/providers/*/images/*', (route) =>
+	await page.route('**/api/v1/enrichment/sources/*/images/*', (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/105/lookup', (route) =>
@@ -68,7 +68,7 @@ async function mockSources(page: Page) {
 					external_id: '105',
 					title: 'Back to the Future',
 					details: ['1985'],
-					image_url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg',
+					image_url: '/api/v1/enrichment/sources/tmdb/images/poster.jpg',
 					url: 'https://www.themoviedb.org/movie/105',
 					item_ids: [],
 					edition_item_ids: []
@@ -81,7 +81,7 @@ async function mockSources(page: Page) {
 						provider_label: 'Locked',
 						kind: 'movie',
 						external_id: 'x',
-						image_url: '/api/v1/enrichment/providers/locked/images/other.jpg',
+						image_url: '/api/v1/enrichment/sources/locked/images/other.jpg',
 						url: null
 					}
 				],
@@ -139,8 +139,8 @@ test('each matched source offers its pictures, with a badge, and a locked one on
 test('a picture its source cannot serve is not offered', async ({ page, request }) => {
 	await mockSources(page);
 	// Registered after the mock's, so it answers first: the locked source has no photo to give.
-	await page.route('**/api/v1/enrichment/providers/*/images/*', (route) =>
-		route.request().url().includes('/providers/locked/')
+	await page.route('**/api/v1/enrichment/sources/*/images/*', (route) =>
+		route.request().url().includes('/sources/locked/')
 			? route.fulfill({ status: 404, json: { title: 'Not found' } })
 			: route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
@@ -206,7 +206,7 @@ test('a picture the item already holds a copy of is marked saved, and its file s
 		size: 2048,
 		sha256: 'a'.repeat(64),
 		status: 'attached',
-		content_url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg',
+		content_url: '/api/v1/enrichment/sources/tmdb/images/poster.jpg',
 		thumbnail_url: null,
 		thumbnail_width: null,
 		thumbnail_height: null,

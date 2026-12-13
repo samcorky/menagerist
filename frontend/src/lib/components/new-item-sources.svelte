@@ -73,7 +73,7 @@
 				.map(async ({ provider }) => {
 					found[provider] = { searching: true, records: [], failure: null, all: false };
 					const result = await searchItemCandidates({
-						path: { node_id: itemId },
+						path: { item_id: itemId },
 						body: { provider, text: query }
 					});
 					if (mine !== requestId) return;
@@ -93,7 +93,7 @@
 		if (linking) return;
 		linking = true;
 		const result = await linkItemToRecord({
-			path: { node_id: itemId, provider: source.provider },
+			path: { item_id: itemId, provider: source.provider },
 			body: { external_id: record.external_id }
 		});
 		linking = false;
@@ -107,7 +107,7 @@
 		onchanged();
 		if (sources.every(linkedTo)) return;
 		// A shared id may now name the record at the sources still without one.
-		const suggested = await suggestItemMatches({ path: { node_id: itemId } });
+		const suggested = await suggestItemMatches({ path: { item_id: itemId } });
 		if (suggested.data) same = sameRecords(suggested.data, sources);
 	}
 

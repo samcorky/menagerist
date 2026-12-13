@@ -135,4 +135,4 @@ async def test_gives_the_served_address_of_a_source_picture() -> None:
 
     assert list(found) == [node_id]
     assert found[node_id].provider == "films"
-    assert found[node_id].url == "/api/v1/enrichment/providers/films/images/poster.jpg"
+    assert found[node_id].url == "/api/v1/enrichment/sources/films/images/poster.jpg"

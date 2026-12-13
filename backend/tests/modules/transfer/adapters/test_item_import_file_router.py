@@ -58,7 +58,7 @@ READ_ONLY = Actor(
     roles=frozenset({"member"}),
     grants=frozenset({"transfer:bundle:read"}),
 )
-FILES = "/api/v1/imports/items/files"
+FILES = "/api/v1/imports/items"
 TYPE_FILE: dict[str, Any] = {
     "format": "menagerist-bundle",
     "version": 2,
@@ -198,7 +198,7 @@ async def _run(
 ) -> dict[str, Any]:
     """Upload, queue and run the import; what reading the file back says."""
     file_id = _uploaded(client, data)
-    queued = client.post(f"{FILES}/{file_id}/import", json={**OPTIONS, **options})
+    queued = client.post(f"{FILES}/{file_id}/run", json={**OPTIONS, **options})
     assert queued.status_code == 202, queued.text
     await instance.drain()
     body: dict[str, Any] = client.get(f"{FILES}/{file_id}").json()
@@ -250,7 +250,7 @@ def test_a_file_is_inspected_previewed_and_queued(instance: Instance) -> None:
     planned = client.post(f"{FILES}/{file_id}/plan", json=OPTIONS)
     assert planned.status_code == 200
     assert planned.json()["ready"] is True
-    queued = client.post(f"{FILES}/{file_id}/import", json=OPTIONS)
+    queued = client.post(f"{FILES}/{file_id}/run", json=OPTIONS)
     assert queued.status_code == 202
     assert queued.json()["status"] == "queued"
     assert queued.json()["ahead"] == 0
@@ -261,8 +261,8 @@ def test_a_file_is_queued_once(instance: Instance) -> None:
     """A second request is a clash."""
     client = instance.client()
     file_id = _upload(client).json()["id"]
-    assert client.post(f"{FILES}/{file_id}/import", json=OPTIONS).status_code == 202
-    again = client.post(f"{FILES}/{file_id}/import", json=OPTIONS)
+    assert client.post(f"{FILES}/{file_id}/run", json=OPTIONS).status_code == 202
+    again = client.post(f"{FILES}/{file_id}/run", json=OPTIONS)
     assert again.status_code == 409
 
 
@@ -277,7 +277,7 @@ def test_someone_else_s_file_is_not_found(instance: Instance) -> None:
         == 404
     )
     assert bob.post(f"{FILES}/{file_id}/plan", json=OPTIONS).status_code == 404
-    assert bob.post(f"{FILES}/{file_id}/import", json=OPTIONS).status_code == 404
+    assert bob.post(f"{FILES}/{file_id}/run", json=OPTIONS).status_code == 404
     assert bob.get(FILES).json() == []
 
 

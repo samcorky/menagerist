@@ -18,31 +18,31 @@ if TYPE_CHECKING:
 OPENAPI_TAGS: list[dict[str, str]] = [
     {
         "name": "Nodes",
-        "description": "Endpoints for managing nodes in the graph.",
+        "description": "Items: create, find, change, delete and restore them.",
     },
     {
         "name": "Edges",
-        "description": "Endpoints for managing edges in the graph.",
+        "description": "Connections between items.",
     },
     {
         "name": "Node Types",
-        "description": "Endpoints for managing node types in the graph.",
+        "description": "Item types and the fields they define.",
     },
     {
         "name": "Edge Types",
-        "description": "Endpoints for managing edge types in the graph.",
+        "description": "Connection types and the fields they define.",
     },
     {
         "name": "Media",
-        "description": "Endpoints for managing media assets.",
+        "description": "Pictures and files, and what they are attached to.",
     },
     {
         "name": "Presets",
-        "description": "Endpoints for managing presets.",
+        "description": "Saved fields that can be reused.",
     },
     {
         "name": "Examples",
-        "description": "Endpoints for managing example graphs.",
+        "description": "Install and remove the example packs.",
     },
     {
         "name": "Catalogue",
@@ -62,7 +62,7 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     },
     {
         "name": "Collections",
-        "description": "Endpoints for managing collections of graphs.",
+        "description": "Collections of items, by hand or by a saved search.",
     },
     {
         "name": "Backups",
@@ -74,15 +74,19 @@ OPENAPI_TAGS: list[dict[str, str]] = [
     },
     {
         "name": "Authentication",
-        "description": "Sign in and out, and manage your own account.",
+        "description": "Sign in and out, and set up the first account.",
+    },
+    {
+        "name": "Account",
+        "description": "Your own account: its name, password and picture.",
     },
     {
         "name": "Users",
-        "description": "Endpoints for managing user accounts.",
+        "description": "Administer user accounts.",
     },
     {
         "name": "Sessions",
-        "description": "Endpoints for managing active user sessions and devices.",
+        "description": "Signed-in sessions and devices, your own and everyone's.",
     },
     {
         "name": "API tokens",

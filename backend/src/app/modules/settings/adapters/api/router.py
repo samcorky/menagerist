@@ -117,7 +117,7 @@ _SCHEMA_200: dict[int | str, dict[str, Any]] = {
 
 
 @router.get(
-    "/schema",
+    "/instance/schema",
     response_model=dict[str, object],
     operation_id="get_settings_schema",
     responses={

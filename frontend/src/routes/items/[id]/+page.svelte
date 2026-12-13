@@ -900,7 +900,7 @@
 	/** Offer to find a new item at its type's sources, where it has any. */
 	async function lookForNewItem(item: NodeResponse, note = ''): Promise<boolean> {
 		// A failure only skips the offer: the item is made either way.
-		const found = await listItemSources({ path: { node_id: item.id } });
+		const found = await listItemSources({ path: { item_id: item.id } });
 		if (!found.data?.length) return false;
 		newItem = { item, sources: found.data, note };
 		return true;

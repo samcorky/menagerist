@@ -206,7 +206,7 @@ async def delete_edge_type(
 
 
 @router.get(
-    "/{edge_type_id}/attributes/{key}/usage",
+    "/{edge_type_id}/fields/{key}/usage",
     response_model=AttributeUsageResponse,
     operation_id="get_edge_type_attribute_usage",
     responses=error_response(
@@ -243,7 +243,7 @@ async def count_edge_type_attribute_usage(
 
 
 @router.delete(
-    "/{edge_type_id}/attributes/{key}",
+    "/{edge_type_id}/fields/{key}",
     status_code=204,
     operation_id="purge_edge_type_attribute",
     responses={

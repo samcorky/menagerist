@@ -50,7 +50,7 @@ def test_an_administrator_clears_one_source_and_is_told_how_many_went() -> None:
     client, store = _client(ADMIN)
     asyncio.run(_fill(store))
 
-    response = client.delete("/api/v1/enrichment/providers/films/cache")
+    response = client.delete("/api/v1/enrichment/sources/films/cache")
 
     assert response.status_code == 200, response.text
     assert response.json() == {"entries": 2, "sources": 1}
@@ -71,7 +71,7 @@ def test_an_administrator_clears_every_source_at_once() -> None:
 
 def test_an_unknown_source_is_a_plain_not_found() -> None:
     """Nothing is cleared for a mistyped key."""
-    response = _client(ADMIN)[0].delete("/api/v1/enrichment/providers/nope/cache")
+    response = _client(ADMIN)[0].delete("/api/v1/enrichment/sources/nope/cache")
 
     assert response.status_code == 404
 
@@ -83,7 +83,7 @@ def test_a_member_cannot_clear_a_cache() -> None:
     client, store = _client(MEMBER)
     asyncio.run(_fill(store))
 
-    one = client.delete("/api/v1/enrichment/providers/films/cache")
+    one = client.delete("/api/v1/enrichment/sources/films/cache")
     every = client.delete("/api/v1/enrichment/cache")
 
     assert one.status_code == 403

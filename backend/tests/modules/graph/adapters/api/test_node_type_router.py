@@ -176,7 +176,7 @@ def test_attribute_usage_and_purge_round_trip() -> None:
         client.post(
             "/api/v1/nodes", json={"name": name, "type": "film", "attributes": attrs}
         )
-    base = f"/api/v1/node-types/{nt['id']}/attributes/old"
+    base = f"/api/v1/node-types/{nt['id']}/fields/old"
 
     assert client.get(f"{base}/usage").json() == {"count": 2}
     purge = client.delete(base)
@@ -188,7 +188,7 @@ def test_attribute_usage_and_purge_round_trip() -> None:
 def test_attribute_usage_and_purge_return_404_for_missing_type() -> None:
     """Both endpoints report a missing node type as 404."""
     client = _admin_client()
-    base = f"/api/v1/node-types/{uuid.uuid4()}/attributes/old"
+    base = f"/api/v1/node-types/{uuid.uuid4()}/fields/old"
 
     assert client.get(f"{base}/usage").status_code == 404
     assert client.delete(base).status_code == 404
@@ -205,7 +205,7 @@ def test_attribute_usage_can_filter_by_value() -> None:
             "/api/v1/nodes",
             json={"name": name, "type": "film", "attributes": {"status": status}},
         )
-    base = f"/api/v1/node-types/{nt['id']}/attributes/status/usage"
+    base = f"/api/v1/node-types/{nt['id']}/fields/status/usage"
 
     assert client.get(base, params={"value": "Draft"}).json() == {"count": 2}
     assert client.get(base).json() == {"count": 3}
@@ -225,7 +225,7 @@ def test_attribute_usage_and_purge_can_target_a_group_sub_key() -> None:
             "attributes": {"ingredients": [{"name": "Flour", "unit": "g"}]},
         },
     )
-    base = f"/api/v1/node-types/{nt['id']}/attributes/ingredients"
+    base = f"/api/v1/node-types/{nt['id']}/fields/ingredients"
 
     assert client.get(f"{base}/usage", params={"sub_key": "unit"}).json() == {
         "count": 1
@@ -249,7 +249,7 @@ def test_list_attribute_values_returns_distinct_values_most_used_first() -> None
             "/api/v1/nodes",
             json={"name": name, "type": "film", "attributes": {"status": status}},
         )
-    base = f"/api/v1/node-types/{nt['id']}/attributes/status/values"
+    base = f"/api/v1/node-types/{nt['id']}/fields/status/values"
 
     response = client.get(base)
 
@@ -271,7 +271,7 @@ def test_list_attribute_values_can_filter_by_q() -> None:
             "/api/v1/nodes",
             json={"name": name, "type": "film", "attributes": {"status": status}},
         )
-    base = f"/api/v1/node-types/{nt['id']}/attributes/status/values"
+    base = f"/api/v1/node-types/{nt['id']}/fields/status/values"
 
     response = client.get(base, params={"q": "dra"})
 
@@ -281,7 +281,7 @@ def test_list_attribute_values_can_filter_by_q() -> None:
 def test_list_attribute_values_returns_404_for_missing_type() -> None:
     """A missing node type is reported as 404."""
     client = TestClient(_app_with_in_memory_graph())
-    base = f"/api/v1/node-types/{uuid.uuid4()}/attributes/status/values"
+    base = f"/api/v1/node-types/{uuid.uuid4()}/fields/status/values"
 
     assert client.get(base).status_code == 404
 

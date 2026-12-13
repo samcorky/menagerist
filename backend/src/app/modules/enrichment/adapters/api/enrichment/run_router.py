@@ -196,17 +196,17 @@ async def undo_enrichment_run(
 
 
 @router.post(
-    "/{run_id}/items/{node_id}/dismiss",
+    "/{run_id}/items/{item_id}/dismiss",
     response_model=RunResponse,
     operation_id="dismiss_enrichment_run_item",
     responses={**_NOT_FOUND},
 )
 async def dismiss_enrichment_run_item(
     run_id: RunId,
-    node_id: NodeId,
+    item_id: NodeId,
     use_case: Annotated[DismissRunItem, Depends(get_dismiss_run_item_use_case)],
     actor: _ActorDep,
 ) -> RunResponse:
     """Take an item off a run's review list."""
-    command = DismissRunItemCommand(run_id=run_id, item_id=node_id)
+    command = DismissRunItemCommand(run_id=run_id, item_id=item_id)
     return RunResponse.from_domain(await use_case.handle(command, actor))
