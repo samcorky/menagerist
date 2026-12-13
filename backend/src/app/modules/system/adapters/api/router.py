@@ -12,6 +12,7 @@ from app.entrypoints.api.shared.http.csrf import verify_csrf
 from app.entrypoints.api.shared.http.origin import own_origin
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
+from app.modules.system.adapters.api.area_lookup_dependencies import get_area_lookup
 from app.modules.system.adapters.api.dependencies import (
     get_check_for_updates_use_case,
     get_describe_place_use_case,
@@ -23,6 +24,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_get_version_detail_use_case,
     get_get_version_use_case,
     get_get_web_app_manifest_use_case,
+    get_look_up_areas_use_case,
     get_look_up_places_use_case,
     get_release_channel,
     get_run_browser_check_use_case,
@@ -57,6 +59,7 @@ from app.modules.system.application.get_web_app_manifest import (
     GetWebAppManifest,
     GetWebAppManifestQuery,
 )
+from app.modules.system.application.look_up_areas import LookUpAreas, LookUpAreasQuery
 from app.modules.system.application.look_up_places import (
     LookUpPlaces,
     LookUpPlacesQuery,
@@ -66,7 +69,7 @@ from app.modules.system.application.run_browser_check import (
     RunBrowserCheckQuery,
 )
 from app.modules.system.domain.browser_check import BrowserCheckResult, BrowserRequest
-from app.modules.system.domain.places import MAX_PLACE_TEXT, PlaceMatch
+from app.modules.system.domain.places import MAX_PLACE_TEXT, AreaMatch, PlaceMatch
 from app.modules.system.domain.readiness import (
     CheckObservation as DomainCheckObservation,
     CheckStatus,
@@ -78,6 +81,7 @@ from app.modules.system.domain.release import (
     ReleaseStatus,
     UpdateChecksDisabledError,
 )
+from app.modules.system.ports.area_lookup import AreaLookup
 from app.modules.system.ports.geocoder import Geocoder
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError
@@ -322,6 +326,7 @@ class MapResponse(BaseModel):
                         "max_zoom": 19,
                     },
                     "address_lookup": True,
+                    "area_lookup": False,
                 }
             ]
         }
@@ -333,6 +338,9 @@ class MapResponse(BaseModel):
     ]
     address_lookup: Annotated[
         bool, Field(description="Whether places can be looked up by name or address.")
+    ]
+    area_lookup: Annotated[
+        bool, Field(description="Whether the outlines of places can be looked up.")
     ]
 
 
@@ -399,6 +407,48 @@ class AddressResponse(BaseModel):
         PlaceResponse | None,
         Field(description="Null where there is no address, such as at sea."),
     ]
+
+
+class AreaResponse(BaseModel):
+    """An area the lookup service found."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "label": "New Forest National Park, Hampshire, England",
+                    "outline": [
+                        [[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]
+                    ],
+                }
+            ]
+        }
+    )
+
+    label: Annotated[str, Field(description="What the service calls it.")]
+    outline: Annotated[
+        list[list[tuple[float, float]]],
+        Field(
+            description=(
+                "Rings of [longitude, latitude] corners. A point is inside the area "
+                + "when an odd number of rings cover it."
+            )
+        ),
+    ]
+
+
+class AreasResponse(BaseModel):
+    """The areas that matched, best first."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"areas": []}]})
+
+    areas: Annotated[list[AreaResponse], Field(description="Up to five matches.")]
+
+
+def _area(match: AreaMatch) -> AreaResponse:
+    return AreaResponse(
+        label=match.label, outline=[list(ring) for ring in match.outline]
+    )
 
 
 def _place(match: PlaceMatch) -> PlaceResponse:
@@ -1082,6 +1132,7 @@ async def get_map_source(
     use_case: Annotated[GetMapTiles, Depends(get_get_map_tiles_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
     geocoder: Annotated[Geocoder | None, Depends(get_geocoder)],
+    areas: Annotated[AreaLookup | None, Depends(get_area_lookup)],
 ) -> MapResponse:
     """Tell anyone signed in which map services an administrator chose, if any."""
     tiles = await use_case.handle(GetMapTilesQuery(), actor)
@@ -1094,6 +1145,7 @@ async def get_map_source(
             max_zoom=tiles.max_zoom,
         ),
         address_lookup=geocoder is not None,
+        area_lookup=areas is not None,
     )
 
 
@@ -1112,6 +1164,24 @@ async def look_up_places(
     """Ask the lookup service an administrator chose; the words are sent to it."""
     found = await use_case.handle(LookUpPlacesQuery(text=q), actor)
     return PlacesResponse(places=[_place(match) for match in found])
+
+
+@router.get(
+    "/places/areas",
+    summary="Find the outline of a place by name",
+    operation_id="look_up_areas",
+)
+async def look_up_areas(
+    q: Annotated[
+        str,
+        Query(description="The name of a place.", max_length=MAX_PLACE_TEXT),
+    ],
+    use_case: Annotated[LookUpAreas, Depends(get_look_up_areas_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> AreasResponse:
+    """Ask the area service an administrator chose; the name is sent to it."""
+    found = await use_case.handle(LookUpAreasQuery(text=q), actor)
+    return AreasResponse(areas=[_area(match) for match in found])
 
 
 @router.get(
