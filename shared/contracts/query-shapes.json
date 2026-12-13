@@ -2751,6 +2751,28 @@
   ],
   "invalid": [
     {
+      "name": "an area given as a number",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "field_kind": "location",
+              "key": "spot",
+              "op": "in_area",
+              "value": {
+                "area": 5
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
       "name": "an area that is not an id",
       "path": "where.children[0]",
       "query": {
