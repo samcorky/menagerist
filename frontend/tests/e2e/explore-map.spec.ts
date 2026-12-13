@@ -291,6 +291,40 @@ test('items: an area is drawn on a map and searched inside (#1341)', async ({ pa
 	const saved = areas.find((area) => area.name === `Field ${word}`);
 	expect(saved).toBeTruthy();
 
+	// An outline can come from a file instead, taking the name it gives.
+	await page.getByRole('button', { name: 'Draw an area' }).click();
+	await page.getByTestId('area-file').setInputFiles({
+		name: 'paddock.geojson',
+		mimeType: 'application/geo+json',
+		buffer: Buffer.from(
+			JSON.stringify({
+				type: 'Feature',
+				properties: { name: `Imported ${word}` },
+				geometry: {
+					type: 'Polygon',
+					coordinates: [
+						[
+							[-5.8, 50],
+							[-4.2, 50],
+							[-4.2, 50.8]
+						]
+					]
+				}
+			})
+		)
+	});
+	await expect(dialog.getByLabel('Name')).toHaveValue(`Imported ${word}`);
+	await expect(map.locator('path.place-area')).toHaveCount(1);
+	await expect(map.locator('.area-corner')).toHaveCount(0);
+	await save.click();
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByRole('combobox', { name: /saved area/ })).toContainText(
+		`Imported ${word}`
+	);
+	// The item inside it is found.
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('link', { name: `Plaque ${word}` }).first()).toBeVisible();
+
 	// On a phone the dialog is a sheet, and every button in it can be reached.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto(`/items?q=${word}&f=${f}`);
