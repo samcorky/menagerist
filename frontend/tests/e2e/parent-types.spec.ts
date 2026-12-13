@@ -109,7 +109,8 @@ test('a subtype`s items show its parent in the type row and keep just its name o
 	const name = uniqueName('Alien one-sheet');
 	await makeItem(request, name, poster.slug);
 
-	await page.goto('/items');
+	// Searched for, since items list oldest first and other tests' items fill the first page.
+	await page.goto(`/items?q=${encodeURIComponent(name)}`);
 	await expect(page.getByText(`${parent.label} › ${poster.label}`)).toBeVisible();
 	const card = page.getByRole('link', { name: new RegExp(name) }).first();
 	await expect(card).toContainText(poster.label);

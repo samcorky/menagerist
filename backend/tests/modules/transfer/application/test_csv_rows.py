@@ -181,6 +181,42 @@ def test_unmatched_columns_are_ignored() -> None:
     assert mapping == [ColumnMapping(column="whatever", target=None)]
 
 
+def _place(*, importable: bool = True) -> FieldSpec:
+    return FieldSpec(
+        key="found",
+        title="Found at",
+        json_type="object",
+        kind="location",
+        options=None,
+        importable=importable,
+    )
+
+
+def test_latitude_and_longitude_columns_go_to_the_location_field() -> None:
+    """A file with the pair needs no mapping."""
+    mapping = suggest_mapping(["Name", "Latitude", "Lng"], [_field("name"), _place()])
+
+    assert [m.target for m in mapping] == ["name", "found.lat", "found.lon"]
+
+
+def test_one_half_of_a_pair_is_not_suggested() -> None:
+    """With no longitude there is no place to fill."""
+    mapping = suggest_mapping(["lat"], [_place()])
+
+    assert [m.target for m in mapping] == [None]
+
+
+def test_a_pair_has_nowhere_to_go_without_an_importable_location_field() -> None:
+    """No such field, or one that cannot be filled, suggests nothing."""
+    assert [m.target for m in suggest_mapping(["lat", "lon"], [_field("x")])] == [
+        None,
+        None,
+    ]
+    assert [
+        m.target for m in suggest_mapping(["lat", "lon"], [_place(importable=False)])
+    ] == [None, None]
+
+
 def test_a_single_cell_over_the_csv_field_limit_is_refused() -> None:
     """A cell too large for the CSV reader is refused, not a server error."""
     data = b"title,notes\nAlien," + b"x" * 200_000 + b"\n"

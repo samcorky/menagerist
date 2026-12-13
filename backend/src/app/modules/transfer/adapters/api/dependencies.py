@@ -6,6 +6,7 @@ from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
+from app.entrypoints.api.shared.bridges.transfer_places import get_place_lookup
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
     GraphPackTarget,
@@ -85,7 +86,7 @@ def get_plan_item_import_use_case(
     presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
 ) -> PlanItemImport:
-    return PlanItemImport(repos, guard, presets, graph)
+    return PlanItemImport(repos, guard, presets, graph, places=get_place_lookup())
 
 
 def get_import_file_store() -> ImportFileStore:
