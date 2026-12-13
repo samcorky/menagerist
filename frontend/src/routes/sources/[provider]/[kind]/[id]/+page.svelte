@@ -18,6 +18,7 @@
 	import { addFromRecord } from '$lib/add-from-record';
 	import { delayedLoading } from '$lib/delayed-loading.svelte.js';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import { inSentence } from '$lib/item-sources';
 	import { lookOnly, recordAction } from '$lib/lookup-view';
 	import { loadItemTypes } from '$lib/palette-sources';
 	import { readPages } from '$lib/paging';
@@ -427,7 +428,7 @@
 						{/if}
 						{#if lookOnly(group)}
 							<p class="text-xs text-muted-foreground">
-								None of your item types takes {group.kind_label.toLowerCase()} from {view.provider_label}
+								None of your item types takes {inSentence(group.kind_label)} from {view.provider_label}
 								yet. Choose it in a type's sources to add these.
 							</p>
 						{/if}
