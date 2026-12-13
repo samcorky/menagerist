@@ -39,7 +39,7 @@ def _spec(key: str, prop: Mapping[str, Any]) -> FieldSpec:
     declared = prop.get("type")
     json_type = declared if isinstance(declared, str) else None
     options, multiple = _options(prop)
-    importable = kind not in _NOT_YET and json_type != "object"
+    importable = kind == "location" or (kind not in _NOT_YET and json_type != "object")
     return FieldSpec(
         key=key,
         title=title,

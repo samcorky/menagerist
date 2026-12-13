@@ -1,6 +1,7 @@
 """Turn the text of a spreadsheet cell into the value a field stores."""
 
 import math
+import re
 from typing import TYPE_CHECKING
 
 from app.modules.transfer.domain.errors import CellValueError
@@ -19,6 +20,10 @@ _PARTIAL_HINT = (
     "use 2019, 2019-08, 2019-08-19, 08/2019, Oct-18, August 2019 or 19/08/2019"
 )
 _MONTHS_IN_YEAR = 12
+_PAIR = 2
+_MAX_LATITUDE = 90
+_MAX_LONGITUDE = 180
+_PLACE_HINT = "use latitude and longitude such as 51.5074, -0.1278"
 
 
 def convert_cell(
@@ -27,7 +32,7 @@ def convert_cell(
     *,
     list_separator: str,
     day_month_order: DayMonthOrder = DayMonthOrder.DAY_FIRST,
-) -> str | int | float | bool | list[str] | None:
+) -> str | int | float | bool | list[str] | dict[str, float] | None:
     """Return the value `text` gives for `field`, or `None` to leave the field out.
 
     Raises:
@@ -38,11 +43,67 @@ def convert_cell(
     text = text.strip()
     if not text:
         return None
+    if field.kind == "location":
+        return _place(text)
     if field.multiple:
         return _choices(text, field, list_separator)
     if field.options is not None:
         return _choice(text, field.options)
     return _scalar(text, field, day_month_order)
+
+
+def convert_place_pair(
+    latitude: str, longitude: str, field: FieldSpec
+) -> dict[str, float] | None:
+    """Return the place two cells give, or `None` when both are empty.
+
+    Raises:
+        CellValueError: only one cell is filled, or they are not a place.
+    """
+    if not field.importable:
+        raise CellValueError(field.reason or f"{field.title} cannot be imported yet")
+    lat, lon = latitude.strip(), longitude.strip()
+    if not lat and not lon:
+        return None
+    if not lat or not lon:
+        raise CellValueError(
+            f"{'latitude' if not lat else 'longitude'} is empty; a place needs both"
+        )
+    return _point(_degrees(lat, "latitude"), _degrees(lon, "longitude"))
+
+
+def _place(text: str) -> dict[str, float]:
+    """Read `51.5074, -0.1278`: the latitude then the longitude, split by `,` or `;`."""
+    parts = [part for part in re.split(r"[;,]|\s+", text) if part]
+    if len(parts) != _PAIR:
+        raise CellValueError(f"'{text}' is not a place, {_PLACE_HINT}")
+    return _point(_degrees(parts[0], "latitude"), _degrees(parts[1], "longitude"))
+
+
+def _degrees(text: str, name: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise CellValueError(f"'{text}' is not a {name}, {_PLACE_HINT}") from None
+    if not math.isfinite(value):
+        raise CellValueError(f"'{text}' is not a {name}, {_PLACE_HINT}")
+    return value
+
+
+def _point(lat: float, lon: float) -> dict[str, float]:
+    if abs(lat) > _MAX_LATITUDE:
+        swapped = abs(lon) <= _MAX_LATITUDE
+        raise CellValueError(
+            f"latitude {lat:g} is outside -90 to 90"
+            + (
+                "; are latitude and longitude the wrong way round?"
+                if swapped and abs(lat) <= _MAX_LONGITUDE
+                else ""
+            )
+        )
+    if abs(lon) > _MAX_LONGITUDE:
+        raise CellValueError(f"longitude {lon:g} is outside -180 to 180")
+    return {"lat": lat, "lon": lon}
 
 
 def _scalar(

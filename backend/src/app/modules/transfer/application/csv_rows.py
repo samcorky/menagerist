@@ -143,13 +143,33 @@ def suggest_mapping(
     A target is suggested for one column only; the first match wins.
     """
     by_name = name_index([(field.key, field.title) for field in fields], _ALIASES)
+    halves = _place_halves(headers, fields)
     used: set[str] = set()
     suggested: list[ColumnMapping] = []
     for header in headers:
-        found = by_name.get(plain(header))
+        found = halves.get(header) or by_name.get(plain(header))
         if found is not None and found not in used:
             used.add(found)
             suggested.append(ColumnMapping(column=header, target=found))
         else:
             suggested.append(ColumnMapping(column=header, target=None))
     return suggested
+
+
+_LATITUDE = frozenset({"latitude", "lat"})
+_LONGITUDE = frozenset({"longitude", "lon", "lng", "long"})
+
+
+def _place_halves(
+    headers: Sequence[str], fields: Sequence[FieldSpec]
+) -> dict[str, str]:
+    """Targets for a latitude and a longitude column, when both are there.
+
+    They go to the type's first location field, so a file with a pair needs no mapping.
+    """
+    place = next((f for f in fields if f.kind == "location" and f.importable), None)
+    lat = next((h for h in headers if plain(h) in _LATITUDE), None)
+    lon = next((h for h in headers if plain(h) in _LONGITUDE), None)
+    if place is None or lat is None or lon is None:
+        return {}
+    return {lat: f"{place.key}.lat", lon: f"{place.key}.lon"}

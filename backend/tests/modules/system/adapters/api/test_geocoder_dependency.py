@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.modules.system.adapters.api import dependencies
+from app.modules.system.adapters.api import geocoder_dependencies
 from app.modules.system.adapters.platform.cached_geocoder import CachedGeocoder
 from app.modules.system.application.setting_keys import (
     ADDRESS_LOOKUP_ENABLED,
@@ -30,9 +30,9 @@ async def test_lookup_needs_turning_on(
         async def get(self, key: SettingKey[object]) -> object:
             return values[key.key]
 
-    monkeypatch.setattr(dependencies, "get_settings_reader", Reader)
+    monkeypatch.setattr(geocoder_dependencies, "get_settings_reader", Reader)
 
-    geocoder = await dependencies.get_geocoder()
+    geocoder = await geocoder_dependencies.get_geocoder()
 
     assert isinstance(geocoder, CachedGeocoder) is enabled
 
