@@ -217,6 +217,8 @@ Fixed-choice value pickers default to **native `<select>`** (`ui/native-select`)
 
 Show “Details” or “Information”, with readable labels and values. Hide internal keys, raw type strings, database types, foreign keys and UUIDs (§24). Optional data stays optional throughout an item's life.
 
+**Places.** A place reads as its name with the coordinates beneath, and offers a map, **Open in maps** and **Copy**; a list cell has the same as icons. It is entered as coordinates or a map link in one box, or chosen on a map, by address or with **Use my position**, which is asked of the device only when pressed. Nothing that sends what was typed elsewhere is on until an administrator turns it on, and maps disappear when they are turned off. A field with a lower **Precision** shows rounded coordinates and no name everywhere, and a download that rounds places says so before the file is saved.
+
 Categories and relationship types may define suggested fields; this collector-authored concept can be shown without exposing JSON Schema internals. Types without a schema remain fully freeform.
 
 ### 16a. Category & Relationship-Type Schemas
@@ -350,16 +352,18 @@ Prefer bottom sheets, full-screen dialogs/search where appropriate, sticky actio
 
 Authoritative for UI labels, copy, errors and empty states:
 
-| Internal concept          | User-facing language                                                    |
-| ------------------------- | ----------------------------------------------------------------------- |
-| Entity / Node / Record    | Item, Person, Place or the specific type                                |
-| Relationship / Edge       | Connection                                                              |
-| Parent (on an item type)  | Subtype of; parent type, subtype, top-level type (see §9a)              |
-| Metadata                  | Details / Information                                                   |
-| Schema                    | Suggested fields or category fields; hide implementation terminology    |
-| Graph                     | Connections for information; Explore for the advanced destination (§17) |
-| Query                     | Search                                                                  |
-| CRUD / Foreign key / UUID | Do not surface                                                          |
+| Internal concept            | User-facing language                                                    |
+| --------------------------- | ----------------------------------------------------------------------- |
+| Entity / Node / Record      | Item, Person, Place or the specific type                                |
+| Relationship / Edge         | Connection                                                              |
+| Parent (on an item type)    | Subtype of; parent type, subtype, top-level type (see §9a)              |
+| Metadata                    | Details / Information                                                   |
+| Schema                      | Suggested fields or category fields; hide implementation terminology    |
+| Graph                       | Connections for information; Explore for the advanced destination (§17) |
+| Query                       | Search                                                                  |
+| CRUD / Foreign key / UUID   | Do not surface                                                          |
+| A point in a location field | Place, or Location for the field; position for the raw coordinates      |
+| Geocoder / geocoding        | Address lookup; never "geocode"                                         |
 
 **Explore is a place; Connections is information.** Do not use them interchangeably.
 
