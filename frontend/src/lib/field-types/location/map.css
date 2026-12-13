@@ -20,3 +20,10 @@
 	font-size: 0.8125rem;
 	font-weight: 600;
 }
+
+.place-area {
+	stroke: var(--primary);
+	stroke-width: 2px;
+	fill: var(--primary);
+	fill-opacity: 0.1;
+}

@@ -149,3 +149,74 @@ test('collections: the map view shows only what the collection holds (#921)', as
 		'1 place in view · 1 item has no place'
 	);
 });
+
+test('explore: an area searched inside is outlined on the map (#1341)', async ({
+	page,
+	request
+}) => {
+	const word = `walled${Date.now()}`;
+	const made = await request.post('/api/v1/places/areas', {
+		data: {
+			name: `Cornwall ${word}`,
+			outline: [
+				[
+					[-5.8, 50],
+					[-4.2, 50],
+					[-4.2, 50.8],
+					[-5.8, 50.8],
+					[-5.8, 50]
+				]
+			]
+		}
+	});
+	expect(made.status(), await made.text()).toBe(201);
+	const area = (await made.json()) as { id: string };
+	// One inside the area and one far from it.
+	for (const [name, lat, lon] of [
+		['Plaque', 50.2632, -5.051],
+		['Post box', 57.4778, -4.2247]
+	] as const) {
+		const item = await request.post('/api/v1/nodes', {
+			data: {
+				name: `${name} ${word}`,
+				attributes: { spot: { lat, lon } },
+				extra_schema: {
+					type: 'object',
+					properties: {
+						spot: { type: 'object', title: 'Found at', 'x-menagerist': { kind: 'location' } }
+					}
+				}
+			}
+		});
+		expect(item.status(), await item.text()).toBe(201);
+	}
+	const query = {
+		v: 1,
+		where: {
+			op: 'and',
+			children: [
+				{
+					kind: 'field',
+					field_kind: 'location',
+					key: 'spot',
+					op: 'in_area',
+					value: { area: area.id }
+				}
+			]
+		}
+	};
+	const f = Buffer.from(JSON.stringify(query)).toString('base64url');
+
+	await page.goto(`/explore/map?q=${word}&f=${f}`);
+
+	const map = page.getByTestId('cluster-map');
+	await expect(map.locator('path.place-area')).toHaveCount(1);
+	await expect(page.getByRole('status').filter({ hasText: 'in view' })).toContainText(
+		`outline of Cornwall ${word}`
+	);
+	await expect(map.locator('.place-pin')).toHaveCount(1);
+	await expect(map.getByRole('button', { name: `Plaque ${word}` })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/map-area.png` });
+	await request.delete(`/api/v1/places/areas/${area.id}`);
+});
