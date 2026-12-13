@@ -23,6 +23,8 @@ export type SummaryLookup = {
 	/** What distances are written in; kilometres when absent. */
 	distanceUnits?(): DistanceUnits;
 	typeLabel(slug: string): string;
+	/** What a source is called, such as "MusicBrainz"; when absent its key is used. */
+	sourceLabel?(key: string): string | null;
 	/** The label of a media set by its key; when absent the key is shown as words. */
 	mediaSetLabel?(key: string): string | null;
 	fieldLabel(type: string, key: string): string;
@@ -264,6 +266,18 @@ function describeMedia(c: Extract<Condition, { kind: 'media' }>, lookup: Summary
 	return `Has ${what}${other}${where}`;
 }
 
+function describeSourceLink(
+	c: Extract<Condition, { kind: 'source_link' }>,
+	lookup: SummaryLookup
+): string {
+	const none = c.mode === 'none';
+	if (c.every) return none ? 'Missing a source its type uses' : 'Linked to every source it can be';
+	const keys = Array.isArray(c.in) ? c.in : [];
+	if (keys.length === 0) return none ? 'Not linked to any source' : 'Linked to a source';
+	const names = keys.map((key) => safe(() => lookup.sourceLabel?.(key)) ?? key);
+	return `${none ? 'Not linked' : 'Linked'} to ${names.join(' or ')}`;
+}
+
 function describeCollection(
 	c: Extract<Condition, { kind: 'collection' }>,
 	lookup: SummaryLookup
@@ -348,6 +362,8 @@ function describe(c: Condition, lookup: SummaryLookup): string {
 			return describeMedia(c, lookup);
 		case 'source_picture':
 			return c.mode === 'none' ? 'No source has a picture for it' : 'A source has a picture for it';
+		case 'source_link':
+			return describeSourceLink(c, lookup);
 		case 'collection':
 			return describeCollection(c, lookup);
 		case 'connection':

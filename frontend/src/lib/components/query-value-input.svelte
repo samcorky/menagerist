@@ -12,7 +12,9 @@
 	import TagsInput from '$lib/components/tags-input.svelte';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 	import {
+		CHOSEN_SOURCES,
 		collectionLabel,
+		EVERY_SOURCE,
 		fieldOf,
 		fieldOptions,
 		fromWidget,
@@ -23,6 +25,7 @@
 		relative,
 		relativeParts,
 		RELATIVE_MODES,
+		sourceChoice,
 		stringList,
 		toWidget,
 		valueShape,
@@ -30,10 +33,12 @@
 		withMediaCover,
 		withMediaSet,
 		withMediaType,
+		withSourceChoice,
 		type BuilderView,
 		type RelativeMode
 	} from '$lib/query/builder';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { canCompareWithField, refCandidates, typeLabel, type FieldInfo } from '$lib/query/fields';
 	import {
 		MAX_COLLECTION_IDS,
@@ -59,6 +64,18 @@
 	} = $props();
 
 	const label = $derived(`${name}, value`);
+
+	// The sources a linked-source row can name. One that is off, or gone, stays listed while the
+	// row names it, so the row never silently changes.
+	const sourceChoices = $derived.by(() => {
+		const on = enrichmentSources.providers.map((p) => ({ key: p.key, label: p.label }));
+		const named =
+			condition.kind === 'source_link' && condition.in?.length === 1 ? condition.in[0] : '';
+		return !named || on.some((s) => s.key === named) ? on : [...on, { key: named, label: named }];
+	});
+	$effect(() => {
+		if (condition.kind === 'source_link') void enrichmentSources.load();
+	});
 
 	// The sets a media row can narrow to. A set the types no longer define stays listed while a
 	// row still names it, so the row never silently changes.
@@ -417,6 +434,26 @@
 				{/each}
 			</NativeSelect.Root>
 		{/if}
+	{:else if condition.kind === 'source_link'}
+		<NativeSelect.Root
+			class="w-fit max-w-full [&_select]:h-9"
+			aria-label={label}
+			value={sourceChoice(condition)}
+			onchange={(e) => onchange(withSourceChoice(condition, e.currentTarget.value), false)}
+		>
+			<NativeSelect.Option value="">any source</NativeSelect.Option>
+			<NativeSelect.Option value={EVERY_SOURCE}>every source its type uses</NativeSelect.Option>
+			{#if sourceChoice(condition) === CHOSEN_SOURCES}
+				<NativeSelect.Option value={CHOSEN_SOURCES}>
+					{(condition.in ?? [])
+						.map((key) => sourceChoices.find((s) => s.key === key)?.label ?? key)
+						.join(' or ')}
+				</NativeSelect.Option>
+			{/if}
+			{#each sourceChoices as source (source.key)}
+				<NativeSelect.Option value={source.key}>{source.label}</NativeSelect.Option>
+			{/each}
+		</NativeSelect.Root>
 	{:else if condition.kind === 'collection'}
 		<div role="group" aria-label={label} class="flex flex-wrap gap-2">
 			{#each chosenCollections as id (id)}

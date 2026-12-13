@@ -8,6 +8,7 @@ import { preferences } from '$lib/preferences.svelte';
 import { operatorsForKind } from './operators';
 import { distanceUnits } from './place';
 import type { SummaryLookup } from './summary';
+import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 
 /** Kinds whose conditions may compare with another field (backend REF_KINDS). */
 export const REF_KINDS: ReadonlySet<string> = new Set([
@@ -428,6 +429,7 @@ export function summaryLookup(
 		collectionName,
 		...connections,
 		typeLabel: (slug) => typeLabel(catalogue, slug),
+		sourceLabel: (key) => enrichmentSources.providers.find((p) => p.key === key)?.label ?? null,
 		mediaSetLabel: (key) => catalogue.mediaSets.find((set) => set.key === key)?.label ?? null,
 		fieldLabel: (type, key) => findField(catalogue, type, key)?.label ?? key,
 		itemFieldLabel: (kind, key) => findItemField(catalogue, kind, key)?.label ?? key,

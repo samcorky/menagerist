@@ -22,6 +22,7 @@ export type Condition =
 	| NameCondition
 	| MediaCondition
 	| SourcePictureCondition
+	| SourceLinkCondition
 	| CollectionCondition
 	| ConnectionCondition
 	| FieldCondition;
@@ -51,6 +52,16 @@ export type MediaCondition = {
  * no cover of its own. It says nothing of the person's own files.
  */
 export type SourcePictureCondition = { kind: 'source_picture'; mode: 'has' | 'none' };
+/**
+ * Whether the item is linked to an outside source's record. With no `in` any source counts;
+ * `every` asks for every source its item type uses, and cannot go with `in`.
+ */
+export type SourceLinkCondition = {
+	kind: 'source_link';
+	mode: 'has' | 'none';
+	in?: string[];
+	every?: true;
+};
 /**
  * One of (`any`, the default) or none of (`none`) the types in `in`, 1 to 50 slugs. With no
  * `in` it means every type: `any` has an item type and `none` has no item type. With some,

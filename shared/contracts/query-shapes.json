@@ -2640,6 +2640,92 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "linked to any source",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_link",
+              "mode": "has"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "linked to no source",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_link",
+              "mode": "none"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "linked to one of some sources",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_link",
+              "mode": "has",
+              "in": [
+                "musicbrainz",
+                "discogs"
+              ]
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "linked to every source its type uses",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_link",
+              "mode": "has",
+              "every": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "missing a source its type uses",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "source_link",
+              "mode": "none",
+              "every": true
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [

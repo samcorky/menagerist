@@ -9,7 +9,7 @@ from app.modules.graph.ports.collection_definitions import (
 )
 
 if TYPE_CHECKING:
-    from app.modules.graph.ports.external_conditions import SqlPredicate
+    from app.modules.graph.ports.external_conditions import SqlPredicate, TypeSourcing
     from app.shared_kernel.content_filter import ContentFilter
 
 READY = "attached"
@@ -51,6 +51,8 @@ class InMemoryExternalConditions:
         self._attachments: list[_Attachment] = []
         self._source_pictures: list[_SourcePicture] = []
         self._enabled: frozenset[str] | None = None
+        self._links: list[tuple[uuid.UUID, uuid.UUID, str]] = []
+        self._type_sources: dict[str, frozenset[str]] = {}
         self._collections: dict[uuid.UUID, _Collection] = {}
 
     def add_attachment(
@@ -114,6 +116,51 @@ class InMemoryExternalConditions:
                 node_id=node_id, owner_id=owner_id, image=image, provider=provider
             )
         )
+
+    def add_source_link(
+        self, node_id: uuid.UUID, *, owner_id: uuid.UUID, provider: str
+    ) -> None:
+        """Link an item to a source's record."""
+        self._links.append((node_id, owner_id, provider))
+
+    def use_sources(self, type_slug: str, providers: Iterable[str]) -> None:
+        """Say which sources an item type uses, its parent's already settled."""
+        self._type_sources[type_slug] = frozenset(providers)
+
+    def source_link_predicate(
+        self,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
+    ) -> SqlPredicate:
+        """Not supported: the in-memory evaluator uses `source_link_matches`."""
+        raise NotImplementedError
+
+    def source_link_matches(
+        self,
+        node_id: uuid.UUID,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
+    ) -> bool:
+        """Whether the caller has linked the item to a source (of `providers`)."""
+        found = any(
+            linked == node_id
+            and scope.covers(owner)
+            and (providers is None or provider in providers)
+            for linked, owner, provider in self._links
+        )
+        return found == (mode == "has")
+
+    async def sources_of_types(
+        self, types: Sequence[TypeSourcing], scope: ContentFilter
+    ) -> Mapping[str, frozenset[str]]:
+        """The sources said with `use_sources`."""
+        return {
+            t.slug: self._type_sources[t.slug]
+            for t in types
+            if t.slug in self._type_sources
+        }
 
     def source_picture_predicate(
         self,

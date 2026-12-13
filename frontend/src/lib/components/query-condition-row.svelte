@@ -12,6 +12,7 @@
 		fieldSubject,
 		GENERAL_SUBJECTS,
 		isBlank,
+		LINK_MODES,
 		MEDIA_MODES,
 		operatorLabel,
 		ARCHIVED_FIELD_MESSAGE,
@@ -163,6 +164,7 @@
 		if (condition.kind === 'media' || condition.kind === 'source_picture') {
 			return MEDIA_MODES.map((m) => ({ ...m }));
 		}
+		if (condition.kind === 'source_link') return LINK_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'collection') return COLLECTION_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'type') return TYPE_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'connection') return CONNECTION_MODES.map((m) => ({ ...m }));
@@ -197,6 +199,7 @@
 				: condition.kind === 'tag' ||
 					  condition.kind === 'media' ||
 					  condition.kind === 'source_picture' ||
+					  condition.kind === 'source_link' ||
 					  condition.kind === 'connection'
 					? condition.mode
 					: 'op' in condition
@@ -215,7 +218,11 @@
 		if (condition.kind === 'tag') {
 			const mode = TAG_MODES.find((m) => m.value === value)?.value ?? 'any';
 			view.update(path, { ...condition, mode });
-		} else if (condition.kind === 'media' || condition.kind === 'source_picture') {
+		} else if (
+			condition.kind === 'media' ||
+			condition.kind === 'source_picture' ||
+			condition.kind === 'source_link'
+		) {
 			view.update(path, withMediaMode(condition, value === 'none' ? 'none' : 'has'));
 		} else if (condition.kind === 'collection') {
 			view.update(path, withCollectionOperator(condition, value));

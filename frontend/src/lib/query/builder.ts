@@ -37,6 +37,7 @@ import {
 	type Condition,
 	type Group,
 	type MediaType,
+	type SourceLinkCondition,
 	type Node,
 	type Operand,
 	type Path,
@@ -69,6 +70,7 @@ export type Subject =
 	| 'connection'
 	| 'media'
 	| 'source_picture'
+	| 'source_link'
 	| 'name'
 	| 'description';
 
@@ -84,6 +86,7 @@ const SUBJECT_LABELS: Record<Exclude<Subject, 'blank'>, string> = {
 	connection: 'Connection',
 	media: 'Media',
 	source_picture: 'Source picture',
+	source_link: 'Linked source',
 	name: 'Name',
 	description: 'Description'
 };
@@ -93,6 +96,7 @@ const CONTENT_SUBJECTS: ReadonlySet<string> = new Set([
 	'connection',
 	'media',
 	'source_picture',
+	'source_link',
 	'name',
 	'description'
 ]);
@@ -178,6 +182,8 @@ export function conditionFor(subject: string, catalogue: Catalogue): Condition {
 			return { kind: 'media', mode: 'has' };
 		case 'source_picture':
 			return { kind: 'source_picture', mode: 'has' };
+		case 'source_link':
+			return { kind: 'source_link', mode: 'has' };
 		case 'collection':
 			return { kind: 'collection', mode: 'any', in: [] };
 		case 'connection':
@@ -268,6 +274,30 @@ export const MEDIA_MODES = [
 	{ value: 'none', label: 'has no' }
 ] as const;
 
+/** The two ways a linked-source row reads. */
+export const LINK_MODES = [
+	{ value: 'has', label: 'is' },
+	{ value: 'none', label: 'is not' }
+] as const;
+
+/** Which sources a linked-source row asks about, as one choice in a list. */
+export const EVERY_SOURCE = '*every';
+export const CHOSEN_SOURCES = '*chosen';
+
+export function sourceChoice(c: SourceLinkCondition): string {
+	if (c.every) return EVERY_SOURCE;
+	if (!c.in) return '';
+	return c.in.length === 1 ? c.in[0] : CHOSEN_SOURCES;
+}
+
+/** A linked-source row after choosing from the list; several chosen elsewhere are kept. */
+export function withSourceChoice(c: Condition, choice: string): Condition {
+	if (c.kind !== 'source_link' || choice === CHOSEN_SOURCES) return c;
+	const base = { kind: 'source_link', mode: c.mode } as const;
+	if (choice === EVERY_SOURCE) return { ...base, every: true };
+	return choice ? { ...base, in: [choice] } : base;
+}
+
 /** What kind of media a media row asks about; `any` leaves out the condition's `type`. */
 export const MEDIA_TYPES = [
 	{ value: 'any', label: 'media' },
@@ -328,7 +358,9 @@ export function withTypeOperator(c: Condition, operator: string): Condition {
 }
 
 export function withMediaMode(c: Condition, mode: 'has' | 'none'): Condition {
-	return c.kind === 'media' || c.kind === 'source_picture' ? { ...c, mode } : c;
+	return c.kind === 'media' || c.kind === 'source_picture' || c.kind === 'source_link'
+		? { ...c, mode }
+		: c;
 }
 
 /** Narrow a media row to images or documents; null means any media. */
@@ -729,6 +761,7 @@ export function conditionProblem(c: Condition, catalogue: Catalogue): string | n
 			}
 			case 'media':
 			case 'source_picture':
+			case 'source_link':
 				return null;
 			case 'connection':
 				return c.mode === 'to' && !c.item ? 'Choose an item.' : null;

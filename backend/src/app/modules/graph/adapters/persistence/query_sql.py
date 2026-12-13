@@ -76,6 +76,7 @@ from app.modules.graph.domain.query import (
     ResolvedQuery,
     SmartTarget,
     SortKey,
+    SourceLinkCondition,
     SourcePictureCondition,
     StaleTarget,
     TagCondition,
@@ -500,6 +501,38 @@ def _source_picture(
     return predicate
 
 
+def _source_link(
+    condition: SourceLinkCondition, ctx: ResolvedQuery, env: QueryEnv
+) -> _Bool:
+    """Never NULL; with no external source nothing is linked to one."""
+    external = env.external
+    if external is None:
+        return false()
+    if not condition.every:
+        predicate: _Bool = external.source_link_predicate(
+            condition.mode, env.scope, frozenset(condition.providers) or None
+        )
+        return predicate
+    required = ctx.required_sources
+    if not required:
+        return false()
+    complete = or_(
+        *(
+            and_(
+                _never_null(NodeModel.type == slug),
+                *(
+                    external.source_link_predicate("has", env.scope, frozenset({key}))
+                    for key in sorted(keys)
+                ),
+            )
+            for slug, keys in sorted(required.items())
+        )
+    )
+    if condition.mode == "has":
+        return complete
+    return and_(_never_null(NodeModel.type.in_(sorted(required))), not_(complete))
+
+
 def _collection(
     condition: CollectionCondition, ctx: ResolvedQuery, env: QueryEnv
 ) -> _Bool:
@@ -668,6 +701,8 @@ def _item_condition(condition: Condition, ctx: ResolvedQuery, env: QueryEnv) -> 
         return _media(condition, env)
     if isinstance(condition, SourcePictureCondition):
         return _source_picture(condition, ctx, env)
+    if isinstance(condition, SourceLinkCondition):
+        return _source_link(condition, ctx, env)
     if isinstance(condition, CollectionCondition):
         return _collection(condition, ctx, env)
     if isinstance(condition, ConnectionCondition):
@@ -680,6 +715,7 @@ _ITEM_CONDITIONS = (
     FavouriteCondition,
     MediaCondition,
     SourcePictureCondition,
+    SourceLinkCondition,
     CollectionCondition,
     ConnectionCondition,
 )
