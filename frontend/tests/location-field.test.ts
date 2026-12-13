@@ -12,6 +12,7 @@ import { rowsToAttributes } from '$lib/attribute-rows';
 import { createSafeValidator } from '$lib/safe-validator';
 import { clientErrorsToFields, serverErrorsToFields } from '$lib/validation-messages';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
+import { roundsPlaces, type PresetBundle } from '$lib/preset-packs';
 import contract from '../../shared/contracts/location-values.json';
 
 const prop = contract.schema as unknown as JsonSchemaProperty;
@@ -108,5 +109,36 @@ describe('a location field', () => {
 
 			expect(summary).toBe('51.51, -0.13');
 		});
+	});
+
+	describe('a file with rounded places', () => {
+		const schema = (precision?: string) => ({
+			properties: {
+				stops: {
+					type: 'array',
+					items: { properties: { at: { 'x-menagerist': { kind: 'location', precision } } } }
+				}
+			}
+		});
+		const bundle = (part: object) => part as unknown as PresetBundle;
+
+		it('is told apart by the precision of its types and its own fields', () => {
+			expect(roundsPlaces(bundle({ item_types: [{ attributes_schema: schema('1km') }] }))).toBe(
+				true
+			);
+			expect(roundsPlaces(bundle({ items: [{ extra_schema: schema('100m') }] }))).toBe(true);
+			expect(
+				roundsPlaces(bundle({ relationship_types: [{ attributes_schema: schema('10km') }] }))
+			).toBe(true);
+			expect(roundsPlaces(bundle({ item_types: [{ attributes_schema: schema() }] }))).toBe(false);
+			expect(roundsPlaces(bundle({}))).toBe(false);
+		});
+
+		it.each(contract.precision)(
+			'shows $value.lat at $precision as the server writes it',
+			(entry) => {
+				expect(blurPlace(entry.value, precisionOf(entry.precision))).toEqual(entry.shown);
+			}
+		);
 	});
 });
