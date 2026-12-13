@@ -597,3 +597,29 @@ test('"is in no collection" and "has no item type" take no list (#750)', async (
 	await expect(itemLink(page, `${prefix} typed`)).toBeVisible();
 	await expect(itemLink(page, `${prefix} bare`)).toHaveCount(0);
 });
+
+test('filters by whether an item is linked to a source (#1389)', async ({ page, request }) => {
+	const name = uniqueName('Unlinked').replace(/\W+/g, '');
+	await makeItem(request, name);
+
+	await page.goto(`/items?q=${name}`);
+	const dialog = await openFilters(page);
+	await pickField(page, 1, 'Linked source');
+	await expect(dialog.getByLabel('Condition 1, value')).toHaveValue('');
+	// Nothing here is linked, so "is" any source leaves nothing and "is not" keeps it.
+	await expect(itemLink(page, name)).toHaveCount(0);
+	await dialog.getByLabel('Condition 1, operator').selectOption({ label: 'is not' });
+	await expect(itemLink(page, name)).toBeVisible();
+	await dialog
+		.getByLabel('Condition 1, value')
+		.selectOption({ label: 'every source its type uses' });
+	// An item with no type has no sources to be missing.
+	await expect(itemLink(page, name)).toHaveCount(0);
+	await dialog.getByLabel('Condition 1, value').selectOption({ label: 'any source' });
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/linked-source.png` });
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByRole('list', { name: 'Active filters' })).toContainText(
+		'Not linked to any source'
+	);
+});

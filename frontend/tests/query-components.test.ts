@@ -760,6 +760,7 @@ describe('content rows: name, description, media and collection', () => {
 			'Connection',
 			'Media',
 			'Source picture',
+			'Linked source',
 			'Name',
 			'Description'
 		]);

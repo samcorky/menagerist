@@ -41,6 +41,7 @@ from app.modules.graph.domain.query import (
     SmartTarget,
     SortKey,
     SortValue,
+    SourceLinkCondition,
     SourcePictureCondition,
     StaleTarget,
     TagCondition,
@@ -330,6 +331,29 @@ def _source_picture_matches(
     )
 
 
+def _source_link_matches(
+    node: Node, condition: SourceLinkCondition, ctx: ResolvedQuery, env: QueryEnv
+) -> bool:
+    external = env.external
+    if external is None:
+        return False
+    if not condition.every:
+        return external.source_link_matches(
+            node.id,
+            condition.mode,
+            env.scope,
+            frozenset(condition.providers) or None,
+        )
+    keys = ctx.required_sources.get(node.type or "")
+    if not keys:
+        return False
+    complete = all(
+        external.source_link_matches(node.id, "has", env.scope, frozenset({key}))
+        for key in keys
+    )
+    return complete == (condition.mode == "has")
+
+
 def _media_matches(node: Node, condition: MediaCondition, env: QueryEnv) -> bool:
     if env.external is None:
         return False
@@ -455,6 +479,8 @@ def _item_condition(
         return _media_matches(node, condition, env)
     if isinstance(condition, SourcePictureCondition):
         return _source_picture_matches(node, condition, ctx, env)
+    if isinstance(condition, SourceLinkCondition):
+        return _source_link_matches(node, condition, ctx, env)
     if isinstance(condition, CollectionCondition):
         return _collection_matches(node, condition, ctx, env)
     if isinstance(condition, ConnectionCondition):
@@ -467,6 +493,7 @@ _ITEM_CONDITIONS = (
     FavouriteCondition,
     MediaCondition,
     SourcePictureCondition,
+    SourceLinkCondition,
     CollectionCondition,
     ConnectionCondition,
 )

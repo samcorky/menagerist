@@ -32,15 +32,18 @@ from app.modules.graph.domain.query import (
     QueryWarning,
     RelationshipInfo,
     ResolvedQuery,
+    SourceLinkCondition,
     SourcePictureCondition,
     parse_query,
     walk_conditions,
 )
+from app.modules.graph.ports.external_conditions import TypeSourcing
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
 
+    from app.modules.graph.domain.node_type import NodeType
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.content_filter import ContentFilter
 
@@ -66,6 +69,41 @@ async def _resolve_connections(
         )
         visible = {node.id for node in found}
     return resolve_connections(where, live=live, visible=visible)
+
+
+async def _required_sources(
+    repos: GraphRepos,
+    where: Group | None,
+    node_types: Sequence[NodeType],
+    scope: ContentFilter,
+    enabled: frozenset[str] | None,
+) -> Mapping[str, frozenset[str]]:
+    """What "every source" means for each type, when a condition asks.
+
+    A source that is off cannot be linked to, so it is not asked for.
+    """
+    if repos.external is None or not any(
+        isinstance(condition, SourceLinkCondition) and condition.every
+        for _, condition in walk_conditions(where)
+    ):
+        return {}
+    ids = {str(t.slug): t.id for t in node_types}
+    used = await repos.external.sources_of_types(
+        [
+            TypeSourcing(
+                slug=str(t.slug),
+                id=t.id,
+                parent_id=ids.get(str(t.parent)) if t.parent else None,
+            )
+            for t in node_types
+        ],
+        scope,
+    )
+    return {
+        slug: wanted
+        for slug, keys in used.items()
+        if (wanted := keys if enabled is None else keys & enabled)
+    }
 
 
 async def prepare_query(
@@ -110,7 +148,10 @@ async def prepare_query(
         warnings.extend(
             QueryWarning(path, "That cannot be checked here.")
             for path, condition in walk_conditions(expansion.where)
-            if isinstance(condition, MediaCondition | SourcePictureCondition)
+            if isinstance(
+                condition,
+                MediaCondition | SourcePictureCondition | SourceLinkCondition,
+            )
             or (
                 isinstance(condition, CollectionCondition)
                 and any(
@@ -126,9 +167,13 @@ async def prepare_query(
         if repos.external is not None
         and any(
             isinstance(condition, SourcePictureCondition)
+            or (isinstance(condition, SourceLinkCondition) and condition.every)
             for _, condition in walk_conditions(expansion.where)
         )
         else None
+    )
+    required_sources = await _required_sources(
+        repos, expansion.where, node_types, scope, source_providers
     )
     resolved = ResolvedQuery(
         query=Query(where=expansion.where, sort=parsed.sort),
@@ -144,6 +189,7 @@ async def prepare_query(
         visible_items=connections.visible_items,
         families=families,
         source_providers=source_providers,
+        required_sources=required_sources,
     )
     return resolved, warnings
 

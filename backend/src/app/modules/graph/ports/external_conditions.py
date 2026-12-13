@@ -1,14 +1,24 @@
+import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 if TYPE_CHECKING:
-    import uuid
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from app.shared_kernel.content_filter import ContentFilter
 
 # A SQL boolean expression, opaque to the port: it is built and consumed only by
 # SQL adapters.
 type SqlPredicate = Any
+
+
+@dataclass(frozen=True, kw_only=True)
+class TypeSourcing:
+    """An item type as far as finding its sources needs."""
+
+    slug: str
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
 
 
 class ExternalConditions(Protocol):
@@ -63,6 +73,31 @@ class ExternalConditions(Protocol):
         providers: frozenset[str] | None = None,
     ) -> bool:
         """Python: the same test for one item."""
+        ...
+
+    def source_link_predicate(
+        self,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
+    ) -> SqlPredicate:
+        """SQL: the item is (or is not) linked to a source, of `providers` if given."""
+        ...
+
+    def source_link_matches(
+        self,
+        node_id: uuid.UUID,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
+    ) -> bool:
+        """Python: the same test for one item."""
+        ...
+
+    async def sources_of_types(
+        self, types: Sequence[TypeSourcing], scope: ContentFilter
+    ) -> Mapping[str, frozenset[str]]:
+        """By slug, the sources each type uses, its own or else its parent's."""
         ...
 
     def collection_predicate(

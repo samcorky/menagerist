@@ -20,6 +20,11 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
 )
 from app.modules.collections.domain.collection import CollectionKind
 from app.modules.enrichment.adapters.persistence.models import EnrichmentLinkModel
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    build_enrichment_repos,
+)
+from app.modules.enrichment.application.type_sources import own_or_inherited
+from app.modules.enrichment.ports.item_types import TypeRef
 from app.modules.graph.adapters.persistence.models import NodeModel
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.graph.ports.collection_definitions import (
@@ -37,11 +42,13 @@ from app.shared_kernel.paging import PageRequest
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.modules.collections.ports.unit_of_work import CollectionsRepos
+    from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+    from app.modules.graph.ports.external_conditions import TypeSourcing
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.content_filter import ContentFilter
 
@@ -98,9 +105,51 @@ class SqlExternalConditions:
         return has_media if mode == "has" else not_(has_media)
 
     def __init__(
-        self, enabled_sources: Callable[[], Awaitable[frozenset[str]]] | None = None
+        self,
+        enabled_sources: Callable[[], Awaitable[frozenset[str]]] | None = None,
+        enrichment: EnrichmentRepos | None = None,
     ) -> None:
         self._enabled_sources = enabled_sources
+        self._enrichment = enrichment
+
+    def source_link_predicate(
+        self,
+        mode: Literal["has", "none"],
+        scope: ContentFilter,
+        providers: frozenset[str] | None = None,
+    ) -> ColumnElement[bool]:
+        """The item has (or has no) link of the caller's to a source's record."""
+        tests = [
+            EnrichmentLinkModel.item_id == NodeModel.id,
+            owned_by(EnrichmentLinkModel, scope.user_id),
+        ]
+        if providers is not None:
+            tests.append(EnrichmentLinkModel.provider.in_(providers))
+        linked = exists(select(1).where(*tests))
+        return linked if mode == "has" else not_(linked)
+
+    def source_link_matches(self, *_args: object) -> bool:
+        """Not available: the in-memory evaluator has its own source."""
+        raise NotImplementedError
+
+    async def sources_of_types(
+        self, types: Sequence[TypeSourcing], scope: ContentFilter
+    ) -> Mapping[str, frozenset[str]]:
+        """Each type's sources, inherited as enriching an item inherits them."""
+        if self._enrichment is None:
+            return {}
+        used: dict[str, frozenset[str]] = {}
+        for found in types:
+            ref = TypeRef(
+                id=found.id,
+                slug=found.slug,
+                parent_id=found.parent_id,
+                field_keys=frozenset(),
+            )
+            sources = await own_or_inherited(self._enrichment, ref, scope)
+            if sources:
+                used[found.slug] = frozenset(s.provider for s in sources)
+        return used
 
     async def enabled_sources(self) -> frozenset[str] | None:
         """The sources that are turned on, or None when this was not told how to ask."""
@@ -213,7 +262,7 @@ def build_search_graph_repos(
     `enabled_sources` says which sources are turned on, so a picture offered by one that
     is off is not counted; asked only by a search about source pictures.
     """
-    external = SqlExternalConditions(enabled_sources)
+    external = SqlExternalConditions(enabled_sources, build_enrichment_repos(session))
     return build_graph_repos(
         session,
         external=external,
