@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
@@ -26,9 +26,16 @@ from app.modules.transfer.domain.errors import InvalidBundleError
 from app.modules.transfer.domain.plan import ClashPolicy, Plan
 from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.cqrs import UseCase
+from app.shared_kernel.location_precision import reduce_places
 
 if TYPE_CHECKING:
-    from app.modules.transfer.domain.bundle import BundleCollection
+    from app.modules.transfer.domain.bundle import (
+        BundleCollection,
+        BundleConnection,
+        BundleItem,
+        BundleItemType,
+        BundleRelationshipType,
+    )
     from app.modules.transfer.ports.targets import (
         CollectionTarget,
         GraphTarget,
@@ -187,6 +194,9 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
             for ref in sorted(preset_refs(schema)):
                 wanted.setdefault(ref, uuid.UUID(ref))
         presets = await self._presets.read(list(wanted.values()))
+        # A file leaves the app, so each place goes as precisely as its field says.
+        items = _reduced_items(items, item_types)
+        connections = _reduced_connections(connections, relationship_types)
         return codec.encode(
             Bundle(
                 id=codec.format,
@@ -198,6 +208,40 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
                 collections=tuple(collections),
             )
         )
+
+
+def _reduced_items(
+    items: Iterable[BundleItem], types: Iterable[BundleItemType]
+) -> list[BundleItem]:
+    """The items with their places reduced by their type's fields and their own."""
+    schemas = {t.ref: t.attributes_schema for t in types}
+    return [
+        replace(
+            item,
+            attributes=reduce_places(
+                reduce_places(item.attributes, schemas.get(item.type_ref or "")),
+                item.extra_schema,
+            ),
+        )
+        for item in items
+    ]
+
+
+def _reduced_connections(
+    connections: Iterable[BundleConnection],
+    types: Iterable[BundleRelationshipType],
+) -> list[BundleConnection]:
+    """The connections with their places reduced by their type's fields."""
+    schemas = {t.ref: t.attributes_schema for t in types}
+    return [
+        replace(
+            connection,
+            attributes=reduce_places(
+                connection.attributes, schemas.get(connection.type_ref)
+            ),
+        )
+        for connection in connections
+    ]
 
 
 def _refuse_unportable(collections: Iterable[BundleCollection]) -> None:

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures';
 import { createItemType, uniqueName, chooseItemType, waitForLayersClosed } from './helpers';
 
@@ -729,7 +730,17 @@ test('location field: a reduced precision shows a rounded place and no name', as
 	await expect(page.getByText('50.26, -5.05')).toBeVisible();
 	await expect(page.getByText('Quay Street')).toHaveCount(0);
 	await expect(page.getByText('50.263201')).toHaveCount(0);
-	await page.screenshot({ path: 'location-precision.png' });
+
+	// The downloaded file holds the rounded place too, and says so before it is saved.
+	await page.getByRole('button', { name: 'Export', exact: true }).click();
+	const ask = page.getByRole('dialog', { name: 'Download with rounded places?' });
+	await expect(ask).toBeVisible();
+	const saving = page.waitForEvent('download');
+	await ask.getByRole('button', { name: 'Download' }).click();
+	const file = JSON.parse(await readFile(await (await saving).path(), 'utf8')) as {
+		items: { attributes: unknown }[];
+	};
+	expect(file.items.map((item) => item.attributes)).toEqual([{ spot: { lat: 50.26, lon: -5.05 } }]);
 });
 
 test('location field: a table cell opens its map on request', async ({ page, request }) => {

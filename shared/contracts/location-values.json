@@ -167,5 +167,83 @@
       "label": "0, 10",
       "summary": "0, 10"
     }
+  ],
+  "precision": [
+    {
+      "precision": "exact",
+      "value": {
+        "lat": 51.507351,
+        "lon": -0.127758,
+        "label": "10 Downing Street",
+        "source": "lookup"
+      },
+      "shown": {
+        "lat": 51.507351,
+        "lon": -0.127758,
+        "label": "10 Downing Street",
+        "source": "lookup"
+      }
+    },
+    {
+      "precision": "100m",
+      "value": {
+        "lat": 51.507351,
+        "lon": -0.127758,
+        "label": "10 Downing Street",
+        "source": "lookup"
+      },
+      "shown": {
+        "lat": 51.507,
+        "lon": -0.128
+      }
+    },
+    {
+      "precision": "1km",
+      "value": {
+        "lat": 51.507351,
+        "lon": -0.127758,
+        "label": "10 Downing Street",
+        "source": "lookup"
+      },
+      "shown": {
+        "lat": 51.51,
+        "lon": -0.13
+      }
+    },
+    {
+      "precision": "10km",
+      "value": {
+        "lat": 51.507351,
+        "lon": -0.127758,
+        "label": "10 Downing Street",
+        "source": "lookup"
+      },
+      "shown": {
+        "lat": 51.5,
+        "lon": -0.1
+      }
+    },
+    {
+      "precision": "1km",
+      "value": {
+        "lat": 0.125,
+        "lon": -0.125
+      },
+      "shown": {
+        "lat": 0.13,
+        "lon": -0.13
+      }
+    },
+    {
+      "precision": "10km",
+      "value": {
+        "lat": -0.01,
+        "lon": 0.01
+      },
+      "shown": {
+        "lat": 0,
+        "lon": 0
+      }
+    }
   ]
 }
