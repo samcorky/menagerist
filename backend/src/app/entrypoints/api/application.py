@@ -48,6 +48,7 @@ from app.modules.enrichment.adapters.api.enrichment.run_router import (
     router as enrichment_run_router,
 )
 from app.modules.examples.adapters.api.example.router import router as example_router
+from app.modules.graph.adapters.api.area.router import router as area_router
 from app.modules.graph.adapters.api.edge.router import router as edge_router
 from app.modules.graph.adapters.api.edge_type.router import router as edge_type_router
 from app.modules.graph.adapters.api.node.router import router as graph_router
@@ -117,6 +118,7 @@ api_v1_router.include_router(graph_router)
 api_v1_router.include_router(edge_router)
 api_v1_router.include_router(node_type_router)
 api_v1_router.include_router(edge_type_router)
+api_v1_router.include_router(area_router)
 api_v1_router.include_router(media_router)
 api_v1_router.include_router(node_media_router)
 api_v1_router.include_router(preset_router)

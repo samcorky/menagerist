@@ -44,7 +44,7 @@ class _SnapshotWithoutTypeSources(InMemoryUserDatabaseSnapshot):
 
         async def members() -> AsyncGenerator[ArchiveMember]:
             async for member in inner:
-                if member.name != TABLE:
+                if member.name not in (TABLE, "data/areas.ndjson"):
                     yield member
 
         return members()

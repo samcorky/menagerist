@@ -37,6 +37,7 @@ TABLE = "data/enrichment_links.ndjson"
 LATER_TABLES = {
     "data/enrichment_rejected_matches.ndjson",
     "data/enrichment_type_sources.ndjson",
+    "data/areas.ndjson",
 }
 
 

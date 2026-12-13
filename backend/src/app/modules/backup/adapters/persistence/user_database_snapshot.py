@@ -68,6 +68,7 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             "enrichment_links",
             "enrichment_rejected_matches",
             "enrichment_type_sources",
+            "areas",
         ):
             predicates[name] = tables[name].c.owner_id == owner_id
         # Soft-deleted content is left out.
