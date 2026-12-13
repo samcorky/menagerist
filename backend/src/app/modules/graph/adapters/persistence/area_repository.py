@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.modules.graph.adapters.persistence.models import AreaModel
 from app.modules.graph.domain.area import Area
@@ -68,6 +68,14 @@ class SqlAlchemyAreaRepository:
             .order_by(AreaModel.name.collate("C"), AreaModel.id)
         )
         return [_to_domain(model) for model in models]
+
+    async def save(self, area: Area) -> None:
+        """Keep the changes to an area already held. Only its name can change."""
+        await self._session.execute(
+            update(AreaModel)
+            .where(AreaModel.id == area.id)
+            .values(name=area.name, updated_at=area.updated_at)
+        )
 
     async def delete(self, area_id: uuid.UUID) -> None:
         """Forget the area."""

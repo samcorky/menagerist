@@ -6,6 +6,7 @@
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import AreaDrawer from '$lib/field-types/location/AreaDrawer.svelte';
+	import AreaRename from '$lib/field-types/location/AreaRename.svelte';
 	import { areaLookup, mapSource } from '$lib/field-types/location/map-source';
 	import type { MapTilesResponse } from '$lib/api/client';
 	import { isAreaValue } from '$lib/query/place';
@@ -33,6 +34,7 @@
 	let asking = $state(false);
 	let removing = $state(false);
 	let drawing = $state(false);
+	let renaming = $state(false);
 	// Null where an administrator has turned maps off, which leaves nothing to draw on.
 	let tiles = $state.raw<MapTilesResponse | null>(null);
 	void mapSource().then((found) => (tiles = found));
@@ -96,6 +98,16 @@
 				{/each}
 			</NativeSelect.Root>
 			{#if name}
+				<Button
+					type="button"
+					variant="link"
+					size="sm"
+					class="h-auto shrink-0 p-0 text-xs pointer-coarse:min-h-11"
+					aria-label="Rename the saved area {name}"
+					onclick={() => (renaming = true)}
+				>
+					Rename
+				</Button>
 				<Button
 					type="button"
 					variant="link"
@@ -182,6 +194,12 @@
 		</ResponsiveDialog.Content>
 	</ResponsiveDialog.Root>
 {/if}
+
+<ResponsiveDialog.Root bind:open={renaming}>
+	<ResponsiveDialog.Content title="Rename area" size="md">
+		<AreaRename id={chosen} current={name ?? ''} ondone={() => (renaming = false)} />
+	</ResponsiveDialog.Content>
+</ResponsiveDialog.Root>
 
 <ConfirmDialog
 	open={asking}

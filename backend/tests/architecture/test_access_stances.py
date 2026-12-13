@@ -182,6 +182,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.CountNodeTypes",
         "graph.CreateNode",
         "graph.DeleteArea",
+        "graph.RenameArea",
         "graph.DeleteEdge",
         "graph.DeleteNode",
         "graph.DeleteNodes",
