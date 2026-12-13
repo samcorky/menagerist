@@ -2911,3 +2911,15 @@ Changes the "Database" part of the locations decision (2026-12-10) for areas. Po
 **Why:** it works on a plain `postgres` image, with no extension, superuser or image change, and there is one way of searching to test rather than two.
 
 **Trade-off:** edges are straight lines in degrees, as they are drawn, not arcs on a sphere, and an outline that crosses the 180th meridian is not handled. PostGIS can still be adopted later without changing what is stored.
+
+---
+
+## Discogs values may be kept on an item, its pictures may not (2026-12-13)
+
+Records, CDs and pressings (#1199), with the owner's own personal access token. It is off until `enrichment_discogs.enabled` is turned on. Its API terms (last updated 27 May 2025) divide what it returns into CC0 release data and restricted data.
+
+- **Values can be applied to items.** Titles, tracks, credits, labels, formats and barcodes are CC0, and saving them onto the person's own item is the point of the source.
+- **Pictures are shown live and never saved** (`pictures_saveable` is false), and a browser keeps one for six hours at most.
+- **Lookups are kept for six hours at most,** which the setting enforces: the terms allow nothing shown to be older.
+- **One request a second,** within the 60 a minute Discogs allows with a token.
+- **Not yet done.** The terms ask for "Data provided by Discogs." directly beside its data with a link to the matching page. The notice shows where other sources' credits do, and each record links to its Discogs page, but the line is not beside every result or saved value.

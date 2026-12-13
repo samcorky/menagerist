@@ -171,6 +171,17 @@ Open Library, a book source: no key is needed, so only the shared switch.
 | `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
 | `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 20 | Admin setting | How many lookups this server makes to the source each second, across all workers. A lookup can be up to three requests, so leave this at the source's published limit or below. |
 
+### Discogs
+
+Discogs, a database of records and CDs that needs a personal access token.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_DISCOGS_ENABLED` | true or false | `false` | any | Admin setting | Whether Discogs may be searched to fill in an item. It is off until turned on, and needs the access token set first. Discogs' API terms apply to what you do with what it returns. |
+| `MENAGERIST_ENRICHMENT_DISCOGS_CACHE_HOURS` | whole number | `6` | 0 to 6 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact Discogs again. Its terms allow six hours at most. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_DISCOGS_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 1 | Admin setting | How many lookups this server makes to Discogs each second, across all workers. Discogs allows 60 requests a minute with a token, so this cannot be raised. |
+| `MENAGERIST_ENRICHMENT_DISCOGS_PERSONAL_ACCESS_TOKEN` | secret | none (sensitive) | any | Deployment only | A personal access token from your own Discogs account. It is sent to Discogs with each lookup and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
+
 ### TMDB
 
 TMDB, a film, TV and people source that needs its own access token.
