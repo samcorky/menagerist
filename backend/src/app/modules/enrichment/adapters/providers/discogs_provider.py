@@ -77,7 +77,8 @@ _BARCODE: Final = re.compile(r"[0-9]{8,14}")
 MAX_BODY_BYTES: Final = 4_194_304
 MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 40
-_PAGE_SIZE: Final = 25
+# The most results Discogs gives on one page.
+_MAX_PAGE_SIZE: Final = 100
 _MAX_TRACKS: Final = 500
 _MAX_NAMES: Final = 10
 _MAX_RELATED: Final = 25
@@ -88,6 +89,9 @@ _NO_TOKEN: Final = (
     "Discogs has no access token on this server. An administrator needs to set one."
 )
 _BAD_TOKEN: Final = "Discogs did not accept the access token set on this server."
+# The seconds Discogs counts requests over.
+_RATE_WINDOW: Final = 60
+_REMAINING: Final = "x-discogs-ratelimit-remaining"
 _TRY_AGAIN: Final = frozenset(
     {ReplyProblem.FAILED, ReplyProblem.RATE_LIMITED, ReplyProblem.SERVER_ERROR}
 )
@@ -126,6 +130,7 @@ class DiscogsProvider:
         """Initialise with the outbound client and the owner's access token, if set."""
         self._http = http
         self._token = token
+        self._wait: int | None = None
 
     @property
     def info(self) -> ProviderInfo:
@@ -261,21 +266,28 @@ class DiscogsProvider:
     async def _matches(
         self, kind: str, wanted: Mapping[str, str], size: int, offset: int
     ) -> list[Candidate]:
-        """A window of the search, read a page at a time until a page is not full."""
-        first_page = offset // _PAGE_SIZE + 1
-        last_page = (offset + size - 1) // _PAGE_SIZE + 1
-        docs: list[object] = []
-        for page in range(first_page, last_page + 1):
-            response = await self._get(
-                "/database/search",
-                {**wanted, "type": kind, "per_page": _PAGE_SIZE, "page": page},
-            )
-            listed = _list(_body(response).get("results"))
-            docs.extend(listed)
-            if len(listed) < _PAGE_SIZE:
-                break
-        start = offset - (first_page - 1) * _PAGE_SIZE
-        found = (_result(kind, doc) for doc in docs[start : start + size])
+        """A window of the search, in one request.
+
+        A lookup is counted once against the rate, so it must not send two: the page
+        size is the smallest that puts the whole window on one page.
+        """
+        last = offset + size - 1
+        per_page = next(
+            (n for n in range(size, _MAX_PAGE_SIZE) if offset // n == last // n),
+            _MAX_PAGE_SIZE,
+        )
+        response = await self._get(
+            "/database/search",
+            {
+                **wanted,
+                "type": kind,
+                "per_page": per_page,
+                "page": offset // per_page + 1,
+            },
+        )
+        start = offset % per_page
+        docs = _list(_body(response).get("results"))[start : start + size]
+        found = (_result(kind, doc) for doc in docs)
         return [candidate for candidate in found if candidate is not None]
 
     async def _by_number(self, kind: str, number: str) -> list[Candidate]:
@@ -307,7 +319,7 @@ class DiscogsProvider:
         if not self._token:
             raise ProviderUnavailableError(_NO_TOKEN, failure=SourceFailure.KEY_MISSING)
         try:
-            return await checked_get(
+            response = await checked_get(
                 self._http,
                 f"{BASE_URL}{path}",
                 host=_HOST,
@@ -321,6 +333,20 @@ class DiscogsProvider:
             )
         except OutboundReplyError as exc:
             raise _unavailable(exc) from exc
+        # Discogs counts by address, so others here may have used the allowance.
+        if response.headers.get(_REMAINING) == "0":
+            self._wait = _RATE_WINDOW
+        return response
+
+    def take_wait(self) -> int | None:
+        """A whole rate window once Discogs says none of this one is left."""
+        wait, self._wait = self._wait, None
+        return wait
+
+
+def _wait_after(problem: ReplyProblem) -> int | None:
+    """How long to stay quiet when Discogs refuses without saying: its rate window."""
+    return _RATE_WINDOW if problem is ReplyProblem.RATE_LIMITED else None
 
 
 def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
@@ -337,7 +363,7 @@ def _unavailable(exc: OutboundReplyError) -> ProviderUnavailableError:
     return ProviderUnavailableError(
         _UNREACHABLE if exc.problem in _TRY_AGAIN else _UNREADABLE,
         failure=failure_of(exc),
-        retry_after=exc.retry_after,
+        retry_after=exc.retry_after or _wait_after(exc.problem),
     )
 
 

@@ -106,7 +106,7 @@ async def test_it_searches_releases_and_says_which_pressing_each_is() -> None:
     assert request.params == {
         "q": "kind of blue",
         "type": "release",
-        "per_page": 25,
+        "per_page": 10,
         "page": 1,
     }
 
@@ -135,15 +135,23 @@ async def test_a_barcode_is_searched_as_one_for_releases_only() -> None:
     assert http.requests[1].params["q"] == "886976805715"
 
 
-async def test_a_later_window_reads_the_pages_that_hold_it() -> None:
-    """A window across two pages of 25 reads both and cuts to what was asked."""
-    results = [{"id": number, "title": f"T{number}"} for number in range(1, 26)]
+@pytest.mark.parametrize(
+    ("limit", "offset", "per_page", "page"),
+    [(11, 0, 11, 1), (11, 20, 16, 2), (11, 90, 15, 7), (21, 200, 25, 9)],
+)
+async def test_a_window_of_a_search_is_one_request(
+    limit: int, offset: int, per_page: int, page: int
+) -> None:
+    """One lookup is counted against the rate, so one request is sent."""
+    first = (page - 1) * per_page
+    results = [{"id": first + n + 1, "title": "T"} for n in range(per_page)]
     http = world("/database/search", {"results": results})
 
-    found = await provider(http).search("release", "t", limit=10, offset=20)
+    found = await provider(http).search("release", "t", limit=limit, offset=offset)
 
-    assert [request.params["page"] for request in http.requests] == [1, 2]
-    assert len(found) == 10
+    [request] = http.requests
+    assert (request.params["per_page"], request.params["page"]) == (per_page, page)
+    assert [c.external_id for c in found] == [str(offset + n + 1) for n in range(limit)]
 
 
 async def test_entries_that_are_not_records_are_left_out() -> None:
@@ -437,6 +445,8 @@ async def test_a_refusal_is_recorded_without_the_token_or_the_query(
         await provider(http).search("release", "private words")
 
     assert raised.value.failure is failure
+    # A refusal that names no wait is left a whole rate window.
+    assert raised.value.retry_after == (60 if status == 429 else None)
     assert TOKEN not in str(logs)
     assert "private words" not in str(logs)
 
@@ -509,3 +519,19 @@ async def test_an_artist_with_no_profile_has_no_biography() -> None:
 
     assert record.fields["biography"] is None
     assert record.fields["homepage"] is None
+
+
+@pytest.mark.parametrize(("remaining", "wait"), [("0", 60), ("7", None)])
+async def test_the_allowance_discogs_reports_is_heeded(
+    remaining: str, wait: int | None
+) -> None:
+    """None left means a rate window of quiet, told once."""
+    url = f"{API}/database/search"
+    http = InMemoryOutboundHttp()
+    headers = {"x-discogs-ratelimit-remaining": remaining}
+    http.reply(url, served(url, {"results": []}, headers=headers))
+    discogs = provider(http)
+
+    await discogs.search("release", "t")
+
+    assert (discogs.take_wait(), discogs.take_wait()) == (wait, None)

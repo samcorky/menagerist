@@ -631,6 +631,29 @@ async def test_a_source_that_asked_for_time_is_sent_nothing_until_it_is_up(
         assert len(asked) == 2
 
 
+async def test_a_source_that_says_none_is_left_is_given_that_long() -> None:
+    """The lookup that used the last of it succeeds; the next one waits."""
+
+    class _Counted(InMemoryEnrichmentProvider):
+        def take_wait(self) -> int | None:
+            return 60
+
+    with time_machine.travel(NOW, tick=False):
+        inner = _Counted(INFO, RECORDS)
+        cached = CachedProvider(
+            inner,
+            InMemoryShortLivedStore(),
+            InMemoryProviderSettings(["demo"]),
+            InMemorySourceHealthLog(),
+        )
+        assert await cached.search("book", "dune")
+
+        with pytest.raises(ProviderBusyError) as held:
+            await cached.search("book", "emma")
+
+        assert held.value.retry_after == 60
+
+
 async def test_another_worker_waits_too() -> None:
     """The pause is shared, not kept by the process that was refused."""
     store = InMemoryShortLivedStore()
