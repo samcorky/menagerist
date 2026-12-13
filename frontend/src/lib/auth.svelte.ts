@@ -14,6 +14,7 @@ import { clearAllEtags } from '$lib/api/etagStore';
 import { clearDrafts, saveDrafts } from '$lib/drafts';
 import { OFFLINE_MESSAGE } from '$lib/offline';
 import { preferences } from '$lib/preferences.svelte';
+import { savedAreas } from '$lib/saved-areas.svelte';
 import {
 	authErrorMessage,
 	DISPLAY_NAME_MESSAGE,
@@ -226,6 +227,7 @@ class AuthController {
 		this.user = null;
 		this.permissions = new Set();
 		preferences.clear();
+		savedAreas.reset();
 		clearAllEtags();
 	}
 

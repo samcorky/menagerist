@@ -25,7 +25,7 @@ import {
 	operatorsForKind,
 	operatorTakesValue
 } from './operators';
-import { isBoxValue, isNearValue, isPoint } from './place';
+import { isAreaValue, isBoxValue, isNearValue, isPoint } from './place';
 import { describeCondition, type SummaryLookup } from './summary';
 import { pathKey } from './warnings';
 import {
@@ -231,7 +231,7 @@ export function withSubject(c: Condition, subject: string, catalogue: Catalogue)
 }
 
 export type ValueShape =
-	'none' | 'single' | 'range' | 'multi' | 'list' | 'boolean' | 'near' | 'box';
+	'none' | 'single' | 'range' | 'multi' | 'list' | 'boolean' | 'near' | 'box' | 'area';
 
 const TEXT_KINDS = new Set(['text', 'url', 'email', 'phone', 'longtext']);
 
@@ -243,6 +243,7 @@ export function valueShape(kind: string, op: string): ValueShape {
 	if (op === 'has') return 'multi';
 	if (op === 'near') return 'near';
 	if (op === 'within') return 'box';
+	if (op === 'in_area') return 'area';
 	if (kind === 'boolean') return 'boolean';
 	return 'single';
 }
@@ -724,6 +725,9 @@ function valueProblem(kind: string, op: string, value: unknown): string | null {
 			? null
 			: 'Give all four edges, with the south one no farther north than the north one.';
 	}
+	if (shape === 'area') {
+		return isAreaValue(value) ? null : 'Choose an area.';
+	}
 	if (shape === 'range') {
 		if (!Array.isArray(value) || value.length !== 2) return 'Enter both ends of the range.';
 		return operandProblem(kind, value[0]) ?? operandProblem(kind, value[1]);
@@ -1032,6 +1036,7 @@ export function stringList(value: unknown): string[] {
 export const STALE_FIELD_MESSAGE = 'This field no longer exists, so nothing matches.';
 export const STALE_COLLECTION_MESSAGE =
 	'A collection here no longer exists, so it matches nothing.';
+export const STALE_AREA_MESSAGE = 'That area no longer exists, so nothing matches.';
 export const STALE_CONNECTION_MESSAGE =
 	'A connection type or item here no longer exists, so it matches nothing.';
 export const NO_ITEM_FIELD_MESSAGE = 'No item has this field.';
@@ -1045,6 +1050,7 @@ export function missingFieldMessage(c: Condition): string {
 	if (c.kind === 'collection') return STALE_COLLECTION_MESSAGE;
 	if (c.kind === 'connection') return STALE_CONNECTION_MESSAGE;
 	if (c.kind === 'field' && c.origin !== undefined) return GONE_SAVED_FIELD_MESSAGE;
+	if (c.kind === 'field' && c.op === 'in_area') return STALE_AREA_MESSAGE;
 	return c.kind === 'field' && c.field_kind !== undefined
 		? NO_ITEM_FIELD_MESSAGE
 		: STALE_FIELD_MESSAGE;

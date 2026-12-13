@@ -87,6 +87,7 @@
   "location": [
     "near",
     "within",
+    "in_area",
     "empty",
     "not_empty"
   ],

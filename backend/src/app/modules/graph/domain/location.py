@@ -45,6 +45,13 @@ class Box:
 
 
 @dataclass(frozen=True, kw_only=True)
+class AreaRef:
+    """Inside a saved area, named by its id."""
+
+    area: uuid.UUID
+
+
+@dataclass(frozen=True, kw_only=True)
 class PlacePoint:
     """Where one value of an item is: its field, and the table row it is in.
 

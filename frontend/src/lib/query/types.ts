@@ -1,4 +1,4 @@
-import type { BoxValue, NearValue } from './place';
+import type { AreaValue, BoxValue, NearValue } from './place';
 
 export type Operand =
 	| string
@@ -8,7 +8,8 @@ export type Operand =
 	| { ref: string }
 	| { value: number; currency: string }
 	| NearValue
-	| BoxValue;
+	| BoxValue
+	| AreaValue;
 
 export type Value = Operand | Operand[];
 

@@ -2726,9 +2726,77 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "inside a saved area",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "field_kind": "location",
+              "key": "spot",
+              "op": "in_area",
+              "value": {
+                "area": "0193e3a1-7c2a-7000-8000-000000000002"
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [
+    {
+      "name": "an area that is not an id",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "field_kind": "location",
+              "key": "spot",
+              "op": "in_area",
+              "value": {
+                "area": "the woods"
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "inside a place that is no area",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "field",
+              "field_kind": "location",
+              "key": "spot",
+              "op": "in_area",
+              "value": {
+                "south": 0,
+                "west": 0,
+                "north": 1,
+                "east": 1
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
     {
       "name": "sort by distance from nowhere",
       "path": "sort[0]",

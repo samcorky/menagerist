@@ -15,12 +15,16 @@ import math
 import operator
 import sys
 from decimal import Decimal
+from functools import reduce
+from operator import add
 from typing import TYPE_CHECKING, Any, Final, Literal, cast as type_cast
 
 from sqlalchemy import (
     Boolean,
     Float,
+    Integer,
     Numeric,
+    String,
     Text,
     and_,
     case,
@@ -40,6 +44,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.util import ClauseAdapter
+from sqlalchemy.types import UserDefinedType
 
 from app.modules.graph.adapters.persistence.models import (
     EdgeModel,
@@ -53,7 +58,13 @@ from app.modules.graph.adapters.persistence.search_sql import (
     search_clause,
     unaccent_ilike,
 )
-from app.modules.graph.domain.location import EARTH_RADIUS_M, Box
+from app.modules.graph.domain.location import (
+    EARTH_RADIUS_M,
+    EDGE_SLACK,
+    AreaRef,
+    Box,
+    box_of,
+)
 from app.modules.graph.domain.query import (
     COMPLEMENT_OPERATORS,
     CollectionCondition,
@@ -90,11 +101,13 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from sqlalchemy import SQLColumnExpression
+    from sqlalchemy.orm import InstrumentedAttribute
     from sqlalchemy.sql.selectable import FromClause, TableValuedAlias
 
     from app.modules.graph.adapters.persistence.query_env import QueryEnv
     from app.modules.graph.domain.location import NearPoint
     from app.modules.graph.domain.reach import ReachDirection
+    from app.shared_kernel.outline import Outline
 
 type _Expr = ColumnElement[Any]
 type _Bool = ColumnElement[bool]
@@ -354,7 +367,45 @@ def _metres(
     )
 
 
-def _by_place(condition: FieldCondition) -> _Bool:
+class _Polygon(UserDefinedType[str]):
+    """PostgreSQL's own flat polygon, which needs no extension."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **_: object) -> str:
+        return "POLYGON"
+
+
+def _in_outline(
+    lat: InstrumentedAttribute[float],
+    lon: InstrumentedAttribute[float],
+    outline: Outline,
+) -> list[_Bool]:
+    """Inside the box round the outline, and covered by an odd number of its rings."""
+    box = box_of(outline)
+    point = func.point(lon, lat)
+    covering = [
+        cast(
+            cast(
+                literal(
+                    "(" + ",".join(f"({x!r},{y!r})" for x, y in ring) + ")", String
+                ),
+                _Polygon(),
+            ).op("@>", return_type=Boolean)(point),
+            Integer,
+        )
+        for ring in outline
+    ]
+    return [
+        lat >= box.south - EDGE_SLACK,
+        lat <= box.north + EDGE_SLACK,
+        lon >= box.west - EDGE_SLACK,
+        lon <= box.east + EDGE_SLACK,
+        reduce(add, covering) % 2 == 1,
+    ]
+
+
+def _by_place(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
     """Items with a point of this field near the place, or inside the box.
 
     Read from `node_points`, so an index finds them without reading the items.
@@ -365,7 +416,9 @@ def _by_place(condition: FieldCondition) -> _Bool:
         NodePointModel.field == condition.key,
         NodePointModel.sub_key == (condition.sub_key or ""),
     ]
-    if isinstance(operand, Box):
+    if isinstance(operand, AreaRef):
+        where += _in_outline(lat, lon, ctx.areas[operand.area])
+    elif isinstance(operand, Box):
         east_of_west = lon >= operand.west
         west_of_east = lon <= operand.east
         where += [lat >= operand.south, lat <= operand.north]
@@ -385,8 +438,8 @@ def _by_place(condition: FieldCondition) -> _Bool:
 
 def _field_test(condition: FieldCondition, kind: str, ctx: ResolvedQuery) -> _Bool:
     """The condition's test with a complement read as its positive; never NULL."""
-    if condition.op in {"near", "within"}:
-        return _by_place(condition)
+    if condition.op in {"near", "within", "in_area"}:
+        return _by_place(condition, ctx)
     op = COMPLEMENT_OPERATORS.get(condition.op, condition.op)
     operand = None if condition.value is None else _operand(condition.value, kind, ctx)
     if condition.sub_key is not None:
