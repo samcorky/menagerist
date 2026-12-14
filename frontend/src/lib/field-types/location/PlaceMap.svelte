@@ -4,6 +4,7 @@
 	import type { MapTilesResponse } from '$lib/api/client';
 	import { baseMap, loadLeaflet, PIN } from './map-base';
 	import { arrowStep, tidyPoint } from './map-helpers';
+	import type { Outline } from './format';
 	import type { Point } from './maps';
 
 	// A map of one place. With `onmove` the pin can be put and moved: by clicking, dragging,
@@ -13,11 +14,14 @@
 		tiles,
 		point,
 		label,
+		area = null,
 		onmove
 	}: {
 		tiles: MapTilesResponse;
 		point: Point | null;
 		label: string;
+		/** The outline of the place, drawn and brought into view. */
+		area?: Outline | null;
 		onmove?: (point: Point) => void;
 	} = $props();
 
@@ -28,6 +32,7 @@
 	let map = $state.raw<Leaflet.Map | null>(null);
 	let library: typeof Leaflet | null = null;
 	let marker: Leaflet.Marker | null = null;
+	let shape: Leaflet.FeatureGroup | null = null;
 	// Where the person last put the pin on this map, which needs no zooming to.
 	let putHere: Point | null = null;
 
@@ -111,15 +116,38 @@
 			made?.remove();
 			map = null;
 			marker = null;
+			shape = null;
 		};
 	}
+
+	// The map takes latitude first, an outline longitude.
+	function draw(outline: Outline | null) {
+		shape?.remove();
+		shape = null;
+		if (!map || !library || !outline) return;
+		const L = library;
+		shape = L.featureGroup(
+			outline.map((polygon) =>
+				L.polygon(
+					polygon.map((ring) => ring.map(([lon, lat]): [number, number] => [lat, lon])),
+					{ className: 'place-area', interactive: false }
+				)
+			)
+		).addTo(map);
+		map.fitBounds(shape.getBounds(), { padding: [16, 16] });
+	}
+
+	$effect(() => {
+		if (map) draw(area);
+	});
 
 	// Follow the point as it is typed, found or dragged.
 	$effect(() => {
 		if (!map) return;
 		const to = point;
 		place(to);
-		if (!to) return;
+		// An outline says how far out to look.
+		if (!to || area) return;
 		const close = Math.min(ZOOM, tiles.max_zoom);
 		const pinnedHere =
 			putHere && Math.abs(putHere.lat - to.lat) < 1e-5 && Math.abs(putHere.lon - to.lon) < 1e-5;

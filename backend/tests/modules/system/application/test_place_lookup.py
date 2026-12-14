@@ -19,6 +19,7 @@ from app.modules.system.application.look_up_places import (
 )
 from app.modules.system.domain.places import (
     AddressLookupOffError,
+    AreaMatch,
     InvalidPlaceQueryError,
     PlaceMatch,
 )
@@ -99,3 +100,32 @@ async def test_areas_are_not_looked_up_while_the_service_is_off() -> None:
 
     with pytest.raises(AddressLookupOffError):
         await use_case.handle(LookUpAreasQuery(text="wood"), PERSON)
+
+
+def _square(label: str, west: float, south: float, *, hole: bool = False) -> AreaMatch:
+    def ring(at: float, size: float) -> tuple[tuple[float, float], ...]:
+        x, y = west + at, south + at
+        return ((x, y), (x + size, y), (x + size, y + size), (x, y + size), (x, y))
+
+    rings = (ring(0, 3), ring(1, 1)) if hole else (ring(0, 3),)
+    return AreaMatch(label=label, outline=(rings,))
+
+
+async def test_an_outline_is_found_round_a_known_point() -> None:
+    """By the place's name and country, keeping only what the point is inside."""
+    areas = InMemoryAreaLookup(
+        [
+            _square("Town, Elsewhere", 20, 20),
+            _square("Town, Holed Country", 0, 0, hole=True),
+            _square("Town, Country", 0, 0),
+        ]
+    )
+    use_case = LookUpAreas(InMemoryAccessGuard(), areas=areas)
+
+    found = await use_case.handle(
+        LookUpAreasQuery(text="Town, County, State, Country", around=(1.5, 1.5)),
+        PERSON,
+    )
+
+    assert areas.asked == ["Town, Country"]
+    assert [area.label for area in found] == ["Town, Country"]

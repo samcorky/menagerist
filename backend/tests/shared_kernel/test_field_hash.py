@@ -41,3 +41,11 @@ def test_a_value_that_is_not_data_is_refused() -> None:
     """Only values that can be stored as JSON have a digest."""
     with pytest.raises(TypeError):
         value_hash(object())
+
+
+def test_a_places_outline_does_not_make_it_a_different_value() -> None:
+    """A source that gives the point alone still agrees with the kept place."""
+    place = {"lat": 1.0, "lon": 2.0, "label": "Town"}
+
+    assert value_hash(place | {"area": [[[[0, 0]]]]}) == value_hash(place)
+    assert value_hash({"area": 1}) != value_hash({})

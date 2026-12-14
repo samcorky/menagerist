@@ -5,4 +5,6 @@ export type ChosenPlace = {
 	label?: string;
 	source?: string;
 	accuracy_m?: string;
+	/** The place's outline, as JSON. */
+	area?: string;
 };

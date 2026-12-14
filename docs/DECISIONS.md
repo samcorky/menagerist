@@ -2962,6 +2962,18 @@ Changes the "Database" part of the locations decision (2026-12-10) for areas. Po
 
 ---
 
+## A place picked by name keeps its outline (2026-12-14)
+
+Changes "Areas and routes are not in the first version of the location field" (2026-12-10) for outlines; starts #1412. Routes are still not held.
+
+**Choice:** a location value may carry `area`, the outline in the form a saved area has. It is asked for when a person picks a place from the address lookup and area lookup is on, and kept only if it goes round the picked point. It is stored with the item, so it needs no service to show and is in exports and backups.
+
+**The point is still the place.** Search, distance, maps of many items and totals use the point alone. An outline does not make a value different: the digest that tells whether a source or a person changed a field ignores it. A field of reduced precision drops it with the name.
+
+**Trade-off:** a town adds a few kilobytes to its item and to every list that returns the item. It is not in the field's schema, so a value sent by the API is drawn only if it reads as an outline and is otherwise kept and ignored.
+
+---
+
 ## Discogs values may be kept on an item, its pictures may not (2026-12-13)
 
 Records, CDs and pressings (#1199), with the owner's own personal access token. It is off until `enrichment_discogs.enabled` is turned on. Its API terms (last updated 27 May 2025) divide what it returns into CC0 release data and restricted data.

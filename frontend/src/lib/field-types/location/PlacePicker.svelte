@@ -8,9 +8,9 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { currentPosition } from './device';
-	import { pointOf, roundCoordinate } from './format';
-	import { addressAt, findPlaces } from './lookup';
-	import { addressLookup, mapSource } from './map-source';
+	import { areaOf, pointOf, roundCoordinate } from './format';
+	import { addressAt, findPlaces, outlineOf } from './lookup';
+	import { addressLookup, areaLookup, mapSource } from './map-source';
 	import { parsePosition, whyUnreadable, type Position } from './parse';
 	import type { ChosenPlace } from './chosen-place';
 	import PlaceMap from './PlaceMap.svelte';
@@ -35,19 +35,22 @@
 	let name = $state(given?.label ?? '');
 	let source = $state(given?.source);
 	let accuracy = $state(given?.accuracy_m);
+	// The outline belongs to the place found, and goes when the pin moves off it.
+	let area = $state(given?.area);
 	// A name the lookup gave belongs to its position, and goes when the pin moves off it.
 	let nameFromLookup = $state(given?.source === 'lookup');
 
 	let text = $state('');
 	let found = $state<PlaceResponse[]>([]);
 	let status = $state('');
-	let busy = $state<'search' | 'locate' | 'address' | null>(null);
+	let busy = $state<'search' | 'locate' | 'address' | 'outline' | null>(null);
 	let lookup = $state(false);
 	void addressLookup().then((on) => (lookup = on));
 
 	function moveTo(to: Position, from?: ChosenPlace['source']) {
 		point = { lat: roundCoordinate(to.lat), lon: roundCoordinate(to.lon) };
 		source = from;
+		area = undefined;
 		accuracy = to.accuracy ? String(Math.round(to.accuracy)) : undefined;
 		if (nameFromLookup) {
 			name = '';
@@ -85,12 +88,19 @@
 		else found = answer;
 	}
 
-	function pick(place: PlaceResponse) {
+	async function pick(place: PlaceResponse) {
 		moveTo(place, 'lookup');
 		name = place.label;
 		nameFromLookup = true;
 		found = [];
 		text = '';
+		if (!(await areaLookup())) return;
+		const picked = point;
+		busy = 'outline';
+		const outline = await outlineOf(place);
+		if (busy === 'outline') busy = null;
+		// The pin may have been moved while the answer was on its way.
+		if (outline && point === picked) area = outline;
 	}
 
 	async function locate() {
@@ -123,7 +133,8 @@
 			lon: String(point.lon),
 			...(name.trim() && { label: name.trim() }),
 			...(source && { source }),
-			...(accuracy && { accuracy_m: accuracy })
+			...(accuracy && { accuracy_m: accuracy }),
+			...(area && { area })
 		});
 	}
 </script>
@@ -155,7 +166,9 @@
 			</Button>
 		{/if}
 	</div>
-	<p class="text-xs text-muted-foreground empty:hidden" role="status">{status}</p>
+	<p class="text-xs text-muted-foreground empty:hidden" role="status">
+		{busy === 'outline' ? 'Finding its outline…' : status}
+	</p>
 	{#if found.length}
 		<p class="text-xs text-muted-foreground">Place data © OpenStreetMap contributors</p>
 		<ul class="flex flex-col rounded-md border" aria-label="Places found">
@@ -175,7 +188,13 @@
 
 	{#await mapSource() then tiles}
 		{#if tiles}
-			<PlaceMap {tiles} {point} label="Map to put the pin on" onmove={(to) => moveTo(to)} />
+			<PlaceMap
+				{tiles}
+				{point}
+				area={areaOf({ area })}
+				label="Map to put the pin on"
+				onmove={(to) => moveTo(to)}
+			/>
 		{/if}
 	{/await}
 
@@ -225,5 +244,7 @@
 </ResponsiveDialog.Body>
 <ResponsiveDialog.Footer>
 	<Button type="button" variant="outline" onclick={oncancel}>Cancel</Button>
-	<Button type="button" disabled={!point} onclick={use}>Use this place</Button>
+	<Button type="button" disabled={!point || busy === 'outline'} onclick={use}>
+		Use this place
+	</Button>
 </ResponsiveDialog.Footer>

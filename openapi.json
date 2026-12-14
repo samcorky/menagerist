@@ -48311,6 +48311,17 @@
             "maxLength": 200,
             "title": "Text",
             "description": "The name of a place."
+          },
+          "around": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointAddressRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The point of the place meant: only outlines round it are given."
           }
         },
         "additionalProperties": false,
