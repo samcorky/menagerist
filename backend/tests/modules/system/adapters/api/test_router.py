@@ -950,7 +950,7 @@ def test_system_operation_ids_are_unchanged() -> None:
         for method, op in item.items()
         if "/system/" in path
         or path.startswith("/api/health")
-        or path.endswith(("/places/search", "/places/address", "/areas/search"))
+        or path.endswith(("/places/search", "/places/address", "/places/outlines"))
     }
     assert ids == {
         ("/api/health", "get"): "get_health",
@@ -960,7 +960,7 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/v1/system/map", "get"): "get_map_source",
         ("/api/v1/places/search", "post"): "look_up_places",
         ("/api/v1/places/address", "post"): "describe_place",
-        ("/api/v1/places/areas/search", "post"): "look_up_areas",
+        ("/api/v1/places/outlines", "post"): "look_up_areas",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",
@@ -1054,12 +1054,12 @@ def test_area_outlines_are_looked_up_once_turned_on() -> None:
     app.dependency_overrides[get_area_lookup] = lookup
     client = TestClient(app)
     wood = {"text": "wood"}
-    off = client.post("/api/v1/places/areas/search", json=wood)
+    off = client.post("/api/v1/places/outlines", json=wood)
     assert off.status_code == 409
 
     areas[0] = InMemoryAreaLookup([AreaMatch(label="A wood", outline=((ring,),))])
 
     assert client.get("/api/v1/system/map").json()["area_lookup"] is True
-    assert client.post("/api/v1/places/areas/search", json=wood).json() == {
+    assert client.post("/api/v1/places/outlines", json=wood).json() == {
         "areas": [{"label": "A wood", "outline": [[[list(c) for c in ring]]]}]
     }

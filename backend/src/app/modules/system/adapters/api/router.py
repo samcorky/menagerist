@@ -1202,7 +1202,7 @@ async def look_up_places(
 
 
 @places_router.post(
-    "/areas/search",
+    "/outlines",
     summary="Find the outline of a place by name",
     operation_id="look_up_areas",
 )
