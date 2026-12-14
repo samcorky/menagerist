@@ -26,6 +26,8 @@ _WIKIDATA: Final = re.compile(r"Q[1-9][0-9]{0,11}")
 _OPEN_LIBRARY_WORK: Final = re.compile(r"(?:/works/)?(OL[0-9]{1,12}W)")
 _OPEN_LIBRARY_AUTHOR: Final = re.compile(r"(?:/authors/)?(OL[0-9]{1,12}A)")
 _NUMBER: Final = re.compile(r"[1-9][0-9]{0,11}")
+# Schemes whose value may be written as a path, of which the first group is kept.
+_PATHED: Final = {"olwork": _OPEN_LIBRARY_WORK, "olauthor": _OPEN_LIBRARY_AUTHOR}
 # MusicBrainz names an artist, a release group and a release by a UUID, each its own
 # scheme.
 _UUID: Final = re.compile(
@@ -38,6 +40,8 @@ _DIGITS: Final = re.compile(r"[1-9][0-9]{0,11}")
 # VIAF's newer numbers are far longer, up to 22 digits.
 _VIAF: Final = re.compile(r"[1-9][0-9]{0,21}")
 _ISNI: Final = re.compile(r"[0-9]{15}[0-9X]")
+# Epic's ids for a game are letters and digits.
+_EPIC: Final = re.compile(r"[0-9a-z_-]{1,64}")
 _DISCOGS: Final = frozenset(
     {"discogsartist", "discogsrelease", "discogsmaster", "discogslabel"}
 )
@@ -55,6 +59,9 @@ _NUMBERED: Final = frozenset(
         "tvmazeperson",
         "tvmazeepisode",
         "tvdbtv",
+        "steam",
+        "gog",
+        "giantbomb",
     }
 )
 # Kinds that sources name differently but that are the same sort of thing.
@@ -85,17 +92,17 @@ def identifier(scheme: str, raw: object) -> str | None:
     if scheme == "wikidata":
         upper = text.upper()
         return f"wikidata:{upper}" if _WIKIDATA.fullmatch(upper) else None
-    if scheme == "olwork":
-        found = _OPEN_LIBRARY_WORK.fullmatch(text)
-        return f"olwork:{found.group(1)}" if found else None
-    if scheme == "olauthor":
-        found = _OPEN_LIBRARY_AUTHOR.fullmatch(text)
-        return f"olauthor:{found.group(1)}" if found else None
+    if pattern := _PATHED.get(scheme):
+        found = pattern.fullmatch(text)
+        return f"{scheme}:{found.group(1)}" if found else None
     if scheme in _NUMBERED:
         return f"{scheme}:{text}" if _NUMBER.fullmatch(text) else None
     if scheme == "isbn":
         isbn = normalise_isbn(text)
         return f"isbn:{_isbn_13(isbn)}" if isbn else None
+    if scheme == "epicgames":
+        lower = text.lower()
+        return f"epicgames:{lower}" if _EPIC.fullmatch(lower) else None
     return _music_identifier(scheme, text)
 
 
