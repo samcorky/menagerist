@@ -36,6 +36,7 @@ async def test_a_providers_policy_is_read_from_its_own_group() -> None:
             {
                 "enrichment_tmdb.cache_hours": 6,
                 "enrichment_tmdb.lookups_per_second": 3,
+                "enrichment_tmdb.forget_on_upgrade": False,
             }
         )
     )
@@ -44,6 +45,7 @@ async def test_a_providers_policy_is_read_from_its_own_group() -> None:
 
     assert policy.cache_ttl == timedelta(hours=6)
     assert policy.lookups_per_second == 3
+    assert policy.forget_on_upgrade is False
 
 
 async def test_each_question_reads_the_settings_afresh() -> None:

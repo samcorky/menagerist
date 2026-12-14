@@ -18,3 +18,8 @@ def provider_cache_hours_key(provider_key: str) -> SettingKey[int]:
 def provider_rate_key(provider_key: str) -> SettingKey[int]:
     """Return the key of a provider's rate: `enrichment_<key>.lookups_per_second`."""
     return SettingKey[int](f"{PROVIDER_GROUP_PREFIX}{provider_key}.lookups_per_second")
+
+
+def provider_forget_key(provider_key: str) -> SettingKey[bool]:
+    """Return the key of `enrichment_<key>.forget_on_upgrade`."""
+    return SettingKey[bool](f"{PROVIDER_GROUP_PREFIX}{provider_key}.forget_on_upgrade")

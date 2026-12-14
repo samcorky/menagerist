@@ -38,6 +38,7 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
 from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.platform.app_info import load_app_info
 from app.platform.config import (
     get_discogs_settings,
     get_igdb_settings,
@@ -67,25 +68,38 @@ def get_provider_registry() -> ProviderRegistry:
     igdb = get_igdb_settings()
     twitch_id, secret = igdb.client_id, igdb.client_secret
     health = get_source_health_log()
+    version = load_app_info().version
     return ProviderRegistry(
         [
-            CachedProvider(OpenLibraryProvider(http), store, settings, health),
-            CachedProvider(WikidataProvider(http), store, settings, health),
-            CachedProvider(MusicBrainzProvider(http), store, settings, health),
-            CachedProvider(ViafProvider(http), store, settings, health),
+            CachedProvider(
+                OpenLibraryProvider(http), store, settings, health, version=version
+            ),
+            CachedProvider(
+                WikidataProvider(http), store, settings, health, version=version
+            ),
+            CachedProvider(
+                MusicBrainzProvider(http), store, settings, health, version=version
+            ),
+            CachedProvider(
+                ViafProvider(http), store, settings, health, version=version
+            ),
             CachedProvider(
                 TmdbProvider(http, token.get_secret_value() if token else None),
                 store,
                 settings,
                 health,
+                version=version,
             ),
             CachedProvider(
                 DiscogsProvider(http, discogs.get_secret_value() if discogs else None),
                 store,
                 settings,
                 health,
+                version=version,
             ),
-            CachedProvider(TvmazeProvider(http), store, settings, health),
+            CachedProvider(
+                TvmazeProvider(http), store, settings, health, version=version
+            ),
             CachedProvider(
                 IgdbProvider(
                     http,
@@ -95,6 +109,7 @@ def get_provider_registry() -> ProviderRegistry:
                 store,
                 settings,
                 health,
+                version=version,
             ),
         ]
     )
