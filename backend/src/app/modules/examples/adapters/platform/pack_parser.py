@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from app.modules.examples.domain.pack import ExamplePack, PackLink
+from app.modules.examples.domain.pack import ExamplePack, PackLink, PackSource
 from app.modules.transfer.domain.bundle import (
     BundleCollection,
     BundleConnection,
@@ -26,7 +26,8 @@ FORMAT_VERSION = 1
 # v6 lets a collection carry a `definition` instead of `items`; v7 lets an item
 # type carry an `icon` and a `colour`; v8 lets an item type name a `parent`, the ref
 # of another item type in the pack; v9 lets a relationship type name a `parent` too.
-PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+# v10 adds top-level `sources`.
+PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 
 # Same rule as the domain's pack id; ids become file names, so keep it strict.
 PACK_ID = re.compile(r"^[a-z0-9][a-z0-9-]*\Z")
@@ -37,6 +38,7 @@ _SECTIONS = {"presets", "relationship_types", "item_types", "items", "connection
 _V2_SECTIONS = {"collections"}
 _V4_KEYS = {"requires"}
 _V5_KEYS = {"links"}
+_V10_KEYS = {"sources"}
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -327,6 +329,24 @@ def _parse_all[T](
     return tuple(parse(raw) for raw in _section(root, name))
 
 
+def _parse_source(s: Mapping[str, Any]) -> PackSource:
+    _check_keys(
+        s,
+        required={"type", "provider", "kind"},
+        optional={"mapping"},
+        where="a source",
+    )
+    return PackSource(
+        type_ref=_str(s["type"], "type"),
+        provider=_str(s["provider"], "provider"),
+        kind=_str(s["kind"], "kind"),
+        mapping={
+            name: _str(target, "mapping entry")
+            for name, target in _dict(s.get("mapping", {}), "mapping").items()
+        },
+    )
+
+
 def parse_pack(data: object) -> ExamplePack:
     """Parse one pack file; unknown keys and wrong types are rejected.
 
@@ -339,6 +359,7 @@ def parse_pack(data: object) -> ExamplePack:
         | (_V2_SECTIONS if root["version"] >= 2 else set())
         | (_V4_KEYS if root["version"] >= 4 else set())
         | (_V5_KEYS if root["version"] >= 5 else set())
+        | (_V10_KEYS if root["version"] >= 10 else set())
     )
     _check_keys(
         root, required={"format", "version", "id"}, optional=optional, where=_PACK
@@ -357,6 +378,7 @@ def parse_pack(data: object) -> ExamplePack:
             for raw in _section(root, "collections")
         ),
         links=_parse_all(root, "links", _parse_link),
+        sources=_parse_all(root, "sources", _parse_source),
         requires=tuple(
             _str(r, "requires entry")
             for r in _array(root.get("requires", []), "requires")

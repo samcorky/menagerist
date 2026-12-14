@@ -5,6 +5,9 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from app.modules.examples.adapters.platform.in_memory_type_source_target import (
+    InMemoryTypeSourceTarget,
+)
 from app.modules.examples.application.install_example_pack import (
     InstallExamplePack,
     InstallExamplePackCommand,
@@ -39,6 +42,7 @@ async def _install(world: World) -> InstallResult:
         world.graph,
         world.collections,
         world.covers,
+        InMemoryTypeSourceTarget(),
     ).handle(InstallExamplePackCommand(pack_id="demo"), world.actor)
 
 

@@ -14,6 +14,9 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from app.modules.examples.adapters.platform.file_pack_catalogue import FilePackCatalogue
+from app.modules.examples.adapters.platform.in_memory_type_source_target import (
+    InMemoryTypeSourceTarget,
+)
 from app.modules.examples.adapters.platform.pack_parser import parse_index
 from app.modules.examples.application.install_example_pack import (
     InstallExamplePack,
@@ -87,6 +90,7 @@ async def _install(world: World, pack_id: str) -> Any:  # noqa: ANN401
         world.graph,
         world.collections,
         world.covers,
+        InMemoryTypeSourceTarget(),
     ).handle(InstallExamplePackCommand(pack_id=pack_id), world.actor)
 
 
