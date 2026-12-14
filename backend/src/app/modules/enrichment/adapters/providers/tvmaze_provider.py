@@ -1,4 +1,4 @@
-"""TVmaze as an enrichment source: television series and the people in them.
+"""TVmaze as an enrichment source: series, their seasons and episodes, and people.
 
 Its API is free and needs no key. The data is licensed CC BY-SA 4.0, so the provider
 declares a credit (`ProviderInfo.attribution`) and every record carries the address of
@@ -6,9 +6,11 @@ its page at TVmaze. Its terms let pictures be linked to and kept.
 
 Each method sends one request, since a lookup is counted once against the rate. A
 lookup by an IMDb or TheTVDB number is answered with a redirect to the record.
+
+A season is known by its series' number and its own (`169-2`), since TVmaze does not
+say which series a season's own number belongs to.
 """
 
-import html
 import re
 from dataclasses import replace
 from http import HTTPStatus
@@ -18,6 +20,31 @@ import structlog
 
 from app.modules.enrichment.adapters.providers._failures import failure_of
 from app.modules.enrichment.adapters.providers._field_names import FIELD_NAMES
+from app.modules.enrichment.adapters.providers._tvmaze_parts import (
+    episode_candidate,
+    episode_fields,
+    episode_page,
+    episode_show,
+    part_candidates,
+    season_fields,
+    season_page,
+    seasons_group,
+)
+from app.modules.enrichment.adapters.providers._tvmaze_reply import (
+    PICTURE_HOST,
+    PICTURES,
+    SITE,
+    as_list,
+    as_object,
+    country,
+    embedded,
+    group,
+    named,
+    network,
+    page_url,
+    picture_ref,
+    plain,
+)
 from app.modules.enrichment.adapters.providers._values import (
     MAX_LARGE_PICTURE_BYTES,
     MAX_PICTURE_BYTES,
@@ -25,6 +52,7 @@ from app.modules.enrichment.adapters.providers._values import (
     shorten,
     string_or_none,
     whole_number,
+    without_summary,
     year_of,
 )
 from app.modules.enrichment.domain.errors import (
@@ -42,7 +70,10 @@ from app.modules.enrichment.domain.provider import (
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.modules.enrichment.domain.tvmaze_identifiers import parse_tvmaze_reference
+from app.modules.enrichment.domain.tvmaze_identifiers import (
+    parse_tvmaze_part,
+    parse_tvmaze_reference,
+)
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
@@ -61,20 +92,12 @@ logger = structlog.get_logger()
 
 BASE_URL: Final = "https://api.tvmaze.com"
 _HOST: Final = "api.tvmaze.com"
-_SITE: Final = "https://www.tvmaze.com"
-_PICTURE_HOST: Final = "static.tvmaze.com"
-_PICTURES: Final = f"https://{_PICTURE_HOST}/uploads/images"
-# A picture is kept as its folder and file name, the size left out.
-_PICTURE_ADDRESS: Final = re.compile(
-    re.escape(_PICTURES)
-    + r"/(?:medium_portrait|original_untouched)/([0-9]{1,8})/([0-9]{1,10}\.(?:jpg|png))"
-)
-_PICTURE_REF: Final = re.compile(r"[0-9]{1,8}~[0-9]{1,10}\.(?:jpg|png)")
+_PICTURE_REF: Final = re.compile(r"(?:w~)?[0-9]{1,8}~[0-9]{1,10}\.(?:jpg|png)")
 _RECORD_ID: Final = re.compile(r"[1-9][0-9]{0,8}")
+_SEASON_ID: Final = re.compile(r"([1-9][0-9]{0,8})-([1-9][0-9]{0,3})")
+_PARTS_OF_A_SERIES: Final = frozenset({"season", "episode"})
 _IMDB: Final = re.compile(r"tt[0-9]{7,10}")
 _LINKED_RECORD: Final = re.compile(r"/(?:shows|people)/([1-9][0-9]{0,8})$")
-_TAGS: Final = re.compile(r"<[^>]*>")
-_BREAKS: Final = re.compile(r"</p>|<br\s*/?>", re.IGNORECASE)
 # A long-running show's cast and crew together pass a hundred kilobytes.
 MAX_BODY_BYTES: Final = 4_194_304
 MAX_TEXT: Final = 200
@@ -88,17 +111,22 @@ _UNREADABLE: Final = "TVmaze sent a reply Menagerist could not read."
 _TRY_AGAIN: Final = frozenset(
     {ReplyProblem.FAILED, ReplyProblem.RATE_LIMITED, ReplyProblem.SERVER_ERROR}
 )
+_HINT: Final = """\
+For a season or episode, type the series' name then S2 or S2E3. \
+Or paste a TVmaze link, or tvmaze: and its number."""
 _INFO: Final = ProviderInfo(
     key="tvmaze",
     label="TVmaze",
     kinds=(
         RecordKind(key="tv", label="TV series"),
+        RecordKind(key="season", label="TV seasons"),
+        RecordKind(key="episode", label="TV episodes"),
         RecordKind(key="person", label="People"),
     ),
     pictures_saveable=True,
     attribution="TV data from TVmaze.com, licensed CC BY-SA 4.0.",
-    website=_SITE,
-    search_hint="Or paste a TVmaze link, or tvmaze: and its number.",
+    website=SITE,
+    search_hint=_HINT,
     field_names=FIELD_NAMES,
 )
 
@@ -135,6 +163,9 @@ class TvmazeProvider:
         if not query:
             return []
         offset = max(offset, 0)
+        size = min(max(limit, 1), _MAX_LIMIT)
+        if kind in _PARTS_OF_A_SERIES:
+            return await self._search_parts(kind, query, size=size, offset=offset)
         reference = parse_tvmaze_reference(query)
         if reference is not None:
             if offset or reference.kind not in (None, kind):
@@ -143,9 +174,8 @@ class TvmazeProvider:
         part, key = ("shows", "show") if kind == "tv" else ("people", "person")
         response = await self._get(f"/search/{part}", {"q": query})
         matches = _read(json_array, response)
-        size = min(max(limit, 1), _MAX_LIMIT)
         found = (
-            _candidate(kind, _object(match).get(key))
+            _candidate(kind, as_object(match).get(key))
             for match in matches[offset : offset + size]
         )
         return [candidate for candidate in found if candidate is not None]
@@ -161,7 +191,8 @@ class TvmazeProvider:
         """
         _require_kind(kind)
         known = dict(identifier.partition(":")[::2] for identifier in identifiers)
-        number = known.get(f"tvmaze{kind}", "")
+        # Nothing else states a season's number, so none is looked up.
+        number = "" if kind == "season" else known.get(f"tvmaze{kind}", "")
         if _RECORD_ID.fullmatch(number):
             return await self._by_number(kind, number)
         if kind != "tv":
@@ -181,6 +212,24 @@ class TvmazeProvider:
             ProviderUnavailableError: If TVmaze cannot be reached or read.
         """
         _require_kind(kind)
+        if kind == "season":
+            show, season = await self._season(external_id)
+            return EnrichedRecord(
+                external_id=external_id,
+                kind=kind,
+                fields=season_fields(show, season),
+                identifiers=(),
+                image=picture_ref(season.get("image")),
+            )
+        if kind == "episode":
+            body = await self._episode_body(external_id)
+            return EnrichedRecord(
+                external_id=external_id,
+                kind=kind,
+                fields=episode_fields(body),
+                identifiers=_identifiers(kind, external_id, {}),
+                image=picture_ref(body.get("image")),
+            )
         body = await self._record_body(kind, external_id)
         fields = _series_fields(body) if kind == "tv" else _person_fields(body)
         return EnrichedRecord(
@@ -188,7 +237,7 @@ class TvmazeProvider:
             kind=kind,
             fields=fields,
             identifiers=_identifiers(kind, external_id, body),
-            image=_picture_ref(body.get("image")),
+            image=picture_ref(body.get("image")),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
@@ -199,16 +248,25 @@ class TvmazeProvider:
             ProviderUnavailableError: If TVmaze cannot be reached or read.
         """
         _require_kind(kind)
+        if kind == "season":
+            show, season = await self._season(external_id, episodes=True)
+            return season_page(show, season, _candidate("tv", show))
+        if kind == "episode":
+            body = await self._episode_body(external_id)
+            show = episode_show(body)
+            return episode_page(body, _candidate("tv", show))
         body = await self._record_body(kind, external_id)
         found = _candidate(kind, body)
         if found is None:
             raise _unreadable("record has no number or name")
         groups = _series_links(body) if kind == "tv" else _person_links(body)
+        summary = plain(body.get("summary"))
         return SourceRecord(
             record=replace(
-                found, identifiers=_identifiers(kind, found.external_id, body)
+                without_summary(found, summary),
+                identifiers=_identifiers(kind, found.external_id, body),
             ),
-            summary=_plain(body.get("summary")),
+            summary=summary,
             related=tuple(group for group in groups if group.records),
         )
 
@@ -219,7 +277,8 @@ class TvmazeProvider:
             NotFoundError: If `ref` is not a picture name, or there is no such picture.
             ProviderUnavailableError: If it cannot be fetched, or is not a picture.
         """
-        return await self._picture(ref, "medium_portrait", MAX_PICTURE_BYTES)
+        small = "medium_landscape" if ref.startswith("w~") else "medium_portrait"
+        return await self._picture(ref, small, MAX_PICTURE_BYTES)
 
     async def large_image(self, ref: str) -> ProviderImage:
         """Return the same picture as it was uploaded, the size worth keeping.
@@ -236,8 +295,8 @@ class TvmazeProvider:
         try:
             response = await checked_get(
                 self._http,
-                f"{_PICTURES}/{size}/{ref.replace('~', '/')}",
-                host=_PICTURE_HOST,
+                f"{PICTURES}/{size}/{ref.removeprefix('w~').replace('~', '/')}",
+                host=PICTURE_HOST,
                 max_bytes=max_bytes,
                 also_return=(HTTPStatus.NOT_FOUND,),
             )
@@ -250,8 +309,82 @@ class TvmazeProvider:
             raise _unreadable("picture is not a picture")
         return ProviderImage(content_type=content_type, data=response.body)
 
+    async def _search_parts(
+        self, kind: str, query: str, *, size: int, offset: int
+    ) -> list[Candidate]:
+        """The seasons or episodes of the series the words name, or one by number.
+
+        TVmaze searches neither by name, so the best match among its series is read
+        with all of them, in one request.
+        """
+        wanted = parse_tvmaze_part(query)
+        name = wanted.name if wanted else query
+        reference = parse_tvmaze_reference(name)
+        if reference is not None:
+            if wanted is None and kind == "episode" and reference.kind != "tv":
+                if offset or reference.kind == "person":
+                    return []
+                return await self._by_number(kind, reference.id)
+            if reference.kind not in (None, "tv"):
+                return []
+        embed = {"embed": f"{kind}s"}
+        if reference is None:
+            response = await self._get(
+                "/singlesearch/shows", {"q": name, **embed}, missing_ok=True
+            )
+        else:
+            response = await self._get(f"/shows/{reference.id}", embed, missing_ok=True)
+        if response.status == HTTPStatus.NOT_FOUND:
+            return []
+        show = _read(json_object, response)
+        found = part_candidates(kind, show, wanted)
+        return found[offset : offset + size]
+
+    async def _season(
+        self, external_id: str, *, episodes: bool = False
+    ) -> tuple[dict[str, object], dict[str, object]]:
+        """A series and one of its seasons, named as `series-season number`."""
+        msg = f"TVmaze has no record '{external_id}'."
+        found = _SEASON_ID.fullmatch(external_id)
+        if found is None:
+            raise NotFoundError(msg)
+        number, season = found.group(1), int(found.group(2))
+        embeds = {"embed[0]": "seasons"} | (
+            {"embed[1]": "episodes"} if episodes else {}
+        )
+        response = await self._get(f"/shows/{number}", embeds, missing_ok=True)
+        if response.status == HTTPStatus.NOT_FOUND:
+            raise NotFoundError(msg)
+        show = _read(json_object, response)
+        for entry in embedded(show, "seasons"):
+            if whole_number(entry.get("number")) == season:
+                return show, entry
+        raise NotFoundError(msg)
+
+    async def _episode_body(self, external_id: str) -> dict[str, object]:
+        """An episode with its series."""
+        msg = f"TVmaze has no record '{external_id}'."
+        if not _RECORD_ID.fullmatch(external_id):
+            raise NotFoundError(msg)
+        response = await self._get(
+            f"/episodes/{external_id}", {"embed": "show"}, missing_ok=True
+        )
+        if response.status == HTTPStatus.NOT_FOUND:
+            raise NotFoundError(msg)
+        body = _read(json_object, response)
+        if episode_candidate(episode_show(body), body) is None:
+            raise _unreadable("record has no number or name")
+        return body
+
     async def _by_number(self, kind: str, number: str) -> list[Candidate]:
         """The record with this number as a list of one, or none when there is none."""
+        if kind == "episode":
+            try:
+                body = await self._episode_body(number)
+            except NotFoundError:
+                return []
+            episode = episode_candidate(episode_show(body), body)
+            return [episode] if episode else []
         try:
             body = await self._record_body(kind, number, embed=False)
         except NotFoundError:
@@ -345,54 +478,9 @@ def _read[T](reader: Callable[[OutboundResponse], T], response: OutboundResponse
         raise _unreadable("not the json expected") from exc
 
 
-def _object(value: object) -> dict[str, object]:
-    return value if isinstance(value, dict) else {}
-
-
-def _list(value: object) -> list[object]:
-    return value if isinstance(value, list) else []
-
-
-def _embedded(body: Mapping[str, object], name: str) -> list[dict[str, object]]:
-    return [_object(entry) for entry in _list(_object(body.get("_embedded")).get(name))]
-
-
-def _named(value: object) -> str | None:
-    return string_or_none(_object(value).get("name"))
-
-
-def _plain(value: object) -> str | None:
-    """A summary as text: TVmaze writes it as a little HTML."""
-    marked = string_or_none(value)
-    if marked is None:
-        return None
-    text = html.unescape(_TAGS.sub("", _BREAKS.sub("\n", marked)))
-    lines = (" ".join(line.split()) for line in text.split("\n"))
-    return "\n".join(line for line in lines if line) or None
-
-
-def _picture_ref(image: object) -> str | None:
-    address = string_or_none(_object(image).get("medium"))
-    found = _PICTURE_ADDRESS.fullmatch(address) if address else None
-    return f"{found.group(1)}~{found.group(2)}" if found else None
-
-
-def _page_url(kind: str, number: object) -> str:
-    return f"{_SITE}/{'shows' if kind == 'tv' else 'people'}/{number}"
-
-
-def _network(body: Mapping[str, object]) -> dict[str, object]:
-    """Where a series is shown: its television network, or its streaming service."""
-    return _object(body.get("network")) or _object(body.get("webChannel"))
-
-
-def _country(value: object) -> str | None:
-    return _named(_object(value).get("country"))
-
-
 def _candidate(kind: str, doc: object) -> Candidate | None:
     """A search result, or a record read by its number, as a candidate."""
-    body = _object(doc)
+    body = as_object(doc)
     number = whole_number(body.get("id"))
     title = string_or_none(body.get("name"))
     if number is None or number <= 0 or title is None:
@@ -400,27 +488,27 @@ def _candidate(kind: str, doc: object) -> Candidate | None:
     lines: tuple[str | None, ...]
     if kind == "tv":
         year = year_of(body.get("premiered"))
-        facts = [str(year) if year else None, _named(_network(body))]
+        facts = [str(year) if year else None, named(network(body))]
         lines = (
             " · ".join(f for f in facts if f) or None,
-            shorten(_plain(body.get("summary"))),
+            shorten(plain(body.get("summary"))),
         )
     else:
         born = year_of(body.get("birthday"))
-        facts = [f"born {born}" if born else None, _country(body)]
+        facts = [f"born {born}" if born else None, country(body)]
         lines = (" · ".join(f for f in facts if f) or None,)
     return Candidate(
         external_id=str(number),
         title=title,
         details=tuple(line for line in lines if line),
-        image=_picture_ref(body.get("image")),
-        url=_page_url(kind, number),
+        image=picture_ref(body.get("image")),
+        url=page_url(kind, number),
         identifiers=identifiers([(f"tvmaze{kind}", str(number))]),
     )
 
 
 def _identifiers(kind: str, number: str, body: Mapping[str, object]) -> tuple[str, ...]:
-    externals = _object(body.get("externals"))
+    externals = as_object(body.get("externals"))
     tvdb = whole_number(externals.get("thetvdb"))
     return identifiers(
         [
@@ -432,57 +520,57 @@ def _identifiers(kind: str, number: str, body: Mapping[str, object]) -> tuple[st
 
 
 def _series_fields(body: dict[str, object]) -> dict[str, object]:
-    network = _network(body)
-    seasons = _embedded(body, "seasons")
-    cast = (_named(entry.get("person")) for entry in _embedded(body, "cast"))
+    shown_on = network(body)
+    seasons = embedded(body, "seasons")
+    cast = (named(entry.get("person")) for entry in embedded(body, "cast"))
     runtime = whole_number(body.get("averageRuntime")) or whole_number(
         body.get("runtime")
     )
     return {
-        "url": _page_url("tv", whole_number(body.get("id"))),
+        "url": page_url("tv", whole_number(body.get("id"))),
         "name": string_or_none(body.get("name")) or "",
-        "overview": _plain(body.get("summary")),
+        "overview": plain(body.get("summary")),
         "first_air_date": string_or_none(body.get("premiered")),
         "first_air_year": year_of(body.get("premiered")),
         "last_air_date": string_or_none(body.get("ended")),
         "number_of_seasons": len(seasons) or None,
         "episode_run_time": runtime,
-        "genres": [g for g in _list(body.get("genres")) if isinstance(g, str) and g],
+        "genres": [g for g in as_list(body.get("genres")) if isinstance(g, str) and g],
         "creators": [
             name
-            for entry in _embedded(body, "crew")
-            if entry.get("type") == "Creator" and (name := _named(entry.get("person")))
+            for entry in embedded(body, "crew")
+            if entry.get("type") == "Creator" and (name := named(entry.get("person")))
         ],
         "cast": list(dict.fromkeys(name for name in cast if name))[:_CAST_LENGTH],
-        "networks": [name] if (name := _named(network)) else [],
-        "origin_country": [c] if (c := _country(network)) else [],
+        "networks": [name] if (name := named(shown_on)) else [],
+        "origin_country": [c] if (c := country(shown_on)) else [],
         "original_language": string_or_none(body.get("language")),
         "status": string_or_none(body.get("status")),
-        "imdb_id": string_or_none(_object(body.get("externals")).get("imdb")),
+        "imdb_id": string_or_none(as_object(body.get("externals")).get("imdb")),
         "homepage": string_or_none(body.get("officialSite")),
     }
 
 
 def _person_fields(body: dict[str, object]) -> dict[str, object]:
     shows = (
-        _named(_object(entry.get("_links")).get("show"))
-        for entry in _embedded(body, "castcredits")
+        named(as_object(entry.get("_links")).get("show"))
+        for entry in embedded(body, "castcredits")
         if not entry.get("self")
     )
     return {
-        "url": _page_url("person", whole_number(body.get("id"))),
+        "url": page_url("person", whole_number(body.get("id"))),
         "name": string_or_none(body.get("name")) or "",
         "birthday": string_or_none(body.get("birthday")),
         "deathday": string_or_none(body.get("deathday")),
         "gender": string_or_none(body.get("gender")),
-        "country": _country(body),
+        "country": country(body),
         "known_for": list(dict.fromkeys(s for s in shows if s))[:_KNOWN_FOR_LENGTH],
     }
 
 
 def _linked(kind: str, link: object, detail: str | None = None) -> Candidate | None:
     """A record named in a link or an entry, with what it was to the other one."""
-    entry = _object(link)
+    entry = as_object(link)
     address = string_or_none(entry.get("href"))
     found = _LINKED_RECORD.search(address) if address else None
     number = found.group(1) if found else None
@@ -492,40 +580,26 @@ def _linked(kind: str, link: object, detail: str | None = None) -> Candidate | N
     return replace(candidate, details=(detail, *candidate.details), link_detail=detail)
 
 
-def _group(
-    key: str, label: str, kind: str, records: list[Candidate | None]
-) -> RelatedRecords:
-    once: dict[str, Candidate] = {}
-    for record in records:
-        if record is not None:
-            once.setdefault(record.external_id, record)
-    return RelatedRecords(
-        key=key,
-        label=label,
-        kind=kind,
-        records=tuple(once.values())[:_GROUP_LENGTH],
-    )
-
-
 def _series_links(body: dict[str, object]) -> list[RelatedRecords]:
     creators = [
         _linked("person", entry.get("person"))
-        for entry in _embedded(body, "crew")
+        for entry in embedded(body, "crew")
         if entry.get("type") == "Creator"
     ]
     cast = [
-        _linked("person", entry.get("person"), _named(entry.get("character")))
-        for entry in _embedded(body, "cast")
+        _linked("person", entry.get("person"), named(entry.get("character")))
+        for entry in embedded(body, "cast")
     ]
     return [
-        _group("creators", "Created by", "person", creators),
-        _group("cast", "Cast", "person", cast),
+        group("creators", "Created by", "person", creators, length=_GROUP_LENGTH),
+        group("cast", "Cast", "person", cast, length=_GROUP_LENGTH),
+        seasons_group(body),
     ]
 
 
 def _person_links(body: dict[str, object]) -> list[RelatedRecords]:
     roles = []
-    for entry in _embedded(body, "castcredits"):
-        links = _object(entry.get("_links"))
-        roles.append(_linked("tv", links.get("show"), _named(links.get("character"))))
-    return [_group("roles", "Acted in", "tv", roles)]
+    for entry in embedded(body, "castcredits"):
+        links = as_object(entry.get("_links"))
+        roles.append(_linked("tv", links.get("show"), named(links.get("character"))))
+    return [group("roles", "Acted in", "tv", roles, length=_GROUP_LENGTH)]
