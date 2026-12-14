@@ -12,6 +12,7 @@ from app.modules.enrichment.application.link_records import (
     remember_mappings,
 )
 from app.modules.enrichment.application.offered_choices import with_choices
+from app.modules.enrichment.application.outline_places import with_outlines
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.read_all_sources import SourceReader
 from app.modules.enrichment.application.save_source_picture import (
@@ -29,6 +30,7 @@ from app.modules.enrichment.domain.review import build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.area_outlines import AreaOutlines  # noqa: TC001
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
 from app.modules.enrichment.ports.item_pictures import ItemPictures  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
@@ -143,8 +145,10 @@ class ApplyAllSources(
         store: ShortLivedStore,
         pictures: ItemPictures,
         save_picture: SaveSourcePicture,
+        outlines: AreaOutlines | None = None,
     ) -> None:
         super().__init__(uow, guard)
+        self._outlines = outlines
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields
         self._store = store
@@ -181,6 +185,7 @@ class ApplyAllSources(
                 found.values, item, given=found.given, order=found.order
             ).rows
             values = self._values(command, {row.target: row for row in rows})
+            values = await with_outlines(values, item, self._outlines)
             changes = build_changes(item, values)
             version = command.version
             if values:

@@ -2966,7 +2966,7 @@ Changes the "Database" part of the locations decision (2026-12-10) for areas. Po
 
 Changes "Areas and routes are not in the first version of the location field" (2026-12-10) for outlines; starts #1412. Routes are still not held.
 
-**Choice:** a location value may carry `area`, the outline in the form a saved area has. It is asked for when a person picks a place from the address lookup and area lookup is on, and kept only if it goes round the picked point. It is stored with the item, so it needs no service to show and is in exports and backups.
+**Choice:** a location value may carry `area`, the outline in the form a saved area has. Where area lookup is on, it is asked for when a person picks a place from the address lookup or applies a review that writes a named place, and kept only if it goes round the point. Automatic enrichment never asks, since the public service allows only lookups a person asks for. It is stored with the item, so it needs no service to show and is in exports and backups.
 
 **The point is still the place.** Search, distance, maps of many items and totals use the point alone. An outline does not make a value different: the digest that tells whether a source or a person changed a field ignores it. A field of reduced precision drops it with the name.
 

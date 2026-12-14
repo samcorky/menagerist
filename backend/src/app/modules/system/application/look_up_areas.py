@@ -6,12 +6,12 @@ from app.modules.system.domain.places import (
     AddressLookupOffError,
     AreaMatch,
     InvalidPlaceQueryError,
+    areas_round,
     outline_query,
 )
 from app.shared_kernel.access import Access, OwnAccount
 from app.shared_kernel.access_guard import AccessGuard  # noqa: TC001
 from app.shared_kernel.cqrs import UseCase
-from app.shared_kernel.outline import contains
 
 if TYPE_CHECKING:
     from app.modules.system.ports.area_lookup import AreaLookup
@@ -53,4 +53,4 @@ class LookUpAreas(UseCase[LookUpAreasQuery, list[AreaMatch]]):
             return await self._areas.search(text)
         lat, lon = query.around
         found = await self._areas.search(outline_query(text))
-        return [area for area in found if contains(area.outline, lat, lon)]
+        return areas_round(found, lat, lon)
