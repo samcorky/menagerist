@@ -107,8 +107,9 @@ class MapSettings(MenageristBaseSettings, group="maps", label="Maps and places")
             title="Area lookup",
             description=(
                 "Lets people find the outline of a place by name, such as a town or "
-                + "a forest, to search inside it. The name they look up is sent from "
-                + "this server to the lookup service."
+                + "a forest, to search inside it, and keeps the outline of a place "
+                + "they pick or fill in from a source, to draw on its map. The "
+                + "place's name is sent from this server to the lookup service."
             ),
         ),
         Tunable(),

@@ -8,7 +8,7 @@ from app.shared_kernel.errors import (
     UnavailableError,
     ValidationError,
 )
-from app.shared_kernel.outline import Outline
+from app.shared_kernel.outline import Outline, contains
 
 MAX_PLACE_TEXT = 200
 MAX_PLACE_MATCHES = 5
@@ -38,6 +38,11 @@ def outline_query(text: str) -> str:
     """
     parts = [part for part in (p.strip() for p in text.split(",")) if part]
     return ", ".join([parts[0], parts[-1]] if len(parts) > 2 else parts)
+
+
+def areas_round(found: list[AreaMatch], lat: float, lon: float) -> list[AreaMatch]:
+    """The matches whose outline the point is inside, best first as they came."""
+    return [area for area in found if contains(area.outline, lat, lon)]
 
 
 class AddressLookupOffError(ConflictError):

@@ -4,6 +4,10 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.enrichment_area_outlines import (
+    LookedUpAreaOutlines,
+    get_enrichment_area_outlines,
+)
 from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
     GraphItemFields,
     get_enrichment_item_fields,
@@ -317,6 +321,7 @@ def get_apply_all_sources_use_case(
     save_picture: Annotated[
         SaveSourcePicture, Depends(get_save_source_picture_use_case)
     ],
+    outlines: Annotated[LookedUpAreaOutlines, Depends(get_enrichment_area_outlines)],
 ) -> ApplyAllSources:
     return ApplyAllSources(
         uow,
@@ -328,6 +333,7 @@ def get_apply_all_sources_use_case(
         store,
         pictures,
         save_picture,
+        outlines,
     )
 
 
@@ -365,8 +371,11 @@ def get_apply_review_use_case(
     item_types: Annotated[GraphItemTypes, Depends(get_enrichment_item_types)],
     item_fields: Annotated[GraphItemFields, Depends(get_enrichment_item_fields)],
     store: Annotated[ShortLivedStore, Depends(get_undo_store)],
+    outlines: Annotated[LookedUpAreaOutlines, Depends(get_enrichment_area_outlines)],
 ) -> ApplyReview:
-    return ApplyReview(uow, guard, registry, settings, item_types, item_fields, store)
+    return ApplyReview(
+        uow, guard, registry, settings, item_types, item_fields, store, outlines
+    )
 
 
 def get_undo_store() -> ShortLivedStore:

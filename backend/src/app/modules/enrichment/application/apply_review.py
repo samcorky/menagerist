@@ -10,6 +10,7 @@ from app.modules.enrichment.application.link_records import (
     remember_mappings,
 )
 from app.modules.enrichment.application.offered_choices import with_choices
+from app.modules.enrichment.application.outline_places import with_outlines
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import source_for_item
 from app.modules.enrichment.application.undo_store import keep
@@ -25,6 +26,7 @@ from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.area_outlines import AreaOutlines  # noqa: TC001
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
@@ -108,8 +110,10 @@ class ApplyReview(
         item_types: ItemTypes,
         item_fields: ItemFields,
         store: ShortLivedStore,
+        outlines: AreaOutlines | None = None,
     ) -> None:
         super().__init__(uow, guard)
+        self._outlines = outlines
         self._store = store
         self._registry = registry
         self._settings = settings
@@ -142,6 +146,7 @@ class ApplyReview(
             record = await provider.fetch(source.kind, command.external_id)
             record = replace(record, fields=with_places(record.fields, command.places))
             converted, hashes = self._convert(command, item, record)
+            converted = await with_outlines(converted, item, self._outlines)
             changes = build_changes(item, converted)
             written = await self._item_fields.write(
                 command.item_id,
