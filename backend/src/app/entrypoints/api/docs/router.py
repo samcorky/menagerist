@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_oauth2_redirect_html
 from fastapi.responses import FileResponse, HTMLResponse, Response
 
+from app.entrypoints.api.shared.http.conditional_request import etag_matches
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.platform.app_info import AppInfo, load_app_info
 
@@ -94,14 +95,6 @@ def _swagger_body(title: str) -> tuple[bytes, str]:
         init_js_version=_init_js_version(),
     ).encode()
     return body, f'"{hashlib.sha256(body).hexdigest()[:32]}"'
-
-
-def etag_matches(header: str | None, etag: str) -> bool:
-    """Weak-compare an If-None-Match header (list, W/ prefix, `*`) with `etag`."""
-    if not header:
-        return False
-    candidates = [part.strip() for part in header.split(",")]
-    return "*" in candidates or any(c.removeprefix("W/") == etag for c in candidates)
 
 
 def _revalidated_html(request: Request, body: bytes, etag: str) -> Response:

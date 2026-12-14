@@ -376,6 +376,8 @@ Separately, `schema-editor.svelte`'s `handleFieldRowChange` now toasts ("No long
 
 **Rationale:** Weak validators are specified to survive exactly this kind of representation change (RFC 7232 §2.1) - emitting one ourselves from the start makes a downstream rewrite a no-op instead of a footgun. The comparison-side tolerance is defence in depth in case some other layer someday does the reverse (adds a `W/` that wasn't there) or a client normalises it away.
 
+**Since (2026-12-14):** `starlette-compress` 3.0.4 marks a strong ETag weak when it compresses, so every `If-None-Match` comparison goes through `etag_matches`, the manifest's included.
+
 **Not investigated:** which specific layer (nginx itself, or something between it and the public domain) performs the rewrite - the fix doesn't depend on knowing, and chasing it further across infrastructure outside this repo wasn't worth it once the fix was clear.
 
 ---

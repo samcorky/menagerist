@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.entrypoints.api.shared.http.conditional_request import etag_matches
 from app.entrypoints.api.shared.http.csrf import verify_csrf
 from app.entrypoints.api.shared.http.origin import own_origin
 from app.entrypoints.api.shared.http.problem_response import error_response
@@ -1124,7 +1125,7 @@ async def get_web_app_manifest(
     )
     etag = f'"{hashlib.sha256(body.encode()).hexdigest()[:32]}"'
     headers = {"Cache-Control": "no-cache", "ETag": etag}
-    if request.headers.get("if-none-match") == etag:
+    if etag_matches(request.headers.get("If-None-Match"), etag):
         return Response(status_code=304, headers=headers)
     return Response(body, media_type="application/manifest+json", headers=headers)
 
