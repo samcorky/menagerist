@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 9,
+  "version": 10,
   "id": "movies",
   "relationship_types": [
     {
@@ -965,6 +965,28 @@
             }
           ]
         }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "type": "film",
+      "provider": "tmdb",
+      "kind": "movie",
+      "mapping": {
+        "title": "name",
+        "overview": "description",
+        "release_date": "year",
+        "genres": "genres"
+      }
+    },
+    {
+      "type": "person",
+      "provider": "tmdb",
+      "kind": "person",
+      "mapping": {
+        "name": "name",
+        "biography": "description"
       }
     }
   ]

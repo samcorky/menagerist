@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 8,
+  "version": 10,
   "id": "music-formats",
   "relationship_types": [
     {
@@ -528,6 +528,20 @@
             "dir": "asc"
           }
         ]
+      }
+    }
+  ],
+  "sources": [
+    {
+      "type": "media",
+      "provider": "musicbrainz",
+      "kind": "release",
+      "mapping": {
+        "artist": "artist",
+        "title": "title",
+        "labels": "label",
+        "catalogue_numbers": "catalogue_number",
+        "release_date": "released"
       }
     }
   ]

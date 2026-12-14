@@ -2251,6 +2251,14 @@ The first real provider on the port (#365, replacing #244): books, found by ISBN
 
 **Tradeoffs:** a logo is its owner's trademark, used here only to identify the platform or company it stands for. Companies are matched by name, since IGDB's search does not cover them. Release dates by region and regional box art are not read: an item has nowhere to say which region it is.
 
+## Example packs name their types' sources (2026-12-14)
+
+**Decision:** a pack may list the source, kind and field mapping for its item types. Installing gives them to the types it creates or takes back that have none, through enrichment's own use case. The source stays off until an administrator turns it on.
+
+**Why:** a type from a pack can be enriched without setting up its source by hand.
+
+**Tradeoffs:** a source this server lacks, or one that cannot be set, is skipped without failing the install. Removal needs nothing: purging a type purges its sources, and a type kept because it was changed keeps them.
+
 ## An upgrade forgets saved lookups, unless a source says to keep them (2026-12-14)
 
 **Decision:** the app's version is part of a cached lookup's key. Each source has "Forget lookups after an upgrade" (on by default); off, its lookups outlast the upgrade until they expire.

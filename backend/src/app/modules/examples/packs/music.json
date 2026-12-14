@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 9,
+  "version": 10,
   "id": "music",
   "presets": [
     {
@@ -860,6 +860,28 @@
       "from": "thirteen-bells",
       "to": "movies:marmalade",
       "type": "soundtrack-of"
+    }
+  ],
+  "sources": [
+    {
+      "type": "record",
+      "provider": "musicbrainz",
+      "kind": "release",
+      "mapping": {
+        "title": "name",
+        "release_date": "pressing_year"
+      }
+    },
+    {
+      "type": "artist",
+      "provider": "musicbrainz",
+      "kind": "artist",
+      "mapping": {
+        "name": "name",
+        "birth_date": "started",
+        "formed": "started",
+        "website": "website"
+      }
     }
   ]
 }

@@ -26,6 +26,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 )
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.modules.examples.adapters.platform.in_memory_type_source_target import (
+    InMemoryTypeSourceTarget,
+)
 from app.modules.examples.application.install_example_pack import (
     InstallExamplePack,
     InstallExamplePackCommand,
@@ -81,6 +84,7 @@ class Rig:
             self.graph,
             self.collections,
             self.world.covers,
+            InMemoryTypeSourceTarget(),
         ).handle(InstallExamplePackCommand(pack_id="demo"), self.world.actor)
 
     async def uninstall(self) -> None:

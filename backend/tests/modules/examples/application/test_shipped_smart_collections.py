@@ -16,6 +16,9 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
 )
 from app.modules.collections.domain.collection import CollectionKind
 from app.modules.examples.adapters.platform.file_pack_catalogue import FilePackCatalogue
+from app.modules.examples.adapters.platform.in_memory_type_source_target import (
+    InMemoryTypeSourceTarget,
+)
 from app.modules.examples.application.install_example_pack import (
     InstallExamplePack,
     InstallExamplePackCommand,
@@ -62,6 +65,7 @@ class Rig:
             self.world.graph,
             self.target,
             self.world.covers,
+            InMemoryTypeSourceTarget(),
         ).handle(InstallExamplePackCommand(pack_id=pack_id), self.world.actor)
 
     async def uninstall(self, pack_id: str) -> None:
