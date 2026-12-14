@@ -670,6 +670,13 @@ async def test_counts_and_groups_places_by_their_country() -> None:
         ("France", 2),
         ("Unknown", 1),
     ]
+    with pytest.raises(InvalidQueryError, match="by its `part`"):
+        await use_case.handle(
+            AggregateNodesQuery(
+                measures=[{"fn": "count"}], group_by={"by": "field", **field}
+            ),
+            ALICE,
+        )
 
 
 @pytest.mark.parametrize(

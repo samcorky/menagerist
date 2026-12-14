@@ -240,7 +240,14 @@ def test_a_hidden_setting_can_hold_an_object(
     own = {
         "automatic": False,
         "measures": [
-            {"fn": "sum", "type": "film", "key": "price", "origin": None, "by": None}
+            {
+                "fn": "sum",
+                "type": "film",
+                "key": "price",
+                "origin": None,
+                "by": None,
+                "of": None,
+            }
         ],
     }
 
