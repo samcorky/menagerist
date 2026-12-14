@@ -86,11 +86,16 @@ export function chosenKinds(
 
 export type KindPreset = { label: string; keys: string[] };
 
-// Groups of kinds people ask for together, whichever source has them.
+// Groups of kinds people ask for together, whichever source has them. Every kind a source has is
+// listed in `shared/contracts/source-kinds.json` with the groups it is in, so a new one is placed
+// on purpose.
 const PRESETS: { label: string; kinds: readonly string[] }[] = [
-	{ label: 'All people', kinds: ['person', 'author'] },
+	{ label: 'All people', kinds: ['person', 'author', 'artist'] },
 	{ label: 'Films and TV', kinds: ['movie', 'tv'] },
-	{ label: 'All books', kinds: ['book'] }
+	{ label: 'All books', kinds: ['book'] },
+	{ label: 'All music', kinds: ['release', 'release_group', 'master', 'artist', 'label'] },
+	{ label: 'All games', kinds: ['game', 'platform'] },
+	{ label: 'All companies', kinds: ['company', 'organisation', 'label'] }
 ];
 
 /** The presets with two kinds or more to choose between; one kind is already a checkbox. */
