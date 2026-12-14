@@ -538,6 +538,9 @@ def test_manifest_revalidates_by_etag() -> None:
     assert fresh.content == b""
     assert fresh.headers["cache-control"] == "no-cache"
     assert stale.status_code == 200
+    # A compressed reply carries the weak form, which must match too.
+    weak = {"If-None-Match": f"W/{etag.removeprefix('W/')}"}
+    assert client.get("/manifest.webmanifest", headers=weak).status_code == 304
 
 
 async def test_manifest_uses_the_branding_an_administrator_saves(

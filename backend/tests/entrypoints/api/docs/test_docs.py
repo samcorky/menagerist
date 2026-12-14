@@ -9,8 +9,9 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
-from app.entrypoints.api.docs.router import etag_matches, render_swagger_page
+from app.entrypoints.api.docs.router import render_swagger_page
 from app.entrypoints.api.openapi import _DESCRIPTION_PATH, api_description
+from app.entrypoints.api.shared.http.conditional_request import etag_matches
 from app.platform.config import get_identity_settings
 
 
@@ -182,19 +183,19 @@ def test_openapi_has_no_csrf_header_parameter_and_explains_sign_in() -> None:
     assert "is read-only" in schema["info"]["description"]
 
 
-def test_swagger_page_is_revalidated_with_a_strong_etag() -> None:
+def test_swagger_page_is_revalidated_by_its_etag() -> None:
     """The page carries an ETag and answers a matching If-None-Match with 304."""
     client = TestClient(create_app())
     first = client.get("/api/docs")
     etag = first.headers["ETag"]
 
-    assert etag.startswith('"')
     assert first.headers["Cache-Control"] == "no-cache"
     assert "Content-Security-Policy" in first.headers
 
     second = client.get("/api/docs", headers={"If-None-Match": etag})
     assert second.status_code == 304
-    assert second.headers["ETag"] == etag
+    # A compressed reply carries the weak form of the same tag; a 304 has no body.
+    assert second.headers["ETag"].removeprefix("W/") == etag.removeprefix("W/")
     assert client.get("/api/docs").headers["ETag"] == etag
 
 
@@ -256,8 +257,8 @@ def test_etag_matches_handles_weak_lists_and_wildcard() -> None:
 def test_documents_answer_304_for_weak_and_wildcard_validators() -> None:
     """Both the page and the schema honour the parsed validators."""
     client = TestClient(create_app())
-    page_etag = client.get("/api/docs").headers["ETag"]
-    schema_etag = client.get("/api/openapi.json").headers["ETag"]
+    page_etag = client.get("/api/docs").headers["ETag"].removeprefix("W/")
+    schema_etag = client.get("/api/openapi.json").headers["ETag"].removeprefix("W/")
     weak_page = {"If-None-Match": f"W/{page_etag}"}
     multi_schema = {"If-None-Match": f'"x", W/{schema_etag}'}
 
