@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger()
 
-_CACHE: Final = "area_lookup"
+_CACHE: Final = "area_lookup_polygons"
 _KEEP_FOR: Final = timedelta(days=1)
 
 
@@ -57,7 +57,13 @@ class CachedAreaLookup:
 
     async def _remember(self, address: str, found: list[AreaMatch]) -> None:
         value: JsonValue = [
-            [m.label, [[list(corner) for corner in ring] for ring in m.outline]]
+            [
+                m.label,
+                [
+                    [[list(corner) for corner in ring] for ring in polygon]
+                    for polygon in m.outline
+                ],
+            ]
             for m in found
         ]
         try:
@@ -73,10 +79,13 @@ def _matches(value: JsonValue) -> list[AreaMatch] | None:
     found: list[AreaMatch] = []
     for entry in value:
         match entry:
-            case [str() as label, list() as rings]:
+            case [str() as label, list() as polygons]:
                 outline = tuple(
-                    tuple((float(lon), float(lat)) for lon, lat in ring)
-                    for ring in rings
+                    tuple(
+                        tuple((float(lon), float(lat)) for lon, lat in ring)
+                        for ring in polygon
+                    )
+                    for polygon in polygons
                 )
                 found.append(AreaMatch(label=label, outline=outline))
             case _:

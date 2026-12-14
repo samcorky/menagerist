@@ -107,9 +107,9 @@
 		if (!map || !library || !shapes) return;
 		shapes.clearLayers();
 		const centre = untrack(() => map!.getCenter().lng);
-		for (const area of outlines) {
-			// Every ring of the area together: filled where an odd number cover, as searched.
-			const rings = area.outline.map((ring) =>
+		for (const polygon of outlines.flatMap((area) => area.outline)) {
+			// A polygon's rings together, so its holes are left unfilled, as searched.
+			const rings = polygon.map((ring) =>
 				ring.map(([lon, lat]): [number, number] => [lat, lonNear(lon, centre)])
 			);
 			library

@@ -15,14 +15,11 @@ import math
 import operator
 import sys
 from decimal import Decimal
-from functools import reduce
-from operator import add
 from typing import TYPE_CHECKING, Any, Final, Literal, cast as type_cast
 
 from sqlalchemy import (
     Boolean,
     Float,
-    Integer,
     Numeric,
     String,
     Text,
@@ -107,7 +104,7 @@ if TYPE_CHECKING:
     from app.modules.graph.adapters.persistence.query_env import QueryEnv
     from app.modules.graph.domain.location import NearPoint
     from app.modules.graph.domain.reach import ReachDirection
-    from app.shared_kernel.outline import Outline
+    from app.shared_kernel.outline import Outline, Ring
 
 type _Expr = ColumnElement[Any]
 type _Bool = ColumnElement[bool]
@@ -381,27 +378,26 @@ def _in_outline(
     lon: InstrumentedAttribute[float],
     outline: Outline,
 ) -> list[_Bool]:
-    """Inside the box round the outline, and covered by an odd number of its rings."""
+    """Inside the box round the outline, and in one of its polygons but no hole."""
     box = box_of(outline)
     point = func.point(lon, lat)
-    covering = [
-        cast(
-            cast(
-                literal(
-                    "(" + ",".join(f"({x!r},{y!r})" for x, y in ring) + ")", String
-                ),
-                _Polygon(),
-            ).op("@>", return_type=Boolean)(point),
-            Integer,
-        )
-        for ring in outline
-    ]
+
+    def covers(ring: Ring) -> _Bool:
+        corners = "(" + ",".join(f"({x!r},{y!r})" for x, y in ring) + ")"
+        shape = cast(literal(corners, String), _Polygon())
+        return shape.op("@>", return_type=Boolean)(point)
+
     return [
         lat >= box.south - EDGE_SLACK,
         lat <= box.north + EDGE_SLACK,
         lon >= box.west - EDGE_SLACK,
         lon <= box.east + EDGE_SLACK,
-        reduce(add, covering) % 2 == 1,
+        or_(
+            *(
+                and_(covers(edge), *(not_(covers(hole)) for hole in holes))
+                for edge, *holes in outline
+            )
+        ),
     ]
 
 

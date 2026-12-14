@@ -1057,9 +1057,9 @@ def test_area_outlines_are_looked_up_once_turned_on() -> None:
     off = client.post("/api/v1/places/areas/search", json=wood)
     assert off.status_code == 409
 
-    areas[0] = InMemoryAreaLookup([AreaMatch(label="A wood", outline=(ring,))])
+    areas[0] = InMemoryAreaLookup([AreaMatch(label="A wood", outline=((ring,),))])
 
     assert client.get("/api/v1/system/map").json()["area_lookup"] is True
     assert client.post("/api/v1/places/areas/search", json=wood).json() == {
-        "areas": [{"label": "A wood", "outline": [[list(c) for c in ring]]}]
+        "areas": [{"label": "A wood", "outline": [[[list(c) for c in ring]]]}]
     }

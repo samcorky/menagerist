@@ -20,7 +20,8 @@ RING = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0))
 
 def _outline(name: str) -> Outline:
     return tuple(
-        tuple((lon, lat) for lon, lat in ring) for ring in _CONTRACT["outlines"][name]
+        tuple(tuple((lon, lat) for lon, lat in ring) for ring in polygon)
+        for polygon in _CONTRACT["outlines"][name]
     )
 
 
@@ -36,7 +37,7 @@ def test_inside_follows_the_contract(case: dict[str, object]) -> None:
     assert in_outline(case["lat"], case["lon"], outline) is case["inside"]  # type: ignore[arg-type]
 
 
-def test_the_box_holds_every_corner_of_every_ring() -> None:
+def test_the_box_holds_every_polygon() -> None:
     """It is what narrows a search before the outline is tested."""
     assert box_of(_outline("two islands")) == Box(south=0, west=0, north=6, east=6)
 
@@ -45,23 +46,33 @@ def test_an_area_is_named_and_owned() -> None:
     """The name is tidied."""
     owner = uuid.uuid7()
 
-    area = Area.create(owner_id=owner, name="  New Forest ", outline=(RING,))
+    area = Area.create(owner_id=owner, name="  New Forest ", outline=((RING,),))
 
-    assert (area.name, area.owner_id, area.outline) == ("New Forest", owner, (RING,))
+    assert (area.name, area.owner_id, area.outline) == ("New Forest", owner, ((RING,),))
 
 
 @pytest.mark.parametrize(
     ("name", "outline"),
     [
-        (" ", (RING,)),
-        ("x" * (MAX_AREA_NAME + 1), (RING,)),
+        (" ", ((RING,),)),
+        ("x" * (MAX_AREA_NAME + 1), ((RING,),)),
         ("a", ()),
-        ("a", (RING[:2] + RING[:1],)),
-        ("a", (((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)),)),
-        ("a", (((0.0, 0.0), (181.0, 0.0), (1.0, 1.0), (0.0, 0.0)),)),
-        ("a", (((0.0, 0.0),) * (MAX_OUTLINE_POINTS + 1),)),
+        ("a", ((RING,), ())),
+        ("a", ((RING[:2] + RING[:1],),)),
+        ("a", ((((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)),),)),
+        ("a", ((((0.0, 0.0), (181.0, 0.0), (1.0, 1.0), (0.0, 0.0)),),)),
+        ("a", ((((0.0, 0.0),) * (MAX_OUTLINE_POINTS + 1),),)),
     ],
-    ids=["no name", "long name", "no rings", "two corners", "open", "off", "huge"],
+    ids=[
+        "no name",
+        "long name",
+        "no polygons",
+        "no rings",
+        "two corners",
+        "open",
+        "off",
+        "huge",
+    ],
 )
 def test_what_is_not_an_area_is_refused(name: str, outline: Outline) -> None:
     """Saying why."""

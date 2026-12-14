@@ -190,11 +190,13 @@ test('filters by an area looked up by name, and keeps it (#1341)', async ({ page
 	const name = uniqueName('Wood').replace(/\W+/g, '');
 	const outline = [
 		[
-			[-1.8, 50.7],
-			[-1.3, 50.7],
-			[-1.3, 51.0],
-			[-1.8, 51.0],
-			[-1.8, 50.7]
+			[
+				[-1.8, 50.7],
+				[-1.3, 50.7],
+				[-1.3, 51.0],
+				[-1.8, 51.0],
+				[-1.8, 50.7]
+			]
 		]
 	];
 	// The lookup service is stood in for, so the test asks nobody outside.
