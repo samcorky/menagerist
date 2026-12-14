@@ -2249,6 +2249,14 @@ The first real provider on the port (#365, replacing #244): books, found by ISBN
 
 **Tradeoffs:** a logo is its owner's trademark, used here only to identify the platform or company it stands for. Companies are matched by name, since IGDB's search does not cover them. Release dates by region and regional box art are not read: an item has nowhere to say which region it is.
 
+## An upgrade forgets saved lookups, unless a source says to keep them (2026-12-14)
+
+**Decision:** the app's version is part of a cached lookup's key. Each source has "Forget lookups after an upgrade" (on by default); off, its lookups outlast the upgrade until they expire.
+
+**Why:** a release can change what a record holds (a cover, more episodes), and a remembered one hid that for up to a day.
+
+**Tradeoffs:** the first repeat of a lookup after an upgrade asks the source again. A rebuild of uncommitted changes keeps the same version, so it still needs the clear button. `CACHE_VERSION` stays for a change to the stored shape itself.
+
 ## The outbound client also sends POST, for sources that only answer it (2026-12-14)
 
 IGDB and Twitch's sign-in take only `POST` (#1404). Rather than a second HTTP client, `OutboundHttp` gained `post`, under the same address, size and time rules as `get`.

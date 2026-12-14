@@ -138,6 +138,8 @@ class ProviderPolicy:
 
     cache_ttl: timedelta
     lookups_per_second: int
+    # Whether what an earlier version of the app kept is asked for again.
+    forget_on_upgrade: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)

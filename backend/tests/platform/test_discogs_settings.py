@@ -57,5 +57,6 @@ def test_the_token_is_not_an_app_setting() -> None:
     assert keys == {
         "enrichment_discogs.enabled",
         "enrichment_discogs.cache_hours",
+        "enrichment_discogs.forget_on_upgrade",
         "enrichment_discogs.lookups_per_second",
     }

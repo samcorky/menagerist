@@ -43,6 +43,18 @@ class EnrichmentProviderSettings(MenageristBaseSettings, section="Enrichment sou
         ),
         Tunable(),
     ] = 24
+    forget_on_upgrade: Annotated[
+        bool,
+        Field(
+            title="Forget lookups after an upgrade",
+            description=(
+                "Ask the source again once this Menagerist has been upgraded, rather "
+                + "than use what an earlier version remembered, which may lack "
+                + "something the new one reads."
+            ),
+        ),
+        Tunable(),
+    ] = True
     lookups_per_second: Annotated[
         int,
         Field(

@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from app.modules.enrichment.application.setting_keys import (
     provider_cache_hours_key,
     provider_enabled_key,
+    provider_forget_key,
     provider_rate_key,
 )
 from app.modules.enrichment.domain.provider import ProviderPolicy
@@ -31,8 +32,12 @@ class ReaderProviderSettings:
         return await self._reader().get(provider_enabled_key(provider_key))
 
     async def policy(self, provider_key: str) -> ProviderPolicy:
-        """Return the provider's cache lifetime and rate settings."""
+        """Return the provider's cache and rate settings."""
         reader = self._reader()
         hours = await reader.get(provider_cache_hours_key(provider_key))
         rate = await reader.get(provider_rate_key(provider_key))
-        return ProviderPolicy(cache_ttl=timedelta(hours=hours), lookups_per_second=rate)
+        return ProviderPolicy(
+            cache_ttl=timedelta(hours=hours),
+            lookups_per_second=rate,
+            forget_on_upgrade=await reader.get(provider_forget_key(provider_key)),
+        )

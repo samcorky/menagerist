@@ -81,15 +81,20 @@ class CachedProvider:
         store: ShortLivedStore,
         settings: ProviderSettings,
         health: SourceHealthLog,
+        *,
+        version: str = "",
     ) -> None:
         """Wrap `provider`; `settings` says how long to keep lookups and how fast.
 
         `health` records the outcome of every call that goes out to the source.
+        `version` is the app's: an upgrade can change what a source's records hold, so
+        unless the source's settings say otherwise, another version's are not used.
         """
         self._provider = provider
         self._store = store
         self._settings = settings
         self._health = health
+        self._version = version
         self._fallback = InMemoryShortLivedStore()
         # Kept here as well as in the log, so a pause holds when the store is down.
         self._paused = SourceHealth()
@@ -110,7 +115,7 @@ class CachedProvider:
         """Return the cached answer, or ask the source (within its rate) and keep it."""
         policy = await self._settings.policy(self.info.key)
         subject = " ".join(text.split()).casefold()
-        address = _address("search", kind, subject, limit, offset)
+        address = self._address(policy, "search", kind, subject, limit, offset)
         hit = await self._remembered(address)
         found = _candidates(hit)
         if found is not None:
@@ -125,7 +130,7 @@ class CachedProvider:
     async def fetch(self, kind: str, external_id: str) -> EnrichedRecord:
         """Return the cached record, or ask the source (within its rate) and keep it."""
         policy = await self._settings.policy(self.info.key)
-        address = _address("fetch", kind, external_id, None)
+        address = self._address(policy, "fetch", kind, external_id, None)
         record = _record(await self._remembered(address))
         if record is not None:
             return record
@@ -147,7 +152,7 @@ class CachedProvider:
     async def record(self, kind: str, external_id: str) -> SourceRecord:
         """Return the cached page, or ask the source (within its rate) and keep it."""
         policy = await self._settings.policy(self.info.key)
-        address = _address("record", kind, external_id, None)
+        address = self._address(policy, "record", kind, external_id, None)
         page = _page(await self._remembered(address))
         if page is not None:
             return page
@@ -172,10 +177,24 @@ class CachedProvider:
         )
         return page
 
+    def _address(
+        self,
+        policy: ProviderPolicy,
+        operation: str,
+        kind: str,
+        subject: str,
+        limit: int | None,
+        offset: int = 0,
+    ) -> str:
+        version = self._version if policy.forget_on_upgrade else ""
+        return _address(version, operation, kind, subject, limit, offset)
+
     async def find(self, kind: str, identifiers: Sequence[str]) -> list[Candidate]:
         """Return the cached answer, or ask the source (within its rate) and keep it."""
         policy = await self._settings.policy(self.info.key)
-        address = _address("find", kind, " ".join(sorted(identifiers)), None)
+        address = self._address(
+            policy, "find", kind, " ".join(sorted(identifiers)), None
+        )
         found = _candidates(await self._remembered(address))
         if found is not None:
             return found
@@ -272,10 +291,17 @@ class CachedProvider:
 
 
 def _address(
-    operation: str, kind: str, subject: str, limit: int | None, offset: int = 0
+    version: str,
+    operation: str,
+    kind: str,
+    subject: str,
+    limit: int | None,
+    offset: int = 0,
 ) -> str:
     """A digest of the question, so the text asked is never a key."""
-    question = json.dumps([CACHE_VERSION, operation, kind, subject, limit, offset])
+    question = json.dumps(
+        [CACHE_VERSION, version, operation, kind, subject, limit, offset]
+    )
     return hashlib.sha256(question.encode()).hexdigest()
 
 
