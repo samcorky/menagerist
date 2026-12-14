@@ -32,6 +32,7 @@
 	import LinkRecordDialog from '$lib/components/link-record-dialog.svelte';
 	import ConnectRelatedDialog from '$lib/components/connect-related-dialog.svelte';
 	import ReviewDialog from '$lib/components/review-dialog.svelte';
+	import SourceNotice from '$lib/components/source-notice.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Collapsible from '$lib/components/ui/collapsible/index.js';
@@ -458,6 +459,9 @@
 											View record
 											<ArrowRight class="size-3" aria-hidden="true" />
 										</a>
+									{/if}
+									{#if source.notice}
+										<p><SourceNotice notice={source.notice} /></p>
 									{/if}
 								</div>
 								{#each actionsFor(source) as action (action)}

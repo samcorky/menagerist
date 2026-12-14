@@ -8,6 +8,7 @@ from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import ItemNotFoundError, UnknownProviderError
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.domain.provider import DataNotice
 from app.modules.enrichment.ports.item_fields import ItemValues  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
@@ -17,6 +18,7 @@ from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.modules.enrichment.domain.provider import ProviderInfo
     from app.modules.enrichment.domain.review import ItemSnapshot
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -44,6 +46,8 @@ class ItemSource:
     gave: tuple[str, ...] = ()
     # The keys of those fields, in the same order, to take one back by.
     gave_keys: tuple[str, ...] = ()
+    # What the source asks to be shown beside the matched record's data, if anything.
+    notice: DataNotice | None = None
 
 
 class ListItemSources(
@@ -113,9 +117,14 @@ class ListItemSources(
                     search_hint=provider.info.search_hint,
                     gave=_gave(links.get(source.provider), snapshot),
                     gave_keys=_gave_keys(links.get(source.provider), snapshot),
+                    notice=_notice(provider.info, links.get(source.provider)),
                 )
             )
         return offered
+
+
+def _notice(info: ProviderInfo, link: EnrichmentLink | None) -> DataNotice | None:
+    return None if link is None else info.notice_for(link.kind, link.external_id)
 
 
 def _gave_keys(

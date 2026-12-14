@@ -34,6 +34,7 @@ const source = (over: Partial<ItemSourceResponse> = {}): ItemSourceResponse => (
 	attribution: null,
 	gave: [],
 	gave_keys: [],
+	notice: null,
 	search_hint: null,
 	...over
 });
@@ -175,7 +176,8 @@ describe('what a source gave', () => {
 		attribution: null,
 		search_hint: null,
 		gave: ['Born', 'Birthplace'],
-		gave_keys: ['born', 'birthplace']
+		gave_keys: ['born', 'birthplace'],
+		notice: null
 	};
 
 	it('names the fields that still hold its values, each with the key to take it back by', () => {

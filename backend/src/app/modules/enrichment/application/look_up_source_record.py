@@ -12,6 +12,7 @@ from app.modules.enrichment.domain.errors import (
 )
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.domain.provider import DataNotice
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Access, Content
@@ -78,6 +79,7 @@ class SourceRecordView:
     type_ids: tuple[uuid.UUID, ...]
     groups: list[RelatedGroup]
     pictures: list[SourcePicture]
+    notice: DataNotice | None = None
 
 
 class LookUpSourceRecord(
@@ -147,6 +149,7 @@ class LookUpSourceRecord(
             type_ids=types.get(query.kind, ()),
             groups=groups,
             pictures=pictures,
+            notice=provider.info.notice_for(query.kind, page.record.external_id),
         )
 
     async def _group(

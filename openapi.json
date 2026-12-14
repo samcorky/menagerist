@@ -26722,7 +26722,11 @@
                     "gave_keys": [
                       "year",
                       "directors"
-                    ]
+                    ],
+                    "notice": {
+                      "text": "Data provided by Discogs.",
+                      "url": "https://www.discogs.com/release/249504"
+                    }
                   }
                 ]
               }
@@ -27703,6 +27707,10 @@
                   ],
                   "kind": "movie",
                   "kind_label": "Films",
+                  "notice": {
+                    "text": "Data provided by Discogs.",
+                    "url": "https://www.discogs.com/release/249504"
+                  },
                   "pictures": [
                     {
                       "external_id": "603",
@@ -51710,6 +51718,27 @@
         "title": "CsvEncoding",
         "description": "The encodings a CSV file is read in."
       },
+      "DataNoticeResponse": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The line, as the source words it."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The page at the source that the data came from."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "url"
+        ],
+        "title": "DataNoticeResponse",
+        "description": "A line a source asks to be shown beside its data, with where it links."
+      },
       "DayMonthOrder": {
         "type": "string",
         "enum": [
@@ -54360,6 +54389,17 @@
             "type": "array",
             "title": "Gave Keys",
             "description": "The keys of those fields, in the same order, to take one back by."
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataNoticeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The line to show beside the matched record's data, or null."
           }
         },
         "type": "object",
@@ -54372,7 +54412,8 @@
           "attribution",
           "search_hint",
           "gave",
-          "gave_keys"
+          "gave_keys",
+          "notice"
         ],
         "title": "ItemSourceResponse",
         "description": "A source the Enrich button offers for an item.",
@@ -54394,6 +54435,10 @@
               "external_id": "603",
               "fetched_at": "2026-11-30T12:00:00Z",
               "kind": "movie"
+            },
+            "notice": {
+              "text": "Data provided by Discogs.",
+              "url": "https://www.discogs.com/release/249504"
             },
             "provider": "tmdb",
             "provider_label": "The Movie Database",
@@ -61565,6 +61610,17 @@
             "type": "array",
             "title": "Pictures",
             "description": "The record's own picture first, then the same thing's at the other turned-on sources the person's items are matched at."
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DataNoticeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The line to show beside the record's data, or null."
           }
         },
         "type": "object",
@@ -61577,7 +61633,8 @@
           "summary",
           "type_ids",
           "groups",
-          "pictures"
+          "pictures",
+          "notice"
         ],
         "title": "SourceRecordResponse",
         "description": "One record's page: the record, what its source links to it, which are yours.",
@@ -61605,6 +61662,10 @@
             ],
             "kind": "movie",
             "kind_label": "Films",
+            "notice": {
+              "text": "Data provided by Discogs.",
+              "url": "https://www.discogs.com/release/249504"
+            },
             "pictures": [
               {
                 "external_id": "603",

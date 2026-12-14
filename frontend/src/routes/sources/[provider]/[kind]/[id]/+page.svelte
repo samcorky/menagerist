@@ -44,6 +44,7 @@
 	import RecordAction from '$lib/components/record-action.svelte';
 	import RecordElsewhere from '$lib/components/record-elsewhere.svelte';
 	import SourceCredits from '$lib/components/source-credits.svelte';
+	import SourceNotice from '$lib/components/source-notice.svelte';
 	import SourceRecordCard from '$lib/components/source-record-card.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import BackButton from '$lib/components/back-button.svelte';
@@ -263,6 +264,9 @@
 			</div>
 			{#if view.summary}
 				<p class="whitespace-pre-line text-muted-foreground">{view.summary}</p>
+			{/if}
+			{#if view.notice}
+				<p><SourceNotice notice={view.notice} /></p>
 			{/if}
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="relative">

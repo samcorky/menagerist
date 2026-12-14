@@ -12,6 +12,7 @@ const source = (provider: string, linked = false) => ({
 	website: null,
 	gave: [],
 	gave_keys: [],
+	notice: null,
 	search_hint: null
 });
 const record = (external_id: string) => ({ external_id, title: external_id });

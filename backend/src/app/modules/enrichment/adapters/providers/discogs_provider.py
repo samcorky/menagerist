@@ -113,6 +113,8 @@ _INFO: Final = ProviderInfo(
     needs_api_key=True,
     # Pictures are restricted data under its terms: shown live, not kept.
     pictures_saveable=False,
+    data_notice="Data provided by Discogs.",
+    record_page="https://www.discogs.com/{kind}/{id}",
     attribution=(
         "Data provided by Discogs. This application uses Discogs' API but is not "
         + "affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a "

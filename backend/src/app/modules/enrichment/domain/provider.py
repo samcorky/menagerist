@@ -20,6 +20,14 @@ class RecordKind:
 
 
 @dataclass(frozen=True, kw_only=True)
+class DataNotice:
+    """The line a source asks beside its data, and the page it links to."""
+
+    text: str
+    url: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class ProviderInfo:
     """What a provider is called and what it can search."""
 
@@ -35,6 +43,10 @@ class ProviderInfo:
     # Opt-in: a source says yes explicitly, so one not yet checked is never offered.
     pictures_saveable: bool = False
     attribution: str | None = None
+    # A line its terms ask to be shown directly beside its data, linking to the page
+    # the data came from: `record_page`, with `{kind}` and `{id}` filled in.
+    data_notice: str | None = None
+    record_page: str | None = None
     # Where the source lives on the web, so its credit can link to it.
     website: str | None = None
     # A line shown beside the search box saying what else it understands (an ISBN, a
@@ -43,6 +55,13 @@ class ProviderInfo:
     # What else a field of this source's is usually called, to find the item field
     # that means the same (`birthday`: "Born"). The singular and plural need no entry.
     field_names: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+
+    def notice_for(self, kind: str, external_id: str) -> DataNotice | None:
+        """What to show beside record `external_id`'s data, if the source asks."""
+        if self.data_notice is None or self.record_page is None:
+            return None
+        url = self.record_page.format(kind=kind, id=external_id)
+        return DataNotice(text=self.data_notice, url=url)
 
     def kind(self, key: str) -> RecordKind | None:
         """Return the kind with `key`, or None when the provider does not search it."""

@@ -88,6 +88,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
     from app.modules.enrichment.domain.provider import (
         Candidate,
+        DataNotice,
         ProviderInfo,
         RecordKind,
     )
@@ -297,6 +298,10 @@ ITEM_SOURCE_EXAMPLE: dict[str, Any] = {
     "search_hint": "Or paste a TMDB link, or tmdb: and its number.",
     "gave": ["Year", "Directors"],
     "gave_keys": ["year", "directors"],
+    "notice": {
+        "text": "Data provided by Discogs.",
+        "url": "https://www.discogs.com/release/249504",
+    },
 }
 
 
@@ -403,6 +408,18 @@ class RejectMatchRequest(RequestModel):
         )
 
 
+class DataNoticeResponse(BaseModel):
+    """A line a source asks to be shown beside its data, with where it links."""
+
+    text: str = Field(description="The line, as the source words it.")
+    url: str = Field(description="The page at the source that the data came from.")
+
+    @classmethod
+    def from_domain(cls, notice: DataNotice | None) -> DataNoticeResponse | None:
+        """Convert from the domain value, keeping None."""
+        return None if notice is None else cls(text=notice.text, url=notice.url)
+
+
 class ItemSourceResponse(BaseModel):
     """A source the Enrich button offers for an item."""
 
@@ -428,6 +445,10 @@ class ItemSourceResponse(BaseModel):
         description="The keys of those fields, in the same order, to take one back by."
     )
 
+    notice: DataNoticeResponse | None = Field(
+        description="The line to show beside the matched record's data, or null."
+    )
+
     @classmethod
     def from_domain(cls, source: ItemSource) -> ItemSourceResponse:
         """Build from an item source."""
@@ -438,6 +459,7 @@ class ItemSourceResponse(BaseModel):
             kind=source.kind,
             kind_label=source.kind_label,
             attribution=source.attribution,
+            notice=DataNoticeResponse.from_domain(source.notice),
             search_hint=source.search_hint,
             gave=list(source.gave),
             gave_keys=list(source.gave_keys),
@@ -2064,6 +2086,10 @@ class SourceRecordResponse(BaseModel):
                     "type_ids": LOOKUP_GROUP_EXAMPLE["type_ids"],
                     "groups": [RELATED_GROUP_EXAMPLE],
                     "pictures": [SOURCE_PICTURE_EXAMPLE],
+                    "notice": {
+                        "text": "Data provided by Discogs.",
+                        "url": "https://www.discogs.com/release/249504",
+                    },
                 }
             ]
         }
@@ -2090,6 +2116,9 @@ class SourceRecordResponse(BaseModel):
         description="The record's own picture first, then the same thing's at the "
         + "other turned-on sources the person's items are matched at."
     )
+    notice: DataNoticeResponse | None = Field(
+        description="The line to show beside the record's data, or null."
+    )
 
     @classmethod
     def from_view(cls, view: SourceRecordView) -> SourceRecordResponse:
@@ -2101,6 +2130,7 @@ class SourceRecordResponse(BaseModel):
             kind_label=view.kind_label,
             record=_looked_up(view.record, view.provider),
             summary=view.summary,
+            notice=DataNoticeResponse.from_domain(view.notice),
             type_ids=list(view.type_ids),
             groups=[
                 RelatedGroupResponse(
