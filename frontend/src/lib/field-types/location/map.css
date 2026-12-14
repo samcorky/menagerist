@@ -27,3 +27,11 @@
 	fill: var(--primary);
 	fill-opacity: 0.1;
 }
+
+/* A corner of an area being drawn. */
+.area-corner {
+	border: 2px solid white;
+	border-radius: 9999px;
+	background: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary);
+}
