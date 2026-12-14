@@ -94,7 +94,7 @@ def test_it_describes_itself_as_keyed_and_credits_igdb() -> None:
     info = provider.info
 
     assert (info.key, info.needs_api_key, provider.has_api_key) == ("igdb", True, True)
-    assert [kind.key for kind in info.kinds] == ["game"]
+    assert [kind.key for kind in info.kinds] == ["game", "platform", "company"]
     assert (info.pictures_saveable, info.attribution) == (True, "Data from IGDB.com.")
     for half in (("an-id", None), (None, SECRET)):
         assert IgdbProvider(InMemoryOutboundHttp(), *half).has_api_key is False
@@ -202,11 +202,17 @@ async def test_a_game_is_fetched_by_its_number() -> None:
         "release_date": "2015-05-19",
         "platforms": ["PC", "PlayStation 4"],
         "genres": ["Role-playing (RPG)"],
+        "developers": [],
+        "publishers": [],
+        "series": [],
+        "age_ratings": [],
         "url": GAME["url"],
     }
     assert record.image == "co1wyy"
     page = await igdb(Igdb()).record("game", "1942")
     assert (page.record.title, page.summary) == (GAME["name"], GAME["summary"])
+    # The summary is not also the last line under the title.
+    assert page.record.details == ("2015", "PC, PlayStation 4")
 
 
 async def test_a_sparse_or_odd_game_still_reads() -> None:
@@ -373,3 +379,170 @@ async def test_an_unreachable_twitch_is_unreachable() -> None:
         await igdb(http).search("game", "a")
 
     assert raised.value.failure is SourceFailure.TIMEOUT
+
+
+class Catalogue(Igdb):
+    """IGDB answering for platforms and companies, one list of rows each."""
+
+    def __init__(self, **rows: list[object]) -> None:
+        super().__init__()
+        self.rows = rows
+
+    async def post(
+        self,
+        url: str,
+        *,
+        content: bytes,
+        headers: Mapping[str, str] | None = None,
+        max_bytes: int | None = None,
+    ) -> OutboundResponse:
+        """Answer for the endpoint asked, after signing in."""
+        rows = self.rows.get(url.rsplit("/", 1)[-1])
+        if rows is not None:
+            self._left = [(rows, 200)]
+        return await super().post(
+            url, content=content, headers=headers, max_bytes=max_bytes
+        )
+
+
+SNES = {
+    "id": 19,
+    "name": "Super Nintendo Entertainment System",
+    "abbreviation": "SNES",
+    "generation": 4,
+    "platform_family": {"name": "Nintendo"},
+    "platform_logo": {"image_id": "ifw2"},
+    "url": "https://www.igdb.com/platforms/snes",
+}
+NINTENDO = {
+    "id": 70,
+    "name": "Nintendo",
+    "description": "Cards, then games.",
+    "start_date": -2500000000,
+    "logo": {"image_id": "cl8bi"},
+    "url": "https://www.igdb.com/companies/nintendo",
+}
+
+
+async def test_the_platform_called_what_was_typed_comes_first() -> None:
+    """IGDB puts an add-on for the SNES above the SNES."""
+    add_on = {"id": 131, "name": "Super NES CD-ROM System"}
+    provider = igdb(Catalogue(platforms=[add_on, SNES]))
+
+    found = await provider.search("platform", "snes")
+
+    assert [c.title for c in found] == [SNES["name"], add_on["name"]]
+    assert found[0].details == ("SNES", "Nintendo", "Generation 4")
+    assert (found[0].image, found[1].image) == ("logo_ifw2", None)
+
+
+async def test_companies_are_matched_by_name_the_exact_one_first() -> None:
+    """IGDB's search does not cover them."""
+    studios: list[object] = [
+        {"id": 1, "name": "Nintendo EAD"},
+        {"id": 2, "name": "Nintendo SPD", "logo": {"image_id": "cl1"}},
+        NINTENDO,
+    ]
+    http = Catalogue(companies=studios)
+
+    found = await igdb(http).search("company", "nintendo")
+
+    assert [c.title for c in found] == ["Nintendo", "Nintendo SPD", "Nintendo EAD"]
+    assert found[0].details == ("Founded 1890", "Cards, then games.")
+    assert (
+        http.requests[-1]
+        .content.decode()
+        .endswith('where name ~ *"nintendo"*; limit 500;')
+    )
+
+
+async def test_a_platform_and_a_company_are_read_with_their_logos() -> None:
+    """Each has fields of its own."""
+    provider = igdb(Catalogue(platforms=[SNES], companies=[NINTENDO]))
+
+    platform = await provider.fetch("platform", "19")
+    company = await provider.fetch("company", "70")
+    page = await provider.record("company", "70")
+
+    assert (platform.image, company.image) == ("logo_ifw2", "logo_cl8bi")
+    assert platform.fields["abbreviation"] == "SNES"
+    assert (platform.fields["family"], platform.fields["generation"]) == (
+        "Nintendo",
+        4,
+    )
+    assert company.fields["founded"] == "1890-10-11"
+    assert (page.summary, page.related) == ("Cards, then games.", ())
+
+
+async def test_a_game_brings_who_made_it_its_series_and_its_ratings() -> None:
+    """Its page lists those and its platforms as records of their own."""
+    game = {
+        **GAME,
+        "franchises": [],
+        "collections": [{"name": "The Witcher"}],
+        "platforms": [SNES],
+        "involved_companies": [
+            {"developer": True, "publisher": True, "company": NINTENDO},
+            {"publisher": True, "company": {"id": 71, "name": "Bandai"}},
+            {"company": {"id": 72, "name": "Porting house"}},
+            {"developer": True},
+        ],
+        "age_ratings": [
+            {"organization": {"name": "USK"}, "rating_category": {"rating": "6"}},
+            {"organization": {"name": "ESRB"}, "rating_category": {"rating": "E"}},
+            {"organization": {"name": "PEGI"}, "rating_category": {"rating": "12"}},
+        ],
+    }
+    provider = igdb(Igdb(([game], 200)))
+
+    fields = (await provider.fetch("game", "1942")).fields
+    page = await provider.record("game", "1942")
+
+    assert fields["developers"] == ["Nintendo"]
+    assert fields["publishers"] == ["Nintendo", "Bandai"]
+    assert fields["series"] == ["The Witcher"]
+    assert fields["age_ratings"] == ["PEGI 12", "ESRB E"]
+    platforms, companies = page.related
+    assert (platforms.kind, platforms.records[0].image) == ("platform", "logo_ifw2")
+    assert [(c.title, c.link_detail) for c in companies.records] == [
+        ("Nintendo", "Developer and publisher"),
+        ("Bandai", "Publisher"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ref", "address"),
+    [("logo_cl8bi", "t_logo_med/cl8bi.png"), ("co1wyy", "t_cover_big/co1wyy.jpg")],
+)
+async def test_a_logo_is_asked_for_as_a_png(ref: str, address: str) -> None:
+    """So it keeps its transparency."""
+    http = InMemoryOutboundHttp()
+    url = f"{UPLOADS}/{address}"
+    headers = {"content-type": "image/png"}
+    http.reply(url, OutboundResponse(url=url, status=200, body=b"x", headers=headers))
+
+    assert (await igdb(http).image(ref)).data == b"x"
+
+
+@pytest.mark.parametrize(
+    ("versions", "logo"),
+    [
+        ([("iQue Player", "late"), ("Initial version", "first")], "first"),
+        ([("Slim", "late"), (SNES["name"], "first")], "first"),
+        ([("Jr.", "late"), ("SNES (original European version)", "first")], "first"),
+        ([("Initial version", None), ("Slim", "late")], "ifw2"),
+    ],
+)
+async def test_a_platform_shows_the_logo_of_its_first_model(
+    versions: list[tuple[str, str | None]], logo: str
+) -> None:
+    """IGDB's main logo is often a late one."""
+    models = [
+        {"name": name, "platform_logo": {"image_id": ref} if ref else None}
+        for name, ref in versions
+    ]
+    provider = igdb(Catalogue(platforms=[{**SNES, "versions": models}]))
+
+    [found] = await provider.search("platform", "snes")
+
+    assert found.image == f"logo_{logo}"
