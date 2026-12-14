@@ -126,6 +126,32 @@ async def test_a_request_is_made_to_the_checked_address_with_the_real_host() -> 
     assert response.headers["x-thing"] == "1"
 
 
+@pytest.mark.parametrize(
+    ("params", "query"),
+    [
+        (None, "embed=cast&embed=crew"),
+        ({}, "embed=cast&embed=crew"),
+        ({"page": 2}, "embed=cast&embed=crew&page=2"),
+    ],
+)
+async def test_a_query_written_in_the_address_is_kept(
+    params: dict[str, int] | None, query: str
+) -> None:
+    """Parameters add to the query already there, and none leave it alone."""
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        """Handler."""
+        seen.append(request)
+        return httpx2.Response(200)
+
+    await client(httpx2.MockTransport(handler)).get(
+        "https://example.com/shows?embed=cast&embed=crew", params=params
+    )
+
+    assert seen[0].url.query.decode() == query
+
+
 async def test_a_non_default_port_stays_in_the_host_header() -> None:
     """A non-default port stays in the host header."""
     seen: list[httpx2.Request] = []

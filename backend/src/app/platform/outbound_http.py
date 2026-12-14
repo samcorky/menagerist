@@ -236,7 +236,10 @@ class HttpxOutboundHttp:
         sent = {"Accept-Encoding": "identity", **(headers or {})}
         sent["User-Agent"] = self._user_agent
         try:
-            target = httpx2.URL(url, params=params)
+            target = httpx2.URL(url)
+            # `URL(url, params=...)` replaces the address's own query, even with none.
+            if params:
+                target = target.copy_merge_params(params)
         except (httpx2.InvalidURL, ValueError) as exc:
             raise OutboundHttpError(OutboundFailure.INVALID_URL) from exc
         # One id for every hop, retry and refusal of this call; any inbound
