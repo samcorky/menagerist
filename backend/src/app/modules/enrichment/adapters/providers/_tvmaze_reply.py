@@ -82,6 +82,7 @@ def group(
     records: list[Candidate | None],
     *,
     length: int,
+    counted: bool = False,
 ) -> RelatedRecords:
     once: dict[str, Candidate] = {}
     for record in records:
@@ -92,4 +93,5 @@ def group(
         label=label,
         kind=kind,
         records=tuple(once.values())[:length],
+        total=len(once) if counted and len(once) > length else None,
     )

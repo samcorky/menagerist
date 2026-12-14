@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from app.modules.enrichment.domain.series_parts import SeriesPart
 
 # A daily show's season runs to hundreds; a page lists this many.
-_LENGTH: Final = 50
+_LENGTH: Final = 500
 
 
 def _own_page(body: Mapping[str, object], otherwise: str) -> str:
@@ -129,7 +129,7 @@ def part_candidates(
 def seasons_group(show: Mapping[str, object]) -> RelatedRecords:
     """A series' seasons, listed on its page."""
     records = [season_candidate(show, entry) for entry in embedded(show, "seasons")]
-    return group("seasons", "Seasons", "season", records, length=_LENGTH)
+    return group("seasons", "Seasons", "season", records, length=_LENGTH, counted=True)
 
 
 def season_fields(
@@ -187,7 +187,14 @@ def season_page(
     ]
     groups = [
         group("series", "Series", "tv", [series], length=1),
-        group("episodes", "Episodes", "episode", episodes, length=_LENGTH),
+        group(
+            "episodes",
+            "Episodes",
+            "episode",
+            episodes,
+            length=_LENGTH,
+            counted=True,
+        ),
     ]
     found = season_candidate(show, season)
     assert found is not None
