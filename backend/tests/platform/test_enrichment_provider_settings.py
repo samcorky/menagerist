@@ -60,6 +60,7 @@ def test_a_providers_key_is_a_deployment_only_secret(
     assert keys == {
         "enrichment_demo.enabled",
         "enrichment_demo.cache_hours",
+        "enrichment_demo.forget_on_upgrade",
         "enrichment_demo.lookups_per_second",
     }
 

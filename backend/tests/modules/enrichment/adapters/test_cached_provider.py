@@ -1,6 +1,7 @@
 """The cache and the throttle around any enrichment source."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, NoReturn
 from unittest.mock import AsyncMock
@@ -200,7 +201,7 @@ async def test_a_search_stored_in_an_older_shape_is_asked_again() -> None:
     cached, inner = build(store)
     await store.put(
         cache_namespace("demo"),
-        _address("search", "book", "dune", 10),
+        _address("", "search", "book", "dune", 10),
         [{"external_id": "B1", "title": "Dune", "subtitle": "1965"}],
         ttl=timedelta(hours=1),
     )
@@ -217,7 +218,7 @@ async def test_a_stored_search_with_a_detail_that_is_not_text_is_asked_again() -
     cached, inner = build(store)
     await store.put(
         cache_namespace("demo"),
-        _address("search", "book", "dune", 10),
+        _address("", "search", "book", "dune", 10),
         [{"external_id": "B1", "title": "Dune", "details": ["1965", 7]}],
         ttl=timedelta(hours=1),
     )
@@ -532,7 +533,7 @@ async def test_a_record_s_page_stored_in_another_shape_is_asked_again() -> None:
     expected = with_page(inner)
     await store.put(
         cache_namespace("demo"),
-        _address("record", "book", "B1", None),
+        _address("", "record", "book", "B1", None),
         {"record": {"title": 5}},
         ttl=timedelta(hours=1),
     )
@@ -793,3 +794,24 @@ def test_a_record_kept_before_pictures_were_remembered_is_read_again() -> None:
     assert _record(old) is None
     assert _record({**old, "image": None}) is not None
     assert _record({**old, "image": "OL1A"}) is not None
+
+
+@pytest.mark.parametrize(("forget", "asked"), [(True, 2), (False, 1)])
+async def test_an_upgrade_asks_again_unless_told_to_keep(
+    forget: bool, asked: int
+) -> None:
+    """A new version may read something the old one did not keep."""
+    inner = InMemoryEnrichmentProvider(INFO, RECORDS)
+    settings = InMemoryProviderSettings(["demo"])
+    settings.default_policy = replace(policy(), forget_on_upgrade=forget)
+    store = InMemoryShortLivedStore()
+
+    def running(version: str) -> CachedProvider:
+        health = InMemorySourceHealthLog()
+        return CachedProvider(inner, store, settings, health, version=version)
+
+    await running("1").fetch("book", "B1")
+    await running("1").fetch("book", "B1")
+    await running("2").fetch("book", "B1")
+
+    assert inner.calls == asked
