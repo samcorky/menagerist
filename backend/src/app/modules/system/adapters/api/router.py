@@ -455,7 +455,7 @@ class AreaResponse(BaseModel):
                 {
                     "label": "New Forest National Park, Hampshire, England",
                     "outline": [
-                        [[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]
+                        [[[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]]
                     ],
                 }
             ]
@@ -464,11 +464,12 @@ class AreaResponse(BaseModel):
 
     label: Annotated[str, Field(description="What the service calls it.")]
     outline: Annotated[
-        list[list[tuple[float, float]]],
+        list[list[list[tuple[float, float]]]],
         Field(
             description=(
-                "Rings of [longitude, latitude] corners. A point is inside the area "
-                + "when an odd number of rings cover it."
+                "Polygons of rings of [longitude, latitude] corners: each polygon's "
+                + "edge, then its holes. A point is inside the area when it is inside "
+                + "any polygon."
             )
         ),
     ]
@@ -483,9 +484,8 @@ class AreasResponse(BaseModel):
 
 
 def _area(match: AreaMatch) -> AreaResponse:
-    return AreaResponse(
-        label=match.label, outline=[list(ring) for ring in match.outline]
-    )
+    outline = [[list(ring) for ring in polygon] for polygon in match.outline]
+    return AreaResponse(label=match.label, outline=outline)
 
 
 def _place(match: PlaceMatch) -> PlaceResponse:

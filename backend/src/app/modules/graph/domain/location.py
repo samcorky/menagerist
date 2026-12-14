@@ -159,18 +159,23 @@ def _ring_covers(ring: Ring, x: float, y: float) -> bool:
 
 
 def in_outline(lat: float, lon: float, outline: Outline) -> bool:
-    """Whether a point is inside an area: an odd number of its rings cover it.
+    """Whether a point is inside an area: in a polygon, and in none of its holes.
 
     The rings are read flat, as longitude and latitude on a plane, which is how they
-    are drawn. A point on an edge counts as covered by that ring.
+    are drawn. A point on an edge counts as covered by that ring, so one on the edge
+    of a hole is in the hole.
     """
-    return sum(_ring_covers(ring, lon, lat) for ring in outline) % 2 == 1
+    return any(
+        _ring_covers(edge, lon, lat)
+        and not any(_ring_covers(hole, lon, lat) for hole in holes)
+        for edge, *holes in outline
+    )
 
 
 def box_of(outline: Outline) -> Box:
-    """The smallest box holding every corner."""
-    lons = [lon for ring in outline for lon, _ in ring]
-    lats = [lat for ring in outline for _, lat in ring]
+    """The smallest box holding every polygon."""
+    lons = [lon for polygon in outline for lon, _ in polygon[0]]
+    lats = [lat for polygon in outline for _, lat in polygon[0]]
     return Box(south=min(lats), west=min(lons), north=max(lats), east=max(lons))
 
 

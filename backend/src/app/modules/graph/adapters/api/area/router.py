@@ -1,4 +1,4 @@
-"""Saved areas: keep one, list them, read its outline, delete it."""
+"""Saved areas: keep one, list them, read its outline, rename or delete it."""
 
 import uuid
 from typing import Annotated
@@ -14,11 +14,13 @@ from app.modules.graph.adapters.api.dependencies import (
     get_delete_area_use_case,
     get_get_area_use_case,
     get_list_areas_use_case,
+    get_rename_area_use_case,
 )
 from app.modules.graph.application.create_area import CreateArea, CreateAreaCommand
 from app.modules.graph.application.delete_area import DeleteArea, DeleteAreaCommand
 from app.modules.graph.application.get_area import GetArea, GetAreaQuery
 from app.modules.graph.application.list_areas import ListAreas, ListAreasQuery
+from app.modules.graph.application.rename_area import RenameArea, RenameAreaCommand
 from app.modules.graph.domain.area import (
     MAX_AREA_NAME,
     Area,
@@ -35,8 +37,9 @@ router = APIRouter(
 
 _EXAMPLE_ID = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
 _OUTLINE = (
-    "Rings of [longitude, latitude] corners, each ending where it began. A point is "
-    + "inside the area when an odd number of rings cover it."
+    "Polygons of rings of [longitude, latitude] corners, each ring ending where it "
+    + "began. A polygon's first ring is its edge and the rest are holes in it. A point "
+    + "is inside the area when it is inside any polygon, so they may overlap."
 )
 _NOT_FOUND = error_response(AreaNotFoundError, detail=f"Area {_EXAMPLE_ID} not found")
 
@@ -52,7 +55,7 @@ class CreateAreaRequest(RequestModel):
                 {
                     "name": "New Forest",
                     "outline": [
-                        [[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]
+                        [[[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]]
                     ],
                 }
             ]
@@ -63,9 +66,20 @@ class CreateAreaRequest(RequestModel):
         str, Field(description="What to call it.", max_length=MAX_AREA_NAME)
     ]
     outline: Annotated[
-        list[list[tuple[float, float]]],
+        list[list[list[tuple[float, float]]]],
         Field(description=_OUTLINE, max_length=MAX_OUTLINE_POINTS),
     ]
+
+
+class UpdateAreaRequest(RequestModel):
+    """What to change about an area. An omitted field is left as it is."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "Top field"}]})
+
+    name: Annotated[
+        str | None,
+        Field(description="What to call it.", max_length=MAX_AREA_NAME),
+    ] = None
 
 
 class AreaSummaryResponse(BaseModel):
@@ -89,7 +103,7 @@ class AreaDetailResponse(BaseModel):
                     "id": _EXAMPLE_ID,
                     "name": "New Forest",
                     "outline": [
-                        [[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]
+                        [[[-1.8, 50.7], [-1.3, 50.7], [-1.3, 51.0], [-1.8, 50.7]]]
                     ],
                 }
             ]
@@ -98,13 +112,14 @@ class AreaDetailResponse(BaseModel):
 
     id: Annotated[uuid.UUID, Field(description="The id of the area.")]
     name: Annotated[str, Field(description="What it is called.")]
-    outline: Annotated[list[list[tuple[float, float]]], Field(description=_OUTLINE)]
+    outline: Annotated[
+        list[list[list[tuple[float, float]]]], Field(description=_OUTLINE)
+    ]
 
 
 def _detail(area: Area) -> AreaDetailResponse:
-    return AreaDetailResponse(
-        id=area.id, name=area.name, outline=[list(ring) for ring in area.outline]
-    )
+    outline = [[list(ring) for ring in polygon] for polygon in area.outline]
+    return AreaDetailResponse(id=area.id, name=area.name, outline=outline)
 
 
 @router.get("", summary="List saved areas", operation_id="list_areas")
@@ -132,7 +147,9 @@ async def create_area(
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> AreaDetailResponse:
     """Keep an outline under a name."""
-    outline = tuple(tuple(ring) for ring in payload.outline)
+    outline = tuple(
+        tuple(tuple(ring) for ring in polygon) for polygon in payload.outline
+    )
     command = CreateAreaCommand(name=payload.name, outline=outline)
     return _detail(await use_case.handle(command, actor))
 
@@ -150,6 +167,23 @@ async def get_area(
 ) -> AreaDetailResponse:
     """One area with its outline."""
     return _detail(await use_case.handle(GetAreaQuery(area_id=area_id), actor))
+
+
+@router.patch(
+    "/{area_id}",
+    summary="Rename a saved area",
+    operation_id="rename_area",
+    responses=_NOT_FOUND,
+)
+async def rename_area(
+    area_id: AreaId,
+    payload: UpdateAreaRequest,
+    use_case: Annotated[RenameArea, Depends(get_rename_area_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> AreaDetailResponse:
+    """Call it something else; searches that use it carry on doing so."""
+    command = RenameAreaCommand(area_id=area_id, name=payload.name)
+    return _detail(await use_case.handle(command, actor))
 
 
 @router.delete(

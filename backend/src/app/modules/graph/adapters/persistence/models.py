@@ -65,7 +65,7 @@ class AreaModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     __table_args__ = (Index("ix_areas_owner_id", "owner_id"),)
 
     name: Mapped[str]
-    outline: Mapped[list[list[list[float]]]] = mapped_column(JSONB)
+    outline: Mapped[list[list[list[list[float]]]]] = mapped_column(JSONB)
 
 
 class NodePointModel(Base):

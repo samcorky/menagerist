@@ -20,7 +20,7 @@ export function areasIn(query: Query): string[] {
 
 /** The smallest box round the outlines, or null when there are none. */
 export function outlinesBox(areas: readonly AreaDetailResponse[]): Area | null {
-	const corners = areas.flatMap((area) => area.outline.flat());
+	const corners = areas.flatMap((area) => area.outline.flat(2));
 	if (corners.length === 0) return null;
 	const lons = corners.map(([lon]) => lon);
 	const lats = corners.map(([, lat]) => lat);

@@ -67,8 +67,8 @@ async def test_the_contracts_points_are_found_or_not(
 ) -> None:
     """One item at each point, and the area's search returns those inside."""
     outline = tuple(
-        tuple((float(lon), float(lat)) for lon, lat in ring)
-        for ring in _CONTRACT["outlines"][name]
+        tuple(tuple((float(lon), float(lat)) for lon, lat in ring) for ring in polygon)
+        for polygon in _CONTRACT["outlines"][name]
     )
     area = Area.create(owner_id=OWNER, name=name, outline=outline)
     assert repos.areas is not None
@@ -95,7 +95,7 @@ async def test_an_area_that_is_not_the_callers_matches_nothing(
 ) -> None:
     """Someone else's reads like a deleted one, and says so."""
     ring = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0))
-    theirs = Area.create(owner_id=OTHER, name="theirs", outline=(ring,))
+    theirs = Area.create(owner_id=OTHER, name="theirs", outline=((ring,),))
     assert repos.areas is not None
     await repos.areas.add(theirs)
 

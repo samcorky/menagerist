@@ -39,8 +39,8 @@ def _http(body: object, status: int = 200) -> InMemoryOutboundHttp:
     return http
 
 
-async def test_outlines_are_read_as_rings() -> None:
-    """Holes and separate parts are rings like any other."""
+async def test_outlines_are_read_as_polygons() -> None:
+    """A hole stays with its polygon, and separate parts stay apart."""
     http = _http(
         [
             _found("Polygon", [RING, RING], "With a hole"),
@@ -51,8 +51,8 @@ async def test_outlines_are_read_as_rings() -> None:
     found = await NominatimAreaLookup(http, f"{BASE}/").search("New Forest")
 
     assert found == [
-        AreaMatch(label="With a hole", outline=(CLOSED, CLOSED)),
-        AreaMatch(label="In two parts", outline=(CLOSED, CLOSED)),
+        AreaMatch(label="With a hole", outline=((CLOSED, CLOSED),)),
+        AreaMatch(label="In two parts", outline=((CLOSED,), (CLOSED,))),
     ]
     [asked] = http.requests
     assert asked.params == {
@@ -74,6 +74,7 @@ async def test_outlines_are_read_as_rings() -> None:
         _found("Polygon", None),
         _found("MultiPolygon", None),
         _found("MultiPolygon", [None]),
+        _found("MultiPolygon", [[RING], []]),
         _found("Polygon", [[[0, 0], [1, 1], [0, 0]]]),
         _found("Polygon", [[[0, 0], [181, 0], [1, 1], [0, 0]]]),
         _found("Polygon", [[[0, 0], "x", [1, 1], [0, 0]]]),

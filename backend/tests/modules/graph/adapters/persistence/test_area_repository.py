@@ -1,4 +1,4 @@
-"""Both area repositories keep, list and forget areas alike."""
+"""Both area repositories keep, rename, list and forget areas alike."""
 
 import uuid
 from typing import TYPE_CHECKING
@@ -35,9 +35,9 @@ async def test_areas_come_back_by_name_and_only_to_their_owner(
     areas: AreaRepository,
 ) -> None:
     """The outline reads back as it was saved."""
-    wood = Area.create(owner_id=ANN, name="wood", outline=(RING, RING))
-    moor = Area.create(owner_id=ANN, name="Moor", outline=(RING,))
-    theirs = Area.create(owner_id=BEN, name="theirs", outline=(RING,))
+    wood = Area.create(owner_id=ANN, name="wood", outline=((RING, RING), (RING,)))
+    moor = Area.create(owner_id=ANN, name="Moor", outline=((RING,),))
+    theirs = Area.create(owner_id=BEN, name="theirs", outline=((RING,),))
     for area in (wood, moor, theirs):
         await areas.add(area)
     scope = ContentFilter.of(ANN)
@@ -46,8 +46,16 @@ async def test_areas_come_back_by_name_and_only_to_their_owner(
     assert [a.name for a in listed] == ["Moor", "wood"]
     found = await areas.get(wood.id, scope=scope)
     assert found is not None
-    assert found.outline == (RING, RING)
+    assert found.outline == ((RING, RING), (RING,))
     assert await areas.get(theirs.id, scope=scope) is None
+
+    wood.rename("Copse")
+    await areas.save(wood)
+
+    renamed = await areas.get(wood.id, scope=scope)
+    assert renamed is not None
+    assert (renamed.name, renamed.outline) == ("Copse", ((RING, RING), (RING,)))
+    assert renamed.updated_at == wood.updated_at
 
     await areas.delete(wood.id)
 

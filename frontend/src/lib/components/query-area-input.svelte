@@ -4,12 +4,17 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
-	import { areaLookup } from '$lib/field-types/location/map-source';
+	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
+	import AreaDrawer from '$lib/field-types/location/AreaDrawer.svelte';
+	import AreaRename from '$lib/field-types/location/AreaRename.svelte';
+	import { areaLookup, mapSource } from '$lib/field-types/location/map-source';
+	import type { MapTilesResponse } from '$lib/api/client';
 	import { isAreaValue } from '$lib/query/place';
 	import type { Value } from '$lib/query/types';
 	import { savedAreas } from '$lib/saved-areas.svelte';
 
-	// An area is one already saved, or one looked up by name and saved on being picked.
+	// An area is one already saved, one drawn on a map, or one looked up by name and saved on
+	// being picked.
 	// A lookup is only ever sent when the person asks for it.
 	let {
 		value,
@@ -28,6 +33,11 @@
 	let status = $state('');
 	let asking = $state(false);
 	let removing = $state(false);
+	let drawing = $state(false);
+	let renaming = $state(false);
+	// Null where an administrator has turned maps off, which leaves nothing to draw on.
+	let tiles = $state.raw<MapTilesResponse | null>(null);
+	void mapSource().then((found) => (tiles = found));
 	void areaLookup().then((answer) => (lookup = answer));
 	void savedAreas.load();
 
@@ -93,6 +103,16 @@
 					variant="link"
 					size="sm"
 					class="h-auto shrink-0 p-0 text-xs pointer-coarse:min-h-11"
+					aria-label="Rename the saved area {name}"
+					onclick={() => (renaming = true)}
+				>
+					Rename
+				</Button>
+				<Button
+					type="button"
+					variant="link"
+					size="sm"
+					class="h-auto shrink-0 p-0 text-xs pointer-coarse:min-h-11"
 					aria-label="Delete the saved area {name}"
 					onclick={() => (asking = true)}
 				>
@@ -141,13 +161,45 @@
 			</ul>
 			<p class="text-xs text-muted-foreground">Place data © OpenStreetMap contributors</p>
 		{/if}
-	{:else if savedAreas.areas?.length === 0 && !chosen}
+	{:else if savedAreas.areas?.length === 0 && !chosen && !tiles}
 		<p class="text-sm text-muted-foreground">
-			No saved areas. An administrator can turn on looking areas up by name in Settings.
+			No saved areas. An administrator can turn on maps, or looking areas up by name, in Settings.
 		</p>
+	{/if}
+	{#if tiles}
+		<Button
+			type="button"
+			variant="outline"
+			size="sm"
+			class="self-start pointer-coarse:min-h-11"
+			onclick={() => (drawing = true)}
+		>
+			Draw an area
+		</Button>
 	{/if}
 	<p class="text-xs text-muted-foreground empty:hidden" role="status">{status}</p>
 </div>
+
+{#if tiles}
+	<ResponsiveDialog.Root bind:open={drawing}>
+		<ResponsiveDialog.Content title="Draw an area" size="xl" pinned>
+			<AreaDrawer
+				{tiles}
+				oncancel={() => (drawing = false)}
+				onsaved={(id) => {
+					drawing = false;
+					onchange({ area: id });
+				}}
+			/>
+		</ResponsiveDialog.Content>
+	</ResponsiveDialog.Root>
+{/if}
+
+<ResponsiveDialog.Root bind:open={renaming}>
+	<ResponsiveDialog.Content title="Rename area" size="md">
+		<AreaRename id={chosen} current={name ?? ''} ondone={() => (renaming = false)} />
+	</ResponsiveDialog.Content>
+</ResponsiveDialog.Root>
 
 <ConfirmDialog
 	open={asking}

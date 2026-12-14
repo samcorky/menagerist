@@ -5,6 +5,7 @@ const api = vi.hoisted(() => ({
 	listAreas: vi.fn(),
 	createArea: vi.fn(),
 	deleteArea: vi.fn(),
+	renameArea: vi.fn(),
 	lookUpAreas: vi.fn()
 }));
 vi.mock('$lib/api/client', () => api);
@@ -18,11 +19,13 @@ import type { Condition, Query } from '$lib/query/types';
 const ID = '0193e3a1-7c2a-7000-8000-000000000002';
 const OUTLINE = [
 	[
-		[0, 0],
-		[1, 0],
-		[1, 1],
-		[0, 0]
-	] as [number, number][]
+		[
+			[0, 0],
+			[1, 0],
+			[1, 1],
+			[0, 0]
+		] as [number, number][]
+	]
 ];
 const inArea: Condition = {
 	kind: 'field',
@@ -106,6 +109,27 @@ describe('saved areas', () => {
 		expect(api.lookUpAreas).toHaveBeenCalledWith({ body: { text: 'x' } });
 		api.lookUpAreas.mockRejectedValueOnce(new Error('offline'));
 		expect(await savedAreas.find('x')).toContain('did not answer');
+	});
+
+	it('renames one in place, keeping the list in order, or says why not', async () => {
+		api.listAreas.mockResolvedValue({
+			data: [
+				{ id: 'a', name: 'Ashdown' },
+				{ id: ID, name: 'New Forest' }
+			]
+		});
+		await savedAreas.load();
+		api.renameArea.mockResolvedValueOnce({ data: { id: 'a', name: 'Wyre' } });
+
+		expect(await savedAreas.rename('a', 'Wyre')).toBeNull();
+		expect(savedAreas.areas?.map((area) => area.name)).toEqual(['New Forest', 'Wyre']);
+		expect(api.renameArea).toHaveBeenCalledWith({ path: { area_id: 'a' }, body: { name: 'Wyre' } });
+
+		api.renameArea.mockResolvedValueOnce({ error: { detail: 'Not found.' } });
+		expect(await savedAreas.rename('a', 'Exmoor')).toBe('Not found.');
+		api.renameArea.mockRejectedValueOnce(new Error('offline'));
+		expect(await savedAreas.rename('a', 'Exmoor')).toContain('could not be renamed');
+		expect(savedAreas.nameOf('a')).toBe('Wyre');
 	});
 
 	it('forgets a deleted one, and keeps it when deleting fails', async () => {

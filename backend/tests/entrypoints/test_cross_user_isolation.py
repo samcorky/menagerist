@@ -619,7 +619,7 @@ _CSV_IMPORT: dict[str, Any] = {
 BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateNodeRequest": lambda s: {"json": {"name": "Stolen"}},
     "CreateAreaRequest": lambda s: {
-        "json": {"name": "Mine", "outline": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}
+        "json": {"name": "Mine", "outline": [[[[0, 0], [1, 0], [1, 1], [0, 0]]]]}
     },
     "DuplicateNodeRequest": lambda s: {"json": {"name": "Stolen copy"}},
     "PromoteExtraSchemaFieldRequest": lambda s: {"json": {"node_type_id": s.film}},
@@ -727,6 +727,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
         }
     },
     "DeleteNodesRequest": lambda s: {"json": {"ids": [s.item2]}},
+    "UpdateAreaRequest": lambda _: {"json": {"name": "Stolen"}},
     "TagNodesRequest": lambda s: {"json": {"ids": [s.item2], "add": ["stolen"]}},
     "CreateUserRequest": lambda s: {
         "json": {"username": "mallory", "display_name": "M", "password": PASSWORD}
@@ -1266,7 +1267,7 @@ class World:
                 "/api/v1/places/areas",
                 json={
                     "name": "Alpha wood",
-                    "outline": [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+                    "outline": [[[[0, 0], [1, 0], [1, 1], [0, 0]]]],
                 },
             )
         )

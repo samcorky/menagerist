@@ -4,6 +4,7 @@ import {
 	getArea,
 	listAreas,
 	lookUpAreas,
+	renameArea,
 	type AreaDetailResponse,
 	type AreaResponse,
 	type AreaSummaryResponse
@@ -11,6 +12,7 @@ import {
 
 const FAILED = 'The area lookup did not answer. Try again shortly.';
 const NOT_SAVED = 'That area could not be saved.';
+const NOT_RENAMED = 'That area could not be renamed.';
 const MAX_NAME = 200;
 
 const told = (error: unknown, otherwise: string) =>
@@ -21,7 +23,7 @@ class SavedAreas {
 	/** Null until read. */
 	areas = $state<AreaSummaryResponse[] | null>(null);
 	#loading: Promise<void> | null = null;
-	// An area never changes once saved, so an outline is read once.
+	// Only an area's name can change, so an outline is read once, until renamed.
 	#outlines = new Map<string, Promise<AreaDetailResponse | null>>();
 
 	/** Read the areas, once. A failed read is tried again the next time. */
@@ -78,14 +80,34 @@ class SavedAreas {
 		await this.load();
 		const same = this.areas?.find((area) => area.name === name);
 		if (same) return { id: same.id };
+		return this.create(name, found.outline);
+	}
+
+	/** Save an outline under a name of its own. */
+	async create(name: string, outline: AreaResponse['outline']): Promise<{ id: string } | string> {
+		await this.load();
 		try {
-			const result = await createArea({ body: { name, outline: found.outline } });
+			const result = await createArea({ body: { name, outline } });
 			if (!result.data) return told(result.error, NOT_SAVED);
 			const { id } = result.data;
 			this.set([...(this.areas ?? []), { id, name: result.data.name }]);
 			return { id };
 		} catch {
 			return NOT_SAVED;
+		}
+	}
+
+	/** Call one something else; why, when it could not be. */
+	async rename(id: string, name: string): Promise<string | null> {
+		try {
+			const result = await renameArea({ path: { area_id: id }, body: { name } });
+			if (!result.data) return told(result.error, NOT_RENAMED);
+			const renamed = { id, name: result.data.name };
+			this.#outlines.delete(id);
+			this.set((this.areas ?? []).map((area) => (area.id === id ? renamed : area)));
+			return null;
+		} catch {
+			return NOT_RENAMED;
 		}
 	}
 

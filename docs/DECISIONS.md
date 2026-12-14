@@ -2908,7 +2908,7 @@ The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 
 Changes the "Database" part of the locations decision (2026-12-10) for areas. PostGIS has not been added, and searching inside an area does not need it.
 
-**Choice:** a saved area is rings of `[longitude, latitude]` corners kept as JSON. A search narrows the points table by the box round the outline, then tests each ring with PostgreSQL's built-in `polygon @> point`; a point covered by an odd number of rings is inside, so holes and separate parts work. The in-memory evaluator follows the same rule, and `shared/contracts/location-area.json` holds both to the same points.
+**Choice:** a saved area is polygons of rings of `[longitude, latitude]` corners kept as JSON, each polygon an edge and then its holes, as GeoJSON nests them. A search narrows the points table by the box round the outline, then tests each ring with PostgreSQL's built-in `polygon @> point`; a point is inside when it is in any polygon's edge and none of that polygon's holes, so parts may overlap. A flat list of rings, inside where an odd number covered a point, was tried first: it cannot tell a hole from a second part, so overlapping parts cancelled each other. The in-memory evaluator follows the same rule, and `shared/contracts/location-area.json` holds both to the same points.
 
 **Why:** it works on a plain `postgres` image, with no extension, superuser or image change, and there is one way of searching to test rather than two.
 

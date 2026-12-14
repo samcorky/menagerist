@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.modules.graph.adapters.persistence.models import AreaModel
 from app.modules.graph.domain.area import Area
@@ -23,8 +23,10 @@ def _to_domain(model: AreaModel) -> Area:
         owner_id=model.owner_id,
         name=model.name,
         outline=tuple(
-            tuple((float(lon), float(lat)) for lon, lat in ring)
-            for ring in model.outline
+            tuple(
+                tuple((float(lon), float(lat)) for lon, lat in ring) for ring in polygon
+            )
+            for polygon in model.outline
         ),
         created_at=model.created_at,
         updated_at=model.updated_at,
@@ -44,7 +46,10 @@ class SqlAlchemyAreaRepository:
                 id=area.id,
                 owner_id=area.owner_id,
                 name=area.name,
-                outline=[[list(corner) for corner in ring] for ring in area.outline],
+                outline=[
+                    [[list(corner) for corner in ring] for ring in polygon]
+                    for polygon in area.outline
+                ],
                 created_at=area.created_at,
                 updated_at=area.updated_at,
             )
@@ -68,6 +73,14 @@ class SqlAlchemyAreaRepository:
             .order_by(AreaModel.name.collate("C"), AreaModel.id)
         )
         return [_to_domain(model) for model in models]
+
+    async def save(self, area: Area) -> None:
+        """Keep the changes to an area already held. Only its name can change."""
+        await self._session.execute(
+            update(AreaModel)
+            .where(AreaModel.id == area.id)
+            .values(name=area.name, updated_at=area.updated_at)
+        )
 
     async def delete(self, area_id: uuid.UUID) -> None:
         """Forget the area."""
