@@ -8,6 +8,10 @@ from app.entrypoints.api.shared.bridges.example_targets import (
     CoverPackTarget,
     get_cover_pack_target,
 )
+from app.entrypoints.api.shared.bridges.example_type_sources import (
+    TypeSourcePackTarget,
+    get_type_source_pack_target,
+)
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
     GraphPackTarget,
@@ -105,9 +109,10 @@ def get_install_example_pack_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
     covers: Annotated[CoverPackTarget, Depends(get_cover_pack_target)],
+    type_sources: Annotated[TypeSourcePackTarget, Depends(get_type_source_pack_target)],
 ) -> InstallExamplePack:
     return InstallExamplePack(
-        uow, guard, catalogue, presets, graph, collections, covers
+        uow, guard, catalogue, presets, graph, collections, covers, type_sources
     )
 
 

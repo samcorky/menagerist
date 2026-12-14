@@ -10,6 +10,7 @@ from app.modules.examples.application.reported_kept import reported_kept
 from app.modules.examples.domain.errors import InstallFailedError, PackNotFoundError
 from app.modules.examples.domain.pack import PackCounts
 from app.modules.examples.ports.pack_catalogue import PackCatalogue  # noqa: TC001
+from app.modules.examples.ports.type_source_target import TypeSourceTarget  # noqa: TC001
 from app.modules.examples.ports.unit_of_work import ExampleUnitOfWork
 from app.modules.transfer.application.extras import RunLedger
 from app.modules.transfer.application.pipeline import apply_bundle
@@ -91,6 +92,7 @@ class InstallExamplePack(
         graph: GraphTarget,
         collections: CollectionTarget,
         covers: CoverTarget,
+        type_sources: TypeSourceTarget,
     ) -> None:
         """Initialise with the unit of work, policy, catalogue and four targets."""
         super().__init__(uow, guard)
@@ -99,6 +101,7 @@ class InstallExamplePack(
         self._graph = graph
         self._collections = collections
         self._covers = covers
+        self._type_sources = type_sources
         self._targets = RemovalTargets(
             presets=presets,
             graph=graph,
@@ -126,7 +129,17 @@ class InstallExamplePack(
         if plan.errors:
             raise plan.errors[0]
         installation, ledger = await self._apply(plan, actor)
+        await self._add_sources(pack, installation, actor)
         return await self._settle(pack, installation, ledger, scope)
+
+    async def _add_sources(
+        self, pack: ExamplePack, installation: Run, actor: Actor
+    ) -> None:
+        """Give the pack's own item types the sources it names for them."""
+        for record in installation.owned(EntityKind.ITEM_TYPE):
+            sources = [s for s in pack.sources if s.type_ref == record.ref]
+            if sources:
+                await self._type_sources.add(record.entity_id, sources, actor)
 
     async def _apply(self, plan: InstallPlan, actor: Actor) -> tuple[Run, RunLedger]:
         """Create or take back each entity as the plan says, recording each one."""

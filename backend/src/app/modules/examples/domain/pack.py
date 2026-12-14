@@ -41,6 +41,20 @@ class PackLink:
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)
+class PackSource:
+    """An outside source one of this pack's item types is filled in from.
+
+    `type_ref` is the pack's own item type. `mapping` sends the source's field names
+    to the type's field keys, or to `name`, `description` or `tags`.
+    """
+
+    type_ref: str
+    provider: str
+    kind: str
+    mapping: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True, frozen=True, eq=False)
 class PackCounts:
     """How many entities of each kind a pack holds, creates, or removed."""
 
@@ -74,14 +88,16 @@ def _check_refs(section: str, refs: list[str]) -> None:
 
 @dataclass(kw_only=True, frozen=True, eq=False)
 class ExamplePack(Bundle):
-    """A bundle that may need other packs and link to them.
+    """A bundle that may need other packs, link to them and name sources.
 
-    The content is the bundle's; `requires` and `links` are what only a pack has.
+    The content is the bundle's; `requires`, `links` and `sources` are what only a
+    pack has.
     Validates its own references on construction.
     """
 
     requires: tuple[str, ...] = ()
     links: tuple[PackLink, ...] = ()
+    sources: tuple[PackSource, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject a pack whose references do not resolve or that is too large."""
@@ -99,6 +115,7 @@ class ExamplePack(Bundle):
         self._check_pack_links()
         self._check_collections()
         self._check_presets()
+        self._check_sources()
         super().__post_init__()
 
     def _check_requires(self) -> None:
@@ -290,6 +307,20 @@ class ExamplePack(Bundle):
         missing = used - {p.ref for p in self.presets}
         if missing:
             raise InvalidBundleError(f"unknown preset '{sorted(missing)[0]}'")
+
+    def _check_sources(self) -> None:
+        item_type_refs = {t.ref for t in self.item_types}
+        seen: set[tuple[str, str]] = set()
+        for source in self.sources:
+            if source.type_ref not in item_type_refs:
+                raise InvalidBundleError(
+                    f"source names unknown item type '{source.type_ref}'"
+                )
+            if (source.type_ref, source.provider) in seen:
+                raise InvalidBundleError(
+                    f"item type '{source.type_ref}' lists '{source.provider}' twice"
+                )
+            seen.add((source.type_ref, source.provider))
 
     @property
     def counts(self) -> PackCounts:

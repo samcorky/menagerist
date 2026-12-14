@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 8,
+  "version": 10,
   "id": "film-formats",
   "relationship_types": [
     {
@@ -451,6 +451,18 @@
             "dir": "asc"
           }
         ]
+      }
+    }
+  ],
+  "sources": [
+    {
+      "type": "media",
+      "provider": "tmdb",
+      "kind": "movie",
+      "mapping": {
+        "title": "title",
+        "release_date": "year",
+        "directors": "director"
       }
     }
   ]
