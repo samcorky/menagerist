@@ -15,7 +15,9 @@ def _canonical(value: Any) -> Any:  # noqa: ANN401
     if isinstance(value, list):
         return [_canonical(item) for item in value]
     if isinstance(value, dict):
-        return {key: _canonical(item) for key, item in value.items()}
+        # A place's outline is drawn detail: the same place with one is unchanged.
+        drawn = "area" if "lat" in value and "lon" in value else None
+        return {k: _canonical(item) for k, item in value.items() if k != drawn}
     return value
 
 

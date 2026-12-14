@@ -9,7 +9,7 @@
 	import { preferences } from '$lib/preferences.svelte';
 	import { readPropMeta } from '$lib/schema-meta';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
-	import { blurPlace, locationText, pointOf, precisionOf } from './format';
+	import { areaOf, blurPlace, locationText, pointOf, precisionOf } from './format';
 	import { mapSource } from './map-source';
 	import { mapApp, mapLink } from './maps';
 	import PlaceMap from './PlaceMap.svelte';
@@ -29,6 +29,8 @@
 	const coordinates = $derived(locationText(shown, 'coordinates'));
 	const place = $derived(locationText(shown, 'label'));
 	const point = $derived(pointOf(shown));
+	// A reduced place has lost its outline with its name.
+	const area = $derived(areaOf(shown));
 	const app = $derived(mapApp(preferences.value('maps.map_app')));
 	const href = $derived(point && mapLink(point, app, place === coordinates ? '' : place));
 
@@ -100,7 +102,7 @@
 	{#if inline && point}
 		{#await mapSource() then tiles}
 			{#if tiles}
-				<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
+				<PlaceMap {tiles} {point} {area} label="Map of {place || coordinates}" />
 			{/if}
 		{/await}
 	{/if}
@@ -111,7 +113,7 @@
 			<div class="mt-4">
 				{#await mapSource() then tiles}
 					{#if tiles}
-						<PlaceMap {tiles} {point} label="Map of {place || coordinates}" />
+						<PlaceMap {tiles} {point} {area} label="Map of {place || coordinates}" />
 					{/if}
 				{/await}
 			</div>

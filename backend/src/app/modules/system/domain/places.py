@@ -31,6 +31,15 @@ class AreaMatch:
     outline: Outline
 
 
+def outline_query(text: str) -> str:
+    """The words to find a place's outline by: its own name and its country.
+
+    The parts between are ones one service writes and another may not know.
+    """
+    parts = [part for part in (p.strip() for p in text.split(",")) if part]
+    return ", ".join([parts[0], parts[-1]] if len(parts) > 2 else parts)
+
+
 class AddressLookupOffError(ConflictError):
     """No lookup service has been set up."""
 

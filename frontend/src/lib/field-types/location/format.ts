@@ -1,3 +1,29 @@
+/** A place's outline: polygons of rings of [longitude, latitude] corners. */
+export type Outline = [number, number][][][];
+
+const isCorner = (corner: unknown) =>
+	Array.isArray(corner) && corner.length === 2 && corner.every((n) => Number.isFinite(n));
+
+const isListOf = (value: unknown, each: (entry: unknown) => boolean): boolean =>
+	Array.isArray(value) && value.length > 0 && value.every(each);
+
+/**
+ * The outline kept with a place, or null. It arrives as it is stored, or as the text the edit
+ * form holds; anything that is not an outline is nothing to draw.
+ */
+export function areaOf(raw: unknown): Outline | null {
+	let area = (raw as { area?: unknown } | null | undefined)?.area;
+	if (typeof area === 'string') {
+		try {
+			area = JSON.parse(area);
+		} catch {
+			return null;
+		}
+	}
+	const polygon = (rings: unknown) => isListOf(rings, (ring) => isListOf(ring, isCorner));
+	return isListOf(area, polygon) ? (area as Outline) : null;
+}
+
 /** How the "Show as" choice reads a location; `both` is the default. */
 export type LocationDisplay = 'both' | 'coordinates' | 'label';
 

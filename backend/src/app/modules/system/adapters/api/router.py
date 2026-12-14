@@ -361,16 +361,6 @@ class PlaceSearchRequest(RequestModel):
     ]
 
 
-class AreaSearchRequest(RequestModel):
-    """The name of a place whose outline is wanted."""
-
-    model_config = ConfigDict(json_schema_extra={"examples": [{"text": "New Forest"}]})
-
-    text: Annotated[
-        str, Field(description="The name of a place.", max_length=MAX_PLACE_TEXT)
-    ]
-
-
 class PointAddressRequest(RequestModel):
     """A position to find the address of."""
 
@@ -380,6 +370,23 @@ class PointAddressRequest(RequestModel):
 
     lat: Annotated[float, Field(description="Latitude in degrees.", ge=-90, le=90)]
     lon: Annotated[float, Field(description="Longitude in degrees.", ge=-180, le=180)]
+
+
+class AreaSearchRequest(RequestModel):
+    """The name of a place whose outline is wanted."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"text": "New Forest"}]})
+
+    text: Annotated[
+        str, Field(description="The name of a place.", max_length=MAX_PLACE_TEXT)
+    ]
+    around: Annotated[
+        PointAddressRequest | None,
+        Field(
+            description="The point of the place meant: only outlines round it are "
+            + "given."
+        ),
+    ] = None
 
 
 class PlaceResponse(BaseModel):
@@ -1213,7 +1220,10 @@ async def look_up_areas(
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> AreasResponse:
     """Ask the area service an administrator chose; the name is sent to it."""
-    found = await use_case.handle(LookUpAreasQuery(text=payload.text), actor)
+    point = payload.around
+    around = None if point is None else (point.lat, point.lon)
+    query = LookUpAreasQuery(text=payload.text, around=around)
+    found = await use_case.handle(query, actor)
     return AreasResponse(areas=[_area(match) for match in found])
 
 

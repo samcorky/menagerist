@@ -31,9 +31,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** A table cell's value as edited text; a quantity cell keeps its own nested shape. */
+// A location's outline is nested lists, which the form holds as JSON to give back unchanged.
+const OUTLINE = 'area';
+const partText = (key: string, value: unknown) =>
+	key === OUTLINE ? JSON.stringify(value) : String(value);
+
 function stringifyCell(value: unknown): string | Record<string, string> {
 	if (isPlainObject(value)) {
-		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, String(v)]));
+		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, partText(k, v)]));
 	}
 	return String(value);
 }
@@ -96,7 +101,7 @@ export function attributesToRows(
 			if (props[key]?.type === 'object' && isPlainObject(value)) {
 				return {
 					key,
-					value: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, String(v)]))
+					value: Object.fromEntries(Object.entries(value).map(([k, v]) => [k, partText(k, v)]))
 				};
 			}
 			if (typeof value === 'string') return { key, value };
@@ -143,7 +148,10 @@ function coerceObjectValue(
 	const entries = Object.entries(value)
 		.map(([k, v]): [string, string] => [k, typeof v === 'string' ? v : ''])
 		.filter(([k, v]) => !(v === '' && isOmittedWhenEmpty(subProps[k])))
-		.map(([k, v]) => [k, coerceScalar(v, subProps[k])] as const);
+		.map(
+			([k, v]) =>
+				[k, k === OUTLINE && v ? (JSON.parse(v) as unknown) : coerceScalar(v, subProps[k])] as const
+		);
 	return Object.fromEntries(entries);
 }
 

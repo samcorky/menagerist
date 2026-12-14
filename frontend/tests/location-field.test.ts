@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import '$lib/field-types';
 import { propertyFromField, fieldFromProperty } from '$lib/field-types/registry';
 import {
+	areaOf,
 	blurPlace,
 	locationSummary,
 	locationText,
 	precisionOf,
 	roundCoordinate
 } from '$lib/field-types/location/format';
-import { rowsToAttributes } from '$lib/attribute-rows';
+import { attributesToRows, rowsToAttributes } from '$lib/attribute-rows';
 import { createSafeValidator } from '$lib/safe-validator';
 import { clientErrorsToFields, serverErrorsToFields } from '$lib/validation-messages';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
@@ -140,5 +141,45 @@ describe('a location field', () => {
 				expect(blurPlace(entry.value, precisionOf(entry.precision))).toEqual(entry.shown);
 			}
 		);
+	});
+});
+
+describe('a place with an outline', () => {
+	const outline = [
+		[
+			[
+				[0, 0],
+				[1, 0],
+				[1, 1],
+				[0, 0]
+			]
+		]
+	];
+	const schema = {
+		type: 'object',
+		properties: {
+			spot: {
+				title: 'Spot',
+				type: 'object',
+				properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+				'x-menagerist': { kind: 'location' }
+			}
+		}
+	} as unknown as AttributesSchema;
+
+	it('keeps its outline through the edit form', () => {
+		const stored = { spot: { lat: 0.5, lon: 0.7, area: outline } };
+
+		const rows = attributesToRows(stored, schema);
+
+		expect(areaOf(rows[0].value)).toEqual(outline);
+		expect(rowsToAttributes(rows, schema)).toEqual(stored);
+	});
+
+	it('draws nothing that is not an outline', () => {
+		for (const area of [undefined, '', 'text', [], [[[[1]]]], [[[['a', 'b']]]], 3]) {
+			expect(areaOf({ lat: 0, lon: 0, area })).toBeNull();
+		}
+		expect(areaOf(null)).toBeNull();
 	});
 });

@@ -6,10 +6,12 @@ from app.modules.system.domain.places import (
     AddressLookupOffError,
     AreaMatch,
     InvalidPlaceQueryError,
+    outline_query,
 )
 from app.shared_kernel.access import Access, OwnAccount
 from app.shared_kernel.access_guard import AccessGuard  # noqa: TC001
 from app.shared_kernel.cqrs import UseCase
+from app.shared_kernel.outline import contains
 
 if TYPE_CHECKING:
     from app.modules.system.ports.area_lookup import AreaLookup
@@ -18,9 +20,10 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class LookUpAreasQuery:
-    """The name of a place a person typed."""
+    """The name of a place, and the point it must be round if it is a known place's."""
 
     text: str
+    around: tuple[float, float] | None = None
 
 
 class LookUpAreas(UseCase[LookUpAreasQuery, list[AreaMatch]]):
@@ -46,4 +49,8 @@ class LookUpAreas(UseCase[LookUpAreasQuery, list[AreaMatch]]):
         if not text or len(text) > MAX_PLACE_TEXT:
             msg = f"Type up to {MAX_PLACE_TEXT} characters to look up."
             raise InvalidPlaceQueryError(msg)
-        return await self._areas.search(text)
+        if query.around is None:
+            return await self._areas.search(text)
+        lat, lon = query.around
+        found = await self._areas.search(outline_query(text))
+        return [area for area in found if contains(area.outline, lat, lon)]
