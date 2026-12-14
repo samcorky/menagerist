@@ -18,15 +18,6 @@ _ADDRESS: Final = re.compile(
 )
 _SHORT: Final = re.compile(rf"tvmaze:\s*(?P<id>{_ID})", re.IGNORECASE)
 _PARTS: Final = {"shows": "tv", "people": "person", "episodes": "episode"}
-_SEPARATOR: Final = r"[\s:,\u2013\u2014-]+"
-_PART: Final = re.compile(
-    rf"(?P<name>.*?\S){_SEPARATOR}(?:"
-    + r"s(?P<s1>\d{1,4})(?:\s*e(?P<e1>\d{1,4}))?"
-    + r"|(?P<s2>\d{1,2})x(?P<e2>\d{1,4})"
-    + r"|(?:season|series)\s*(?P<s3>\d{1,4})"
-    + rf"(?:{_SEPARATOR}(?:episode|ep)\s*(?P<e3>\d{{1,4}}))?)",
-    re.IGNORECASE,
-)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -35,29 +26,6 @@ class TvmazeReference:
 
     id: str
     kind: str | None
-
-
-@dataclass(frozen=True, kw_only=True)
-class TvmazePart:
-    """A season, or one episode of it, of the series `name` says."""
-
-    name: str
-    season: int
-    episode: int | None
-
-
-def parse_tvmaze_part(text: str) -> TvmazePart | None:
-    """Return the season or episode `text` numbers, or None when it numbers none."""
-    found = _PART.fullmatch(text.strip())
-    if found is None:
-        return None
-    season = found.group("s1") or found.group("s2") or found.group("s3")
-    episode = found.group("e1") or found.group("e2") or found.group("e3")
-    return TvmazePart(
-        name=found.group("name"),
-        season=int(season),
-        episode=int(episode) if episode else None,
-    )
 
 
 def parse_tvmaze_reference(text: str) -> TvmazeReference | None:

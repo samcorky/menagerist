@@ -82,7 +82,8 @@ def test_it_describes_itself_as_a_source_that_needs_a_key_and_a_credit() -> None
     info = provider(InMemoryOutboundHttp()).info
 
     assert (info.key, info.label, info.needs_api_key) == ("tmdb", "TMDB", True)
-    assert [kind.key for kind in info.kinds] == ["movie", "tv", "person", "collection"]
+    kinds = [kind.key for kind in info.kinds]
+    assert kinds == ["movie", "tv", "season", "episode", "person", "collection"]
     assert info.kind("collection").label == "Film collections"  # type: ignore[union-attr]
     assert info.attribution is not None
     assert "not endorsed, certified, or otherwise approved by TMDB" in info.attribution
@@ -1071,3 +1072,214 @@ async def test_a_series_page_lists_the_whole_run_cast_with_the_parts_played() ->
     assert len(cast.records) == 20  # the group's usual length
     # The part played most often comes first, and the rest follow.
     assert cast.records[0].link_detail == "Zed 0, Alpha 0"
+
+
+def episode(number: int, **extra: object) -> dict[str, Any]:
+    """An episode of season 2 as TMDB writes one."""
+    return {
+        "id": 900 + number,
+        "name": f"Episode {number}",
+        "season_number": 2,
+        "episode_number": number,
+        "air_date": "2009-03-08",
+        "runtime": 47,
+        "overview": "It goes on.",
+        "still_path": f"/still{number}.jpg",
+        **extra,
+    }
+
+
+SERIES: dict[str, Any] = {
+    "id": 1396,
+    "name": "Breaking Bad",
+    "networks": [{"name": "AMC"}, {}],
+    "seasons": [
+        {"season_number": 0, "name": "Specials"},
+        {
+            "season_number": 2,
+            "name": "Season 2",
+            "air_date": "2009-03-08",
+            "episode_count": 13,
+            "overview": "Deeper in.",
+            "poster_path": "/two.jpg",
+        },
+        {"name": "Unnumbered"},
+    ],
+    "season/2": {"episodes": [episode(1), episode(2), {}]},
+}
+
+
+def series_world(body: dict[str, Any] = SERIES) -> InMemoryOutboundHttp:
+    """TMDB knowing one series, found by name."""
+    return world(
+        search__tv={"results": [{"id": 1396, "name": "Breaking Bad"}]}, tv__1396=body
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "found"),
+    [
+        ("season", "Breaking Bad", ["1396-0", "1396-2"]),
+        ("season", "Breaking Bad S2", ["1396-2"]),
+        ("season", "Breaking Bad series 9", []),
+        ("episode", "Breaking Bad S02", ["1396-2-1", "1396-2-2"]),
+        ("episode", "Breaking Bad 2x02", ["1396-2-2"]),
+    ],
+)
+async def test_seasons_and_episodes_are_found_by_their_series(
+    kind: str, text: str, found: list[str]
+) -> None:
+    """The series by name, then it and the season in one request."""
+    http = series_world()
+
+    result = await provider(http).search(kind, text)
+
+    assert [c.external_id for c in result] == found
+    assert paths(http) == ["/search/tv", "/tv/1396"]
+
+
+async def test_episodes_with_no_season_number_are_the_first_seasons() -> None:
+    """One season is read, not the whole run."""
+    http = series_world()
+
+    await provider(http).search("episode", "Breaking Bad")
+
+    assert http.requests[1].params == {
+        "language": "en-GB",
+        "append_to_response": "season/1",
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "text"),
+    [
+        ("season", "tmdb:1396"),
+        ("season", "tv/1396 S2"),
+        (
+            "episode",
+            "https://www.themoviedb.org/tv/1396-breaking-bad/season/2/episode/2",
+        ),
+        ("season", "https://www.themoviedb.org/tv/1396/season/2"),
+    ],
+)
+async def test_a_pasted_address_or_number_skips_the_search(
+    kind: str, text: str
+) -> None:
+    """The series is already known."""
+    http = series_world()
+
+    assert await provider(http).search(kind, text)
+    assert paths(http) == ["/tv/1396"]
+
+
+async def test_a_season_and_an_episode_say_which_they_are() -> None:
+    """A season carries its series' name, an episode its numbers."""
+    source = provider(series_world())
+
+    [two] = await source.search("season", "Breaking Bad S2")
+    [first] = await source.search("episode", "Breaking Bad S2E1")
+
+    assert (two.title, two.details, two.image) == (
+        "Breaking Bad: Season 2",
+        ("2009 · 13 episodes", "Deeper in."),
+        "two.jpg",
+    )
+    assert (first.title, first.details[0], first.url) == (
+        "Episode 1",
+        "Breaking Bad · S02E01 · 2009",
+        "https://www.themoviedb.org/tv/1396/season/2/episode/1",
+    )
+
+
+async def test_parts_that_cannot_be_found_are_none() -> None:
+    """No such series, another kind's address, or a number TMDB has no series for."""
+    nothing = world(search__tv={"results": []})
+    gone = InMemoryOutboundHttp()
+    gone.reply(f"{API}/tv/5", served(f"{API}/tv/5", {}, 404))
+    silent = InMemoryOutboundHttp()
+
+    assert await provider(nothing).search("season", "Nothing") == []
+    assert await provider(gone).search("season", "tmdb:5") == []
+    assert await provider(silent).search("season", "movie/603") == []
+    assert await provider(silent).find("episode", ["imdb:tt0000001"]) == []
+    assert silent.requests == []
+
+
+async def test_a_season_and_an_episode_are_fetched_in_one_request() -> None:
+    """Named as other TV is."""
+    http = series_world()
+
+    season = await provider(http).fetch("season", "1396-2")
+    one = await provider(http).fetch("episode", "1396-2-1")
+
+    assert season.fields == {
+        "url": "https://www.themoviedb.org/tv/1396/season/2",
+        "name": "Breaking Bad: Season 2",
+        "series": "Breaking Bad",
+        "season_number": 2,
+        "overview": "Deeper in.",
+        "air_date": "2009-03-08",
+        "air_year": 2009,
+        "number_of_episodes": 13,
+        "networks": ["AMC"],
+    }
+    assert (one.fields["series"], one.fields["episode_number"]) == ("Breaking Bad", 1)
+    assert (one.fields["runtime"], one.image) == (47, "still1.jpg")
+    assert paths(http) == ["/tv/1396", "/tv/1396"]
+
+
+async def test_a_season_page_links_its_series_and_episodes() -> None:
+    """And an episode page its series and season."""
+    source = provider(series_world())
+
+    season = await source.record("season", "1396-2")
+    one = await source.record("episode", "1396-2-1")
+
+    assert (season.summary, season.record.details) == (
+        "Deeper in.",
+        ("2009 · 13 episodes",),
+    )
+    assert [(g.key, len(g.records)) for g in season.related] == [
+        ("series", 1),
+        ("episodes", 2),
+    ]
+    assert [(g.key, g.records[0].external_id) for g in one.related] == [
+        ("series", "1396"),
+        ("season", "1396-2"),
+    ]
+
+
+async def test_a_series_page_lists_its_seasons() -> None:
+    """With the cast and creators."""
+    source = provider(series_world())
+
+    page = await source.record("tv", "1396")
+
+    assert [c.external_id for c in page.related[-1].records] == ["1396-0", "1396-2"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "number"),
+    [
+        ("season", "1396"),
+        ("season", "1396-9"),
+        ("season", "5-1"),
+        ("episode", "1396-2-9"),
+        ("episode", "1396-2"),
+    ],
+)
+async def test_a_missing_part_is_not_found(kind: str, number: str) -> None:
+    """A bad number, or one the series does not have."""
+    http = series_world()
+    http.reply(f"{API}/tv/5", served(f"{API}/tv/5", {}, 404))
+
+    with pytest.raises(NotFoundError):
+        await provider(http).fetch(kind, number)
+
+
+async def test_an_episode_with_no_name_is_unreadable() -> None:
+    """It could not be shown."""
+    body = {**SERIES, "season/2": {"episodes": [episode(1, name=None)]}}
+
+    with pytest.raises(ProviderUnavailableError):
+        await provider(series_world(body)).record("episode", "1396-2-1")

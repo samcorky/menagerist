@@ -69,11 +69,9 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.record_identifiers import identifiers
+from app.modules.enrichment.domain.series_parts import parse_series_part
 from app.modules.enrichment.domain.source_health import SourceFailure
-from app.modules.enrichment.domain.tvmaze_identifiers import (
-    parse_tvmaze_part,
-    parse_tvmaze_reference,
-)
+from app.modules.enrichment.domain.tvmaze_identifiers import parse_tvmaze_reference
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
     OutboundReplyError,
@@ -317,7 +315,7 @@ class TvmazeProvider:
         TVmaze searches neither by name, so the best match among its series is read
         with all of them, in one request.
         """
-        wanted = parse_tvmaze_part(query)
+        wanted = parse_series_part(query)
         name = wanted.name if wanted else query
         reference = parse_tvmaze_reference(name)
         if reference is not None:
