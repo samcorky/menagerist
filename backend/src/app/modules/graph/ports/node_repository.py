@@ -4,7 +4,7 @@ if TYPE_CHECKING:
     import builtins
     import collections.abc
     import uuid
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
     from datetime import datetime
 
     from app.modules.graph.domain.aggregate import (
@@ -307,6 +307,12 @@ class NodeRepository(Protocol):
 
     async def clear_type(self, type_slug: str, *, scope: ContentFilter) -> None:
         """Null out `type` on all non-deleted nodes that reference `type_slug`."""
+        ...
+
+    async def types_of(
+        self, node_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, str]:
+        """Return the type slug of each of these non-deleted nodes that has one."""
         ...
 
     async def ids_with_attribute_value(

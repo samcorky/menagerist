@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Sequence
 
     from app.modules.enrichment.ports.item_types import ItemType, TypeRef
     from app.shared_kernel.content_filter import ContentFilter
@@ -28,6 +29,18 @@ class InMemoryItemTypes:
         """Return the type, or `None` if unknown or not in `scope`."""
         found = self._types.get(type_id)
         return found[1] if found and scope.covers(found[0]) else None
+
+    async def lineages(
+        self, item_ids: Sequence[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, tuple[uuid.UUID, ...]]:
+        """Return each seen item's type id and its parent's."""
+        found: dict[uuid.UUID, tuple[uuid.UUID, ...]] = {}
+        for item_id in item_ids:
+            item = await self.of_item(item_id, scope=scope)
+            if item is not None and item.type is not None:
+                above = (item.type.parent_id,) if item.type.parent_id else ()
+                found[item_id] = (item.type.id, *above)
+        return found
 
     async def of_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter

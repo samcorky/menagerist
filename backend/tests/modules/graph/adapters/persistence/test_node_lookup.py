@@ -123,3 +123,21 @@ async def test_ids_with_attribute_value_matches_a_number_as_a_number(
     )
 
     assert found == [five.id]
+
+
+async def test_types_of_gives_each_live_typed_item_its_type(
+    db_session: AsyncSession,
+) -> None:
+    """Untyped, deleted, other people's and unasked items are left out."""
+    repo = SqlAlchemyNodeRepository(db_session)
+    film, untyped, gone = _node("A"), _node("B", type_=None), _node("C")
+    gone.soft_delete()
+    theirs, unasked = _node("D", owner=OTHER), _node("E")
+    for node in (film, untyped, gone, theirs, unasked):
+        await repo.add(node)
+
+    found = await repo.types_of(
+        [film.id, untyped.id, gone.id, theirs.id], scope=ContentFilter.of(OWNER)
+    )
+
+    assert found == {film.id: "film"}

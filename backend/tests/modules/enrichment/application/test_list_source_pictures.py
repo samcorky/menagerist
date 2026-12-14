@@ -2,6 +2,8 @@
 
 import uuid
 
+import pytest
+
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -13,6 +15,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_reposi
 )
 from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
     InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
 )
 from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
     InMemoryProviderSettings,
@@ -28,6 +33,8 @@ from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
@@ -50,7 +57,11 @@ def _provider(key: str) -> InMemoryEnrichmentProvider:
 
 
 async def _use_case(
-    links: list[EnrichmentLink], *, enabled: list[str]
+    links: list[EnrichmentLink],
+    *,
+    enabled: list[str],
+    item_types: InMemoryItemTypes | None = None,
+    listed: dict[uuid.UUID, list[str]] | None = None,
 ) -> ListSourcePictures:
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
@@ -60,11 +71,21 @@ async def _use_case(
     )
     for link in links:
         await repos.links.add(link)
+    for type_id, providers in (listed or {}).items():
+        await repos.type_sources.replace_for_type(
+            type_id,
+            [
+                TypeSource.create(ALICE.id, type_id, key, "thing", {}, position)
+                for position, key in enumerate(providers)
+            ],
+            owner_id=ALICE.id,
+        )
     return ListSourcePictures(
         repos,
         InMemoryAccessGuard(),
         ProviderRegistry([_provider("films"), _provider("books")]),
         InMemoryProviderSettings(enabled),
+        item_types or InMemoryItemTypes(),
     )
 
 
@@ -75,7 +96,7 @@ def _link(item: uuid.UUID, provider: str, image: str | None) -> EnrichmentLink:
 
 
 async def test_each_item_gets_the_picture_of_its_first_source_that_has_one() -> None:
-    """In the order of the sources' keys, so the answer does not change by chance."""
+    """With no order from a type, by the sources' keys, so it does not change."""
     use_case = await _use_case(
         [
             _link(A, "films", "f.jpg"),
@@ -92,6 +113,38 @@ async def test_each_item_gets_the_picture_of_its_first_source_that_has_one() -> 
         A: ("books", "b.jpg"),
         C: ("films", "c.jpg"),
     }
+
+
+@pytest.mark.parametrize(
+    ("own", "parent", "chosen"),
+    [
+        (["films", "books"], [], "films"),
+        ([], ["films", "books"], "films"),
+        (["books"], ["films"], "books"),
+        (["films"], [], "films"),
+        ([], [], "books"),
+    ],
+)
+async def test_the_types_order_of_sources_decides_between_pictures(
+    own: list[str], parent: list[str], chosen: str
+) -> None:
+    """The type's own list, else its parent's; a source in neither comes after."""
+    above = TypeRef(id=uuid.uuid4(), slug="up", parent_id=None, field_keys=frozenset())
+    mine = TypeRef(
+        id=uuid.uuid4(), slug="mine", parent_id=above.id, field_keys=frozenset()
+    )
+    types = InMemoryItemTypes()
+    types.add_item(ALICE.id, A, ItemType(type=mine))
+    use_case = await _use_case(
+        [_link(A, "films", "f.jpg"), _link(A, "books", "b.jpg")],
+        enabled=["films", "books"],
+        item_types=types,
+        listed={mine.id: own, above.id: parent},
+    )
+
+    found = await use_case.handle(ListSourcePicturesQuery(item_ids=[A]), ALICE)
+
+    assert found[A].provider == chosen
 
 
 async def test_a_picture_from_a_source_that_is_off_is_not_offered() -> None:

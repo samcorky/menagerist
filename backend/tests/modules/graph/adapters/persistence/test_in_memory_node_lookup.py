@@ -135,3 +135,17 @@ async def test_ids_with_attribute_value_matches_a_number_as_a_number() -> None:
         await repo.ids_with_attribute_value("film", "ident", 1, scope=scope, limit=5)
         == []
     )
+
+
+async def test_types_of_gives_each_live_typed_item_its_type() -> None:
+    """Untyped, deleted, other people's and unasked items are left out."""
+    film, untyped, gone = _node("A"), _node("B", type_=None), _node("C")
+    gone.soft_delete()
+    theirs, unasked = _node("D", owner=OTHER), _node("E")
+    repo = await _repo(film, untyped, gone, theirs, unasked)
+
+    found = await repo.types_of(
+        [film.id, untyped.id, gone.id, theirs.id], scope=ContentFilter.of(OWNER)
+    )
+
+    assert found == {film.id: "film"}
