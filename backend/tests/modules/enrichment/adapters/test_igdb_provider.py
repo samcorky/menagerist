@@ -215,6 +215,35 @@ async def test_a_game_is_fetched_by_its_number() -> None:
     assert page.record.details == ("2015", "PC, PlayStation 4")
 
 
+async def test_a_games_numbers_elsewhere_are_kept_as_shared_ids() -> None:
+    """Stores that number a game once are kept; a shop's editions and video are not."""
+
+    def other(source: str, uid: str) -> dict[str, object]:
+        return {"uid": uid, "external_game_source": {"name": source}}
+
+    elsewhere = [
+        other("Steam", "292030"),
+        other("GOG", "1207664663"),
+        other("Epic Games Store", "Abc123"),
+        other("GiantBomb", "41484"),
+        other("Amazon", "B00WTI3SGO"),
+        other("Twitch", "115977"),
+        other("Steam", "not a number"),
+        {"uid": "5"},
+    ]
+    http = Igdb(([GAME | {"external_games": elsewhere}], 200))
+
+    record = await igdb(http).fetch("game", "1942")
+
+    assert record.identifiers == (
+        "epicgames:abc123",
+        "giantbomb:41484",
+        "gog:1207664663",
+        "steam:292030",
+    )
+    assert "external_games.uid" in http.requests[1].content.decode()
+
+
 async def test_a_sparse_or_odd_game_still_reads() -> None:
     """Missing and foreign values are empty; a row with no name is no result."""
     odd = {

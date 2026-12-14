@@ -30,6 +30,11 @@ from app.modules.enrichment.domain.record_identifiers import (
         ("olwork", "OL45804W", "olwork:OL45804W"),
         ("olwork", "/works/OL45804W", "olwork:OL45804W"),
         ("olwork", "OL7353617M", None),
+        ("steam", "620", "steam:620"),
+        ("gog", "1207664663", "gog:1207664663"),
+        ("giantbomb", "3030-21662", None),
+        ("epicgames", "Fortnite", "epicgames:fortnite"),
+        ("epicgames", "no spaces", None),
     ],
 )
 def test_an_identifier_is_kept_in_one_form_or_not_at_all(

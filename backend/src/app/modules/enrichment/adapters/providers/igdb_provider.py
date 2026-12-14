@@ -50,6 +50,7 @@ from app.modules.enrichment.domain.provider import (
     RelatedRecords,
     SourceRecord,
 )
+from app.modules.enrichment.domain.record_identifiers import identifiers
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_reply import (
@@ -107,8 +108,17 @@ _GAME_FIELDS: Final = (
     + "involved_companies.company.logo.image_id,"
     + "platforms.url,platforms.platform_logo.image_id,"
     + "platforms.versions.name,platforms.versions.platform_logo.image_id,"
-    + "age_ratings.organization.name,age_ratings.rating_category.rating"
+    + "age_ratings.organization.name,age_ratings.rating_category.rating,"
+    + "external_games.uid,external_games.external_game_source.name"
 )
+# IGDB's names for the other places that number a game, by the shared id each gives.
+# Amazon numbers each boxed edition apart, so it names no game.
+_ELSEWHERE: Final = {
+    "Steam": "steam",
+    "GOG": "gog",
+    "Epic Games Store": "epicgames",
+    "GiantBomb": "giantbomb",
+}
 _PLATFORM_FIELDS: Final = (
     "name,abbreviation,alternative_name,generation,platform_family.name,summary,url,"
     + "platform_logo.image_id,versions.name,versions.platform_logo.image_id"
@@ -228,6 +238,7 @@ class IgdbProvider:
             kind=kind,
             fields=fields,
             image=_picture_of(kind, row),
+            identifiers=_shared_ids(row),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
@@ -541,6 +552,15 @@ def _related(row: dict[str, object]) -> tuple[RelatedRecords, ...]:
         RelatedRecords(key=key, label=label, kind=kind, records=tuple(records))
         for key, label, kind, records in groups
         if records
+    )
+
+
+def _shared_ids(row: dict[str, object]) -> tuple[str, ...]:
+    """The numbers other services know the game by."""
+    return identifiers(
+        (scheme, other.get("uid"))
+        for other in _objects(row.get("external_games"))
+        if (scheme := _ELSEWHERE.get(_name(other.get("external_game_source")) or ""))
     )
 
 
