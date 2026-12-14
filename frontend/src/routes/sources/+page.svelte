@@ -13,6 +13,7 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
+	import { inSentence } from '$lib/item-sources';
 	import { addFromRecord } from '$lib/add-from-record';
 	import { auth } from '$lib/auth.svelte.js';
 	import { delayedLoading } from '$lib/delayed-loading.svelte.js';
@@ -331,7 +332,7 @@
 			<section aria-label={`${chosen.label} · ${chosen.source}`}>
 				{#if records.length === 0}
 					<p class="text-sm text-muted-foreground">
-						{chosen.source} has no {chosen.label.toLowerCase()} for “{q}”.
+						{chosen.source} has no {inSentence(chosen.label)} for “{q}”.
 					</p>
 				{:else}
 					<ul class="divide-y rounded-xl border bg-card">

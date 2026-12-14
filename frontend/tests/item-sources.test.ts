@@ -15,6 +15,7 @@ import {
 	enrichSummary,
 	fieldsToUpdate,
 	updateLine,
+	inSentence,
 	searchLabel,
 	searchStart,
 	withLink,
@@ -132,6 +133,12 @@ describe('actionsFor', () => {
 describe('enrichLabel', () => {
 	it('names the action by the source, which is also its accessible name', () => {
 		expect(enrichLabel(source())).toBe('Enrich from Film database');
+	});
+});
+
+describe('inSentence', () => {
+	it('keeps the capitals of an acronym and drops a plain one', () => {
+		expect(['TV seasons', 'People'].map(inSentence)).toEqual(['TV seasons', 'people']);
 	});
 });
 

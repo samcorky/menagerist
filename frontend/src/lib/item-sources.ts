@@ -66,12 +66,17 @@ export function withoutLink(sources: ItemSourceResponse[], provider: string): It
 }
 
 /**
- * The label of the search box: "Search films", "Search TV series". A kind's name starts with a
- * capital, which a sentence drops, unless the name starts with an acronym.
+ * A kind's name as it reads mid-sentence: "films", "TV series". It starts with a capital,
+ * which a sentence drops, unless the name starts with an acronym.
  */
-export function searchLabel(kindLabel: string): string {
+export function inSentence(kindLabel: string): string {
 	const acronym = /^[A-Z]{2}/.test(kindLabel);
-	return `Search ${acronym ? kindLabel : kindLabel.charAt(0).toLowerCase() + kindLabel.slice(1)}`;
+	return acronym ? kindLabel : kindLabel.charAt(0).toLowerCase() + kindLabel.slice(1);
+}
+
+/** The label of the search box: "Search films", "Search TV series". */
+export function searchLabel(kindLabel: string): string {
+	return `Search ${inSentence(kindLabel)}`;
 }
 
 /** The text a search starts from: the item's name, so a first look needs no typing. */
