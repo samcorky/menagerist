@@ -62,6 +62,7 @@ const REVIEW = {
 			outcome: 'differ',
 			offers: offers('length', 136, 150),
 			proposed: 136,
+			combined: false,
 			chosen_from: ['wikidata'],
 			status: 'new',
 			ticked: true
@@ -72,6 +73,7 @@ const REVIEW = {
 			outcome: 'agree',
 			offers: offers('year', '1999', '1999-03-31'),
 			proposed: '1999-03-31',
+			combined: false,
 			chosen_from: ['tmdb'],
 			status: 'new',
 			ticked: true
@@ -82,6 +84,7 @@ const REVIEW = {
 			outcome: 'agree',
 			offers: offers('title', 'The Matrix', 'The Matrix'),
 			proposed: 'The Matrix',
+			combined: false,
 			chosen_from: ['wikidata', 'tmdb'],
 			status: 'same',
 			ticked: false
@@ -166,6 +169,70 @@ test('the sources are compared and the picked values applied', async ({ page, re
 	]);
 });
 
+test('a list is combined or taken from one source', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Record'));
+	const item = await makeItem(request, 'Abbey Road', type.slug);
+	const applied: unknown[] = [];
+	const lists = {
+		...REVIEW,
+		fields: { genres: 'Genres', tracks: 'Tracks' },
+		taken_keys: ['genres', 'name', 'tracks'],
+		unmapped: [],
+		rows: [
+			{
+				target: 'genres',
+				current: null,
+				outcome: 'merged',
+				combined: true,
+				offers: offers('genres', ['Rock'], ['Rock', 'Pop']),
+				proposed: ['Rock', 'Pop'],
+				chosen_from: ['wikidata', 'tmdb'],
+				status: 'new',
+				ticked: true
+			},
+			{
+				target: 'tracks',
+				current: null,
+				outcome: 'differ',
+				combined: false,
+				offers: offers(
+					'tracks',
+					['A1. Come Together', 'A2. Something'],
+					['A1. Come Together (4:21)', 'A2. Something (3:03)']
+				),
+				proposed: ['A1. Come Together', 'A2. Something'],
+				chosen_from: ['wikidata'],
+				status: 'new',
+				ticked: true
+			}
+		]
+	};
+	const dialog = await openReview(page, item.id, applied, lists);
+	await expect(dialog.getByTestId('combined-row')).toHaveCount(2);
+	await expect(dialog.getByLabel('Whose Genres')).toHaveValue('');
+	await dialog.getByLabel('Whose Tracks').selectOption('tmdb');
+	await expect(dialog).toContainText('A1. Come Together (4:21)');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: `${shots}/lists-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: `${shots}/lists-phone.png` });
+	}
+	await dialog.getByRole('button', { name: 'Apply (2)' }).click();
+
+	await expect(page.getByText('Filled in 2 fields')).toBeVisible();
+	expect(applied).toEqual([
+		{
+			version: REVIEW.version,
+			fields: [{ target: 'genres' }, { target: 'tracks', provider: 'tmdb' }],
+			records: {},
+			mappings: {}
+		}
+	]);
+});
+
 test('one source alone offers no combined review', async ({ page, request }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'The Matrix', type.slug);
@@ -190,6 +257,7 @@ test('a value with nowhere to go can be given a field on this item', async ({ pa
 		outcome: 'only',
 		offers: [{ provider: 'tmdb', source_field: 'tagline', value: 'Free your mind' }],
 		proposed: 'Free your mind',
+		combined: false,
 		chosen_from: ['tmdb'],
 		status: 'new',
 		ticked: true
@@ -363,6 +431,7 @@ test('a value that is not a choice yet is added only when ticked (#965)', async 
 								outcome: 'only',
 								offers: [{ provider: 'wikidata', source_field: 'genres', value: ['Western'] }],
 								proposed: ['Western'],
+								combined: false,
 								chosen_from: ['wikidata'],
 								status: 'new',
 								ticked: true
