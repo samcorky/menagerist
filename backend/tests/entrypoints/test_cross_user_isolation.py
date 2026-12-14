@@ -525,6 +525,7 @@ ALLOWED: dict[Route, str] = {
     ("POST", "/api/v1/edge-types"): VOCABULARY,
     ("PATCH", "/api/v1/edge-types/{edge_type_id}"): VOCABULARY,
     ("POST", "/api/v1/presets"): CREATES_OWN,
+    ("POST", "/api/v1/places/areas"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import/plan"): CREATES_OWN,
     ("GET", "/api/v1/bundles/export"): EXPORT_BY_IDS,
@@ -556,6 +557,7 @@ class Seed:
     asset: str
     staged: str
     preset: str
+    area: str
     user: str
     token: str
     run: str
@@ -575,6 +577,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "user_id": lambda s: s.user,
     "token_id": lambda s: s.token,
     "preset_id": lambda s: s.preset,
+    "area_id": lambda s: s.area,
     "pack_id": lambda _: PACK_ID,
     "entry_id": lambda _: "condition-grades",
     "key": lambda _: "rating",
@@ -615,6 +618,9 @@ _CSV_IMPORT: dict[str, Any] = {
 }
 BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateNodeRequest": lambda s: {"json": {"name": "Stolen"}},
+    "CreateAreaRequest": lambda s: {
+        "json": {"name": "Mine", "outline": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}
+    },
     "DuplicateNodeRequest": lambda s: {"json": {"name": "Stolen copy"}},
     "PromoteExtraSchemaFieldRequest": lambda s: {"json": {"node_type_id": s.film}},
     "ParentChangeRequest": lambda s: {"json": {"parent": None}},
@@ -1255,6 +1261,15 @@ class World:
                 },
             )
         )
+        area = _created(
+            a.post(
+                "/api/v1/places/areas",
+                json={
+                    "name": "Alpha wood",
+                    "outline": [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+                },
+            )
+        )
         installed = a.put(f"/api/v1/examples/{PACK_ID}/installation")
         assert installed.status_code == 200, installed.text
         runs = self._seed_runs(ALICE, uuid.UUID(item["id"]), uuid.UUID(item2["id"]))
@@ -1275,6 +1290,7 @@ class World:
             asset=asset["asset_id"],
             staged=staged["id"],
             preset=preset["id"],
+            area=area["id"],
             user=str(user.id),
             token=str(token),
         )

@@ -53,6 +53,7 @@ class _SnapshotWithoutLinks(InMemoryUserDatabaseSnapshot):
                     ENRICHMENT_TABLE,
                     REJECTED_TABLE,
                     TYPE_SOURCES_TABLE,
+                    "data/areas.ndjson",
                 }
                 if member.name not in dropped:
                     yield member

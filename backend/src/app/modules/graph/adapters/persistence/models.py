@@ -7,7 +7,12 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.database import Base
-from app.platform.orm_mixins import IdentifiableMixin, OwnedMixin, SoftDeletableMixin
+from app.platform.orm_mixins import (
+    IdentifiableMixin,
+    OwnedMixin,
+    SoftDeletableMixin,
+    TimestampedMixin,
+)
 
 
 def _epoch(column: str) -> str:
@@ -51,6 +56,16 @@ class NodeTypeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     settings: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
+
+
+class AreaModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
+    """ORM row for a named area: its rings of [longitude, latitude] corners."""
+
+    __tablename__ = "areas"
+    __table_args__ = (Index("ix_areas_owner_id", "owner_id"),)
+
+    name: Mapped[str]
+    outline: Mapped[list[list[list[float]]]] = mapped_column(JSONB)
 
 
 class NodePointModel(Base):

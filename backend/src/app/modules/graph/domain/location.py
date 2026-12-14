@@ -10,10 +10,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from app.shared_kernel.outline import Outline, Ring  # noqa: TC001
+
 # The mean radius of the Earth (IUGG), for the great-circle distance on a sphere.
 EARTH_RADIUS_M: Final = 6_371_008.8
 # How many items a group lists when they are all at one spot.
 SPOT_ITEMS: Final = 10
+# How close to an edge still counts as on it, in degrees: PostgreSQL's own slack.
+EDGE_SLACK: Final = 1e-6
 # Half way round the world: nothing is farther.
 MAX_RADIUS_M: Final = math.pi * EARTH_RADIUS_M
 
@@ -118,6 +122,49 @@ def in_box(lat: float, lon: float, box: Box) -> bool:
     if box.west <= box.east:
         return box.west <= lon <= box.east
     return lon >= box.west or lon <= box.east
+
+
+def _on_edge(
+    x: float, y: float, a: tuple[float, float], b: tuple[float, float]
+) -> bool:
+    """Whether (x, y) lies on the line from `a` to `b`, as PostgreSQL judges it."""
+    (ax, ay), (bx, by) = a, b
+    cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+    length = math.hypot(bx - ax, by - ay)
+    if abs(cross) > EDGE_SLACK * max(length, 1.0):
+        return False
+    return (
+        min(ax, bx) - EDGE_SLACK <= x <= max(ax, bx) + EDGE_SLACK
+        and min(ay, by) - EDGE_SLACK <= y <= max(ay, by) + EDGE_SLACK
+    )
+
+
+def _ring_covers(ring: Ring, x: float, y: float) -> bool:
+    """Whether the ring holds the point, its edge included."""
+    inside = False
+    for a, b in zip(ring, ring[1:] + ring[:1], strict=True):
+        if _on_edge(x, y, a, b):
+            return True
+        (ax, ay), (bx, by) = a, b
+        if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+            inside = not inside
+    return inside
+
+
+def in_outline(lat: float, lon: float, outline: Outline) -> bool:
+    """Whether a point is inside an area: an odd number of its rings cover it.
+
+    The rings are read flat, as longitude and latitude on a plane, which is how they
+    are drawn. A point on an edge counts as covered by that ring.
+    """
+    return sum(_ring_covers(ring, lon, lat) for ring in outline) % 2 == 1
+
+
+def box_of(outline: Outline) -> Box:
+    """The smallest box holding every corner."""
+    lons = [lon for ring in outline for lon, _ in ring]
+    lats = [lat for ring in outline for _, lat in ring]
+    return Box(south=min(lats), west=min(lons), north=max(lats), east=max(lons))
 
 
 @dataclass(frozen=True, kw_only=True)
