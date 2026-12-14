@@ -56284,7 +56284,7 @@
               "type"
             ],
             "title": "By",
-            "description": "`field` for a text, choice, multiple-choice or yes/no field (named with `type` and `key`, or `origin`), `related` for the item at the other end of a `relationship`, `type` for the item type, `tag` for the tags."
+            "description": "`field` for a text, choice, multiple-choice, yes/no or location field (named with `type` and `key`, or `origin`), `related` for the item at the other end of a `relationship`, `type` for the item type, `tag` for the tags."
           },
           "type": {
             "anyOf": [
@@ -56333,6 +56333,23 @@
             ],
             "title": "Relationship",
             "description": "With `by` of related: the slug of the relationship. An item connected to two items is in both groups; one with no connection is unset."
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "city",
+                  "country",
+                  "region"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part",
+            "description": "With `by` of a location field: which part of each place's address names its group. Places without it are in the unknown group."
           },
           "direction": {
             "anyOf": [
@@ -56421,6 +56438,12 @@
             "by": "related",
             "direction": "out",
             "relationship": "made-by"
+          },
+          {
+            "by": "field",
+            "key": "filmed_at",
+            "part": "country",
+            "type": "film"
           }
         ]
       },

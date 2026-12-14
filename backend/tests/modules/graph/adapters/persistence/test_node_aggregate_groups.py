@@ -97,6 +97,13 @@ def _group(by: str, kind: str | None = None, key: str | None = None) -> Resolved
     )
 
 
+_BY_COUNTRY = ResolvedGroup(
+    group=GroupBy(by="field", type="film", key="at", part="country"),
+    kind="location",
+    sources=(MeasureSource(types=FILMS, key="at"),),
+)
+
+
 def _money(*pairs: tuple[str, float]) -> MeasureValue:
     return MeasureValue(
         currencies=tuple(CurrencyValue(currency=c, value=v) for c, v in pairs)
@@ -112,6 +119,22 @@ type Expected = dict[str | None, tuple[int, MeasureValue]]
 
 # label, grouping, what each group holds, and rows to add to `_DATA` for this case.
 CASES: list[tuple[str, ResolvedGroup, Expected, list[Row]]] = [
+    (
+        "by the country of a place, the rest unset",
+        _BY_COUNTRY,
+        {
+            "France": (1, _money(("GBP", 7))),
+            None: (8, _money(("GBP", 19), ("USD", 3))),
+        },
+        [
+            (
+                "film",
+                [],
+                {"price": _gbp(7), "at": {"lat": 1, "lon": 2, "country": "France"}},
+            ),
+            ("film", [], {"price": _gbp(1), "at": {"lat": 1, "lon": 2}}),
+        ],
+    ),
     (
         "by type, untyped is unset",
         _group("type"),

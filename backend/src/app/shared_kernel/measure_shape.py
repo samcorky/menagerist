@@ -14,13 +14,17 @@ aggregate endpoint, which takes its grouping for the whole request, does not acc
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
+from app.shared_kernel.place_parts import PLACE_PARTS
+
 FUNCTIONS: Final[frozenset[str]] = frozenset(
     {"count", "missing", "sum", "avg", "min", "max", "distinct"}
 )
 MEASURE_KEYS: Final[frozenset[str]] = frozenset({"fn", "type", "key", "origin"})
-# What a kept total may be split by; the aggregate endpoint groups by more.
-SPLITS: Final[frozenset[str]] = frozenset({"type", "tag"})
-STORED_MEASURE_KEYS: Final[frozenset[str]] = MEASURE_KEYS | {"by"}
+# What a kept total may be split by; the aggregate endpoint groups by more. A part of
+# an address splits by that part of a location field: `of`, or the measured field.
+SPLITS: Final[frozenset[str]] = frozenset({"type", "tag", *PLACE_PARTS})
+STORED_MEASURE_KEYS: Final[frozenset[str]] = MEASURE_KEYS | {"by", "of"}
+_PLACE_KEYS: Final[frozenset[str]] = frozenset({"type", "key", "origin"})
 MAX_FIELD_TEXT: Final = 200
 
 
@@ -67,11 +71,32 @@ def duplicate_measure_problem(measures: Sequence[Mapping[str, Any]]) -> str | No
     """
     seen: set[tuple[object, ...]] = set()
     for measure in measures:
-        key = tuple(measure.get(name) for name in ("fn", "type", "key", "origin", "by"))
+        of = measure.get("of") or {}
+        key = (
+            *(measure.get(name) for name in ("fn", "type", "key", "origin", "by")),
+            *(of.get(name) for name in ("type", "key", "origin")),
+        )
         if key in seen:
             return "A measure is listed more than once."
         seen.add(key)
     return None
+
+
+def _place_problem(raw: Mapping[str, Any]) -> str | None:
+    """What is wrong with the field a total is split by a part of, or None."""
+    of = raw.get("of")
+    by_part = raw.get("by") in PLACE_PARTS
+    if of is None:
+        if by_part and raw.get("key") is None and raw.get("origin") is None:
+            return f"Splitting by {raw['by']} needs a location field in `of`."
+        return None
+    if not by_part:
+        return "`of` goes with a split by country, region or city."
+    if not isinstance(of, Mapping) or set(of) - _PLACE_KEYS:
+        return "`of` is a field: `type` and `key`, or `origin`."
+    if of.get("key") is None and of.get("origin") is None:
+        return "`of` is a field: `type` and `key`, or `origin`."
+    return field_problem(of)
 
 
 def measure_shape_problem(raw: object, *, kept: bool = False) -> str | None:
@@ -87,6 +112,9 @@ def measure_shape_problem(raw: object, *, kept: bool = False) -> str | None:
     split = raw.get("by")
     if split is not None and (not isinstance(split, str) or split not in SPLITS):
         return f"`by` is one of {', '.join(sorted(SPLITS))}."
+    problem = _place_problem(raw)
+    if problem is not None:
+        return problem
     fn = raw.get("fn")
     # A list or object is unhashable: say so before looking it up in a set.
     if not isinstance(fn, str) or fn not in FUNCTIONS:

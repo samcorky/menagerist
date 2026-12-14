@@ -51,7 +51,7 @@ _DATA: list[tuple[str, dict[str, Any]]] = [
     ("film", {}),
     ("subfilm", {"price": _gbp(1.25), "rating": 3}),
     ("book", {"cost": _gbp(7), "rating": 100}),
-    ("place", {"at": {"lat": 51.5, "lon": -0.1}}),
+    ("place", {"at": {"lat": 51.5, "lon": -0.1, "country": "France"}}),
     ("place", {"at": {"lat": "51.5", "lon": -0.1}}),
     ("place", {}),
 ]
@@ -78,6 +78,11 @@ CASES: list[tuple[str, ResolvedMeasure, MeasureValue]] = [
     (
         "count places",
         _measure("count", "location", (("place",), "at")),
+        MeasureValue(value=1),
+    ),
+    (
+        "count the countries places are in",
+        _measure("distinct", "location", (("place",), "at")),
         MeasureValue(value=1),
     ),
     (
@@ -278,7 +283,7 @@ async def test_several_measures_answer_in_order(repository: NodeRepository) -> N
     answers = await repository.aggregate(
         scope=ContentFilter.of(ALICE),
         resolved=_resolved(),
-        measures=[CASES[10][1], CASES[0][1], CASES[12][1]],
+        measures=[CASES[11][1], CASES[0][1], CASES[13][1]],
     )
 
     assert [a.value for a in answers] == [13, 13, 2]

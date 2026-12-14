@@ -1,7 +1,7 @@
 import { everythingQuery } from '$lib/dashboard';
 import { preferences, type PreferenceOutcome } from '$lib/preferences.svelte';
 import type { Query } from '$lib/query/types';
-import { isSplit, type Total } from '$lib/totals';
+import { isPlacePart, isSplit, type PlaceField, type Total } from '$lib/totals';
 
 // The totals Home shows: a hidden per-person setting holding an object, `{ automatic, measures }`.
 // While `automatic` is true (the default) the client picks; otherwise `measures` is the person's
@@ -28,6 +28,14 @@ function measureOf(value: unknown): Total | null {
 		if (part !== undefined) total[name] = part;
 	}
 	if (isSplit(raw.by)) total.by = raw.by;
+	if (isPlacePart(raw.by) && typeof raw.of === 'object' && raw.of !== null) {
+		const of: PlaceField = {};
+		for (const name of ['type', 'key', 'origin'] as const) {
+			const part = text((raw.of as Record<string, unknown>)[name]);
+			if (part !== undefined) of[name] = part;
+		}
+		total.of = of;
+	}
 	return total;
 }
 

@@ -12,6 +12,7 @@ from typing import Any, Final, Literal, cast
 
 from app.modules.graph.domain.query import InvalidQueryError, RelationshipInfo
 from app.shared_kernel.measure_shape import field_problem, measure_shape_problem
+from app.shared_kernel.place_parts import PLACE_PARTS
 
 MAX_MEASURES: Final = 10
 # Totals and averages are given to this many decimal places, in SQL and in memory.
@@ -24,6 +25,8 @@ type GroupAxis = Literal["field", "type", "tag", "related"]
 type Direction = Literal["out", "in", "any"]
 type GroupOrder = Literal["key", "count", "measure"]
 type AggregateFn = Literal["count", "missing", "sum", "avg", "min", "max", "distinct"]
+
+type PlacePart = Literal["country", "region", "city"]
 
 # The kinds of field whose values name a group. A multiple-choice value is in one
 # group for each choice it holds.
@@ -42,6 +45,8 @@ _DISTINCT: Final = _ORDERED | {
     "phone",
     "choice",
     "boolean",
+    # The different countries the places are in.
+    "location",
 }
 KINDS_BY_FUNCTION: Final[Mapping[str, frozenset[str] | None]] = {
     # None: any kind, as the count is of items that have a value.
@@ -193,6 +198,8 @@ class GroupBy:
     origin: str | None = None
     relationship: str | None = None
     direction: Direction = "any"
+    # Which part of a location field's address names the groups.
+    part: PlacePart | None = None
     order: GroupOrder = "key"
     measure: int | None = None
     descending: bool | None = None
@@ -272,6 +279,16 @@ def _relation(
     return relationship, cast("Direction", direction or "any")
 
 
+def _place_part(raw: Mapping[str, Any], by: object, path: str) -> PlacePart | None:
+    """The `part` of a location field's address a grouping names groups by."""
+    part = raw.get("part")
+    if part is not None and (by != "field" or part not in PLACE_PARTS):
+        raise InvalidQueryError(
+            "`part` is city, country or region, with `by` of field.", path=path
+        )
+    return cast("PlacePart | None", part)
+
+
 def parse_group_by(raw: object) -> GroupBy:
     """Parse a request's grouping.
 
@@ -283,7 +300,7 @@ def parse_group_by(raw: object) -> GroupBy:
         raise InvalidQueryError("`group_by` is an object.", path=path)
     unknown = set(raw) - {
         "by", "type", "key", "origin", "relationship", "direction",
-        "order", "measure", "descending", "limit",
+        "order", "measure", "descending", "limit", "part",
     }  # fmt: skip
     if unknown:
         raise InvalidQueryError(
@@ -299,6 +316,7 @@ def parse_group_by(raw: object) -> GroupBy:
     if by != "field" and has_field:
         raise InvalidQueryError(f"Grouping by {by} takes no field to read.", path=path)
     relationship, direction = _relation(raw, by, path)
+    part = _place_part(raw, by, path)
     order, measure = _group_order(raw, path)
     descending = raw.get("descending")
     if descending is not None and not isinstance(descending, bool):
@@ -319,6 +337,7 @@ def parse_group_by(raw: object) -> GroupBy:
         origin=origin,
         relationship=relationship,
         direction=direction,
+        part=part,
         order=order,
         measure=measure,
         descending=descending,

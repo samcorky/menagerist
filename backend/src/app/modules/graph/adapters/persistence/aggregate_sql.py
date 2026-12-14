@@ -71,7 +71,7 @@ def _currency(source: MeasureSource) -> _Expr:
     return _str(NodeModel.attributes[source.key]["currency"])
 
 
-def _value(kind: str) -> Callable[[MeasureSource], _Expr]:
+def _value(kind: str, fn: str) -> Callable[[MeasureSource], _Expr]:
     """What one source reads, for a field of this kind."""
 
     def read(source: MeasureSource) -> _Expr:
@@ -87,6 +87,8 @@ def _value(kind: str) -> Callable[[MeasureSource], _Expr]:
         if kind == "boolean":
             return _typed(j, "boolean", cast(j, Boolean))
         if kind == "location":
+            if fn == "distinct":
+                return _str(j["country"])
             point = and_(
                 func.jsonb_typeof(j["lat"]) == "number",
                 func.jsonb_typeof(j["lon"]) == "number",
@@ -145,6 +147,8 @@ def _group_keys(group: ResolvedGroup) -> _Expr:
     reads = []
     for source in group.sources:
         j = NodeModel.attributes[source.key]
+        if group.group.part:
+            j = j[group.group.part]
         json_type = func.jsonb_typeof(j)
         if group.kind == "multichoice":
             # Only the text choices name a group, as in memory.
@@ -155,6 +159,7 @@ def _group_keys(group: ResolvedGroup) -> _Expr:
             )
             continue
         named = "boolean" if group.kind == "boolean" else "string"
+        # A location's group is named by one part of it, which is text.
         reads.append(
             (
                 NodeModel.type.in_(source.types),
@@ -252,7 +257,7 @@ def statement(
             else sql_null()
         )
         return build(label, func.count())
-    value = _by_type(measure, _value(measure.kind or ""))
+    value = _by_type(measure, _value(measure.kind or "", measure.measure.fn))
     if not measure.per_currency:
         return build(_function(measure, value))
     currency = _by_type(measure, _currency)

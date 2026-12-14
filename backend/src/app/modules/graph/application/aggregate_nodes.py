@@ -321,11 +321,32 @@ def _resolve_group(
             path="group_by",
         )
     (kind,) = kinds
-    if kind not in GROUPABLE_KINDS:
+    _check_groups_by(kind, grouping)
+    return ResolvedGroup(group=grouping, kind=kind, sources=_sources(by_key))
+
+
+def _check_groups_by(kind: str, grouping: GroupBy) -> None:
+    """Refuse a field whose values cannot name groups.
+
+    A location names them by one part of its address, so it needs to be told which.
+
+    Raises:
+        InvalidQueryError: For such a field, or a `part` of one that is no location.
+    """
+    if kind == "location":
+        if grouping.part is None:
+            raise InvalidQueryError(
+                "Group a location by its `part`: city, country or region.",
+                path="group_by",
+            )
+    elif grouping.part is not None:
+        raise InvalidQueryError(
+            f"A {kind} field has no {grouping.part}.", path="group_by"
+        )
+    elif kind not in GROUPABLE_KINDS:
         raise InvalidQueryError(
             f"Items cannot be grouped by a {kind} field.", path="group_by"
         )
-    return ResolvedGroup(group=grouping, kind=kind, sources=_sources(by_key))
 
 
 def _aligned(group: GroupValue, ready: Sequence[ResolvedMeasure | None]) -> GroupValue:
@@ -352,9 +373,8 @@ def _labelled(
 
 
 def _group(group: GroupValue, grouping: GroupBy) -> AggregateGroup:
-    label = (
-        UNSET_LABELS[grouping.by] if group.key is None else (group.label or group.key)
-    )
+    unset = "Unknown" if grouping.part else UNSET_LABELS[grouping.by]
+    label = unset if group.key is None else (group.label or group.key)
     return AggregateGroup(
         key=group.key, label=label, count=group.count, values=list(group.values)
     )

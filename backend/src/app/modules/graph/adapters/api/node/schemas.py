@@ -956,15 +956,22 @@ class NodeGroupByRequest(RequestModel):
                 {"by": "tag", "order": "count", "limit": 10},
                 {"by": "field", "type": "film", "key": "format"},
                 {"by": "related", "relationship": "made-by", "direction": "out"},
+                {
+                    "by": "field",
+                    "type": "film",
+                    "key": "filmed_at",
+                    "part": "country",
+                },
             ]
         }
     )
 
     by: Literal["field", "related", "tag", "type"] = Field(
         description=(
-            "`field` for a text, choice, multiple-choice or yes/no field (named with "
-            + "`type` and `key`, or `origin`), `related` for the item at the other "
-            + "end of a `relationship`, `type` for the item type, `tag` for the tags."
+            "`field` for a text, choice, multiple-choice, yes/no or location "
+            + "field (named with `type` and `key`, or `origin`), `related` for the "
+            + "item at the other end of a `relationship`, `type` for the item type, "
+            + "`tag` for the tags."
         )
     )
     type: str | None = Field(None, description="With `by` of field: the item type.")
@@ -977,6 +984,13 @@ class NodeGroupByRequest(RequestModel):
         description=(
             "With `by` of related: the slug of the relationship. An item connected "
             + "to two items is in both groups; one with no connection is unset."
+        ),
+    )
+    part: Literal["city", "country", "region"] | None = Field(
+        None,
+        description=(
+            "With `by` of a location field: which part of each place's address names "
+            + "its group. Places without it are in the unknown group."
         ),
     )
     direction: Literal["out", "in", "any"] | None = Field(
