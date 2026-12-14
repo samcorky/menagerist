@@ -77,6 +77,7 @@ from app.modules.settings.adapters.api.router import router as settings_router
 from app.modules.system.adapters.api.dependencies import get_branding, get_map_tiles
 from app.modules.system.adapters.api.router import (
     manifest_router as system_manifest_router,
+    places_router,
     probes_router as system_probes_router,
     public_router as public_system_router,
     router as system_router,
@@ -139,6 +140,7 @@ api_v1_router.include_router(session_router)
 api_v1_router.include_router(device_router)
 api_v1_router.include_router(token_router)
 api_v1_router.include_router(system_router)
+api_v1_router.include_router(places_router)
 
 api_router.include_router(api_v1_router)
 api_router.include_router(public_v1_router)

@@ -599,7 +599,7 @@ test('location field: filled by looking the place up', async ({ page }) => {
 		const real = await route.fetch();
 		await route.fulfill({ json: { ...(await real.json()), address_lookup: true } });
 	});
-	await page.route('**/api/v1/system/places?**', (route) =>
+	await page.route('**/api/v1/places/search', (route) =>
 		route.fulfill({
 			json: { places: [{ lat: 50.2632, lon: -5.051, label: 'Truro, Cornwall' }] }
 		})
