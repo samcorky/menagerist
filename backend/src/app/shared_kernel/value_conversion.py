@@ -20,6 +20,8 @@ MAX_TAG_LENGTH: Final = 64
 MAX_ORDERED_ITEMS: Final = 200
 
 _WEB_ADDRESS = re.compile(r"https?://[^\s]+")
+# `3:27` or `1:02:03`, as the frontend's duration fields read them.
+_CLOCK = re.compile(r"(\d+):([0-5]?\d)(?::([0-5]?\d))?")
 
 type Converter = Callable[[object], object | None]
 
@@ -44,6 +46,65 @@ def to_choice(value: object, options: Sequence[str]) -> str | None:
 def to_choices(value: object, options: Sequence[str]) -> list[str] | None:
     """The options `value` names, or `None`; what names none is left out."""
     return _chosen(value, options)[:MAX_ORDERED_ITEMS] or None
+
+
+def clock_seconds(text: str) -> int | None:
+    """The seconds in `3:27` or `1:02:03`, else `None`."""
+    found = _CLOCK.fullmatch(text.strip())
+    if found is None:
+        return None
+    seconds = 0
+    for part in found.groups():
+        if part is not None:
+            seconds = seconds * 60 + int(part)
+    return seconds
+
+
+def clock_time(seconds: int) -> str:
+    """Seconds as `3:27`, or `1:02:03` from an hour up."""
+    hours, rest = divmod(seconds, 3600)
+    minutes, rest = divmod(rest, 60)
+    if hours:
+        return f"{hours}:{minutes:02}:{rest:02}"
+    return f"{minutes}:{rest:02}"
+
+
+def _row_line(row: Mapping[str, object]) -> str | None:
+    """A row with a title as one line ("A1. Title (3:27)"), else `None`."""
+    title = row.get("title")
+    if not isinstance(title, str) or not title.strip():
+        return None
+    position, length = row.get("position"), row.get("duration")
+    line = f"{position}. {title.strip()}" if position else title.strip()
+    return f"{line} ({clock_time(length)})" if isinstance(length, int) else line
+
+
+def _cell(value: object, column: str, shape: str) -> object | None:
+    """One row's value for a column that holds `shape`, a JSON Schema type."""
+    if shape == "number":
+        return to_number(value) if _is_number(value) else None
+    if column == "duration" and isinstance(value, int):
+        return clock_time(value)
+    return _words(value)
+
+
+def to_group(value: object, columns: Sequence[str]) -> list[dict[str, object]] | None:
+    """Rows for a repeating group from a list of rows, or `None`.
+
+    `columns` are `key:type` for each column the group has. A row keeps what those
+    columns can hold, and one with nothing for any of them is left out.
+    """
+    if not isinstance(value, list):
+        return None
+    shapes = [column.rsplit(":", 1) for column in columns]
+    rows = []
+    for entry in value:
+        if not isinstance(entry, Mapping):
+            continue
+        cells = {key: _cell(entry.get(key), key, shape) for key, shape in shapes}
+        if row := {key: cell for key, cell in cells.items() if cell is not None}:
+            rows.append(row)
+    return rows[:MAX_ORDERED_ITEMS] or None
 
 
 class ConverterRegistry:
@@ -116,9 +177,12 @@ def to_location(value: object) -> dict[str, object] | None:
 
 
 def _words(value: object) -> str | None:
-    """One value as text, or `None` if it has none. A place is its name."""
+    """One value as text, or `None` if it has none.
+
+    A place is its name, and a row with a title (a track) is its line.
+    """
     if isinstance(value, Mapping):
-        value = value.get("label")
+        value = value.get("label") or _row_line(value)
     if isinstance(value, str):
         return value.strip() or None
     if _is_number(value):
@@ -174,7 +238,9 @@ def to_tags(value: object) -> list[str] | None:
 
 
 def to_ordered_list(value: object) -> list[str] | None:
-    """A list of strings, capped in number, else `None`."""
+    """A list of strings, capped in number, else `None`. A row becomes its line."""
+    if isinstance(value, list):
+        value = [_row_line(v) if isinstance(v, Mapping) else v for v in value]
     return _strings(value, cap=MAX_ORDERED_ITEMS)
 
 

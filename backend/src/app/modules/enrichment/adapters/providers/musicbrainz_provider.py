@@ -47,6 +47,7 @@ from app.shared_kernel.outbound_reply import (
     checked_get,
     json_object,
 )
+from app.shared_kernel.value_conversion import clock_time
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -580,10 +581,7 @@ def _duration(milliseconds: object) -> str | None:
     total = whole_number(milliseconds)
     if total is None or total <= 0:
         return None
-    seconds = round(total / 1000)
-    hours, rest = divmod(seconds, 3600)
-    minutes, secs = divmod(rest, 60)
-    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+    return clock_time(round(total / 1000))
 
 
 def _genres(body: Mapping[str, object]) -> list[str]:
@@ -613,12 +611,14 @@ def _media(body: Mapping[str, object]) -> list[dict[str, object]]:
     return [_object(entry) for entry in _list(body.get("media"))]
 
 
-def _tracks(media: Sequence[Mapping[str, object]]) -> tuple[list[str], int]:
-    """The track list as lines ("3. Title (3:27)") and the whole length in seconds.
+def _tracks(
+    media: Sequence[Mapping[str, object]],
+) -> tuple[list[dict[str, object]], int]:
+    """The track list as rows of position, title and seconds, and the whole length.
 
     Discs are numbered ahead of the track when there are several ("2-3.").
     """
-    lines: list[str] = []
+    rows: list[dict[str, object]] = []
     total_ms = 0
     for disc, entry in enumerate(media, start=1):
         for track in _list(entry.get("tracks")):
@@ -629,12 +629,14 @@ def _tracks(media: Sequence[Mapping[str, object]]) -> tuple[list[str], int]:
             length = whole_number(item.get("length"))
             if length and length > 0:
                 total_ms += length
-            number = _text(item.get("number")) or str(len(lines) + 1)
+            number = _text(item.get("number")) or str(len(rows) + 1)
             where = f"{disc}-{number}" if len(media) > 1 else number
-            when = _duration(item.get("length"))
-            if len(lines) < _MAX_TRACKS:
-                lines.append(f"{where}. {title}" + (f" ({when})" if when else ""))
-    return lines, total_ms // 1000
+            row: dict[str, object] = {"position": where, "title": title}
+            if length and length > 0:
+                row["duration"] = round(length / 1000)
+            if len(rows) < _MAX_TRACKS:
+                rows.append(row)
+    return rows, total_ms // 1000
 
 
 def _formats(media: Sequence[Mapping[str, object]]) -> list[str]:

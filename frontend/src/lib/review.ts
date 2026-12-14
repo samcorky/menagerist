@@ -1,3 +1,4 @@
+import { formatDuration } from '$lib/field-types/duration/format';
 import { locationText } from '$lib/field-types/location/format';
 import { placesBody, type PlaceChoices } from '$lib/place-choices';
 import type {
@@ -111,13 +112,30 @@ export function statusWords(status: FieldStatus | null): string {
 	return status === null ? 'No field fits yet' : STATUS_WORDS[status];
 }
 
+/** A row of a list, such as a track, as one line: "A1. So What (8:56)". */
+function rowText(row: Record<string, unknown>): string {
+	const { position, title, duration } = row;
+	const length = typeof duration === 'number' ? formatDuration(duration) : duration;
+	return `${position ? `${position}. ` : ''}${title}${length ? ` (${length})` : ''}`;
+}
+
+const isRow = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && 'title' in value;
+
 /** A value as text a person can read; nothing, an empty list and blank text are all empty. */
 export function valueText(value: unknown): string {
 	if (value === null || value === undefined) return '';
 	if (typeof value === 'string') return value;
 	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 	if (typeof value === 'number') return String(value);
-	if (Array.isArray(value)) return value.map(valueText).filter(Boolean).join(', ');
+	if (Array.isArray(value)) {
+		// Rows read as a list, one to a line.
+		return value
+			.map(valueText)
+			.filter(Boolean)
+			.join(value.some(isRow) ? '\n' : ', ');
+	}
+	if (isRow(value)) return rowText(value);
 	return locationText(value) || JSON.stringify(value);
 }
 

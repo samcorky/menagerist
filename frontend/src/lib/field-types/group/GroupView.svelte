@@ -5,7 +5,7 @@
 	import { getDescriptor } from '../registry';
 	import { orderedColumns } from './columns';
 
-	const VIEW_WIDGET_KINDS = new Set(['rating', 'quantity', 'money', 'location']);
+	const VIEW_WIDGET_KINDS = new Set(['rating', 'quantity', 'money', 'location', 'duration']);
 
 	type GroupRow = Record<string, unknown>;
 
