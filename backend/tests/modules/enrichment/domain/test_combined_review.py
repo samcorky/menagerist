@@ -23,7 +23,7 @@ FIELDS = {
     "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
     "born": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Born"),
     "height": FieldInfo(kind=TargetKind.NUMBER, label="Height"),
-    "aka": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Also known as"),
+    "tracks": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Tracks"),
 }
 
 
@@ -218,16 +218,34 @@ def test_lists_merge_keeping_the_persons_entries_first() -> None:
     """One of each, ignoring case, accents and spaces, in the sources' order."""
     review = combine(
         [
-            _source("wikidata", aka=["Zoe  EXAMPLE", "Z. E."]),
-            _source("tmdb", aka=["z. e.", "Zed"]),
+            _source("wikidata", tags=["Zoe  EXAMPLE", "Z. E."]),
+            _source("tmdb", tags=["z. e.", "Zed"]),
         ],
-        _item(attributes={"aka": ["Zoë Example"]}),
+        _item(tags=["Zoë Example"]),
     )
 
-    row = _row(review, "aka")
-    assert row.outcome is Outcome.MERGED
+    row = _row(review, "tags")
+    assert (row.outcome, row.combined) == (Outcome.MERGED, True)
     assert row.proposed == ["Zoë Example", "Z. E.", "Zed"]
     assert row.chosen_from == ("wikidata", "tmdb")
+    assert (row.status, row.ticked) == (FieldStatus.NEW, True)
+
+
+def test_an_ordered_list_is_taken_whole_from_the_first_source() -> None:
+    """Two track lists put together would be every track twice."""
+    review = combine(
+        [
+            _source("wikidata", tracks=["A1. One", "A2. Two"]),
+            _source("tmdb", tracks=["A1. One (3:00)", "A2. Two (4:00)"]),
+        ],
+        _item(),
+    )
+
+    row = _row(review, "tracks")
+    assert (row.outcome, row.combined) == (Outcome.DIFFER, False)
+    assert row.proposed == ["A1. One", "A2. Two"]
+    assert row.chosen_from == ("wikidata",)
+    assert [o.value for o in row.offers][1] == ["A1. One (3:00)", "A2. Two (4:00)"]
     assert (row.status, row.ticked) == (FieldStatus.NEW, True)
 
 
@@ -245,12 +263,12 @@ def test_a_list_with_nothing_to_add_needs_nothing() -> None:
 def test_an_entry_the_person_removed_stays_removed() -> None:
     """A source gave it once, and it is not there now."""
     review = combine(
-        [_source("wikidata", aka=["Zed", "Zee"])],
+        [_source("wikidata", tags=["Zed", "Zee"])],
         _item(),
-        given={"aka": {entry_key("ZED")}},
+        given={"tags": {entry_key("ZED")}},
     )
 
-    assert _row(review, "aka").proposed == ["Zee"]
+    assert _row(review, "tags").proposed == ["Zee"]
 
 
 def test_rows_follow_the_items_fields_and_the_rest_is_listed_apart() -> None:

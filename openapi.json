@@ -30228,7 +30228,8 @@
                         "tmdb"
                       ],
                       "status": "conflict",
-                      "ticked": false
+                      "ticked": false,
+                      "combined": false
                     }
                   ],
                   "unmapped": [],
@@ -50312,6 +50313,7 @@
                 "chosen_from": [
                   "tmdb"
                 ],
+                "combined": false,
                 "current": "1964",
                 "offers": [
                   {
@@ -50368,6 +50370,11 @@
             "$ref": "#/components/schemas/Outcome",
             "description": "`only` (one source gives it), `agree`, `differ`, or `merged` (a list taking entries from several)."
           },
+          "combined": {
+            "type": "boolean",
+            "title": "Combined",
+            "description": "Whether `proposed` is a list built from the item's entries and every source's, as for tags and multiple choice. One source's value can still be taken instead."
+          },
           "offers": {
             "items": {
               "$ref": "#/components/schemas/OfferResponse"
@@ -50403,6 +50410,7 @@
           "target",
           "current",
           "outcome",
+          "combined",
           "offers",
           "proposed",
           "chosen_from",
@@ -50416,6 +50424,7 @@
             "chosen_from": [
               "tmdb"
             ],
+            "combined": false,
             "current": "1964",
             "offers": [
               {

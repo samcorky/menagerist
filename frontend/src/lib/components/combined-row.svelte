@@ -3,7 +3,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
-	import { outcomeWords, shownValue } from '$lib/combined-review';
+	import { canPick, offerText, outcomeWords, shownValue } from '$lib/combined-review';
 	import { statusWords, valueText } from '$lib/review';
 
 	// One item field across the sources: whether to fill it, what the item holds, what would be
@@ -24,10 +24,10 @@
 		/** The name of each source, by key. */
 		sources: Record<string, string>;
 		ticked: boolean;
-		/** The source whose value is taken; null for a merged list. */
+		/** The source whose value is taken; null for a combined list. */
 		pick: string | null;
 		ontick: (on: boolean) => void;
-		onpick: (provider: string) => void;
+		onpick: (provider: string | null) => void;
 		/** Given for a field proposed in this review: stop proposing it. */
 		ondrop?: () => void;
 	} = $props();
@@ -76,17 +76,20 @@
 		<div class="min-w-0 space-y-1 text-sm">
 			<p class="text-xs text-muted-foreground">New</p>
 			<p class="break-words">{incoming}</p>
-			{#if row.outcome === 'differ' && pick !== null}
+			{#if canPick(row)}
 				<label class="sr-only" for="{id}-source">Whose {label}</label>
 				<NativeSelect.Root
 					id="{id}-source"
 					class="w-full"
-					value={pick}
-					onchange={(e) => onpick(e.currentTarget.value)}
+					value={pick ?? ''}
+					onchange={(e) => onpick(e.currentTarget.value || null)}
 				>
+					{#if row.combined}
+						<NativeSelect.Option value="">Combined</NativeSelect.Option>
+					{/if}
 					{#each row.offers as offer (offer.provider)}
 						<NativeSelect.Option value={offer.provider}>
-							{sources[offer.provider] ?? offer.provider}: {valueText(offer.value)}
+							{sources[offer.provider] ?? offer.provider}: {offerText(offer.value, valueText)}
 						</NativeSelect.Option>
 					{/each}
 				</NativeSelect.Root>

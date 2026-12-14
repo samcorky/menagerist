@@ -94,7 +94,11 @@ FIELDS = {
     "tags": FieldInfo(kind=TargetKind.TAGS, label="Tags"),
     "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
     "length": FieldInfo(kind=TargetKind.NUMBER, label="Length"),
-    "aka": FieldInfo(kind=TargetKind.ORDERED_LIST, label="Also known as"),
+    "aka": FieldInfo(
+        kind=TargetKind.MULTI_CHOICE,
+        label="Also known as",
+        options=("Matrix", "The One", "MTRX", "Mine"),
+    ),
 }
 WIKI = {"year": 1999, "length": 136, "aka": ["Matrix", "The One"]}
 FILMS = {"year": "1999-03-31", "length": 150, "aka": ["matrix", "MTRX"]}
@@ -261,7 +265,7 @@ async def test_each_source_is_matched_and_keeps_what_it_gave() -> None:
     }
     assert films.fields == {
         "year": value_hash("1999-03-31"),
-        "aka": value_hash(["matrix", "MTRX"]),
+        "aka": value_hash(["Matrix", "MTRX"]),
     }
     assert wiki.given == {"aka": sorted([entry_key("matrix"), entry_key("the one")])}
     assert films.given == {"aka": sorted([entry_key("matrix"), entry_key("mtrx")])}
@@ -534,7 +538,8 @@ async def test_a_new_field_is_reviewed_with_what_would_fill_it() -> None:
     )
 
     row = next(r for r in review.rows if r.target == "people")
-    assert row.proposed == ["Lana", "Lilly"]
+    assert [o.value for o in row.offers] == [["Lana"], ["Lilly"]]
+    assert row.proposed == ["Lana"]
     assert review.fields["people"] == "People"
     assert review.own_fields == ["people"]
     assert "people" in review.taken_keys
@@ -549,7 +554,7 @@ async def test_applying_adds_the_field_and_keeps_where_it_came_from() -> None:
     )
 
     item = await world.item()
-    assert item.attributes == {"people": ["Lana", "Lilly"]}
+    assert item.attributes == {"people": ["Lana"]}
     assert item.fields["people"].own
     wiki = await world.link("wiki")
     assert wiki is not None

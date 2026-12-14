@@ -18,9 +18,10 @@ from app.shared_kernel.text import fold
 from app.shared_kernel.three_way import FieldStatus, compare
 from app.shared_kernel.value_conversion import MAX_ORDERED_ITEMS, MAX_TAGS
 
+# The lists that take every source's entries, and how many each holds. An ordered
+# list is one sequence, such as a track list, so it is taken whole from one source.
 _LISTS = {
     TargetKind.TAGS: MAX_TAGS,
-    TargetKind.ORDERED_LIST: MAX_ORDERED_ITEMS,
     TargetKind.MULTI_CHOICE: MAX_ORDERED_ITEMS,
 }
 _WORDS = frozenset({TargetKind.TEXT, TargetKind.LONGTEXT})
@@ -62,7 +63,8 @@ class CombinedRow:
     """One item field, what each source offers for it and what is proposed.
 
     `offers` are in the order the field takes its sources. `chosen_from` names those
-    the proposed value comes from; for a list, those it gains an entry from.
+    the proposed value comes from; for a `combined` list, one that takes every
+    source's entries, those it gains an entry from.
     """
 
     target: str
@@ -74,6 +76,7 @@ class CombinedRow:
     chosen_from: tuple[str, ...]
     status: FieldStatus
     ticked: bool
+    combined: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,6 +163,7 @@ def _merged(
         chosen_from=tuple(dict.fromkeys(gained)),
         status=status,
         ticked=status in _TICKED,
+        combined=True,
     )
 
 

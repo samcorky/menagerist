@@ -2923,3 +2923,11 @@ Records, CDs and pressings (#1199), with the owner's own personal access token. 
 - **Lookups are kept for six hours at most,** which the setting enforces: the terms allow nothing shown to be older.
 - **One request a second,** within the 60 a minute Discogs allows with a token.
 - **Not yet done.** The terms ask for "Data provided by Discogs." directly beside its data with a link to the matching page. The notice shows where other sources' credits do, and each record links to its Discogs page, but the line is not beside every result or saved value.
+
+## An ordered list is taken whole from one source (2026-12-13)
+
+**Decision:** a review of all sources combines the entries of tags and multiple-choice fields only. An ordered list is treated like a single value: the first source in the type's order that has it, with the others there to pick. A combined field can also take one source's value instead; the response marks such a row `combined`.
+
+**Why:** an ordered list is one sequence. Two sources' track lists put together listed every track twice, because the two write the lines differently.
+
+**Cost:** genres or labels held in an ordered list field no longer combine. A tags or multiple-choice field does.

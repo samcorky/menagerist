@@ -284,7 +284,7 @@ def _differs(row: CombinedRow) -> bool:
 
 
 def _accepted(row: CombinedRow) -> AcceptedValue:
-    """The row as a value to take: a list takes every source's entries."""
+    """The row as a value to take: a list as it is proposed."""
     if isinstance(row.proposed, list):
         return AcceptedValue(target=row.target)
     return AcceptedValue(target=row.target, provider=row.chosen_from[0])

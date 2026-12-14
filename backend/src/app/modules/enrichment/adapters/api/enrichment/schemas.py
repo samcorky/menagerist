@@ -1188,6 +1188,7 @@ COMBINED_ROW_EXAMPLE: dict[str, Any] = {
     "chosen_from": ["tmdb"],
     "status": "conflict",
     "ticked": False,
+    "combined": False,
 }
 SOURCE_STATE_EXAMPLE: dict[str, Any] = {
     "provider": "wikidata",
@@ -1349,6 +1350,11 @@ class CombinedRowResponse(BaseModel):
         description="`only` (one source gives it), `agree`, `differ`, or `merged` "
         + "(a list taking entries from several)."
     )
+    combined: bool = Field(
+        description="Whether `proposed` is a list built from the item's entries and "
+        + "every source's, as for tags and multiple choice. One source's value can "
+        + "still be taken instead."
+    )
     offers: list[OfferResponse] = Field(
         description="Each source's value, in the order the field takes its sources."
     )
@@ -1373,6 +1379,7 @@ class CombinedRowResponse(BaseModel):
             chosen_from=list(row.chosen_from),
             status=row.status,
             ticked=row.ticked,
+            combined=row.combined,
         )
 
 
