@@ -23,7 +23,7 @@ _DRAIN_SECONDS = 30.0
 
 _UPLOAD_PATHS = frozenset({"/api/v1/media", "/api/v1/media/attachments"})
 _AVATAR_PATH = "/api/v1/me/avatar"
-_IMPORT_FILES_PATH = "/api/v1/imports/items/files"
+_IMPORT_FILES_PATH = "/api/v1/imports/items"
 _BACKUP_PATHS = frozenset(
     {
         "/api/v1/backups/upload",

@@ -24,7 +24,7 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("/api/v1/system/health/ready/detail", "get"): "system:diagnostics:read",
     ("/api/v1/enrichment/cache", "delete"): "enrichment:cache:clear",
     (
-        "/api/v1/enrichment/providers/{provider}/cache",
+        "/api/v1/enrichment/sources/{provider}/cache",
         "delete",
     ): "enrichment:cache:clear",
     ("/api/v1/backups", "get"): "backup:archive:read",
@@ -49,7 +49,7 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("/api/v1/scheduling/jobs", "get"): "scheduling:job:read",
     ("/api/v1/scheduling/jobs/{job_key}/runs", "get"): "scheduling:job:read",
     ("/api/v1/scheduling/jobs/{job_key}/run", "post"): "scheduling:job:run",
-    ("/api/v1/settings/schema", "get"): "settings:instance:read",
+    ("/api/v1/settings/instance/schema", "get"): "settings:instance:read",
     ("/api/v1/settings/instance", "get"): "settings:instance:read",
     ("/api/v1/settings/instance", "patch"): "settings:instance:write",
     ("/api/v1/settings/instance/{key}", "delete"): "settings:instance:write",
@@ -123,11 +123,11 @@ def test_documented_permission_matches_the_use_case() -> None:
 
 
 TOKEN_ROUTES = {
-    ("/api/v1/tokens", "get"),
-    ("/api/v1/tokens", "post"),
-    ("/api/v1/tokens/grants", "get"),
-    ("/api/v1/tokens/{token_id}", "delete"),
-    ("/api/v1/tokens/{token_id}/rotate", "post"),
+    ("/api/v1/me/tokens", "get"),
+    ("/api/v1/me/tokens", "post"),
+    ("/api/v1/me/tokens/grants", "get"),
+    ("/api/v1/me/tokens/{token_id}", "delete"),
+    ("/api/v1/me/tokens/{token_id}/rotate", "post"),
 }
 
 

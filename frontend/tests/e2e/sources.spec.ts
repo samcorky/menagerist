@@ -35,7 +35,7 @@ const film = (n: number, items: string[] = []) => ({
 	external_id: String(n),
 	title: `Star Trek ${n}`,
 	details: [String(1978 + n), 'The crew of the Enterprise.'],
-	image_url: `/api/v1/enrichment/providers/tmdb/images/poster${n}.jpg`,
+	image_url: `/api/v1/enrichment/sources/tmdb/images/poster${n}.jpg`,
 	url: `https://www.themoviedb.org/movie/${n}`,
 	item_ids: items,
 	edition_item_ids: [] as string[]
@@ -44,10 +44,10 @@ const film = (n: number, items: string[] = []) => ({
 const OWNED = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20';
 
 async function mock(page: Page, asked: unknown[] = [], typeIds: string[] = []) {
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/*', (route) =>
+	await page.route('**/api/v1/enrichment/sources/tmdb/images/*', (route) =>
 		route.fulfill({ contentType: 'image/png', body: PICTURE })
 	);
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
 	await page.route('**/api/v1/enrichment/lookup', (route) => {
 		asked.push(route.request().postDataJSON());
 		return route.fulfill({
@@ -295,7 +295,7 @@ test('several kinds can be chosen, with presets for the common sets', async ({ p
 			]
 		}
 	];
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: wide }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: wide }));
 	await page.goto('/sources?q=star%20trek');
 	await expect.poll(() => asked.length).toBeGreaterThan(0);
 

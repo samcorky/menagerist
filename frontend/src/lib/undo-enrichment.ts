@@ -27,7 +27,7 @@ export function announceApplied(
 }
 
 async function undo(itemId: string, undoId: string, onUndone: () => void) {
-	const result = await undoReview({ path: { node_id: itemId }, body: { undo_id: undoId } });
+	const result = await undoReview({ path: { item_id: itemId }, body: { undo_id: undoId } });
 	if (result.error) {
 		toast.error("Couldn't undo", {
 			description:

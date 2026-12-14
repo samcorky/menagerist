@@ -173,7 +173,7 @@ describe('pictures', () => {
 		provider,
 		label: provider,
 		ref: `${provider}-1`,
-		image_url: `/api/v1/enrichment/providers/${provider}/images/${provider}-1`,
+		image_url: `/api/v1/enrichment/sources/${provider}/images/${provider}-1`,
 		saved
 	});
 	const withPictures = (hasCover: boolean) => ({

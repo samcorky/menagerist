@@ -99,7 +99,7 @@ def test_a_new_install_lists_no_sources(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
     """Every source is off until an administrator turns it on."""
-    response = _client([], films, books).get("/api/v1/enrichment/providers")
+    response = _client([], films, books).get("/api/v1/enrichment/sources")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -109,7 +109,7 @@ def test_it_lists_the_sources_that_are_on_with_what_they_search(
     films: InMemoryEnrichmentProvider, books: InMemoryEnrichmentProvider
 ) -> None:
     """A source that is on is listed with its kinds, and one that is off is not."""
-    response = _client(["films"], films, books).get("/api/v1/enrichment/providers")
+    response = _client(["films"], films, books).get("/api/v1/enrichment/sources")
 
     assert response.status_code == 200
     assert response.json() == [
@@ -133,8 +133,8 @@ def test_open_library_is_listed_only_when_turned_on() -> None:
     off = _real_client(InMemoryProviderSettings())
     on = _real_client(InMemoryProviderSettings(["open_library"]))
 
-    assert off.get("/api/v1/enrichment/providers").json() == []
-    assert on.get("/api/v1/enrichment/providers").json() == [
+    assert off.get("/api/v1/enrichment/sources").json() == []
+    assert on.get("/api/v1/enrichment/sources").json() == [
         {
             "key": "open_library",
             "label": "Open Library",
@@ -400,7 +400,7 @@ def test_a_result_with_a_picture_says_where_to_load_it(
     ).json()["records"]
 
     assert [c["record"]["image_url"] for c in found] == [
-        "/api/v1/enrichment/providers/films/images/m1",
+        "/api/v1/enrichment/sources/films/images/m1",
         None,
     ]
 
@@ -412,7 +412,7 @@ def test_a_picture_is_served_with_its_type_and_may_be_kept_by_the_browser(
     films.images["m1"] = ProviderImage(content_type="image/png", data=b"png bytes")
 
     response = _client(["films"], films, books).get(
-        "/api/v1/enrichment/providers/films/images/m1"
+        "/api/v1/enrichment/sources/films/images/m1"
     )
 
     assert response.status_code == 200
@@ -429,10 +429,10 @@ def test_a_picture_that_is_not_there_or_a_source_that_is_off_is_refused(
     films.images["m1"] = ProviderImage(content_type="image/png", data=b"png")
 
     missing = _client(["films"], films, books).get(
-        "/api/v1/enrichment/providers/films/images/nope"
+        "/api/v1/enrichment/sources/films/images/nope"
     )
     asked = films.calls
-    off = _client([], films, books).get("/api/v1/enrichment/providers/films/images/m1")
+    off = _client([], films, books).get("/api/v1/enrichment/sources/films/images/m1")
 
     assert missing.status_code == 404
     assert off.status_code == 409
@@ -777,7 +777,7 @@ def test_the_list_of_sources_carries_each_ones_credit() -> None:
     )
     client = _client(["films"], credited, other)
 
-    listed = client.get("/api/v1/enrichment/providers").json()
+    listed = client.get("/api/v1/enrichment/sources").json()
 
     assert [p["attribution"] for p in listed] == ["Data from the film database."]
     assert [p["website"] for p in listed] == ["https://films.example"]
@@ -979,7 +979,7 @@ def test_a_record_s_page_carries_its_groups_and_pictures(
             "provider_label": "Film database",
             "kind": "movie",
             "external_id": "m1",
-            "image_url": "/api/v1/enrichment/providers/films/images/m1",
+            "image_url": "/api/v1/enrichment/sources/films/images/m1",
             "url": None,
         }
     ]
@@ -1239,7 +1239,7 @@ def test_a_combined_review_offers_pictures_and_the_apply_keeps_and_undoes_them(
             "provider": "films",
             "label": "Film database",
             "ref": "m1",
-            "image_url": "/api/v1/enrichment/providers/films/images/m1",
+            "image_url": "/api/v1/enrichment/sources/films/images/m1",
             "saved": False,
         }
     ]
@@ -1335,8 +1335,8 @@ def test_a_larger_picture_can_be_asked_for_to_look_at_and_is_not_kept(
     films.large_images["m1"] = ProviderImage(content_type="image/jpeg", data=b"large")
     client = _client(["films"], films, books)
 
-    small = client.get("/api/v1/enrichment/providers/films/images/m1")
-    large = client.get("/api/v1/enrichment/providers/films/images/m1?size=large")
+    small = client.get("/api/v1/enrichment/sources/films/images/m1")
+    large = client.get("/api/v1/enrichment/sources/films/images/m1?size=large")
 
     assert small.content == b"small"
     assert large.content == b"large"
@@ -1351,7 +1351,7 @@ def test_a_picture_size_that_is_not_one_of_the_two_is_refused(
     films.images["m1"] = ProviderImage(content_type="image/png", data=b"small")
 
     response = _client(["films"], films, books).get(
-        "/api/v1/enrichment/providers/films/images/m1?size=huge"
+        "/api/v1/enrichment/sources/films/images/m1?size=huge"
     )
 
     assert response.status_code == 422
@@ -1364,7 +1364,7 @@ def test_a_larger_picture_of_a_source_that_is_off_is_refused(
     films.large_images["m1"] = ProviderImage(content_type="image/jpeg", data=b"large")
 
     response = _client([], films, books).get(
-        "/api/v1/enrichment/providers/films/images/m1?size=large"
+        "/api/v1/enrichment/sources/films/images/m1?size=large"
     )
 
     assert response.status_code == 409

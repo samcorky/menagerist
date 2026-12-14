@@ -17,7 +17,7 @@ const providers = [
 ];
 
 test('the row opens the Sources page with the words typed', async ({ page }) => {
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
 	const asked: string[] = [];
 	await page.route('**/api/v1/enrichment/lookup', (route) => {
 		asked.push(route.request().url());
@@ -39,10 +39,10 @@ test('the row opens the Sources page with the words typed', async ({ page }) => 
 });
 
 test('the popup asks no source by itself', async ({ page }) => {
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
 	const asked: string[] = [];
 	await page.route('**/api/v1/enrichment/**', (route) => {
-		if (!route.request().url().endsWith('/providers')) asked.push(route.request().url());
+		if (!route.request().url().endsWith('/enrichment/sources')) asked.push(route.request().url());
 		return route.fallback();
 	});
 	await page.goto('/');
@@ -54,7 +54,7 @@ test('the popup asks no source by itself', async ({ page }) => {
 });
 
 test('the row is not offered when no source is turned on', async ({ page }) => {
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: [] }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: [] }));
 	await page.goto('/');
 	await openSearch(page);
 	await searchField(page).fill('star trek');

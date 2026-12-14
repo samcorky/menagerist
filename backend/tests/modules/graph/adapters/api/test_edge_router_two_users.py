@@ -198,7 +198,7 @@ def test_edge_type_usage_counts_are_per_person(world: _World) -> None:
     bobs_type = bob.get("/api/v1/edge-types").json()[0]
 
     def usage(type_id: str) -> str:
-        return f"/api/v1/edge-types/{type_id}/attributes/note/usage"
+        return f"/api/v1/edge-types/{type_id}/fields/note/usage"
 
     assert world.act_as(ALICE).get(usage(alices_type["id"])).json() == {"count": 1}
     assert world.act_as(BOB).get(usage(bobs_type["id"])).json() == {"count": 2}
@@ -216,9 +216,9 @@ def test_other_peoples_structure_routes_read_as_missing(world: _World) -> None:
 
     requests = [
         ("delete", f"/api/v1/node-types/{node_type['id']}"),
-        ("delete", f"/api/v1/node-types/{node_type['id']}/attributes/x"),
+        ("delete", f"/api/v1/node-types/{node_type['id']}/fields/x"),
         ("delete", f"/api/v1/edge-types/{edge_type['id']}"),
-        ("delete", f"/api/v1/edge-types/{edge_type['id']}/attributes/note"),
+        ("delete", f"/api/v1/edge-types/{edge_type['id']}/fields/note"),
     ]
     for stranger in (world.act_as(BOB), world.act_as(ADMIN, "admin")):
         for method, url in requests:
@@ -246,7 +246,7 @@ def test_an_owners_purge_and_delete_reach_only_their_own_content(
     bob.post("/api/v1/nodes", json={"name": "Alien", "type": "film"})
 
     alice = world.act_as(ALICE)
-    purge = alice.delete(f"/api/v1/edge-types/{alices_edge_type['id']}/attributes/note")
+    purge = alice.delete(f"/api/v1/edge-types/{alices_edge_type['id']}/fields/note")
     assert purge.status_code == 204
     assert purge.content == b""
     blocked = alice.delete(f"/api/v1/edge-types/{alices_edge_type['id']}")

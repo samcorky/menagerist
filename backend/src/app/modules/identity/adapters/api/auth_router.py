@@ -143,9 +143,7 @@ router = APIRouter(
     prefix="/auth", tags=["Authentication"], route_class=PermissionAwareRoute
 )
 # The signed-in account's own details, password and devices.
-me_router = APIRouter(
-    prefix="/me", tags=["Authentication"], route_class=PermissionAwareRoute
-)
+me_router = APIRouter(prefix="/me", route_class=PermissionAwareRoute)
 
 _CROSS_SITE = error_response(
     CrossSiteRequestError, detail="This request was sent from another site."
@@ -319,6 +317,7 @@ async def sign_out(
 
 @me_router.get(
     "",
+    tags=["Account"],
     response_model=UserResponse,
     operation_id="get_current_user",
     responses=_UNAUTHENTICATED,
@@ -332,6 +331,7 @@ async def get_current_user(
 
 @me_router.patch(
     "",
+    tags=["Account"],
     response_model=UserResponse,
     operation_id="update_current_user",
     responses={
@@ -364,6 +364,7 @@ _CHANGE_PASSWORD_400[400]["description"] += (
 
 @me_router.post(
     "/password",
+    tags=["Account"],
     response_model=UserResponse,
     operation_id="change_password",
     responses={
@@ -401,7 +402,7 @@ async def change_password(
     "/devices",
     response_model=list[OwnDeviceResponse],
     operation_id="list_own_devices",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={
         200: {
             "content": {"application/json": {"example": [DEVICE_EXAMPLE]}},
@@ -442,7 +443,7 @@ async def list_own_devices(
     "/devices/{device_id}",
     response_model=RevokedSessionsResponse,
     operation_id="revoke_own_device",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={
         200: {"content": {"application/json": {"example": {"ended": 1}}}},
         **_UNAUTHENTICATED,
@@ -474,7 +475,7 @@ async def revoke_own_device(
     "/devices/{device_id}",
     response_model=DeviceNameResponse,
     operation_id="rename_own_device",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={
         200: {"content": {"application/json": {"example": DEVICE_NAME_EXAMPLE}}},
         **_UNAUTHENTICATED,
@@ -501,7 +502,7 @@ async def rename_own_device(
     "/devices/suggestions",
     response_model=list[DeviceNameSuggestionResponse],
     operation_id="list_device_name_suggestions",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={
         200: {
             "content": {
@@ -533,7 +534,7 @@ async def list_device_name_suggestions(
     "/devices/{device_id}/adopt",
     response_model=DeviceNameResponse,
     operation_id="adopt_device_name",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={
         200: {"content": {"application/json": {"example": DEVICE_NAME_EXAMPLE}}},
         **_UNAUTHENTICATED,
@@ -568,7 +569,7 @@ async def adopt_device_name(
     "/sessions",
     response_model=list[SessionResponse],
     operation_id="list_own_sessions",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={**_UNAUTHENTICATED, **paging_responses("Active sessions")},
 )
 async def list_own_sessions(
@@ -600,7 +601,7 @@ async def list_own_sessions(
     "/sessions/{session_id}",
     status_code=204,
     operation_id="revoke_own_session",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses={
         **_UNAUTHENTICATED,
         **error_response(SessionNotFoundError, detail="That device was not found."),
@@ -628,7 +629,7 @@ async def revoke_own_session(
     "/sessions",
     response_model=RevokedSessionsResponse,
     operation_id="revoke_other_sessions",
-    tags=["Sessions"],
+    tags=["Account", "Sessions"],
     responses=_UNAUTHENTICATED,
 )
 async def revoke_other_sessions(

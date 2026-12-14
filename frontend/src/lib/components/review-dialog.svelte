@@ -92,7 +92,7 @@
 		loading = true;
 		failure = null;
 		const result = await reviewItem({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: {
 				provider,
 				external_id: recordId ?? undefined,
@@ -185,7 +185,7 @@
 		applying = true;
 		const count = summary(review, choices.ticks);
 		const result = await applyReview({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: applyBody(review, choices.ticks, provider, newFields, newChoices, places)
 		});
 		applying = false;

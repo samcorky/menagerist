@@ -453,13 +453,13 @@ class ItemSourceResponse(BaseModel):
 
 
 # Where a result's picture is served: the images route of this module.
-IMAGE_PATH: Final = "/api/v1/enrichment/providers"
+IMAGE_PATH: Final = "/api/v1/enrichment/sources"
 
 CANDIDATE_EXAMPLE: dict[str, Any] = {
     "external_id": "603",
     "title": "The Matrix",
     "details": ["1999", "Warner Bros."],
-    "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+    "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
     "url": "https://www.themoviedb.org/movie/603",
 }
 
@@ -600,7 +600,7 @@ LOOKUP_GROUP_EXAMPLE: dict[str, Any] = {
             "external_id": "105",
             "title": "Back to the Future",
             "details": ["1985", "Marty McFly is sent back in time."],
-            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+            "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
             "url": "https://www.themoviedb.org/movie/105",
             "item_ids": [],
             "edition_item_ids": [],
@@ -1226,7 +1226,7 @@ COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
             "provider": "openlibrary",
             "label": "Open Library",
             "ref": "8231856-L",
-            "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+            "image_url": "/api/v1/enrichment/sources/openlibrary/images/8231856-L",
             "saved": False,
         }
     ],
@@ -1245,7 +1245,7 @@ class OfferedPictureResponse(BaseModel):
                     "label": "Open Library",
                     "ref": "8231856-L",
                     "image_url": (
-                        "/api/v1/enrichment/providers/openlibrary/images/8231856-L"
+                        "/api/v1/enrichment/sources/openlibrary/images/8231856-L"
                     ),
                     "saved": False,
                 }
@@ -1978,7 +1978,7 @@ RELATED_GROUP_EXAMPLE: dict[str, Any] = {
             "external_id": "9340",
             "title": "Lana Wachowski",
             "details": [],
-            "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+            "image_url": "/api/v1/enrichment/sources/tmdb/images/lana.jpg",
             "url": "https://www.themoviedb.org/person/9340",
             "item_ids": [],
             "edition_item_ids": [],

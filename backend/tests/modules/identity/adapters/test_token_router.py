@@ -1,4 +1,4 @@
-"""Router tests for /api/v1/tokens."""
+"""Router tests for /api/v1/me/tokens."""
 
 import uuid
 from typing import TYPE_CHECKING, Any
@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.real_actor
 
-TOKENS = "/api/v1/tokens"
+TOKENS = "/api/v1/me/tokens"
 PASSWORD = "password-123"
 FOREIGN_ORIGIN = "https://evil.example"
 READ_ITEMS = ["graph:type:read"]

@@ -55,7 +55,7 @@ from app.shared_kernel.actor import Actor
 
 # Session-only: every route reads the cookie session, so a bearer token is a 401.
 router = APIRouter(
-    prefix="/tokens", tags=["API tokens"], route_class=PermissionAwareRoute
+    prefix="/me/tokens", tags=["API tokens"], route_class=PermissionAwareRoute
 )
 
 _UNAUTHENTICATED = error_response(

@@ -34,7 +34,7 @@ const calls: CreateCalls = {
 	create: (body) => createNode({ body }),
 	link: (itemId, provider, externalId) =>
 		linkItemToRecord({
-			path: { node_id: itemId, provider },
+			path: { item_id: itemId, provider },
 			body: { external_id: externalId }
 		})
 };

@@ -441,7 +441,7 @@ test('screenshots: waiting, adding and a failed import', async ({ page, request 
 		{ key: 'add', label: 'Adding items', state: add, done: 18, total: 40, unit: 'count' }
 	];
 	let held: Record<string, unknown> = { status: 'queued', ahead: 2 };
-	await page.route(/\/api\/v1\/imports\/items\/files\/[^/]+$/, async (route) => {
+	await page.route(/\/api\/v1\/imports\/items\/[^/]+$/, async (route) => {
 		if (route.request().method() !== 'GET') return route.continue();
 		const real = await route.fetch();
 		await route.fulfill({ response: real, json: { ...(await real.json()), ...held } });

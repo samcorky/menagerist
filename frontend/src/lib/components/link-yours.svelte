@@ -38,7 +38,7 @@
 	async function load(ids: readonly string[], at: string, of: string) {
 		const mine = ++seq;
 		target = null;
-		const read = await Promise.all(ids.map((id) => listItemSources({ path: { node_id: id } })));
+		const read = await Promise.all(ids.map((id) => listItemSources({ path: { item_id: id } })));
 		if (mine !== seq) return;
 		const free = ids.filter((_, index) =>
 			read[index].data?.some((s) => s.provider === at && s.kind === of && s.link === null)
@@ -50,7 +50,7 @@
 		if (!target || linking) return;
 		linking = true;
 		const result = await linkItemToRecord({
-			path: { node_id: target, provider },
+			path: { item_id: target, provider },
 			body: { external_id: externalId }
 		});
 		linking = false;

@@ -50,7 +50,7 @@ const needsPick = (item: string) => ({
 });
 
 async function sourcesOn(page: Page) {
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
 }
 
 test('selected items can be linked in a run, after saying what it does', async ({

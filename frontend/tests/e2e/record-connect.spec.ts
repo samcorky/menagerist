@@ -58,7 +58,7 @@ async function setUp(
 		});
 		expect(edge.status(), await edge.text()).toBe(201);
 	}
-	await page.route('**/api/v1/enrichment/providers', (route) => route.fulfill({ json: providers }));
+	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
 	await page.route('**/api/v1/enrichment/sources/tmdb/kinds/movie/records/438631/lookup', (route) =>
 		route.fulfill({
 			json: {
