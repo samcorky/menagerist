@@ -68,14 +68,14 @@
 		<div class="min-w-0 text-sm">
 			<p class="text-xs text-muted-foreground">Now</p>
 			{#if now}
-				<p class="break-words">{now}</p>
+				<p class="max-h-40 overflow-y-auto break-words whitespace-pre-line">{now}</p>
 			{:else}
 				<p class="text-muted-foreground">Empty</p>
 			{/if}
 		</div>
 		<div class="min-w-0 space-y-1 text-sm">
 			<p class="text-xs text-muted-foreground">New</p>
-			<p class="break-words">{incoming}</p>
+			<p class="max-h-40 overflow-y-auto break-words whitespace-pre-line">{incoming}</p>
 			{#if canPick(row)}
 				<label class="sr-only" for="{id}-source">Whose {label}</label>
 				<NativeSelect.Root

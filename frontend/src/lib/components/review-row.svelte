@@ -75,14 +75,20 @@
 	<div class="min-w-0 text-sm">
 		<p class="text-xs text-muted-foreground md:hidden">Now</p>
 		{#if now}
-			<p class="break-words">{now}</p>
+			<p class="max-h-40 overflow-y-auto break-words whitespace-pre-line">{now}</p>
 		{:else}
 			<p class="text-muted-foreground">Empty</p>
 		{/if}
 	</div>
 	<div class="min-w-0 text-sm">
 		<p class="text-xs text-muted-foreground md:hidden">From the source</p>
-		<p class="break-words {placed ? '' : 'text-muted-foreground'}">{incoming}</p>
+		<p
+			class="max-h-40 overflow-y-auto break-words whitespace-pre-line {placed
+				? ''
+				: 'text-muted-foreground'}"
+		>
+			{incoming}
+		</p>
 		{#if row.needs_lookup || lookedUp !== null}
 			<PlaceLookup
 				name={valueText(row.value)}

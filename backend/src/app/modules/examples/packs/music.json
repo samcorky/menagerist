@@ -266,6 +266,46 @@
             "x-menagerist": {
               "kind": "longtext"
             }
+          },
+          "tracks": {
+            "title": "Tracks",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "title": "Position",
+                  "type": "string",
+                  "x-menagerist": {
+                    "kind": "text"
+                  }
+                },
+                "title": {
+                  "title": "Title",
+                  "type": "string",
+                  "x-menagerist": {
+                    "kind": "text"
+                  }
+                },
+                "duration": {
+                  "title": "Length",
+                  "type": "number",
+                  "minimum": 0,
+                  "multipleOf": 1,
+                  "x-menagerist": {
+                    "kind": "duration"
+                  }
+                }
+              }
+            },
+            "x-menagerist": {
+              "kind": "group",
+              "columns": [
+                "position",
+                "title",
+                "duration"
+              ]
+            }
           }
         },
         "x-menagerist": {
@@ -279,6 +319,9 @@
             },
             {
               "key": "running_time"
+            },
+            {
+              "key": "tracks"
             },
             {
               "key": "condition"
@@ -869,7 +912,8 @@
       "kind": "release",
       "mapping": {
         "title": "name",
-        "release_date": "pressing_year"
+        "release_date": "pressing_year",
+        "tracks": "tracks"
       }
     },
     {

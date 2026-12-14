@@ -263,15 +263,15 @@ async def test_a_release_is_read_in_one_request_with_its_own_field_names() -> No
     assert fields["url"] == f"https://musicbrainz.org/release/{RELEASE}"
 
 
-async def test_the_track_list_is_one_line_a_track_with_its_length() -> None:
-    """Numbered, titled and timed, ready for a list field."""
+async def test_the_track_list_is_a_row_a_track_with_its_length() -> None:
+    """Numbered, titled and timed in seconds, ready for a group or a list field."""
     record = await _provider().fetch("release", RELEASE)
 
     tracks = record.fields["tracks"]
     assert isinstance(tracks, list)
     assert len(tracks) == 18
-    assert tracks[0] == "1. Come Together (4:19)"
-    assert tracks[1] == "2. Something (3:02)"
+    assert tracks[0] == {"position": "1", "title": "Come Together", "duration": 259}
+    assert tracks[1] == {"position": "2", "title": "Something", "duration": 182}
     assert record.fields["length"] == "51:19"
 
 
@@ -297,9 +297,9 @@ async def test_a_release_on_several_discs_numbers_each_track_by_its_disc() -> No
     record = await _provider(http).fetch("release", RELEASE)
 
     assert record.fields["tracks"] == [
-        "1-1. Come Together (4:19)",
-        "1-2. Something (3:02)",
-        "2-A1. Side",
+        {"position": "1-1", "title": "Come Together", "duration": 259},
+        {"position": "1-2", "title": "Something", "duration": 182},
+        {"position": "2-A1", "title": "Side"},
     ]
     assert record.fields["formats"] == ["Digital Media", "CD"]
     assert record.fields["disc_count"] == 2

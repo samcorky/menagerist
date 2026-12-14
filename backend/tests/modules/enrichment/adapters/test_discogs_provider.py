@@ -222,7 +222,11 @@ async def test_it_fetches_a_release_with_names_other_music_sources_use() -> None
     assert "180 Gram" in fields["format_details"]
     assert fields["disc_count"] == 1
     assert fields["track_count"] == 5
-    assert fields["tracks"][0] == "A1. So What (8:56)"
+    assert fields["tracks"][0] == {
+        "position": "A1",
+        "title": "So What",
+        "duration": 536,
+    }
     assert fields["url"] == "https://www.discogs.com/release/2825456"
     assert record.identifiers == (
         "barcode:00886976805715",
@@ -270,7 +274,7 @@ async def test_a_sparse_release_has_empty_values_not_errors() -> None:
     assert fields["barcode"] is None
     assert fields["disc_count"] is None
     assert fields["artist"] == "A & Bee, C"
-    assert fields["tracks"] == ["1. Untimed"]
+    assert fields["tracks"] == [{"position": "1", "title": "Untimed"}]
     assert record.image is None
 
 

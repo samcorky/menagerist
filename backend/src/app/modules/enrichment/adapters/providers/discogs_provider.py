@@ -51,6 +51,7 @@ from app.shared_kernel.outbound_reply import (
     checked_get,
     json_object,
 )
+from app.shared_kernel.value_conversion import clock_seconds
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -524,17 +525,22 @@ def _year(value: object) -> int | None:
     return year if year and year > 0 else None
 
 
-def _tracks(body: Mapping[str, object]) -> list[str]:
-    """The track list as lines ("A1. Title (3:27)"), headings left out."""
-    lines: list[str] = []
+def _tracks(body: Mapping[str, object]) -> list[dict[str, object]]:
+    """The track list as rows of position, title and seconds, headings left out."""
+    rows: list[dict[str, object]] = []
     for track in _objects(body.get("tracklist")):
         title = _string(track.get("title"))
         if title is None or track.get("type_") == "heading":
             continue
-        position = _string(track.get("position")) or str(len(lines) + 1)
-        length = _string(track.get("duration"))
-        lines.append(f"{position}. {title}" + (f" ({length})" if length else ""))
-    return lines[:_MAX_TRACKS]
+        row: dict[str, object] = {
+            "position": _string(track.get("position")) or str(len(rows) + 1),
+            "title": title,
+        }
+        length = clock_seconds(_string(track.get("duration")) or "")
+        if length is not None:
+            row["duration"] = length
+        rows.append(row)
+    return rows[:_MAX_TRACKS]
 
 
 def _album_fields(body: Mapping[str, object]) -> dict[str, object]:

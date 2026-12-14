@@ -229,3 +229,15 @@ describe('basisWords', () => {
 		expect(basisWords(row({ target: null, basis: null }), fields)).toBeNull();
 	});
 });
+
+describe('rows as text', () => {
+	it('reads each track as a line', () => {
+		expect(
+			valueText([
+				{ position: 'A1', title: 'So What', duration: 536 },
+				{ title: 'Untimed' },
+				{ position: '3', title: 'Already text', duration: '3:27' }
+			])
+		).toBe('A1. So What (8:56)\nUntimed\n3. Already text (3:27)');
+	});
+});

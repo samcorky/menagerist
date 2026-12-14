@@ -87,6 +87,46 @@
             "x-menagerist": {
               "kind": "longtext"
             }
+          },
+          "tracks": {
+            "title": "Tracks",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "title": "Position",
+                  "type": "string",
+                  "x-menagerist": {
+                    "kind": "text"
+                  }
+                },
+                "title": {
+                  "title": "Title",
+                  "type": "string",
+                  "x-menagerist": {
+                    "kind": "text"
+                  }
+                },
+                "duration": {
+                  "title": "Length",
+                  "type": "number",
+                  "minimum": 0,
+                  "multipleOf": 1,
+                  "x-menagerist": {
+                    "kind": "duration"
+                  }
+                }
+              }
+            },
+            "x-menagerist": {
+              "kind": "group",
+              "columns": [
+                "position",
+                "title",
+                "duration"
+              ]
+            }
           }
         },
         "x-menagerist": {
@@ -106,6 +146,9 @@
             },
             {
               "key": "released"
+            },
+            {
+              "key": "tracks"
             },
             {
               "key": "condition"
@@ -541,7 +584,8 @@
         "title": "title",
         "labels": "label",
         "catalogue_numbers": "catalogue_number",
-        "release_date": "released"
+        "release_date": "released",
+        "tracks": "tracks"
       }
     }
   ]

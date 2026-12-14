@@ -40,7 +40,9 @@
 
 <li class="flex flex-wrap items-center justify-between gap-2 py-2">
 	<div class="min-w-0 flex-1 basis-40 text-sm">
-		<p class="break-words">{name}: {valueText(found.value)}</p>
+		<p class="max-h-40 overflow-y-auto break-words whitespace-pre-line">
+			{name}: {valueText(found.value)}
+		</p>
 		<p class="text-xs text-muted-foreground">{source}</p>
 		{#if found.needs_lookup || lookedUp !== null}
 			<PlaceLookup

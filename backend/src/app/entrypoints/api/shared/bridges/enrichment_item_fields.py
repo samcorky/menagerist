@@ -10,7 +10,11 @@ from app.entrypoints.api.shared.bridges.choice_list_source import (
     PresetChoiceListSource,
     get_choice_list_source,
 )
-from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind
+from app.modules.enrichment.domain.conversion import (
+    CHOICE_KINDS,
+    OFFERING_KINDS,
+    TargetKind,
+)
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.graph.adapters.api.dependencies import (
     get_graph_repos,
@@ -82,8 +86,8 @@ def _add_fields(
         kind = _KINDS.get(field_kind(prop) or "")
         if kind is None or key in archived or key in fields:
             continue
-        options = _options(prop) if kind in CHOICE_KINDS else ()
-        if kind in CHOICE_KINDS and not options:
+        options = _offered(kind, prop)
+        if kind in OFFERING_KINDS and not options:
             continue
         label = str(prop.get("title") or key)
         meta = prop.get(NAMESPACE)
@@ -105,6 +109,26 @@ def _options(prop: Mapping[str, Any]) -> tuple[str, ...]:
     if not isinstance(found, list):
         return ()
     return tuple(option for option in found if isinstance(option, str))
+
+
+def _offered(kind: TargetKind, prop: Mapping[str, Any]) -> tuple[str, ...]:
+    """What `convert` needs to know about the field: its choices or its columns."""
+    if kind is TargetKind.GROUP:
+        return _columns(prop)
+    return _options(prop) if kind in CHOICE_KINDS else ()
+
+
+def _columns(prop: Mapping[str, Any]) -> tuple[str, ...]:
+    """A group's text and number columns, each as `key:type`."""
+    items = prop.get("items")
+    columns = items.get("properties") if isinstance(items, dict) else None
+    if not isinstance(columns, dict):
+        return ()
+    return tuple(
+        f"{key}:{column['type']}"
+        for key, column in columns.items()
+        if isinstance(column, dict) and column.get("type") in ("string", "number")
+    )
 
 
 def _widened(schema: Mapping[str, Any], added: list[NewChoice]) -> dict[str, Any]:
