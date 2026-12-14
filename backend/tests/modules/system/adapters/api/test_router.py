@@ -948,7 +948,9 @@ def test_system_operation_ids_are_unchanged() -> None:
         (path, method): op["operationId"]
         for path, item in schema["paths"].items()
         for method, op in item.items()
-        if "/system/" in path or "/places/" in path or path.startswith("/api/health")
+        if "/system/" in path
+        or path.startswith("/api/health")
+        or path.endswith(("/places/search", "/places/address", "/areas/search"))
     }
     assert ids == {
         ("/api/health", "get"): "get_health",

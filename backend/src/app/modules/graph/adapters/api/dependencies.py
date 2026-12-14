@@ -38,22 +38,26 @@ from app.modules.graph.application.count_node_type_attribute_usage import (
 )
 from app.modules.graph.application.count_node_types import CountNodeTypes
 from app.modules.graph.application.count_nodes import CountNodes
+from app.modules.graph.application.create_area import CreateArea
 from app.modules.graph.application.create_edge import CreateEdge
 from app.modules.graph.application.create_edge_type import CreateEdgeType
 from app.modules.graph.application.create_edges import CreateEdges
 from app.modules.graph.application.create_node import CreateNode
 from app.modules.graph.application.create_node_type import CreateNodeType
+from app.modules.graph.application.delete_area import DeleteArea
 from app.modules.graph.application.delete_edge import DeleteEdge
 from app.modules.graph.application.delete_edge_type import DeleteEdgeType
 from app.modules.graph.application.delete_node import DeleteNode
 from app.modules.graph.application.delete_node_type import DeleteNodeType
 from app.modules.graph.application.delete_nodes import DeleteNodes
 from app.modules.graph.application.duplicate_node import DuplicateNode
+from app.modules.graph.application.get_area import GetArea
 from app.modules.graph.application.get_edge import GetEdge
 from app.modules.graph.application.get_edge_type import GetEdgeType
 from app.modules.graph.application.get_item_path import GetItemPath
 from app.modules.graph.application.get_node import GetNode
 from app.modules.graph.application.get_node_type import GetNodeType
+from app.modules.graph.application.list_areas import ListAreas
 from app.modules.graph.application.list_attribute_values import ListAttributeValues
 from app.modules.graph.application.list_deleted_nodes import ListDeletedNodes
 from app.modules.graph.application.list_edge_types import ListEdgeTypes
@@ -494,3 +498,31 @@ def get_purge_edge_type_attribute_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> PurgeEdgeTypeAttribute:
     return PurgeEdgeTypeAttribute(uow, guard)
+
+
+def get_create_area_use_case(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> CreateArea:
+    return CreateArea(uow, guard)
+
+
+def get_delete_area_use_case(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> DeleteArea:
+    return DeleteArea(uow, guard)
+
+
+def get_get_area_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> GetArea:
+    return GetArea(repos, guard)
+
+
+def get_list_areas_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> ListAreas:
+    return ListAreas(repos, guard)

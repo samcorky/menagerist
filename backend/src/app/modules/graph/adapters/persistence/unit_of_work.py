@@ -1,5 +1,8 @@
 from typing import TYPE_CHECKING
 
+from app.modules.graph.adapters.persistence.area_repository import (
+    SqlAlchemyAreaRepository,
+)
 from app.modules.graph.adapters.persistence.edge_repository import (
     SqlAlchemyEdgeRepository,
 )
@@ -8,6 +11,9 @@ from app.modules.graph.adapters.persistence.edge_type_repository import (
 )
 from app.modules.graph.adapters.persistence.history_repository import (
     SqlAlchemyHistoryRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_area_repository import (
+    InMemoryAreaRepository,
 )
 from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
     InMemoryEdgeRepository,
@@ -65,6 +71,7 @@ def build_graph_repos(
         node_types=SqlAlchemyNodeTypeRepository(session),
         edge_types=SqlAlchemyEdgeTypeRepository(session),
         history=SqlAlchemyHistoryRepository(session),
+        areas=SqlAlchemyAreaRepository(session),
         external=external,
         definitions=definitions,
     )
@@ -87,6 +94,7 @@ def build_in_memory_graph_repos(
         node_types=InMemoryNodeTypeRepository(),
         edge_types=InMemoryEdgeTypeRepository(),
         history=InMemoryHistoryRepository(),
+        areas=InMemoryAreaRepository(),
         external=external,
         definitions=definitions,
     )
