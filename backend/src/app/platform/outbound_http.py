@@ -249,14 +249,41 @@ class HttpxOutboundHttp:
         ):
             return await self._follow(target, sent, limit, admin_configured)
 
+    async def post(
+        self,
+        url: str,
+        *,
+        content: bytes,
+        headers: Mapping[str, str] | None = None,
+        max_bytes: int | None = None,
+    ) -> OutboundResponse:
+        """Send `content` to `url` on the public internet, following no redirect."""
+        cap = self._settings.max_response_bytes
+        limit = min(max_bytes, cap) if max_bytes else cap
+        sent = {"Accept-Encoding": "identity", **(headers or {})}
+        sent["User-Agent"] = self._user_agent
+        try:
+            target = httpx2.URL(url)
+        except (httpx2.InvalidURL, ValueError) as exc:
+            raise OutboundHttpError(OutboundFailure.INVALID_URL) from exc
+        with structlog.contextvars.bound_contextvars(
+            outbound_request_id=str(uuid.uuid7())
+        ):
+            return await self._follow(target, sent, limit, False, content=content)
+
     async def _follow(
         self,
         target: httpx2.URL,
         sent: dict[str, str],
         limit: int,
         admin_configured: bool,
+        *,
+        content: bytes | None = None,
     ) -> OutboundResponse:
-        """Follow redirects by hand inside one deadline, logging what fails."""
+        """Follow redirects by hand inside one deadline, logging what fails.
+
+        With `content` the request is a `POST`, whose redirects are not followed.
+        """
         failure = OutboundFailure.TOO_MANY_REDIRECTS
         # The allowance belongs to the host the administrator configured. A redirect
         # to any other host, trusted or not, is held to the public-only rules, so a
@@ -270,6 +297,7 @@ class HttpxOutboundHttp:
                         sent,
                         limit,
                         admin_configured and target.host == configured_host,
+                        content,
                     )
                     logger.debug(
                         "outbound_hop_completed",
@@ -279,7 +307,11 @@ class HttpxOutboundHttp:
                         status=response.status,
                     )
                     location = response.headers.get("location")
-                    if response.status not in _REDIRECT_STATUSES or location is None:
+                    if (
+                        content is not None
+                        or response.status not in _REDIRECT_STATUSES
+                        or location is None
+                    ):
                         return response
                     previous = target
                     target = self._next(target, location, sent)
@@ -319,6 +351,7 @@ class HttpxOutboundHttp:
         headers: Mapping[str, str],
         limit: int,
         admin_configured: bool,
+        content: bytes | None,
     ) -> OutboundResponse:
         port = self._checked_port(target)
         trusted = admin_configured and self._is_trusted(target, port)
@@ -363,6 +396,7 @@ class HttpxOutboundHttp:
                     timeout,
                     limit,
                     target,
+                    content,
                 )
             except httpx2.HTTPError as exc:
                 unreachable = _next_address_or_fail(
@@ -381,6 +415,7 @@ class HttpxOutboundHttp:
         timeout: httpx2.Timeout,
         limit: int,
         target: httpx2.URL,
+        content: bytes | None,
     ) -> OutboundResponse:
         async with (
             httpx2.AsyncClient(
@@ -390,7 +425,11 @@ class HttpxOutboundHttp:
                 trust_env=False,
             ) as client,
             client.stream(
-                "GET", request_url, headers=headers, extensions=extensions
+                "GET" if content is None else "POST",
+                request_url,
+                content=content,
+                headers=headers,
+                extensions=extensions,
             ) as response,
         ):
             body = await _read_bounded(response, limit)

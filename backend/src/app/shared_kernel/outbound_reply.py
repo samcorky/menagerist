@@ -100,6 +100,36 @@ async def checked_get(
         )
     except OutboundHttpError as exc:
         raise OutboundReplyError(ReplyProblem.FAILED, failure=exc.failure) from exc
+    return _readable(response, host, also_return)
+
+
+async def checked_post(
+    http: OutboundHttp,
+    url: str,
+    *,
+    host: str,
+    content: bytes,
+    headers: Mapping[str, str] | None = None,
+    max_bytes: int | None = None,
+    also_return: Collection[int] = (),
+) -> OutboundResponse:
+    """Send `content` to `url`, checking the reply as `checked_get` does.
+
+    Raises:
+        OutboundReplyError: With the problem that stopped the reply being used.
+    """
+    try:
+        response = await http.post(
+            url, content=content, headers=headers, max_bytes=max_bytes
+        )
+    except OutboundHttpError as exc:
+        raise OutboundReplyError(ReplyProblem.FAILED, failure=exc.failure) from exc
+    return _readable(response, host, also_return)
+
+
+def _readable(
+    response: OutboundResponse, host: str | None, also_return: Collection[int]
+) -> OutboundResponse:
     if host is not None and urlsplit(response.url).hostname != host:
         raise OutboundReplyError(ReplyProblem.OFF_HOST)
     status = response.status

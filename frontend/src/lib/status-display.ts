@@ -6,6 +6,7 @@ import {
 	CalendarClock,
 	Clapperboard,
 	Database,
+	Gamepad2,
 	Gauge,
 	Globe,
 	GitBranch,
@@ -33,6 +34,7 @@ export type StatusIconName =
 	| 'calendar'
 	| 'database'
 	| 'film'
+	| 'game'
 	| 'globe'
 	| 'users'
 	| 'gauge'
@@ -71,6 +73,7 @@ const ICONS: Record<StatusIconName, Component> = {
 	failing: TriangleAlert,
 	locked: Lock,
 	music: Music,
+	game: Gamepad2,
 	guessed: UserSearch,
 	network: Network,
 	package: PackageCheck,
@@ -89,6 +92,7 @@ const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
 	openlibrary: 'book',
 	tmdb: 'film',
 	tvmaze: 'film',
+	igdb: 'game',
 	wikidata: 'globe',
 	viaf: 'users'
 };
