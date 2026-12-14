@@ -30,6 +30,11 @@ export function addressLookup(): Promise<boolean> {
 	return services().then((found) => found?.address_lookup ?? false);
 }
 
+/** Whether areas can be looked up by name. */
+export function areaLookup(): Promise<boolean> {
+	return services().then((found) => found?.area_lookup ?? false);
+}
+
 export function forgetMapSource(): void {
 	asked = null;
 }

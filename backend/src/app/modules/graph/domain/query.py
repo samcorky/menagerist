@@ -12,10 +12,11 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
-from app.modules.graph.domain.location import MAX_RADIUS_M, Box, NearPoint
+from app.modules.graph.domain.location import MAX_RADIUS_M, AreaRef, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
 from app.shared_kernel.errors import ValidationError
+from app.shared_kernel.outline import Outline
 
 QUERY_VERSION: Final = 1
 MAX_DEPTH: Final = 4
@@ -43,13 +44,18 @@ _OPERATORS: Final = frozenset(
         "complete",
         "near",
         "within",
+        "in_area",
     }
 )
 _NO_VALUE: Final = frozenset({"empty", "not_empty", "incomplete", "complete"})
 # Each matches items of the named type for which its positive form does not.
 COMPLEMENT_OPERATORS: Final[Mapping[str, str]] = {"!=": "=", "not_in": "in"}
 _DATE_OPERATORS: Final = frozenset({"=", ">", ">=", "<", "<=", "between"})
-_PLACE_OPERANDS: Final[Mapping[str, type]] = {"near": NearPoint, "within": Box}
+_PLACE_OPERANDS: Final[Mapping[str, type]] = {
+    "near": NearPoint,
+    "within": Box,
+    "in_area": AreaRef,
+}
 _GROUP_OPS: Final = ("and", "or", "not")
 _SORT_BYS: Final = frozenset(
     {"name", "created", "updated", "edited", "field", "distance"}
@@ -116,6 +122,7 @@ type Operand = (
     | Money
     | NearPoint
     | Box
+    | AreaRef
     | RelativeDate
     | FieldReference
     | tuple[Operand, ...]
@@ -504,6 +511,8 @@ class ResolvedQuery:
     # By item type, the sources an item of it is linked to when fully linked; only the
     # types that use any, and read only when a condition asks.
     required_sources: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    # The outlines of the saved areas conditions name; one that is not here is stale.
+    areas: Mapping[uuid.UUID, Outline] = field(default_factory=dict)
 
 
 def walk_conditions(
@@ -598,7 +607,19 @@ def _mapping_operand(raw: Mapping[object, object], path: str) -> Operand:
         return _near_point(raw, path)
     if keys == {"south", "west", "north", "east"}:
         return _box(raw, path)
+    if keys == {"area"}:
+        return _area(raw["area"], path)
     msg = "That is not a valid value."
+    raise InvalidQueryError(msg, path=path)
+
+
+def _area(raw: object, path: str) -> AreaRef:
+    try:
+        if isinstance(raw, str):
+            return AreaRef(area=uuid.UUID(raw))
+    except ValueError:
+        pass
+    msg = "'area' must be the id of a saved area."
     raise InvalidQueryError(msg, path=path)
 
 

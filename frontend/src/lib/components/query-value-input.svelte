@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import { coreForProp } from '$lib/field-types';
+	import AreaInput from '$lib/components/query-area-input.svelte';
 	import BoxInput from '$lib/components/query-box-input.svelte';
 	import NearInput from '$lib/components/query-near-input.svelte';
 	import DateInput from '$lib/field-types/date/DateInput.svelte';
@@ -521,6 +522,8 @@
 			<NearInput value={condition.value} {label} onchange={(v) => setValue(v, true)} />
 		{:else if shape === 'box'}
 			<BoxInput value={condition.value} {label} onchange={(v) => setValue(v, true)} />
+		{:else if shape === 'area'}
+			<AreaInput value={condition.value} {label} onchange={(v) => setValue(v, false)} />
 		{:else if shape === 'multi'}
 			{@const selected = stringList(condition.value)}
 			{@render chips(fieldOptions(field), selected, label, (o) => toggleListValue(selected, o))}
