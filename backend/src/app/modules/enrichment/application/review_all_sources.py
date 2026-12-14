@@ -135,6 +135,7 @@ class ReviewAllSources(
             mappings=query.mappings,
             places=query.places,
             scope=scope,
+            item=item,
         )
         review = combine(found.values, item, given=found.given, order=found.order)
         offered = [

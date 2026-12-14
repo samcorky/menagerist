@@ -48,7 +48,11 @@ from app.modules.enrichment.domain.errors import (
 )
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
-from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.provider import (
+    ProviderInfo,
+    RecordKind,
+    RegionalRelease,
+)
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -56,6 +60,7 @@ from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
+from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ForbiddenError, NotFoundError, ValidationError
 from app.shared_kernel.field_hash import value_hash
 from app.shared_kernel.three_way import FieldStatus
@@ -488,3 +493,23 @@ async def test_without_permission_an_items_own_field_still_gains_choices() -> No
     )
 
     assert _row(review.rows, "genres").converted == ["Sci-fi", "Action"]
+
+
+async def test_a_copys_region_decides_which_release_is_reviewed() -> None:
+    """The record's date is the one for the region the item's field names."""
+    provider = _provider()
+    provider.releases["m1"] = (RegionalRelease(region="japan", date="1999-09-11"),)
+    world = _World(provider)
+    held = await world.items.get(ITEM, scope=ContentFilter(user_id=ALICE.id))
+    assert held is not None
+    fields = {**held.fields, "region": FieldInfo(label="Region", kind=TargetKind.TEXT)}
+    world.items.add(
+        ALICE.id,
+        ITEM,
+        replace(held, attributes={"region": "NTSC-J"}, fields=fields),
+    )
+    await world.set_up()
+
+    found = await world.review("m1")
+
+    assert _row(found.rows, "release_date").value == "1999-09-11"

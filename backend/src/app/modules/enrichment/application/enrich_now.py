@@ -166,7 +166,7 @@ class EnrichNow(
             linked = await self._linker.handle(link, actor)
         async with self._uow as repos:
             found = await self._reader.read(
-                repos, command.item_id, records={}, mappings={}, scope=scope
+                repos, command.item_id, records={}, mappings={}, scope=scope, item=item
             )
         # A source with no saved mapping starts from where the review would put its
         # fields, found by name and kind, and keeps it once the fields are written.
@@ -174,7 +174,12 @@ class EnrichNow(
         if seeds:
             async with self._uow as repos:
                 found = await self._reader.read(
-                    repos, command.item_id, records={}, mappings=seeds, scope=scope
+                    repos,
+                    command.item_id,
+                    records={},
+                    mappings=seeds,
+                    scope=scope,
+                    item=item,
                 )
         review = _why_not_used(found, linked.choose)
         # A source with nothing that fits has no mapping, so it gives no row.

@@ -22,6 +22,7 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.places import ChosenPlace, with_places
+from app.modules.enrichment.domain.regions import localise
 from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
@@ -143,7 +144,9 @@ class ApplyReview(
             if not provider.info.storage_allowed:
                 msg = f"'{provider.info.label}' does not allow its values to be kept."
                 raise StorageNotAllowedError(msg)
-            record = await provider.fetch(source.kind, command.external_id)
+            record = localise(
+                await provider.fetch(source.kind, command.external_id), item
+            )
             record = replace(record, fields=with_places(record.fields, command.places))
             converted, hashes = self._convert(command, item, record)
             converted = await with_outlines(converted, item, self._outlines)

@@ -6,6 +6,7 @@ from app.modules.enrichment.domain.provider import (
     EnrichedRecord,
     ProviderImage,
     ProviderInfo,
+    RegionalRelease,
     RelatedRecords,
     SourceRecord,
 )
@@ -40,6 +41,8 @@ class InMemoryEnrichmentProvider:
         self.urls: dict[str, str] = {}
         # The ids other sources share, by record id, for the records that have them.
         self.identifiers: dict[str, tuple[str, ...]] = {}
+        # What differs by region, by record id.
+        self.releases: dict[str, tuple[RegionalRelease, ...]] = {}
         # A record's page: its summary and the groups linked to it, by record id.
         self.summaries: dict[str, str] = {}
         self.related: dict[str, tuple[RelatedRecords, ...]] = {}
@@ -93,6 +96,7 @@ class InMemoryEnrichmentProvider:
             fields=entry[1],
             identifiers=self.identifiers.get(external_id, ()),
             image=external_id if external_id in self.images else None,
+            releases=self.releases.get(external_id, ()),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
