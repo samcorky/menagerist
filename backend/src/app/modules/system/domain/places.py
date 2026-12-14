@@ -21,6 +21,9 @@ class PlaceMatch:
     lat: float
     lon: float
     label: str
+    country: str | None = None
+    region: str | None = None
+    city: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

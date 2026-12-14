@@ -407,6 +407,11 @@ class PlaceResponse(BaseModel):
     lat: Annotated[float, Field(description="Latitude in degrees.")]
     lon: Annotated[float, Field(description="Longitude in degrees.")]
     label: Annotated[str, Field(description="What the service calls it.")]
+    country: Annotated[str | None, Field(description="Its country, if said.")] = None
+    region: Annotated[
+        str | None, Field(description="Its state or region, if said.")
+    ] = None
+    city: Annotated[str | None, Field(description="Its town or city, if said.")] = None
 
 
 class PlacesResponse(BaseModel):
@@ -497,7 +502,14 @@ def _area(match: AreaMatch) -> AreaResponse:
 
 
 def _place(match: PlaceMatch) -> PlaceResponse:
-    return PlaceResponse(lat=match.lat, lon=match.lon, label=match.label)
+    return PlaceResponse(
+        lat=match.lat,
+        lon=match.lon,
+        label=match.label,
+        country=match.country,
+        region=match.region,
+        city=match.city,
+    )
 
 
 class AboutResponse(BaseModel):

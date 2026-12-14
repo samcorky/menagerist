@@ -5,6 +5,8 @@ import json
 import math
 from typing import Any
 
+from app.shared_kernel.place_parts import PLACE_PARTS
+
 
 def _canonical(value: Any) -> Any:  # noqa: ANN401
     """The value with whole floats as ints, so 412.0 and 412 are the same number."""
@@ -15,9 +17,10 @@ def _canonical(value: Any) -> Any:  # noqa: ANN401
     if isinstance(value, list):
         return [_canonical(item) for item in value]
     if isinstance(value, dict):
-        # A place's outline is drawn detail: the same place with one is unchanged.
-        drawn = "area" if "lat" in value and "lon" in value else None
-        return {k: _canonical(item) for k, item in value.items() if k != drawn}
+        # A place's outline and address parts are detail about the point: the same
+        # place with them is unchanged.
+        detail = ("area", *PLACE_PARTS) if "lat" in value and "lon" in value else ()
+        return {k: _canonical(item) for k, item in value.items() if k not in detail}
     return value
 
 

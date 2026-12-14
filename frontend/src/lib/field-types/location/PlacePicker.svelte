@@ -12,7 +12,7 @@
 	import { addressAt, findPlaces, outlineOf } from './lookup';
 	import { addressLookup, areaLookup, mapSource } from './map-source';
 	import { parsePosition, whyUnreadable, type Position } from './parse';
-	import type { ChosenPlace } from './chosen-place';
+	import { addressOf, type ChosenPlace } from './chosen-place';
 	import PlaceMap from './PlaceMap.svelte';
 
 	// What is in the place picker. It is made afresh each time the dialog opens, so closing
@@ -37,6 +37,8 @@
 	let accuracy = $state(given?.accuracy_m);
 	// The outline belongs to the place found, and goes when the pin moves off it.
 	let area = $state(given?.area);
+	// The lookup's address parts belong to the position, as the outline does.
+	let address = $state(addressOf(given));
 	// A name the lookup gave belongs to its position, and goes when the pin moves off it.
 	let nameFromLookup = $state(given?.source === 'lookup');
 
@@ -51,6 +53,7 @@
 		point = { lat: roundCoordinate(to.lat), lon: roundCoordinate(to.lon) };
 		source = from;
 		area = undefined;
+		address = {};
 		accuracy = to.accuracy ? String(Math.round(to.accuracy)) : undefined;
 		if (nameFromLookup) {
 			name = '';
@@ -91,6 +94,7 @@
 	async function pick(place: PlaceResponse) {
 		moveTo(place, 'lookup');
 		name = place.label;
+		address = addressOf(place);
 		nameFromLookup = true;
 		found = [];
 		text = '';
@@ -122,6 +126,7 @@
 		else if (!answer) status = 'There is no address at that position.';
 		else {
 			name = answer.label;
+			address = addressOf(answer);
 			nameFromLookup = true;
 		}
 	}
@@ -134,7 +139,8 @@
 			...(name.trim() && { label: name.trim() }),
 			...(source && { source }),
 			...(accuracy && { accuracy_m: accuracy }),
-			...(area && { area })
+			...(area && { area }),
+			...address
 		});
 	}
 </script>

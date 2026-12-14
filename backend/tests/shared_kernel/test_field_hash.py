@@ -49,3 +49,12 @@ def test_a_places_outline_does_not_make_it_a_different_value() -> None:
 
     assert value_hash(place | {"area": [[[[0, 0]]]]}) == value_hash(place)
     assert value_hash({"area": 1}) != value_hash({})
+
+
+def test_a_places_address_parts_do_not_make_it_a_different_place() -> None:
+    """A place picked again gains them, and nobody has changed it."""
+    bare = {"lat": 41.9, "lon": -87.6, "label": "Chicago"}
+
+    assert value_hash(bare) == value_hash(
+        {**bare, "country": "United States", "city": "Chicago"}
+    )

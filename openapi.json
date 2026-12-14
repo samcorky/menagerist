@@ -50151,6 +50151,45 @@
             "minLength": 1,
             "title": "Label",
             "description": "The match's name."
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "Its country, if the lookup said."
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region",
+            "description": "Its state or region, if the lookup said."
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City",
+            "description": "Its town or city, if the lookup said."
           }
         },
         "additionalProperties": false,
@@ -58260,6 +58299,42 @@
             "type": "string",
             "title": "Label",
             "description": "What the service calls it."
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "Its country, if said."
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region",
+            "description": "Its state or region, if said."
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City",
+            "description": "Its town or city, if said."
           }
         },
         "type": "object",

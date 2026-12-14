@@ -35,3 +35,17 @@ def test_a_choice_never_replaces_anything_else() -> None:
 def test_a_choice_for_a_field_the_record_lacks_is_ignored() -> None:
     """The record may have changed since the choice."""
     assert with_places({"name": "Ann"}, {"birth_place": TRURO}) == {"name": "Ann"}
+
+
+def test_a_chosen_place_brings_the_address_parts_the_lookup_stated() -> None:
+    """Only the ones it said, so nothing empty is kept."""
+    chosen = ChosenPlace(lat=1, lon=2, label="Truro", country="United Kingdom")
+
+    found = with_places({"born": {"label": "Truro"}}, {"born": chosen})
+
+    assert found["born"] == {
+        "lat": 1,
+        "lon": 2,
+        "label": "Truro",
+        "country": "United Kingdom",
+    }

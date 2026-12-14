@@ -279,13 +279,13 @@ class WikidataProvider:
             "labels",
         )
         named |= await self._entities(located, "labels|claims")
-        full_names = await self._full_names(located, named)
+        full_names, countries = await self._full_names(located, named)
         found = str(record["id"])
         return EnrichedRecord(
             external_id=found,
             kind=kind,
             fields={
-                **fields_of(kind, record, named, full_names),
+                **fields_of(kind, record, named, full_names, countries),
                 "wikidata_id": found,
                 "url": f"{BASE_URL}/wiki/{found}",
             },
@@ -399,8 +399,8 @@ class WikidataProvider:
 
     async def _full_names(
         self, places: list[str], named: Mapping[str, Entity]
-    ) -> dict[str, str]:
-        """Each place's name followed by what it lies in, out to its country."""
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        """Each place's name followed by what it lies in, and its country's name."""
         chains: dict[str, list[str]] = {}
         for item in places:
             if place := named.get(item):
@@ -408,12 +408,15 @@ class WikidataProvider:
         outer = await self._entities(
             [item for chain in chains.values() for item in chain], "labels"
         )
-        full = {}
+        full, countries = {}, {}
         for item, chain in chains.items():
             entities = [named[item], *(outer[i] for i in chain if i in outer)]
             parts = dict.fromkeys(filter(None, map(claims.label, entities)))
             full[item] = ", ".join(parts)
-        return full
+            country = claims.present(named[item], "P17")[:1]
+            if country and country[0] in outer:
+                countries[item] = str(claims.label(outer[country[0]]) or "")
+        return full, countries
 
     async def _lies_in(self, place: Entity) -> list[str]:
         """The areas `place` is in now, the nearest first, ending with the country."""
