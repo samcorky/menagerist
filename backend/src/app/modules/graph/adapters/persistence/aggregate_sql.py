@@ -86,6 +86,12 @@ def _value(kind: str) -> Callable[[MeasureSource], _Expr]:
             )
         if kind == "boolean":
             return _typed(j, "boolean", cast(j, Boolean))
+        if kind == "location":
+            point = and_(
+                func.jsonb_typeof(j["lat"]) == "number",
+                func.jsonb_typeof(j["lon"]) == "number",
+            )
+            return case((point, literal("")), else_=sql_null())
         return _str(j)
 
     return read
@@ -106,6 +112,9 @@ def _function(measure: ResolvedMeasure, expr: _Expr) -> _Expr:
     fn = measure.measure.fn
     if fn == "count":
         return func.count(expr)
+    if fn == "missing":
+        types = [slug for source in measure.sources for slug in source.types]
+        return func.count().filter(NodeModel.type.in_(types)) - func.count(expr)
     if fn == "distinct":
         return func.count(distinct(expr))
     if fn == "sum":

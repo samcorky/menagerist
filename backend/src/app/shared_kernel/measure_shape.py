@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 FUNCTIONS: Final[frozenset[str]] = frozenset(
-    {"count", "sum", "avg", "min", "max", "distinct"}
+    {"count", "missing", "sum", "avg", "min", "max", "distinct"}
 )
 MEASURE_KEYS: Final[frozenset[str]] = frozenset({"fn", "type", "key", "origin"})
 # What a kept total may be split by; the aggregate endpoint groups by more.

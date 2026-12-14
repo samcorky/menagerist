@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from app.modules.graph.ports.item_covers import SourcePicture
 
 # Written out, not an alias, so the schema lists the functions inline.
-_Function = Literal["count", "sum", "avg", "min", "max", "distinct"]
+_Function = Literal["count", "missing", "sum", "avg", "min", "max", "distinct"]
 
 _NODE_EXAMPLE: dict[str, Any] = {
     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
@@ -928,7 +928,9 @@ class NodeMeasureRequest(RequestModel):
             "`count`, `sum`, `avg`, `min`, `max` or `distinct`. `sum` and `avg` read "
             + "numbers, durations, ratings and money; `min` and `max` also dates; "
             + "`distinct` and `count` any of those and text, choice and yes/no "
-            + "values. `count` with no field counts the items."
+            + "values. `count` with no field counts the items. `count` also reads "
+            + "locations, and `missing` counts the items of a field's types that "
+            + "hold no place."
         )
     )
     type: str | None = Field(

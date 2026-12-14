@@ -2,6 +2,9 @@
   "description": "What an aggregate measure may say. `functions` lists, for each function, the field kinds it can read (`null`: any kind, because `count` counts items that have a value). `groupable_kinds` are the kinds whose values name a group. `measure_keys` are the properties of a measure. `valid` and `invalid` are measures by shape alone; the server gives `error` (a fragment of its message) for each invalid one, and `frontend_drops` marks those the Home setting reader also leaves out.",
   "functions": {
     "count": null,
+    "missing": [
+      "location"
+    ],
     "sum": [
       "duration",
       "money",

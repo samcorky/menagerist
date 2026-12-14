@@ -36,7 +36,7 @@ class HomeTotal(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    fn: Literal["count", "sum", "avg", "min", "max", "distinct"]
+    fn: Literal["count", "missing", "sum", "avg", "min", "max", "distinct"]
     type: _TEXT | None = None
     key: _TEXT | None = None
     origin: _TEXT | None = None

@@ -11,7 +11,7 @@ const KEY = 'home.totals';
 /** The items Home's totals are taken over: every item. */
 export const homeTotalsQuery = (): Query => everythingQuery();
 
-const FUNCTIONS = new Set(['count', 'sum', 'avg', 'min', 'max', 'distinct']);
+const FUNCTIONS = new Set(['count', 'missing', 'sum', 'avg', 'min', 'max', 'distinct']);
 
 function text(value: unknown): string | undefined {
 	return typeof value === 'string' && value !== '' ? value : undefined;
