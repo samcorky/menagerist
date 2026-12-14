@@ -14,7 +14,7 @@ import type { Query } from '$lib/query/types';
  * has not chosen (money summed, numbers averaged), the words for each, and how a result reads.
  */
 
-export type TotalFunction = 'count' | 'sum' | 'avg' | 'min' | 'max';
+export type TotalFunction = 'count' | 'missing' | 'sum' | 'avg' | 'min' | 'max';
 
 /** The most totals a collection shows (the server accepts ten). */
 export const MAX_TOTALS = 10;
@@ -29,7 +29,8 @@ const FUNCTIONS_BY_KIND: Readonly<Record<string, readonly TotalFunction[]>> = {
 	duration: ADDABLE,
 	rating: ADDABLE,
 	date: ['min', 'max'],
-	partialdate: ['min', 'max']
+	partialdate: ['min', 'max'],
+	location: ['count', 'missing']
 };
 
 /** The "field" that counts items: no field at all, so it is there with or without any types. */
@@ -46,6 +47,10 @@ export function functionsFor(kind: string): readonly TotalFunction[] {
 export function functionLabel(fn: string, kind: string | null): string {
 	const date = kind !== null && DATE_KINDS.has(kind);
 	switch (fn) {
+		case 'count':
+			return 'With a place';
+		case 'missing':
+			return 'Without a place';
 		case 'sum':
 			return 'Total';
 		case 'avg':
@@ -239,9 +244,11 @@ function fieldFor(catalogue: Catalogue, total: Total): FieldInfo | undefined {
 
 /** "Total price", "Average rating", or "Items"; the key when the field has gone. */
 export function describeTotal(total: Total, catalogue: Catalogue): string {
-	if (total.fn === 'count') return 'Items';
+	if (total.fn === 'count' && !total.key && !total.origin) return 'Items';
 	const field = fieldFor(catalogue, total);
 	const name = (field?.label ?? total.key ?? 'field').toLowerCase();
+	if (total.fn === 'count') return `Items with ${name}`;
+	if (total.fn === 'missing') return `Items without ${name}`;
 	return `${functionLabel(total.fn, field?.kind ?? null)} ${name}`;
 }
 
@@ -299,7 +306,8 @@ export function formatResult(
 	if (value === null || value === undefined) return [{ text: '–' }];
 	if (typeof value === 'string')
 		return [{ text: field ? (formatFieldValue(field, value) ?? value) : value }];
-	if (field && field.kind !== 'number') {
+	// A count of places is a plain number, not a place.
+	if (field && field.kind !== 'number' && field.kind !== 'location') {
 		const text = formatFieldValue(field, value);
 		if (text !== null && field.kind !== 'rating') return [{ text }];
 	}

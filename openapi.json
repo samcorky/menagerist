@@ -56507,6 +56507,7 @@
             "type": "string",
             "enum": [
               "count",
+              "missing",
               "sum",
               "avg",
               "min",
@@ -56514,7 +56515,7 @@
               "distinct"
             ],
             "title": "Fn",
-            "description": "`count`, `sum`, `avg`, `min`, `max` or `distinct`. `sum` and `avg` read numbers, durations, ratings and money; `min` and `max` also dates; `distinct` and `count` any of those and text, choice and yes/no values. `count` with no field counts the items."
+            "description": "`count`, `sum`, `avg`, `min`, `max` or `distinct`. `sum` and `avg` read numbers, durations, ratings and money; `min` and `max` also dates; `distinct` and `count` any of those and text, choice and yes/no values. `count` with no field counts the items. `count` also reads locations, and `missing` counts the items of a field's types that hold no place."
           },
           "type": {
             "anyOf": [
@@ -56581,6 +56582,7 @@
             "type": "string",
             "enum": [
               "count",
+              "missing",
               "sum",
               "avg",
               "min",

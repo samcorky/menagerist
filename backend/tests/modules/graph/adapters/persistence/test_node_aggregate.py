@@ -51,6 +51,9 @@ _DATA: list[tuple[str, dict[str, Any]]] = [
     ("film", {}),
     ("subfilm", {"price": _gbp(1.25), "rating": 3}),
     ("book", {"cost": _gbp(7), "rating": 100}),
+    ("place", {"at": {"lat": 51.5, "lon": -0.1}}),
+    ("place", {"at": {"lat": "51.5", "lon": -0.1}}),
+    ("place", {}),
 ]
 
 
@@ -71,7 +74,17 @@ def _measure(
 
 FILMS = ("film", "subfilm")
 CASES: list[tuple[str, ResolvedMeasure, MeasureValue]] = [
-    ("count items", _measure("count", None), MeasureValue(value=10)),
+    ("count items", _measure("count", None), MeasureValue(value=13)),
+    (
+        "count places",
+        _measure("count", "location", (("place",), "at")),
+        MeasureValue(value=1),
+    ),
+    (
+        "count items without a place",
+        _measure("missing", "location", (("place",), "at")),
+        MeasureValue(value=2),
+    ),
     (
         "sum money per currency",
         _measure("sum", "money", (FILMS, "price")),
@@ -265,10 +278,10 @@ async def test_several_measures_answer_in_order(repository: NodeRepository) -> N
     answers = await repository.aggregate(
         scope=ContentFilter.of(ALICE),
         resolved=_resolved(),
-        measures=[CASES[8][1], CASES[0][1], CASES[10][1]],
+        measures=[CASES[10][1], CASES[0][1], CASES[12][1]],
     )
 
-    assert [a.value for a in answers] == [13, 10, 2]
+    assert [a.value for a in answers] == [13, 13, 2]
 
 
 async def test_no_measures_ask_nothing(repository: NodeRepository) -> None:

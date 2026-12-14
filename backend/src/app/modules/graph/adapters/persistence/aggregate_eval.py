@@ -41,11 +41,18 @@ def _decimal(value: object) -> Decimal | None:
     return Decimal(value) if isinstance(value, int) else Decimal(repr(number))
 
 
+_POINT = ("lat", "lon")
+
+
 def _scalar(kind: str, raw: object) -> _Value | None:
     if kind in _NUMERIC:
         return _decimal(raw)
     if kind == "boolean":
         return raw if isinstance(raw, bool) else None
+    if kind == "location":
+        # Only that there is a point matters: locations are counted, not compared.
+        point = raw if isinstance(raw, Mapping) else {}
+        return "" if all(_decimal(point.get(k)) is not None for k in _POINT) else None
     return raw if isinstance(raw, str) else None
 
 
@@ -66,6 +73,11 @@ def _read(node: Node, measure: ResolvedMeasure) -> tuple[str | None, _Value | No
             return None, None
         return currency, amount
     return None, None
+
+
+def _holds(node: Node, measure: ResolvedMeasure) -> bool:
+    """Whether the node's type has the field the measure reads."""
+    return any(node.type in source.types for source in measure.sources)
 
 
 def _apply(fn: str, values: Sequence[_Value]) -> float | int | str | None:
@@ -95,6 +107,10 @@ def measure_values(
         reads = [_read(node, measure) for node in matched]
         if not measure.per_currency:
             values = [value for _, value in reads if value is not None]
+            if fn == "missing":
+                held = [n for n in matched if _holds(n, measure)]
+                answers.append(MeasureValue(value=len(held) - len(values)))
+                continue
             answers.append(MeasureValue(value=_apply(fn, values)))
             continue
         by_currency: dict[str, list[_Value]] = defaultdict(list)

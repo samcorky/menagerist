@@ -589,3 +589,39 @@ async def test_type_groups_sort_by_the_label_shown() -> None:
     assert [g.label for g in result.groups].index("Album") < [
         g.label for g in result.groups
     ].index("Zine")
+
+
+async def test_counts_the_items_with_and_without_a_place() -> None:
+    """Without counts only the items of the types that have the field."""
+    use_case = await _world()
+    await use_case._repos.node_types.add(
+        NodeType.create(
+            owner_id=ALICE.id,
+            slug="shop",
+            label="Shop",
+            attributes_schema={
+                "type": "object",
+                "properties": {
+                    "at": {"type": "object", "x-menagerist": {"kind": "location"}}
+                },
+            },
+        )
+    )
+    for name, attributes in (("here", {"at": {"lat": 1, "lon": 2}}), ("nowhere", {})):
+        await use_case._repos.nodes.add(
+            Node.create(
+                owner_id=ALICE.id, name=name, type="shop", attributes=attributes
+            )
+        )
+
+    found = await use_case.handle(
+        AggregateNodesQuery(
+            query=EVERYTHING,
+            measures=[
+                {"fn": fn, "type": "shop", "key": "at"} for fn in ("count", "missing")
+            ],
+        ),
+        ALICE,
+    )
+
+    assert [value.value for value in found.values] == [1, 1]

@@ -23,7 +23,7 @@ MAX_GROUPS: Final = 100
 type GroupAxis = Literal["field", "type", "tag", "related"]
 type Direction = Literal["out", "in", "any"]
 type GroupOrder = Literal["key", "count", "measure"]
-type AggregateFn = Literal["count", "sum", "avg", "min", "max", "distinct"]
+type AggregateFn = Literal["count", "missing", "sum", "avg", "min", "max", "distinct"]
 
 # The kinds of field whose values name a group. A multiple-choice value is in one
 # group for each choice it holds.
@@ -46,6 +46,8 @@ _DISTINCT: Final = _ORDERED | {
 KINDS_BY_FUNCTION: Final[Mapping[str, frozenset[str] | None]] = {
     # None: any kind, as the count is of items that have a value.
     "count": None,
+    # The items of the field's types that hold no place.
+    "missing": frozenset({"location"}),
     "sum": _ADDABLE,
     "avg": _ADDABLE,
     "min": _ORDERED,
@@ -99,7 +101,7 @@ class ResolvedMeasure:
 
         A count of items with an amount is one number, whatever the currency.
         """
-        return self.kind == MONEY and self.measure.fn != "count"
+        return self.kind == MONEY and self.measure.fn not in {"count", "missing"}
 
 
 @dataclass(frozen=True, kw_only=True)

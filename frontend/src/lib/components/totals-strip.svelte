@@ -427,9 +427,11 @@
 			{#if alreadyShown}
 				<p class="text-sm text-muted-foreground">That total is already shown.</p>
 			{/if}
-			<p class="text-sm text-muted-foreground">
-				Money is never converted: each currency gets its own total.
-			</p>
+			{#if chosenField?.kind === 'money'}
+				<p class="text-sm text-muted-foreground">
+					Money is never converted: each currency gets its own total.
+				</p>
+			{/if}
 			<div class="flex justify-end gap-2">
 				<Button type="button" variant="outline" onclick={() => (addOpen = false)}>Cancel</Button>
 				<Button type="submit" disabled={saving || alreadyShown || !chosenField}>

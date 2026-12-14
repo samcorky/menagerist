@@ -4,13 +4,15 @@ import operators from '$shared/contracts/query-operators.json';
 import { chosenFromSetting } from '$lib/home-totals';
 import { functionsFor } from '$lib/totals';
 
-const OFFERED = ['sum', 'avg', 'min', 'max'] as const;
+const OFFERED = ['sum', 'avg', 'min', 'max', 'missing'] as const;
 const functions = contract.functions as Record<string, string[] | null>;
 
 describe('aggregate functions contract', () => {
 	it('offers each kind exactly the functions the server accepts for it', () => {
 		for (const kind of Object.keys(operators)) {
-			const accepted = OFFERED.filter((fn) => functions[fn]?.includes(kind));
+			const accepted: string[] = OFFERED.filter((fn) => functions[fn]?.includes(kind));
+			// `count` reads any kind but is offered only for places, to sit beside `missing`.
+			if (kind === 'location') accepted.push('count');
 			expect([...functionsFor(kind)].sort(), kind).toEqual([...accepted].sort());
 		}
 	});
