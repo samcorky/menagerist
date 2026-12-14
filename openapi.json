@@ -62375,6 +62375,18 @@
             "title": "Value",
             "description": "What the source has, as the source gives it."
           },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target",
+            "description": "The field it will go to once it is looked up, if there is one."
+          },
           "options": {
             "items": {
               "type": "string"
@@ -62402,25 +62414,29 @@
           "provider",
           "source_field",
           "value",
+          "target",
           "options",
           "new_kinds",
           "needs_lookup"
         ],
         "title": "UnmappedFieldResponse",
-        "description": "A source's field that goes nowhere on the item.",
+        "description": "A source's field that gives the item nothing yet.",
         "examples": [
           {
-            "needs_lookup": false,
+            "needs_lookup": true,
             "new_kinds": [
-              "number",
+              "location",
               "text"
             ],
             "options": [
-              "name"
+              "birthplace"
             ],
             "provider": "tmdb",
-            "source_field": "popularity",
-            "value": 41.2
+            "source_field": "birth_place",
+            "target": "birthplace",
+            "value": {
+              "label": "Chicago"
+            }
           }
         ]
       },

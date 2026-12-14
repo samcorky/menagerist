@@ -69,9 +69,9 @@ def places(kind: str, record: Entity) -> list[str]:
     ]
 
 
-def _place(entity: Entity) -> object:
+def _place(entity: Entity, full: Mapping[str, str]) -> object:
     """A place's name, with its point where it has one."""
-    name = str(claims.label(entity))
+    name = full.get(str(entity.get("id"))) or str(claims.label(entity))
     point = claims.coordinates(entity)
     if point is None:
         return {"label": name}
@@ -91,14 +91,20 @@ def people_of(kind: str, record: Entity) -> list[tuple[str, str, list[str]]]:
 
 
 def fields_of(
-    kind: str, record: Entity, named: Mapping[str, Entity]
+    kind: str,
+    record: Entity,
+    named: Mapping[str, Entity],
+    full_names: Mapping[str, str],
 ) -> dict[str, object]:
-    """The record's fields, bar its own id and address."""
+    """The record's fields, bar its own id and address.
+
+    `full_names` names places with what they lie in, by their ids.
+    """
     names: dict[str, object] = {}
     for field, prop in _REFERENCES[kind].items():
         entities = labelled(named, _listed(record, prop))
         if field in _PLACES:
-            names[field] = next((_place(e) for e in entities), None)
+            names[field] = next((_place(e, full_names) for e in entities), None)
             continue
         found = [str(claims.label(e)) for e in entities]
         names[field] = next(iter(found), None) if field in _SINGLE else found

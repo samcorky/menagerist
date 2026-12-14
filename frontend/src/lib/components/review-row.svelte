@@ -5,7 +5,7 @@
 	import PlaceLookup from '$lib/components/place-lookup.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import type { NewFieldKind } from '$lib/new-field';
-	import { basisWords, rowStatusWords, sourceFieldName, valueText } from '$lib/review';
+	import { basisWords, canUse, rowStatusWords, sourceFieldName, valueText } from '$lib/review';
 
 	// One field of the record: whether to use it, what the item holds, what would be written and
 	// where it goes. Wide screens lay it out as a row of a table, narrow ones as a card.
@@ -44,11 +44,10 @@
 
 	const id = $props.id();
 	const name = $derived(sourceFieldName(row.source_field));
-	const placed = $derived(row.target !== null);
 	const why = $derived(basisWords(row, fields));
 	const now = $derived(valueText(row.current));
 	// With nowhere to go the source's own value is shown, so the person can see what is left out.
-	const incoming = $derived(placed ? valueText(row.converted) : valueText(row.value));
+	const incoming = $derived(valueText(canUse(row) ? row.converted : row.value));
 </script>
 
 <li
@@ -59,7 +58,7 @@
 		<Checkbox
 			id="{id}-use"
 			checked={ticked}
-			disabled={!placed || readonly}
+			disabled={!canUse(row) || readonly}
 			aria-label="Use {name}"
 			onCheckedChange={(on) => ontick(on === true)}
 			class="md:mt-0.5"
@@ -83,7 +82,7 @@
 	<div class="min-w-0 text-sm">
 		<p class="text-xs text-muted-foreground md:hidden">From the source</p>
 		<p
-			class="max-h-40 overflow-y-auto break-words whitespace-pre-line {placed
+			class="max-h-40 overflow-y-auto break-words whitespace-pre-line {canUse(row)
 				? ''
 				: 'text-muted-foreground'}"
 		>

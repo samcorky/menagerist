@@ -6,7 +6,7 @@
 	import type { NewFieldKind } from '$lib/new-field';
 	import { sourceFieldName, valueText } from '$lib/review';
 
-	// A source's value that goes nowhere yet, with the places it could go.
+	// A source's value that gives the item nothing yet, with the places it could go.
 	let {
 		found,
 		source,
@@ -57,6 +57,7 @@
 		<div class="w-full sm:w-56">
 			<FieldTargetSelect
 				label="Where {name} from {source} goes"
+				value={found.target ?? ''}
 				options={found.options}
 				{fields}
 				{own}

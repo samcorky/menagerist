@@ -1206,12 +1206,13 @@ OFFER_EXAMPLE: dict[str, Any] = {
     "value": "1964-09-02",
 }
 UNMAPPED_FIELD_EXAMPLE: dict[str, Any] = {
-    "needs_lookup": False,
+    "needs_lookup": True,
     "provider": "tmdb",
-    "source_field": "popularity",
-    "value": 41.2,
-    "options": ["name"],
-    "new_kinds": ["number", "text"],
+    "source_field": "birth_place",
+    "value": {"label": "Chicago"},
+    "target": "birthplace",
+    "options": ["birthplace"],
+    "new_kinds": ["location", "text"],
 }
 COMBINED_REVIEW_EXAMPLE: dict[str, Any] = {
     "rows": [COMBINED_ROW_EXAMPLE],
@@ -1384,13 +1385,16 @@ class CombinedRowResponse(BaseModel):
 
 
 class UnmappedFieldResponse(BaseModel):
-    """A source's field that goes nowhere on the item."""
+    """A source's field that gives the item nothing yet."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [UNMAPPED_FIELD_EXAMPLE]})
 
     provider: str = Field(description="Key of the source.")
     source_field: str = Field(description="The source's name for the field.")
     value: Any = Field(description="What the source has, as the source gives it.")
+    target: str | None = Field(
+        description="The field it will go to once it is looked up, if there is one."
+    )
     options: list[str] = Field(
         description="The keys of the item fields that could take the value."
     )
@@ -1409,6 +1413,7 @@ class UnmappedFieldResponse(BaseModel):
             provider=found.provider,
             source_field=found.source_field,
             value=found.value,
+            target=found.target,
             options=list(found.options),
             new_kinds=_new_kinds(found.new_kinds),
             needs_lookup=needs_lookup(found.value),

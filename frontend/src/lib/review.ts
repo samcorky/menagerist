@@ -21,6 +21,12 @@ export type Choices = {
 	targets: Record<string, string>;
 };
 
+/** Whether a row has somewhere to go and something to write there. */
+export function canUse(row: ReviewRowResponse): boolean {
+	// A place still to be looked up has its field, and nothing to put in it.
+	return row.target !== null && !row.needs_lookup;
+}
+
 /**
  * What is ticked for a review the server has just sent. A field the person touched keeps their
  * tick (unless it now goes nowhere); the rest take the server's own default.
@@ -34,7 +40,7 @@ export function choicesFor(
 	const targets: Record<string, string> = {};
 	for (const row of review.rows) {
 		const field = row.source_field;
-		const hasTarget = row.target !== null;
+		const hasTarget = canUse(row);
 		ticks[field] = hasTarget && (touched.has(field) ? before.ticks[field] === true : row.ticked);
 		if (row.target !== null) targets[field] = row.target;
 	}
@@ -64,7 +70,7 @@ export function acceptAllEmpty(
 
 /** How many fields applying would write. */
 export function summary(review: ReviewResponse, ticks: Record<string, boolean>): number {
-	return review.rows.filter((row) => row.target !== null && ticks[row.source_field]).length;
+	return review.rows.filter((row) => canUse(row) && ticks[row.source_field]).length;
 }
 
 export function canApply(review: ReviewResponse, ticks: Record<string, boolean>): boolean {
@@ -81,7 +87,7 @@ export function applyBody(
 	places: PlaceChoices = {}
 ): ApplyReviewRequest {
 	const fields = review.rows
-		.filter((row) => row.target !== null && ticks[row.source_field])
+		.filter((row) => canUse(row) && ticks[row.source_field])
 		.map((row) => ({ source_field: row.source_field, target: row.target as string }));
 	const mapping: Record<string, string> = {};
 	for (const row of review.rows) {
@@ -150,6 +156,7 @@ export function sourceFieldName(sourceField: string): string {
  * `new` tags row is not "nothing there yet".
  */
 export function rowStatusWords(row: ReviewRowResponse): string {
+	if (row.target !== null && row.needs_lookup) return 'Find it on the map to use it';
 	if (row.target === 'tags' && row.status === 'new') return 'Adds to the tags';
 	return statusWords(row.status);
 }

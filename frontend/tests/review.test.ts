@@ -4,6 +4,7 @@ import {
 	acceptAllEmpty,
 	applyBody,
 	canApply,
+	canUse,
 	choicesFor,
 	redirect,
 	basisWords,
@@ -239,5 +240,36 @@ describe('rows as text', () => {
 				{ position: '3', title: 'Already text', duration: '3:27' }
 			])
 		).toBe('A1. So What (8:56)\nUntimed\n3. Already text (3:27)');
+	});
+});
+
+describe('a place still to be looked up', () => {
+	const pending = row({
+		source_field: 'birth_place',
+		value: { label: 'Chicago' },
+		target: 'birthplace',
+		converted: null,
+		status: null,
+		ticked: false,
+		needs_lookup: true
+	});
+
+	it('has its field, and is neither ticked nor sent', () => {
+		const found = review([pending]);
+		// A tick left from when it was looked up counts for nothing.
+		const touched = new Set(['birth_place']);
+		const choices = choicesFor(found, touched, { ticks: { birth_place: true }, targets: {} });
+
+		expect(choices).toEqual({
+			ticks: { birth_place: false },
+			targets: { birth_place: 'birthplace' }
+		});
+		expect(canUse(pending)).toBe(false);
+		expect(summary(found, { birth_place: true })).toBe(0);
+		const sent = applyBody(found, { birth_place: true }, 'tmdb');
+		expect(sent.fields).toEqual([]);
+		// Where it goes is still remembered.
+		expect(sent.mapping).toEqual({ birth_place: 'birthplace' });
+		expect(rowStatusWords(pending)).toBe('Find it on the map to use it');
 	});
 });

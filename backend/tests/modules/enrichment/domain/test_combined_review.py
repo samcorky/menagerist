@@ -295,3 +295,15 @@ def test_a_source_offers_one_value_for_a_field() -> None:
 
     row = _row(review, "name")
     assert [(o.source_field, o.value) for o in row.offers] == [("title", "One")]
+
+
+def test_a_place_still_to_be_looked_up_waits_with_its_field() -> None:
+    """It is listed apart, so no empty value is offered for the field."""
+    fields = {"birthplace": FieldInfo(kind=TargetKind.LOCATION, label="Birthplace")}
+    review = combine(
+        [_source("tmdb", birthplace={"label": "Chicago"})], _item(fields=fields)
+    )
+
+    assert review.rows == []
+    (found,) = review.unmapped
+    assert (found.target, found.options) == ("birthplace", ("birthplace",))

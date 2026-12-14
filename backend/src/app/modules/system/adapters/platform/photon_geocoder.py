@@ -117,7 +117,8 @@ def _label(properties: Mapping[object, object], *, named: bool) -> str:
     parts = [
         text("name") if named or not street else "",
         street,
-        text("city") or text("district") or text("county"),
+        text("city") or text("district"),
+        text("county"),
         text("state"),
         text("postcode"),
         text("country"),

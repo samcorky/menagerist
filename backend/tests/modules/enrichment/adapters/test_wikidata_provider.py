@@ -72,6 +72,10 @@ class Wikidata(InMemoryOutboundHttp):
             body: dict[str, Any] = {
                 "query": {"search": [{"title": t} for t in self.found]}
             }
+        elif asked.get("action") == "wbgetclaims":
+            held = self.entities.get(str(asked["entity"]), {}).get("claims", {})
+            prop = str(asked["property"])
+            body = {"claims": {prop: held[prop]} if prop in held else {}}
         else:
             wanted = str(asked.get("ids", "")).split("|")
             body = {
@@ -287,6 +291,53 @@ async def test_a_birthplace_with_no_point_on_earth_is_its_name(
     record = await WikidataProvider(http).fetch("person", "Q42")
 
     assert record.fields["birth_place"] == {"label": "Truro"}
+
+
+def _area(name: str, **claims: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"labels": {"en": {"value": name}}, "claims": claims}
+
+
+async def test_a_birthplace_is_named_with_what_it_lies_in() -> None:
+    """Town, county, state and country; a district it has left is passed over."""
+    left = _statement({"id": "Q900"}) | {"qualifiers": {"P582": [{}]}}
+    town = _area(
+        "Landstuhl",
+        P17=[_statement({"id": "Q183"})],
+        P131=[left, _statement({"id": "Q901"})],
+    ) | {"id": "Q65"}
+    http = Wikidata(
+        Q42=_person(P19=[_statement({"id": "Q65"})]),
+        Q65=town,
+        Q900={"id": "Q900", **_area("Old district")},
+        Q901={
+            "id": "Q901",
+            **_area("Kaiserslautern", P131=[_statement({"id": "Q1200"})]),
+        },
+        Q1200={
+            "id": "Q1200",
+            **_area("Rhineland-Palatinate", P131=[_statement({"id": "Q183"})]),
+        },
+        Q183={"id": "Q183", **_area("Germany")},
+    )
+
+    record = await WikidataProvider(http).fetch("person", "Q42")
+
+    assert record.fields["birth_place"] == {
+        "label": "Landstuhl, Kaiserslautern, Rhineland-Palatinate, Germany"
+    }
+
+
+async def test_areas_that_name_each_other_are_followed_once() -> None:
+    """A loop in the source's records ends the chain."""
+    http = Wikidata(
+        Q42=_person(P19=[_statement({"id": "Q65"})]),
+        Q65={"id": "Q65", **_area("Town", P131=[_statement({"id": "Q901"})])},
+        Q901={"id": "Q901", **_area("Area", P131=[_statement({"id": "Q901"})])},
+    )
+
+    record = await WikidataProvider(http).fetch("person", "Q42")
+
+    assert record.fields["birth_place"] == {"label": "Town, Area"}
 
 
 async def test_a_sparse_record_leaves_fields_empty_and_asks_for_no_labels() -> None:

@@ -9,6 +9,7 @@ is not offered as a target for it. The converters themselves are the shared kern
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final
 
+from app.modules.enrichment.domain.places import needs_lookup
 from app.shared_kernel.value_conversion import (
     to_choice,
     to_choices,
@@ -58,3 +59,14 @@ def convert(
     if target is TargetKind.GROUP:
         return to_group(value, options)
     return value_converters.convert(value, target.value)
+
+
+def fits(value: object, kind: TargetKind, options: Sequence[str] = ()) -> bool:
+    """Whether a field of `kind` is one `value` can go to.
+
+    A place known only by name fits a location field, though it is written only once
+    the person has picked a match for it.
+    """
+    return convert(value, kind, options) is not None or (
+        kind is TargetKind.LOCATION and needs_lookup(value)
+    )
