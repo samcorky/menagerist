@@ -13,14 +13,19 @@
 	let {
 		tiles,
 		corners,
+		imported = null,
 		start = null,
-		onchange
+		onchange,
+		onclear
 	}: {
 		tiles: MapTilesResponse;
 		corners: Point[];
+		/** An outline shown as it is, in place of corners. */
+		imported?: [number, number][][] | null;
 		/** Where to look, when asked to go somewhere. */
 		start?: Point | null;
 		onchange: (corners: Point[]) => void;
+		onclear: () => void;
 	} = $props();
 
 	const CLOSE = 14;
@@ -32,7 +37,9 @@
 	let pins: Leaflet.Marker[] = [];
 
 	const tidy = (at: Leaflet.LatLng) => tidyPoint({ lat: at.lat, lon: at.lng });
-	const add = (at: Leaflet.LatLng) => onchange([...corners, tidy(at)]);
+	const add = (at: Leaflet.LatLng) => {
+		if (!imported) onchange([...corners, tidy(at)]);
+	};
 	const moved = (index: number, to: Leaflet.LatLng) =>
 		onchange(corners.map((corner, i) => (i === index ? tidy(to) : corner)));
 
@@ -52,12 +59,16 @@
 		moved(index, map.containerPointToLatLng(at));
 	}
 
-	function draw(to: readonly Point[]) {
+	function draw(to: readonly Point[], outline: [number, number][][] | null) {
 		if (!map || !library) return;
 		const L = library;
-		const path = to.map((c): [number, number] => [c.lat, c.lon]);
 		shape ??= L.polygon([], { className: 'place-area', interactive: false }).addTo(map);
-		shape.setLatLngs(path);
+		// The map takes latitude first, a saved outline longitude.
+		shape.setLatLngs(
+			outline
+				? outline.map((ring) => ring.map(([lon, lat]): [number, number] => [lat, lon]))
+				: to.map((c): [number, number] => [c.lat, c.lon])
+		);
 		while (pins.length > to.length) pins.pop()?.remove();
 		to.forEach((corner, index) => {
 			const at: [number, number] = [corner.lat, corner.lon];
@@ -107,7 +118,12 @@
 	}
 
 	$effect(() => {
-		if (map) draw(corners);
+		if (map) draw(corners, imported);
+	});
+
+	// An imported outline may be anywhere, so the map goes to it.
+	$effect(() => {
+		if (map && imported && shape) map.fitBounds(shape.getBounds());
 	});
 
 	$effect(() => {
@@ -140,7 +156,7 @@
 			variant="outline"
 			size="sm"
 			class="pointer-coarse:h-11"
-			disabled={!map}
+			disabled={!map || imported !== null}
 			onclick={() => map && add(map.getCenter())}
 		>
 			Add corner at centre
@@ -160,8 +176,8 @@
 			variant="ghost"
 			size="sm"
 			class="pointer-coarse:h-11"
-			disabled={!corners.length}
-			onclick={() => onchange([])}
+			disabled={!corners.length && !imported}
+			onclick={onclear}
 		>
 			Clear
 		</Button>
