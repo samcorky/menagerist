@@ -21,7 +21,7 @@ import {
 	operatorsForKind,
 	operatorTakesValue
 } from './operators';
-import { isBoxValue, isNearValue, isPoint } from './place';
+import { isAreaValue, isBoxValue, isNearValue, isPoint } from './place';
 
 // A media set is named by a media field's key, as the server checks it.
 const SET_KEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -56,6 +56,7 @@ function isRec(value: unknown): value is Rec {
 const OPERATORS = new Set([
 	'near',
 	'within',
+	'in_area',
 	'=',
 	'!=',
 	'~',
@@ -123,7 +124,7 @@ function operand(value: unknown): Operand | null {
 		const currency = str(value.currency);
 		return currency === null ? null : { value: value.value, currency };
 	}
-	if (isNearValue(value) || isBoxValue(value)) return { ...value };
+	if (isNearValue(value) || isBoxValue(value) || isAreaValue(value)) return { ...value };
 	return null;
 }
 
@@ -151,6 +152,7 @@ function comparisonValue(op: string, data: Rec): Value | null | undefined {
 	if (op === 'has' && Array.isArray(raw)) return operands(raw, 1, MAX_LIST_LENGTH);
 	if (op === 'near') return isNearValue(raw) ? { ...raw } : null;
 	if (op === 'within') return isBoxValue(raw) ? { ...raw } : null;
+	if (op === 'in_area') return isAreaValue(raw) ? { ...raw } : null;
 	return operand(raw);
 }
 

@@ -16,7 +16,13 @@ from app.modules.graph.adapters.persistence.text_match import (
     sort_key,
     text_matches,
 )
-from app.modules.graph.domain.location import distance_m, in_box, point_of
+from app.modules.graph.domain.location import (
+    AreaRef,
+    distance_m,
+    in_box,
+    in_outline,
+    point_of,
+)
 from app.modules.graph.domain.query import (
     COMPLEMENT_OPERATORS,
     CollectionCondition,
@@ -55,6 +61,7 @@ if TYPE_CHECKING:
     from app.modules.graph.domain.location import Box, NearPoint
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.reach import ReachDirection
+    from app.shared_kernel.outline import Outline
 
 _NUMERIC = frozenset({"number", "duration", "rating"})
 _TEXTUAL = frozenset({"text", "url", "email", "phone", "longtext"})
@@ -151,6 +158,8 @@ def _test_location(op: str, value: object, operand: Any) -> bool:  # noqa: ANN40
     lat, lon = point
     if op == "within":
         return in_box(lat, lon, cast("Box", operand))
+    if op == "in_area":
+        return in_outline(lat, lon, cast("Outline", operand))
     near = cast("NearPoint", operand)
     return distance_m(near.lat, near.lon, lat, lon) <= near.radius_m
 
@@ -278,6 +287,9 @@ def _field_matches(node: Node, condition: FieldCondition, ctx: ResolvedQuery) ->
         operand = _resolve(condition.value, node, kind, ctx.today)
         if operand is _MISSING:
             return False
+    if isinstance(operand, AreaRef):
+        # Unknown areas are stale, so this one is here.
+        operand = ctx.areas[operand.area]
     return any(
         _candidate_hit(kind, condition.op, value, operand)
         for value in _candidates(node, condition)

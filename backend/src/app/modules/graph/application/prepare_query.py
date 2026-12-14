@@ -22,9 +22,11 @@ from app.modules.graph.application.type_families import (
     relationship_infos,
     type_views,
 )
+from app.modules.graph.domain.location import AreaRef
 from app.modules.graph.domain.query import (
     CollectionCondition,
     EveryManualTarget,
+    FieldCondition,
     Group,
     ManualTarget,
     MediaCondition,
@@ -46,6 +48,7 @@ if TYPE_CHECKING:
     from app.modules.graph.domain.node_type import NodeType
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.content_filter import ContentFilter
+    from app.shared_kernel.outline import Outline
 
 
 def utc_today() -> date:
@@ -106,6 +109,32 @@ async def _required_sources(
     }
 
 
+async def _resolve_areas(
+    repos: GraphRepos, where: Group | None, scope: ContentFilter
+) -> tuple[dict[uuid.UUID, Outline], set[FieldCondition], list[QueryWarning]]:
+    """Read the saved areas conditions name; a condition naming none is stale."""
+    areas: dict[uuid.UUID, Outline] = {}
+    stale: set[FieldCondition] = set()
+    warnings: list[QueryWarning] = []
+    for path, condition in walk_conditions(where):
+        if not isinstance(condition, FieldCondition):
+            continue
+        wanted = condition.value
+        if not isinstance(wanted, AreaRef) or wanted.area in areas:
+            continue
+        found = (
+            None
+            if repos.areas is None
+            else await repos.areas.get(wanted.area, scope=scope)
+        )
+        if found is None:
+            stale.add(condition)
+            warnings.append(QueryWarning(path, "That area no longer exists."))
+        else:
+            areas[wanted.area] = found.outline
+    return areas, stale, warnings
+
+
 async def prepare_query(
     repos: GraphRepos,
     raw: Mapping[str, Any],
@@ -143,7 +172,13 @@ async def prepare_query(
         self_id=self_id,
     )
     connections = await _resolve_connections(repos, expansion.where, scope)
-    warnings = [*resolution.warnings, *expansion.warnings, *connections.warnings]
+    areas, lost, area_warnings = await _resolve_areas(repos, expansion.where, scope)
+    warnings = [
+        *resolution.warnings,
+        *expansion.warnings,
+        *connections.warnings,
+        *area_warnings,
+    ]
     if repos.external is None:
         warnings.extend(
             QueryWarning(path, "That cannot be checked here.")
@@ -184,12 +219,13 @@ async def prepare_query(
             if (keys := search_excluded_keys(schema))
         },
         today=today,
-        stale=resolution.stale | expansion.stale,
+        stale=resolution.stale | expansion.stale | lost,
         relationships=connections.relationships,
         visible_items=connections.visible_items,
         families=families,
         source_providers=source_providers,
         required_sources=required_sources,
+        areas=areas,
     )
     return resolved, warnings
 

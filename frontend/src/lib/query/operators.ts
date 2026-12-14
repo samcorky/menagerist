@@ -14,7 +14,7 @@ export const KIND_OPERATORS: Record<string, readonly string[]> = {
 	money: ordered,
 	date: ordered,
 	partialdate: ordered,
-	location: ['near', 'within', 'empty', 'not_empty'],
+	location: ['near', 'within', 'in_area', 'empty', 'not_empty'],
 	boolean: ['=', '!='],
 	choice: ['=', '!=', 'in', 'not_in', 'empty', 'not_empty'],
 	multichoice: ['has', 'empty', 'not_empty'],
@@ -46,7 +46,8 @@ export const OPERATOR_LABELS: Record<string, string> = {
 	incomplete: 'has unticked items',
 	complete: 'is all ticked',
 	near: 'is within',
-	within: 'is inside the box'
+	within: 'is inside the box',
+	in_area: 'is in the area'
 };
 
 const NO_VALUE = new Set(['empty', 'not_empty', 'incomplete', 'complete']);

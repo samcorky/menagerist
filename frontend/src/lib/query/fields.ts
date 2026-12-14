@@ -9,6 +9,7 @@ import { operatorsForKind } from './operators';
 import { distanceUnits } from './place';
 import type { SummaryLookup } from './summary';
 import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+import { savedAreas } from '$lib/saved-areas.svelte';
 
 /** Kinds whose conditions may compare with another field (backend REF_KINDS). */
 export const REF_KINDS: ReadonlySet<string> = new Set([
@@ -426,6 +427,7 @@ export function summaryLookup(
 ): SummaryLookup {
 	return {
 		distanceUnits: () => distanceUnits(preferences.value('maps.distance_units')),
+		areaName: (id) => savedAreas.nameOf(id),
 		collectionName,
 		...connections,
 		typeLabel: (slug) => typeLabel(catalogue, slug),

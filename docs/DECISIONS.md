@@ -2899,3 +2899,15 @@ The owner of the other 2% got "nearest 50" in 11 ms with PostGIS.
 **Map library:** [Leaflet](https://leafletjs.com/) (BSD-2-Clause), loaded only when a map is shown. It draws raster tiles from a URL template, which is what the setting holds. MapLibre GL was passed over: it is several times the size and built around vector tiles and style documents, which would need more settings and a wider security policy.
 
 **Still open for later issues:** how the points table is rebuilt when a field's kind or an item's type changes (#920). Timings on a Raspberry Pi have not been taken.
+
+---
+
+## Areas are searched with PostgreSQL's own polygons, not PostGIS (2026-12-13)
+
+Changes the "Database" part of the locations decision (2026-12-10) for areas. PostGIS has not been added, and searching inside an area does not need it.
+
+**Choice:** a saved area is rings of `[longitude, latitude]` corners kept as JSON. A search narrows the points table by the box round the outline, then tests each ring with PostgreSQL's built-in `polygon @> point`; a point covered by an odd number of rings is inside, so holes and separate parts work. The in-memory evaluator follows the same rule, and `shared/contracts/location-area.json` holds both to the same points.
+
+**Why:** it works on a plain `postgres` image, with no extension, superuser or image change, and there is one way of searching to test rather than two.
+
+**Trade-off:** edges are straight lines in degrees, as they are drawn, not arcs on a sphere, and an outline that crosses the 180th meridian is not handled. PostGIS can still be adopted later without changing what is stored.

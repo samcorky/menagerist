@@ -185,3 +185,78 @@ test('a position can be chosen by looking a place up', async ({ page, request })
 		'Truro, Cornwall (50.2632, -5.051)'
 	);
 });
+
+test('filters by an area looked up by name, and keeps it (#1341)', async ({ page, request }) => {
+	const name = uniqueName('Wood').replace(/\W+/g, '');
+	const outline = [
+		[
+			[-1.8, 50.7],
+			[-1.3, 50.7],
+			[-1.3, 51.0],
+			[-1.8, 51.0],
+			[-1.8, 50.7]
+		]
+	];
+	// The lookup service is stood in for, so the test asks nobody outside.
+	await page.route('**/api/v1/system/map', async (route) => {
+		const real = await route.fetch();
+		await route.fulfill({ json: { ...(await real.json()), area_lookup: true } });
+	});
+	await page.route('**/api/v1/places/areas/search', (route) =>
+		route.fulfill({ json: { areas: [{ label: name, outline }] } })
+	);
+	const type = await makeItemType(request, uniqueName('Look'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					spot: {
+						title: 'Spot',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	const place = async (label: string, lat: number, lon: number) => {
+		const res = await request.post('/api/v1/nodes', {
+			data: { name: `${name} ${label}`, type: type.slug, attributes: { spot: { lat, lon } } }
+		});
+		expect(res.status(), await res.text()).toBe(201);
+		const created = (await res.json()) as { id: string; name: string };
+		seededItemIds.push(created.id);
+		return created;
+	};
+	const inside = await place('inside', 50.85, -1.6);
+	const outside = await place('outside', 51.5, -0.1);
+
+	await page.goto(`/items?q=${name}`);
+	await page.getByRole('button', { name: /^Filters/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Filters' });
+	await dialog.getByRole('combobox', { name: 'Condition 1, field' }).click();
+	await page.getByPlaceholder('Search fields…').fill(`${type.label} Spot`);
+	await page.getByRole('option', { name: 'Spot', exact: true }).click();
+	await dialog.getByLabel('Condition 1, operator').selectOption({ label: 'is in the area' });
+
+	const find = dialog.getByLabel('Condition 1, value, find an area by name');
+	await find.fill('wood');
+	await find.press('Enter');
+	await dialog.getByRole('button', { name, exact: true }).click();
+
+	await expect(dialog.getByLabel('Condition 1, value, saved area')).not.toHaveValue('');
+	await expect(page.getByRole('list', { name: 'Active filters' })).toContainText(
+		`is in the area ${name}`
+	);
+	await expect(page.getByRole('link', { name: new RegExp(inside.name) })).toBeVisible();
+	await expect(page.getByRole('link', { name: new RegExp(outside.name) })).toHaveCount(0);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/area-search.png` });
+
+	await dialog.getByRole('button', { name: `Delete the saved area ${name}` }).click();
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(dialog.getByLabel('Condition 1, value, saved area')).toHaveCount(0);
+});

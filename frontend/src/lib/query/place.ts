@@ -1,7 +1,8 @@
-/** The values of the location conditions: near a point, or within a box. */
+/** The values of the location conditions: near a point, within a box, or in a saved area. */
 
 export type NearValue = { lat: number; lon: number; radius_m: number };
 export type BoxValue = { south: number; west: number; north: number; east: number };
+export type AreaValue = { area: string };
 export type DistanceUnits = 'kilometres' | 'miles';
 
 /** Half way round the Earth, in metres: nothing is farther (backend graph/domain/location.py). */
@@ -49,6 +50,12 @@ export function isNearValue(value: unknown): value is NearValue {
 		radius > 0 &&
 		radius <= MAX_RADIUS_M
 	);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isAreaValue(value: unknown): value is AreaValue {
+	return hasKeys(value, 'area') && typeof value.area === 'string' && UUID.test(value.area);
 }
 
 export function isBoxValue(value: unknown): value is BoxValue {

@@ -1,5 +1,12 @@
 import { OPERATOR_LABELS, operatorTakesValue } from './operators';
-import { fromMetres, isBoxValue, isNearValue, UNIT_LABELS, type DistanceUnits } from './place';
+import {
+	fromMetres,
+	isAreaValue,
+	isBoxValue,
+	isNearValue,
+	UNIT_LABELS,
+	type DistanceUnits
+} from './place';
 import {
 	isGroup,
 	MAX_CONNECTION_DEPTH,
@@ -22,6 +29,8 @@ export type RelationshipInfo = {
 export type SummaryLookup = {
 	/** What distances are written in; kilometres when absent. */
 	distanceUnits?(): DistanceUnits;
+	/** A saved area's name: null when it is gone, undefined until known. */
+	areaName?(id: string): string | null | undefined;
 	typeLabel(slug: string): string;
 	/** What a source is called, such as "MusicBrainz"; when absent its key is used. */
 	sourceLabel?(key: string): string | null;
@@ -135,6 +144,10 @@ function valueText(op: string, value: Value | undefined, format: Format = operan
 /** Uses the lookup's formatter for plain operands; references and offsets stay as they are. */
 function fieldFormat(c: Extract<Condition, { kind: 'field' }>, lookup: SummaryLookup): Format {
 	return (operand) => {
+		if (isAreaValue(operand)) {
+			const name = lookup.areaName?.(operand.area);
+			return name === null ? 'a deleted area' : (name ?? '…');
+		}
 		// A place to search around is not a value of the field, so no field formatter reads it.
 		if (isNearValue(operand) || isBoxValue(operand))
 			return operandText(operand, lookup.distanceUnits?.());
