@@ -176,7 +176,7 @@ test('a group can match any, and a stale condition shows a warning', async ({ pa
 	await fillRow(page, 1, { field: `${tool.label} › Weight`, operator: 'is at most', value: '2' });
 	await dialog.getByRole('button', { name: 'Add condition' }).first().click();
 	await fillRow(page, 2, { field: `${tool.label} › Grade`, operator: 'is' });
-	await dialog.getByRole('button', { name: 'Condition 2, value' }).click();
+	await dialog.getByRole('combobox', { name: 'Condition 2, value' }).click();
 	await page.getByRole('option', { name: 'b', exact: true }).click();
 
 	// Both must hold by default, which matches nothing; "any" widens it.

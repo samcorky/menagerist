@@ -34,20 +34,20 @@ test('choose the first day of the week: it saves, survives a reload, reaches cal
 	const row = page.getByRole('listitem').filter({ hasText: FIRST_DAY });
 	await expect(row.getByText('Default', { exact: true })).toBeVisible();
 
-	await row.getByRole('button', { name: FIRST_DAY, exact: true }).click();
+	await row.getByRole('combobox', { name: FIRST_DAY, exact: true }).click();
 	await page.getByRole('option', { name: 'Sunday', exact: true }).click();
 	await expect(page.getByText('Saved')).toBeVisible();
 
 	await page.reload();
 	await expect(row.getByText('Changed here')).toBeVisible();
-	await expect(row.getByRole('button', { name: FIRST_DAY, exact: true })).toHaveText(/Sunday/);
+	await expect(row.getByRole('combobox', { name: FIRST_DAY, exact: true })).toHaveText(/Sunday/);
 
 	expect(await firstCalendarColumn(page, typeLabel)).toMatch(/^Su/);
 
 	await page.goto('/settings/preferences');
 	await row.getByRole('button', { name: `Reset ${FIRST_DAY} to the default` }).click();
 	await expect(row.getByText('Default', { exact: true })).toBeVisible();
-	await expect(row.getByRole('button', { name: FIRST_DAY, exact: true })).toHaveText(/Automatic/);
+	await expect(row.getByRole('combobox', { name: FIRST_DAY, exact: true })).toHaveText(/Automatic/);
 });
 
 test('offline, the preferences stay in force but cannot be changed, and say why', async ({
@@ -59,20 +59,20 @@ test('offline, the preferences stay in force but cannot be changed, and say why'
 	});
 	await page.goto('/settings/preferences');
 	const row = page.getByRole('listitem').filter({ hasText: FIRST_DAY });
-	await expect(row.getByRole('button', { name: FIRST_DAY, exact: true })).toHaveText(/Saturday/);
+	await expect(row.getByRole('combobox', { name: FIRST_DAY, exact: true })).toHaveText(/Saturday/);
 
 	await page.context().setOffline(true);
 	await expect(
 		page.getByText("You're offline, so your preferences can't be changed now.")
 	).toBeVisible();
-	await expect(row.getByRole('button', { name: FIRST_DAY, exact: true })).toBeDisabled();
+	await expect(row.getByRole('combobox', { name: FIRST_DAY, exact: true })).toBeDisabled();
 	await expect(
 		row.getByRole('button', { name: `Reset ${FIRST_DAY} to the default` })
 	).toBeDisabled();
-	await expect(row.getByRole('button', { name: FIRST_DAY, exact: true })).toHaveText(/Saturday/);
+	await expect(row.getByRole('combobox', { name: FIRST_DAY, exact: true })).toHaveText(/Saturday/);
 
 	await page.context().setOffline(false);
-	await expect(row.getByRole('button', { name: FIRST_DAY, exact: true })).toBeEnabled();
+	await expect(row.getByRole('combobox', { name: FIRST_DAY, exact: true })).toBeEnabled();
 });
 
 test('a preference is found in search and opens on its section, focused', async ({ page }) => {

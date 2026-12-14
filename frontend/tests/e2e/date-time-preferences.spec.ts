@@ -36,9 +36,9 @@ test('time zone, date order and clock change how times read, and the server is t
 
 	// Date order and clock, chosen while the zone is still saving: each is kept, so the preview
 	// reads month first, on a 24-hour clock.
-	await page.getByRole('button', { name: 'Date format', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Date format', exact: true }).click();
 	await page.getByRole('option', { name: /^Month first/ }).click();
-	await page.getByRole('button', { name: 'Clock', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Clock', exact: true }).click();
 	await page.getByRole('option', { name: /^24-hour/ }).click();
 	release();
 	await expect(preview).toContainText(/[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{2}:\d{2} GMT\+9/);
