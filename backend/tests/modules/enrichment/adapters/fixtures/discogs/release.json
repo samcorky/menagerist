@@ -1,0 +1,104 @@
+{
+  "id": 2825456,
+  "title": "Kind Of Blue",
+  "year": 2010,
+  "country": "US",
+  "released": "2010",
+  "genres": [
+    "Jazz"
+  ],
+  "styles": [
+    "Modal",
+    "Cool Jazz"
+  ],
+  "master_id": 5460,
+  "artists": [
+    {
+      "id": 23755,
+      "name": "Miles Davis",
+      "anv": "",
+      "join": "",
+      "role": "",
+      "thumbnail_url": "https://i.discogs.com/-ov32suDuJlZACym6tbwfcu4dFWYrGXmvlnWi1qrwh0/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTIzNzU1/LTE3NTY0ODc2NjMt/NDA3My5qcGVn.jpeg"
+    }
+  ],
+  "labels": [
+    {
+      "id": 1866,
+      "name": "Columbia",
+      "catno": "88697680571",
+      "thumbnail_url": "https://i.discogs.com/JuO51-lZvasOtw8-yLUjsen-4O17uPH1A9SILCO-lG4/rs:fit/g:sm/q:90/h:300/w:299/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9MLTE4NjYt/MTIzMzE5MzU1Ny5q/cGVn.jpeg"
+    },
+    {
+      "id": 15491,
+      "name": "Legacy",
+      "catno": "88697680571",
+      "thumbnail_url": "https://i.discogs.com/jk2im_GXsDlf_1qNdX0KOoZUX6ivAIvgJH0TEBVW7ck/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9MLTE1NDkx/LTE0OTg4MzQ3MDgt/NzQwOS5wbmc.jpeg"
+    }
+  ],
+  "formats": [
+    {
+      "name": "Vinyl",
+      "qty": "1",
+      "descriptions": [
+        "LP",
+        "Album",
+        "Reissue",
+        "Stereo"
+      ],
+      "text": "180 Gram"
+    }
+  ],
+  "identifiers": [
+    {
+      "type": "Barcode",
+      "value": "886976805715"
+    },
+    {
+      "type": "Matrix / Runout",
+      "value": "88697680571-A KPG&MZ@CA 19711.1(3)..."
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "A1",
+      "type_": "track",
+      "title": "So What",
+      "duration": "8:56"
+    },
+    {
+      "position": "A2",
+      "type_": "track",
+      "title": "Freddie Freeloader",
+      "duration": "9:32"
+    },
+    {
+      "position": "A3",
+      "type_": "track",
+      "title": "Blue In Green",
+      "duration": "5:27"
+    },
+    {
+      "position": "B1",
+      "type_": "track",
+      "title": "All Blues",
+      "duration": "11:34"
+    },
+    {
+      "position": "B2",
+      "type_": "track",
+      "title": "Flamenco Sketches",
+      "duration": "9:32"
+    }
+  ],
+  "images": [
+    {
+      "type": "primary",
+      "uri": "https://i.discogs.com/Y-zqPsRHLvnYuGQCpOYjxBv-63c4zD8g4DPfPBLMerk/rs:fit/g:sm/q:90/h:600/w:592/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTI4MjU0/NTYtMTQzMDc3MDE0/My0xMDU3LmpwZWc.jpeg"
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/st5HuN2hwQQcDC0nPIiHONnS9suJOaZaKRMn-0KXjXs/rs:fit/g:sm/q:90/h:600/w:584/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTI4MjU0/NTYtMTQzMDc3MDE0/My05MzUxLmpwZWc.jpeg"
+    }
+  ]
+}

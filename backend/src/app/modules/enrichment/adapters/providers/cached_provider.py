@@ -32,6 +32,7 @@ from app.modules.enrichment.domain.provider import (
     SourceRecord,
 )
 from app.modules.enrichment.domain.source_health import MAX_PAUSE, SourceHealth
+from app.modules.enrichment.ports.enrichment_provider import ReportsAllowance
 from app.shared_kernel.short_lived_store import (
     InMemoryShortLivedStore,
     JsonValue,
@@ -207,6 +208,8 @@ class CachedProvider:
             await self._pause(exc.retry_after)
             raise
         await self._health.succeeded(self.info.key)
+        if isinstance(self._provider, ReportsAllowance):
+            await self._pause(self._provider.take_wait())
         return result
 
     async def _pause(self, seconds: int | None) -> None:

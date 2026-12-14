@@ -112,6 +112,8 @@ class ProviderImage:
 
     content_type: str
     data: bytes
+    # How long a browser may keep it, where the source's terms say less than a day.
+    max_age: timedelta = timedelta(days=1)
 
 
 @dataclass(frozen=True, kw_only=True)

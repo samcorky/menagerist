@@ -38,14 +38,19 @@ _DIGITS: Final = re.compile(r"[1-9][0-9]{0,11}")
 # VIAF's newer numbers are far longer, up to 22 digits.
 _VIAF: Final = re.compile(r"[1-9][0-9]{0,21}")
 _ISNI: Final = re.compile(r"[0-9]{15}[0-9X]")
-_DISCOGS: Final = frozenset({"discogsartist", "discogsrelease", "discogsmaster"})
+_DISCOGS: Final = frozenset(
+    {"discogsartist", "discogsrelease", "discogsmaster", "discogslabel"}
+)
 # A product barcode (UPC, EAN) is 8 to 14 digits, however many leading zeros it was
 # written with, so it is kept as 14 digits.
 _BARCODE: Final = re.compile(r"[0-9]{8,14}")
 # TMDB numbers films, series and people separately, so each is a scheme.
 _NUMBERED: Final = frozenset({"tmdbmovie", "tmdbtv", "tmdbperson"})
 # Kinds that sources name differently but that are the same sort of thing.
-_SAME_KINDS: Final = (("person", "author", "artist"),)
+_SAME_KINDS: Final = (
+    ("person", "author", "artist"),
+    ("release_group", "master"),
+)
 # Schemes naming what a record is an edition of, rather than the record itself.
 _WORK_SCHEMES: Final = ("olwork:",)
 
