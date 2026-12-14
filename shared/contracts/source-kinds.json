@@ -1,0 +1,49 @@
+{
+  "artist": [
+    "All people",
+    "All music"
+  ],
+  "author": [
+    "All people"
+  ],
+  "book": [
+    "All books"
+  ],
+  "collection": [],
+  "company": [
+    "All companies"
+  ],
+  "episode": [],
+  "game": [
+    "All games"
+  ],
+  "label": [
+    "All music",
+    "All companies"
+  ],
+  "master": [
+    "All music"
+  ],
+  "movie": [
+    "Films and TV"
+  ],
+  "organisation": [
+    "All companies"
+  ],
+  "person": [
+    "All people"
+  ],
+  "platform": [
+    "All games"
+  ],
+  "release": [
+    "All music"
+  ],
+  "release_group": [
+    "All music"
+  ],
+  "season": [],
+  "tv": [
+    "Films and TV"
+  ]
+}
