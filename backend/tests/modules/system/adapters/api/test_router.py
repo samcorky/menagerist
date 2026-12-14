@@ -1018,7 +1018,14 @@ def test_places_are_looked_up_through_the_chosen_service() -> None:
 
     app.dependency_overrides[get_geocoder] = geocoder
     client = TestClient(app)
-    found = {"lat": 50.26, "lon": -5.05, "label": "Truro"}
+    found = {
+        "lat": 50.26,
+        "lon": -5.05,
+        "label": "Truro",
+        "country": None,
+        "region": None,
+        "city": None,
+    }
 
     assert client.get("/api/v1/system/map").json()["address_lookup"] is True
     named = client.post("/api/v1/places/search", json={"text": "tru"})

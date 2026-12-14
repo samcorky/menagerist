@@ -71,11 +71,13 @@ def test_a_kept_total_may_be_split_but_an_aggregate_measure_may_not() -> None:
 
 
 @pytest.mark.parametrize("by", ["field", "", 3, ["type"]])
-def test_a_kept_total_is_split_by_type_or_tag_only(by: object) -> None:
-    """The aggregate can group by more, but a total is split by type or tag."""
+def test_a_kept_total_is_split_only_these_ways(by: object) -> None:
+    """The aggregate can group by more than a total is split by."""
     raw = {"fn": "count", "by": by}
 
-    assert "`by` is one of tag, type" in (measure_shape_problem(raw, kept=True) or "")
+    problem = measure_shape_problem(raw, kept=True) or ""
+
+    assert "`by` is one of city, country, region, tag, type" in problem
 
 
 def test_the_same_total_split_two_ways_is_not_a_repeat() -> None:
@@ -88,3 +90,23 @@ def test_the_same_total_split_two_ways_is_not_a_repeat() -> None:
         is None
     )
     assert duplicate_measure_problem([{**price, "by": "tag"}, {**price, "by": "tag"}])
+
+
+@pytest.mark.parametrize(
+    ("measure", "good"),
+    [
+        ({"fn": "count", "type": "p", "key": "born", "by": "country"}, True),
+        ({"fn": "count", "by": "country", "of": {"origin": "born"}}, True),
+        ({"fn": "count", "by": "country"}, False),
+        ({"fn": "count", "by": "tag", "of": {"origin": "born"}}, False),
+        ({"fn": "count", "by": "city", "of": "born"}, False),
+        ({"fn": "count", "by": "city", "of": {"name": "born"}}, False),
+        ({"fn": "count", "by": "city", "of": {}}, False),
+        ({"fn": "count", "by": "city", "of": {"type": "p"}}, False),
+    ],
+)
+def test_a_split_by_part_of_a_place_names_its_field(
+    measure: dict[str, object], good: bool
+) -> None:
+    """The measured field, or the one `of` names, says where the parts come from."""
+    assert (measure_shape_problem(measure, kept=True) is None) is good

@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
-	import { aggregateNodes, type NodeMeasureResponse } from '$lib/api/client';
+	import {
+		aggregateNodes,
+		type NodeMeasureResponse,
+		type NodeGroupByRequest
+	} from '$lib/api/client';
 	import type { PreferenceOutcome } from '$lib/preferences.svelte';
 	import type { Query } from '$lib/query/types';
 	import IconButton from '$lib/components/icon-button.svelte';
@@ -23,12 +27,15 @@
 		measureOf,
 		shownTotals,
 		splitLabel,
+		splitName,
+		isPlacePart,
+		isSplit,
+		PLACE_PARTS,
 		splitsOf,
 		totalChoices,
 		totalField,
 		totalKey,
 		type Breakdown,
-		type Split,
 		type Total,
 		type TotalFunction
 	} from '$lib/totals';
@@ -118,12 +125,12 @@
 	type Answer = Awaited<ReturnType<typeof aggregateNodes>>;
 
 	/** Asks for the measures over the items, or (with `by`) for each group of them. */
-	const ask = (measures: Total[], by?: Split): Promise<Answer> =>
+	const ask = (measures: Total[], group?: NodeGroupByRequest): Promise<Answer> =>
 		aggregateNodes({
 			body: {
 				query,
 				measures: measures.map(measureOf),
-				...(by ? { group_by: { by, order: 'count', limit: SPLIT_LIMIT } } : {})
+				...(group ? { group_by: { ...group, order: 'count', limit: SPLIT_LIMIT } } : {})
 			}
 		});
 
@@ -132,15 +139,15 @@
 	 * request when one total no longer works (its field changed kind, say), so ask for each alone
 	 * and mark only the one that cannot. Null when the request failed for another reason.
 	 */
-	async function answers(measures: Total[], by?: Split) {
-		const whole = await ask(measures, by);
+	async function answers(measures: Total[], group?: NodeGroupByRequest) {
+		const whole = await ask(measures, group);
 		const each = whole.data
 			? null
 			: whole.response?.status !== 400
 				? undefined
 				: measures.length === 1
 					? [whole]
-					: await Promise.all(measures.map((m) => ask([m], by)));
+					: await Promise.all(measures.map((m) => ask([m], group)));
 		if (each === undefined) return null;
 		return measures.map((m, i) => {
 			const answer = each ? each[i] : whole;
@@ -154,7 +161,7 @@
 		const splits = splitsOf(measures);
 		const [whole, ...split] = await Promise.all([
 			answers(measures),
-			...splits.map((s) => answers(s.totals, s.by))
+			...splits.map((s) => answers(s.totals, s.group))
 		]);
 		// A newer read has started: this answer is for totals that are no longer shown.
 		if (seq !== readSeq) return;
@@ -207,7 +214,8 @@
 	let addOpen = $state(false);
 	let fieldValue = $state('');
 	let fn = $state<TotalFunction>('sum');
-	let by = $state<Split | ''>('');
+	/** What the dialog's Split by holds: '', 'type', 'tag', or `part:type/key` for a place. */
+	let by = $state('');
 	const addId = $props.id();
 
 	const chosenField = $derived(choices.find((c) => c.value === fieldValue));
@@ -219,7 +227,27 @@
 	const full = $derived(totals.length >= MAX_TOTALS);
 
 	/** The split chosen in the dialog, as the part of a total that says so. */
-	const splitPart = (): { by?: Split } => (by === '' ? {} : { by });
+	const splitPart = (): Pick<Total, 'by' | 'of'> => {
+		if (by === '') return {};
+		if (isSplit(by)) return { by };
+		const [part, value] = by.split(/:(.*)/);
+		if (!isPlacePart(part)) return {};
+		// The field totalled needs no saying again.
+		const of = value === fieldValue ? undefined : choices.find((c) => c.value === value)?.field;
+		return of ? { by: part, of } : { by: part };
+	};
+
+	// Splitting by where something is: each part of each location field's address.
+	const placeSplits = $derived(
+		choices
+			.filter((choice) => choice.kind === 'location')
+			.flatMap((choice) =>
+				PLACE_PARTS.map((part) => ({
+					value: `${part}:${choice.value}`,
+					label: `${splitLabel(part)} of ${choice.label}`
+				}))
+			)
+	);
 
 	function openAdd() {
 		by = '';
@@ -246,20 +274,27 @@
 			const field = totalField(total, catalogue);
 			const result = results[totalKey(total)];
 			const split = breakdowns[totalKey(total)];
+			const name = describeTotal(total, catalogue);
+			// A country's list looks much like any other, so the title says what it is split by.
+			const place = isPlacePart(total.by) ? ` by ${splitLabel(total.by).toLowerCase()}` : '';
+			// A group where nothing has (or lacks) a place says nothing.
+			const counted = (total.fn === 'count' && total.key) || total.fn === 'missing';
 			return {
 				total,
-				label: describeTotal(total, catalogue),
-				splitBy: total.by ? splitLabel(total.by).toLowerCase() : null,
+				label: `${name}${place}`,
+				splitName: `${name} by ${splitName(total, catalogue)}`,
 				split:
 					split === undefined || split === 'unavailable'
 						? null
 						: {
-								rows: split.rows.map((r) => ({
-									label: r.label,
-									text: formatResult(r.measure, field)
-										.map((v) => v.text)
-										.join(' · ')
-								})),
+								rows: split.rows
+									.filter((r) => !counted || r.measure.value !== 0)
+									.map((r) => ({
+										label: r.label,
+										text: formatResult(r.measure, field)
+											.map((v) => v.text)
+											.join(' · ')
+									})),
 								other: split.other
 									? {
 											groups: split.other.groups,
@@ -305,7 +340,7 @@
 							<p class="h-7 w-16 animate-pulse rounded bg-muted" aria-hidden="true"></p>
 						{/if}
 						{#if row.split && row.split.rows.length > 0}
-							<div role="group" aria-label="{row.label} by {row.splitBy}">
+							<div role="group" aria-label={row.splitName}>
 								<dl class="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-3 text-xs">
 									{#each row.split.rows as group (group.label)}
 										<dt class="text-muted-foreground">{group.label}</dt>
@@ -417,11 +452,14 @@
 				<NativeSelect.Root
 					id="{addId}-by"
 					value={by}
-					onchange={(e) => (by = e.currentTarget.value as Split | '')}
+					onchange={(e) => (by = e.currentTarget.value)}
 				>
 					<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
 					<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
 					<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
+					{#each placeSplits as option (option.value)}
+						<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
+					{/each}
 				</NativeSelect.Root>
 			</div>
 			{#if alreadyShown}

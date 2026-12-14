@@ -625,3 +625,75 @@ async def test_counts_the_items_with_and_without_a_place() -> None:
     )
 
     assert [value.value for value in found.values] == [1, 1]
+
+
+async def test_counts_and_groups_places_by_their_country() -> None:
+    """Places with no country stated are in the unknown group."""
+    use_case = await _world()
+    await use_case._repos.node_types.add(
+        NodeType.create(
+            owner_id=ALICE.id,
+            slug="shop",
+            label="Shop",
+            attributes_schema={
+                "type": "object",
+                "properties": {
+                    "at": {"type": "object", "x-menagerist": {"kind": "location"}}
+                },
+            },
+        )
+    )
+    for name, country in (("a", "France"), ("b", "France"), ("c", None)):
+        place = {"lat": 1, "lon": 2} | ({"country": country} if country else {})
+        await use_case._repos.nodes.add(
+            Node.create(
+                owner_id=ALICE.id, name=name, type="shop", attributes={"at": place}
+            )
+        )
+    field = {"type": "shop", "key": "at"}
+
+    found = await use_case.handle(
+        AggregateNodesQuery(
+            query={
+                "v": 1,
+                "where": {"op": "and", "children": [{"kind": "type", "in": ["shop"]}]},
+            },
+            measures=[{"fn": "distinct", **field}, {"fn": "count", **field}],
+            group_by={"by": "field", "part": "country", **field},
+        ),
+        ALICE,
+    )
+
+    assert [value.value for value in found.values] == [1, 3]
+    assert found.groups is not None
+    assert sorted((g.label, g.count) for g in found.groups) == [
+        ("France", 2),
+        ("Unknown", 1),
+    ]
+    with pytest.raises(InvalidQueryError, match="by its `part`"):
+        await use_case.handle(
+            AggregateNodesQuery(
+                measures=[{"fn": "count"}], group_by={"by": "field", **field}
+            ),
+            ALICE,
+        )
+
+
+@pytest.mark.parametrize(
+    "grouping",
+    [
+        {"by": "field", "type": "film", "key": "format", "part": "country"},
+        {"by": "type", "part": "country"},
+        {"by": "field", "type": "film", "key": "format", "part": "street"},
+    ],
+)
+async def test_refuses_a_part_of_what_is_no_location(
+    grouping: dict[str, str],
+) -> None:
+    """Only a location has a country."""
+    use_case = await _world()
+
+    with pytest.raises(InvalidQueryError):
+        await use_case.handle(
+            AggregateNodesQuery(measures=[{"fn": "count"}], group_by=grouping), ALICE
+        )

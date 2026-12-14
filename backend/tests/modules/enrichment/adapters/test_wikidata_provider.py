@@ -327,6 +327,37 @@ async def test_a_birthplace_is_named_with_what_it_lies_in() -> None:
     }
 
 
+async def test_a_birthplace_with_a_point_says_its_country() -> None:
+    """The country is what totals count places by."""
+    town = _area(
+        "Landstuhl",
+        P17=[_statement({"id": "Q183"})],
+        P625=[
+            _statement(
+                {
+                    "latitude": 49.41,
+                    "longitude": 7.57,
+                    "globe": "http://www.wikidata.org/entity/Q2",
+                }
+            )
+        ],
+    ) | {"id": "Q65"}
+    http = Wikidata(
+        Q42=_person(P19=[_statement({"id": "Q65"})]),
+        Q65=town,
+        Q183={"id": "Q183", **_area("Germany")},
+    )
+
+    record = await WikidataProvider(http).fetch("person", "Q42")
+
+    assert record.fields["birth_place"] == {
+        "lat": 49.41,
+        "lon": 7.57,
+        "label": "Landstuhl, Germany",
+        "country": "Germany",
+    }
+
+
 async def test_areas_that_name_each_other_are_followed_once() -> None:
     """A loop in the source's records ends the chain."""
     http = Wikidata(

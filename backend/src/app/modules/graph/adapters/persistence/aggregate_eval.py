@@ -44,7 +44,7 @@ def _decimal(value: object) -> Decimal | None:
 _POINT = ("lat", "lon")
 
 
-def _scalar(kind: str, raw: object) -> _Value | None:
+def _scalar(kind: str, raw: object, fn: str = "count") -> _Value | None:
     if kind in _NUMERIC:
         return _decimal(raw)
     if kind == "boolean":
@@ -52,6 +52,9 @@ def _scalar(kind: str, raw: object) -> _Value | None:
     if kind == "location":
         # Only that there is a point matters: locations are counted, not compared.
         point = raw if isinstance(raw, Mapping) else {}
+        if fn == "distinct":
+            country = point.get("country")
+            return country if isinstance(country, str) else None
         return "" if all(_decimal(point.get(k)) is not None for k in _POINT) else None
     return raw if isinstance(raw, str) else None
 
@@ -64,7 +67,7 @@ def _read(node: Node, measure: ResolvedMeasure) -> tuple[str | None, _Value | No
             continue
         raw = node.attributes.get(source.key)
         if kind != MONEY:
-            return None, _scalar(kind, raw)
+            return None, _scalar(kind, raw, measure.measure.fn)
         if not isinstance(raw, Mapping):
             return None, None
         currency = raw.get("currency")
@@ -130,6 +133,15 @@ def measure_values(
     return answers
 
 
+def _grouped_value(node: Node, group: ResolvedGroup) -> object:
+    """What names the node's group: its field's value, or one part of a place."""
+    source = next((s for s in group.sources if node.type in s.types), None)
+    raw = node.attributes.get(source.key) if source is not None else None
+    if not group.group.part:
+        return raw
+    return raw.get(group.group.part) if isinstance(raw, Mapping) else None
+
+
 def group_members(
     node: Node, group: ResolvedGroup, neighbours: Neighbours | None = None
 ) -> list[tuple[str | None, str | None]]:
@@ -153,8 +165,7 @@ def group_members(
         return [(node.type, None)]
     if group.group.by == "tag":
         return [(tag, None) for tag in dict.fromkeys(node.tags)] or unset
-    source = next((s for s in group.sources if node.type in s.types), None)
-    raw = node.attributes.get(source.key) if source is not None else None
+    raw = _grouped_value(node, group)
     if group.kind == "multichoice":
         held = [v for v in raw if isinstance(v, str)] if isinstance(raw, list) else []
         return [(v, None) for v in dict.fromkeys(held)] or unset

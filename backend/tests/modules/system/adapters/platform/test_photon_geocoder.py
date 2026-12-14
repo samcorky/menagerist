@@ -54,6 +54,9 @@ async def test_a_search_names_each_place_from_the_nearest_part_outwards() -> Non
             lat=51.5034878,
             lon=-0.1276965,
             label="10 Downing Street, London, England, SW1A 2AA, United Kingdom",
+            country="United Kingdom",
+            region="England",
+            city="London",
         )
     ]
     [asked] = http.requests
@@ -137,3 +140,19 @@ async def test_being_told_to_slow_down_is_busy() -> None:
 
     with pytest.raises(AddressLookupBusyError):
         await PhotonGeocoder(http, BASE).search("x")
+
+
+async def test_a_place_that_is_a_city_names_itself_as_the_city() -> None:
+    """A search for a city gives no `city` beside it: the place is the city."""
+    chicago = _feature(
+        [-87.6, 41.9], name="Chicago", type="city", country="United States"
+    )
+    http = _http("api", {"features": [chicago]})
+
+    [found] = await PhotonGeocoder(http, BASE).search("Chicago")
+
+    assert (found.city, found.country, found.region) == (
+        "Chicago",
+        "United States",
+        None,
+    )

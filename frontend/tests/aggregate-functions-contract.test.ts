@@ -5,14 +5,15 @@ import { chosenFromSetting } from '$lib/home-totals';
 import { functionsFor } from '$lib/totals';
 
 const OFFERED = ['sum', 'avg', 'min', 'max', 'missing'] as const;
+// `count` and `distinct` read other kinds too, but are offered only for places.
+const PLACES_ONLY = ['count', 'distinct'] as const;
 const functions = contract.functions as Record<string, string[] | null>;
 
 describe('aggregate functions contract', () => {
 	it('offers each kind exactly the functions the server accepts for it', () => {
 		for (const kind of Object.keys(operators)) {
 			const accepted: string[] = OFFERED.filter((fn) => functions[fn]?.includes(kind));
-			// `count` reads any kind but is offered only for places, to sit beside `missing`.
-			if (kind === 'location') accepted.push('count');
+			if (kind === 'location') accepted.push(...PLACES_ONLY);
 			expect([...functionsFor(kind)].sort(), kind).toEqual([...accepted].sort());
 		}
 	});

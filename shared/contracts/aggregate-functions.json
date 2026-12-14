@@ -39,6 +39,7 @@
       "date",
       "duration",
       "email",
+      "location",
       "money",
       "number",
       "partialdate",

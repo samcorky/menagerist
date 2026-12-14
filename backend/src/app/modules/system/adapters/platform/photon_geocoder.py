@@ -99,7 +99,27 @@ def _match(feature: object, *, named: bool) -> PlaceMatch | None:
     if not (_degrees(lat, 90) and _degrees(lon, 180)):
         return None
     label = _label(properties, named=named)
-    return PlaceMatch(lat=float(lat), lon=float(lon), label=label) if label else None
+    if not label:
+        return None
+    return PlaceMatch(
+        lat=float(lat),
+        lon=float(lon),
+        label=label,
+        country=_part(properties, "country"),
+        region=_part(properties, "state"),
+        city=_city(properties),
+    )
+
+
+def _part(properties: Mapping[object, object], key: str) -> str | None:
+    value = properties.get(key)
+    return value.strip()[:MAX_PLACE_TEXT] or None if isinstance(value, str) else None
+
+
+def _city(properties: Mapping[object, object]) -> str | None:
+    """The town or city: the one the place is in, or the place when it is one."""
+    named = "name" if properties.get("type") == "city" else None
+    return _part(properties, "city") or (_part(properties, named) if named else None)
 
 
 def _degrees(value: object, limit: int) -> bool:

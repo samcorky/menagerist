@@ -1006,9 +1006,26 @@ class ChosenPlaceRequest(RequestModel):
     lon: float = Field(description="Longitude in degrees.", ge=-180, le=180)
     label: str = Field(description="The match's name.", min_length=1, max_length=500)
 
+    country: str | None = Field(
+        None, max_length=200, description="Its country, if the lookup said."
+    )
+    region: str | None = Field(
+        None, max_length=200, description="Its state or region, if the lookup said."
+    )
+    city: str | None = Field(
+        None, max_length=200, description="Its town or city, if the lookup said."
+    )
+
     def to_domain(self) -> ChosenPlace:
         """Convert to the domain value."""
-        return ChosenPlace(lat=self.lat, lon=self.lon, label=self.label)
+        return ChosenPlace(
+            lat=self.lat,
+            lon=self.lon,
+            label=self.label,
+            country=self.country,
+            region=self.region,
+            city=self.city,
+        )
 
 
 def _chosen(places: dict[str, ChosenPlaceRequest]) -> dict[str, ChosenPlace]:

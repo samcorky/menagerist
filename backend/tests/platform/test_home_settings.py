@@ -89,9 +89,30 @@ def test_a_structured_value_is_kept_and_empty_means_none() -> None:
     own = {
         "automatic": False,
         "measures": [
-            {"fn": "sum", "type": "film", "key": "price", "origin": None, "by": None},
-            {"fn": "avg", "type": None, "key": None, "origin": "p1", "by": "type"},
-            {"fn": "count", "type": None, "key": None, "origin": None, "by": "tag"},
+            {
+                "fn": "sum",
+                "type": "film",
+                "key": "price",
+                "origin": None,
+                "by": None,
+                "of": None,
+            },
+            {
+                "fn": "avg",
+                "type": None,
+                "key": None,
+                "origin": "p1",
+                "by": "type",
+                "of": None,
+            },
+            {
+                "fn": "count",
+                "type": None,
+                "key": None,
+                "origin": None,
+                "by": "country",
+                "of": {"type": None, "key": None, "origin": "born"},
+            },
         ],
     }
 

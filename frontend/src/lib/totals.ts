@@ -1,5 +1,6 @@
 import type {
 	NodeAggregateResponse,
+	NodeGroupByRequest,
 	NodeMeasureRequest,
 	NodeMeasureResponse,
 	NodeMeasureValueResponse
@@ -14,7 +15,7 @@ import type { Query } from '$lib/query/types';
  * has not chosen (money summed, numbers averaged), the words for each, and how a result reads.
  */
 
-export type TotalFunction = 'count' | 'missing' | 'sum' | 'avg' | 'min' | 'max';
+export type TotalFunction = 'count' | 'missing' | 'distinct' | 'sum' | 'avg' | 'min' | 'max';
 
 /** The most totals a collection shows (the server accepts ten). */
 export const MAX_TOTALS = 10;
@@ -30,7 +31,7 @@ const FUNCTIONS_BY_KIND: Readonly<Record<string, readonly TotalFunction[]>> = {
 	rating: ADDABLE,
 	date: ['min', 'max'],
 	partialdate: ['min', 'max'],
-	location: ['count', 'missing']
+	location: ['count', 'missing', 'distinct']
 };
 
 /** The "field" that counts items: no field at all, so it is there with or without any types. */
@@ -51,6 +52,8 @@ export function functionLabel(fn: string, kind: string | null): string {
 			return 'With a place';
 		case 'missing':
 			return 'Without a place';
+		case 'distinct':
+			return 'Number of countries';
 		case 'sum':
 			return 'Total';
 		case 'avg':
@@ -64,20 +67,40 @@ export function functionLabel(fn: string, kind: string | null): string {
 	}
 }
 
-/** What a total can be split by: the figure for each item type, or for each tag. */
-export type Split = 'type' | 'tag';
+/** The parts of a place's address a total can be split by. */
+export const PLACE_PARTS = ['country', 'region', 'city'] as const;
+export type PlacePart = (typeof PLACE_PARTS)[number];
+
+/** What a total can be split by: item type, tag, or where a location field says it is. */
+export type Split = 'type' | 'tag' | PlacePart;
 
 /** Most groups a split lists; the rest are folded into "Other" (the server's `other` row). */
 export const SPLIT_LIMIT = 5;
 
-const SPLIT_LABELS: Record<Split, string> = { type: 'Item type', tag: 'Tag' };
+const SPLIT_LABELS: Record<Split, string> = {
+	type: 'Item type',
+	tag: 'Tag',
+	country: 'Country',
+	region: 'Region',
+	city: 'Town or city'
+};
 
-export const isSplit = (value: unknown): value is Split => value === 'type' || value === 'tag';
+export const isSplit = (value: unknown): value is Split =>
+	typeof value === 'string' && Object.hasOwn(SPLIT_LABELS, value);
+
+export const isPlacePart = (value: unknown): value is PlacePart =>
+	(PLACE_PARTS as readonly unknown[]).includes(value);
 
 export const splitLabel = (by: Split): string => SPLIT_LABELS[by];
 
-/** A total: a function over one type's field or a saved field, perhaps split by type or tag. */
-export type Total = NodeMeasureRequest & { by?: Split };
+/** A location field: one type's, or a saved field across types. */
+export type PlaceField = Pick<NodeMeasureRequest, 'type' | 'key' | 'origin'>;
+
+/**
+ * A total: a function over one type's field or a saved field, perhaps split. A split by part of
+ * an address reads the location field `of`, or the field totalled when there is none.
+ */
+export type Total = NodeMeasureRequest & { by?: Split; of?: PlaceField };
 
 /** The same total, however its keys were written. */
 export function totalKey(total: Total): string {
@@ -86,23 +109,49 @@ export function totalKey(total: Total): string {
 		total.type ?? null,
 		total.key ?? null,
 		total.origin ?? null,
-		total.by ?? null
+		total.by ?? null,
+		total.of?.type ?? null,
+		total.of?.key ?? null,
+		total.of?.origin ?? null
 	]);
 }
 
 /** The measure to send the server: how a total is split is asked for apart from what it is. */
 export function measureOf(total: Total): NodeMeasureRequest {
-	const { by: _by, ...measure } = total;
+	const { by: _by, of: _of, ...measure } = total;
 	return measure;
 }
 
-/** Each split asked for, with the totals split that way; the order they were first chosen. */
-export function splitsOf(totals: readonly Total[]): { by: Split; totals: Total[] }[] {
-	const found = new Map<Split, Total[]>();
+/** How the server is asked to group a split total; null for one that is a single figure. */
+export function groupOf(total: Total): NodeGroupByRequest | null {
+	if (!total.by) return null;
+	if (!isPlacePart(total.by)) return { by: total.by };
+	const { type, key, origin } = total.of ?? total;
+	const field = origin ? { origin } : { type, key };
+	return { by: 'field', ...field, part: total.by };
+}
+
+/** Each way of grouping asked for, with the totals split that way, in the order first chosen. */
+export function splitsOf(
+	totals: readonly Total[]
+): { group: NodeGroupByRequest; totals: Total[] }[] {
+	const found = new Map<string, { group: NodeGroupByRequest; totals: Total[] }>();
 	for (const total of totals) {
-		if (total.by) found.set(total.by, [...(found.get(total.by) ?? []), total]);
+		const group = groupOf(total);
+		if (!group) continue;
+		const same = JSON.stringify(group);
+		found.set(same, { group, totals: [...(found.get(same)?.totals ?? []), total] });
 	}
-	return [...found].map(([by, list]) => ({ by, totals: list }));
+	return [...found.values()];
+}
+
+/** "tag", or for a place the field and the part: "birthplace country". */
+export function splitName(total: Total, catalogue: Catalogue): string | null {
+	if (!total.by) return null;
+	const part = splitLabel(total.by).toLowerCase();
+	if (!isPlacePart(total.by)) return part;
+	const field = fieldFor(catalogue, { ...(total.of ?? total), fn: 'count' });
+	return `${(field?.label ?? 'place').toLowerCase()} ${part}`;
 }
 
 /** The condition tree of everything on a collection, manual or smart. */
@@ -247,8 +296,10 @@ export function describeTotal(total: Total, catalogue: Catalogue): string {
 	if (total.fn === 'count' && !total.key && !total.origin) return 'Items';
 	const field = fieldFor(catalogue, total);
 	const name = (field?.label ?? total.key ?? 'field').toLowerCase();
-	if (total.fn === 'count') return `Items with ${name}`;
-	if (total.fn === 'missing') return `Items without ${name}`;
+	const titled = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+	if (total.fn === 'count') return `${titled}: items with a place`;
+	if (total.fn === 'missing') return `${titled}: items without a place`;
+	if (total.fn === 'distinct') return `${titled} countries`;
 	return `${functionLabel(total.fn, field?.kind ?? null)} ${name}`;
 }
 

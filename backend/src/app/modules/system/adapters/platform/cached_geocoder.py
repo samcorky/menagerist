@@ -80,7 +80,9 @@ class CachedGeocoder:
             return None
 
     async def _remember(self, address: str, found: list[PlaceMatch]) -> None:
-        value: JsonValue = [[m.lat, m.lon, m.label] for m in found]
+        value: JsonValue = [
+            [m.lat, m.lon, m.label, m.country, m.region, m.city] for m in found
+        ]
         try:
             await self._store.put(_CACHE, address, value, ttl=_KEEP_FOR)
         except ShortLivedStoreError:
@@ -124,8 +126,24 @@ def _matches(value: JsonValue) -> list[PlaceMatch] | None:
     found: list[PlaceMatch] = []
     for entry in value:
         match entry:
-            case [float() | int() as lat, float() | int() as lon, str() as label]:
-                found.append(PlaceMatch(lat=lat, lon=lon, label=label))
+            case [
+                float() | int() as lat,
+                float() | int() as lon,
+                str() as label,
+                str() | None as country,
+                str() | None as region,
+                str() | None as city,
+            ]:
+                found.append(
+                    PlaceMatch(
+                        lat=lat,
+                        lon=lon,
+                        label=label,
+                        country=country,
+                        region=region,
+                        city=city,
+                    )
+                )
             case _:
                 return None
     return found

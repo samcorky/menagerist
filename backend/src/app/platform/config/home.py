@@ -28,10 +28,21 @@ MAX_HOME_TOTALS: Final = 10
 _TEXT = Annotated[str, Field(min_length=1, max_length=200)]
 
 
+class HomeTotalPlace(BaseModel):
+    """A location field: a type's (`type`, `key`) or a saved field (`origin`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: _TEXT | None = None
+    key: _TEXT | None = None
+    origin: _TEXT | None = None
+
+
 class HomeTotal(BaseModel):
     """One total: a function over a type's field (`type`, `key`) or a saved field.
 
-    `by` splits it by item type or by tag.
+    `by` splits it by item type, by tag, or by the country, region or city of a
+    location field: `of`, or the field totalled.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -40,7 +51,8 @@ class HomeTotal(BaseModel):
     type: _TEXT | None = None
     key: _TEXT | None = None
     origin: _TEXT | None = None
-    by: Literal["type", "tag"] | None = None
+    by: Literal["type", "tag", "country", "region", "city"] | None = None
+    of: HomeTotalPlace | None = None
 
     @model_validator(mode="after")
     def _is_a_well_formed_measure(self) -> Self:

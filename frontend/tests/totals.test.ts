@@ -17,6 +17,7 @@ import {
 	totalKey,
 	type Total
 } from '$lib/totals';
+import { chosenFromSetting } from '$lib/home-totals';
 
 const money = (preset?: string) => ({
 	type: 'object',
@@ -252,10 +253,24 @@ describe('collectionTotalsQuery and totalKey', () => {
 		const price = { fn: 'sum', type: 'film', key: 'price' } as const;
 
 		expect(splitsOf([count, { ...price, by: 'tag' }, { ...count, by: 'type' }])).toEqual([
-			{ by: 'tag', totals: [{ ...price, by: 'tag' }] },
-			{ by: 'type', totals: [{ ...count, by: 'type' }] }
+			{ group: { by: 'tag' }, totals: [{ ...price, by: 'tag' }] },
+			{ group: { by: 'type' }, totals: [{ ...count, by: 'type' }] }
 		]);
 		expect(splitsOf([count, price])).toEqual([]);
+	});
+
+	it('splits by part of a location field: the one named, or the one totalled', () => {
+		const born = { type: 'person', key: 'born' };
+		const count = { fn: 'count', ...born, by: 'country' } as const;
+		const price = { fn: 'sum', type: 'film', key: 'price', by: 'city', of: born } as const;
+
+		expect(splitsOf([count, price]).map((split) => split.group)).toEqual([
+			{ by: 'field', ...born, part: 'country' },
+			{ by: 'field', ...born, part: 'city' }
+		]);
+		expect(measureOf(price)).toEqual({ fn: 'sum', type: 'film', key: 'price' });
+		expect(totalKey(price)).not.toBe(totalKey({ ...price, of: { origin: 'born' } }));
+		expect(chosenFromSetting({ automatic: false, measures: [price] })).toEqual([price]);
 	});
 
 	it('reads one measure out of each group, and the groups the limit left out', () => {
