@@ -4,6 +4,8 @@
 
 	// Where each map was left, so that coming back from an item finds it there.
 	const left = new SvelteMap<string, View>();
+	// The areas each map last moved to.
+	const movedTo = new SvelteMap<string, string>();
 </script>
 
 <script lang="ts">
@@ -16,6 +18,7 @@
 	import { toast } from 'svelte-sonner';
 	import {
 		getNode,
+		type AreaDetailResponse,
 		type MapAreaSchema,
 		type MapGroupResponse,
 		type MapItemResponse,
@@ -33,6 +36,8 @@
 	import { readPropMeta } from '$lib/schema-meta';
 	import { mapSource } from './map-source';
 	import { placesAt, type PlaceOfItem } from './place-fields';
+	import { areasIn, outlinesBox } from './map-areas';
+	import { savedAreas } from '$lib/saved-areas.svelte';
 
 	// The places of the items a search finds, on a map, on whichever page asks for it. Moving the
 	// map keeps the search; the field chosen is kept in the page's address.
@@ -118,6 +123,27 @@
 	let wantsFit = untrack(() => !left.has(memory));
 	let reads = 0;
 
+	// The areas searched inside, as one string so they are re-read only when they change.
+	const areaIds = $derived(areasIn(query).sort().join());
+	let outlines = $state.raw<AreaDetailResponse[]>([]);
+	$effect(() => {
+		const ids = areaIds;
+		outlines = [];
+		if (!ids) return;
+		void Promise.all(ids.split(',').map((id) => savedAreas.outline(id))).then((found) => {
+			// The search may have moved on while they were read.
+			if (ids === areaIds) outlines = found.filter((area) => area !== null);
+		});
+	});
+
+	// Move to an area when it is first searched, even if nothing is inside it.
+	$effect(() => {
+		const box = outlinesBox(outlines);
+		if (!box || !view || movedTo.get(memory) === areaIds) return;
+		movedTo.set(memory, areaIds);
+		map?.fit(box);
+	});
+
 	const shownGroups = $derived(blurGroups(result?.groups ?? [], precision));
 	const inView = $derived(result?.groups.reduce((sum, g) => sum + g.count, 0) ?? 0);
 
@@ -126,7 +152,8 @@
 	}
 	const countLine = $derived.by(() => {
 		if (!result) return '';
-		const shown = `${plural(inView, 'place', 'places')} in view`;
+		const names = outlines.map((area) => area.name).join(', ');
+		const shown = `${plural(inView, 'place', 'places')} in view${names ? ` · outline of ${names}` : ''}`;
 		if (!result.unplaced) return shown;
 		const without = plural(result.unplaced, 'item has', 'items have');
 		return `${shown} · ${result.unplaced_capped ? 'more than ' : ''}${without} no place`;
@@ -201,7 +228,8 @@
 		view = { area, columns };
 		if (wantsFit) {
 			wantsFit = false;
-			void showAll();
+			// An area being searched is what to show; it moves there once read.
+			if (!areaIds) void showAll();
 		}
 	}
 
@@ -277,6 +305,7 @@
 			bind:this={map}
 			{tiles}
 			groups={shownGroups}
+			{outlines}
 			start={left.get(memory) ?? null}
 			label="Map of your items"
 			{onview}

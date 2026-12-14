@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type * as Leaflet from 'leaflet';
-	import type { MapGroupResponse, MapTilesResponse } from '$lib/api/client';
+	import type { AreaDetailResponse, MapGroupResponse, MapTilesResponse } from '$lib/api/client';
 	import { baseMap, loadLeaflet, PIN } from './map-base';
 	import { columnsFor, lonNear, viewArea, type Area } from './map-places';
 
@@ -10,6 +10,7 @@
 	let {
 		tiles,
 		groups,
+		outlines = [],
 		start = null,
 		label,
 		onview,
@@ -18,6 +19,8 @@
 	}: {
 		tiles: MapTilesResponse;
 		groups: readonly MapGroupResponse[];
+		/** Areas being searched inside, drawn under the markers. */
+		outlines?: readonly AreaDetailResponse[];
 		/** Where to open; the whole world without it. */
 		start?: { lat: number; lon: number; zoom: number } | null;
 		label: string;
@@ -30,6 +33,7 @@
 	let map = $state.raw<Leaflet.Map | null>(null);
 	let library: typeof Leaflet | null = null;
 	let markers: Leaflet.LayerGroup | null = null;
+	let shapes: Leaflet.LayerGroup | null = null;
 
 	/** Zoom and move so that `area` fills the map. */
 	export function fit(area: Area) {
@@ -81,6 +85,7 @@
 				},
 				(none) => (failed = none)
 			);
+			shapes = L.layerGroup().addTo(made);
 			markers = L.layerGroup().addTo(made);
 			made.on('moveend', report);
 			resized = new ResizeObserver(() => made?.invalidateSize());
@@ -94,8 +99,24 @@
 			made?.remove();
 			map = null;
 			markers = null;
+			shapes = null;
 		};
 	}
+
+	$effect(() => {
+		if (!map || !library || !shapes) return;
+		shapes.clearLayers();
+		const centre = untrack(() => map!.getCenter().lng);
+		for (const area of outlines) {
+			// Every ring of the area together: filled where an odd number cover, as searched.
+			const rings = area.outline.map((ring) =>
+				ring.map(([lon, lat]): [number, number] => [lat, lonNear(lon, centre)])
+			);
+			library
+				.polygon(rings, { className: 'place-area', interactive: false, fillRule: 'evenodd' })
+				.addTo(shapes);
+		}
+	});
 
 	function title(group: MapGroupResponse): string {
 		return group.count === 1 && group.items[0] ? group.items[0].name : `${group.count} places`;
