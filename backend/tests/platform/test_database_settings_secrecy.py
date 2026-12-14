@@ -95,6 +95,7 @@ def test_startup_log_does_not_contain_the_password(
         "RetentionSettings",
         "SchedulerSettings",
         "ServerSettings",
+        "DiscogsSettings",
         "TmdbSettings",
         "TransferSettings",
         "ViafSettings",

@@ -22,6 +22,7 @@ from app.modules.enrichment.adapters.platform.reader_provider_settings import (
     ReaderProviderSettings,
 )
 from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
+from app.modules.enrichment.adapters.providers.discogs_provider import DiscogsProvider
 from app.modules.enrichment.adapters.providers.musicbrainz_provider import (
     MusicBrainzProvider,
 )
@@ -35,7 +36,7 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
 from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
-from app.platform.config import get_tmdb_settings
+from app.platform.config import get_discogs_settings, get_tmdb_settings
 from app.platform.database import get_session_factory
 from app.platform.outbound_http import outbound_http
 from app.platform.short_lived_store import get_short_lived_store
@@ -47,14 +48,16 @@ def get_provider_registry() -> ProviderRegistry:
 
     Each takes the shared outbound client and stays off until an administrator turns it
     on. Each is wrapped in the cache and the throttle, so no source is asked faster
-    than its setting or asked the same thing twice. TMDB needs the owner's access token
-    from the deployment settings and says so when a lookup is asked for without one.
+    than its setting or asked the same thing twice. TMDB and Discogs need the owner's
+    access token from the deployment settings, and say so when a lookup is asked for
+    without one.
     MusicBrainz is held to one request a second, so each of its lookups is one request.
     """
     store = get_short_lived_store()
     settings = get_provider_settings()
     http = outbound_http()
     token = get_tmdb_settings().read_token
+    discogs = get_discogs_settings().personal_access_token
     health = get_source_health_log()
     return ProviderRegistry(
         [
@@ -64,6 +67,12 @@ def get_provider_registry() -> ProviderRegistry:
             CachedProvider(ViafProvider(http), store, settings, health),
             CachedProvider(
                 TmdbProvider(http, token.get_secret_value() if token else None),
+                store,
+                settings,
+                health,
+            ),
+            CachedProvider(
+                DiscogsProvider(http, discogs.get_secret_value() if discogs else None),
                 store,
                 settings,
                 health,

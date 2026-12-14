@@ -189,7 +189,7 @@ ProviderKey = Annotated[str, Path(description="The key of the outside source.")]
 ImageRef = Annotated[
     str,
     Path(
-        max_length=64,
+        max_length=512,
         description="The source's reference to a picture, from a search result.",
     ),
 ]
@@ -318,7 +318,8 @@ async def get_candidate_image(
     """Return the picture a search result offered, such as a book's cover.
 
     It is fetched from the source when asked for and is never stored here, so it
-    shares the allowance of the other small images. The browser may keep it for a day.
+    shares the allowance of the other small images. The browser may keep it for a
+    day, or less where the source's terms say so.
     """
     image = await use_case.handle(
         GetCandidateImageQuery(provider=provider, ref=ref, large=size == "large"),
@@ -328,7 +329,8 @@ async def get_candidate_image(
         content=image.data,
         media_type=image.content_type,
         headers={
-            "Cache-Control": "private, max-age=86400",
+            "Cache-Control": "private, max-age="
+            + str(int(image.max_age.total_seconds())),
             "X-Content-Type-Options": "nosniff",
         },
     )

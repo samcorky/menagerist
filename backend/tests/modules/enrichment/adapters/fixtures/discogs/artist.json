@@ -1,0 +1,50 @@
+{
+  "id": 23755,
+  "name": "Miles Davis",
+  "realname": "Miles Dewey Davis III",
+  "profile": "American trumpeter, bandleader, and composer (born May 26, 1926 in Alton, Illinois; died September 28, 1991 in Santa Monica, California, aged 65).\n\nOne of the most important figures in jazz history, Davis adopted multiple musical directions in a five-decade career that kept him at the forefront of many major stylistic developments in jazz. His album \"[m=5460]\" (1959) is the highest selling jazz album ever with over five million copies sold.\n\nMiles settled in New York City to study at Juilliard School. He made his professional debut as a member of [a272028] from 1944 to 1948. In 1948, Davis beg",
+  "urls": [
+    "https://www.milesdavis.com/",
+    "https://myspace.com/milesdavis"
+  ],
+  "namevariations": [
+    "D. Miles",
+    "David",
+    "David Miles",
+    "Davies",
+    "Davis",
+    "Davis & Miles",
+    "M Davis",
+    "M. Dacis",
+    "M. David",
+    "M. Davie",
+    "M. Davies",
+    "M. Davis"
+  ],
+  "groups": [
+    {
+      "id": 59659,
+      "name": "Gil Evans And His Orchestra",
+      "active": false,
+      "thumbnail_url": "https://i.discogs.com/6Nhy6cCZpEI2eHBc8movULvGD59Nuc-RAdYj-ZzMyAM/rs:fit/g:sm/q:90/h:420/w:575/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTU5NjU5/LTE1Nzk0OTgwMjYt/ODU0NS5qcGVn.jpeg"
+    },
+    {
+      "id": 143887,
+      "name": "Artists United Against Apartheid",
+      "active": true,
+      "thumbnail_url": "https://i.discogs.com/1ASmQR_ojb5Pyi0K1VlcytveRsT6xSBhKO_-mSZ3KO4/rs:fit/g:sm/q:90/h:204/w:496/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTE0Mzg4/Ny0xMTEwNjQ5NzA5/LmpwZw.jpeg"
+    },
+    {
+      "id": 260757,
+      "name": "The Miles Davis Sextet",
+      "active": true,
+      "thumbnail_url": "https://i.discogs.com/2-ktaBZlW1FFYXv4szxMtZrr5jOZjQYBLrTQsGzzK0o/rs:fit/g:sm/q:90/h:289/w:400/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTI2MDc1/Ny0xNDY2MTEwOTk0/LTk1MjkuanBlZw.jpeg"
+    }
+  ],
+  "images": [
+    {
+      "type": "primary",
+      "uri": "https://i.discogs.com/-ov32suDuJlZACym6tbwfcu4dFWYrGXmvlnWi1qrwh0/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTIzNzU1/LTE3NTY0ODc2NjMt/NDA3My5qcGVn.jpeg"
+    }
+  ]
+}

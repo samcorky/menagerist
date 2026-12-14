@@ -97,6 +97,7 @@ The full list of field kinds is in [docs/field-types.md](docs/field-types.md#bui
 | [VIAF](https://viaf.org/) | People and organisations as libraries name them: dates, occupations, and the ids other databases use | Nothing |
 | [MusicBrainz](https://musicbrainz.org/) | Albums, their releases (label, format, barcode, track list) and artists | Nothing |
 | [TMDB](https://www.themoviedb.org/) | Films, TV series, people and film collections | Your own free access token; personal, non-commercial use only |
+| [Discogs](https://www.discogs.com/) | Records and CDs: pressings (label, catalogue number, format, barcode, track list), albums, artists and labels | Your own free personal access token |
 
 Every source is **off** until an administrator turns it on, and nothing contacts one while it is off. Setting each up, what is sent to it and its terms are in [docs/DEPLOYING.md](docs/DEPLOYING.md#enrichment-sources).
 

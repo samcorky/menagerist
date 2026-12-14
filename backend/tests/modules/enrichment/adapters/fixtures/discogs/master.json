@@ -1,0 +1,63 @@
+{
+  "id": 5460,
+  "title": "Kind Of Blue",
+  "year": 1959,
+  "genres": [
+    "Jazz"
+  ],
+  "styles": [
+    "Modal"
+  ],
+  "artists": [
+    {
+      "id": 23755,
+      "name": "Miles Davis",
+      "anv": "",
+      "join": "",
+      "role": "",
+      "thumbnail_url": "https://i.discogs.com/-ov32suDuJlZACym6tbwfcu4dFWYrGXmvlnWi1qrwh0/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTIzNzU1/LTE3NTY0ODc2NjMt/NDA3My5qcGVn.jpeg"
+    }
+  ],
+  "tracklist": [
+    {
+      "position": "A1",
+      "type_": "track",
+      "title": "So What",
+      "duration": "9:22"
+    },
+    {
+      "position": "A2",
+      "type_": "track",
+      "title": "Freddie Freeloader",
+      "duration": "9:46"
+    },
+    {
+      "position": "A3",
+      "type_": "track",
+      "title": "Blue In Green",
+      "duration": "5:37"
+    },
+    {
+      "position": "B1",
+      "type_": "track",
+      "title": "All Blues",
+      "duration": "11:33"
+    },
+    {
+      "position": "B2",
+      "type_": "track",
+      "title": "Flamenco Sketches",
+      "duration": "9:26"
+    }
+  ],
+  "images": [
+    {
+      "type": "primary",
+      "uri": "https://i.discogs.com/labfIgESUTSHXopnGZozRrPL8UHhZvzmGat1d9Y9kqk/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTYyNzYx/ODMtMTc5NTY3ODk4/Mi0xNjQ3LmpwZWc.jpeg"
+    },
+    {
+      "type": "secondary",
+      "uri": "https://i.discogs.com/skkwNfLHyVfglZzycz3Txp8maLAFkHo70SJihiFBJzc/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTYyNzYx/ODMtMTQxNTM4NjM4/Ni04MjAzLmpwZWc.jpeg"
+    }
+  ]
+}

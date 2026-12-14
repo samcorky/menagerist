@@ -151,6 +151,11 @@
       "sample": "rate-limited"
     },
     {
+      "key": "sources:discogs",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:enrichmentSources",
       "unit": "source",
       "sample": "unknown"

@@ -85,6 +85,7 @@ const ICONS: Record<StatusIconName, Component> = {
 /** Each enrichment source's icon, by its check name in lower case: what it holds. */
 const ENRICHMENT_SOURCES: Record<string, StatusIconName> = {
 	musicbrainz: 'music',
+	discogs: 'music',
 	openlibrary: 'book',
 	tmdb: 'film',
 	wikidata: 'globe',

@@ -25662,7 +25662,7 @@
           "Enrichment"
         ],
         "summary": "Get Candidate Image",
-        "description": "Return the picture a search result offered, such as a book's cover.\n\nIt is fetched from the source when asked for and is never stored here, so it\nshares the allowance of the other small images. The browser may keep it for a day.\n\n**Requires permission:** `enrichment:source:read`",
+        "description": "Return the picture a search result offered, such as a book's cover.\n\nIt is fetched from the source when asked for and is never stored here, so it\nshares the allowance of the other small images. The browser may keep it for a\nday, or less where the source's terms say so.\n\n**Requires permission:** `enrichment:source:read`",
         "operationId": "get_candidate_image",
         "security": [
           {
@@ -25690,7 +25690,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
+              "maxLength": 512,
               "description": "The source's reference to a picture, from a search result.",
               "title": "Ref"
             },

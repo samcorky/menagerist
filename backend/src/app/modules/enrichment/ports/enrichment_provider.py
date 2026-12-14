@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -79,4 +79,13 @@ class EnrichmentProvider(Protocol):
             NotFoundError: If the reference is not one the source gave, or it has no
                 picture.
         """
+        ...
+
+
+@runtime_checkable
+class ReportsAllowance(Protocol):
+    """A provider whose source says in its replies how much more it may be asked."""
+
+    def take_wait(self) -> int | None:
+        """The seconds to send nothing for, as the last reply showed; told once."""
         ...
