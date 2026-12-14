@@ -425,7 +425,7 @@
       "separateMultipleMajor": true
     },
     {
-      "description": "bits-ui gets its own pull request: 2.20 fails advanced-search.spec.ts:166 and field-types.spec.ts:209, and it holds back SvelteKit 3, so it should not block the other UI libraries",
+      "description": "bits-ui gets its own pull request: its runed ^0.35 holds back SvelteKit 3, so it should not block the other UI libraries",
       "matchManagers": [
         "npm"
       ],
