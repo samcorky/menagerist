@@ -7,6 +7,7 @@
 	import type { MapTilesResponse } from '$lib/api/client';
 	import { savedAreas } from '$lib/saved-areas.svelte';
 	import { MIN_CORNERS, outlineOf } from './area-draw';
+	import { readArea, type ImportedArea } from './area-import';
 	import AreaMap from './AreaMap.svelte';
 	import { currentPosition } from './device';
 	import type { Point } from './maps';
@@ -28,8 +29,27 @@
 	let status = $state('');
 	let locating = $state(false);
 	let saving = $state(false);
+	// An outline read from a file is kept as it is, not edited corner by corner.
+	let imported = $state.raw<ImportedArea['outline'] | null>(null);
+	let file = $state<HTMLInputElement | null>(null);
 
-	const outline = $derived(outlineOf(corners));
+	const outline = $derived(imported ?? outlineOf(corners));
+
+	async function take(input: HTMLInputElement) {
+		const chosen = input.files?.[0];
+		// So that the same file can be chosen again.
+		input.value = '';
+		if (!chosen) return;
+		const read = readArea(await chosen.text());
+		if (typeof read === 'string') {
+			status = read;
+			return;
+		}
+		status = '';
+		corners = [];
+		imported = read.outline;
+		if (!name.trim()) name = (read.name ?? chosen.name.replace(/\.[^.]+$/, '')).slice(0, 200);
+	}
 
 	async function locate() {
 		locating = true;
@@ -68,7 +88,9 @@
 	</div>
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<p class="text-sm text-muted-foreground" aria-live="polite">
-			{#if corners.length < MIN_CORNERS}
+			{#if imported}
+				Outline from a file. Clear it to draw your own.
+			{:else if corners.length < MIN_CORNERS}
 				Click the map to add corners. {corners.length} of at least {MIN_CORNERS}.
 			{:else}
 				{corners.length} corners
@@ -86,7 +108,34 @@
 			{locating ? 'Finding you…' : 'Go to my position'}
 		</Button>
 	</div>
-	<AreaMap {tiles} {corners} start={here} onchange={(next) => (corners = next)} />
+	<AreaMap
+		{tiles}
+		{corners}
+		{imported}
+		start={here}
+		onchange={(next) => (corners = next)}
+		onclear={() => {
+			corners = [];
+			imported = null;
+		}}
+	/>
+	<input
+		bind:this={file}
+		type="file"
+		accept=".geojson,.json,application/geo+json,application/json"
+		class="hidden"
+		data-testid="area-file"
+		onchange={(e) => void take(e.currentTarget)}
+	/>
+	<Button
+		type="button"
+		variant="link"
+		size="sm"
+		class="h-auto self-start p-0 text-xs pointer-coarse:min-h-11"
+		onclick={() => file?.click()}
+	>
+		Import a GeoJSON file
+	</Button>
 	<p class="text-xs text-muted-foreground empty:hidden" role="status">{status}</p>
 </ResponsiveDialog.Body>
 <ResponsiveDialog.Footer>
