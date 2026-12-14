@@ -155,7 +155,7 @@ test('explore: an area searched inside is outlined on the map (#1341)', async ({
 	request
 }) => {
 	const word = `walled${Date.now()}`;
-	const made = await request.post('/api/v1/places/areas', {
+	const made = await request.post('/api/v1/areas', {
 		data: {
 			name: `Cornwall ${word}`,
 			outline: [
@@ -220,7 +220,7 @@ test('explore: an area searched inside is outlined on the map (#1341)', async ({
 	await expect(map.getByRole('button', { name: `Plaque ${word}` })).toBeVisible();
 	const shots = process.env.SHOTS_DIR;
 	if (shots) await page.screenshot({ path: `${shots}/map-area.png` });
-	await request.delete(`/api/v1/places/areas/${area.id}`);
+	await request.delete(`/api/v1/areas/${area.id}`);
 });
 
 test('items: an area is drawn on a map and searched inside (#1341)', async ({ page, request }) => {
@@ -286,7 +286,7 @@ test('items: an area is drawn on a map and searched inside (#1341)', async ({ pa
 
 	await expect(dialog).toHaveCount(0);
 	await expect(page.getByRole('combobox', { name: /saved area/ })).toContainText(`Field ${word}`);
-	const areas = (await (await request.get('/api/v1/places/areas')).json()) as {
+	const areas = (await (await request.get('/api/v1/areas')).json()) as {
 		id: string;
 		name: string;
 	}[];
@@ -372,5 +372,5 @@ test('items: an area is drawn on a map and searched inside (#1341)', async ({ pa
 	await expect(save).toBeInViewport();
 	await expect(save).toBeEnabled();
 	if (shots) await page.screenshot({ path: `${shots}/area-draw-phone.png` });
-	await request.delete(`/api/v1/places/areas/${saved!.id}`);
+	await request.delete(`/api/v1/areas/${saved!.id}`);
 });

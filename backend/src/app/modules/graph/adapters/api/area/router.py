@@ -31,9 +31,7 @@ from app.platform.request_model import RequestModel
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.outline import MAX_OUTLINE_POINTS
 
-router = APIRouter(
-    prefix="/places/areas", tags=["Places"], route_class=PermissionAwareRoute
-)
+router = APIRouter(prefix="/areas", tags=["Areas"], route_class=PermissionAwareRoute)
 
 _EXAMPLE_ID = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
 _OUTLINE = (
