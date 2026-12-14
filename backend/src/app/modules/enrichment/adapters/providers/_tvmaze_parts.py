@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from app.modules.enrichment.domain.provider import RelatedRecords
-    from app.modules.enrichment.domain.tvmaze_identifiers import TvmazePart
+    from app.modules.enrichment.domain.series_parts import SeriesPart
 
 # A daily show's season runs to hundreds; a page lists this many.
 _LENGTH: Final = 50
@@ -104,7 +104,7 @@ def episode_candidate(
 
 
 def part_candidates(
-    kind: str, show: Mapping[str, object], wanted: TvmazePart | None
+    kind: str, show: Mapping[str, object], wanted: SeriesPart | None
 ) -> list[Candidate]:
     """The seasons or episodes embedded in `show`, narrowed to the numbers asked."""
     found = []
