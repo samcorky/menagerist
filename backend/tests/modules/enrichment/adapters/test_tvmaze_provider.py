@@ -400,6 +400,23 @@ PARTS = f"{API}/shows/169"
 
 
 @pytest.mark.parametrize(
+    ("count", "listed", "total"), [(91, 91, None), (501, 500, 501)]
+)
+async def test_a_long_season_lists_every_episode_or_says_how_many(
+    count: int, listed: int, total: int | None
+) -> None:
+    """A daily show's season runs to hundreds."""
+    episodes = [episode(1000 + n, 2, n) for n in range(1, count + 1)]
+    embedded = {"seasons": [SEASON_TWO], "episodes": episodes}
+    http = world(PARTS, {**SHOW_WITH_PARTS, "_embedded": embedded})
+
+    page = await TvmazeProvider(http).record("season", "169-2")
+
+    _, group = page.related
+    assert (len(group.records), group.total) == (listed, total)
+
+
+@pytest.mark.parametrize(
     ("kind", "text", "found"),
     [
         ("season", "Breaking Bad", ["169-1", "169-2"]),

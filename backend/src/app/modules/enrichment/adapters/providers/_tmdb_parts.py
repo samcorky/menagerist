@@ -26,8 +26,9 @@ if TYPE_CHECKING:
 SITE: Final = "https://www.themoviedb.org"
 # A picture's file name without its leading slash: the only thing put in the address.
 PICTURE_REF: Final = re.compile(r"[A-Za-z0-9_-]{1,60}\.(?:jpg|png)")
-# A daily show's season runs to hundreds; a page lists this many.
-_LENGTH: Final = 50
+# A daily show's season runs to hundreds. A page lists this many, and says how many
+# there are when that is not all of them.
+_LENGTH: Final = 500
 
 
 def picture_ref(path: object) -> str | None:
@@ -157,11 +158,13 @@ def part_candidates(
 def seasons_group(show: Mapping[str, object]) -> RelatedRecords:
     """A series' seasons, listed on its page."""
     found = (season_candidate(show, entry) for entry in seasons_of(show))
+    records = tuple(c for c in found if c is not None)
     return RelatedRecords(
         key="seasons",
         label="Seasons",
         kind="season",
-        records=tuple(c for c in found if c is not None)[:_LENGTH],
+        records=records[:_LENGTH],
+        total=len(records) if len(records) > _LENGTH else None,
     )
 
 
@@ -213,10 +216,14 @@ def part_page(
     """A season's or episode's page: the record and what it is linked to."""
     related = []
     for key, label, kind, entries in groups:
-        records = tuple(e for e in entries if isinstance(e, Candidate))[:_LENGTH]
+        records = tuple(e for e in entries if isinstance(e, Candidate))
         if records:
+            total = len(records) if len(records) > _LENGTH else None
+            shown = records[:_LENGTH]
             related.append(
-                RelatedRecords(key=key, label=label, kind=kind, records=records)
+                RelatedRecords(
+                    key=key, label=label, kind=kind, records=shown, total=total
+                )
             )
     text = string_or_none(summary)
     return SourceRecord(

@@ -1249,6 +1249,22 @@ async def test_a_season_page_links_its_series_and_episodes() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("count", "listed", "total"), [(91, 91, None), (501, 500, 501)]
+)
+async def test_a_long_season_lists_every_episode_or_says_how_many(
+    count: int, listed: int, total: int | None
+) -> None:
+    """A season of specials runs past fifty."""
+    episodes = [episode(n) for n in range(1, count + 1)]
+    body = {**SERIES, "season/2": {"episodes": episodes}}
+
+    page = await provider(series_world(body)).record("season", "1396-2")
+
+    [group] = [g for g in page.related if g.key == "episodes"]
+    assert (len(group.records), group.total) == (listed, total)
+
+
 async def test_a_series_page_lists_its_seasons() -> None:
     """With the cast and creators."""
     source = provider(series_world())
