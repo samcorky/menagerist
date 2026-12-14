@@ -1,8 +1,10 @@
 import {
 	createArea,
 	deleteArea,
+	getArea,
 	listAreas,
 	lookUpAreas,
+	type AreaDetailResponse,
 	type AreaResponse,
 	type AreaSummaryResponse
 } from '$lib/api/client';
@@ -19,6 +21,8 @@ class SavedAreas {
 	/** Null until read. */
 	areas = $state<AreaSummaryResponse[] | null>(null);
 	#loading: Promise<void> | null = null;
+	// An area never changes once saved, so an outline is read once.
+	#outlines = new Map<string, Promise<AreaDetailResponse | null>>();
 
 	/** Read the areas, once. A failed read is tried again the next time. */
 	load(): Promise<void> {
@@ -38,6 +42,24 @@ class SavedAreas {
 		void this.load();
 		if (this.areas === null) return undefined;
 		return this.areas.find((area) => area.id === id)?.name ?? null;
+	}
+
+	/** An area with its outline, or null when it cannot be had. */
+	outline(id: string): Promise<AreaDetailResponse | null> {
+		const known = this.#outlines.get(id);
+		if (known) return known;
+		const asked = getArea({ path: { area_id: id } }).then(
+			(result) => {
+				if (!result.data) this.#outlines.delete(id);
+				return result.data ?? null;
+			},
+			() => {
+				this.#outlines.delete(id);
+				return null;
+			}
+		);
+		this.#outlines.set(id, asked);
+		return asked;
 	}
 
 	/** The areas matching `text`, or why they cannot be had. */
@@ -75,6 +97,7 @@ class SavedAreas {
 		} catch {
 			return false;
 		}
+		this.#outlines.delete(id);
 		this.areas = this.areas?.filter((area) => area.id !== id) ?? null;
 		return true;
 	}
@@ -89,6 +112,7 @@ class SavedAreas {
 	reset() {
 		this.areas = null;
 		this.#loading = null;
+		this.#outlines.clear();
 	}
 }
 
