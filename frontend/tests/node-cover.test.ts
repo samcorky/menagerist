@@ -37,11 +37,11 @@ describe('NodeCover with a thumbnail the list supplied', () => {
 });
 
 describe('NodeCover with a picture a source offers', () => {
-	const offered = { provider: 'tmdb', url: '/api/v1/enrichment/providers/tmdb/images/p.jpg' };
+	const offered = { provider: 'tmdb', url: '/api/v1/enrichment/sources/tmdb/images/p.jpg' };
 
 	it('draws it, marked with its source, when the item has no cover of its own', () => {
 		const out = html({ thumbnailUrl: null, sourcePicture: offered });
-		expect(out).toMatch(/<img[^>]*src="\/api\/v1\/enrichment\/providers\/tmdb\/images\/p.jpg"/);
+		expect(out).toMatch(/<img[^>]*src="\/api\/v1\/enrichment\/sources\/tmdb\/images\/p.jpg"/);
 		expect(out).toContain('data-testid="source-picture-mark"');
 		expect(out).toContain('Picture from Tmdb');
 		expect(out).not.toContain('data-testid="fallback"');

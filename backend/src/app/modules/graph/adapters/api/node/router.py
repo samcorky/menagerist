@@ -915,7 +915,7 @@ async def update_node(
 
 
 @router.post(
-    "/{node_id}/attributes/{key}/promote",
+    "/{node_id}/fields/{key}/promote",
     response_model=NodeResponse,
     operation_id="promote_extra_schema_field",
     responses={
@@ -1083,7 +1083,7 @@ async def duplicate_node(
 
 
 @router.get(
-    "/{node_id}/duplicate/preview",
+    "/{node_id}/duplicate/plan",
     response_model=DuplicatePreviewResponse,
     operation_id="preview_duplicate_node",
     responses=error_response(

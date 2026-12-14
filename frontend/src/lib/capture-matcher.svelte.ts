@@ -91,11 +91,11 @@ export class CaptureMatcher {
 		const match = this.chosen;
 		if (!match) return true;
 		const linked = await linkItemToRecord({
-			path: { node_id: itemId, provider: match.provider },
+			path: { item_id: itemId, provider: match.provider },
 			body: { external_id: match.record.external_id }
 		});
 		if (linked.error) return false;
-		const filled = await enrichItem({ path: { node_id: itemId } });
+		const filled = await enrichItem({ path: { item_id: itemId } });
 		return !filled.error;
 	}
 }

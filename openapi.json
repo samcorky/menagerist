@@ -7096,7 +7096,7 @@
         "x-required-permission": "graph:item:read"
       }
     },
-    "/api/v1/nodes/{node_id}/attributes/{key}/promote": {
+    "/api/v1/nodes/{node_id}/fields/{key}/promote": {
       "post": {
         "tags": [
           "v1",
@@ -7188,7 +7188,7 @@
                   "title": "InvalidSchemaError",
                   "status": 400,
                   "detail": "'condition' already exists on this item type",
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                 }
               }
             }
@@ -7208,7 +7208,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   },
                   "setup_required": {
@@ -7218,7 +7218,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   },
                   "invalid_token": {
@@ -7228,7 +7228,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   }
                 }
@@ -7250,7 +7250,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   },
                   "csrf_failed": {
@@ -7260,7 +7260,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   },
                   "password_expired": {
@@ -7270,7 +7270,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   }
                 }
@@ -7289,7 +7289,7 @@
                   "title": "NodeTypeNotFoundError",
                   "status": 404,
                   "detail": "NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                 }
               }
             }
@@ -7315,7 +7315,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                 }
               }
             }
@@ -7335,7 +7335,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/promote"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/promote"
                     }
                   }
                 }
@@ -8175,7 +8175,7 @@
         "x-required-permission": "graph:item:write"
       }
     },
-    "/api/v1/nodes/{node_id}/duplicate/preview": {
+    "/api/v1/nodes/{node_id}/duplicate/plan": {
       "get": {
         "tags": [
           "v1",
@@ -8258,7 +8258,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                     }
                   },
                   "setup_required": {
@@ -8268,7 +8268,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                     }
                   },
                   "invalid_token": {
@@ -8278,7 +8278,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                     }
                   }
                 }
@@ -8300,7 +8300,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                     }
                   },
                   "password_expired": {
@@ -8310,7 +8310,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                     }
                   }
                 }
@@ -8329,7 +8329,7 @@
                   "title": "NodeNotFoundError",
                   "status": 404,
                   "detail": "Node 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10 not found",
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                 }
               }
             }
@@ -8355,7 +8355,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                  "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                 }
               }
             }
@@ -8375,7 +8375,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/preview"
+                      "instance": "https://menagerist.example/api/v1/nodes/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/duplicate/plan"
                     }
                   }
                 }
@@ -12392,7 +12392,7 @@
         "x-required-permission": "graph:type:write"
       }
     },
-    "/api/v1/node-types/{node_type_id}/attributes/{key}/usage": {
+    "/api/v1/node-types/{node_type_id}/fields/{key}/usage": {
       "get": {
         "tags": [
           "v1",
@@ -12499,7 +12499,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   },
                   "setup_required": {
@@ -12509,7 +12509,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   },
                   "invalid_token": {
@@ -12519,7 +12519,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   }
                 }
@@ -12541,7 +12541,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   },
                   "password_expired": {
@@ -12551,7 +12551,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   }
                 }
@@ -12570,7 +12570,7 @@
                   "title": "NodeTypeNotFoundError",
                   "status": 404,
                   "detail": "NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                 }
               }
             }
@@ -12596,7 +12596,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                 }
               }
             }
@@ -12616,7 +12616,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   }
                 }
@@ -12627,7 +12627,7 @@
         "x-required-permission": "graph:item:read"
       }
     },
-    "/api/v1/node-types/{node_type_id}/attributes/{key}/values": {
+    "/api/v1/node-types/{node_type_id}/fields/{key}/values": {
       "get": {
         "tags": [
           "v1",
@@ -12736,7 +12736,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                     }
                   },
                   "setup_required": {
@@ -12746,7 +12746,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                     }
                   },
                   "invalid_token": {
@@ -12756,7 +12756,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                     }
                   }
                 }
@@ -12778,7 +12778,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                     }
                   },
                   "password_expired": {
@@ -12788,7 +12788,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                     }
                   }
                 }
@@ -12807,7 +12807,7 @@
                   "title": "NodeTypeNotFoundError",
                   "status": 404,
                   "detail": "NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                 }
               }
             }
@@ -12833,7 +12833,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                 }
               }
             }
@@ -12853,7 +12853,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/values"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/values"
                     }
                   }
                 }
@@ -12864,7 +12864,7 @@
         "x-required-permission": "graph:item:read"
       }
     },
-    "/api/v1/node-types/{node_type_id}/attributes/{key}": {
+    "/api/v1/node-types/{node_type_id}/fields/{key}": {
       "delete": {
         "tags": [
           "v1",
@@ -12940,7 +12940,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                     }
                   },
                   "setup_required": {
@@ -12950,7 +12950,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                     }
                   }
                 }
@@ -12969,7 +12969,7 @@
                   "title": "ForbiddenError",
                   "status": 403,
                   "detail": "You do not have permission to do this.",
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                 }
               }
             }
@@ -12986,7 +12986,7 @@
                   "title": "NodeTypeNotFoundError",
                   "status": 404,
                   "detail": "NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                 }
               }
             }
@@ -13012,7 +13012,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                  "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                 }
               }
             }
@@ -13032,7 +13032,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                      "instance": "https://menagerist.example/api/v1/node-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                     }
                   }
                 }
@@ -14321,7 +14321,7 @@
         "x-required-permission": "graph:edge_type:delete"
       }
     },
-    "/api/v1/edge-types/{edge_type_id}/attributes/{key}/usage": {
+    "/api/v1/edge-types/{edge_type_id}/fields/{key}/usage": {
       "get": {
         "tags": [
           "v1",
@@ -14428,7 +14428,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   },
                   "setup_required": {
@@ -14438,7 +14438,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   },
                   "invalid_token": {
@@ -14448,7 +14448,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   }
                 }
@@ -14470,7 +14470,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   },
                   "password_expired": {
@@ -14480,7 +14480,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   }
                 }
@@ -14499,7 +14499,7 @@
                   "title": "EdgeTypeNotFoundError",
                   "status": 404,
                   "detail": "EdgeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                 }
               }
             }
@@ -14525,7 +14525,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                 }
               }
             }
@@ -14545,7 +14545,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key/usage"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key/usage"
                     }
                   }
                 }
@@ -14556,7 +14556,7 @@
         "x-required-permission": "graph:item:read"
       }
     },
-    "/api/v1/edge-types/{edge_type_id}/attributes/{key}": {
+    "/api/v1/edge-types/{edge_type_id}/fields/{key}": {
       "delete": {
         "tags": [
           "v1",
@@ -14632,7 +14632,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                     }
                   },
                   "setup_required": {
@@ -14642,7 +14642,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                     }
                   }
                 }
@@ -14661,7 +14661,7 @@
                   "title": "ForbiddenError",
                   "status": 403,
                   "detail": "You do not have permission to do this.",
-                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                 }
               }
             }
@@ -14678,7 +14678,7 @@
                   "title": "EdgeTypeNotFoundError",
                   "status": 404,
                   "detail": "EdgeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                 }
               }
             }
@@ -14704,7 +14704,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                  "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                 }
               }
             }
@@ -14724,7 +14724,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/attributes/key"
+                      "instance": "https://menagerist.example/api/v1/edge-types/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/fields/key"
                     }
                   }
                 }
@@ -21790,7 +21790,7 @@
         "x-required-permission": "scheduling:job:run"
       }
     },
-    "/api/v1/settings/schema": {
+    "/api/v1/settings/instance/schema": {
       "get": {
         "tags": [
           "v1",
@@ -21878,7 +21878,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/settings/schema"
+                      "instance": "https://menagerist.example/api/v1/settings/instance/schema"
                     }
                   },
                   "setup_required": {
@@ -21888,7 +21888,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/settings/schema"
+                      "instance": "https://menagerist.example/api/v1/settings/instance/schema"
                     }
                   }
                 }
@@ -21907,7 +21907,7 @@
                   "title": "ForbiddenError",
                   "status": 403,
                   "detail": "You do not have permission to manage instance settings.",
-                  "instance": "https://menagerist.example/api/v1/settings/schema"
+                  "instance": "https://menagerist.example/api/v1/settings/instance/schema"
                 }
               }
             }
@@ -21933,7 +21933,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/settings/schema"
+                  "instance": "https://menagerist.example/api/v1/settings/instance/schema"
                 }
               }
             }
@@ -21953,7 +21953,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/settings/schema"
+                      "instance": "https://menagerist.example/api/v1/settings/instance/schema"
                     }
                   }
                 }
@@ -25046,7 +25046,7 @@
         "x-required-permission": "catalogue:entry:install"
       }
     },
-    "/api/v1/enrichment/providers": {
+    "/api/v1/enrichment/sources": {
       "get": {
         "tags": [
           "v1",
@@ -25106,7 +25106,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources"
                     }
                   },
                   "setup_required": {
@@ -25116,7 +25116,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources"
                     }
                   },
                   "invalid_token": {
@@ -25126,7 +25126,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources"
                     }
                   }
                 }
@@ -25148,7 +25148,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources"
                     }
                   },
                   "password_expired": {
@@ -25158,7 +25158,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources"
                     }
                   }
                 }
@@ -25180,7 +25180,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources"
                     }
                   }
                 }
@@ -25328,7 +25328,7 @@
         "x-required-permission": "enrichment:cache:clear"
       }
     },
-    "/api/v1/enrichment/providers/{provider}/cache": {
+    "/api/v1/enrichment/sources/{provider}/cache": {
       "delete": {
         "tags": [
           "v1",
@@ -25385,7 +25385,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                     }
                   },
                   "setup_required": {
@@ -25395,7 +25395,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                     }
                   }
                 }
@@ -25417,7 +25417,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                     }
                   },
                   "csrf_failed": {
@@ -25427,7 +25427,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                     }
                   },
                   "password_expired": {
@@ -25437,7 +25437,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                     }
                   }
                 }
@@ -25456,7 +25456,7 @@
                   "title": "UnknownProviderError",
                   "status": 404,
                   "detail": "There is no enrichment source called 'nope'.",
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                 }
               }
             }
@@ -25482,7 +25482,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                 }
               }
             }
@@ -25502,7 +25502,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/cache"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/cache"
                     }
                   }
                 }
@@ -25655,7 +25655,7 @@
         "x-required-permission": "enrichment:provider:read"
       }
     },
-    "/api/v1/enrichment/providers/{provider}/images/{ref}": {
+    "/api/v1/enrichment/sources/{provider}/images/{ref}": {
       "get": {
         "tags": [
           "v1",
@@ -25755,7 +25755,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                     }
                   },
                   "setup_required": {
@@ -25765,7 +25765,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                     }
                   },
                   "invalid_token": {
@@ -25775,7 +25775,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                     }
                   }
                 }
@@ -25797,7 +25797,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                     }
                   },
                   "password_expired": {
@@ -25807,7 +25807,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                     }
                   }
                 }
@@ -25826,7 +25826,7 @@
                   "title": "NotFoundError",
                   "status": 404,
                   "detail": "Open Library has no such cover.",
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                 }
               }
             }
@@ -25843,7 +25843,7 @@
                   "title": "ProviderDisabledError",
                   "status": 409,
                   "detail": "The enrichment source 'open_library' is not turned on.",
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                 }
               }
             }
@@ -25869,7 +25869,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                 }
               }
             }
@@ -25886,7 +25886,7 @@
                   "title": "RateLimitedError",
                   "status": 429,
                   "detail": "Too many requests. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                 }
               }
             },
@@ -25914,7 +25914,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                      "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                     }
                   }
                 }
@@ -25933,7 +25933,7 @@
                   "title": "ProviderUnavailableError",
                   "status": 503,
                   "detail": "The source could not be reached. Try again in a moment.",
-                  "instance": "https://menagerist.example/api/v1/enrichment/providers/provider/images/ref"
+                  "instance": "https://menagerist.example/api/v1/enrichment/sources/provider/images/ref"
                 }
               }
             }
@@ -26387,7 +26387,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/sources": {
+    "/api/v1/enrichment/items/{item_id}/sources": {
       "get": {
         "tags": [
           "v1",
@@ -26406,14 +26406,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -26601,7 +26601,7 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/search": {
+    "/api/v1/enrichment/items/{item_id}/search": {
       "post": {
         "tags": [
           "v1",
@@ -26620,14 +26620,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -26660,7 +26660,7 @@
                           "1999",
                           "Warner Bros."
                         ],
-                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                        "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
                         "url": "https://www.themoviedb.org/movie/603"
                       },
                       "other_items": 0
@@ -26924,7 +26924,7 @@
                           "1985",
                           "Marty McFly is sent back in time."
                         ],
-                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                         "url": "https://www.themoviedb.org/movie/105",
                         "item_ids": [],
                         "edition_item_ids": []
@@ -27165,7 +27165,7 @@
                       ],
                       "edition_item_ids": [],
                       "external_id": "105",
-                      "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                      "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                       "item_ids": [],
                       "title": "Back to the Future",
                       "url": "https://www.themoviedb.org/movie/105"
@@ -27422,7 +27422,7 @@
                           "details": [],
                           "edition_item_ids": [],
                           "external_id": "9340",
-                          "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+                          "image_url": "/api/v1/enrichment/sources/tmdb/images/lana.jpg",
                           "item_ids": [],
                           "title": "Lana Wachowski",
                           "url": "https://www.themoviedb.org/person/9340"
@@ -27436,7 +27436,7 @@
                   "pictures": [
                     {
                       "external_id": "603",
-                      "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                      "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
                       "kind": "movie",
                       "provider": "tmdb",
                       "provider_label": "TMDB",
@@ -27452,7 +27452,7 @@
                     ],
                     "edition_item_ids": [],
                     "external_id": "603",
-                    "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                    "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
                     "item_ids": [],
                     "title": "The Matrix",
                     "url": "https://www.themoviedb.org/movie/603"
@@ -27701,7 +27701,7 @@
                           "1985",
                           "Marty McFly is sent back in time."
                         ],
-                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                         "url": "https://www.themoviedb.org/movie/105",
                         "item_ids": [],
                         "edition_item_ids": []
@@ -27866,7 +27866,7 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/suggestions": {
+    "/api/v1/enrichment/items/{item_id}/suggestions": {
       "post": {
         "tags": [
           "v1",
@@ -27885,14 +27885,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -27927,7 +27927,7 @@
                           "1985",
                           "Marty McFly is sent back in time."
                         ],
-                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                         "url": "https://www.themoviedb.org/movie/105",
                         "item_ids": [],
                         "edition_item_ids": []
@@ -28092,7 +28092,7 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/possibilities": {
+    "/api/v1/enrichment/items/{item_id}/possibilities": {
       "post": {
         "tags": [
           "v1",
@@ -28111,14 +28111,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -28163,7 +28163,7 @@
                           "1985",
                           "Marty McFly is sent back in time."
                         ],
-                        "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                        "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                         "url": "https://www.themoviedb.org/movie/105",
                         "item_ids": [],
                         "edition_item_ids": []
@@ -28328,7 +28328,7 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/pictures": {
+    "/api/v1/enrichment/items/{item_id}/pictures": {
       "post": {
         "tags": [
           "v1",
@@ -28347,14 +28347,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -28570,7 +28570,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/links/{provider}": {
+    "/api/v1/enrichment/items/{item_id}/links/{provider}": {
       "put": {
         "tags": [
           "v1",
@@ -28589,14 +28589,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           },
@@ -28843,14 +28843,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           },
@@ -29023,7 +29023,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/rejections": {
+    "/api/v1/enrichment/items/{item_id}/rejections": {
       "get": {
         "tags": [
           "v1",
@@ -29042,14 +29042,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -29241,14 +29241,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -29470,7 +29470,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/rejections/{rejection_id}": {
+    "/api/v1/enrichment/items/{item_id}/rejections/{rejection_id}": {
       "delete": {
         "tags": [
           "v1",
@@ -29489,14 +29489,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           },
@@ -29670,7 +29670,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/pictures/refresh": {
+    "/api/v1/enrichment/items/{item_id}/pictures/refresh": {
       "post": {
         "tags": [
           "v1",
@@ -29689,14 +29689,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -29858,7 +29858,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/review": {
+    "/api/v1/enrichment/items/{item_id}/review": {
       "post": {
         "tags": [
           "v1",
@@ -29877,14 +29877,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -30156,7 +30156,7 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/comparison": {
+    "/api/v1/enrichment/items/{item_id}/comparison": {
       "post": {
         "tags": [
           "v1",
@@ -30175,14 +30175,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -30260,7 +30260,7 @@
                       "provider": "openlibrary",
                       "label": "Open Library",
                       "ref": "8231856-L",
-                      "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+                      "image_url": "/api/v1/enrichment/sources/openlibrary/images/8231856-L",
                       "saved": false
                     }
                   ],
@@ -30439,7 +30439,7 @@
         "x-required-permission": "enrichment:source:read"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/comparison/apply": {
+    "/api/v1/enrichment/items/{item_id}/comparison/apply": {
       "post": {
         "tags": [
           "v1",
@@ -30458,14 +30458,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -30687,7 +30687,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/enrich": {
+    "/api/v1/enrichment/items/{item_id}/enrich": {
       "post": {
         "tags": [
           "v1",
@@ -30706,14 +30706,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -30920,7 +30920,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/apply": {
+    "/api/v1/enrichment/items/{item_id}/apply": {
       "post": {
         "tags": [
           "v1",
@@ -30939,14 +30939,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -31150,7 +31150,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/sources/{provider}/fields/{target}": {
+    "/api/v1/enrichment/items/{item_id}/sources/{provider}/fields/{target}": {
       "delete": {
         "tags": [
           "v1",
@@ -31169,14 +31169,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           },
@@ -31389,7 +31389,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/items/{node_id}/undo": {
+    "/api/v1/enrichment/items/{item_id}/undo": {
       "post": {
         "tags": [
           "v1",
@@ -31408,14 +31408,14 @@
         ],
         "parameters": [
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -33318,7 +33318,7 @@
         "x-required-permission": "enrichment:source:write"
       }
     },
-    "/api/v1/enrichment/runs/{run_id}/items/{node_id}/dismiss": {
+    "/api/v1/enrichment/runs/{run_id}/items/{item_id}/dismiss": {
       "post": {
         "tags": [
           "v1",
@@ -33349,14 +33349,14 @@
             "description": "The run's id."
           },
           {
-            "name": "node_id",
+            "name": "item_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
               "description": "The item's id.",
-              "title": "Node Id"
+              "title": "Item Id"
             },
             "description": "The item's id."
           }
@@ -34395,7 +34395,7 @@
         "x-required-permission": "transfer:bundle:read"
       }
     },
-    "/api/v1/imports/items/files": {
+    "/api/v1/imports/items": {
       "post": {
         "tags": [
           "v1",
@@ -34527,7 +34527,7 @@
                   "title": "ImportFileTooLargeError",
                   "status": 400,
                   "detail": "The file is over the 50 MB limit.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files"
+                  "instance": "https://menagerist.example/api/v1/imports/items"
                 }
               }
             }
@@ -34547,7 +34547,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "setup_required": {
@@ -34557,7 +34557,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "invalid_token": {
@@ -34567,7 +34567,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   }
                 }
@@ -34589,7 +34589,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "csrf_failed": {
@@ -34599,7 +34599,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "password_expired": {
@@ -34609,7 +34609,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   }
                 }
@@ -34628,7 +34628,7 @@
                   "title": "Payload Too Large",
                   "status": 413,
                   "detail": "The upload is larger than this server allows.",
-                  "instance": "/api/v1/imports/items/files"
+                  "instance": "/api/v1/imports/items"
                 }
               }
             }
@@ -34654,7 +34654,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files"
+                  "instance": "https://menagerist.example/api/v1/imports/items"
                 }
               }
             }
@@ -34671,7 +34671,7 @@
                   "title": "RateLimitedError",
                   "status": 429,
                   "detail": "Too many requests. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files"
+                  "instance": "https://menagerist.example/api/v1/imports/items"
                 }
               }
             },
@@ -34699,7 +34699,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   }
                 }
@@ -34946,7 +34946,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "setup_required": {
@@ -34956,7 +34956,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "invalid_token": {
@@ -34966,7 +34966,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   }
                 }
@@ -34988,7 +34988,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   },
                   "password_expired": {
@@ -34998,7 +34998,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   }
                 }
@@ -35026,7 +35026,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files"
+                  "instance": "https://menagerist.example/api/v1/imports/items"
                 }
               }
             }
@@ -35046,7 +35046,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files"
+                      "instance": "https://menagerist.example/api/v1/imports/items"
                     }
                   }
                 }
@@ -35057,7 +35057,7 @@
         "x-required-permission": "transfer:bundle:import"
       }
     },
-    "/api/v1/imports/items/files/{file_id}": {
+    "/api/v1/imports/items/{file_id}": {
       "get": {
         "tags": [
           "v1",
@@ -35185,7 +35185,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "setup_required": {
@@ -35195,7 +35195,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "invalid_token": {
@@ -35205,7 +35205,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -35227,7 +35227,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "password_expired": {
@@ -35237,7 +35237,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -35256,7 +35256,7 @@
                   "title": "ImportNotFoundError",
                   "status": 404,
                   "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -35282,7 +35282,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -35302,7 +35302,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -35361,7 +35361,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "setup_required": {
@@ -35371,7 +35371,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "invalid_token": {
@@ -35381,7 +35381,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -35403,7 +35403,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "csrf_failed": {
@@ -35413,7 +35413,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "password_expired": {
@@ -35423,7 +35423,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -35442,7 +35442,7 @@
                   "title": "ImportNotFoundError",
                   "status": 404,
                   "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -35459,7 +35459,7 @@
                   "title": "InvalidImportStateError",
                   "status": 409,
                   "detail": "The uploaded file is no longer stored. Upload it again.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -35485,7 +35485,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -35505,7 +35505,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -35516,7 +35516,7 @@
         "x-required-permission": "transfer:bundle:import"
       }
     },
-    "/api/v1/imports/items/files/{file_id}/inspect": {
+    "/api/v1/imports/items/{file_id}/inspect": {
       "post": {
         "tags": [
           "v1",
@@ -35624,7 +35624,7 @@
                   "title": "InvalidImportFileError",
                   "status": 400,
                   "detail": "You have no item type called 'signature'.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                 }
               }
             }
@@ -35644,7 +35644,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   },
                   "setup_required": {
@@ -35654,7 +35654,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   },
                   "invalid_token": {
@@ -35664,7 +35664,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   }
                 }
@@ -35686,7 +35686,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   },
                   "csrf_failed": {
@@ -35696,7 +35696,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   },
                   "password_expired": {
@@ -35706,7 +35706,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   }
                 }
@@ -35725,7 +35725,7 @@
                   "title": "ImportNotFoundError",
                   "status": 404,
                   "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                 }
               }
             }
@@ -35751,7 +35751,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                 }
               }
             }
@@ -35768,7 +35768,7 @@
                   "title": "RateLimitedError",
                   "status": 429,
                   "detail": "Too many requests. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                 }
               }
             },
@@ -35796,7 +35796,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/inspect"
                     }
                   }
                 }
@@ -35807,7 +35807,7 @@
         "x-required-permission": "transfer:bundle:import"
       }
     },
-    "/api/v1/imports/items/files/{file_id}/plan": {
+    "/api/v1/imports/items/{file_id}/plan": {
       "post": {
         "tags": [
           "v1",
@@ -35886,7 +35886,7 @@
                   "title": "InvalidImportFileError",
                   "status": 400,
                   "detail": "You have no item type called 'signature'.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                 }
               }
             }
@@ -35906,7 +35906,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   },
                   "setup_required": {
@@ -35916,7 +35916,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   },
                   "invalid_token": {
@@ -35926,7 +35926,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   }
                 }
@@ -35948,7 +35948,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   },
                   "csrf_failed": {
@@ -35958,7 +35958,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   },
                   "password_expired": {
@@ -35968,7 +35968,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   }
                 }
@@ -35987,7 +35987,7 @@
                   "title": "ImportNotFoundError",
                   "status": 404,
                   "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                 }
               }
             }
@@ -36013,7 +36013,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                 }
               }
             }
@@ -36030,7 +36030,7 @@
                   "title": "RateLimitedError",
                   "status": 429,
                   "detail": "Too many requests. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                 }
               }
             },
@@ -36058,7 +36058,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/plan"
                     }
                   }
                 }
@@ -36069,7 +36069,7 @@
         "x-required-permission": "transfer:bundle:import"
       }
     },
-    "/api/v1/imports/items/files/{file_id}/import": {
+    "/api/v1/imports/items/{file_id}/run": {
       "post": {
         "tags": [
           "v1",
@@ -36186,7 +36186,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   },
                   "setup_required": {
@@ -36196,7 +36196,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   },
                   "invalid_token": {
@@ -36206,7 +36206,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   }
                 }
@@ -36228,7 +36228,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   },
                   "csrf_failed": {
@@ -36238,7 +36238,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   },
                   "password_expired": {
@@ -36248,7 +36248,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   }
                 }
@@ -36267,7 +36267,7 @@
                   "title": "ImportNotFoundError",
                   "status": 404,
                   "detail": "You have no uploaded file 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                 }
               }
             }
@@ -36284,7 +36284,7 @@
                   "title": "InvalidImportStateError",
                   "status": 409,
                   "detail": "This import is queued, so it cannot do that.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                 }
               }
             }
@@ -36310,7 +36310,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                 }
               }
             }
@@ -36327,7 +36327,7 @@
                   "title": "RateLimitedError",
                   "status": 429,
                   "detail": "Too many requests. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                  "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                 }
               }
             },
@@ -36355,7 +36355,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/imports/items/files/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/import"
+                      "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/run"
                     }
                   }
                 }
@@ -39606,7 +39606,7 @@
       "get": {
         "tags": [
           "v1",
-          "Authentication"
+          "Account"
         ],
         "summary": "Get Current User",
         "description": "Return the signed-in account.",
@@ -39716,7 +39716,7 @@
       "patch": {
         "tags": [
           "v1",
-          "Authentication"
+          "Account"
         ],
         "summary": "Update Current User",
         "description": "Change your own display name.",
@@ -39891,7 +39891,7 @@
       "post": {
         "tags": [
           "v1",
-          "Authentication"
+          "Account"
         ],
         "summary": "Change Password",
         "description": "Change your password. Other sessions end and this one gets a new token.\n\nEvery remembered browser is forgotten, and this one gets a new device cookie.\nWrong current passwords are throttled per user and per client address.",
@@ -40102,7 +40102,7 @@
       "get": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "List Own Devices",
@@ -40382,7 +40382,7 @@
       "delete": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "Revoke Own Device",
@@ -40567,7 +40567,7 @@
       "patch": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "Rename Own Device",
@@ -40781,7 +40781,7 @@
       "get": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "List Device Name Suggestions",
@@ -40895,7 +40895,7 @@
       "post": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "Adopt Device Name",
@@ -41066,7 +41066,7 @@
       "get": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "List Own Sessions",
@@ -41317,7 +41317,7 @@
       "delete": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "Revoke Other Sessions",
@@ -41430,7 +41430,7 @@
       "delete": {
         "tags": [
           "v1",
-          "Authentication",
+          "Account",
           "Sessions"
         ],
         "summary": "Revoke Own Session",
@@ -42696,7 +42696,7 @@
       "put": {
         "tags": [
           "v1",
-          "Users"
+          "Account"
         ],
         "summary": "Set your picture",
         "description": "Make a file your picture.\n\nThe server applies the photo's orientation, then keeps the square named by\n`crop_x`, `crop_y` and `crop_size` (pixels of the upright image, all three or\nnone; without them, the largest centred square), and stores it at 64, 128 and\n256 pixels with its metadata removed.",
@@ -42911,7 +42911,7 @@
       "delete": {
         "tags": [
           "v1",
-          "Users"
+          "Account"
         ],
         "summary": "Go back to your initials",
         "description": "Remove your picture, so your initials show instead.",
@@ -43033,7 +43033,7 @@
       "post": {
         "tags": [
           "v1",
-          "Users"
+          "Account"
         ],
         "summary": "Use a random cat as your picture",
         "description": "Fetch a new random cat on the server and make it your picture.\n\nThe browser never contacts the cat service. A 503 means the service is turned\noff or gave nothing usable; the app then draws a cat itself and uploads it.",
@@ -44151,7 +44151,7 @@
         "x-required-permission": "identity:session:revoke"
       }
     },
-    "/api/v1/tokens/grants": {
+    "/api/v1/me/tokens/grants": {
       "get": {
         "tags": [
           "v1",
@@ -44188,7 +44188,7 @@
                   "title": "SessionRequiredError",
                   "status": 401,
                   "detail": "Sign in to continue. Tokens cannot manage tokens.",
-                  "instance": "https://menagerist.example/api/v1/tokens/grants"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/grants"
                 }
               }
             }
@@ -44208,7 +44208,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/tokens/grants"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/grants"
                     }
                   },
                   "password_expired": {
@@ -44218,7 +44218,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/tokens/grants"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/grants"
                     }
                   }
                 }
@@ -44240,7 +44240,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/tokens/grants"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/grants"
                     }
                   }
                 }
@@ -44255,7 +44255,7 @@
         ]
       }
     },
-    "/api/v1/tokens": {
+    "/api/v1/me/tokens": {
       "get": {
         "tags": [
           "v1",
@@ -44422,7 +44422,7 @@
                   "title": "SessionRequiredError",
                   "status": 401,
                   "detail": "Sign in to continue. Tokens cannot manage tokens.",
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             }
@@ -44442,7 +44442,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   },
                   "password_expired": {
@@ -44452,7 +44452,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   }
                 }
@@ -44480,7 +44480,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             }
@@ -44500,7 +44500,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   }
                 }
@@ -44581,7 +44581,7 @@
                   "title": "CurrentPasswordIncorrectError",
                   "status": 400,
                   "detail": "The current password is incorrect.",
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             }
@@ -44598,7 +44598,7 @@
                   "title": "SessionRequiredError",
                   "status": 401,
                   "detail": "Sign in to continue. Tokens cannot manage tokens.",
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             }
@@ -44618,7 +44618,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   },
                   "csrf_failed": {
@@ -44628,7 +44628,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   },
                   "password_expired": {
@@ -44638,7 +44638,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   }
                 }
@@ -44657,7 +44657,7 @@
                   "title": "ApiTokenLimitError",
                   "status": 409,
                   "detail": "You have reached your limit of active tokens.",
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             }
@@ -44683,7 +44683,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             }
@@ -44700,7 +44700,7 @@
                   "title": "SignInThrottledError",
                   "status": 429,
                   "detail": "Too many failed attempts. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/tokens"
+                  "instance": "https://menagerist.example/api/v1/me/tokens"
                 }
               }
             },
@@ -44728,7 +44728,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/tokens"
+                      "instance": "https://menagerist.example/api/v1/me/tokens"
                     }
                   }
                 }
@@ -44738,7 +44738,7 @@
         }
       }
     },
-    "/api/v1/tokens/{token_id}/rotate": {
+    "/api/v1/me/tokens/{token_id}/rotate": {
       "post": {
         "tags": [
           "v1",
@@ -44809,7 +44809,7 @@
                   "title": "CurrentPasswordIncorrectError",
                   "status": 400,
                   "detail": "The current password is incorrect.",
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                 }
               }
             }
@@ -44826,7 +44826,7 @@
                   "title": "SessionRequiredError",
                   "status": 401,
                   "detail": "Sign in to continue. Tokens cannot manage tokens.",
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                 }
               }
             }
@@ -44846,7 +44846,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                     }
                   },
                   "csrf_failed": {
@@ -44856,7 +44856,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                     }
                   },
                   "password_expired": {
@@ -44866,7 +44866,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                     }
                   }
                 }
@@ -44885,7 +44885,7 @@
                   "title": "ApiTokenNotFoundError",
                   "status": 404,
                   "detail": "That token was not found.",
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                 }
               }
             }
@@ -44911,7 +44911,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                 }
               }
             }
@@ -44928,7 +44928,7 @@
                   "title": "SignInThrottledError",
                   "status": 429,
                   "detail": "Too many failed attempts. Try again later.",
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                 }
               }
             },
@@ -44956,7 +44956,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/rotate"
                     }
                   }
                 }
@@ -44966,7 +44966,7 @@
         }
       }
     },
-    "/api/v1/tokens/{token_id}": {
+    "/api/v1/me/tokens/{token_id}": {
       "delete": {
         "tags": [
           "v1",
@@ -45010,7 +45010,7 @@
                   "title": "SessionRequiredError",
                   "status": 401,
                   "detail": "Sign in to continue. Tokens cannot manage tokens.",
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -45030,7 +45030,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "csrf_failed": {
@@ -45040,7 +45040,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "password_expired": {
@@ -45050,7 +45050,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -45069,7 +45069,7 @@
                   "title": "ApiTokenNotFoundError",
                   "status": 404,
                   "detail": "That token was not found.",
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -45095,7 +45095,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -45115,7 +45115,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/me/tokens/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -49423,7 +49423,7 @@
                     "Warner Bros."
                   ],
                   "external_id": "603",
-                  "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                  "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
                   "title": "The Matrix",
                   "url": "https://www.themoviedb.org/movie/603"
                 }
@@ -49505,7 +49505,7 @@
               "Warner Bros."
             ],
             "external_id": "603",
-            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+            "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
             "title": "The Matrix",
             "url": "https://www.themoviedb.org/movie/603"
           }
@@ -50300,7 +50300,7 @@
             "own_fields": [],
             "pictures": [
               {
-                "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+                "image_url": "/api/v1/enrichment/sources/openlibrary/images/8231856-L",
                 "label": "Open Library",
                 "provider": "openlibrary",
                 "ref": "8231856-L",
@@ -52768,7 +52768,7 @@
                 "Warner Bros."
               ],
               "external_id": "603",
-              "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+              "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
               "title": "The Matrix",
               "url": "https://www.themoviedb.org/movie/603"
             }
@@ -54661,7 +54661,7 @@
                 ],
                 "edition_item_ids": [],
                 "external_id": "105",
-                "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                 "item_ids": [],
                 "title": "Back to the Future",
                 "url": "https://www.themoviedb.org/movie/105"
@@ -54767,7 +54767,7 @@
             ],
             "edition_item_ids": [],
             "external_id": "603",
-            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+            "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
             "item_ids": [],
             "title": "The Matrix",
             "url": "https://www.themoviedb.org/movie/603"
@@ -57071,7 +57071,7 @@
           {
             "provider": "tmdb",
             "ref": "abc123.jpg",
-            "url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg"
+            "url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg"
           }
         ]
       },
@@ -57341,7 +57341,7 @@
         "description": "A picture a source offers for its record, which could be kept on the item.",
         "examples": [
           {
-            "image_url": "/api/v1/enrichment/providers/openlibrary/images/8231856-L",
+            "image_url": "/api/v1/enrichment/sources/openlibrary/images/8231856-L",
             "label": "Open Library",
             "provider": "openlibrary",
             "ref": "8231856-L",
@@ -58996,7 +58996,7 @@
                 "details": [],
                 "edition_item_ids": [],
                 "external_id": "9340",
-                "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+                "image_url": "/api/v1/enrichment/sources/tmdb/images/lana.jpg",
                 "item_ids": [],
                 "title": "Lana Wachowski",
                 "url": "https://www.themoviedb.org/person/9340"
@@ -61190,7 +61190,7 @@
         "examples": [
           {
             "external_id": "603",
-            "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+            "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
             "kind": "movie",
             "provider": "tmdb",
             "provider_label": "TMDB",
@@ -61289,7 +61289,7 @@
                     "details": [],
                     "edition_item_ids": [],
                     "external_id": "9340",
-                    "image_url": "/api/v1/enrichment/providers/tmdb/images/lana.jpg",
+                    "image_url": "/api/v1/enrichment/sources/tmdb/images/lana.jpg",
                     "item_ids": [],
                     "title": "Lana Wachowski",
                     "url": "https://www.themoviedb.org/person/9340"
@@ -61303,7 +61303,7 @@
             "pictures": [
               {
                 "external_id": "603",
-                "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+                "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
                 "kind": "movie",
                 "provider": "tmdb",
                 "provider_label": "TMDB",
@@ -61319,7 +61319,7 @@
               ],
               "edition_item_ids": [],
               "external_id": "603",
-              "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123",
+              "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123",
               "item_ids": [],
               "title": "The Matrix",
               "url": "https://www.themoviedb.org/movie/603"
@@ -61381,7 +61381,7 @@
                 ],
                 "edition_item_ids": [],
                 "external_id": "105",
-                "image_url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                "image_url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                 "item_ids": [],
                 "title": "Back to the Future",
                 "url": "https://www.themoviedb.org/movie/105"
@@ -63594,31 +63594,31 @@
   "tags": [
     {
       "name": "Nodes",
-      "description": "Endpoints for managing nodes in the graph."
+      "description": "Items: create, find, change, delete and restore them."
     },
     {
       "name": "Edges",
-      "description": "Endpoints for managing edges in the graph."
+      "description": "Connections between items."
     },
     {
       "name": "Node Types",
-      "description": "Endpoints for managing node types in the graph."
+      "description": "Item types and the fields they define."
     },
     {
       "name": "Edge Types",
-      "description": "Endpoints for managing edge types in the graph."
+      "description": "Connection types and the fields they define."
     },
     {
       "name": "Media",
-      "description": "Endpoints for managing media assets."
+      "description": "Pictures and files, and what they are attached to."
     },
     {
       "name": "Presets",
-      "description": "Endpoints for managing presets."
+      "description": "Saved fields that can be reused."
     },
     {
       "name": "Examples",
-      "description": "Endpoints for managing example graphs."
+      "description": "Install and remove the example packs."
     },
     {
       "name": "Catalogue",
@@ -63638,7 +63638,7 @@
     },
     {
       "name": "Collections",
-      "description": "Endpoints for managing collections of graphs."
+      "description": "Collections of items, by hand or by a saved search."
     },
     {
       "name": "Backups",
@@ -63650,15 +63650,19 @@
     },
     {
       "name": "Authentication",
-      "description": "Sign in and out, and manage your own account."
+      "description": "Sign in and out, and set up the first account."
+    },
+    {
+      "name": "Account",
+      "description": "Your own account: its name, password and picture."
     },
     {
       "name": "Users",
-      "description": "Endpoints for managing user accounts."
+      "description": "Administer user accounts."
     },
     {
       "name": "Sessions",
-      "description": "Endpoints for managing active user sessions and devices."
+      "description": "Signed-in sessions and devices, your own and everyone's."
     },
     {
       "name": "API tokens",

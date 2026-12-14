@@ -240,7 +240,7 @@ def test_attribute_usage_and_purge_round_trip() -> None:
                 "attributes": attrs,
             },
         )
-    base = f"/api/v1/edge-types/{et['id']}/attributes/old"
+    base = f"/api/v1/edge-types/{et['id']}/fields/old"
 
     assert client.get(f"{base}/usage").json() == {"count": 2}
     purge = client.delete(base)
@@ -252,7 +252,7 @@ def test_attribute_usage_and_purge_round_trip() -> None:
 def test_attribute_usage_and_purge_return_404_for_missing_type() -> None:
     """Both endpoints report a missing edge type as 404."""
     client = _admin_client()
-    base = f"/api/v1/edge-types/{uuid.uuid4()}/attributes/old"
+    base = f"/api/v1/edge-types/{uuid.uuid4()}/fields/old"
 
     assert client.get(f"{base}/usage").status_code == 404
     assert client.delete(base).status_code == 404
@@ -276,7 +276,7 @@ def test_attribute_usage_can_filter_by_value() -> None:
                 "attributes": {"status": status},
             },
         )
-    base = f"/api/v1/edge-types/{et['id']}/attributes/status/usage"
+    base = f"/api/v1/edge-types/{et['id']}/fields/status/usage"
 
     assert client.get(base, params={"value": "Draft"}).json() == {"count": 1}
 
@@ -298,7 +298,7 @@ def test_attribute_usage_and_purge_can_target_a_group_sub_key() -> None:
             "attributes": {"terms": [{"note": "care", "duration": "2w"}]},
         },
     )
-    base = f"/api/v1/edge-types/{et['id']}/attributes/terms"
+    base = f"/api/v1/edge-types/{et['id']}/fields/terms"
 
     assert client.get(f"{base}/usage", params={"sub_key": "duration"}).json() == {
         "count": 1

@@ -154,7 +154,7 @@
 
 	async function load(id: string) {
 		const mine = ++requestId;
-		const result = await listItemSources({ path: { node_id: id } });
+		const result = await listItemSources({ path: { item_id: id } });
 		if (mine !== requestId) return;
 		// A failure only hides the card: the item page works without it.
 		sources = result.data ?? [];
@@ -171,7 +171,7 @@
 		toUpdate = 0;
 		if (!sources.some(linkedTo)) return;
 		const result = await compareItemSources({
-			path: { node_id: id },
+			path: { item_id: id },
 			body: { mappings: {}, new_fields: [], new_choices: [] }
 		});
 		if (mine !== requestId || !result.data) return;
@@ -204,7 +204,7 @@
 	async function suggest() {
 		const id = nodeId;
 		asking = true;
-		const result = await suggestItemMatches({ path: { node_id: id } });
+		const result = await suggestItemMatches({ path: { item_id: id } });
 		if (id !== nodeId) return;
 		asking = false;
 		if (result.error || !result.data) {
@@ -218,7 +218,7 @@
 	async function findPossible() {
 		const id = nodeId;
 		lookingForPossible = true;
-		const result = await findPossibleMatches({ path: { node_id: id }, body: { text: nodeName } });
+		const result = await findPossibleMatches({ path: { item_id: id }, body: { text: nodeName } });
 		if (id !== nodeId) return;
 		lookingForPossible = false;
 		if (result.error || !result.data) {
@@ -243,7 +243,7 @@
 	async function linkPossible(group: LookupGroupResponse, record: LookupRecordResponse) {
 		judging = record.external_id;
 		const result = await linkItemToRecord({
-			path: { node_id: nodeId, provider: group.provider },
+			path: { item_id: nodeId, provider: group.provider },
 			body: { external_id: record.external_id }
 		});
 		judging = null;
@@ -261,7 +261,7 @@
 	async function notAMatch(group: LookupGroupResponse, record: LookupRecordResponse) {
 		judging = record.external_id;
 		const result = await rejectMatch({
-			path: { node_id: nodeId },
+			path: { item_id: nodeId },
 			body: {
 				provider: group.provider,
 				external_id: record.external_id,
@@ -286,7 +286,7 @@
 		for (const group of groups) {
 			const [record] = group.records;
 			const result = await linkItemToRecord({
-				path: { node_id: id, provider: group.provider },
+				path: { item_id: id, provider: group.provider },
 				body: { external_id: record.external_id }
 			});
 			if (id !== nodeId) break;
@@ -316,7 +316,7 @@
 	async function enrichNow() {
 		const id = nodeId;
 		enriching = true;
-		const result = await enrichItem({ path: { node_id: id } });
+		const result = await enrichItem({ path: { item_id: id } });
 		enriching = false;
 		if (id !== nodeId) return;
 		if (result.error || !result.data) {
@@ -349,7 +349,7 @@
 	async function takeBack(source: ItemSourceResponse, key: string, name: string) {
 		takingBack = `${source.provider}:${key}`;
 		const result = await takeBackSourceField({
-			path: { node_id: nodeId, provider: source.provider, target: key }
+			path: { item_id: nodeId, provider: source.provider, target: key }
 		});
 		takingBack = null;
 		if (result.error || !result.data) {
@@ -371,7 +371,7 @@
 	async function unlink(source: ItemSourceResponse) {
 		unlinking = source.provider;
 		const result = await unlinkItemFromRecord({
-			path: { node_id: nodeId, provider: source.provider }
+			path: { item_id: nodeId, provider: source.provider }
 		});
 		unlinking = null;
 		if (result.error) {

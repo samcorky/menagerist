@@ -296,16 +296,16 @@ DIAGNOSTICS = (
 ALLOWED: dict[Route, str] = {
     (
         "DELETE",
-        "/api/v1/enrichment/items/{node_id}/sources/{provider}/fields/{target}",
+        "/api/v1/enrichment/items/{item_id}/sources/{provider}/fields/{target}",
     ): (
         "needs a match that an apply has filled; another person is refused in the use "
         + "case and router tests"
     ),
-    ("POST", "/api/v1/enrichment/items/{node_id}/undo"): (
+    ("POST", "/api/v1/enrichment/items/{item_id}/undo"): (
         "needs the token an apply returns; another person is refused in the use case "
         + "and router tests"
     ),
-    ("GET", "/api/v1/enrichment/providers/{provider}/images/{ref}"): (
+    ("GET", "/api/v1/enrichment/sources/{provider}/images/{ref}"): (
         "holds no one's content: the picture comes from the source and is the same for "
         + "everyone; an unknown source or reference is refused the same way for any "
         + "caller (router tests)"
@@ -366,7 +366,7 @@ ALLOWED: dict[Route, str] = {
         "administrator-only: clears every source's cached lookups, which are shared by "
         + "everyone and hold no owned content; router tests"
     ),
-    ("DELETE", "/api/v1/enrichment/providers/{provider}/cache"): (
+    ("DELETE", "/api/v1/enrichment/sources/{provider}/cache"): (
         "administrator-only: clears one source's cached lookups, which are shared by "
         + "everyone and hold no owned content; router tests"
     ),
@@ -374,7 +374,7 @@ ALLOWED: dict[Route, str] = {
     ("GET", "/api/v1/scheduling/jobs"): SCHEDULING,
     ("GET", "/api/v1/scheduling/jobs/{job_key}/runs"): SCHEDULING,
     ("POST", "/api/v1/scheduling/jobs/{job_key}/run"): SCHEDULING,
-    ("GET", "/api/v1/settings/schema"): SETTINGS,
+    ("GET", "/api/v1/settings/instance/schema"): SETTINGS,
     ("GET", "/api/v1/settings/instance"): SETTINGS,
     ("PATCH", "/api/v1/settings/instance"): SETTINGS,
     ("DELETE", "/api/v1/settings/instance/{key}"): SETTINGS,
@@ -437,31 +437,31 @@ ALLOWED: dict[Route, str] = {
     ): "two-user API and Postgres tests cover owner stamping and isolation",
     (
         "POST",
-        "/api/v1/imports/items/files",
+        "/api/v1/imports/items",
     ): _IMPORT_FILES,
     (
         "GET",
-        "/api/v1/imports/items/files",
+        "/api/v1/imports/items",
     ): _IMPORT_FILES,
     (
         "GET",
-        "/api/v1/imports/items/files/{file_id}",
+        "/api/v1/imports/items/{file_id}",
     ): _IMPORT_FILES,
     (
         "DELETE",
-        "/api/v1/imports/items/files/{file_id}",
+        "/api/v1/imports/items/{file_id}",
     ): _IMPORT_FILES,
     (
         "POST",
-        "/api/v1/imports/items/files/{file_id}/inspect",
+        "/api/v1/imports/items/{file_id}/inspect",
     ): _IMPORT_FILES,
     (
         "POST",
-        "/api/v1/imports/items/files/{file_id}/plan",
+        "/api/v1/imports/items/{file_id}/plan",
     ): _IMPORT_FILES,
     (
         "POST",
-        "/api/v1/imports/items/files/{file_id}/import",
+        "/api/v1/imports/items/{file_id}/run",
     ): _IMPORT_FILES,
     ("GET", "/api/health"): PUBLIC,
     ("GET", "/api/health/ready"): PUBLIC,
@@ -531,8 +531,8 @@ ALLOWED: dict[Route, str] = {
     ("GET", "/api/v1/bundles/export"): EXPORT_BY_IDS,
     ("POST", "/api/v1/nodes"): CREATES_OWN,
     ("POST", "/api/v1/collections"): CREATES_OWN,
-    ("POST", "/api/v1/tokens"): CREATES_OWN,
-    ("GET", "/api/v1/tokens/grants"): OWN_SESSION,
+    ("POST", "/api/v1/me/tokens"): CREATES_OWN,
+    ("GET", "/api/v1/me/tokens/grants"): OWN_SESSION,
     ("POST", "/api/v1/media"): CREATES_OWN,
 }
 
@@ -859,17 +859,17 @@ POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
     **{
         route: lambda w: w.turn_on_films()
         for route in (
-            ("POST", "/api/v1/enrichment/items/{node_id}/search"),
-            ("PUT", "/api/v1/enrichment/items/{node_id}/links/{provider}"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/rejections"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/possibilities"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/pictures"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/pictures/refresh"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/review"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/apply"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/comparison"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/comparison/apply"),
-            ("POST", "/api/v1/enrichment/items/{node_id}/enrich"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/search"),
+            ("PUT", "/api/v1/enrichment/items/{item_id}/links/{provider}"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/rejections"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/possibilities"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/pictures"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/pictures/refresh"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/review"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/apply"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/comparison"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/comparison/apply"),
+            ("POST", "/api/v1/enrichment/items/{item_id}/enrich"),
         )
     },
 }
@@ -1590,15 +1590,15 @@ QUERY_ALWAYS: dict[str, tuple[str, ...]] = {
 QUERY_OVERRIDES: dict[tuple[str, str], str] = {
     ("/api/v1/collections", "q"): "alpha",  # collections match on their name
     # A copy of the item's own type leaves nothing behind, so another is asked for.
-    ("/api/v1/nodes/{node_id}/duplicate/preview", "type"): "short",
-    ("/api/v1/node-types/{node_type_id}/attributes/{key}/values", "q"): "R",
+    ("/api/v1/nodes/{node_id}/duplicate/plan", "type"): "short",
+    ("/api/v1/node-types/{node_type_id}/fields/{key}/values", "q"): "R",
     ("/api/v1/presets", "q"): "alpha",  # presets match on their label
     ("/api/v1/edges", "q"): "owns",  # connections match on their type
-    ("/api/v1/tokens", "q"): "alpha",  # tokens match on their name
+    ("/api/v1/me/tokens", "q"): "alpha",  # tokens match on their name
     ("/api/v1/users", "q"): "alice",  # accounts match on their username
     # These lists run by a key other than the id, so the cursor has to name it. The
     # tokens run newest first, so a date far ahead leaves every token after it.
-    ("/api/v1/tokens", "after"): Cursor(
+    ("/api/v1/me/tokens", "after"): Cursor(
         sort=("created_at",),
         order=(SortOrder.DESC,),
         values=("2999-01-01T00:00:00.000000+00:00",),
@@ -1735,7 +1735,7 @@ def _shape(response: Response) -> tuple[object, ...]:
 
 # Variants whose value cannot match anything of A's even for A, and why.
 EMPTY_FOR_A: dict[tuple[str, str], str] = {
-    ("/api/v1/enrichment/providers", "bare"): (
+    ("/api/v1/enrichment/sources", "bare"): (
         "no source is turned on by default, so nobody is offered one"
     ),
     ("/api/v1/enrichment/credits", "bare"): (
@@ -1745,10 +1745,10 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
         (template, "bare"): "no type has a source until someone chooses one"
         for template in (
             "/api/v1/enrichment/types/{node_type_id}/sources",
-            "/api/v1/enrichment/items/{node_id}/sources",
+            "/api/v1/enrichment/items/{item_id}/sources",
         )
     },
-    ("/api/v1/enrichment/items/{node_id}/rejections", "bare"): (
+    ("/api/v1/enrichment/items/{item_id}/rejections", "bare"): (
         "nothing is ruled out for an item until someone does"
     ),
     ("/api/v1/nodes/{node_id}/contents", "query:after"): (
@@ -1767,27 +1767,27 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
     ("/api/v1/search", "query:limit"): "blank text finds nothing",
     ("/api/v1/search", "query:collection"): "blank text finds nothing",
     (
-        "/api/v1/node-types/{node_type_id}/attributes/{key}/usage",
+        "/api/v1/node-types/{node_type_id}/fields/{key}/usage",
         "query:sub_key",
     ): "'rating' is a plain value, so no sub-key 'x' exists",
     (
-        "/api/v1/edge-types/{edge_type_id}/attributes/{key}/usage",
+        "/api/v1/edge-types/{edge_type_id}/fields/{key}/usage",
         "query:sub_key",
     ): "the unused edge type has no attributes",
     (
-        "/api/v1/edge-types/{edge_type_id}/attributes/{key}/usage",
+        "/api/v1/edge-types/{edge_type_id}/fields/{key}/usage",
         "query:value",
     ): "the unused edge type has no attributes",
     (
-        "/api/v1/node-types/{node_type_id}/attributes/{key}/usage",
+        "/api/v1/node-types/{node_type_id}/fields/{key}/usage",
         "query:all",
     ): "value 'R' with sub-key 'x' matches no item",
     (
-        "/api/v1/edge-types/{edge_type_id}/attributes/{key}/usage",
+        "/api/v1/edge-types/{edge_type_id}/fields/{key}/usage",
         "query:all",
     ): "the unused edge type has no attributes",
     (
-        "/api/v1/edge-types/{edge_type_id}/attributes/{key}/usage",
+        "/api/v1/edge-types/{edge_type_id}/fields/{key}/usage",
         "bare",
     ): "the unused edge type has no attributes",
 }

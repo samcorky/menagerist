@@ -499,7 +499,7 @@ def test_list_nodes_x_total_count_reflects_favourite_filter() -> None:
 
 
 def test_promote_extra_schema_field_moves_the_property() -> None:
-    """POST .../attributes/{key}/promote moves the overlay field onto the item type."""
+    """POST .../fields/{key}/promote moves the overlay field onto the item type."""
     client = TestClient(_app_with_in_memory_graph())
     node_type = client.post(
         "/api/v1/node-types", json={"slug": "film", "label": "Film"}
@@ -516,7 +516,7 @@ def test_promote_extra_schema_field_moves_the_property() -> None:
     ).json()
 
     response = client.post(
-        f"/api/v1/nodes/{node['id']}/attributes/condition/promote",
+        f"/api/v1/nodes/{node['id']}/fields/condition/promote",
         json={"node_type_id": node_type["id"]},
     )
 
@@ -601,14 +601,14 @@ def test_promote_item_field_no_item_has_is_400() -> None:
 
 
 def test_promote_extra_schema_field_returns_404_when_node_missing() -> None:
-    """POST .../attributes/{key}/promote on a nonexistent node returns 404."""
+    """POST .../fields/{key}/promote on a nonexistent node returns 404."""
     client = TestClient(_app_with_in_memory_graph())
     node_type = client.post(
         "/api/v1/node-types", json={"slug": "film", "label": "Film"}
     ).json()
 
     response = client.post(
-        f"/api/v1/nodes/{uuid.uuid4()}/attributes/condition/promote",
+        f"/api/v1/nodes/{uuid.uuid4()}/fields/condition/promote",
         json={"node_type_id": node_type["id"]},
     )
 

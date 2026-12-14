@@ -83,7 +83,7 @@ test.describe('personal access tokens in Swagger', () => {
 		baseURL,
 		request
 	}) => {
-		const created = await request.post('/api/v1/tokens', {
+		const created = await request.post('/api/v1/me/tokens', {
 			data: {
 				name: `Swagger check ${Date.now()}`,
 				password: E2E_ADMIN.password,
@@ -148,7 +148,7 @@ test.describe('personal access tokens in Swagger', () => {
 			await expect(forgotten.status).toHaveText(/401/);
 			await context.close();
 		} finally {
-			await request.delete(`/api/v1/tokens/${id}`);
+			await request.delete(`/api/v1/me/tokens/${id}`);
 		}
 	});
 
@@ -179,7 +179,7 @@ test.describe('personal access tokens in Swagger', () => {
 		baseURL,
 		request
 	}) => {
-		const created = await request.post('/api/v1/tokens', {
+		const created = await request.post('/api/v1/me/tokens', {
 			data: {
 				name: `Swagger both ${Date.now()}`,
 				password: E2E_ADMIN.password,
@@ -216,7 +216,7 @@ test.describe('personal access tokens in Swagger', () => {
 			await expect(banner(page)).not.toContainText('API token');
 			await context.close();
 		} finally {
-			await request.delete(`/api/v1/tokens/${id}`);
+			await request.delete(`/api/v1/me/tokens/${id}`);
 		}
 	});
 });
@@ -228,13 +228,13 @@ test.describe('API tokens card', () => {
 	type TokenRow = { id: string; name: string };
 
 	async function listTokens(request: APIRequestContext): Promise<TokenRow[]> {
-		return (await (await request.get('/api/v1/tokens')).json()) as TokenRow[];
+		return (await (await request.get('/api/v1/me/tokens')).json()) as TokenRow[];
 	}
 
 	/** Revokes the signed-in admin's tokens whose names start with `prefix`. */
 	async function cleanUp(request: APIRequestContext, prefix: string) {
 		for (const token of await listTokens(request)) {
-			if (token.name.startsWith(prefix)) await request.delete(`/api/v1/tokens/${token.id}`);
+			if (token.name.startsWith(prefix)) await request.delete(`/api/v1/me/tokens/${token.id}`);
 		}
 	}
 
@@ -298,7 +298,7 @@ test.describe('API tokens card', () => {
 	}
 
 	async function createViaApi(request: APIRequestContext, name: string, grants: string[]) {
-		const res = await request.post('/api/v1/tokens', {
+		const res = await request.post('/api/v1/me/tokens', {
 			data: { name, password: E2E_ADMIN.password, grants }
 		});
 		expect(res.status()).toBe(201);
@@ -536,8 +536,8 @@ test.describe('API tokens card', () => {
 			const created = await createViaApi(request, name, ['graph:type:read']);
 			const api = await asToken(playwright, baseURL, created.token);
 			try {
-				expect((await api.get('/api/v1/tokens')).status()).toBe(401);
-				expect((await api.delete(`/api/v1/tokens/${created.id}`)).status()).toBe(401);
+				expect((await api.get('/api/v1/me/tokens')).status()).toBe(401);
+				expect((await api.delete(`/api/v1/me/tokens/${created.id}`)).status()).toBe(401);
 			} finally {
 				await api.dispose();
 			}

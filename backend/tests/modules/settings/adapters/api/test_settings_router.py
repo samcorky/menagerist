@@ -177,7 +177,7 @@ def test_a_deployment_pin_locks_the_setting(
 def test_the_schema_has_a_property_per_setting_and_an_etag(as_user: AsUser) -> None:
     """Hints for the form are present and unchanged requests revalidate to 304."""
     client = make_client(as_user)
-    response = client.get("/api/v1/settings/schema")
+    response = client.get("/api/v1/settings/instance/schema")
     assert response.status_code == 200
     body = response.json()
     assert body["type"] == "object"
@@ -186,18 +186,24 @@ def test_the_schema_has_a_property_per_setting_and_an_etag(as_user: AsUser) -> N
     runs = body["properties"]["scheduler.run_history_per_job"]
     assert (runs["minimum"], runs["default"]) == (1, 100)
     etag = response.headers["etag"]
-    cached = client.get("/api/v1/settings/schema", headers={"If-None-Match": etag})
+    cached = client.get(
+        "/api/v1/settings/instance/schema", headers={"If-None-Match": etag}
+    )
     assert cached.status_code == 304
-    stale = client.get("/api/v1/settings/schema", headers={"If-None-Match": '"old"'})
+    stale = client.get(
+        "/api/v1/settings/instance/schema", headers={"If-None-Match": '"old"'}
+    )
     assert stale.status_code == 200
-    anything = client.get("/api/v1/settings/schema", headers={"If-None-Match": "*"})
+    anything = client.get(
+        "/api/v1/settings/instance/schema", headers={"If-None-Match": "*"}
+    )
     assert anything.status_code == 304
 
 
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("GET", "/api/v1/settings/schema", None),
+        ("GET", "/api/v1/settings/instance/schema", None),
         ("GET", "/api/v1/settings/instance", None),
         (
             "PATCH",

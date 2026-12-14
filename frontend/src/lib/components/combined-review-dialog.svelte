@@ -101,7 +101,7 @@
 		loading = true;
 		failure = null;
 		const result = await compareItemSources({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: {
 				mappings,
 				new_fields: newFields,
@@ -212,7 +212,7 @@
 		applying = true;
 		const count = tickedCount(review, choices.ticks);
 		const result = await applyItemComparison({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: applyComparisonBody(
 				review,
 				choices,

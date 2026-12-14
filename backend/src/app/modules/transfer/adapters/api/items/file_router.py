@@ -73,7 +73,7 @@ from app.modules.transfer.domain.errors import (
 from app.shared_kernel.actor import Actor
 
 router = APIRouter(
-    prefix="/imports/items/files", tags=["Imports"], route_class=PermissionAwareRoute
+    prefix="/imports/items", tags=["Imports"], route_class=PermissionAwareRoute
 )
 
 _NOT_FOUND = error_response(
@@ -283,7 +283,7 @@ async def plan_item_import_file(
 
 
 @router.post(
-    "/{file_id}/import",
+    "/{file_id}/run",
     status_code=202,
     response_model=ItemImportResponse,
     operation_id="import_item_import_file",

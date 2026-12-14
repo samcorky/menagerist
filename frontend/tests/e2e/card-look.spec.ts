@@ -161,7 +161,7 @@ test('a type that shows whole pictures does so for a picture a source offers too
 }) => {
 	const type = await typeWith(request, { card_fit: 'fit' });
 	const item = await makeItem(request, uniqueName('Whole live'), type.slug);
-	await page.route('**/api/v1/enrichment/providers/tmdb/images/poster.jpg', (route) =>
+	await page.route('**/api/v1/enrichment/sources/tmdb/images/poster.jpg', (route) =>
 		route.fulfill({ body: RED, contentType: 'image/png' })
 	);
 	await page.route(/\/api\/v1\/nodes\?/, async (route) => {
@@ -176,7 +176,7 @@ test('a type that shows whole pictures does so for a picture a source offers too
 							source_picture: {
 								provider: 'tmdb',
 								ref: 'poster.jpg',
-								url: '/api/v1/enrichment/providers/tmdb/images/poster.jpg'
+								url: '/api/v1/enrichment/sources/tmdb/images/poster.jpg'
 							}
 						}
 					: found

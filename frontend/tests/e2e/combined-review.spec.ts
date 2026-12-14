@@ -419,21 +419,21 @@ const PICTURED = {
 			provider: 'open_library',
 			label: 'Open Library',
 			ref: 'cover-1',
-			image_url: '/api/v1/enrichment/providers/open_library/images/cover-1',
+			image_url: '/api/v1/enrichment/sources/open_library/images/cover-1',
 			saved: false
 		},
 		{
 			provider: 'wikidata',
 			label: 'Wikidata',
 			ref: 'photo-1',
-			image_url: '/api/v1/enrichment/providers/wikidata/images/photo-1',
+			image_url: '/api/v1/enrichment/sources/wikidata/images/photo-1',
 			saved: true
 		}
 	]
 };
 
 async function openPictured(page: Page, itemId: string, applied: unknown[], review: object) {
-	await page.route('**/enrichment/providers/*/images/*', (route) =>
+	await page.route('**/enrichment/sources/*/images/*', (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	return openReview(page, itemId, applied, review, { applied: [], pictures: 1 });
@@ -495,11 +495,11 @@ test('a picture does not replace a cover the item has unless that is chosen', as
 test('a picture the source cannot serve is not offered', async ({ page, request }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'The Matrix', type.slug);
-	await page.route('**/enrichment/providers/*/images/*', (route) =>
+	await page.route('**/enrichment/sources/*/images/*', (route) =>
 		route.fulfill({ body: PIXEL, contentType: 'image/png' })
 	);
 	// The later route wins.
-	await page.route('**/enrichment/providers/open_library/images/*', (route) =>
+	await page.route('**/enrichment/sources/open_library/images/*', (route) =>
 		route.fulfill({ status: 404 })
 	);
 	const dialog = await openReview(page, item.id, [], PICTURED);

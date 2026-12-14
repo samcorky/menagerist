@@ -106,7 +106,7 @@
 	const rememberKey = () => `${itemId}:${source.provider}`;
 
 	async function loadRuledOut() {
-		const result = await listRejectedMatches({ path: { node_id: itemId } });
+		const result = await listRejectedMatches({ path: { item_id: itemId } });
 		ruledOut = (result.data ?? []).filter((one) => one.provider === source.provider);
 	}
 
@@ -114,7 +114,7 @@
 	async function ruleOut(candidate: CandidateResponse) {
 		ruling = true;
 		const result = await rejectMatch({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: {
 				provider: source.provider,
 				external_id: candidate.external_id,
@@ -138,7 +138,7 @@
 	/** Take back ruling a record out, and search again so it can come back. */
 	async function offerAgain(rejection: RejectedMatchResponse) {
 		const result = await restoreMatch({
-			path: { node_id: itemId, rejection_id: rejection.id }
+			path: { item_id: itemId, rejection_id: rejection.id }
 		});
 		if (result.error) {
 			const { title, description } = networkAwareError(result);
@@ -152,7 +152,7 @@
 	/** Opening the dialog is the person asking, so the sources may be asked by shared id. */
 	async function findSame() {
 		const mine = ++sameId;
-		const result = await suggestItemMatches({ path: { node_id: itemId } });
+		const result = await suggestItemMatches({ path: { item_id: itemId } });
 		if (mine !== sameId) return;
 		// A source that cannot be asked this way leaves the search as it was.
 		const found = result.data?.find((group) => group.provider === source.provider);
@@ -168,7 +168,7 @@
 		loadingMore = false;
 		failure = null;
 		const result = await searchItemCandidates({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: { provider: source.provider, text: query }
 		});
 		if (mine !== requestId) return;
@@ -191,7 +191,7 @@
 		const shown = results;
 		loadingMore = true;
 		const result = await searchItemCandidates({
-			path: { node_id: itemId },
+			path: { item_id: itemId },
 			body: { provider: source.provider, text: query, offset: shown.length }
 		});
 		// A newer search has replaced these results, so this page no longer belongs to them.
@@ -235,7 +235,7 @@
 	async function link(candidate: CandidateResponse) {
 		linking = candidate.external_id;
 		const result = await linkItemToRecord({
-			path: { node_id: itemId, provider: source.provider },
+			path: { item_id: itemId, provider: source.provider },
 			body: { external_id: candidate.external_id }
 		});
 		linking = null;

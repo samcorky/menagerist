@@ -197,7 +197,7 @@ _BINARY = {"type": "string", "format": "binary", "description": "The picture's b
 
 
 @router.get(
-    "/providers",
+    "/sources",
     response_model=list[EnrichmentProviderResponse],
     operation_id="list_enrichment_providers",
     responses={200: {"content": {"application/json": {"example": [PROVIDER_EXAMPLE]}}}},
@@ -236,7 +236,7 @@ async def clear_all_source_caches(
 
 
 @router.delete(
-    "/providers/{provider}/cache",
+    "/sources/{provider}/cache",
     response_model=ClearedCacheResponse,
     operation_id="clear_source_cache",
     responses={
@@ -277,7 +277,7 @@ async def list_source_credits(
 
 
 @router.get(
-    "/providers/{provider}/images/{ref}",
+    "/sources/{provider}/images/{ref}",
     operation_id="get_candidate_image",
     response_class=Response,
     response_model=None,
@@ -397,7 +397,7 @@ async def set_type_sources(
 
 
 @router.get(
-    "/items/{node_id}/sources",
+    "/items/{item_id}/sources",
     response_model=list[ItemSourceResponse],
     operation_id="list_item_sources",
     responses={
@@ -408,7 +408,7 @@ async def set_type_sources(
     },
 )
 async def list_item_sources(
-    node_id: NodeId,
+    item_id: NodeId,
     use_case: Annotated[ListItemSources, Depends(get_list_item_sources_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> list[ItemSourceResponse]:
@@ -418,12 +418,12 @@ async def list_item_sources(
     button. A subtype that has set none uses its parent's. Each source carries the
     record the item is already matched to, if any.
     """
-    sources = await use_case.handle(ListItemSourcesQuery(item_id=node_id), actor)
+    sources = await use_case.handle(ListItemSourcesQuery(item_id=item_id), actor)
     return [ItemSourceResponse.from_domain(source) for source in sources]
 
 
 @router.post(
-    "/items/{node_id}/search",
+    "/items/{item_id}/search",
     response_model=CandidatePageResponse,
     operation_id="search_item_candidates",
     responses={
@@ -455,7 +455,7 @@ async def list_item_sources(
     },
 )
 async def search_item_candidates(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: SearchSourceRequest,
     use_case: Annotated[SearchCandidates, Depends(get_search_candidates_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -466,7 +466,7 @@ async def search_item_candidates(
     It is a `POST` because it asks an outside service, which a `GET` must not do, and
     it changes nothing on the item.
     """
-    page = await use_case.handle(payload.to_query(node_id), actor)
+    page = await use_case.handle(payload.to_query(item_id), actor)
     return CandidatePageResponse.from_domain(page, payload.provider)
 
 
@@ -599,7 +599,7 @@ async def find_source_record_elsewhere(
 
 
 @router.post(
-    "/items/{node_id}/suggestions",
+    "/items/{item_id}/suggestions",
     response_model=list[LookupGroupResponse],
     operation_id="suggest_item_matches",
     responses={
@@ -608,7 +608,7 @@ async def find_source_record_elsewhere(
     },
 )
 async def suggest_item_matches(
-    node_id: NodeId,
+    item_id: NodeId,
     use_case: Annotated[SuggestItemMatches, Depends(get_suggest_item_matches_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> list[LookupGroupResponse]:
@@ -620,12 +620,12 @@ async def suggest_item_matches(
     is matched: use the item's link route for that. It is a `POST` because it asks
     outside services, which a `GET` must not do.
     """
-    groups = await use_case.handle(SuggestItemMatchesQuery(item_id=node_id), actor)
+    groups = await use_case.handle(SuggestItemMatchesQuery(item_id=item_id), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
 
 
 @router.post(
-    "/items/{node_id}/possibilities",
+    "/items/{item_id}/possibilities",
     response_model=list[LookupGroupResponse],
     operation_id="find_possible_matches",
     responses={
@@ -634,7 +634,7 @@ async def suggest_item_matches(
     },
 )
 async def find_possible_matches(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: PossibleMatchesRequest,
     use_case: Annotated[
         FindPossibleMatches, Depends(get_find_possible_matches_use_case)
@@ -649,12 +649,12 @@ async def find_possible_matches(
     one, or the rejections route to rule one out. A source that cannot be reached
     gives a `failure`. It is a `POST` because it asks outside services.
     """
-    groups = await use_case.handle(payload.to_query(node_id), actor)
+    groups = await use_case.handle(payload.to_query(item_id), actor)
     return [LookupGroupResponse.from_domain(group) for group in groups]
 
 
 @router.post(
-    "/items/{node_id}/pictures",
+    "/items/{item_id}/pictures",
     response_model=SavedSourcePictureResponse,
     status_code=201,
     operation_id="save_source_picture",
@@ -675,7 +675,7 @@ async def find_possible_matches(
     },
 )
 async def save_source_picture(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: SaveSourcePictureRequest,
     use_case: Annotated[SaveSourcePicture, Depends(get_save_source_picture_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -685,12 +685,12 @@ async def save_source_picture(
     Only for a source whose terms allow its pictures to be kept. The file is checked as
     any upload is, and can be put in one of the item's sets and made its cover.
     """
-    asset_id = await use_case.handle(payload.to_command(node_id), actor)
+    asset_id = await use_case.handle(payload.to_command(item_id), actor)
     return SavedSourcePictureResponse(asset_id=asset_id)
 
 
 @router.put(
-    "/items/{node_id}/links/{provider}",
+    "/items/{item_id}/links/{provider}",
     response_model=ItemSourceLinkResponse,
     operation_id="link_item_to_record",
     responses={
@@ -713,7 +713,7 @@ async def save_source_picture(
     },
 )
 async def link_item_to_record(
-    node_id: NodeId,
+    item_id: NodeId,
     provider: ProviderKey,
     payload: LinkItemRequest,
     use_case: Annotated[LinkItem, Depends(get_link_item_use_case)],
@@ -725,12 +725,12 @@ async def link_item_to_record(
     on the item changes. An item already matched to that source is a conflict: unlink
     it first.
     """
-    link = await use_case.handle(payload.to_command(node_id, provider), actor)
+    link = await use_case.handle(payload.to_command(item_id, provider), actor)
     return link_response(link)
 
 
 @router.delete(
-    "/items/{node_id}/links/{provider}",
+    "/items/{item_id}/links/{provider}",
     status_code=204,
     operation_id="unlink_item_from_record",
     responses={
@@ -740,7 +740,7 @@ async def link_item_to_record(
     },
 )
 async def unlink_item_from_record(
-    node_id: NodeId,
+    item_id: NodeId,
     provider: ProviderKey,
     use_case: Annotated[UnlinkItem, Depends(get_unlink_item_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -750,11 +750,11 @@ async def unlink_item_from_record(
     The item is not changed. It works while the source is turned off, and an item with
     no link to it is not an error.
     """
-    await use_case.handle(UnlinkItemCommand(item_id=node_id, provider=provider), actor)
+    await use_case.handle(UnlinkItemCommand(item_id=item_id, provider=provider), actor)
 
 
 @router.get(
-    "/items/{node_id}/rejections",
+    "/items/{item_id}/rejections",
     response_model=list[RejectedMatchResponse],
     operation_id="list_rejected_matches",
     responses={
@@ -765,19 +765,19 @@ async def unlink_item_from_record(
     },
 )
 async def list_rejected_matches(
-    node_id: NodeId,
+    item_id: NodeId,
     use_case: Annotated[
         ListRejectedMatches, Depends(get_list_rejected_matches_use_case)
     ],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> list[RejectedMatchResponse]:
     """List the source records ruled out for this item, newest first."""
-    found = await use_case.handle(ListRejectedMatchesQuery(item_id=node_id), actor)
+    found = await use_case.handle(ListRejectedMatchesQuery(item_id=item_id), actor)
     return [RejectedMatchResponse.from_domain(r) for r in found]
 
 
 @router.post(
-    "/items/{node_id}/rejections",
+    "/items/{item_id}/rejections",
     response_model=RejectedMatchResponse,
     status_code=201,
     operation_id="reject_match",
@@ -797,7 +797,7 @@ async def list_rejected_matches(
     },
 )
 async def reject_match(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: RejectMatchRequest,
     use_case: Annotated[RejectMatch, Depends(get_reject_match_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -807,12 +807,12 @@ async def reject_match(
     Nothing is asked of the source. The record the item is matched to is a conflict:
     unlink it first. Ruling the same record out twice keeps the first.
     """
-    rejection = await use_case.handle(payload.to_command(node_id), actor)
+    rejection = await use_case.handle(payload.to_command(item_id), actor)
     return RejectedMatchResponse.from_domain(rejection)
 
 
 @router.delete(
-    "/items/{node_id}/rejections/{rejection_id}",
+    "/items/{item_id}/rejections/{rejection_id}",
     status_code=204,
     operation_id="restore_match",
     responses={
@@ -822,7 +822,7 @@ async def reject_match(
     },
 )
 async def restore_match(
-    node_id: NodeId,
+    item_id: NodeId,
     rejection_id: Annotated[
         uuid.UUID, Path(description="Id of the rejection to take back.")
     ],
@@ -834,12 +834,12 @@ async def restore_match(
     A rejection that is already gone is not an error.
     """
     await use_case.handle(
-        RestoreMatchCommand(item_id=node_id, rejection_id=rejection_id), actor
+        RestoreMatchCommand(item_id=item_id, rejection_id=rejection_id), actor
     )
 
 
 @router.post(
-    "/items/{node_id}/pictures/refresh",
+    "/items/{item_id}/pictures/refresh",
     status_code=204,
     operation_id="refresh_source_pictures",
     responses={
@@ -849,7 +849,7 @@ async def restore_match(
     },
 )
 async def refresh_source_pictures(
-    node_id: NodeId,
+    item_id: NodeId,
     use_case: Annotated[
         RefreshSourcePictures, Depends(get_refresh_source_pictures_use_case)
     ],
@@ -861,11 +861,11 @@ async def refresh_source_pictures(
     source is read here; nothing from the client is trusted. A source that is off or
     cannot answer is skipped, and an item with nothing to fill in is not an error.
     """
-    await use_case.handle(RefreshSourcePicturesCommand(item_id=node_id), actor)
+    await use_case.handle(RefreshSourcePicturesCommand(item_id=item_id), actor)
 
 
 @router.post(
-    "/items/{node_id}/review",
+    "/items/{item_id}/review",
     response_model=ReviewResponse,
     operation_id="review_item",
     responses={
@@ -888,7 +888,7 @@ async def refresh_source_pictures(
     },
 )
 async def review_item(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: ReviewRequest,
     use_case: Annotated[ReviewItem, Depends(get_review_item_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -900,12 +900,12 @@ async def review_item(
     default. It is a `POST` because it asks an outside service. Nothing is written:
     the item and its link are unchanged.
     """
-    review = await use_case.handle(payload.to_query(node_id), actor)
+    review = await use_case.handle(payload.to_query(item_id), actor)
     return ReviewResponse.from_domain(review)
 
 
 @router.post(
-    "/items/{node_id}/comparison",
+    "/items/{item_id}/comparison",
     response_model=CombinedReviewResponse,
     operation_id="compare_item_sources",
     responses={
@@ -920,7 +920,7 @@ async def review_item(
     },
 )
 async def compare_item_sources(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: CombinedReviewRequest,
     use_case: Annotated[ReviewAllSources, Depends(get_review_all_sources_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -932,12 +932,12 @@ async def compare_item_sources(
     off, unmatched or cannot be read is left out and says why. It is a `POST` because
     it asks outside services. Nothing is written.
     """
-    review = await use_case.handle(payload.to_query(node_id), actor)
+    review = await use_case.handle(payload.to_query(item_id), actor)
     return CombinedReviewResponse.from_domain(review)
 
 
 @router.post(
-    "/items/{node_id}/comparison/apply",
+    "/items/{item_id}/comparison/apply",
     response_model=ApplyComparisonResponse,
     operation_id="apply_item_comparison",
     responses={
@@ -955,7 +955,7 @@ async def compare_item_sources(
     },
 )
 async def apply_item_comparison(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: ApplyComparisonRequest,
     use_case: Annotated[ApplyAllSources, Depends(get_apply_all_sources_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -967,12 +967,12 @@ async def apply_item_comparison(
     answer is 409. Each source matched keeps what it gave, and the whole apply can be
     undone with the token returned.
     """
-    result = await use_case.handle(payload.to_command(node_id), actor)
+    result = await use_case.handle(payload.to_command(item_id), actor)
     return ApplyComparisonResponse.from_domain(result)
 
 
 @router.post(
-    "/items/{node_id}/enrich",
+    "/items/{item_id}/enrich",
     response_model=EnrichNowResponse,
     operation_id="enrich_item",
     responses={
@@ -987,7 +987,7 @@ async def apply_item_comparison(
     },
 )
 async def enrich_item(
-    node_id: NodeId,
+    item_id: NodeId,
     use_case: Annotated[EnrichNow, Depends(get_enrich_now_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> EnrichNowResponse:
@@ -999,12 +999,12 @@ async def enrich_item(
     `skipped`. Sources that are not certain are listed in `review`. The whole go can be
     undone with the token returned.
     """
-    result = await use_case.handle(EnrichNowCommand(item_id=node_id), actor)
+    result = await use_case.handle(EnrichNowCommand(item_id=item_id), actor)
     return EnrichNowResponse.from_domain(result)
 
 
 @router.post(
-    "/items/{node_id}/apply",
+    "/items/{item_id}/apply",
     response_model=ApplyReviewResponse,
     operation_id="apply_review",
     responses={
@@ -1027,7 +1027,7 @@ async def enrich_item(
     },
 )
 async def apply_review(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: ApplyReviewRequest,
     use_case: Annotated[ApplyReview, Depends(get_apply_review_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -1041,12 +1041,12 @@ async def apply_review(
     the person's edits from the source's changes, and where each field went is
     remembered for the item's type. It needs permission to change the item.
     """
-    result = await use_case.handle(payload.to_command(node_id), actor)
+    result = await use_case.handle(payload.to_command(item_id), actor)
     return ApplyReviewResponse.from_domain(result)
 
 
 @router.delete(
-    "/items/{node_id}/sources/{provider}/fields/{target}",
+    "/items/{item_id}/sources/{provider}/fields/{target}",
     response_model=TakeBackResponse,
     operation_id="take_back_source_field",
     responses={
@@ -1064,7 +1064,7 @@ async def apply_review(
     },
 )
 async def take_back_source_field(
-    node_id: NodeId,
+    item_id: NodeId,
     provider: Annotated[str, Path(description="Key of the source.")],
     target: Annotated[
         str,
@@ -1087,13 +1087,13 @@ async def take_back_source_field(
     apply's does. A name cannot be taken back.
     """
     result = await use_case.handle(
-        TakeBackFieldCommand(item_id=node_id, provider=provider, target=target), actor
+        TakeBackFieldCommand(item_id=item_id, provider=provider, target=target), actor
     )
     return TakeBackResponse.from_domain(result)
 
 
 @router.post(
-    "/items/{node_id}/undo",
+    "/items/{item_id}/undo",
     response_model=UndoReviewResponse,
     operation_id="undo_review",
     responses={
@@ -1109,7 +1109,7 @@ async def take_back_source_field(
     },
 )
 async def undo_review(
-    node_id: NodeId,
+    item_id: NodeId,
     payload: UndoReviewRequest,
     use_case: Annotated[UndoReview, Depends(get_undo_review_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
@@ -1122,5 +1122,5 @@ async def undo_review(
     apply made is removed, one it changed is put back. Where fields were remembered
     for the item's type is left as it is.
     """
-    result = await use_case.handle(payload.to_command(node_id), actor)
+    result = await use_case.handle(payload.to_command(item_id), actor)
     return UndoReviewResponse.from_domain(result)

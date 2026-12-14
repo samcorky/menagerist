@@ -31,12 +31,12 @@ describe('item preview', () => {
 		const picture = {
 			provider: 'tmdb',
 			ref: 'p.jpg',
-			url: '/api/v1/enrichment/providers/tmdb/images/p.jpg'
+			url: '/api/v1/enrichment/sources/tmdb/images/p.jpg'
 		};
 		rememberItemPreview({ id: 'd', name: 'Arnold', source_picture: picture });
 		expect(itemPreviewFor('d')?.source_picture).toEqual({
 			provider: 'tmdb',
-			url: '/api/v1/enrichment/providers/tmdb/images/p.jpg'
+			url: '/api/v1/enrichment/sources/tmdb/images/p.jpg'
 		});
 	});
 });

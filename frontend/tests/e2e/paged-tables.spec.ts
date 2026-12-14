@@ -20,7 +20,7 @@ test('personal access tokens page ten at a time, with where you are in the list'
 		// A new account, so the tokens are exactly these 15, newest first. (Twenty is the most a
 		// person can hold, so the card never needs more than two pages of ten.)
 		for (let n = 1; n <= 15; n++) {
-			const created = await person.request.post('/api/v1/tokens', {
+			const created = await person.request.post('/api/v1/me/tokens', {
 				data: {
 					name: `Token ${String(n).padStart(2, '0')}`,
 					password: member.password,
@@ -78,7 +78,7 @@ test('a column header sorts the whole table on the server: up, down, then as it 
 	try {
 		// Made out of order, so the newest first, A to Z and Z to A all start with a different one.
 		for (const n of [5, 12, 1, 9, 3, 11, 7, 2, 10, 6, 4, 8]) {
-			const created = await person.request.post('/api/v1/tokens', {
+			const created = await person.request.post('/api/v1/me/tokens', {
 				data: {
 					name: `Token ${String(n).padStart(2, '0')}`,
 					password: member.password,

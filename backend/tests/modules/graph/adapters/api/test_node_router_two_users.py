@@ -94,7 +94,7 @@ def test_other_users_item_is_404_on_get_patch_delete_and_promote(
     assert bob.patch(url, json={"name": "Stolen"}).status_code == 404
     assert bob.delete(url).status_code == 404
     promote = bob.post(
-        f"{url}/attributes/x/promote", json={"node_type_id": node_type["id"]}
+        f"{url}/fields/x/promote", json={"node_type_id": node_type["id"]}
     )
     assert promote.status_code == 404
 
@@ -185,7 +185,7 @@ def test_usage_counts_and_value_suggestions_are_per_person(world: _World) -> Non
         "/api/v1/node-types", json={"slug": "film", "label": "Film"}
     ).json()
     _create(alice, name="Alien", type="film", attributes={"rating": "R"})
-    base = f"/api/v1/node-types/{node_type['id']}/attributes/rating"
+    base = f"/api/v1/node-types/{node_type['id']}/fields/rating"
 
     assert alice.get(f"{base}/usage").json() == {"count": 1}
     assert alice.get(f"{base}/values").json() == [{"value": "R", "count": 1}]
@@ -197,6 +197,6 @@ def test_usage_counts_and_value_suggestions_are_per_person(world: _World) -> Non
     bobs_type = bob.post(
         "/api/v1/node-types", json={"slug": "film", "label": "Film"}
     ).json()
-    bobs_base = f"/api/v1/node-types/{bobs_type['id']}/attributes/rating"
+    bobs_base = f"/api/v1/node-types/{bobs_type['id']}/fields/rating"
     assert bob.get(f"{bobs_base}/usage").json() == {"count": 0}
     assert bob.get(f"{bobs_base}/values").json() == []

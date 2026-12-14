@@ -356,7 +356,7 @@ class NodeSourcePictureResponse(BaseModel):
                 {
                     "provider": "tmdb",
                     "ref": "abc123.jpg",
-                    "url": "/api/v1/enrichment/providers/tmdb/images/abc123.jpg",
+                    "url": "/api/v1/enrichment/sources/tmdb/images/abc123.jpg",
                 }
             ]
         }

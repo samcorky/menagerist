@@ -59,7 +59,7 @@
 				? { src: picture?.src ?? known.url, full, credit, href: null }
 				: { src: full, credit, href: null };
 			// The record it came from gives the credit its link.
-			const sources = await listItemSources({ path: { node_id: id } });
+			const sources = await listItemSources({ path: { item_id: id } });
 			const source = linkedSources(sources.data ?? []).find(
 				(candidate) => candidate.provider === pick.provider
 			);
