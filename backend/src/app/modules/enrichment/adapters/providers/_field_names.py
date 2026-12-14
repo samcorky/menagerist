@@ -25,7 +25,7 @@ WORKS: Final[Mapping[str, tuple[str, ...]]] = {
     "authors": ("written by",),
     "directors": ("directed by",),
     "creators": ("created by",),
-    "series": ("show",),
+    "series": ("show", "franchise"),
     "season_number": ("season",),
     "episode_number": ("episode",),
     "air_date": ("aired", "first aired"),
@@ -50,4 +50,15 @@ MUSIC: Final[Mapping[str, tuple[str, ...]]] = {
     "formed": ("founded", "started"),
     "disbanded": ("ended", "split"),
 }
-FIELD_NAMES: Final[Mapping[str, tuple[str, ...]]] = {**PEOPLE, **WORKS, **MUSIC}
+GAMES: Final[Mapping[str, tuple[str, ...]]] = {
+    "platforms": ("console", "system"),
+    "developers": ("developed by", "studio"),
+    "publishers": ("published by",),
+    "age_ratings": ("certificate", "pegi"),
+}
+FIELD_NAMES: Final[Mapping[str, tuple[str, ...]]] = {
+    **PEOPLE,
+    **WORKS,
+    **MUSIC,
+    **GAMES,
+}

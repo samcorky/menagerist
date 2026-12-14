@@ -2243,6 +2243,12 @@ The first real provider on the port (#365, replacing #244): books, found by ISBN
 
 **Tradeoffs:** the FAQ speaks of the data, not of covers by name, and the artwork is its publishers'. A saved copy stays if the source is turned off, and IGDB is then still credited, as for any source.
 
+## IGDB's platforms and companies are records, with their logos (2026-12-14)
+
+**Decision:** IGDB searches platforms and companies as well as games, each with its logo as its picture (`t_logo_med`, `t_1080p` when saved, PNG). A game's page lists its platforms and who made it. Age ratings are taken from PEGI and ESRB only.
+
+**Tradeoffs:** a logo is its owner's trademark, used here only to identify the platform or company it stands for. Companies are matched by name, since IGDB's search does not cover them. Release dates by region and regional box art are not read: an item has nowhere to say which region it is.
+
 ## The outbound client also sends POST, for sources that only answer it (2026-12-14)
 
 IGDB and Twitch's sign-in take only `POST` (#1404). Rather than a second HTTP client, `OutboundHttp` gained `post`, under the same address, size and time rules as `get`.
