@@ -977,7 +977,6 @@
         "title": "name",
         "overview": "description",
         "release_date": "year",
-        "runtime": "runtime",
         "genres": "genres"
       }
     },

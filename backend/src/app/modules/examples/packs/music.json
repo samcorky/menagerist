@@ -869,8 +869,7 @@
       "kind": "release",
       "mapping": {
         "title": "name",
-        "release_date": "pressing_year",
-        "length": "running_time"
+        "release_date": "pressing_year"
       }
     },
     {

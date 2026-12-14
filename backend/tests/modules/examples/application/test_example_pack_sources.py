@@ -12,6 +12,7 @@ from app.entrypoints.api.shared.bridges.example_type_sources import TypeSourcePa
 from app.modules.enrichment.adapters.api.shared_dependencies import (
     get_provider_registry,
 )
+from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.examples.adapters.platform import file_pack_catalogue
 from app.modules.examples.adapters.platform.in_memory_type_source_target import (
     InMemoryTypeSourceTarget,
@@ -22,6 +23,7 @@ from app.modules.examples.application.install_example_pack import (
     InstallExamplePackCommand,
 )
 from app.modules.examples.domain.pack import PackSource
+from app.modules.graph.application.field_definitions import field_kind
 from app.modules.transfer.domain.errors import InvalidBundleError
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -141,7 +143,7 @@ async def test_a_source_that_cannot_be_set_does_not_fail_the_install() -> None:
 
 @pytest.mark.parametrize("pack_id", WITH_SOURCES)
 def test_a_shipped_packs_sources_exist_and_map_to_its_fields(pack_id: str) -> None:
-    """A source or field that is not there would be dropped without a word."""
+    """A source or field that is not there, or cannot be written, does nothing."""
     pack = parse_pack(json.loads((PACKS / f"{pack_id}.json").read_text("utf-8")))
     registry = get_provider_registry()
     schemas = {t.ref: t.attributes_schema for t in pack.item_types}
@@ -150,5 +152,9 @@ def test_a_shipped_packs_sources_exist_and_map_to_its_fields(pack_id: str) -> No
     for source in pack.sources:
         assert registry.get(source.provider).info.kind(source.kind) is not None
         schema = schemas[source.type_ref] or {}
-        allowed = {*schema.get("properties", {}), "name", "description", "tags"}
-        assert set(source.mapping.values()) <= allowed
+        writable = {"name", "description", "tags"} | {
+            key
+            for key, prop in schema.get("properties", {}).items()
+            if field_kind(prop) in set(TargetKind)
+        }
+        assert set(source.mapping.values()) <= writable
