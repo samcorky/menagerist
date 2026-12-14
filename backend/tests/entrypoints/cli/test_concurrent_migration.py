@@ -28,10 +28,10 @@ INSTANCES = 4
 INITIAL_REVISION = "cd0c974e3e33"
 # Runs the installed `menagerist` entry point without relying on the script path.
 ENTRY_POINT = "from app.entrypoints.cli import app; app.meta()"
-# The same entry point with the migration lock removed. After the "is anything
-# pending?" check it waits until every instance has made that check, so each sees
-# the work before any starts it. That makes the race certain: a fixed pause is not,
-# because on a busy machine the instances can start further apart than the pause.
+# The same entry point with the migration lock removed. After its backup it waits
+# until every instance has taken one, so none starts migrating early. Each then
+# sees the work as pending and backs it up: without the wait the first instance
+# can change the schema under the others' backups, which then fail.
 UNLOCKED_ENTRY_POINT = """
 import asyncio
 import os
@@ -40,7 +40,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from app.entrypoints.cli import app, backups
-from app.platform import alembic_runner
 
 
 @asynccontextmanager
@@ -48,23 +47,24 @@ async def no_lock(*_args):
     yield
 
 
-real_pending = alembic_runner.pending
+real_backup = backups.backup_before_upgrade
 
 
-async def slow_pending(*args):
-    result = await real_pending(*args)
+async def backup_then_wait(revision):
     barrier = Path(os.environ["TEST_BARRIER_DIR"])
-    (barrier / str(os.getpid())).touch()
+    try:
+        await real_backup(revision)
+    finally:
+        (barrier / str(os.getpid())).touch()
     deadline = time.monotonic() + 60
     while len(list(barrier.iterdir())) < int(os.environ["TEST_BARRIER_COUNT"]):
         if time.monotonic() > deadline:
-            raise TimeoutError("not every instance reached the pending check")
+            raise TimeoutError("not every instance finished its backup")
         await asyncio.sleep(0.05)
-    return result
 
 
 backups.session_lock = no_lock
-alembic_runner.pending = slow_pending
+backups.backup_before_upgrade = backup_then_wait
 app.meta()
 """
 
@@ -175,17 +175,18 @@ async def test_without_the_lock_instances_each_take_a_backup(
     """Negative control: the check above fails when the lock is removed.
 
     Without this, a regression that made the lock a no-op could still pass the
-    positive test on a lucky start order. Each instance waits for the others at the
-    pending check, so all of them see the migration as pending.
+    positive test on a lucky start order. Each instance waits for the others once it
+    has backed up, so all of them see the migration as pending.
     """
     results, archives, reached = await _start_together(
         old_database, tmp_path, UNLOCKED_ENTRY_POINT
     )
-    # Every instance must have reached the pending check, or the race was not on. When
-    # fewer archives appear, what each instance printed says why.
-    outcomes = [(code, output[-400:]) for code, output in results]
-    assert reached == INSTANCES, (reached, outcomes)
-    assert len(archives) > 1, (archives, outcomes)
+    # Every instance must have tried its backup, or the race was not on. When fewer
+    # archives appear, what each instance printed says why. A string, not a tuple:
+    # pytest shortens anything else.
+    outcomes = "\n".join(f"exit {code}: {output[-2000:]}" for code, output in results)
+    assert reached == INSTANCES, f"{reached} instances\n{outcomes}"
+    assert len(archives) > 1, f"{archives}\n{outcomes}"
 
 
 async def test_restore_waits_for_a_running_migration(postgres_url: str) -> None:
