@@ -6,7 +6,12 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from app.modules.enrichment.domain.conversion import CHOICE_KINDS, TargetKind, convert
+from app.modules.enrichment.domain.conversion import (
+    CHOICE_KINDS,
+    TargetKind,
+    convert,
+    fits,
+)
 from app.modules.enrichment.domain.mapping import propose_target, same_name
 from app.modules.enrichment.domain.new_choices import MAX_CHOICE_LENGTH, NewChoice
 from app.modules.enrichment.domain.new_fields import (
@@ -166,7 +171,9 @@ class ReviewRow:
 
     `target` is the item field it goes to (or `None` when it goes nowhere), and
     `converted` the value that would be written there, which is what the person
-    sees. `status` is how it stands against the item, `None` without a target, and
+    sees. A place known only by name has a target and no `converted` value until a match
+    is chosen. `status` is how it stands against the item, `None` with nothing to write,
+    and
     `options` are the item's fields that could take the value, for the person to pick.
     `basis` says why it goes there, `None` without a target.
     """
@@ -227,9 +234,7 @@ def build_rows(
     rows: list[ReviewRow] = []
     for source_field, value in record.items():
         options = tuple(
-            key
-            for key, kind in kinds.items()
-            if convert(value, kind, offered[key]) is not None
+            key for key, kind in kinds.items() if fits(value, kind, offered[key])
         )
         chosen = mapping.get(source_field)
         basis = Basis.CHOSEN if chosen in kinds else Basis.SAME_NAME
@@ -252,10 +257,7 @@ def build_rows(
                 basis = Basis.SIMILAR_NAME
                 claimed.add(loose)
         new_kinds = suggested_kinds(value)
-        converted = (
-            None if target is None else convert(value, kinds[target], offered[target])
-        )
-        if converted is None:
+        if target is None or not fits(value, kinds[target], offered[target]):
             rows.append(
                 ReviewRow(
                     source_field=source_field,
@@ -270,8 +272,13 @@ def build_rows(
                 )
             )
             continue
-        assert target is not None
-        status = _status(target, converted, item, hashes.get(source_field))
+        converted = convert(value, kinds[target], offered[target])
+        # A place still to be looked up has somewhere to go and nothing to write.
+        status = (
+            None
+            if converted is None
+            else _status(target, converted, item, hashes.get(source_field))
+        )
         rows.append(
             ReviewRow(
                 source_field=source_field,

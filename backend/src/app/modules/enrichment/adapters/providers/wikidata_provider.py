@@ -57,6 +57,8 @@ if TYPE_CHECKING:
 BASE_URL: Final = "https://www.wikidata.org"
 _HOST: Final = "www.wikidata.org"
 MAX_BODY_BYTES: Final = 4_194_304
+# How many areas out from a place are named before its country.
+_AREA_LEVELS: Final = 4
 MAX_TEXT: Final = 200
 _MAX_LIMIT: Final = 40
 # A shared id names one record; a few allow for a source that files it twice.
@@ -277,12 +279,13 @@ class WikidataProvider:
             "labels",
         )
         named |= await self._entities(located, "labels|claims")
+        full_names = await self._full_names(located, named)
         found = str(record["id"])
         return EnrichedRecord(
             external_id=found,
             kind=kind,
             fields={
-                **fields_of(kind, record, named),
+                **fields_of(kind, record, named, full_names),
                 "wikidata_id": found,
                 "url": f"{BASE_URL}/wiki/{found}",
             },
@@ -393,6 +396,40 @@ class WikidataProvider:
                 if isinstance(value, dict) and "missing" not in value
             )
         return found
+
+    async def _full_names(
+        self, places: list[str], named: Mapping[str, Entity]
+    ) -> dict[str, str]:
+        """Each place's name followed by what it lies in, out to its country."""
+        chains: dict[str, list[str]] = {}
+        for item in places:
+            if place := named.get(item):
+                chains[item] = await self._lies_in(place)
+        outer = await self._entities(
+            [item for chain in chains.values() for item in chain], "labels"
+        )
+        full = {}
+        for item, chain in chains.items():
+            entities = [named[item], *(outer[i] for i in chain if i in outer)]
+            parts = dict.fromkeys(filter(None, map(claims.label, entities)))
+            full[item] = ", ".join(parts)
+        return full
+
+    async def _lies_in(self, place: Entity) -> list[str]:
+        """The areas `place` is in now, the nearest first, ending with the country."""
+        country = claims.present(place, "P17")[:1]
+        chain: list[str] = []
+        parent = claims.present(place, "P131")[:1]
+        while parent and parent != country and len(chain) < _AREA_LEVELS:
+            if parent[0] in chain:
+                break
+            chain.extend(parent)
+            # Only the one statement: a state's or country's whole record is huge.
+            body = await self._request(
+                {"action": "wbgetclaims", "entity": parent[0], "property": "P131"}
+            )
+            parent = claims.present(body, "P131")[:1]
+        return chain + country
 
     async def _request(self, params: Mapping[str, str | int]) -> dict[str, object]:
         try:

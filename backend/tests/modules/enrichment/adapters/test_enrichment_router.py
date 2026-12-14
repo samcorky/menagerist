@@ -1166,6 +1166,7 @@ def test_a_combined_review_lists_what_goes_nowhere(
             "provider": "films",
             "source_field": "nickname",
             "value": "Neo",
+            "target": None,
             "options": ["name"],
             "new_kinds": ["text", "longtext"],
             "needs_lookup": False,

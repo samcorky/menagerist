@@ -53,6 +53,13 @@ def references(entity: Entity, prop: str) -> list[str]:
     return [i for i in ids if isinstance(i, str) and ITEM_ID.fullmatch(i)]
 
 
+def present(entity: Entity, prop: str) -> list[str]:
+    """The records `prop` names now: those with no end date stated."""
+    stated = as_list(mapping(entity.get("claims")).get(prop))
+    current = [c for c in stated if "P582" not in mapping(mapping(c).get("qualifiers"))]
+    return references({"claims": {prop: current}}, prop)
+
+
 def dates(entity: Entity, prop: str) -> list[str]:
     """Each date stated, as precisely as stated: a day, a month or a year."""
     found = []

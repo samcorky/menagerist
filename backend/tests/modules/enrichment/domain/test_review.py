@@ -332,3 +332,24 @@ def test_a_similar_name_is_called_one() -> None:
     row = _row(build_rows({"author": "Frank"}, {}, _item(), {}), "author")
 
     assert (row.target, row.basis) == ("written_by", Basis.SIMILAR_NAME)
+
+
+@pytest.mark.parametrize(
+    ("source_field", "basis"),
+    [("birthplace", Basis.SAME_NAME), ("birth_place", Basis.SAME_NAME)],
+)
+def test_a_place_known_by_name_goes_to_the_location_field(
+    source_field: str, basis: Basis
+) -> None:
+    """It has a field before it is looked up, and nothing is written to it yet."""
+    item = _item(
+        fields={
+            "birthplace": FieldInfo(kind=TargetKind.LOCATION, label="Birthplace"),
+        }
+    )
+
+    (row,) = build_rows({source_field: {"label": "Chicago"}}, {}, item, {})
+
+    assert (row.target, row.basis) == ("birthplace", basis)
+    assert (row.converted, row.status, row.ticked) == (None, None, False)
+    assert row.options == ("birthplace",)

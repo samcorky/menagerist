@@ -81,13 +81,17 @@ class CombinedRow:
 
 @dataclass(frozen=True, kw_only=True)
 class UnmappedField:
-    """A source's field that goes nowhere, and the item fields that could take it."""
+    """A source's field that gives the item nothing, and the fields that could take it.
+
+    `target` is where a place still to be looked up will go.
+    """
 
     provider: str
     source_field: str
     value: object
     options: tuple[str, ...]
     new_kinds: tuple[TargetKind, ...] = ()
+    target: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -260,7 +264,7 @@ def combine(
             source.record, source.mapping, item, source.hashes, source.names
         )
         for row in placed:
-            if row.target is None:
+            if row.target is None or row.converted is None:
                 unmapped.append(
                     UnmappedField(
                         provider=source.provider,
@@ -268,6 +272,7 @@ def combine(
                         value=row.value,
                         options=row.options,
                         new_kinds=row.new_kinds,
+                        target=row.target,
                     )
                 )
             elif row.target not in taken:

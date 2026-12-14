@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Final
 
-from app.modules.enrichment.domain.conversion import TargetKind, convert
+from app.modules.enrichment.domain.conversion import TargetKind, fits
 from app.shared_kernel.field_names import name_index, other_numbers, plain
 
 if TYPE_CHECKING:
@@ -74,6 +74,4 @@ def _takes(
     options: Mapping[str, Sequence[str]] | None,
 ) -> bool:
     offered = (options or {}).get(target, ())
-    return target != _NEVER_PROPOSED and (
-        convert(value, fields[target], offered) is not None
-    )
+    return target != _NEVER_PROPOSED and fits(value, fields[target], offered)
