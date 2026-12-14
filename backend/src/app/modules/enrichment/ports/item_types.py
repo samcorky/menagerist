@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from app.shared_kernel.content_filter import ContentFilter
 
 
@@ -34,6 +36,16 @@ class ItemTypes(Protocol):
 
     async def get(self, type_id: uuid.UUID, *, scope: ContentFilter) -> TypeRef | None:
         """Return the type, or `None` if it is missing, deleted or not in `scope`."""
+        ...
+
+    async def lineages(
+        self, item_ids: Sequence[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, tuple[uuid.UUID, ...]]:
+        """Return each item's type id and its parent's, nearest first.
+
+        One read for many items; an item with no type, or that cannot be seen, is
+        left out.
+        """
         ...
 
     async def of_item(

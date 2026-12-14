@@ -80,7 +80,7 @@ if TYPE_CHECKING:
     import builtins
     import collections.abc
     import uuid
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from sqlalchemy import ColumnElement, Result, Select
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -777,6 +777,18 @@ class SqlAlchemyNodeRepository:
         )
         await self._session.execute(stmt)
         await self._session.flush()
+
+    async def types_of(
+        self, node_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> dict[uuid.UUID, str]:
+        """Return the type slug of each of these non-deleted nodes that has one."""
+        stmt = select(NodeModel.id, NodeModel.type).where(
+            _in_scope(scope),
+            NodeModel.id.in_(list(node_ids)),
+            NodeModel.type.is_not(None),
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return {node_id: slug for node_id, slug in rows if slug is not None}
 
     async def ids_with_attribute_value(
         self,

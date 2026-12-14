@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.graph_item_types import SessionItemTypes
 from app.modules.enrichment.adapters.api.enrichment.schemas import IMAGE_PATH
 from app.modules.enrichment.adapters.api.shared_dependencies import (
     get_enrichment_repos,
@@ -24,11 +25,14 @@ from app.modules.media.application.list_node_covers import (
     ListNodeCoversQuery,
 )
 from app.modules.media.ports.unit_of_work import MediaRepos  # noqa: TC001
+from app.platform.database import get_session_factory
 from app.shared_kernel.access_guard import AccessGuard  # noqa: TC001
 
 if TYPE_CHECKING:
     import uuid
     from collections.abc import Sequence
+
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.shared_kernel.actor import Actor
 
@@ -82,12 +86,19 @@ def get_item_covers(
     repos: Annotated[MediaRepos, Depends(get_media_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     enrichment: Annotated[EnrichmentRepos, Depends(get_enrichment_repos)],
+    session_factory: Annotated[
+        async_sessionmaker[AsyncSession], Depends(get_session_factory)
+    ],
 ) -> MediaItemCovers:
     """Provide the cover source for a request."""
     return MediaItemCovers(
         repos,
         guard,
         ListSourcePictures(
-            enrichment, guard, get_provider_registry(), get_provider_settings()
+            enrichment,
+            guard,
+            get_provider_registry(),
+            get_provider_settings(),
+            SessionItemTypes(session_factory),
         ),
     )
