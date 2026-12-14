@@ -19,16 +19,19 @@ export type Credit = {
 	turnedOff: boolean;
 };
 
-// A source's approved logo, where its terms ask for one: a file in `credit-logos` named for the
-// source's key (`tmdb.svg`), so adding a source's logo is adding a file. TMDB's terms ask for its
-// logo beside its notice, less prominent than our own branding.
-const LOGO_FILES = import.meta.glob<string>('./credit-logos/*.svg', {
+// A source's logo, shown beside its credit: a file in `credit-logos` named for the source's key
+// (`tmdb.svg`, or a PNG where the source has no SVG), so adding a source's logo is adding a
+// file. TMDB's terms ask for its logo beside its notice, less prominent than our own branding.
+const LOGO_FILES = import.meta.glob<string>('./credit-logos/*.{svg,png}', {
 	eager: true,
 	query: '?url',
 	import: 'default'
 });
 const LOGOS = new Map(
-	Object.entries(LOGO_FILES).map(([path, url]) => [path.replace(/^.*\/(.+)\.svg$/, '$1'), url])
+	Object.entries(LOGO_FILES).map(([path, url]) => [
+		path.replace(/^.*\/(.+)\.(svg|png)$/, '$1'),
+		url
+	])
 );
 
 /** The credits the server says are owed: the sources that are on and any kept from while off. */

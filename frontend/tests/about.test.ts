@@ -67,7 +67,7 @@ describe('creditsFor', () => {
 		expect(credits[1].logo).toBeNull();
 	});
 
-	it.each(['open_library', 'wikidata', 'musicbrainz', 'viaf'])(
+	it.each(['open_library', 'wikidata', 'musicbrainz', 'viaf', 'discogs', 'tvmaze'])(
 		'picks the logo of %s by its name',
 		(key) => {
 			const [credit] = creditsFor([provider({ key, attribution: 'O' })]);

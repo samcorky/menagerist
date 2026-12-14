@@ -2943,3 +2943,9 @@ Television series, seasons, episodes and people (#1403), with no key. It is off 
 - **One lookup a second,** within the 20 requests in 10 seconds it allows, since a lookup by another database's number is answered with a redirect.
 - **Seasons and episodes** are records of their own. TVmaze searches neither by name, so the words name the series, with numbers after it to narrow (`Breaking Bad S2E3`), and its best match is read with all of them in one request. A season is known by its series' number and its own, since TVmaze does not say which series a season's number belongs to; a pasted season address is therefore not read.
 - **Not yet done.** A series has no episode count: TVmaze leaves a running season's length empty.
+
+## Discogs and TVmaze show their logos too (2026-12-13)
+
+**Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.
+
+**Tradeoffs:** neither source asks for its logo, and neither was found to allow or forbid it. TVmaze's terms cover its data only. Commons marks the Discogs drawing public domain but trademarked, and the Discogs API terms could not be read automatically. If either owner objects, deleting the file removes the logo.
