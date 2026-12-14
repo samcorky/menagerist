@@ -232,7 +232,7 @@ test('choice field: input via the dropdown, options set in the schema editor, an
 	await page.getByLabel('Name').fill(uniqueName('Bookends'));
 	await chooseItemType(page, typeLabel);
 
-	await page.getByRole('button', { name: 'Format' }).click();
+	await page.getByRole('combobox', { name: 'Format' }).click();
 	await page.getByRole('option', { name: 'LP', exact: true }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.waitForURL(/\/items\/(?!new$)[^/]+$/);
