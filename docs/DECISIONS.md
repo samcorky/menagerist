@@ -2992,7 +2992,7 @@ Records, CDs and pressings (#1199), with the owner's own personal access token. 
 - **Pictures are shown live and never saved** (`pictures_saveable` is false), and a browser keeps one for six hours at most.
 - **Lookups are kept for six hours at most,** which the setting enforces: the terms allow nothing shown to be older.
 - **One request a second,** within the 60 a minute Discogs allows with a token.
-- **Not yet done.** The terms ask for "Data provided by Discogs." directly beside its data with a link to the matching page. The notice shows where other sources' credits do, and each record links to its Discogs page, but the line is not beside every result or saved value.
+- **The credit is shown where other sources' are** (2026-12-14). The terms ask for "Data provided by Discogs." directly beside its data with a link to the matching page. The full notice, which starts with that sentence, is at the foot of search results, record pages and reviews, and each record links to its Discogs page. A second line beside each use was judged not worth code of its own: what is saved onto an item is the CC0 release data.
 
 ## An ordered list is taken whole from one source (2026-12-13)
 
