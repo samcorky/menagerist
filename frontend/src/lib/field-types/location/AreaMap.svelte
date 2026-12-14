@@ -21,7 +21,7 @@
 		tiles: MapTilesResponse;
 		corners: Point[];
 		/** An outline shown as it is, in place of corners. */
-		imported?: [number, number][][] | null;
+		imported?: [number, number][][][] | null;
 		/** Where to look, when asked to go somewhere. */
 		start?: Point | null;
 		onchange: (corners: Point[]) => void;
@@ -33,7 +33,7 @@
 	let failed = $state(false);
 	let map = $state.raw<Leaflet.Map | null>(null);
 	let library: typeof Leaflet | null = null;
-	let shape: Leaflet.Polygon | null = null;
+	let shapes: Leaflet.FeatureGroup | null = null;
 	let pins: Leaflet.Marker[] = [];
 
 	const tidy = (at: Leaflet.LatLng) => tidyPoint({ lat: at.lat, lon: at.lng });
@@ -59,16 +59,21 @@
 		moved(index, map.containerPointToLatLng(at));
 	}
 
-	function draw(to: readonly Point[], outline: [number, number][][] | null) {
+	function draw(to: readonly Point[], outline: [number, number][][][] | null) {
 		if (!map || !library) return;
 		const L = library;
-		shape ??= L.polygon([], { className: 'place-area', interactive: false }).addTo(map);
-		// The map takes latitude first, a saved outline longitude.
-		shape.setLatLngs(
-			outline
-				? outline.map((ring) => ring.map(([lon, lat]): [number, number] => [lat, lon]))
-				: to.map((c): [number, number] => [c.lat, c.lon])
-		);
+		shapes ??= L.featureGroup().addTo(map);
+		shapes.clearLayers();
+		// The map takes latitude first, a saved outline longitude. Each polygon is drawn
+		// on its own, so where two overlap is filled, as it is searched.
+		const polygons = outline
+			? outline.map((polygon) =>
+					polygon.map((ring) => ring.map(([lon, lat]): [number, number] => [lat, lon]))
+				)
+			: [[to.map((c): [number, number] => [c.lat, c.lon])]];
+		for (const rings of polygons) {
+			L.polygon(rings, { className: 'place-area', interactive: false }).addTo(shapes);
+		}
 		while (pins.length > to.length) pins.pop()?.remove();
 		to.forEach((corner, index) => {
 			const at: [number, number] = [corner.lat, corner.lon];
@@ -112,7 +117,7 @@
 			resized?.disconnect();
 			made?.remove();
 			map = null;
-			shape = null;
+			shapes = null;
 			pins = [];
 		};
 	}
@@ -123,7 +128,7 @@
 
 	// An imported outline may be anywhere, so the map goes to it.
 	$effect(() => {
-		if (map && imported && shape) map.fitBounds(shape.getBounds());
+		if (map && imported && shapes) map.fitBounds(shapes.getBounds());
 	});
 
 	$effect(() => {

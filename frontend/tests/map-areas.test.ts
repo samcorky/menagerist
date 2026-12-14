@@ -40,12 +40,14 @@ describe('the areas a query names', () => {
 				name: 'a',
 				outline: [
 					[
-						[-2, 50],
-						[0, 51]
+						[
+							[-2, 50],
+							[0, 51]
+						]
 					]
-				] as [number, number][][]
+				] as [number, number][][][]
 			},
-			{ id: B, name: 'b', outline: [[[1, 49]]] as [number, number][][] }
+			{ id: B, name: 'b', outline: [[[[1, 49]]]] as [number, number][][][] }
 		];
 
 		expect(outlinesBox(areas)).toEqual({ south: 49, west: -2, north: 51, east: 1 });

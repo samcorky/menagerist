@@ -30,6 +30,7 @@ from app.shared_kernel.outline import (
     MAX_OUTLINE_POINTS,
     MIN_RING_POINTS,
     Outline,
+    Polygon,
     Ring,
     outline_size,
 )
@@ -101,7 +102,7 @@ def _match(found: object) -> AreaMatch | None:
 
 
 def _outline(kind: object, coordinates: object) -> Outline:
-    """A GeoJSON Polygon or MultiPolygon as rings; empty for anything else."""
+    """A GeoJSON Polygon or MultiPolygon as polygons; empty for anything else."""
     if kind == "Polygon":
         polygons: object = [coordinates]
     elif kind == "MultiPolygon":
@@ -110,16 +111,18 @@ def _outline(kind: object, coordinates: object) -> Outline:
         return ()
     if not isinstance(polygons, list):
         return ()
-    rings: list[Ring] = []
+    outline: list[Polygon] = []
     for polygon in polygons:
-        if not isinstance(polygon, list):
+        if not isinstance(polygon, list) or not polygon:
             return ()
+        rings: list[Ring] = []
         for raw in polygon:
             ring = _ring(raw)
             if ring is None:
                 return ()
             rings.append(ring)
-    return tuple(rings)
+        outline.append(tuple(rings))
+    return tuple(outline)
 
 
 def _ring(raw: object) -> Ring | None:

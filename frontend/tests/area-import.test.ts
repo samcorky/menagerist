@@ -19,7 +19,7 @@ const read = (value: unknown) => readArea(JSON.stringify(value));
 
 describe('readArea', () => {
 	it('reads a polygon, closing its ring and leaving out heights', () => {
-		expect(read(polygon)).toEqual({ outline: [ring], name: null });
+		expect(read(polygon)).toEqual({ outline: [[ring]], name: null });
 	});
 
 	it('gathers every polygon wherever the file nests them', () => {
@@ -37,7 +37,13 @@ describe('readArea', () => {
 				{ type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] } }
 			]
 		};
-		expect(read(file)).toMatchObject({ outline: [ring, ring, ring] });
+		expect(read(file)).toMatchObject({ outline: [[ring], [ring], [ring]] });
+	});
+
+	it('keeps a hole with its polygon', () => {
+		const holed = { type: 'Polygon', coordinates: [ring, open] };
+
+		expect(read(holed)).toMatchObject({ outline: [[ring, ring]] });
 	});
 
 	it.each([
@@ -72,6 +78,7 @@ describe('readArea', () => {
 		for (const corners of bad) {
 			expect(read({ type: 'Polygon', coordinates: [corners] })).toContain('corner');
 		}
+		expect(read({ type: 'Polygon', coordinates: [] })).toContain('corner');
 		const long = Array.from({ length: MAX_POINTS }, (_, i) => [i / 1000, 0]);
 		expect(read({ type: 'Polygon', coordinates: [long] })).toContain('Simplify');
 	});

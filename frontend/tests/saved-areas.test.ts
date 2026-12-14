@@ -19,11 +19,13 @@ import type { Condition, Query } from '$lib/query/types';
 const ID = '0193e3a1-7c2a-7000-8000-000000000002';
 const OUTLINE = [
 	[
-		[0, 0],
-		[1, 0],
-		[1, 1],
-		[0, 0]
-	] as [number, number][]
+		[
+			[0, 0],
+			[1, 0],
+			[1, 1],
+			[0, 0]
+		] as [number, number][]
+	]
 ];
 const inArea: Condition = {
 	kind: 'field',

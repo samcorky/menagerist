@@ -1,3 +1,4 @@
+import json
 import uuid
 from typing import TYPE_CHECKING
 
@@ -248,3 +249,56 @@ def test_type_sources_keep_the_order_they_were_shown_in(
                 {"ids": [first, second]},
             )
         alembic_runner.migrate_up_to("heads")
+
+
+_BEFORE_POLYGONS = "b9d5f1a3c7e2"
+
+
+def _square(low: int, high: int) -> list[list[int]]:
+    return [[low, low], [high, low], [high, high], [low, high], [low, low]]
+
+
+def test_an_areas_rings_are_sorted_into_polygons_and_back(
+    alembic_runner: MigrationContext, alembic_engine: sqlalchemy.Engine
+) -> None:
+    """A hole goes with its edge; what only overlaps or is apart stands alone."""
+    edge, hole, island = _square(0, 20), _square(2, 18), _square(4, 16)
+    overlapping, apart = _square(10, 30), _square(40, 50)
+    touching = [[0, 0], [8, 1], [1, 8], [0, 0]]
+    outlines = {
+        uuid.uuid4(): ([hole, edge, island], [[edge, hole], [island]]),
+        uuid.uuid4(): ([edge, overlapping, apart], [[edge], [overlapping], [apart]]),
+        uuid.uuid4(): ([edge, touching], [[edge, touching]]),
+    }
+    insert = sqlalchemy.text(
+        """
+        INSERT INTO areas (id, name, outline, created_at, updated_at)
+        VALUES (:id, 'a', CAST(:outline AS jsonb), now(), now())
+        """
+    )
+    read = sqlalchemy.text("SELECT id, outline FROM areas")
+    alembic_runner.migrate_down_to(_BEFORE_POLYGONS)
+    try:
+        with alembic_engine.begin() as connection:
+            for area_id, (rings, _) in outlines.items():
+                connection.execute(
+                    insert, {"id": area_id, "outline": json.dumps(rings)}
+                )
+
+        alembic_runner.migrate_up_one()
+
+        with alembic_engine.connect() as connection:
+            upgraded = {row.id: row.outline for row in connection.execute(read)}
+        for area_id, (_, polygons) in outlines.items():
+            assert sorted(upgraded[area_id]) == sorted(polygons)
+
+        alembic_runner.migrate_down_one()
+
+        with alembic_engine.connect() as connection:
+            downgraded = {row.id: row.outline for row in connection.execute(read)}
+        for area_id, (rings, _) in outlines.items():
+            assert sorted(downgraded[area_id]) == sorted(rings)
+    finally:
+        with alembic_engine.begin() as connection:
+            connection.execute(sqlalchemy.text("DELETE FROM areas"))
+        alembic_runner.migrate_up_to("head")
