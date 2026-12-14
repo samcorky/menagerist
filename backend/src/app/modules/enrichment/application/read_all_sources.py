@@ -125,7 +125,7 @@ class SourceReader:
         mappings: Mapping[str, Mapping[str, str]],
         places: Mapping[str, Mapping[str, ChosenPlace]] | None = None,
         scope: ContentFilter,
-        item: ItemSnapshot | None = None,
+        item: ItemSnapshot,
     ) -> SourcesRead:
         """Read each source that can be, as the release of `item`'s region.
 
@@ -160,8 +160,7 @@ class SourceReader:
                 )
                 continue
             chosen = (places or {}).get(provider, {})
-            if item is not None:
-                record = localise(record, item)
+            record = localise(record, item)
             record = replace(record, fields=with_places(record.fields, chosen))
             # What was applied before only speaks for the record it was applied from.
             linked = ask.link is not None and ask.link.external_id == record.external_id
