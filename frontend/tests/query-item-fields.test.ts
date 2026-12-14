@@ -213,6 +213,17 @@ describe('problems and status', () => {
 		expect(fieldStatus(signed, buildCatalogue([], false, itemFields))).toBe('loading');
 	});
 
+	it('does not call an area gone when it is the field that no item has', () => {
+		const inArea = {
+			kind: 'field' as const,
+			field_kind: 'location' as const,
+			key: 'spot',
+			op: 'in_area' as const,
+			value: { area: 'a' }
+		};
+		expect(missingFieldMessage(inArea)).toBe('No item has this field.');
+	});
+
 	it('words the missing state for items, not for removed fields', () => {
 		expect(missingFieldMessage(signed)).toBe('No item has this field.');
 		expect(missingFieldMessage({ kind: 'field', type: 'film', key: 'k', op: '=' })).toBe(

@@ -727,6 +727,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
         }
     },
     "DeleteNodesRequest": lambda s: {"json": {"ids": [s.item2]}},
+    "UpdateAreaRequest": lambda _: {"json": {"name": "Stolen"}},
     "TagNodesRequest": lambda s: {"json": {"ids": [s.item2], "add": ["stolen"]}},
     "CreateUserRequest": lambda s: {
         "json": {"username": "mallory", "display_name": "M", "password": PASSWORD}

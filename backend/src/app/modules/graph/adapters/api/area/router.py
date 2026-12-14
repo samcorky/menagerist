@@ -1,4 +1,4 @@
-"""Saved areas: keep one, list them, read its outline, delete it."""
+"""Saved areas: keep one, list them, read its outline, rename or delete it."""
 
 import uuid
 from typing import Annotated
@@ -14,11 +14,13 @@ from app.modules.graph.adapters.api.dependencies import (
     get_delete_area_use_case,
     get_get_area_use_case,
     get_list_areas_use_case,
+    get_rename_area_use_case,
 )
 from app.modules.graph.application.create_area import CreateArea, CreateAreaCommand
 from app.modules.graph.application.delete_area import DeleteArea, DeleteAreaCommand
 from app.modules.graph.application.get_area import GetArea, GetAreaQuery
 from app.modules.graph.application.list_areas import ListAreas, ListAreasQuery
+from app.modules.graph.application.rename_area import RenameArea, RenameAreaCommand
 from app.modules.graph.domain.area import (
     MAX_AREA_NAME,
     Area,
@@ -66,6 +68,17 @@ class CreateAreaRequest(RequestModel):
         list[list[tuple[float, float]]],
         Field(description=_OUTLINE, max_length=MAX_OUTLINE_POINTS),
     ]
+
+
+class UpdateAreaRequest(RequestModel):
+    """What to change about an area. An omitted field is left as it is."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "Top field"}]})
+
+    name: Annotated[
+        str | None,
+        Field(description="What to call it.", max_length=MAX_AREA_NAME),
+    ] = None
 
 
 class AreaSummaryResponse(BaseModel):
@@ -150,6 +163,23 @@ async def get_area(
 ) -> AreaDetailResponse:
     """One area with its outline."""
     return _detail(await use_case.handle(GetAreaQuery(area_id=area_id), actor))
+
+
+@router.patch(
+    "/{area_id}",
+    summary="Rename a saved area",
+    operation_id="rename_area",
+    responses=_NOT_FOUND,
+)
+async def rename_area(
+    area_id: AreaId,
+    payload: UpdateAreaRequest,
+    use_case: Annotated[RenameArea, Depends(get_rename_area_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> AreaDetailResponse:
+    """Call it something else; searches that use it carry on doing so."""
+    command = RenameAreaCommand(area_id=area_id, name=payload.name)
+    return _detail(await use_case.handle(command, actor))
 
 
 @router.delete(

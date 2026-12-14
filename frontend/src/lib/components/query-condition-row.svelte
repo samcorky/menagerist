@@ -29,6 +29,7 @@
 		GONE_SAVED_FIELD_NOTE,
 		itemFieldPickerItems,
 		missingFieldMessage,
+		saysWhy,
 		NO_ITEM_FIELD_NOTE,
 		savedFieldPickerItems,
 		strayValueText,
@@ -141,9 +142,9 @@
 	const warning = $derived(
 		status === 'archived'
 			? ARCHIVED_FIELD_MESSAGE
-			: condition.kind === 'connection'
+			: saysWhy(condition)
 				? (view.warningMessages.get(key) ??
-					(goneRelationship
+					(goneRelationship && condition.kind === 'connection'
 						? `The connection type '${condition.relationship}' no longer exists.`
 						: missingFieldMessage(condition)))
 				: missingFieldMessage(condition)

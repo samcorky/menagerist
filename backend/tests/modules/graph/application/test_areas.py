@@ -1,4 +1,4 @@
-"""Keeping, reading and deleting areas, each person their own."""
+"""Keeping, reading, renaming and deleting areas, each person their own."""
 
 import uuid
 
@@ -12,7 +12,13 @@ from app.modules.graph.application.create_area import CreateArea, CreateAreaComm
 from app.modules.graph.application.delete_area import DeleteArea, DeleteAreaCommand
 from app.modules.graph.application.get_area import GetArea, GetAreaQuery
 from app.modules.graph.application.list_areas import ListAreas, ListAreasQuery
-from app.modules.graph.domain.area import MAX_AREAS, AreaLimitError, AreaNotFoundError
+from app.modules.graph.application.rename_area import RenameArea, RenameAreaCommand
+from app.modules.graph.domain.area import (
+    MAX_AREAS,
+    AreaLimitError,
+    AreaNotFoundError,
+    InvalidAreaError,
+)
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 
@@ -60,6 +66,31 @@ async def test_saving_and_deleting_are_committed() -> None:
 
     assert getattr(saving, "committed", False)
     assert getattr(deleting, "committed", False)
+
+
+async def test_an_area_is_renamed_by_its_owner_alone() -> None:
+    """The new name is tidied and checked like the first, and committed."""
+    repos = build_in_memory_graph_repos()
+    guard = InMemoryAccessGuard()
+    area = await CreateArea(create_in_memory_graph_uow(repos), guard).handle(
+        CreateAreaCommand(name="Wood", outline=(RING,)), ANN
+    )
+    uow = create_in_memory_graph_uow(repos)
+    rename = RenameArea(uow, guard)
+
+    with pytest.raises(AreaNotFoundError):
+        await rename.handle(RenameAreaCommand(area_id=area.id, name="Mine"), BEN)
+    with pytest.raises(InvalidAreaError):
+        await rename.handle(RenameAreaCommand(area_id=area.id, name="  "), ANN)
+
+    unchanged = await rename.handle(RenameAreaCommand(area_id=area.id, name=None), ANN)
+    assert unchanged.name == "Wood"
+
+    await rename.handle(RenameAreaCommand(area_id=area.id, name=" Copse "), ANN)
+
+    assert getattr(uow, "committed", False)
+    found = await GetArea(repos, guard).handle(GetAreaQuery(area_id=area.id), ANN)
+    assert found.name == "Copse"
 
 
 async def test_a_person_keeps_only_so_many() -> None:
