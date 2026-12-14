@@ -1,0 +1,69 @@
+{
+  "id": 34550,
+  "url": "https://www.tvmaze.com/people/34550/matt-smith",
+  "name": "Matt Smith",
+  "country": {
+    "name": "United Kingdom",
+    "code": "GB",
+    "timezone": "Europe/London"
+  },
+  "birthday": "1982-10-28",
+  "deathday": null,
+  "gender": "Male",
+  "image": {
+    "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/4/10540.jpg",
+    "original": "https://static.tvmaze.com/uploads/images/original_untouched/4/10540.jpg"
+  },
+  "updated": 1786708019,
+  "_links": {
+    "self": {
+      "href": "https://api.tvmaze.com/people/34550"
+    }
+  },
+  "_embedded": {
+    "castcredits": [
+      {
+        "self": false,
+        "voice": false,
+        "_links": {
+          "show": {
+            "href": "https://api.tvmaze.com/shows/210",
+            "name": "Doctor Who"
+          },
+          "character": {
+            "href": "https://api.tvmaze.com/characters/161649",
+            "name": "The Eleventh Doctor"
+          }
+        }
+      },
+      {
+        "self": false,
+        "voice": false,
+        "_links": {
+          "show": {
+            "href": "https://api.tvmaze.com/shows/3594",
+            "name": "The Crown"
+          },
+          "character": {
+            "href": "https://api.tvmaze.com/characters/287385",
+            "name": "Prince Philip, Duke of Edinburgh"
+          }
+        }
+      },
+      {
+        "self": false,
+        "voice": false,
+        "_links": {
+          "show": {
+            "href": "https://api.tvmaze.com/shows/7697",
+            "name": "Moses Jones"
+          },
+          "character": {
+            "href": "https://api.tvmaze.com/characters/197005",
+            "name": "Dan Twentyman"
+          }
+        }
+      }
+    ]
+  }
+}

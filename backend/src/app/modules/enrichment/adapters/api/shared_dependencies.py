@@ -30,6 +30,7 @@ from app.modules.enrichment.adapters.providers.open_library_provider import (
     OpenLibraryProvider,
 )
 from app.modules.enrichment.adapters.providers.tmdb_provider import TmdbProvider
+from app.modules.enrichment.adapters.providers.tvmaze_provider import TvmazeProvider
 from app.modules.enrichment.adapters.providers.viaf_provider import ViafProvider
 from app.modules.enrichment.adapters.providers.wikidata_provider import WikidataProvider
 from app.modules.enrichment.application.registry import ProviderRegistry
@@ -77,6 +78,7 @@ def get_provider_registry() -> ProviderRegistry:
                 settings,
                 health,
             ),
+            CachedProvider(TvmazeProvider(http), store, settings, health),
         ]
     )
 
