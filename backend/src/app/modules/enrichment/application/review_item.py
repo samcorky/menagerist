@@ -14,6 +14,7 @@ from app.modules.enrichment.domain.new_choices import (
 )
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.places import ChosenPlace, with_places
+from app.modules.enrichment.domain.regions import localise
 from app.modules.enrichment.domain.review import ReviewRow, build_rows
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -111,7 +112,7 @@ class ReviewItem(QueryHandler[EnrichmentRepos, ReviewItemQuery, ReviewResult]):
         external_id = query.external_id or (link.external_id if link else None)
         if external_id is None:
             raise ValidationError("Choose a record to look at first.")
-        record = await provider.fetch(source.kind, external_id)
+        record = localise(await provider.fetch(source.kind, external_id), item)
         record = replace(record, fields=with_places(record.fields, query.places))
         # What was applied before only speaks for the record it was applied from.
         same_record = link is not None and link.external_id == record.external_id

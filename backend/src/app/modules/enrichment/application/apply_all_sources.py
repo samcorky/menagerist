@@ -180,6 +180,7 @@ class ApplyAllSources(
                 mappings=command.mappings,
                 places=command.places,
                 scope=scope,
+                item=item,
             )
             rows = combine(
                 found.values, item, given=found.given, order=found.order

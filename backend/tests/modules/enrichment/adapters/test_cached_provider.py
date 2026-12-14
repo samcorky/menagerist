@@ -38,6 +38,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     ProviderPolicy,
     RecordKind,
+    RegionalRelease,
     RelatedRecords,
     SourceRecord,
 )
@@ -155,6 +156,21 @@ async def test_the_same_search_is_answered_from_the_cache() -> None:
             Candidate(external_id="B2", title="Dune Messiah"),
         ]
     )
+    assert inner.calls == 1
+
+
+async def test_a_cached_record_keeps_what_differs_by_region() -> None:
+    """A release per region and a region's title and cover come back as they were."""
+    cached, inner = build()
+    inner.releases["B1"] = (
+        RegionalRelease(region="japan", date="1965-08-01"),
+        RegionalRelease(region="europe", date="1966-01-01", platform="Hardback"),
+    )
+
+    first = await cached.fetch("book", "B1")
+    again = await cached.fetch("book", "B1")
+
+    assert first.releases == again.releases == inner.releases["B1"]
     assert inner.calls == 1
 
 

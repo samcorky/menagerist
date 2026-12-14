@@ -17,6 +17,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderUnavailableError,
     UnknownRecordKindError,
 )
+from app.modules.enrichment.domain.provider import Localisation, RegionalRelease
 from app.modules.enrichment.domain.source_health import SourceFailure
 from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.outbound_http import (
@@ -242,6 +243,48 @@ async def test_a_games_numbers_elsewhere_are_kept_as_shared_ids() -> None:
         "steam:292030",
     )
     assert "external_games.uid" in http.requests[1].content.decode()
+
+
+async def test_a_games_regional_releases_are_read() -> None:
+    """A date per region and platform, and a title or cover where a region has one."""
+
+    def released(region: str, date: int, status: str = "Full Release") -> object:
+        return {
+            "date": date,
+            "platform": {"name": "Nintendo 64"},
+            "release_region": {"region": region},
+            "status": {"name": status},
+        }
+
+    def local(identifier: str, name: str | None, cover: str) -> object:
+        return {
+            "name": name,
+            "region": {"identifier": identifier},
+            "cover": {"image_id": cover},
+        }
+
+    game = GAME | {
+        "release_dates": [
+            released("japan", 911606400),
+            released("china", 912470400, "Cancelled"),
+            {"release_region": {"region": "europe"}},
+        ],
+        "game_localizations": [
+            local("EU", None, "co54wx"),
+            local("ja-JP", "Toki no Ocarina", "not a picture"),
+            local("fr-FR", "Ailleurs", "co1abc"),
+        ],
+    }
+
+    record = await igdb(Igdb(([game], 200))).fetch("game", "1942")
+
+    assert record.releases == (
+        RegionalRelease(region="japan", date="1998-11-21", platform="Nintendo 64"),
+    )
+    assert record.localisations == (
+        Localisation(region="europe", image="co54wx"),
+        Localisation(region="japan", title="Toki no Ocarina"),
+    )
 
 
 async def test_a_sparse_or_odd_game_still_reads() -> None:

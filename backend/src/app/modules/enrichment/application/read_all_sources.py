@@ -16,6 +16,7 @@ from app.modules.enrichment.domain.errors import (
 )
 from app.modules.enrichment.domain.places import ChosenPlace, with_places
 from app.modules.enrichment.domain.provider import EnrichedRecord
+from app.modules.enrichment.domain.regions import localise
 from app.modules.enrichment.domain.type_source import TypeSource, field_order
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
 from app.shared_kernel.errors import NotFoundError
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.modules.enrichment.domain.review import ItemSnapshot
     from app.modules.enrichment.ports.item_types import ItemTypes
     from app.modules.enrichment.ports.provider_settings import ProviderSettings
     from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -123,8 +125,9 @@ class SourceReader:
         mappings: Mapping[str, Mapping[str, str]],
         places: Mapping[str, Mapping[str, ChosenPlace]] | None = None,
         scope: ContentFilter,
+        item: ItemSnapshot,
     ) -> SourcesRead:
-        """Read each source that can be.
+        """Read each source that can be, as the release of `item`'s region.
 
         Raises:
             SourceNotUsedError: If the type has no sources, or `records` or
@@ -157,6 +160,7 @@ class SourceReader:
                 )
                 continue
             chosen = (places or {}).get(provider, {})
+            record = localise(record, item)
             record = replace(record, fields=with_places(record.fields, chosen))
             # What was applied before only speaks for the record it was applied from.
             linked = ask.link is not None and ask.link.external_id == record.external_id

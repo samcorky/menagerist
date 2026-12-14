@@ -117,12 +117,31 @@ class ProviderImage:
 
 
 @dataclass(frozen=True, kw_only=True)
+class RegionalRelease:
+    """When something came out in one region, on one platform if it says which."""
+
+    region: str
+    date: str
+    platform: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class Localisation:
+    """The title and cover something has in one region, where they differ."""
+
+    region: str
+    title: str | None = None
+    image: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class EnrichedRecord:
     """A fetched record: the provider's own field names and their values.
 
     `identifiers` are its ids that other sources share (`imdb:tt0133093`), from
     `record_identifiers`, so the same thing at another source can be recognised.
     `image` is the source's reference to a picture of it, as a candidate's is.
+    `releases` and `localisations` are what differs by region (`domain.regions`).
     """
 
     external_id: str
@@ -130,6 +149,8 @@ class EnrichedRecord:
     fields: Mapping[str, Any]
     identifiers: tuple[str, ...] = ()
     image: str | None = None
+    releases: tuple[RegionalRelease, ...] = ()
+    localisations: tuple[Localisation, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

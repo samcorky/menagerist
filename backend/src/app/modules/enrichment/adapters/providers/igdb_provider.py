@@ -44,9 +44,11 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
+    Localisation,
     ProviderImage,
     ProviderInfo,
     RecordKind,
+    RegionalRelease,
     RelatedRecords,
     SourceRecord,
 )
@@ -109,8 +111,14 @@ _GAME_FIELDS: Final = (
     + "platforms.url,platforms.platform_logo.image_id,"
     + "platforms.versions.name,platforms.versions.platform_logo.image_id,"
     + "age_ratings.organization.name,age_ratings.rating_category.rating,"
-    + "external_games.uid,external_games.external_game_source.name"
+    + "external_games.uid,external_games.external_game_source.name,"
+    + "release_dates.date,release_dates.platform.name,"
+    + "release_dates.release_region.region,release_dates.status.name,"
+    + "game_localizations.name,game_localizations.region.identifier,"
+    + "game_localizations.cover.image_id"
 )
+# The regions IGDB gives a title and cover of their own, by its identifier for each.
+_LOCALES: Final = {"EU": "europe", "ja-JP": "japan", "ko-KR": "korea"}
 # IGDB's names for the other places that number a game, by the shared id each gives.
 # Amazon numbers each boxed edition apart, so it names no game.
 _ELSEWHERE: Final = {
@@ -239,6 +247,8 @@ class IgdbProvider:
             fields=fields,
             image=_picture_of(kind, row),
             identifiers=_shared_ids(row),
+            releases=_releases(row),
+            localisations=_localisations(row),
         )
 
     async def record(self, kind: str, external_id: str) -> SourceRecord:
@@ -562,6 +572,31 @@ def _shared_ids(row: dict[str, object]) -> tuple[str, ...]:
         for other in _objects(row.get("external_games"))
         if (scheme := _ELSEWHERE.get(_name(other.get("external_game_source")) or ""))
     )
+
+
+def _releases(row: dict[str, object]) -> tuple[RegionalRelease, ...]:
+    """When the game came out, by region and platform; cancelled ones are left out."""
+    found: list[RegionalRelease] = []
+    for release in _objects(row.get("release_dates")):
+        region = _name(release.get("release_region"), "region")
+        date = _date(release.get("date"))
+        if region and date and _name(release.get("status")) != "Cancelled":
+            platform = _name(release.get("platform"))
+            found.append(RegionalRelease(region=region, date=date, platform=platform))
+    return tuple(found)
+
+
+def _localisations(row: dict[str, object]) -> tuple[Localisation, ...]:
+    """The titles and covers of the game's regional releases."""
+    found: list[Localisation] = []
+    for local in _objects(row.get("game_localizations")):
+        region = _LOCALES.get(_name(local.get("region"), "identifier") or "")
+        cover = _name(local.get("cover"), "image_id")
+        image = cover if cover and _PICTURE_REF.fullmatch(cover) else None
+        title = _text(local.get("name"))
+        if region and (title or image):
+            found.append(Localisation(region=region, title=title, image=image))
+    return tuple(found)
 
 
 def _age_ratings(value: object) -> list[str]:

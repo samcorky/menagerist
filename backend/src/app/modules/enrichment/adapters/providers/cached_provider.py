@@ -27,7 +27,9 @@ from app.modules.enrichment.domain.errors import (
 from app.modules.enrichment.domain.provider import (
     Candidate,
     EnrichedRecord,
+    Localisation,
     ProviderImage,
+    RegionalRelease,
     RelatedRecords,
     SourceRecord,
 )
@@ -53,7 +55,7 @@ logger = structlog.get_logger()
 
 # Bumped when a source's fields are mapped differently or a stored result changes
 # shape, so older entries are never read.
-CACHE_VERSION: Final = 6
+CACHE_VERSION: Final = 7
 # The longest a lookup waits for the next second before it asks the caller to retry.
 MAX_WAIT_SECONDS: Final = 1.5
 # How many seconds a lookup may queue for. A screen that searches every kind of a
@@ -144,6 +146,10 @@ class CachedProvider:
                 "fields": dict(record.fields),
                 "identifiers": list(record.identifiers),
                 "image": record.image,
+                "releases": [[r.region, r.date, r.platform] for r in record.releases],
+                "localisations": [
+                    [one.region, one.title, one.image] for one in record.localisations
+                ],
             },
             policy,
         )
@@ -428,4 +434,24 @@ def _record(value: JsonValue) -> EnrichedRecord | None:
         fields=fields,
         identifiers=_strings(shared),
         image=image if isinstance(image, str) else None,
+        releases=tuple(
+            RegionalRelease(region=region, date=date, platform=platform)
+            for region, date, platform in _triples(value.get("releases"))
+            if region and date
+        ),
+        localisations=tuple(
+            Localisation(region=region, title=title, image=picture)
+            for region, title, picture in _triples(value.get("localisations"))
+            if region
+        ),
     )
+
+
+def _triples(value: JsonValue) -> list[tuple[str | None, ...]]:
+    """Each stored row of three, anything that is not a text read as None."""
+    rows = value if isinstance(value, list) else []
+    return [
+        tuple(part if isinstance(part, str) else None for part in row)
+        for row in rows
+        if isinstance(row, list) and len(row) == 3
+    ]

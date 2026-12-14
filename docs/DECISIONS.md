@@ -2962,6 +2962,16 @@ Changes the "Database" part of the locations decision (2026-12-10) for areas. Po
 
 ---
 
+## A copy's region is an ordinary field (2026-12-14)
+
+**Choice:** an item says which region its copy is from in a field called Region, of any kind that holds text, as a person writes it ("PAL", "NTSC-U", "Japan"). Where a source gives releases by region (IGDB), the record is then read as that region's: its release date, on the platform named in a Platform field when there is one, and its title and box art where the region has its own. Australia and New Zealand fall back to Europe's, and a region with no date of its own to a worldwide one.
+
+**Why a field:** other sources have regions and editions too, and a field is something a person can see, search, filter and set for any item, with or without a source.
+
+**Trade-off:** the field is found by its name, so one called something else is not used. IGDB has titles and covers for Europe, Japan and Korea only, and the region is chosen by the person, not read from a barcode.
+
+---
+
 ## A place picked by name keeps its outline (2026-12-14)
 
 Changes "Areas and routes are not in the first version of the location field" (2026-12-10) for outlines; starts #1412. Routes are still not held.
@@ -2982,7 +2992,7 @@ Records, CDs and pressings (#1199), with the owner's own personal access token. 
 - **Pictures are shown live and never saved** (`pictures_saveable` is false), and a browser keeps one for six hours at most.
 - **Lookups are kept for six hours at most,** which the setting enforces: the terms allow nothing shown to be older.
 - **One request a second,** within the 60 a minute Discogs allows with a token.
-- **Not yet done.** The terms ask for "Data provided by Discogs." directly beside its data with a link to the matching page. The notice shows where other sources' credits do, and each record links to its Discogs page, but the line is not beside every result or saved value.
+- **The credit is shown where other sources' are** (2026-12-14). The terms ask for "Data provided by Discogs." directly beside its data with a link to the matching page. The full notice, which starts with that sentence, is at the foot of search results, record pages and reviews, and each record links to its Discogs page. A second line beside each use was judged not worth code of its own: what is saved onto an item is the CC0 release data.
 
 ## An ordered list is taken whole from one source (2026-12-13)
 
