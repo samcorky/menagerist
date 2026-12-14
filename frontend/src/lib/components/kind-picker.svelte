@@ -55,7 +55,11 @@
 			</Button>
 		{/snippet}
 	</Popover.Trigger>
-	<Popover.Content align="start" class="w-80 max-w-[calc(100vw-2rem)]">
+	<!-- With every source on the list is longer than the screen, so it scrolls in the room there is. -->
+	<Popover.Content
+		align="start"
+		class="max-h-(--bits-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
+	>
 		<div class="flex flex-wrap gap-1.5">
 			<Button
 				variant={draft.length === 0 ? 'secondary' : 'outline'}
