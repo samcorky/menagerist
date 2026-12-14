@@ -254,7 +254,7 @@ test('a place a source only names is looked up, chosen and sent (#1361)', async 
 	await page.route('**/api/v1/system/map', (route) =>
 		route.fulfill({ json: { tiles: null, address_lookup: true } })
 	);
-	await page.route('**/api/v1/system/places?**', (route) =>
+	await page.route('**/api/v1/places/search', (route) =>
 		route.fulfill({ json: { places: [truro] } })
 	);
 	const dialog = await openReview(page, item.id, [], { ...REVIEW, unmapped: [named] });
