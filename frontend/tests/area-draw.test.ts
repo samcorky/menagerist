@@ -10,13 +10,15 @@ const corners = [
 ];
 
 describe('outlineOf', () => {
-	it('is one ring, longitude first, ending where it began', () => {
+	it('is one polygon of one ring, longitude first, ending where it began', () => {
 		expect(outlineOf(corners)).toEqual([
 			[
-				[-1, 50],
-				[0, 50],
-				[0, 51],
-				[-1, 50]
+				[
+					[-1, 50],
+					[0, 50],
+					[0, 51],
+					[-1, 50]
+				]
 			]
 		]);
 	});

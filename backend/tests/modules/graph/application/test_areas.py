@@ -33,8 +33,8 @@ async def test_an_area_is_kept_for_the_person_who_saved_it() -> None:
     uow = create_in_memory_graph_uow(repos)
     guard = InMemoryAccessGuard()
     create = CreateArea(uow, guard)
-    wood = await create.handle(CreateAreaCommand(name="Wood", outline=(RING,)), ANN)
-    await create.handle(CreateAreaCommand(name="Moor", outline=(RING,)), ANN)
+    wood = await create.handle(CreateAreaCommand(name="Wood", outline=((RING,),)), ANN)
+    await create.handle(CreateAreaCommand(name="Moor", outline=((RING,),)), ANN)
     get = GetArea(repos, guard)
     delete = DeleteArea(uow, guard)
 
@@ -59,7 +59,7 @@ async def test_saving_and_deleting_are_committed() -> None:
     guard = InMemoryAccessGuard()
     saving = create_in_memory_graph_uow(repos)
     area = await CreateArea(saving, guard).handle(
-        CreateAreaCommand(name="Wood", outline=(RING,)), ANN
+        CreateAreaCommand(name="Wood", outline=((RING,),)), ANN
     )
     deleting = create_in_memory_graph_uow(repos)
     await DeleteArea(deleting, guard).handle(DeleteAreaCommand(area_id=area.id), ANN)
@@ -73,7 +73,7 @@ async def test_an_area_is_renamed_by_its_owner_alone() -> None:
     repos = build_in_memory_graph_repos()
     guard = InMemoryAccessGuard()
     area = await CreateArea(create_in_memory_graph_uow(repos), guard).handle(
-        CreateAreaCommand(name="Wood", outline=(RING,)), ANN
+        CreateAreaCommand(name="Wood", outline=((RING,),)), ANN
     )
     uow = create_in_memory_graph_uow(repos)
     rename = RenameArea(uow, guard)
@@ -98,7 +98,8 @@ async def test_a_person_keeps_only_so_many() -> None:
     repos = build_in_memory_graph_repos()
     create = CreateArea(create_in_memory_graph_uow(repos), InMemoryAccessGuard())
     for number in range(MAX_AREAS):
-        await create.handle(CreateAreaCommand(name=f"a{number}", outline=(RING,)), ANN)
+        command = CreateAreaCommand(name=f"a{number}", outline=((RING,),))
+        await create.handle(command, ANN)
 
     with pytest.raises(AreaLimitError):
-        await create.handle(CreateAreaCommand(name="more", outline=(RING,)), ANN)
+        await create.handle(CreateAreaCommand(name="more", outline=((RING,),)), ANN)

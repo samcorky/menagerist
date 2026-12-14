@@ -160,11 +160,13 @@ test('explore: an area searched inside is outlined on the map (#1341)', async ({
 			name: `Cornwall ${word}`,
 			outline: [
 				[
-					[-5.8, 50],
-					[-4.2, 50],
-					[-4.2, 50.8],
-					[-5.8, 50.8],
-					[-5.8, 50]
+					[
+						[-5.8, 50],
+						[-4.2, 50],
+						[-4.2, 50.8],
+						[-5.8, 50.8],
+						[-5.8, 50]
+					]
 				]
 			]
 		}
@@ -293,29 +295,49 @@ test('items: an area is drawn on a map and searched inside (#1341)', async ({ pa
 
 	// An outline can come from a file instead, taking the name it gives.
 	await page.getByRole('button', { name: 'Draw an area' }).click();
-	await page.getByTestId('area-file').setInputFiles({
+	const paddock = {
 		name: 'paddock.geojson',
 		mimeType: 'application/geo+json',
 		buffer: Buffer.from(
 			JSON.stringify({
 				type: 'Feature',
 				properties: { name: `Imported ${word}` },
+				// Two parts that overlap where the plaque is, the second with a hole.
 				geometry: {
-					type: 'Polygon',
+					type: 'MultiPolygon',
 					coordinates: [
 						[
-							[-5.8, 50],
-							[-4.2, 50],
-							[-4.2, 50.8]
+							[
+								[-5.8, 50],
+								[-4.8, 50],
+								[-4.8, 50.6],
+								[-5.8, 50.6]
+							]
+						],
+						[
+							[
+								[-5.3, 50.2],
+								[-4.2, 50.2],
+								[-4.2, 50.8],
+								[-5.3, 50.8]
+							],
+							[
+								[-4.7, 50.4],
+								[-4.4, 50.4],
+								[-4.4, 50.65],
+								[-4.7, 50.65]
+							]
 						]
 					]
 				}
 			})
 		)
-	});
+	};
+	await page.getByTestId('area-file').setInputFiles(paddock);
 	await expect(dialog.getByLabel('Name')).toHaveValue(`Imported ${word}`);
-	await expect(map.locator('path.place-area')).toHaveCount(1);
+	await expect(map.locator('path.place-area')).toHaveCount(2);
 	await expect(map.locator('.area-corner')).toHaveCount(0);
+	if (shots) await page.screenshot({ path: `${shots}/area-parts.png` });
 	await save.click();
 	await expect(dialog).toHaveCount(0);
 	await expect(page.getByRole('combobox', { name: /saved area/ })).toContainText(

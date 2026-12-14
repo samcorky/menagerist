@@ -40,13 +40,13 @@ def _named(name: str) -> str:
 
 
 def _checked(outline: Outline) -> Outline:
-    if not outline:
+    if not outline or not all(outline):
         msg = "An area needs an outline."
         raise InvalidAreaError(msg)
     if outline_size(outline) > MAX_OUTLINE_POINTS:
         msg = f"That outline has more than {MAX_OUTLINE_POINTS:,} corners."
         raise InvalidAreaError(msg)
-    for ring in outline:
+    for ring in (ring for polygon in outline for ring in polygon):
         if len(ring) < MIN_RING_POINTS or ring[0] != ring[-1]:
             msg = "Each ring needs at least three corners and must end where it began."
             raise InvalidAreaError(msg)
