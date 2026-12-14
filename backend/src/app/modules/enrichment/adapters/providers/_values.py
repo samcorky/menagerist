@@ -14,6 +14,8 @@ PICTURE_TYPES: Final = frozenset({"image/jpeg", "image/png", "image/gif"})
 MAX_PICTURE_BYTES: Final = 1_048_576
 # A picture a person chooses to keep is larger than one shown in a list.
 MAX_LARGE_PICTURE_BYTES: Final = 5_242_880
+# How much of a description a search result shows.
+_LINE_LENGTH: Final = 160
 
 
 def strings(value: object) -> list[str]:
@@ -43,3 +45,20 @@ def picture_type(response: OutboundResponse) -> str | None:
     """The reply's content type when it is one of `PICTURE_TYPES`, otherwise None."""
     kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
     return kind if kind in PICTURE_TYPES else None
+
+
+def year_of(date: object) -> int | None:
+    """The year a `YYYY-MM-DD` date starts with, or None."""
+    value = string_or_none(date)
+    return int(value[:4]) if value and value[:4].isdigit() else None
+
+
+def shorten(value: object, length: int = _LINE_LENGTH) -> str | None:
+    """A long text on one line, cut at a word boundary with an ellipsis."""
+    value = string_or_none(value)
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    if len(value) <= length:
+        return value
+    return value[:length].rsplit(" ", 1)[0].rstrip(",.;: ") + "…"

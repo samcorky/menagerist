@@ -306,4 +306,5 @@ def test_both_enrichment_sources_are_in_the_enrichment_sources_section() -> None
         "enrichment_wikidata": "Enrichment sources",
         "enrichment_viaf": "Enrichment sources",
         "enrichment_discogs": "Enrichment sources",
+        "enrichment_tvmaze": "Enrichment sources",
     }

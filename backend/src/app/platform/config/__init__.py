@@ -15,6 +15,7 @@ from app.platform.config.enrichment_open_library import (
     get_open_library_settings,
 )
 from app.platform.config.enrichment_tmdb import TmdbSettings, get_tmdb_settings
+from app.platform.config.enrichment_tvmaze import TvmazeSettings, get_tvmaze_settings
 from app.platform.config.enrichment_viaf import ViafSettings, get_viaf_settings
 from app.platform.config.enrichment_wikidata import (
     WikidataSettings,
@@ -69,6 +70,7 @@ INSTANCE_SETTINGS = (
     get_server_settings,
     get_discogs_settings,
     get_tmdb_settings,
+    get_tvmaze_settings,
     get_transfer_settings,
     get_viaf_settings,
     get_wikidata_settings,
@@ -102,6 +104,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     TerminalSettings,
     DiscogsSettings,
     TmdbSettings,
+    TvmazeSettings,
     TransferSettings,
     ViafSettings,
     WikidataSettings,
@@ -138,6 +141,7 @@ __all__ = [
     "TerminalSettings",
     "TmdbSettings",
     "TransferSettings",
+    "TvmazeSettings",
     "ViafSettings",
     "WikidataSettings",
     "get_api_settings",
@@ -166,6 +170,7 @@ __all__ = [
     "get_terminal_settings",
     "get_tmdb_settings",
     "get_transfer_settings",
+    "get_tvmaze_settings",
     "get_viaf_settings",
     "get_wikidata_settings",
 ]

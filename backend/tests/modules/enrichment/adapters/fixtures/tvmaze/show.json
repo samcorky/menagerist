@@ -1,0 +1,329 @@
+{
+  "id": 210,
+  "url": "https://www.tvmaze.com/shows/210/doctor-who",
+  "name": "Doctor Who",
+  "type": "Scripted",
+  "language": "English",
+  "genres": [
+    "Drama",
+    "Adventure",
+    "Science-Fiction"
+  ],
+  "status": "Ended",
+  "runtime": null,
+  "averageRuntime": 48,
+  "premiered": "2005-03-26",
+  "ended": "2022-10-23",
+  "officialSite": "http://www.bbc.co.uk/programmes/b006q2x0",
+  "schedule": {
+    "time": "",
+    "days": [
+      "Sunday"
+    ]
+  },
+  "rating": {
+    "average": 8.3
+  },
+  "weight": 100,
+  "network": {
+    "id": 12,
+    "name": "BBC One",
+    "country": {
+      "name": "United Kingdom",
+      "code": "GB",
+      "timezone": "Europe/London"
+    },
+    "officialSite": "https://www.bbc.co.uk/bbcone"
+  },
+  "webChannel": null,
+  "dvdCountry": null,
+  "externals": {
+    "tvrage": 3332,
+    "thetvdb": 78804,
+    "imdb": "tt0436992"
+  },
+  "image": {
+    "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/488/1220400.jpg",
+    "original": "https://static.tvmaze.com/uploads/images/original_untouched/488/1220400.jpg"
+  },
+  "summary": "<p>Adventures across time and space with the time travelling alien and companions.</p>",
+  "updated": 1775895263,
+  "_links": {
+    "self": {
+      "href": "https://api.tvmaze.com/shows/210"
+    },
+    "previousepisode": {
+      "href": "https://api.tvmaze.com/episodes/2393182",
+      "name": "The Power of the Doctor"
+    }
+  },
+  "_embedded": {
+    "seasons": [
+      {
+        "id": 859,
+        "url": "https://www.tvmaze.com/seasons/859/doctor-who-season-1",
+        "number": 1,
+        "name": "",
+        "episodeOrder": 13,
+        "premiereDate": "2005-03-26",
+        "endDate": "2005-12-25",
+        "network": {
+          "id": 12,
+          "name": "BBC One",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "officialSite": "https://www.bbc.co.uk/bbcone"
+        },
+        "webChannel": null,
+        "image": {
+          "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/177/443002.jpg",
+          "original": "https://static.tvmaze.com/uploads/images/original_untouched/177/443002.jpg"
+        },
+        "summary": null,
+        "_links": {
+          "self": {
+            "href": "https://api.tvmaze.com/seasons/859"
+          }
+        }
+      },
+      {
+        "id": 860,
+        "url": "https://www.tvmaze.com/seasons/860/doctor-who-season-2",
+        "number": 2,
+        "name": "",
+        "episodeOrder": 13,
+        "premiereDate": "2006-04-15",
+        "endDate": "2006-12-25",
+        "network": {
+          "id": 12,
+          "name": "BBC One",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "officialSite": "https://www.bbc.co.uk/bbcone"
+        },
+        "webChannel": null,
+        "image": {
+          "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/177/443001.jpg",
+          "original": "https://static.tvmaze.com/uploads/images/original_untouched/177/443001.jpg"
+        },
+        "summary": null,
+        "_links": {
+          "self": {
+            "href": "https://api.tvmaze.com/seasons/860"
+          }
+        }
+      }
+    ],
+    "cast": [
+      {
+        "person": {
+          "id": 34550,
+          "url": "https://www.tvmaze.com/people/34550/matt-smith",
+          "name": "Matt Smith",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "birthday": "1982-10-28",
+          "deathday": null,
+          "gender": "Male",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/4/10540.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/4/10540.jpg"
+          },
+          "updated": 1786708019,
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/people/34550"
+            }
+          }
+        },
+        "character": {
+          "id": 161649,
+          "url": "https://www.tvmaze.com/characters/161649/doctor-who-the-eleventh-doctor",
+          "name": "The Eleventh Doctor",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/14/36499.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/14/36499.jpg"
+          },
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/characters/161649"
+            }
+          }
+        },
+        "self": false,
+        "voice": false
+      },
+      {
+        "person": {
+          "id": 23485,
+          "url": "https://www.tvmaze.com/people/23485/david-tennant",
+          "name": "David Tennant",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "birthday": "1971-04-18",
+          "deathday": null,
+          "gender": "Male",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/2/6595.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/2/6595.jpg"
+          },
+          "updated": 1796991102,
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/people/23485"
+            }
+          }
+        },
+        "character": {
+          "id": 53338,
+          "url": "https://www.tvmaze.com/characters/53338/doctor-who-the-tenth-doctor",
+          "name": "The Tenth Doctor",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/1/3183.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/1/3183.jpg"
+          },
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/characters/53338"
+            }
+          }
+        },
+        "self": false,
+        "voice": false
+      },
+      {
+        "person": {
+          "id": 26905,
+          "url": "https://www.tvmaze.com/people/26905/karen-gillan",
+          "name": "Karen Gillan",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "birthday": "1987-11-28",
+          "deathday": null,
+          "gender": "Female",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/241/603071.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/241/603071.jpg"
+          },
+          "updated": 1797092402,
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/people/26905"
+            }
+          }
+        },
+        "character": {
+          "id": 53336,
+          "url": "https://www.tvmaze.com/characters/53336/doctor-who-amelia-amy-pond",
+          "name": "Amelia \"Amy\" Pond",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/1/3186.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/1/3186.jpg"
+          },
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/characters/53336"
+            }
+          }
+        },
+        "self": false,
+        "voice": false
+      }
+    ],
+    "crew": [
+      {
+        "type": "Creator",
+        "person": {
+          "id": 50402,
+          "url": "https://www.tvmaze.com/people/50402/sydney-newman",
+          "name": "Sydney Newman",
+          "country": {
+            "name": "Canada",
+            "code": "CA",
+            "timezone": "America/Toronto"
+          },
+          "birthday": "1917-04-01",
+          "deathday": "1997-10-30",
+          "gender": "Male",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/46/116558.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/46/116558.jpg"
+          },
+          "updated": 1759665069,
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/people/50402"
+            }
+          }
+        }
+      },
+      {
+        "type": "Creator",
+        "person": {
+          "id": 115312,
+          "url": "https://www.tvmaze.com/people/115312/verity-lambert",
+          "name": "Verity Lambert",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "birthday": "1935-11-27",
+          "deathday": "2007-11-22",
+          "gender": "Female",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/50/125281.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/50/125281.jpg"
+          },
+          "updated": 1792683916,
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/people/115312"
+            }
+          }
+        }
+      },
+      {
+        "type": "Executive Producer",
+        "person": {
+          "id": 23495,
+          "url": "https://www.tvmaze.com/people/23495/chris-chibnall",
+          "name": "Chris Chibnall",
+          "country": {
+            "name": "United Kingdom",
+            "code": "GB",
+            "timezone": "Europe/London"
+          },
+          "birthday": null,
+          "deathday": null,
+          "gender": "Male",
+          "image": {
+            "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/155/388734.jpg",
+            "original": "https://static.tvmaze.com/uploads/images/original_untouched/155/388734.jpg"
+          },
+          "updated": 1768472060,
+          "_links": {
+            "self": {
+              "href": "https://api.tvmaze.com/people/23495"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

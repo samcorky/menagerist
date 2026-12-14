@@ -1,0 +1,189 @@
+[
+  {
+    "score": 1.1775994,
+    "show": {
+      "id": 210,
+      "url": "https://www.tvmaze.com/shows/210/doctor-who",
+      "name": "Doctor Who",
+      "type": "Scripted",
+      "language": "English",
+      "genres": [
+        "Drama",
+        "Adventure",
+        "Science-Fiction"
+      ],
+      "status": "Ended",
+      "runtime": null,
+      "averageRuntime": 48,
+      "premiered": "2005-03-26",
+      "ended": "2022-10-23",
+      "officialSite": "http://www.bbc.co.uk/programmes/b006q2x0",
+      "schedule": {
+        "time": "",
+        "days": [
+          "Sunday"
+        ]
+      },
+      "rating": {
+        "average": 8.3
+      },
+      "weight": 100,
+      "network": {
+        "id": 12,
+        "name": "BBC One",
+        "country": {
+          "name": "United Kingdom",
+          "code": "GB",
+          "timezone": "Europe/London"
+        },
+        "officialSite": "https://www.bbc.co.uk/bbcone"
+      },
+      "webChannel": null,
+      "dvdCountry": null,
+      "externals": {
+        "tvrage": 3332,
+        "thetvdb": 78804,
+        "imdb": "tt0436992"
+      },
+      "image": {
+        "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/488/1220400.jpg",
+        "original": "https://static.tvmaze.com/uploads/images/original_untouched/488/1220400.jpg"
+      },
+      "summary": "<p>Adventures across time and space with the time travelling alien and companions.</p>",
+      "updated": 1775895263,
+      "_links": {
+        "self": {
+          "href": "https://api.tvmaze.com/shows/210"
+        },
+        "previousepisode": {
+          "href": "https://api.tvmaze.com/episodes/2393182",
+          "name": "The Power of the Doctor"
+        }
+      }
+    }
+  },
+  {
+    "score": 1.1774982,
+    "show": {
+      "id": 72724,
+      "url": "https://www.tvmaze.com/shows/72724/doctor-who",
+      "name": "Doctor Who",
+      "type": "Scripted",
+      "language": "English",
+      "genres": [
+        "Drama",
+        "Adventure",
+        "Science-Fiction"
+      ],
+      "status": "To Be Determined",
+      "runtime": null,
+      "averageRuntime": 48,
+      "premiered": "2023-11-25",
+      "ended": null,
+      "officialSite": "https://www.bbc.co.uk/programmes/p0gglvqn",
+      "schedule": {
+        "time": "08:00",
+        "days": [
+          "Saturday"
+        ]
+      },
+      "rating": {
+        "average": 6.7
+      },
+      "weight": 99,
+      "network": null,
+      "webChannel": {
+        "id": 26,
+        "name": "BBC iPlayer",
+        "country": {
+          "name": "United Kingdom",
+          "code": "GB",
+          "timezone": "Europe/London"
+        },
+        "officialSite": "https://www.bbc.co.uk/iplayer"
+      },
+      "dvdCountry": null,
+      "externals": {
+        "tvrage": null,
+        "thetvdb": 449991,
+        "imdb": "tt31433814"
+      },
+      "image": {
+        "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/564/1411489.jpg",
+        "original": "https://static.tvmaze.com/uploads/images/original_untouched/564/1411489.jpg"
+      },
+      "summary": "<p>The Doctor and friends travel from the dawn of human history to distant alien worlds. And everywhere they go, they find adventure, terror, fun, chases, joy and monsters.</p>",
+      "updated": 1781622798,
+      "_links": {
+        "self": {
+          "href": "https://api.tvmaze.com/shows/72724"
+        },
+        "previousepisode": {
+          "href": "https://api.tvmaze.com/episodes/3207281",
+          "name": "The Reality War"
+        }
+      }
+    }
+  },
+  {
+    "score": 1.177295,
+    "show": {
+      "id": 766,
+      "url": "https://www.tvmaze.com/shows/766/doctor-who",
+      "name": "Doctor Who",
+      "type": "Scripted",
+      "language": "English",
+      "genres": [
+        "Action",
+        "Adventure",
+        "Science-Fiction"
+      ],
+      "status": "Ended",
+      "runtime": 25,
+      "averageRuntime": 25,
+      "premiered": "1963-11-23",
+      "ended": "1996-05-12",
+      "officialSite": "https://www.bbc.co.uk/programmes/p0ggwr8l",
+      "schedule": {
+        "time": "17:15",
+        "days": []
+      },
+      "rating": {
+        "average": 8.4
+      },
+      "weight": 99,
+      "network": {
+        "id": 12,
+        "name": "BBC One",
+        "country": {
+          "name": "United Kingdom",
+          "code": "GB",
+          "timezone": "Europe/London"
+        },
+        "officialSite": "https://www.bbc.co.uk/bbcone"
+      },
+      "webChannel": null,
+      "dvdCountry": null,
+      "externals": {
+        "tvrage": 3331,
+        "thetvdb": 76107,
+        "imdb": "tt0056751"
+      },
+      "image": {
+        "medium": "https://static.tvmaze.com/uploads/images/medium_portrait/488/1221842.jpg",
+        "original": "https://static.tvmaze.com/uploads/images/original_untouched/488/1221842.jpg"
+      },
+      "summary": "<p><b>Doctor Who</b> is the longest-running science fiction TV series in history, airing initially from 1963 to 1989. <i>Doctor Who</i> is about ideas. It pioneered sophisticated mixed-level storytelling. Its format was the key to its longevity: the Doctor, a mysterious traveller in space and time, travels in his ship, the TARDIS. The TARDIS can take him and his companions anywhere in time and space. Inevitably he finds evil at work wherever he goes..</p>",
+      "updated": 1796781705,
+      "_links": {
+        "self": {
+          "href": "https://api.tvmaze.com/shows/766"
+        },
+        "previousepisode": {
+          "href": "https://api.tvmaze.com/episodes/325704",
+          "name": "Doctor Who: The Movie"
+        }
+      }
+    }
+  }
+]
