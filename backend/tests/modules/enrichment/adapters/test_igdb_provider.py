@@ -211,6 +211,8 @@ async def test_a_game_is_fetched_by_its_number() -> None:
     assert record.image == "co1wyy"
     page = await igdb(Igdb()).record("game", "1942")
     assert (page.record.title, page.summary) == (GAME["name"], GAME["summary"])
+    # The summary is not also the last line under the title.
+    assert page.record.details == ("2015", "PC, PlayStation 4")
 
 
 async def test_a_sparse_or_odd_game_still_reads() -> None:
@@ -520,3 +522,27 @@ async def test_a_logo_is_asked_for_as_a_png(ref: str, address: str) -> None:
     http.reply(url, OutboundResponse(url=url, status=200, body=b"x", headers=headers))
 
     assert (await igdb(http).image(ref)).data == b"x"
+
+
+@pytest.mark.parametrize(
+    ("versions", "logo"),
+    [
+        ([("iQue Player", "late"), ("Initial version", "first")], "first"),
+        ([("Slim", "late"), (SNES["name"], "first")], "first"),
+        ([("Jr.", "late"), ("SNES (original European version)", "first")], "first"),
+        ([("Initial version", None), ("Slim", "late")], "ifw2"),
+    ],
+)
+async def test_a_platform_shows_the_logo_of_its_first_model(
+    versions: list[tuple[str, str | None]], logo: str
+) -> None:
+    """IGDB's main logo is often a late one."""
+    models = [
+        {"name": name, "platform_logo": {"image_id": ref} if ref else None}
+        for name, ref in versions
+    ]
+    provider = igdb(Catalogue(platforms=[{**SNES, "versions": models}]))
+
+    [found] = await provider.search("platform", "snes")
+
+    assert found.image == f"logo_{logo}"

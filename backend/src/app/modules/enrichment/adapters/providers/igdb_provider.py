@@ -13,10 +13,13 @@ rated each. Another edition of a game is left out. IGDB's search does not cover
 companies, so those are matched by name.
 
 A platform's or company's picture is its logo, asked for as a PNG so that it keeps
-its transparency, and named `logo_...` to tell it from a cover.
+its transparency, and named `logo_...` to tell it from a cover. IGDB's main logo for
+a platform is often a late model's (the iQue Player's for the Nintendo 64), so the
+original model's is preferred.
 """
 
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
@@ -103,11 +106,12 @@ _GAME_FIELDS: Final = (
     + "involved_companies.company.name,involved_companies.company.url,"
     + "involved_companies.company.logo.image_id,"
     + "platforms.url,platforms.platform_logo.image_id,"
+    + "platforms.versions.name,platforms.versions.platform_logo.image_id,"
     + "age_ratings.organization.name,age_ratings.rating_category.rating"
 )
 _PLATFORM_FIELDS: Final = (
     "name,abbreviation,alternative_name,generation,platform_family.name,summary,url,"
-    + "platform_logo.image_id"
+    + "platform_logo.image_id,versions.name,versions.platform_logo.image_id"
 )
 _COMPANY_FIELDS: Final = "name,description,start_date,url,logo.image_id"
 # The boards whose marks are on boxes sold in Europe and North America.
@@ -238,8 +242,14 @@ class IgdbProvider:
         if found is None:
             raise _unreadable("record has no number or name")
         summary = row.get("description" if kind == "company" else "summary")
+        # The page shows the whole summary, so its first line is not repeated above.
+        lines = tuple(line for line in found.details if line != shorten(summary))
         related = _related(row) if kind == "game" else ()
-        return SourceRecord(record=found, summary=_text(summary), related=related)
+        return SourceRecord(
+            record=replace(found, details=lines),
+            summary=_text(summary),
+            related=related,
+        )
 
     async def image(self, ref: str) -> ProviderImage:
         """Return the cover or logo `ref` names, never sending the token.
@@ -553,8 +563,24 @@ def _picture_of(kind: str, row: dict[str, object]) -> str | None:
         "company": ("logo", _LOGO),
     }[kind]
     name = _name(row.get(holder), "image_id")
+    if kind == "platform":
+        name = _original_logo(row) or name
     ref = f"{prefix}{name}" if name else None
     return ref if ref and _PICTURE_REF.fullmatch(ref) else None
+
+
+def _original_logo(row: dict[str, object]) -> str | None:
+    """The logo of the platform's first model, where IGDB says which that is.
+
+    It calls it "Initial version", gives it the platform's own name, or marks it
+    "(original ... version)".
+    """
+    versions = _objects(row.get("versions"))
+    plain = {"Initial version", _text(row.get("name"))}
+    first = [v for v in versions if _text(v.get("name")) in plain]
+    first += [v for v in versions if "(original" in str(v.get("name"))]
+    logos = (_name(v.get("platform_logo"), "image_id") for v in first)
+    return next((logo for logo in logos if logo), None)
 
 
 def _called(row: dict[str, object], query: str) -> bool:
