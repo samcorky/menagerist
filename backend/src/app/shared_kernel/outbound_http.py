@@ -44,7 +44,7 @@ class OutboundResponse:
 
 
 class OutboundHttp(Protocol):
-    """Reads from the public internet and nowhere else."""
+    """Talks to the public internet and nowhere else."""
 
     async def get(
         self,
@@ -69,6 +69,27 @@ class OutboundHttp(Protocol):
         """
         ...
 
+    async def post(
+        self,
+        url: str,
+        *,
+        content: bytes,
+        headers: Mapping[str, str] | None = None,
+        max_bytes: int | None = None,
+    ) -> OutboundResponse:
+        """Send `content` to `url`, for a source that is only asked by `POST`.
+
+        The address is checked as `get` checks it. A redirect is not followed, so
+        neither the body nor a credential reaches another address: its reply comes
+        back as it is. It is never for a change at the far end, since a request that
+        could not connect may be sent again to another of the host's addresses.
+
+        Raises:
+            OutboundHttpError: If the address is refused, the reply is too large or
+                too slow, or the connection fails.
+        """
+        ...
+
 
 @dataclass(frozen=True, kw_only=True)
 class RecordedRequest:
@@ -79,6 +100,8 @@ class RecordedRequest:
     params: Mapping[str, str | int]
     max_bytes: int | None
     admin_configured: bool = False
+    method: str = "GET"
+    content: bytes = b""
 
 
 class InMemoryOutboundHttp:
@@ -115,6 +138,30 @@ class InMemoryOutboundHttp:
                 admin_configured=admin_configured,
             )
         )
+        return self._answer(url, max_bytes)
+
+    async def post(
+        self,
+        url: str,
+        *,
+        content: bytes,
+        headers: Mapping[str, str] | None = None,
+        max_bytes: int | None = None,
+    ) -> OutboundResponse:
+        """Return what was registered for `url`, recording what was sent."""
+        self.requests.append(
+            RecordedRequest(
+                url=url,
+                headers=dict(headers or {}),
+                params={},
+                max_bytes=max_bytes,
+                method="POST",
+                content=content,
+            )
+        )
+        return self._answer(url, max_bytes)
+
+    def _answer(self, url: str, max_bytes: int | None) -> OutboundResponse:
         reply = self._replies.get(url)
         if reply is None:
             raise OutboundHttpError(OutboundFailure.NETWORK)

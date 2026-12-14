@@ -2229,6 +2229,28 @@ The first real provider on the port (#365, replacing #244): books, found by ISBN
 - **Rate limits and bulk use.** Identified requests (a User-Agent with a contact address, `MENAGERIST_HTTP_CONTACT`) get three a second, others one. A search is one request and a fetch is two (three after a merged edition is followed). Bulk enrichment (#362) must not use this provider before the throttle and cache (#361) exist.
 - **No language is sent** (`lang`) until the port carries one; a second book source (UPC, regional coverage) is tracked on #896.
 
+## IGDB shows its logo too (2026-12-14)
+
+**Decision:** `credit-logos/igdb.png` is the image igdb.com itself serves as "IGDB logo" (`android-chrome-512x512.png`), unaltered. It only names the source.
+
+**Tradeoffs:** no brand page or licence for the logo was found. IGDB asks to be credited where users can see it, which the text credit does with or without the image, and deleting the file removes the logo.
+
+## IGDB covers may be saved (2026-12-14)
+
+**Decision:** IGDB declares `pictures_saveable`, so a game's cover can be kept as the item's own media, fetched at `t_1080p`.
+
+**Why:** IGDB's FAQ answers "Am I allowed to store/cache the data locally?" with "Yes. In fact, we prefer if you store and serve the data to your end users."
+
+**Tradeoffs:** the FAQ speaks of the data, not of covers by name, and the artwork is its publishers'. A saved copy stays if the source is turned off, and IGDB is then still credited, as for any source.
+
+## The outbound client also sends POST, for sources that only answer it (2026-12-14)
+
+IGDB and Twitch's sign-in take only `POST` (#1404). Rather than a second HTTP client, `OutboundHttp` gained `post`, under the same address, size and time rules as `get`.
+
+- **No redirect is followed.** A source's credentials are in the body and headers, so a redirect comes back as the reply and nothing is sent anywhere else.
+- **Never for a change at the far end.** A request that could not connect may be tried again on another of the host's addresses, which is safe only for a question.
+- **The token stays in memory.** IGDB's provider gets one with the owner's client ID and secret, keeps it in the process until shortly before it runs out, and replaces it once if refused. It is not stored, so each worker holds its own.
+
 ## Outbound callers read replies through one checked get (2026-11-30)
 
 The four callers of `OutboundHttp` (GitHub releases, GHCR, the cat service and Open Library) each repeated the same steps: map a transport failure, check the reply came from the trusted host, classify the status and parse the JSON. `checked_get`, `json_object` and `json_array` (`shared_kernel/outbound_reply.py`) do them once, in that order, and raise one neutral `OutboundReplyError` carrying a `ReplyProblem`. Each caller maps the problem onto its own domain error, and the GitHub and GHCR callers share that mapping (`release_failures.py`).

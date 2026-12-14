@@ -96,6 +96,7 @@ def test_startup_log_does_not_contain_the_password(
         "SchedulerSettings",
         "ServerSettings",
         "DiscogsSettings",
+        "IgdbSettings",
         "TmdbSettings",
         "TvmazeSettings",
         "TransferSettings",

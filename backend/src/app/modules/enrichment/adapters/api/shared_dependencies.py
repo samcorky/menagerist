@@ -23,6 +23,7 @@ from app.modules.enrichment.adapters.platform.reader_provider_settings import (
 )
 from app.modules.enrichment.adapters.providers.cached_provider import CachedProvider
 from app.modules.enrichment.adapters.providers.discogs_provider import DiscogsProvider
+from app.modules.enrichment.adapters.providers.igdb_provider import IgdbProvider
 from app.modules.enrichment.adapters.providers.musicbrainz_provider import (
     MusicBrainzProvider,
 )
@@ -37,7 +38,11 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.ports.provider_settings import ProviderSettings
 from app.modules.enrichment.ports.source_health_log import SourceHealthLog
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
-from app.platform.config import get_discogs_settings, get_tmdb_settings
+from app.platform.config import (
+    get_discogs_settings,
+    get_igdb_settings,
+    get_tmdb_settings,
+)
 from app.platform.database import get_session_factory
 from app.platform.outbound_http import outbound_http
 from app.platform.short_lived_store import get_short_lived_store
@@ -49,9 +54,9 @@ def get_provider_registry() -> ProviderRegistry:
 
     Each takes the shared outbound client and stays off until an administrator turns it
     on. Each is wrapped in the cache and the throttle, so no source is asked faster
-    than its setting or asked the same thing twice. TMDB and Discogs need the owner's
-    access token from the deployment settings, and say so when a lookup is asked for
-    without one.
+    than its setting or asked the same thing twice. TMDB, Discogs and IGDB need the
+    owner's own credentials from the deployment settings, and say so when a lookup is
+    asked for without them.
     MusicBrainz is held to one request a second, so each of its lookups is one request.
     """
     store = get_short_lived_store()
@@ -59,6 +64,8 @@ def get_provider_registry() -> ProviderRegistry:
     http = outbound_http()
     token = get_tmdb_settings().read_token
     discogs = get_discogs_settings().personal_access_token
+    igdb = get_igdb_settings()
+    twitch_id, secret = igdb.client_id, igdb.client_secret
     health = get_source_health_log()
     return ProviderRegistry(
         [
@@ -79,6 +86,16 @@ def get_provider_registry() -> ProviderRegistry:
                 health,
             ),
             CachedProvider(TvmazeProvider(http), store, settings, health),
+            CachedProvider(
+                IgdbProvider(
+                    http,
+                    twitch_id.get_secret_value() if twitch_id else None,
+                    secret.get_secret_value() if secret else None,
+                ),
+                store,
+                settings,
+                health,
+            ),
         ]
     )
 
