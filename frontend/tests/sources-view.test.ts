@@ -13,6 +13,7 @@ import {
 	seeAllLabel,
 	sourcesQuery
 } from '$lib/sources-view';
+import sourceKinds from '$shared/contracts/source-kinds.json';
 
 const provider = (key: string, label: string, kinds: [string, string][]) =>
 	({
@@ -170,6 +171,24 @@ describe('choosing several kinds', () => {
 			{ label: 'Films and TV', keys: ['tmdb:movie', 'tmdb:tv'] }
 		]);
 		expect(kindPresets([wide[1]])).toEqual([]);
+	});
+
+	it('puts every kind a source has in the groups the shared list gives it', () => {
+		// Two sources with every kind, so no group is too small to be offered.
+		const kinds = Object.keys(sourceKinds);
+		const all = ['a', 'b'].map((key) =>
+			provider(
+				key,
+				key,
+				kinds.map((kind) => [kind, kind])
+			)
+		);
+		const presets = kindPresets(all);
+
+		for (const [kind, groups] of Object.entries(sourceKinds)) {
+			const found = presets.filter((p) => p.keys.includes(`a:${kind}`)).map((p) => p.label);
+			expect(found, kind).toEqual(groups);
+		}
 	});
 
 	it('summarises the choice', () => {
