@@ -54835,7 +54835,7 @@
                   "$ref": "#/components/schemas/LookUpKind"
                 },
                 "type": "array",
-                "maxItems": 24
+                "maxItems": 40
               },
               {
                 "type": "null"
