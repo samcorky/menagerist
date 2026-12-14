@@ -22,10 +22,10 @@
 }
 
 .place-area {
-	stroke: var(--primary);
+	stroke: var(--map-area);
 	stroke-width: 2px;
-	fill: var(--primary);
-	fill-opacity: 0.1;
+	fill: var(--map-area);
+	fill-opacity: 0.2;
 }
 
 /* A corner of an area being drawn. */
