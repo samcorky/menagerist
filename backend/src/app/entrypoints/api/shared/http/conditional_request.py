@@ -17,6 +17,18 @@ def _unweak(value: str) -> str:
     return value[2:] if value.startswith("W/") else value
 
 
+def etag_matches(header: str | None, etag: str) -> bool:
+    """Weak-compare an If-None-Match header (list, W/ prefix, `*`) with `etag`.
+
+    Weak, because a response compressed on the way out carries the weak form of its
+    tag (RFC 9110 8.8.3.3), and that is what comes back.
+    """
+    if not header:
+        return False
+    candidates = [part.strip() for part in header.split(",")]
+    return "*" in candidates or any(_unweak(c) == _unweak(etag) for c in candidates)
+
+
 class ConditionalRequest:
     """Handles conditional GET (304) and PATCH (412) via ETag / Last-Modified."""
 
