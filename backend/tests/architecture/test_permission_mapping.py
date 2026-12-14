@@ -102,6 +102,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.CreateNode": "graph:item:write",
     "graph.CreateNodeType": "graph:type:write",
     "graph.DeleteArea": "graph:item:write",
+    "graph.RenameArea": "graph:item:write",
     "graph.DeleteEdge": "graph:item:write",
     "graph.DeleteEdgeType": "graph:edge_type:delete",
     "graph.DeleteNode": "graph:item:write",

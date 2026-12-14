@@ -25,6 +25,10 @@ class AreaRepository(Protocol):
         """Return every area in `scope`, by name and then id."""
         ...
 
+    async def save(self, area: Area) -> None:
+        """Keep the changes to an area already held."""
+        ...
+
     async def delete(self, area_id: uuid.UUID) -> None:
         """Forget the area."""
         ...

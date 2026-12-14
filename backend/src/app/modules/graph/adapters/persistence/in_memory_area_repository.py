@@ -32,6 +32,10 @@ class InMemoryAreaRepository:
             key=lambda a: (a.name, a.id),
         )
 
+    async def save(self, area: Area) -> None:
+        """Keep the changes to an area already held."""
+        self._areas[area.id] = area
+
     async def delete(self, area_id: uuid.UUID) -> None:
         """Forget the area."""
         self._areas.pop(area_id, None)

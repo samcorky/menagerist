@@ -1,4 +1,4 @@
-"""Both area repositories keep, list and forget areas alike."""
+"""Both area repositories keep, rename, list and forget areas alike."""
 
 import uuid
 from typing import TYPE_CHECKING
@@ -48,6 +48,14 @@ async def test_areas_come_back_by_name_and_only_to_their_owner(
     assert found is not None
     assert found.outline == (RING, RING)
     assert await areas.get(theirs.id, scope=scope) is None
+
+    wood.rename("Copse")
+    await areas.save(wood)
+
+    renamed = await areas.get(wood.id, scope=scope)
+    assert renamed is not None
+    assert (renamed.name, renamed.outline) == ("Copse", (RING, RING))
+    assert renamed.updated_at == wood.updated_at
 
     await areas.delete(wood.id)
 

@@ -321,6 +321,13 @@ test('items: an area is drawn on a map and searched inside (#1341)', async ({ pa
 	await expect(page.getByRole('combobox', { name: /saved area/ })).toContainText(
 		`Imported ${word}`
 	);
+	// A saved area can be called something else, and the search still uses it.
+	await page.getByRole('button', { name: `Rename the saved area Imported ${word}` }).click();
+	const renaming = page.getByRole('dialog', { name: 'Rename area' });
+	await renaming.getByLabel('Name').fill(`Paddock ${word}`);
+	await renaming.getByRole('button', { name: 'Rename' }).click();
+	await expect(renaming).toHaveCount(0);
+	await expect(page.getByRole('combobox', { name: /saved area/ })).toContainText(`Paddock ${word}`);
 	// The item inside it is found.
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('link', { name: `Plaque ${word}` }).first()).toBeVisible();

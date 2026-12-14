@@ -86,6 +86,7 @@ from app.modules.graph.application.purge_node_type_attribute import (
     PurgeNodeTypeAttribute,
 )
 from app.modules.graph.application.random_node import RandomNode
+from app.modules.graph.application.rename_area import RenameArea
 from app.modules.graph.application.restore_node import RestoreNode
 from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
@@ -512,6 +513,13 @@ def get_delete_area_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> DeleteArea:
     return DeleteArea(uow, guard)
+
+
+def get_rename_area_use_case(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> RenameArea:
+    return RenameArea(uow, guard)
 
 
 def get_get_area_use_case(
