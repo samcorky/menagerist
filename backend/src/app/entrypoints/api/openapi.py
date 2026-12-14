@@ -109,8 +109,12 @@ OPENAPI_TAGS: list[dict[str, str]] = [
         "description": "Read and change your own preferences, and fetch their schema.",
     },
     {
+        "name": "Areas",
+        "description": "The areas a person keeps, to search inside.",
+    },
+    {
         "name": "Places",
-        "description": "Looking places up, and the areas a person keeps.",
+        "description": "Looking places up by name or position.",
     },
     {
         "name": "System",

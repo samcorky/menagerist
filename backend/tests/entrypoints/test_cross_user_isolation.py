@@ -352,7 +352,7 @@ ALLOWED: dict[Route, str] = {
         "asks the instance's lookup service about words the caller typed, reading "
         + "and keeping no owned content (use case and router tests)"
     ),
-    ("POST", "/api/v1/places/areas/search"): (
+    ("POST", "/api/v1/places/outlines"): (
         "asks the instance's area service about words the caller typed, reading "
         + "and keeping no owned content (use case and router tests)"
     ),
@@ -525,7 +525,7 @@ ALLOWED: dict[Route, str] = {
     ("POST", "/api/v1/edge-types"): VOCABULARY,
     ("PATCH", "/api/v1/edge-types/{edge_type_id}"): VOCABULARY,
     ("POST", "/api/v1/presets"): CREATES_OWN,
-    ("POST", "/api/v1/places/areas"): CREATES_OWN,
+    ("POST", "/api/v1/areas"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import/plan"): CREATES_OWN,
     ("GET", "/api/v1/bundles/export"): EXPORT_BY_IDS,
@@ -1264,7 +1264,7 @@ class World:
         )
         area = _created(
             a.post(
-                "/api/v1/places/areas",
+                "/api/v1/areas",
                 json={
                     "name": "Alpha wood",
                     "outline": [[[[0, 0], [1, 0], [1, 1], [0, 0]]]],

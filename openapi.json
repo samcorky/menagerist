@@ -14735,11 +14735,11 @@
         "x-required-permission": "graph:edge_type:purge_attribute"
       }
     },
-    "/api/v1/places/areas": {
+    "/api/v1/areas": {
       "get": {
         "tags": [
           "v1",
-          "Places"
+          "Areas"
         ],
         "summary": "List saved areas",
         "description": "The caller's areas, by name.\n\n**Requires permission:** `graph:item:read`",
@@ -14804,7 +14804,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "setup_required": {
@@ -14814,7 +14814,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "invalid_token": {
@@ -14824,7 +14824,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   }
                 }
@@ -14846,7 +14846,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "password_expired": {
@@ -14856,7 +14856,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   }
                 }
@@ -14878,7 +14878,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   }
                 }
@@ -14899,7 +14899,7 @@
       "post": {
         "tags": [
           "v1",
-          "Places"
+          "Areas"
         ],
         "summary": "Save an area",
         "description": "Keep an outline under a name.\n\n**Requires permission:** `graph:item:write`",
@@ -14989,7 +14989,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "setup_required": {
@@ -14999,7 +14999,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "invalid_token": {
@@ -15009,7 +15009,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   }
                 }
@@ -15031,7 +15031,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "csrf_failed": {
@@ -15041,7 +15041,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   },
                   "password_expired": {
@@ -15051,7 +15051,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   }
                 }
@@ -15070,7 +15070,7 @@
                   "title": "AreaLimitError",
                   "status": 409,
                   "detail": "You can keep up to 200 areas. Delete one first.",
-                  "instance": "https://menagerist.example/api/v1/places/areas"
+                  "instance": "https://menagerist.example/api/v1/areas"
                 }
               }
             }
@@ -15096,7 +15096,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/places/areas"
+                  "instance": "https://menagerist.example/api/v1/areas"
                 }
               }
             }
@@ -15116,7 +15116,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/places/areas"
+                      "instance": "https://menagerist.example/api/v1/areas"
                     }
                   }
                 }
@@ -15135,11 +15135,11 @@
         "x-required-permission": "graph:item:write"
       }
     },
-    "/api/v1/places/areas/{area_id}": {
+    "/api/v1/areas/{area_id}": {
       "get": {
         "tags": [
           "v1",
-          "Places"
+          "Areas"
         ],
         "summary": "Read a saved area",
         "description": "One area with its outline.\n\n**Requires permission:** `graph:item:read`",
@@ -15234,7 +15234,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "setup_required": {
@@ -15244,7 +15244,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "invalid_token": {
@@ -15254,7 +15254,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15276,7 +15276,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "password_expired": {
@@ -15286,7 +15286,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15305,7 +15305,7 @@
                   "title": "AreaNotFoundError",
                   "status": 404,
                   "detail": "Area 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -15331,7 +15331,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -15351,7 +15351,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15364,7 +15364,7 @@
       "patch": {
         "tags": [
           "v1",
-          "Places"
+          "Areas"
         ],
         "summary": "Rename a saved area",
         "description": "Call it something else; searches that use it carry on doing so.\n\n**Requires permission:** `graph:item:write`",
@@ -15469,7 +15469,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "setup_required": {
@@ -15479,7 +15479,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "invalid_token": {
@@ -15489,7 +15489,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15511,7 +15511,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "csrf_failed": {
@@ -15521,7 +15521,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "password_expired": {
@@ -15531,7 +15531,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15550,7 +15550,7 @@
                   "title": "AreaNotFoundError",
                   "status": 404,
                   "detail": "Area 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -15576,7 +15576,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -15596,7 +15596,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15609,7 +15609,7 @@
       "delete": {
         "tags": [
           "v1",
-          "Places"
+          "Areas"
         ],
         "summary": "Delete a saved area",
         "description": "Forget it; searches that named it then match nothing.\n\n**Requires permission:** `graph:item:write`",
@@ -15655,7 +15655,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "setup_required": {
@@ -15665,7 +15665,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "invalid_token": {
@@ -15675,7 +15675,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15697,7 +15697,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "csrf_failed": {
@@ -15707,7 +15707,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   },
                   "password_expired": {
@@ -15717,7 +15717,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -15736,7 +15736,7 @@
                   "title": "AreaNotFoundError",
                   "status": 404,
                   "detail": "Area 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
-                  "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -15762,7 +15762,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                  "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                 }
               }
             }
@@ -15782,7 +15782,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
+                      "instance": "https://menagerist.example/api/v1/areas/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
                     }
                   }
                 }
@@ -46369,7 +46369,7 @@
         ]
       }
     },
-    "/api/v1/places/areas/search": {
+    "/api/v1/places/outlines": {
       "post": {
         "tags": [
           "v1",
@@ -46417,7 +46417,7 @@
                       "title": "SessionRequiredError",
                       "status": 401,
                       "detail": "Sign in to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   },
                   "setup_required": {
@@ -46427,7 +46427,7 @@
                       "title": "SetupRequiredError",
                       "status": 401,
                       "detail": "Create the first account to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   },
                   "invalid_token": {
@@ -46437,7 +46437,7 @@
                       "title": "InvalidApiTokenError",
                       "status": 401,
                       "detail": "The access token is not valid.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   }
                 }
@@ -46459,7 +46459,7 @@
                       "title": "ForbiddenError",
                       "status": 403,
                       "detail": "You do not have permission to do that.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   },
                   "csrf_failed": {
@@ -46469,7 +46469,7 @@
                       "title": "CsrfError",
                       "status": 403,
                       "detail": "This request was not sent from this site's own pages.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   },
                   "password_expired": {
@@ -46479,7 +46479,7 @@
                       "title": "PasswordExpiredError",
                       "status": 403,
                       "detail": "Change your password to continue.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   }
                 }
@@ -46507,7 +46507,7 @@
                       "msg": "Field required"
                     }
                   ],
-                  "instance": "https://menagerist.example/api/v1/places/areas/search"
+                  "instance": "https://menagerist.example/api/v1/places/outlines"
                 }
               }
             }
@@ -46527,7 +46527,7 @@
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unexpected error occurred.",
-                      "instance": "https://menagerist.example/api/v1/places/areas/search"
+                      "instance": "https://menagerist.example/api/v1/places/outlines"
                     }
                   }
                 }
@@ -64005,8 +64005,12 @@
       "description": "Read and change your own preferences, and fetch their schema."
     },
     {
+      "name": "Areas",
+      "description": "The areas a person keeps, to search inside."
+    },
+    {
       "name": "Places",
-      "description": "Looking places up, and the areas a person keeps."
+      "description": "Looking places up by name or position."
     },
     {
       "name": "System",
