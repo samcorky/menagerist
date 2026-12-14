@@ -161,6 +161,11 @@
       "sample": "on"
     },
     {
+      "key": "sources:igdb",
+      "unit": "source",
+      "sample": "on"
+    },
+    {
       "key": "sources:enrichmentSources",
       "unit": "source",
       "sample": "unknown"

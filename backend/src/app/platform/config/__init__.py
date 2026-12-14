@@ -6,6 +6,7 @@ from app.platform.config.branding import BrandingSettings, get_branding_settings
 from app.platform.config.database import DatabaseSettings, get_database_settings
 from app.platform.config.date_time import DateTimeSettings, get_date_time_settings
 from app.platform.config.enrichment_discogs import DiscogsSettings, get_discogs_settings
+from app.platform.config.enrichment_igdb import IgdbSettings, get_igdb_settings
 from app.platform.config.enrichment_musicbrainz import (
     MusicBrainzSettings,
     get_musicbrainz_settings,
@@ -69,6 +70,7 @@ INSTANCE_SETTINGS = (
     get_scheduler_settings,
     get_server_settings,
     get_discogs_settings,
+    get_igdb_settings,
     get_tmdb_settings,
     get_tvmaze_settings,
     get_transfer_settings,
@@ -103,6 +105,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     SharedDataSettings,
     TerminalSettings,
     DiscogsSettings,
+    IgdbSettings,
     TmdbSettings,
     TvmazeSettings,
     TransferSettings,
@@ -123,6 +126,7 @@ __all__ = [
     "HomeSettings",
     "IdentityCliSettings",
     "IdentitySettings",
+    "IgdbSettings",
     "LogLevel",
     "LoggingSettings",
     "MapSettings",
@@ -154,6 +158,7 @@ __all__ = [
     "get_home_settings",
     "get_identity_cli_settings",
     "get_identity_settings",
+    "get_igdb_settings",
     "get_logging_settings",
     "get_map_settings",
     "get_media_settings",

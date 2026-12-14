@@ -413,3 +413,55 @@ async def test_each_hop_says_which_user_agent_it_sent() -> None:
 
     started = [log for log in logs if log["event"] == "outbound_hop_started"]
     assert started[0]["user_agent"] == f"Menagerist/1.2.3 (+{PROJECT})"
+
+
+async def test_a_post_sends_its_body_to_a_checked_address() -> None:
+    """The body and headers go, to the address that was vetted."""
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, content=b"ok")
+
+    response = await client(httpx2.MockTransport(handler)).post(
+        "https://example.com/q", content=b"a=1", headers={"Authorization": "Bearer t"}
+    )
+
+    [sent] = seen
+    assert (sent.method, sent.url.host, sent.headers["host"]) == (
+        "POST",
+        PUBLIC,
+        "example.com",
+    )
+    assert (sent.content, sent.headers["authorization"]) == (b"a=1", "Bearer t")
+    assert (response.url, response.body) == ("https://example.com/q", b"ok")
+
+
+async def test_a_post_follows_no_redirect() -> None:
+    """Neither the body nor a credential reaches another address."""
+    seen: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.url.path)
+        return httpx2.Response(307, headers={"location": "https://other.test/"})
+
+    response = await client(httpx2.MockTransport(handler)).post(
+        "https://example.com/q", content=b"secret"
+    )
+
+    assert (response.status, seen) == (307, ["/q"])
+
+
+async def test_a_post_is_refused_as_a_get_is() -> None:
+    """A private or unreadable address is never sent to, and replies are capped."""
+    inside = client(resolves={"inside.test": ["10.0.0.1"]})
+    big = client(
+        httpx2.MockTransport(lambda r: httpx2.Response(200, content=b"x" * 8)),
+    )
+
+    blocked = inside.post("https://inside.test/", content=b"a")
+    assert await failure_of(blocked) is OutboundFailure.BLOCKED_ADDRESS
+    invalid = client().post("https://example.com:abc/", content=b"a")
+    assert await failure_of(invalid) is OutboundFailure.INVALID_URL
+    large = big.post("https://example.com/", content=b"a", max_bytes=4)
+    assert await failure_of(large) is OutboundFailure.TOO_LARGE

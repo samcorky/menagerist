@@ -182,6 +182,18 @@ Discogs, a database of records and CDs that needs a personal access token.
 | `MENAGERIST_ENRICHMENT_DISCOGS_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 1 | Admin setting | How many lookups this server makes to Discogs each second, across all workers. Discogs allows 60 requests a minute with a token, so this cannot be raised. |
 | `MENAGERIST_ENRICHMENT_DISCOGS_PERSONAL_ACCESS_TOKEN` | secret | none (sensitive) | any | Deployment only | A personal access token from your own Discogs account. It is sent to Discogs with each lookup and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
 
+### IGDB
+
+IGDB, a database of video games, which needs a Twitch application.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_IGDB_ENABLED` | true or false | `false` | any | Admin setting | Whether IGDB may be searched to fill in an item. It is off until turned on, and needs the client ID and secret set first. Twitch's developer terms apply to what you do with what it returns. |
+| `MENAGERIST_ENRICHMENT_IGDB_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_IGDB_LOOKUPS_PER_SECOND` | whole number | `4` | 1 to 4 | Admin setting | How many lookups this server makes to IGDB each second, across all workers. IGDB allows four requests a second. |
+| `MENAGERIST_ENRICHMENT_IGDB_CLIENT_ID` | secret | none (sensitive) | any | Deployment only | The client ID of your Twitch application. It is sent only to Twitch and IGDB, and kept out of logs. Sensitive: best given as a secrets file. |
+| `MENAGERIST_ENRICHMENT_IGDB_CLIENT_SECRET` | secret | none (sensitive) | any | Deployment only | The client secret of your Twitch application. It is sent only to Twitch and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
+
 ### TMDB
 
 TMDB, a film, TV and people source that needs its own access token.
