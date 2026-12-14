@@ -78,8 +78,14 @@ class SavedAreas {
 		await this.load();
 		const same = this.areas?.find((area) => area.name === name);
 		if (same) return { id: same.id };
+		return this.create(name, found.outline);
+	}
+
+	/** Save an outline under a name of its own. */
+	async create(name: string, outline: AreaResponse['outline']): Promise<{ id: string } | string> {
+		await this.load();
 		try {
-			const result = await createArea({ body: { name, outline: found.outline } });
+			const result = await createArea({ body: { name, outline } });
 			if (!result.data) return told(result.error, NOT_SAVED);
 			const { id } = result.data;
 			this.set([...(this.areas ?? []), { id, name: result.data.name }]);
