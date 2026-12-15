@@ -11,7 +11,7 @@ from sqlalchemy import delete, select, text
 from app.modules.graph.adapters.persistence.edge_repository import (
     SqlAlchemyEdgeRepository,
 )
-from app.modules.graph.adapters.persistence.models import NodePointModel
+from app.modules.graph.adapters.persistence.models import EdgePointModel, NodePointModel
 from app.modules.graph.adapters.persistence.node_points import rebuild_points
 from app.modules.graph.adapters.persistence.node_repository import (
     SqlAlchemyNodeRepository,
@@ -174,3 +174,75 @@ async def test_a_search_through_a_connection_reads_the_linked_items_points(
 
     # Either end of the connection counts, and only the poster's other end is near.
     assert [hit.node.name for hit in hits] == ["Poster"]
+
+
+async def _edge_points(session: AsyncSession, edge: Edge) -> set[Row]:
+    rows = await session.execute(
+        select(EdgePointModel).where(EdgePointModel.edge_id == edge.id)
+    )
+    return {
+        (r.owner_id, r.field, r.sub_key, r.position, r.lat, r.lon)
+        for r in rows.scalars()
+    }
+
+
+async def _connection(
+    session: AsyncSession, owner_id: uuid.UUID | None = OWNER
+) -> Edge:
+    source = await _item(session, owner_id)
+    target = await _item(session, owner_id)
+    edge = Edge.create(
+        owner_id=OWNER,
+        source_id=source.id,
+        target_id=target.id,
+        type="seen-at",
+        attributes=ATTRIBUTES,
+    )
+    edge.owner_id = owner_id
+    await SqlAlchemyEdgeRepository(session).add(edge)
+    return edge
+
+
+async def test_points_follow_a_connection_as_it_is_added_saved_and_purged(
+    db_session: AsyncSession,
+) -> None:
+    """A connection's points are kept as an item's are."""
+    repository = SqlAlchemyEdgeRepository(db_session)
+    edge = await _connection(db_session)
+    assert await _edge_points(db_session, edge) == _expected(OWNER, ATTRIBUTES)
+
+    edge.attributes = {"where": {"lat": 1, "lon": 2}}
+    await repository.save(edge)
+    assert await _edge_points(db_session, edge) == {(OWNER, "where", "", 0, 1.0, 2.0)}
+
+    await repository.purge(edge.id)
+    assert await _edge_points(db_session, edge) == set()
+
+
+async def test_claiming_and_rebuilding_reach_a_connections_points(
+    db_session: AsyncSession,
+) -> None:
+    """They change hands with the connection, and a restore makes them again."""
+    edge = await _connection(db_session, None)
+    await SqlAlchemyEdgeRepository(db_session).claim_orphaned(
+        OWNER, legacy_owner_ids=frozenset()
+    )
+    assert await _edge_points(db_session, edge) == _expected(OWNER, ATTRIBUTES)
+    await db_session.execute(delete(EdgePointModel))
+
+    await rebuild_points(await db_session.connection(), OWNER)
+
+    assert await _edge_points(db_session, edge) == _expected(OWNER, ATTRIBUTES)
+
+
+async def test_the_connection_migration_fills_in_what_the_domain_would(
+    db_session: AsyncSession,
+) -> None:
+    """The one-off SQL for connections agrees with `points_of` too."""
+    migration = importlib.import_module("app.alembic.versions.d9e5a1c3f7b2_edge_points")
+    edge = await _connection(db_session)
+    await db_session.execute(delete(EdgePointModel))
+
+    await db_session.execute(text(migration.BACKFILL))
+
+    assert await _edge_points(db_session, edge) == _expected(OWNER, ATTRIBUTES)

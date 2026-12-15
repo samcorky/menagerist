@@ -45,6 +45,7 @@ from sqlalchemy.types import UserDefinedType
 
 from app.modules.graph.adapters.persistence.models import (
     EdgeModel,
+    EdgePointModel,
     NodeFavouriteModel,
     NodeModel,
     NodePointModel,
@@ -414,16 +415,20 @@ def _in_outline(
     ]
 
 
-def _by_place(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
-    """Items with a point of this field near the place, or inside the box.
+def _by_place(
+    condition: FieldCondition,
+    ctx: ResolvedQuery,
+    points: type[NodePointModel | EdgePointModel] = NodePointModel,
+) -> _Bool:
+    """Items (or connections) with a point of this field near the place, or in the box.
 
-    Read from `node_points`, so an index finds them without reading the items.
+    Read from their table of points, so an index finds them without reading them.
     """
     operand = condition.value
-    lat, lon = NodePointModel.lat, NodePointModel.lon
+    lat, lon = points.lat, points.lon
     where: list[_Bool] = [
-        NodePointModel.field == condition.key,
-        NodePointModel.sub_key == (condition.sub_key or ""),
+        points.field == condition.key,
+        points.sub_key == (condition.sub_key or ""),
     ]
     if isinstance(operand, AreaRef):
         where += _in_outline(lat, lon, ctx.areas[operand.area])
@@ -442,6 +447,8 @@ def _by_place(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
         reach = math.degrees(near.radius_m / EARTH_RADIUS_M) + 1e-9
         where += [lat >= near.lat - reach, lat <= near.lat + reach]
         where.append(_metres(lat, lon, near.lat, near.lon) <= near.radius_m)
+    if points is EdgePointModel:
+        return EdgeModel.id.in_(select(EdgePointModel.edge_id).where(*where))
     return NodeModel.id.in_(select(NodePointModel.node_id).where(*where))
 
 
@@ -453,7 +460,8 @@ def _field_test(
 ) -> _Bool:
     """The condition's test with a complement read as its positive; never NULL."""
     if condition.op in {"near", "within", "in_area"}:
-        return _by_place(condition, ctx)
+        on_edge = attributes is EdgeModel.attributes
+        return _by_place(condition, ctx, EdgePointModel if on_edge else NodePointModel)
     op = COMPLEMENT_OPERATORS.get(condition.op, condition.op)
     operand = (
         None

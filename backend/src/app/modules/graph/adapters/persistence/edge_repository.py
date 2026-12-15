@@ -5,7 +5,8 @@ import structlog
 from sqlalchemy import and_, column, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from app.modules.graph.adapters.persistence.models import EdgeModel
+from app.modules.graph.adapters.persistence.models import EdgeModel, EdgePointModel
+from app.modules.graph.adapters.persistence.node_points import write_edge_points
 from app.modules.graph.domain.edge import Edge
 from app.platform.keyset import keyset_page, text_column, timestamp_column
 from app.platform.orm_mixins import claim_rows, owned_by
@@ -104,12 +105,14 @@ class SqlAlchemyEdgeRepository:
         logger.debug("adding edge", edge_id=edge.id)
         self._session.add(_to_model(edge))
         await self._session.flush()
+        await write_edge_points(self._session, edge.id, edge.owner_id, edge.attributes)
 
     async def save(self, edge: Edge) -> None:
         """Persist changes to an existing edge."""
         logger.debug("saving edge", edge_id=edge.id)
         await self._session.merge(_to_model(edge))
         await self._session.flush()
+        await write_edge_points(self._session, edge.id, edge.owner_id, edge.attributes)
 
     async def get(self, edge_id: uuid.UUID, *, scope: ContentFilter) -> Edge | None:
         """Return the edge with `edge_id`, or `None` if missing, deleted or unseen."""
@@ -325,4 +328,5 @@ class SqlAlchemyEdgeRepository:
         self, owner_id: uuid.UUID, *, legacy_owner_ids: frozenset[uuid.UUID]
     ) -> int:
         """Give `owner_id` every connection with no owner or a legacy owner."""
+        await claim_rows(self._session, EdgePointModel, owner_id, legacy_owner_ids)
         return await claim_rows(self._session, EdgeModel, owner_id, legacy_owner_ids)
