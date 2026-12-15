@@ -109,6 +109,7 @@ export function totalKey(total: Total): string {
 		total.type ?? null,
 		total.key ?? null,
 		total.origin ?? null,
+		total.on ?? null,
 		total.by ?? null,
 		total.of?.type ?? null,
 		total.of?.key ?? null,
@@ -293,7 +294,8 @@ function fieldFor(catalogue: Catalogue, total: Total): FieldInfo | undefined {
 
 /** "Total price", "Average rating", or "Items"; the key when the field has gone. */
 export function describeTotal(total: Total, catalogue: Catalogue): string {
-	if (total.fn === 'count' && !total.key && !total.origin) return 'Items';
+	if (total.fn === 'count' && !total.key && !total.origin)
+		return total.on === 'connections' ? 'Connections' : 'Items';
 	const field = fieldFor(catalogue, total);
 	const name = (field?.label ?? total.key ?? 'field').toLowerCase();
 	const titled = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;

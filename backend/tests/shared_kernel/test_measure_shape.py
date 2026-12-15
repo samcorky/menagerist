@@ -15,6 +15,8 @@ from app.shared_kernel.measure_shape import (
         {"fn": "avg", "origin": "p1"},
         {"fn": "distinct", "type": "film", "key": "format", "origin": None},
         {"fn": "count", "type": None, "key": None, "origin": None},
+        {"fn": "count", "on": "connections"},
+        {"fn": "sum", "type": "bought-from", "key": "paid", "on": "connections"},
     ],
 )
 def test_a_well_formed_measure_has_no_problem(raw: dict[str, object]) -> None:
@@ -40,6 +42,8 @@ def test_a_well_formed_measure_has_no_problem(raw: dict[str, object]) -> None:
         ({"fn": "sum", "type": 3, "key": "k"}, "`type` must be a non-empty"),
         ({"fn": "sum", "origin": "x" * 201}, "`origin` must be a non-empty"),
         ({"fn": "sum", "type": "t", "key": "a\x00"}, "`key` must be a non-empty"),
+        ({"fn": "count", "on": "items"}, "`on` is connections"),
+        ({"fn": "count", "on": 3}, "`on` is connections"),
     ],
 )
 def test_a_malformed_measure_says_what_is_wrong(raw: object, problem: str) -> None:
@@ -110,3 +114,14 @@ def test_a_split_by_part_of_a_place_names_its_field(
 ) -> None:
     """The measured field, or the one `of` names, says where the parts come from."""
     assert (measure_shape_problem(measure, kept=True) is None) is good
+
+
+def test_a_total_of_connections_is_not_split_and_is_not_a_repeat_of_items() -> None:
+    """A kept total of connections takes no split, and is not a repeat of items."""
+    paid = {"fn": "sum", "type": "bought-from", "key": "paid"}
+
+    assert "cannot be split" in (
+        measure_shape_problem({**paid, "on": "connections", "by": "tag"}, kept=True)
+        or ""
+    )
+    assert duplicate_measure_problem([paid, {**paid, "on": "connections"}]) is None

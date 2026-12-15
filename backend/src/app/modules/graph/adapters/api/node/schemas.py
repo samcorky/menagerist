@@ -917,6 +917,12 @@ class NodeMeasureRequest(RequestModel):
         json_schema_extra={
             "examples": [
                 {"fn": "sum", "type": "film", "key": "price"},
+                {
+                    "fn": "sum",
+                    "type": "bought-from",
+                    "key": "paid",
+                    "on": "connections",
+                },
                 {"fn": "avg", "origin": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"},
                 {"fn": "count"},
             ]
@@ -942,6 +948,16 @@ class NodeMeasureRequest(RequestModel):
         description=(
             "Id of a saved field, to read every item type field copied from it "
             + "instead of naming `type` and `key`."
+        ),
+    )
+    on: Literal["connections"] | None = Field(
+        None,
+        description=(
+            "`connections` to read the connections that touch the matching items "
+            + "(each counted once, whichever end matched) instead of the items "
+            + "themselves: `type` and `key` then name a connection type and one of "
+            + "its fields, and `count` with no field counts the connections. "
+            + "Not with a grouping."
         ),
     )
 

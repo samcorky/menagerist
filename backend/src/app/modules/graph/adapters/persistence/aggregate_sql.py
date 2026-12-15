@@ -67,21 +67,28 @@ def _numeric(j: _Expr) -> _Expr:
     return _typed(j, "number", case((in_range, cast(j, Numeric)), else_=sql_null()))
 
 
-def _currency(source: MeasureSource) -> _Expr:
-    return _str(NodeModel.attributes[source.key]["currency"])
+type _Subject = type[NodeModel] | type[EdgeModel]
 
 
-def _value(kind: str, fn: str) -> Callable[[MeasureSource], _Expr]:
-    """What one source reads, for a field of this kind."""
+def _currency(subject: _Subject) -> Callable[[MeasureSource], _Expr]:
+    def read(source: MeasureSource) -> _Expr:
+        return _str(subject.attributes[source.key]["currency"])
+
+    return read
+
+
+def _value(kind: str, fn: str, subject: _Subject) -> Callable[[MeasureSource], _Expr]:
+    """What one source reads, for a field of this kind, on an item or a connection."""
+    currency = _currency(subject)
 
     def read(source: MeasureSource) -> _Expr:
-        j = NodeModel.attributes[source.key]
+        j = subject.attributes[source.key]
         if kind in _NUMERIC:
             return _numeric(j)
         if kind == MONEY:
             # An amount with no currency is no amount, as in memory.
             return case(
-                (_currency(source).is_not(None), _numeric(j["value"])),
+                (currency(source).is_not(None), _numeric(j["value"])),
                 else_=sql_null(),
             )
         if kind == "boolean":
@@ -99,24 +106,27 @@ def _value(kind: str, fn: str) -> Callable[[MeasureSource], _Expr]:
     return read
 
 
-def _by_type(measure: ResolvedMeasure, read: Callable[[MeasureSource], _Expr]) -> _Expr:
+def _by_type(
+    measure: ResolvedMeasure,
+    read: Callable[[MeasureSource], _Expr],
+    subject: _Subject = NodeModel,
+) -> _Expr:
     """The expression that reads each item through the source for its type."""
     return case(
-        *(
-            (NodeModel.type.in_(source.types), read(source))
-            for source in measure.sources
-        ),
+        *((subject.type.in_(source.types), read(source)) for source in measure.sources),
         else_=sql_null(),
     )
 
 
-def _function(measure: ResolvedMeasure, expr: _Expr) -> _Expr:
+def _function(
+    measure: ResolvedMeasure, expr: _Expr, subject: _Subject = NodeModel
+) -> _Expr:
     fn = measure.measure.fn
     if fn == "count":
         return func.count(expr)
     if fn == "missing":
         types = [slug for source in measure.sources for slug in source.types]
-        return func.count().filter(NodeModel.type.in_(types)) - func.count(expr)
+        return func.count().filter(subject.type.in_(types)) - func.count(expr)
     if fn == "distinct":
         return func.count(distinct(expr))
     if fn == "sum":
@@ -257,12 +267,36 @@ def statement(
             else sql_null()
         )
         return build(label, func.count())
-    value = _by_type(measure, _value(measure.kind or "", measure.measure.fn))
+    value = _by_type(measure, _value(measure.kind or "", measure.measure.fn, NodeModel))
     if not measure.per_currency:
         return build(_function(measure, value))
-    currency = _by_type(measure, _currency)
+    currency = _by_type(measure, _currency(NodeModel))
     return (
         build(currency, _function(measure, value))
+        .where(currency.is_not(None), value.is_not(None))
+        .group_by(currency)
+        .order_by(currency.collate(_C))
+    )
+
+
+def connection_statement(measure: ResolvedMeasure) -> Select[Any]:
+    """The `SELECT` for one measure over connections, to which the caller adds a filter.
+
+    The twin of `statement` reading the connection's own fields: `type` is the
+    connection's type and the value comes from its attributes. A count with no
+    field counts the connections.
+    """
+    if not measure.sources:
+        return select(func.count()).select_from(EdgeModel)
+    value = _by_type(
+        measure, _value(measure.kind or "", measure.measure.fn, EdgeModel), EdgeModel
+    )
+    if not measure.per_currency:
+        return select(_function(measure, value, EdgeModel)).select_from(EdgeModel)
+    currency = _by_type(measure, _currency(EdgeModel), EdgeModel)
+    return (
+        select(currency, _function(measure, value, EdgeModel))
+        .select_from(EdgeModel)
         .where(currency.is_not(None), value.is_not(None))
         .group_by(currency)
         .order_by(currency.collate(_C))

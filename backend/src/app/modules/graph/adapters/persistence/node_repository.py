@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import (
 
 from app.modules.graph.adapters.persistence.aggregate_sql import (
     ITEMS,
+    connection_statement as aggregate_connection_statement,
     group_values as group_values_of,
     outside as aggregate_outside,
     read as read_aggregate,
@@ -35,6 +36,7 @@ from app.modules.graph.adapters.persistence.aggregate_sql import (
     statement as aggregate_statement,
 )
 from app.modules.graph.adapters.persistence.models import (
+    EdgeModel,
     NodeFavouriteModel,
     NodeModel,
     NodePointModel,
@@ -680,6 +682,37 @@ class SqlAlchemyNodeRepository:
             stmt = aggregate_statement(measure).where(_in_scope(scope))
             if where is not None:
                 stmt = stmt.where(where)
+            rows = (await self._run(stmt, resolved)).all()
+            answers.append(read_aggregate(measure, rows))
+        return answers
+
+    async def aggregate_connections(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        measures: Sequence[ResolvedMeasure],
+    ) -> builtins.list[MeasureValue]:
+        """Evaluate each measure over the live connections touching matching nodes."""
+        logger.debug("aggregating connections", measures=len(measures))
+        where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
+        await _jit_off_for_text(self._session, has_text=_has_text(resolved))
+        visible = select(NodeModel.id).where(_in_scope(scope))
+        matched = select(NodeModel.id).where(_in_scope(scope))
+        if where is not None:
+            matched = matched.where(where)
+        answers: builtins.list[MeasureValue] = []
+        for measure in measures:
+            stmt = aggregate_connection_statement(measure).where(
+                EdgeModel.deleted_at.is_(None),
+                owned_by(EdgeModel, scope.user_id),
+                EdgeModel.source_id.in_(visible),
+                EdgeModel.target_id.in_(visible),
+                or_(
+                    EdgeModel.source_id.in_(matched),
+                    EdgeModel.target_id.in_(matched),
+                ),
+            )
             rows = (await self._run(stmt, resolved)).all()
             answers.append(read_aggregate(measure, rows))
         return answers

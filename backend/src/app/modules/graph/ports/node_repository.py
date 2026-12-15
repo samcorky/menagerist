@@ -206,6 +206,22 @@ class NodeRepository(Protocol):
         """
         ...
 
+    async def aggregate_connections(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        measures: Sequence[ResolvedMeasure],
+    ) -> builtins.list[MeasureValue]:
+        """Evaluate each measure over the connections touching the items that match.
+
+        A live connection counts once when at least one end is a matching item and
+        both ends are live items in `scope`. A measure reads a field of the
+        connection (its type's, with its subtypes); the rules for a value and for
+        money are those of `aggregate`.
+        """
+        ...
+
     async def aggregate_groups(
         self,
         *,

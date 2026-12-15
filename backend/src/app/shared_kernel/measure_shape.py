@@ -19,13 +19,17 @@ from app.shared_kernel.place_parts import PLACE_PARTS
 FUNCTIONS: Final[frozenset[str]] = frozenset(
     {"count", "missing", "sum", "avg", "min", "max", "distinct"}
 )
-MEASURE_KEYS: Final[frozenset[str]] = frozenset({"fn", "type", "key", "origin"})
+MEASURE_KEYS: Final[frozenset[str]] = frozenset({"fn", "type", "key", "origin", "on"})
 # What a kept total may be split by; the aggregate endpoint groups by more. A part of
 # an address splits by that part of a location field: `of`, or the measured field.
 SPLITS: Final[frozenset[str]] = frozenset({"type", "tag", *PLACE_PARTS})
 STORED_MEASURE_KEYS: Final[frozenset[str]] = MEASURE_KEYS | {"by", "of"}
 _PLACE_KEYS: Final[frozenset[str]] = frozenset({"type", "key", "origin"})
 MAX_FIELD_TEXT: Final = 200
+# What a measure reads: the items a query matches (the default), or the connections
+# that touch them, each counted once whichever end matched. A connection measure
+# names a connection type's field in `type` and `key`.
+CONNECTIONS: Final = "connections"
 
 
 def _text_problem(raw: Mapping[str, Any], name: str) -> str | None:
@@ -73,7 +77,10 @@ def duplicate_measure_problem(measures: Sequence[Mapping[str, Any]]) -> str | No
     for measure in measures:
         of = measure.get("of") or {}
         key = (
-            *(measure.get(name) for name in ("fn", "type", "key", "origin", "by")),
+            *(
+                measure.get(name)
+                for name in ("fn", "type", "key", "origin", "by", "on")
+            ),
             *(of.get(name) for name in ("type", "key", "origin")),
         )
         if key in seen:
@@ -99,6 +106,17 @@ def _place_problem(raw: Mapping[str, Any]) -> str | None:
     return field_problem(of)
 
 
+def _on_problem(on: object, split: object) -> str | None:
+    """What is wrong with `on` and the split it comes with, or None."""
+    if on is not None and on != CONNECTIONS:
+        return f"`on` is {CONNECTIONS}, or left out for items."
+    if split is not None and (not isinstance(split, str) or split not in SPLITS):
+        return f"`by` is one of {', '.join(sorted(SPLITS))}."
+    if on is not None and split is not None:
+        return "A total of connections cannot be split yet."
+    return None
+
+
 def measure_shape_problem(raw: object, *, kept: bool = False) -> str | None:
     """What is wrong with the shape of a measure, or None when it is well formed.
 
@@ -110,8 +128,9 @@ def measure_shape_problem(raw: object, *, kept: bool = False) -> str | None:
     if unknown:
         return f"Unknown measure property: {sorted(unknown)[0]}."
     split = raw.get("by")
-    if split is not None and (not isinstance(split, str) or split not in SPLITS):
-        return f"`by` is one of {', '.join(sorted(SPLITS))}."
+    problem = _on_problem(raw.get("on"), split)
+    if problem is not None:
+        return problem
     problem = _place_problem(raw)
     if problem is not None:
         return problem

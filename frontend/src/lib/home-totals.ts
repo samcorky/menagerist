@@ -27,6 +27,7 @@ function measureOf(value: unknown): Total | null {
 		const part = text(raw[name]);
 		if (part !== undefined) total[name] = part;
 	}
+	if (raw.on === 'connections') total.on = 'connections';
 	if (isSplit(raw.by)) total.by = raw.by;
 	if (isPlacePart(raw.by) && typeof raw.of === 'object' && raw.of !== null) {
 		const of: PlaceField = {};

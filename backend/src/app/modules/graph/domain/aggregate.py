@@ -11,7 +11,11 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
 from app.modules.graph.domain.query import InvalidQueryError, RelationshipInfo
-from app.shared_kernel.measure_shape import field_problem, measure_shape_problem
+from app.shared_kernel.measure_shape import (
+    CONNECTIONS,
+    field_problem,
+    measure_shape_problem,
+)
 from app.shared_kernel.place_parts import PLACE_PARTS
 
 MAX_MEASURES: Final = 10
@@ -67,12 +71,21 @@ class Measure:
 
     A field is one item type's field (`type` and `key`), or every type field
     copied from one saved field (`origin`). `count` with no field counts the items.
+    With `on` of connections the field is a connection type's and the measure reads
+    the connections touching the matched items, each once; `count` with no field
+    counts those connections.
     """
 
     fn: AggregateFn
     type: str | None = None
     key: str | None = None
     origin: str | None = None
+    on: Literal["items", "connections"] = "items"
+
+    @property
+    def on_connections(self) -> bool:
+        """Whether the measure reads connections rather than items."""
+        return self.on == CONNECTIONS
 
     @property
     def has_field(self) -> bool:
@@ -160,7 +173,11 @@ def parse_measure(raw: object, path: str) -> Measure:
     shaped = cast("Mapping[str, Any]", raw)
     type_slug, key, origin = _field_ref(shaped, path)
     return Measure(
-        fn=cast("AggregateFn", shaped["fn"]), type=type_slug, key=key, origin=origin
+        fn=cast("AggregateFn", shaped["fn"]),
+        type=type_slug,
+        key=key,
+        origin=origin,
+        on=cast("Literal['items', 'connections']", shaped.get("on") or "items"),
     )
 
 
