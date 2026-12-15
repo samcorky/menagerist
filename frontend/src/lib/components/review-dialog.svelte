@@ -210,8 +210,8 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Fill in from {providerLabel}" size="xl">
-		<div class="mt-2 space-y-3" aria-live="polite">
+	<ResponsiveDialog.Content title="Fill in from {providerLabel}" size="xl" pinned>
+		<ResponsiveDialog.Body class="space-y-3 px-1" aria-live="polite">
 			{#if loading && !review}
 				<p class="text-sm text-muted-foreground">Looking…</p>
 			{:else if failure}
@@ -264,8 +264,8 @@
 					<p class="text-xs text-muted-foreground">{review.attribution}</p>
 				{/if}
 			{/if}
-		</div>
-		<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer class="flex-wrap items-center justify-between">
 			<div>
 				{#if review && review.can_apply && hasEmpty}
 					<Button type="button" variant="ghost" onclick={tickAllEmpty}>Accept all empty</Button>
@@ -285,6 +285,6 @@
 							: 'Apply'}
 				</Button>
 			</div>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

@@ -263,8 +263,8 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Fill in from your sources" size="xl">
-		<div class="mt-2 space-y-3" aria-live="polite">
+	<ResponsiveDialog.Content title="Fill in from your sources" size="xl" pinned>
+		<ResponsiveDialog.Body class="space-y-3 px-1" aria-live="polite">
 			{#if loading && !review}
 				<p class="text-sm text-muted-foreground">Looking…</p>
 			{:else if failure}
@@ -416,8 +416,8 @@
 					<p class="text-xs text-muted-foreground">{credit}</p>
 				{/each}
 			{/if}
-		</div>
-		<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer class="flex-wrap items-center justify-between">
 			<div>
 				{#if hasEmpty}
 					<Button type="button" variant="ghost" onclick={acceptEmpty}>Accept all empty</Button>
@@ -433,6 +433,6 @@
 					{applying ? 'Applying…' : `Apply (${count})`}
 				</Button>
 			</div>
-		</div>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
