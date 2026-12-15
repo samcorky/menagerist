@@ -70,7 +70,7 @@ class CreateEdgesRequest(RequestModel):
 
     Attributes apply to every edge, and `attributes_by_target` adds values for one
     target's edge over them. A target already connected to the source
-    by an edge of the same type is skipped, not duplicated.
+    by an edge of the same type is skipped, not duplicated, unless `again` is set.
     """
 
     model_config = ConfigDict(
@@ -105,6 +105,14 @@ class CreateEdgesRequest(RequestModel):
         description=_REVERSE_DESCRIPTION,
     )
 
+    again: bool = Field(
+        description=(
+            "Connect a target that is already connected once more, each connection "
+            + "with its own details."
+        ),
+        default=False,
+    )
+
     def to_command(self) -> CreateEdgesCommand:
         """Convert this request into a `CreateEdgesCommand`."""
         return CreateEdgesCommand(
@@ -114,6 +122,7 @@ class CreateEdgesRequest(RequestModel):
             attributes=self.attributes,
             attributes_by_target=self.attributes_by_target,
             reverse=self.reverse,
+            again=self.again,
         )
 
 

@@ -170,16 +170,22 @@ function isEmpty(value: unknown, prop: JsonSchemaProperty): boolean {
 export function summaryItems(
 	attributes: Record<string, unknown> | null | undefined,
 	schema: AttributesSchema | null | undefined,
-	surface: Surface
+	surface: Surface,
+	/** With no highlights chosen, show the first filled fields, so like things can be told apart. */
+	fallback = false
 ): SummaryItem[] {
 	if (!schema || !attributes) return [];
 	const items: SummaryItem[] = [];
 	const list: HighlightList = surface === 'connection' ? 'connection' : 'card';
-	const entries = normaliseHighlights(
+	const chosen = normaliseHighlights(
 		readHighlights(schema, list),
 		schema.properties,
 		maxHighlights(list)
 	);
+	const entries =
+		chosen.length === 0 && fallback
+			? Object.keys(schema.properties).map((key) => ({ key, column: undefined }))
+			: chosen;
 	for (const { key, column } of entries) {
 		if (items.length >= SURFACE_LIMITS[surface]) break;
 		let prop = schema.properties[key];

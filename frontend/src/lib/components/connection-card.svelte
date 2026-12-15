@@ -19,6 +19,7 @@
 		look,
 		showSourcePicture = true,
 		doesNotFit = false,
+		repeated = false,
 		attributes,
 		schema,
 		onedit,
@@ -31,6 +32,8 @@
 		/** Whether the type lets a source's picture stand in when the item has no cover. */
 		showSourcePicture?: boolean;
 		doesNotFit?: boolean;
+		/** Another card joins the same two items in the same way. */
+		repeated?: boolean;
 		/** The connection's own details, and the fields its relationship gives them. */
 		attributes: Record<string, unknown>;
 		schema: AttributesSchema | null;
@@ -85,7 +88,7 @@
 			{/if}
 		</div>
 		{#if schema}
-			<NodeSummary {attributes} {schema} surface="connection" size="sm" wrap />
+			<NodeSummary {attributes} {schema} surface="connection" size="sm" wrap fallback={repeated} />
 		{/if}
 	</div>
 	<div class="mt-auto flex justify-end gap-0.5 px-1 pb-1">

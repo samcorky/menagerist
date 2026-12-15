@@ -9,7 +9,8 @@
 		schema,
 		surface,
 		size = 'sm',
-		wrap = false
+		wrap = false,
+		fallback = false
 	}: {
 		attributes: Record<string, unknown> | null | undefined;
 		schema: AttributesSchema | null | undefined;
@@ -17,9 +18,11 @@
 		size?: 'sm' | 'md';
 		/** Let values flow onto further lines instead of truncating on one. */
 		wrap?: boolean;
+		/** Show the first filled fields where none is highlighted. */
+		fallback?: boolean;
 	} = $props();
 
-	let items = $derived(summaryItems(attributes, schema, surface));
+	let items = $derived(summaryItems(attributes, schema, surface, fallback));
 </script>
 
 {#if items.length > 0}

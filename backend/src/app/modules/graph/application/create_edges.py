@@ -46,7 +46,8 @@ class CreateEdgesCommand:
     one target's edge over them (each person's part). A target already connected to the
     source by an edge of the same type is skipped, not duplicated. With `reverse`,
     `source_id` is the shared node and each target starts its own edge into it
-    ("these twelve, each stored in Box 3").
+    ("these twelve, each stored in Box 3"). With `again`, a target already connected
+    gets another edge of its own, for recording each occasion separately.
     """
 
     source_id: uuid.UUID
@@ -55,6 +56,7 @@ class CreateEdgesCommand:
     attributes: dict[str, Any] = field(default_factory=dict)
     attributes_by_target: dict[uuid.UUID, dict[str, Any]] = field(default_factory=dict)
     reverse: bool = False
+    again: bool = False
 
 
 @dataclass(kw_only=True)
@@ -159,8 +161,12 @@ class CreateEdges(
             if shared is None:
                 raise NodeNotFoundError(f"Node {command.source_id} not found")
 
-            existing = await _existing_targets(
-                repos, command.source_id, command.type, scope
+            existing = (
+                set()
+                if command.again
+                else await _existing_targets(
+                    repos, command.source_id, command.type, scope
+                )
             )
 
             # Check every endpoint before writing, so a bad one creates nothing.

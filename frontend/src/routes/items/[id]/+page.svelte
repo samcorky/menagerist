@@ -95,6 +95,7 @@
 	import ConnectionCard from '$lib/components/connection-card.svelte';
 	import { familySections, groupConnections } from '$lib/connection-groups';
 	import { asApplied } from '$lib/edge-types';
+	import { connectedTo } from '$lib/record-connect';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { typeLook as itemTypeLook } from '$lib/item-type-look';
 	import {
@@ -440,6 +441,23 @@
 	let chosenReading = $derived(
 		edgeChoices.find((c) => c.typeSlug === newEdgeType && c.reverse === newEdgeReverse)
 	);
+	// A connection type with its own fields can join the same two items again, each time with its
+	// own details; one without would only repeat itself, so the server skips it.
+	let chosenHasFields = $derived(
+		Object.keys(
+			(edgeTypesById.get(newEdgeType)?.attributes_schema as AttributesSchema | null)?.properties ??
+				{}
+		).length > 0
+	);
+	let alreadyJoined = $derived.by(() => {
+		if (!chosenHasFields) return [];
+		const ids = connectedTo(
+			edges.filter((e) => e.type === newEdgeType),
+			nodeId
+		);
+		return selectedTargets.filter((target) => ids.has(target.id));
+	});
+
 	// The item types allowed at the end the picked items take.
 	let otherEndTypes = $derived(
 		chosenReading?.pickedTypes ?? edgeTypesById.get(newEdgeType)?.target_types ?? []
@@ -967,6 +985,7 @@
 				target_ids: selectedTargets.map((t) => t.id),
 				type: newEdgeType.trim(),
 				reverse: newEdgeReverse,
+				again: alreadyJoined.length > 0,
 				attributes: rowsToAttributes(
 					newEdgeRows,
 					edgeTypesById.get(newEdgeType)?.attributes_schema as AttributesSchema | null
@@ -1192,6 +1211,10 @@
 				{@const other = nodesById.get(otherNodeId(edge))}
 				<li class="flex sm:min-w-0">
 					<ConnectionCard
+						repeated={edges.some(
+							(e) =>
+								e.id !== edge.id && e.type === edge.type && otherNodeId(e) === otherNodeId(edge)
+						)}
 						itemId={otherNodeId(edge)}
 						{other}
 						look={itemTypeLook(other?.type, nodeTypes)}
@@ -1738,6 +1761,13 @@
 									{/if}
 								</div>
 							</div>
+
+							{#if alreadyJoined.length > 0}
+								<p class="text-sm text-muted-foreground">
+									Already connected to {alreadyJoined.map((t) => t.name).join(', ')}. This adds
+									another, with its own details.
+								</p>
+							{/if}
 
 							{#if edgeTypesById.get(newEdgeType)?.attributes_schema}
 								<div class="space-y-2">
