@@ -37,11 +37,16 @@ const FUNCTIONS_BY_KIND: Readonly<Record<string, readonly TotalFunction[]>> = {
 /** The "field" that counts items: no field at all, so it is there with or without any types. */
 export const ITEMS_KIND = 'items';
 
+/** The "field" that counts connections, as `ITEMS_KIND` counts items. */
+export const CONNECTIONS_KIND = 'connections';
+
 const DATE_KINDS = new Set(['date', 'partialdate']);
 
 /** The functions a total of this kind of field can take; none when it cannot be totalled. */
 export function functionsFor(kind: string): readonly TotalFunction[] {
-	return kind === ITEMS_KIND ? ['count'] : (FUNCTIONS_BY_KIND[kind] ?? []);
+	return kind === ITEMS_KIND || kind === CONNECTIONS_KIND
+		? ['count']
+		: (FUNCTIONS_BY_KIND[kind] ?? []);
 }
 
 /** "Total", "Average", "Lowest", "Highest"; "Earliest" and "Latest" for a date. */
@@ -167,7 +172,7 @@ export function collectionTotalsQuery(collectionId: string): Query {
 }
 
 /** The fields a type holds itself: not an archived one, a column, or one its parent also has. */
-function ownFields(catalogue: Catalogue): FieldInfo[] {
+function ownFields(catalogue: Pick<Catalogue, 'types' | 'fields'>): FieldInfo[] {
 	const parents = new Map(catalogue.types.map((t) => [t.slug, t.parent ?? null]));
 	const keysOf = new Map<string, Set<string>>();
 	for (const field of catalogue.fields) {
@@ -252,7 +257,7 @@ export type TotalChoice = {
 	value: string;
 	label: string;
 	kind: string;
-	field: Pick<Total, 'type' | 'key' | 'origin'>;
+	field: Pick<Total, 'type' | 'key' | 'origin' | 'on'>;
 };
 
 /**
@@ -279,13 +284,35 @@ export function totalChoices(
 			field: { type: field.type, key: field.key }
 		});
 	}
+	for (const field of ownFields(catalogue.connections ?? { types: [], fields: [] })) {
+		if (functionsFor(field.kind).length === 0) continue;
+		choices.push({
+			value: `connections:${field.type}/${field.key}`,
+			label: `${field.label} (${field.typeLabel}, connections)`,
+			kind: field.kind,
+			field: { type: field.type, key: field.key, on: 'connections' }
+		});
+	}
 	choices.sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
 	// Last, so the menu still opens on a field; the only choice when there are no fields yet.
+	if (catalogue.connections?.types.length) {
+		choices.push({
+			value: CONNECTIONS_KIND,
+			label: 'Number of connections',
+			kind: CONNECTIONS_KIND,
+			field: { on: 'connections' }
+		});
+	}
 	choices.push({ value: ITEMS_KIND, label: 'Number of items', kind: ITEMS_KIND, field: {} });
 	return choices;
 }
 
 function fieldFor(catalogue: Catalogue, total: Total): FieldInfo | undefined {
+	if (total.on === 'connections') {
+		return catalogue.connections?.fields.find(
+			(f) => f.subKey === undefined && f.type === total.type && f.key === total.key
+		);
+	}
 	if (total.origin) return catalogue.fields.find((f) => originOf(f) === total.origin);
 	return catalogue.fields.find(
 		(f) => f.subKey === undefined && f.type === total.type && f.key === total.key
@@ -294,15 +321,17 @@ function fieldFor(catalogue: Catalogue, total: Total): FieldInfo | undefined {
 
 /** "Total price", "Average rating", or "Items"; the key when the field has gone. */
 export function describeTotal(total: Total, catalogue: Catalogue): string {
+	const what = total.on === 'connections' ? 'connections' : 'items';
 	if (total.fn === 'count' && !total.key && !total.origin)
-		return total.on === 'connections' ? 'Connections' : 'Items';
+		return what === 'connections' ? 'Connections' : 'Items';
 	const field = fieldFor(catalogue, total);
 	const name = (field?.label ?? total.key ?? 'field').toLowerCase();
 	const titled = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-	if (total.fn === 'count') return `${titled}: items with a place`;
-	if (total.fn === 'missing') return `${titled}: items without a place`;
+	if (total.fn === 'count') return `${titled}: ${what} with a place`;
+	if (total.fn === 'missing') return `${titled}: ${what} without a place`;
 	if (total.fn === 'distinct') return `${titled} countries`;
-	return `${functionLabel(total.fn, field?.kind ?? null)} ${name}`;
+	const read = `${functionLabel(total.fn, field?.kind ?? null)} ${name}`;
+	return what === 'connections' ? `${read} on connections` : read;
 }
 
 /** One total's figure for each group, and for the groups the limit left out. */

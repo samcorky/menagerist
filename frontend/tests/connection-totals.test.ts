@@ -34,3 +34,41 @@ describe('totals of connections', () => {
 		expect(describeTotal({ fn: 'count' }, emptyCatalogue)).toBe('Items');
 	});
 });
+
+describe('the Add a total menu', () => {
+	const connections = {
+		types: [{ slug: 'bought-from', label: 'Bought from', parent: null }],
+		fields: [
+			{
+				type: 'bought-from',
+				typeLabel: 'Bought from',
+				key: 'paid',
+				label: 'Paid',
+				kind: 'number',
+				prop: {},
+				archived: false
+			}
+		]
+	};
+
+	it('offers a connection type’s fields and a count, only once they are known', async () => {
+		const { totalChoices } = await import('$lib/totals');
+		const without = totalChoices({ types: [], fields: [] } as unknown as Catalogue);
+		expect(without.map((c) => c.value)).toEqual(['items']);
+
+		const choices = totalChoices({ types: [], fields: [], connections } as unknown as Catalogue);
+		expect(choices.map((c) => c.value)).toEqual([
+			'connections:bought-from/paid',
+			'connections',
+			'items'
+		]);
+		expect(choices[0].field).toEqual({ type: 'bought-from', key: 'paid', on: 'connections' });
+	});
+
+	it('names such a total after the connection', () => {
+		const catalogue = { types: [], fields: [], connections } as unknown as Catalogue;
+		expect(describeTotal({ ...paid, on: 'connections' }, catalogue)).toBe(
+			'Total paid on connections'
+		);
+	});
+});
