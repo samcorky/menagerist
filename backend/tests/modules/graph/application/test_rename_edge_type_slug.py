@@ -145,6 +145,27 @@ def test_only_searches_that_follow_a_relationship_are_renamed() -> None:
     assert rename_relationship(None, "a", "z") is None
 
 
+def test_a_total_of_connections_follows_the_rename() -> None:
+    """The field a total reads, or splits a place of, is the connection type's."""
+    stored = [
+        {"fn": "sum", "on": "connections", "type": "a", "key": "fee"},
+        {
+            "fn": "count",
+            "on": "connections",
+            "by": "country",
+            "of": {"type": "a", "key": "at"},
+        },
+        {"fn": "sum", "on": "connections", "type": "b", "key": "fee"},
+        {"fn": "sum", "type": "a", "key": "price"},
+    ]
+
+    renamed = rename_relationship(stored, "a", "z")
+
+    assert renamed[0]["type"] == "z"
+    assert renamed[1]["of"] == {"type": "z", "key": "at"}
+    assert [renamed[2]["type"], renamed[3]["type"]] == ["b", "a"]
+
+
 async def test_a_rename_works_where_no_searches_are_stored() -> None:
     """Repositories built without saved searches still rename."""
     repos = build_in_memory_graph_repos()
