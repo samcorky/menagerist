@@ -97,22 +97,22 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content {title} size="lg">
-		<div class="mt-4 space-y-3">
-			<div class="flex flex-wrap items-center gap-2">
-				<Input
-					bind:value={search}
-					placeholder="Search…"
-					aria-label={searchLabel}
-					disabled={!canSearch}
-					class="min-w-48 flex-1"
-				/>
-				{#if canSearch}
-					<Button type="button" variant="ghost" size="sm" onclick={() => (catalogueOpen = true)}>
-						Install from catalogue
-					</Button>
-				{/if}
-			</div>
+	<ResponsiveDialog.Content {title} size="lg" pinned>
+		<div class="mt-4 flex shrink-0 flex-wrap items-center gap-2">
+			<Input
+				bind:value={search}
+				placeholder="Search…"
+				aria-label={searchLabel}
+				disabled={!canSearch}
+				class="min-w-48 flex-1"
+			/>
+			{#if canSearch}
+				<Button type="button" variant="ghost" size="sm" onclick={() => (catalogueOpen = true)}>
+					Install from catalogue
+				</Button>
+			{/if}
+		</div>
+		<ResponsiveDialog.Body class="space-y-3 px-1">
 			{#if loading && presets.length === 0}
 				<p class="py-6 text-center text-sm text-muted-foreground">Loading…</p>
 			{:else if loadError}
@@ -134,12 +134,7 @@
 					</div>
 				{/if}
 			{:else}
-				<ul
-					class="max-h-80 space-y-1 overflow-y-auto transition-opacity {loading
-						? 'opacity-60'
-						: ''}"
-					aria-busy={loading}
-				>
+				<ul class="space-y-1 transition-opacity {loading ? 'opacity-60' : ''}" aria-busy={loading}>
 					{#each presets as preset (preset.id)}
 						<li class="flex items-center gap-2 rounded-md border border-input p-2">
 							<div class="min-w-0 flex-1">
@@ -155,7 +150,7 @@
 					{/each}
 				</ul>
 			{/if}
-		</div>
+		</ResponsiveDialog.Body>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 

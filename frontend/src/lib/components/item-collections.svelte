@@ -228,8 +228,8 @@
 </Card.Root>
 
 <ResponsiveDialog.Root open={pickerOpen} onOpenChange={handlePickerOpenChange}>
-	<ResponsiveDialog.Content title="Add to collection" size="md">
-		<div class="mt-4 space-y-4">
+	<ResponsiveDialog.Content title="Add to collection" size="md" pinned>
+		<ResponsiveDialog.Body class="space-y-4 px-1">
 			{#if pickerFailed}
 				<div class="flex flex-col items-start gap-2">
 					<p class="text-sm text-muted-foreground">Couldn't load your collections.</p>
@@ -238,7 +238,7 @@
 			{:else if pickerLoading && allCollections.length === 0}
 				<p class="text-sm text-muted-foreground">Loading…</p>
 			{:else if allCollections.length > 0}
-				<ul class="max-h-60 divide-y overflow-y-auto rounded-md border">
+				<ul class="divide-y rounded-md border">
 					{#each allCollections as collection (collection.id)}
 						{@const added = memberIds.has(collection.id)}
 						<li>
@@ -284,12 +284,11 @@
 					<p role="alert" class="text-sm text-destructive">{createError}</p>
 				{/if}
 			</form>
-
-			<div class="flex justify-end">
-				<Button type="button" variant="outline" onclick={() => handlePickerOpenChange(false)}>
-					Close
-				</Button>
-			</div>
-		</div>
+		</ResponsiveDialog.Body>
+		<ResponsiveDialog.Footer>
+			<Button type="button" variant="outline" onclick={() => handlePickerOpenChange(false)}>
+				Close
+			</Button>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

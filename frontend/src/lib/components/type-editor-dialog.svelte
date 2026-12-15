@@ -67,14 +67,16 @@
 </script>
 
 <ResponsiveDialog.Root bind:open={dialogOpen} onOpenChange={onDialogChange}>
-	<ResponsiveDialog.Content {title} size="xl">
-		<form bind:this={formEl} class="mt-3 space-y-4" onsubmit={onSubmit}>
-			{@render children?.()}
+	<ResponsiveDialog.Content {title} size="xl" pinned>
+		<form bind:this={formEl} class="flex min-h-0 flex-1 flex-col" onsubmit={onSubmit}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				{@render children?.()}
+			</ResponsiveDialog.Body>
 			{#if confirming}
 				<div
 					role="group"
 					aria-label="Discard changes?"
-					class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3"
+					class="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3"
 				>
 					<div>
 						<p class="font-medium">Discard changes?</p>
@@ -104,7 +106,7 @@
 					</div>
 				</div>
 			{:else}
-				<div class="flex justify-end gap-2">
+				<ResponsiveDialog.Footer>
 					<Button
 						type="button"
 						variant="ghost"
@@ -117,7 +119,7 @@
 					<Button type="submit" class="pointer-coarse:h-11" disabled={busy}>
 						{busy ? busyLabel : submitLabel}
 					</Button>
-				</div>
+				</ResponsiveDialog.Footer>
 			{/if}
 		</form>
 	</ResponsiveDialog.Content>

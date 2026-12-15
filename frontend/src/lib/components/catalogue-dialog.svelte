@@ -104,8 +104,8 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Install from catalogue" size="lg">
-		<div class="mt-4 space-y-4">
+	<ResponsiveDialog.Content title="Install from catalogue" size="lg" pinned>
+		<ResponsiveDialog.Body class="space-y-4 px-1">
 			<p class="text-sm text-muted-foreground">
 				Add ready-made saved fields and starter types. What you add is yours to edit or delete.
 			</p>
@@ -132,7 +132,7 @@
 					</Button>
 				</div>
 			{:else}
-				<div class="max-h-96 space-y-4 overflow-y-auto">
+				<div class="space-y-4">
 					{#each groups as group (group.section)}
 						<section class="space-y-1">
 							<h3 class="text-sm font-medium">{group.label}</h3>
@@ -172,6 +172,6 @@
 					{/each}
 				</div>
 			{/if}
-		</div>
+		</ResponsiveDialog.Body>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
