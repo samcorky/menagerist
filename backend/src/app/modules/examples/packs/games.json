@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 7,
+  "version": 11,
   "id": "games",
   "relationship_types": [
     {
@@ -44,6 +44,21 @@
             "x-menagerist": {
               "kind": "text"
             }
+          },
+          "played_on": {
+            "title": "Played on",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+            "x-menagerist": {
+              "kind": "partialdate"
+            }
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "number",
+            "x-menagerist": {
+              "kind": "number"
+            }
           }
         },
         "x-menagerist": {
@@ -51,6 +66,12 @@
           "layout": [
             {
               "key": "winner"
+            },
+            {
+              "key": "played_on"
+            },
+            {
+              "key": "minutes"
             }
           ],
           "required": []
@@ -1086,7 +1107,9 @@
       "to": "autumn-game-night",
       "type": "played-at",
       "attributes": {
-        "winner": "Everyone"
+        "winner": "Everyone",
+        "played_on": "2025-10",
+        "minutes": 50
       }
     },
     {
@@ -1094,7 +1117,9 @@
       "to": "autumn-game-night",
       "type": "played-at",
       "attributes": {
-        "winner": "Kit"
+        "winner": "Kit",
+        "played_on": "2025-10",
+        "minutes": 40
       }
     },
     {
@@ -1102,7 +1127,9 @@
       "to": "autumn-game-night",
       "type": "played-at",
       "attributes": {
-        "winner": "Nell"
+        "winner": "Nell",
+        "played_on": "2025-10",
+        "minutes": 35
       }
     },
     {
@@ -1110,7 +1137,9 @@
       "to": "boxing-day-marathon",
       "type": "played-at",
       "attributes": {
-        "winner": "Kit"
+        "winner": "Kit",
+        "played_on": "2025-12",
+        "minutes": 75
       }
     },
     {
@@ -1118,7 +1147,9 @@
       "to": "boxing-day-marathon",
       "type": "played-at",
       "attributes": {
-        "winner": "Nell"
+        "winner": "Nell",
+        "played_on": "2025-12",
+        "minutes": 30
       }
     },
     {
@@ -1126,7 +1157,9 @@
       "to": "boxing-day-marathon",
       "type": "played-at",
       "attributes": {
-        "winner": "Everyone"
+        "winner": "Everyone",
+        "played_on": "2025-12",
+        "minutes": 55
       }
     },
     {
@@ -1194,6 +1227,14 @@
         "tea-clipper-race",
         "ministry-of-mild-mischief",
         "lantern-harbour"
+      ],
+      "summary": [
+        {
+          "fn": "sum",
+          "type": "games-played-at",
+          "key": "minutes",
+          "on": "connections"
+        }
       ]
     },
     {
@@ -1222,6 +1263,57 @@
               "mode": "none",
               "relationship": "games-played-at",
               "direction": "out"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "played-twice",
+      "name": "Played on two nights",
+      "description": "Games that have made it to the table more than once.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "games-played-at",
+              "direction": "out",
+              "count": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "quick-plays",
+      "name": "Quick plays",
+      "description": "Games with a play of 45 minutes or less.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "games-played-at",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "games-played-at",
+                    "key": "minutes",
+                    "op": "<=",
+                    "value": 45
+                  }
+                ]
+              }
             }
           ]
         }

@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 10,
+  "version": 11,
   "id": "music",
   "presets": [
     {
@@ -60,8 +60,40 @@
       "slug": "music-went-to",
       "label": "Went to",
       "reverse_label": "Went with",
-      "description": "Who came along to a gig.",
-      "directional": true
+      "description": "Who went to a gig, and what their ticket cost.",
+      "directional": true,
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "title": "Ticket",
+            "type": "object",
+            "properties": {
+              "value": {
+                "title": "Value",
+                "type": "number"
+              },
+              "currency": {
+                "title": "Currency",
+                "type": "string"
+              }
+            },
+            "x-menagerist": {
+              "kind": "money"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "ticket"
+            }
+          ],
+          "required": []
+        }
+      }
     },
     {
       "ref": "member-of",
@@ -143,6 +175,13 @@
             "x-menagerist": {
               "kind": "partialdate"
             }
+          },
+          "inscription": {
+            "title": "Inscription",
+            "type": "string",
+            "x-menagerist": {
+              "kind": "text"
+            }
           }
         },
         "x-menagerist": {
@@ -153,6 +192,9 @@
             },
             {
               "key": "signed_on"
+            },
+            {
+              "key": "inscription"
             }
           ],
           "required": []
@@ -773,17 +815,35 @@
     {
       "from": "priya-nair",
       "to": "the-velvet-static-at-the-lamplighter",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 12,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "dan-whitcombe",
       "to": "the-velvet-static-at-the-lamplighter",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 12,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "priya-nair",
       "to": "folk-and-fuzz-night-at-cobbles",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 8,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "ines-calloway",
@@ -819,7 +879,8 @@
       "type": "signed-by",
       "attributes": {
         "surface": "Cover",
-        "signed_on": "2019-03-14"
+        "signed_on": "2019-03-14",
+        "inscription": "For the Lamplighter crowd"
       }
     },
     {
@@ -828,7 +889,8 @@
       "type": "signed-by",
       "attributes": {
         "surface": "Inner sleeve",
-        "signed_on": "2016-12-03"
+        "signed_on": "2016-12-03",
+        "inscription": "To a good listener"
       }
     },
     {
@@ -837,7 +899,8 @@
       "type": "signed-by",
       "attributes": {
         "surface": "Sleeve",
-        "signed_on": "2023-11-11"
+        "signed_on": "2023-11-11",
+        "inscription": "Play it loud"
       }
     },
     {
@@ -871,12 +934,102 @@
     {
       "ref": "the-lamplighter-nights",
       "name": "The Lamplighter nights",
-      "description": "Gigs at the Lamplighter and the venue itself.",
+      "description": "Gigs at the Lamplighter and the venue itself, with what the tickets cost.",
       "items": [
         "the-lamplighter",
         "the-velvet-static-at-the-lamplighter",
         "marguerite-odell-at-the-lamplighter"
+      ],
+      "summary": [
+        {
+          "fn": "sum",
+          "type": "music-went-to",
+          "key": "ticket",
+          "on": "connections"
+        }
       ]
+    },
+    {
+      "ref": "signed-on-cover",
+      "name": "Signed on the cover",
+      "description": "Records signed on the front cover.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "music-signed-by",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "music-signed-by",
+                    "key": "surface",
+                    "op": "=",
+                    "value": "Cover"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "vocalists",
+      "name": "Vocalists",
+      "description": "People whose role in a band includes vocals.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "music-member-of",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "music-member-of",
+                    "key": "role",
+                    "op": "~",
+                    "value": "Vocals"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "full-line-up",
+      "name": "Full line-ups",
+      "description": "Bands with three or more members.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "music-member-of",
+              "direction": "in",
+              "count": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "links": [

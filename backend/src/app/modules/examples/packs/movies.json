@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 10,
+  "version": 11,
   "id": "movies",
   "relationship_types": [
     {
@@ -50,8 +50,40 @@
       "slug": "movies-went-to",
       "label": "Went to",
       "reverse_label": "Went with",
-      "description": "Who came along to a viewing.",
-      "directional": true
+      "description": "Who came along to a viewing, and what their ticket cost.",
+      "directional": true,
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "title": "Ticket",
+            "type": "object",
+            "properties": {
+              "value": {
+                "title": "Value",
+                "type": "number"
+              },
+              "currency": {
+                "title": "Currency",
+                "type": "string"
+              }
+            },
+            "x-menagerist": {
+              "kind": "money"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "ticket"
+            }
+          ],
+          "required": []
+        }
+      }
     },
     {
       "ref": "memorabilia-for",
@@ -79,6 +111,13 @@
             "x-menagerist": {
               "kind": "partialdate"
             }
+          },
+          "inscription": {
+            "title": "Inscription",
+            "type": "string",
+            "x-menagerist": {
+              "kind": "text"
+            }
           }
         },
         "x-menagerist": {
@@ -86,6 +125,9 @@
           "layout": [
             {
               "key": "signed_on"
+            },
+            {
+              "key": "inscription"
             }
           ],
           "required": []
@@ -867,22 +909,46 @@
     {
       "from": "hannah-okoye",
       "to": "cold-harbour-at-the-regent",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 9.5,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "gareth-rees",
       "to": "quiet-hours-at-dockside",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 8.0,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "hannah-okoye",
       "to": "marmalade-at-dockside",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 8.0,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "gareth-rees",
       "to": "marmalade-at-dockside",
-      "type": "went-to"
+      "type": "went-to",
+      "attributes": {
+        "ticket": {
+          "value": 8.0,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "gareth-rees",
@@ -914,7 +980,8 @@
       "to": "imogen-park",
       "type": "signed-by",
       "attributes": {
-        "signed_on": "2023-09-16"
+        "signed_on": "2023-09-16",
+        "inscription": "To Hannah and Gareth"
       }
     },
     {
@@ -962,6 +1029,99 @@
               "mode": "none",
               "relationship": "movies-memorabilia-for",
               "direction": "in"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "cinema-nights",
+      "name": "Cinema nights",
+      "description": "Viewings someone bought a ticket for, with what the tickets cost in total.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "movies-went-to",
+              "direction": "in",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "movies-went-to",
+                    "key": "ticket",
+                    "op": ">",
+                    "value": {
+                      "value": 0,
+                      "currency": "GBP"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "summary": [
+        {
+          "fn": "sum",
+          "type": "movies-went-to",
+          "key": "ticket",
+          "on": "connections"
+        }
+      ]
+    },
+    {
+      "ref": "seen-twice",
+      "name": "Seen more than once",
+      "description": "Films with more than one viewing.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "movies-of",
+              "direction": "in",
+              "count": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "dedicated-posters",
+      "name": "Dedicated",
+      "description": "Signed memorabilia with a personal line.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "movies-signed-by",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "movies-signed-by",
+                    "key": "inscription",
+                    "op": "~",
+                    "value": "To "
+                  }
+                ]
+              }
             }
           ]
         }

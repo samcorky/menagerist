@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 8,
+  "version": 11,
   "id": "conventions",
   "relationship_types": [
     {
@@ -16,8 +16,50 @@
       "slug": "conventions-signed-by",
       "label": "Signed by",
       "reverse_label": "Signatures",
-      "description": "Who made a signature.",
-      "directional": true
+      "description": "Who signed it. Note what they wrote and what the signature cost.",
+      "directional": true,
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "inscription": {
+            "title": "Inscription",
+            "type": "string",
+            "x-menagerist": {
+              "kind": "text"
+            }
+          },
+          "fee": {
+            "title": "Fee",
+            "type": "object",
+            "properties": {
+              "value": {
+                "title": "Value",
+                "type": "number"
+              },
+              "currency": {
+                "title": "Currency",
+                "type": "string"
+              }
+            },
+            "x-menagerist": {
+              "kind": "money"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "inscription"
+            },
+            {
+              "key": "fee"
+            }
+          ],
+          "required": []
+        }
+      }
     },
     {
       "ref": "at",
@@ -856,7 +898,14 @@
     {
       "from": "wren-on-chronicle-drive",
       "to": "tobias-wren",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "To the Chronicle Drive fans",
+        "fee": {
+          "value": 25,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "wren-on-chronicle-drive",
@@ -871,7 +920,14 @@
     {
       "from": "ashby-on-chronicle-drive",
       "to": "raymond-ashby",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "With thanks",
+        "fee": {
+          "value": 30,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "ashby-on-chronicle-drive",
@@ -886,7 +942,14 @@
     {
       "from": "lane-on-chronicle-drive",
       "to": "philippa-lane",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "To a fellow traveller",
+        "fee": {
+          "value": 20,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "lane-on-chronicle-drive",
@@ -901,7 +964,14 @@
     {
       "from": "marsh-on-chronicle-drive",
       "to": "odette-marsh",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "Keep exploring",
+        "fee": {
+          "value": 15,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "marsh-on-chronicle-drive",
@@ -916,7 +986,13 @@
     {
       "from": "dell-on-chronicle-drive",
       "to": "marcus-dell",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "fee": {
+          "value": 15,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "dell-on-chronicle-drive",
@@ -931,7 +1007,14 @@
     {
       "from": "vance-on-archivist",
       "to": "julian-vance",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "To the Archive",
+        "fee": {
+          "value": 25,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "vance-on-archivist",
@@ -946,7 +1029,14 @@
     {
       "from": "raman-on-archivist",
       "to": "priya-raman",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "With love",
+        "fee": {
+          "value": 25,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "raman-on-archivist",
@@ -961,7 +1051,14 @@
     {
       "from": "dell-on-archivist",
       "to": "marcus-dell",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "To the collection",
+        "fee": {
+          "value": 10,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "dell-on-archivist",
@@ -976,7 +1073,14 @@
     {
       "from": "okafor-on-archivist",
       "to": "delphine-okafor",
-      "type": "signed-by"
+      "type": "signed-by",
+      "attributes": {
+        "inscription": "To the whole family",
+        "fee": {
+          "value": 40,
+          "currency": "GBP"
+        }
+      }
     },
     {
       "from": "okafor-on-archivist",
@@ -1108,7 +1212,7 @@
     {
       "ref": "all-signatures",
       "name": "Signatures",
-      "description": "Every signature, whichever collectable it is on.",
+      "description": "Every signature, whichever collectable it is on, with what the signatures cost in total.",
       "definition": {
         "v": 1,
         "where": {
@@ -1122,7 +1226,15 @@
             }
           ]
         }
-      }
+      },
+      "summary": [
+        {
+          "fn": "sum",
+          "type": "conventions-signed-by",
+          "key": "fee",
+          "on": "connections"
+        }
+      ]
     },
     {
       "ref": "not-signed-yet",
@@ -1144,6 +1256,91 @@
               "mode": "none",
               "relationship": "conventions-on",
               "direction": "in"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "dedicated",
+      "name": "Dedicated to us",
+      "description": "Signatures where the signer wrote a personal line.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "conventions-signed-by",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "conventions-signed-by",
+                    "key": "inscription",
+                    "op": "~",
+                    "value": "To "
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "paid-signatures",
+      "name": "Paid signatures",
+      "description": "Signatures that cost \u00a320 or more.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "conventions-signed-by",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "conventions-signed-by",
+                    "key": "fee",
+                    "op": ">=",
+                    "value": {
+                      "value": 20,
+                      "currency": "GBP"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "many-signatures",
+      "name": "Signed by three or more",
+      "description": "Collectables with at least three signatures on them.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "conventions-on",
+              "direction": "in",
+              "count": 3
             }
           ]
         }

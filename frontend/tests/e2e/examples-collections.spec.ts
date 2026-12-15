@@ -48,7 +48,7 @@ test('a pack with collections lists them with an Example badge and item counts',
 	const card = page
 		.locator('[data-slot="card"]')
 		.filter({ has: page.getByText('Board games', { exact: true }) });
-	await expect(card).toContainText('4 collections');
+	await expect(card).toContainText('6 collections');
 
 	await page.goto('/collections');
 	for (const { name, count } of GAME_COLLECTIONS) {
@@ -74,7 +74,7 @@ test('removing a pack removes its collections and items', async ({ page, request
 	await install(page, GAMES);
 	await remove(page, GAMES);
 	await expect(page.getByRole('region', { name: /Notifications/ })).toContainText(
-		/Removed .*4 collections/
+		/Removed .*6 collections/
 	);
 	await expect(page.getByRole('button', { name: /^Add Board games/ })).toBeVisible();
 

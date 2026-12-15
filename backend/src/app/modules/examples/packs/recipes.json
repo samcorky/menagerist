@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 7,
+  "version": 11,
   "id": "recipes",
   "relationship_types": [
     {
@@ -9,7 +9,29 @@
       "label": "From",
       "reverse_label": "Recipes",
       "description": "Where a recipe came from.",
-      "directional": true
+      "directional": true,
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "number",
+            "x-menagerist": {
+              "kind": "number"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "page"
+            }
+          ],
+          "required": []
+        }
+      }
     },
     {
       "ref": "inspired-by",
@@ -24,8 +46,30 @@
       "slug": "recipes-uses",
       "label": "Uses",
       "reverse_label": "Used in",
-      "description": "An ingredient a recipe relies on, for the ones worth tracking.",
-      "directional": true
+      "description": "What goes into a recipe, and how much of it.",
+      "directional": true,
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string",
+            "x-menagerist": {
+              "kind": "text"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "amount"
+            }
+          ],
+          "required": []
+        }
+      }
     }
   ],
   "item_types": [
@@ -734,22 +778,34 @@
     {
       "from": "cheese-and-onion-pie",
       "to": "nan-s-recipe-tin",
-      "type": "from"
+      "type": "from",
+      "attributes": {
+        "page": 12
+      }
     },
     {
       "from": "leek-and-cheddar-scones",
       "to": "the-hungry-weekend",
-      "type": "from"
+      "type": "from",
+      "attributes": {
+        "page": 88
+      }
     },
     {
       "from": "sunday-roast-chicken",
       "to": "the-hungry-weekend",
-      "type": "from"
+      "type": "from",
+      "attributes": {
+        "page": 41
+      }
     },
     {
       "from": "parkin",
       "to": "auntie-jean",
-      "type": "from"
+      "type": "from",
+      "attributes": {
+        "page": 3
+      }
     },
     {
       "from": "leek-and-cheddar-scones",
@@ -759,37 +815,58 @@
     {
       "from": "cheese-and-onion-pie",
       "to": "mature-cheddar",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "200 g"
+      }
     },
     {
       "from": "cheese-and-onion-pie",
       "to": "plain-flour",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "300 g"
+      }
     },
     {
       "from": "leek-and-cheddar-scones",
       "to": "mature-cheddar",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "100 g"
+      }
     },
     {
       "from": "leek-and-cheddar-scones",
       "to": "plain-flour",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "350 g"
+      }
     },
     {
       "from": "leek-and-cheddar-scones",
       "to": "leeks",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "2 medium"
+      }
     },
     {
       "from": "parkin",
       "to": "plain-flour",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "225 g"
+      }
     },
     {
       "from": "parkin",
       "to": "black-treacle",
-      "type": "uses"
+      "type": "uses",
+      "attributes": {
+        "amount": "170 g"
+      }
     }
   ],
   "collections": [
@@ -806,12 +883,68 @@
     {
       "ref": "cupboard-staples",
       "name": "Cupboard staples",
-      "description": "The ingredients that are always in.",
+      "description": "The ingredients that are always in, with how often the recipes call on them.",
       "items": [
         "plain-flour",
         "mature-cheddar",
         "black-treacle"
+      ],
+      "summary": [
+        {
+          "fn": "count",
+          "on": "connections"
+        }
       ]
+    },
+    {
+      "ref": "big-bakes",
+      "name": "Three or more ingredients",
+      "description": "Recipes with a longer shopping list.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "recipes-uses",
+              "direction": "out",
+              "count": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "from-a-page",
+      "name": "From a page",
+      "description": "Recipes you can find again by their page in the book.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "recipes-from",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "recipes-from",
+                    "key": "page",
+                    "op": "not_empty"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }
