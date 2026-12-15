@@ -239,6 +239,15 @@ class NodeFilters:
         str | None, Query(description="Keep items of the item type with this slug.")
     ] = None
     q: Annotated[str | None, Query(description=_Q_DESCRIPTION)] = None
+    connections: Annotated[
+        bool,
+        Query(
+            description=(
+                "With `q`, also find the text held on an item's own connections "
+                + "(their text and number fields)."
+            )
+        ),
+    ] = False
     favourite: Annotated[
         bool | None, Query(description="Keep only favourites, or only the rest.")
     ] = None
@@ -583,6 +592,7 @@ async def count_nodes(
         ListNodesQuery(
             type=filters.type,
             q=filters.q,
+            connections=filters.connections,
             favourite=filters.favourite,
             collection=filters.collection,
         ),
@@ -863,6 +873,7 @@ async def list_nodes(
             then_by=page.then_by,
             type=filters.type,
             q=filters.q,
+            connections=filters.connections,
             favourite=filters.favourite,
             collection=filters.collection,
             ids=None if ids is None else frozenset(ids),

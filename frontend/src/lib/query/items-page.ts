@@ -138,7 +138,13 @@ export async function loadItemsPage(args: {
 	const { type, q } = args.basics;
 	if (!usesSearch(args.filter)) {
 		const result = await listNodes({
-			query: { after: args.cursor ?? undefined, limit, type: type ?? undefined, q: q || undefined }
+			query: {
+				after: args.cursor ?? undefined,
+				limit,
+				type: type ?? undefined,
+				q: q || undefined,
+				connections: q ? true : undefined
+			}
 		});
 		if (result.error || !result.data) return { status: 'failed', ...networkAwareError(result) };
 		// Only a text search reports a count here; the plain list stays quiet.

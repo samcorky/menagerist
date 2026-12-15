@@ -52,6 +52,7 @@ from app.modules.graph.adapters.persistence.models import (
 )
 from app.modules.graph.adapters.persistence.reach_sql import walk
 from app.modules.graph.adapters.persistence.search_sql import (
+    has_matching_value,
     like_pattern,
     search_clause,
     unaccent_ilike,
@@ -776,6 +777,33 @@ def _connection(
     return or_(*found)
 
 
+def _connection_text(q: str, env: QueryEnv) -> _Bool:
+    """The text on a live connection of the item to a live item in scope has `q`."""
+    pattern = like_pattern(q)
+    far = NodeModel.__table__.alias()
+    scope = env.scope
+
+    def at(near: Any, far_id: Any) -> _Bool:  # noqa: ANN401
+        return exists(
+            select(literal(1))
+            .select_from(EdgeModel)
+            .join(far, far.c.id == far_id)
+            .where(
+                near == NodeModel.id,
+                EdgeModel.deleted_at.is_(None),
+                owned_by(EdgeModel, scope.user_id),
+                far.c.deleted_at.is_(None),
+                true() if scope.user_id is None else far.c.owner_id == scope.user_id,
+                has_matching_value(EdgeModel.attributes, pattern),
+            )
+        )
+
+    return or_(
+        at(EdgeModel.source_id, EdgeModel.target_id),
+        at(EdgeModel.target_id, EdgeModel.source_id),
+    )
+
+
 def _type(condition: TypeCondition) -> _Bool:
     """Any of the types (any type at all with none named), or none of them.
 
@@ -826,7 +854,10 @@ _ITEM_CONDITIONS = (
 def _condition(condition: Condition, ctx: ResolvedQuery, env: QueryEnv) -> _Bool:
     """One leaf; never NULL."""
     if isinstance(condition, TextCondition):
-        return search_clause(condition.q, ctx.search_exclusions)
+        own = search_clause(condition.q, ctx.search_exclusions)
+        if not condition.connections:
+            return own
+        return or_(own, _connection_text(condition.q, env))
     if isinstance(condition, DescriptionCondition):
         return _description(condition)
     if isinstance(condition, NameCondition):

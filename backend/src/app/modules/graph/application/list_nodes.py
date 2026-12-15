@@ -87,6 +87,8 @@ class ListNodesQuery(SearchedPagedQuery[NodeSort]):
     collection: uuid.UUID | None = None
     # Only these items: for naming the ends of an item's connections in one read.
     ids: frozenset[uuid.UUID] | None = None
+    # Let `q` find the text held on an item's connections too.
+    connections: bool = False
 
 
 @dataclass(frozen=True)
@@ -106,7 +108,7 @@ def _list_filters(query: ListNodesQuery) -> list[Condition]:
     """The list's own filters as query conditions."""
     filters: list[Condition] = []
     if query.q is not None:
-        filters.append(TextCondition(q=query.q))
+        filters.append(TextCondition(q=query.q, connections=query.connections))
     if query.type is not None:
         filters.append(TypeCondition(slugs=(query.type,)))
     if query.favourite is not None:
@@ -193,6 +195,32 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         if query.ids is None:
             return held
         return held & query.ids
+
+    @staticmethod
+    def _engine_definition(
+        query: ListNodesQuery, source: CollectionSource | None
+    ) -> Mapping[str, Any] | None:
+        """The saved query a list is answered from, when the search engine answers it.
+
+        A smart collection's own, or for a text search that also reads connections
+        an empty one (narrowed to the collection when it is a manual one). The plain
+        list cannot see connections, and the engine sorts by fewer keys, so a list it
+        cannot sort as asked stays with the plain one.
+        """
+        if isinstance(source, SmartSource):
+            return source.definition
+        if (
+            query.q is None
+            or not query.connections
+            or query.ids is not None
+            or query.then_by
+            or (query.sort is not None and query.sort not in _SMART_SORTS)
+        ):
+            return None
+        if query.collection is None:
+            return {"v": 1}
+        where = {"kind": "collection", "mode": "any", "in": [str(query.collection)]}
+        return {"v": 1, "where": {"op": "and", "children": [where]}}
 
     async def _smart_query(
         self,
@@ -311,11 +339,13 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         The caller has already passed the access check.
         """
         source = await self._resolve_collection(query.collection, scope)
-        if isinstance(source, SmartSource):
-            combined = await self._smart_query(query, source.definition, scope)
+        engine = self._engine_definition(query, source)
+        if engine is not None:
+            combined = await self._smart_query(query, engine, scope)
             if combined is None:
                 return 0
             return await self._repos.nodes.search_count(scope=scope, resolved=combined)
+        assert not isinstance(source, SmartSource)
         exclusions = (
             await self._search_exclusions(scope) if query.q is not None else None
         )
@@ -394,10 +424,12 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         """Return a page of nodes and total count matching the query."""
         scope = self.scope(actor)
         source = await self._resolve_collection(query.collection, scope)
-        if isinstance(source, SmartSource):
-            smart = await self._list_smart(query, source.definition, scope)
+        engine = self._engine_definition(query, source)
+        if engine is not None:
+            smart = await self._list_smart(query, engine, scope)
             logger.debug("nodes listed", count=len(smart.items), total=smart.total)
             return await self._with_covers(smart, actor)
+        assert not isinstance(source, SmartSource)
         exclusions = (
             await self._search_exclusions(scope) if query.q is not None else None
         )

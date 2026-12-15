@@ -120,12 +120,16 @@ class ItemSource:
             )
             members = (
                 await self._use_case.handle(
-                    ListNodesQuery(q=query, limit=limit, collection=collection_id),
+                    ListNodesQuery(
+                        q=query, limit=limit, collection=collection_id, connections=True
+                    ),
                     actor,
                 )
             ).items
         everywhere = (
-            await self._use_case.handle(ListNodesQuery(q=query, limit=limit), actor)
+            await self._use_case.handle(
+                ListNodesQuery(q=query, limit=limit, connections=True), actor
+            )
         ).items
         member_ids = {node.id for node in members}
         nodes = members + [node for node in everywhere if node.id not in member_ids]

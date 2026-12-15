@@ -92,6 +92,13 @@ def _bought(
     return {"v": 1, "where": {"op": "and", "children": [connection]}}
 
 
+def _text(q: str, *, connections: bool | None = None) -> dict[str, Any]:
+    leaf: dict[str, Any] = {"kind": "text", "q": q}
+    if connections is not None:
+        leaf["connections"] = connections
+    return {"v": 1, "where": {"op": "and", "children": [leaf]}}
+
+
 CASES: list[tuple[str, dict[str, Any], set[str]]] = [
     ("over a price", _bought(_field(">", 20)), {"poster", "lamp", "vase"}),
     (
@@ -145,6 +152,17 @@ CASES: list[tuple[str, dict[str, Any], set[str]]] = [
         {"vase", "shop"},
     ),
     ("a field that is gone matches nothing", _bought(_field("=", 1, "gone")), set()),
+    ("text on a connection is not found by default", _text("signed"), set()),
+    (
+        "text on a connection is found at both its ends",
+        _text("SIGNED", connections=True),
+        {"poster", "shop"},
+    ),
+    (
+        "text on an item still matches with connections",
+        _text("lamp", connections=True),
+        {"lamp"},
+    ),
 ]
 
 
@@ -222,6 +240,15 @@ async def test_scenario(
     """Each scenario gives the same answer on both adapters."""
     names, _ = await _run(await seed(), raw)
     assert names == expected
+
+
+def test_connection_text_is_true_or_false() -> None:
+    """`connections` is a yes or no, not any other value."""
+    raw = _text("x")
+    raw["where"]["children"][0]["connections"] = "yes"
+
+    with pytest.raises(InvalidQueryError, match="true or false"):
+        parse_query(raw)
 
 
 async def test_a_gone_field_is_named_where_it_is(

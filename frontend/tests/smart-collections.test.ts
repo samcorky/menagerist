@@ -297,7 +297,7 @@ describe('loadSmartCollection', () => {
 							children: [
 								{ kind: 'favourite', value: true },
 								{ kind: 'type', in: ['wine'] },
-								{ kind: 'text', q: 'claret' }
+								{ kind: 'text', q: 'claret', connections: true }
 							]
 						},
 						sort: [{ by: 'name', dir: 'asc' }]

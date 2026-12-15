@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from app.modules.graph.adapters.persistence.text_match import (
     description_blank,
     fold,
+    scalar_values,
     sort_key,
     text_matches,
 )
@@ -545,7 +546,18 @@ def _condition(
     node: Node, condition: Condition, ctx: ResolvedQuery, env: QueryEnv
 ) -> bool:
     if isinstance(condition, TextCondition):
-        return text_matches(node, fold(condition.q), ctx.search_exclusions)
+        needle = fold(condition.q)
+        if text_matches(node, needle, ctx.search_exclusions):
+            return True
+        return (
+            condition.connections
+            and env.links is not None
+            and any(
+                needle in fold(text)
+                for edge, _ in env.links.connected(node.id, env.scope)
+                for text in scalar_values(edge.attributes)
+            )
+        )
     if isinstance(condition, DescriptionCondition):
         return _description_matches(node, condition)
     if isinstance(condition, NameCondition):

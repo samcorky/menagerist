@@ -160,7 +160,11 @@ describe('query tree', () => {
 			const q = combine(addCondition(emptyQuery(), [], fav), { type: 'film', q: 'ali' });
 			expect(q.where).toEqual({
 				op: 'and',
-				children: [fav, { kind: 'type', in: ['film'] }, { kind: 'text', q: 'ali' }]
+				children: [
+					fav,
+					{ kind: 'type', in: ['film'] },
+					{ kind: 'text', q: 'ali', connections: true }
+				]
 			});
 		});
 
@@ -197,7 +201,7 @@ describe('query tree', () => {
 		it('trims the text', () => {
 			expect(combine(emptyQuery(), { q: '  ali  ' }).where).toEqual({
 				op: 'and',
-				children: [{ kind: 'text', q: 'ali' }]
+				children: [{ kind: 'text', q: 'ali', connections: true }]
 			});
 		});
 
@@ -240,7 +244,9 @@ describe('search text length', () => {
 	it('counts emoji as one character each', () => {
 		expect(searchTextTooLong(emoji(200))).toBe(false);
 		expect(searchTextTooLong(emoji(201))).toBe(true);
-		expect(pageConditions({ q: emoji(200) })).toEqual([{ kind: 'text', q: emoji(200) }]);
+		expect(pageConditions({ q: emoji(200) })).toEqual([
+			{ kind: 'text', q: emoji(200), connections: true }
+		]);
 		expect(pageConditions({ q: emoji(201) })).toEqual([]);
 	});
 

@@ -9,6 +9,7 @@ export async function fetchExactCount(filters: CountFilters): Promise<number | n
 		const result = await countNodes({
 			query: {
 				q: filters.q || undefined,
+				connections: filters.q ? true : undefined,
 				type: filters.type ?? undefined,
 				favourite: filters.favourite
 			}
