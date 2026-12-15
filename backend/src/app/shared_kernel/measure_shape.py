@@ -112,8 +112,6 @@ def _on_problem(on: object, split: object) -> str | None:
         return f"`on` is {CONNECTIONS}, or left out for items."
     if split is not None and (not isinstance(split, str) or split not in SPLITS):
         return f"`by` is one of {', '.join(sorted(SPLITS))}."
-    if on is not None and split is not None:
-        return "A total of connections cannot be split yet."
     return None
 
 

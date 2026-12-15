@@ -152,9 +152,7 @@ class AggregateNodes(
             if any(m.on_connections for m in measures)
             else ({}, {})
         )
-        ready = _resolve_all(
-            measures, (schemas, families), edge_views, warnings, split=grouping
-        )
+        ready = _resolve_all(measures, (schemas, families), edge_views, warnings)
         runnable = [m for m in ready if m is not None]
         group = None
         if grouping is not None:
@@ -229,8 +227,6 @@ def _resolve_all(
     item_views: tuple[Mapping[str, Mapping[str, Any]], Mapping[str, tuple[str, ...]]],
     edge_views: tuple[Mapping[str, Mapping[str, Any]], Mapping[str, tuple[str, ...]]],
     warnings: list[QueryWarning],
-    *,
-    split: GroupBy | None,
 ) -> list[ResolvedMeasure | None]:
     """Resolve each measure against the item or connection types it reads.
 
@@ -239,10 +235,6 @@ def _resolve_all(
     ready: list[ResolvedMeasure | None] = []
     for index, measure in enumerate(measures):
         path = f"measures[{index}]"
-        if measure.on_connections and split is not None:
-            raise InvalidQueryError(
-                "A total of connections cannot be split yet.", path=path
-            )
         fields, family = edge_views if measure.on_connections else item_views
         found = _resolve(measure, fields, family, path)
         if found is None:

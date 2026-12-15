@@ -116,12 +116,12 @@ def test_a_split_by_part_of_a_place_names_its_field(
     assert (measure_shape_problem(measure, kept=True) is None) is good
 
 
-def test_a_total_of_connections_is_not_split_and_is_not_a_repeat_of_items() -> None:
-    """A kept total of connections takes no split, and is not a repeat of items."""
+def test_a_total_of_connections_can_be_split_and_is_not_a_repeat_of_items() -> None:
+    """A kept total of connections takes a split, and is not a repeat of items."""
     paid = {"fn": "sum", "type": "bought-from", "key": "paid"}
 
-    assert "cannot be split" in (
+    assert (
         measure_shape_problem({**paid, "on": "connections", "by": "tag"}, kept=True)
-        or ""
+        is None
     )
     assert duplicate_measure_problem([paid, {**paid, "on": "connections"}]) is None

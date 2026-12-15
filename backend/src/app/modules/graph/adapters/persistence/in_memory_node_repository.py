@@ -481,7 +481,11 @@ class InMemoryNodeRepository:
         """Evaluate the measures in each group of the live nodes in `scope`."""
         hits = self._matching(scope, resolved)
         return group_values(
-            (hit.node for hit in hits), group, measures, self._neighbours(scope)
+            (hit.node for hit in hits),
+            group,
+            measures,
+            self._neighbours(scope),
+            lambda node: [edge for edge, _far in self.connected(node.id, scope)],
         )
 
     async def aggregate_outside_groups(
@@ -496,7 +500,12 @@ class InMemoryNodeRepository:
         """Evaluate the measures over the nodes in a group that is not `shown`."""
         hits = self._matching(scope, resolved)
         return outside_group_values(
-            (hit.node for hit in hits), group, measures, shown, self._neighbours(scope)
+            (hit.node for hit in hits),
+            group,
+            measures,
+            shown,
+            self._neighbours(scope),
+            lambda node: [edge for edge, _far in self.connected(node.id, scope)],
         )
 
     async def random(

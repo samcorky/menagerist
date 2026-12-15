@@ -268,3 +268,67 @@ test('a collection with nothing to total offers a quiet way to count its items b
 	await expect(totals.getByRole('button', { name: 'Add a total' })).toBeVisible();
 	await expect(totals.getByText('No totals shown.')).toHaveCount(0);
 });
+
+test('splits a total of connections by the type of the items they touch', async ({
+	page,
+	request
+}) => {
+	const gadget = await makeItemType(request, uniqueName('Gadget'));
+	const shop = await makeItemType(request, uniqueName('Shop'));
+	const label = uniqueName('Paid to');
+	const created = await request.post('/api/v1/edge-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			reverse_label: 'Was paid by',
+			directional: true,
+			attributes_schema: {
+				type: 'object',
+				properties: { paid: { title: 'Paid', type: 'number' } }
+			}
+		}
+	});
+	expect(created.status(), await created.text()).toBe(201);
+	const edgeType = (await created.json()) as { id: string; slug: string };
+
+	const first = await makeItem(request, uniqueName('Lamp'), gadget.slug);
+	const second = await makeItem(request, uniqueName('Radio'), gadget.slug);
+	const seller = await makeItem(request, uniqueName('Corner shop'), shop.slug);
+	for (const [from, to, paid] of [
+		[first, seller, 10],
+		[second, first, 5]
+	] as const) {
+		const res = await request.post('/api/v1/edges', {
+			data: { source_id: from.id, target_id: to.id, type: edgeType.slug, attributes: { paid } }
+		});
+		expect(res.status(), await res.text()).toBe(201);
+	}
+	const collection = await makeCollection(request, uniqueName('Totals'));
+	await addToCollection(request, collection.id, [first.id, second.id, seller.id]);
+
+	await page.goto(`/collections/${collection.id}`);
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await totals.getByRole('button', { name: 'Add a total' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a total' });
+	const field = dialog.getByLabel('Field');
+	const paid = await field
+		.locator('option', { hasText: 'connections' })
+		.first()
+		.getAttribute('value');
+	await field.selectOption(paid!);
+	await dialog.getByLabel('Show the').selectOption('sum');
+	await dialog.getByLabel('Split by').selectOption('type');
+	await dialog.getByRole('button', { name: 'Add total' }).click();
+	await expect(page.getByText('Total added')).toBeVisible();
+
+	const split = totals.getByRole('group', { name: /by item type$/i });
+	await expect(split.locator('dd')).toHaveText(['15', '10']);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/split-connections.png` });
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.reload();
+	await expect(split.locator('dd')).toHaveText(['15', '10']);
+	if (shots) await page.screenshot({ path: `${shots}/split-connections-phone.png` });
+
+	await request.delete(`/api/v1/edge-types/${edgeType.id}`);
+});

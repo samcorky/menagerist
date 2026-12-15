@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measuresFromSetting } from '$lib/home-totals';
-import { describeTotal, measureOf, totalKey, uniqueTotals, type Total } from '$lib/totals';
+import { describeTotal, groupOf, measureOf, totalKey, uniqueTotals, type Total } from '$lib/totals';
 import type { Catalogue } from '$lib/query/fields';
 
 const paid: Total = { fn: 'sum', type: 'bought-from', key: 'paid' };
@@ -70,5 +70,25 @@ describe('the Add a total menu', () => {
 		expect(describeTotal({ ...paid, on: 'connections' }, catalogue)).toBe(
 			'Total paid on connections'
 		);
+	});
+});
+
+describe('splitting a total of connections', () => {
+	it('is asked for by grouping the items at its ends, like any other split', () => {
+		const total = {
+			fn: 'sum',
+			type: 'bought-from',
+			key: 'paid',
+			on: 'connections',
+			by: 'type'
+		} as const;
+
+		expect(groupOf(total)).toEqual({ by: 'type' });
+		expect(measureOf(total)).toEqual({
+			fn: 'sum',
+			type: 'bought-from',
+			key: 'paid',
+			on: 'connections'
+		});
 	});
 });

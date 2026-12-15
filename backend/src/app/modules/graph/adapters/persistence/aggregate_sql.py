@@ -279,24 +279,67 @@ def statement(
     )
 
 
-def connection_statement(measure: ResolvedMeasure) -> Select[Any]:
+# The connection a grouped total of connections is built on, so the caller's filters and
+# `connection_pairs` name the same table.
+PAIR_EDGE = EdgeModel.__table__.alias("pair_edge")
+
+
+def connection_pairs(
+    group: ResolvedGroup,
+    scope: ContentFilter,
+    conditions: Sequence[ColumnElement[bool]],
+) -> Any:  # noqa: ANN401
+    """Each connection with the key of every group of an item at one of its ends.
+
+    A connection is in a group when an item at either end is, and once however many
+    of its ends are. `conditions` hold the item and connection filters, which the
+    caller builds over the item (`NodeModel`) and the connection (`edge`).
+    """
+    rows = _group_rows(group, scope)
+    edge = PAIR_EDGE
+    joined = (
+        select(edge.c.id.label("eid"), rows.c.gkey)
+        .select_from(NodeModel)
+        .join(
+            edge,
+            or_(edge.c.source_id == NodeModel.id, edge.c.target_id == NodeModel.id),
+        )
+    )
+    # A related item may not exist: the connection is then in the unset group.
+    joined = (
+        joined.outerjoin(rows, true())
+        if group.group.by == "related"
+        else joined.join(rows, true())
+    )
+    return joined.where(*conditions).distinct().subquery("pairs")
+
+
+def connection_statement(measure: ResolvedMeasure, pairs: Any = None) -> Select[Any]:  # noqa: ANN401
     """The `SELECT` for one measure over connections, to which the caller adds a filter.
 
     The twin of `statement` reading the connection's own fields: `type` is the
     connection's type and the value comes from its attributes. A count with no
-    field counts the connections.
+    field counts the connections. With `pairs` (see `connection_pairs`) each row
+    leads with the key of a group, and a connection counts in each group it is in.
     """
+    lead = [] if pairs is None else [pairs.c.gkey]
+
+    def build(*columns: _Expr) -> Select[Any]:
+        stmt = select(*lead, *columns).select_from(EdgeModel)
+        if pairs is None:
+            return stmt
+        return stmt.join(pairs, pairs.c.eid == EdgeModel.id).group_by(*lead)
+
     if not measure.sources:
-        return select(func.count()).select_from(EdgeModel)
+        return build(func.count())
     value = _by_type(
         measure, _value(measure.kind or "", measure.measure.fn, EdgeModel), EdgeModel
     )
     if not measure.per_currency:
-        return select(_function(measure, value, EdgeModel)).select_from(EdgeModel)
+        return build(_function(measure, value, EdgeModel))
     currency = _by_type(measure, _currency(EdgeModel), EdgeModel)
     return (
-        select(currency, _function(measure, value, EdgeModel))
-        .select_from(EdgeModel)
+        build(currency, _function(measure, value, EdgeModel))
         .where(currency.is_not(None), value.is_not(None))
         .group_by(currency)
         .order_by(currency.collate(_C))

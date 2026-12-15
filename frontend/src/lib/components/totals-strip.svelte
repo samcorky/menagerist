@@ -240,7 +240,7 @@
 
 	/** The split chosen in the dialog, as the part of a total that says so. */
 	const splitPart = (): Pick<Total, 'by' | 'of'> => {
-		if (by === '' || chosenField?.field.on === 'connections') return {};
+		if (by === '') return {};
 		if (isSplit(by)) return { by };
 		const [part, value] = by.split(/:(.*)/);
 		if (!isPlacePart(part)) return {};
@@ -468,7 +468,6 @@
 				<NativeSelect.Root
 					id="{addId}-by"
 					value={by}
-					disabled={chosenField?.field.on === 'connections'}
 					onchange={(e) => (by = e.currentTarget.value)}
 				>
 					<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
