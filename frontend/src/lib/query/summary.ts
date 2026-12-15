@@ -345,6 +345,16 @@ function depthText(depth: number | undefined): string {
 	return depth >= MAX_CONNECTION_DEPTH ? ', at any depth' : `, up to ${depth} steps`;
 }
 
+const COUNT_WORDS = { gte: 'at least', lte: 'at most', eq: 'exactly' } as const;
+
+/** "at least 2 connections" or "at least 2 connections to the same item". */
+function countText(c: Extract<Condition, { kind: 'connection' }>): string {
+	if (c.count === undefined) return '';
+	const words = COUNT_WORDS[c.count_op ?? 'gte'];
+	const noun = c.count === 1 ? 'connection' : 'connections';
+	return `${words} ${c.count} ${noun}${c.same ? ' to the same item' : ''}`;
+}
+
 function describeConnection(
 	c: Extract<Condition, { kind: 'connection' }>,
 	lookup: SummaryLookup
@@ -352,10 +362,16 @@ function describeConnection(
 	const { via, directionNote } = relationshipText(c, lookup);
 	const inner = safe(() => lookup.forConnection?.(c.relationship ?? '')) ?? lookup;
 	const details = c.details ? ` with ${describeGroup(c.details, inner)}` : '';
+	const counted = countText(c);
 	if (c.mode === 'to') {
 		const name = safe(() => lookup.itemName?.(c.item ?? ''));
 		const who = name === undefined ? 'an item' : (name ?? 'an item that no longer exists');
-		return `Connected to ${who}${via}${directionNote}${depthText(c.depth)}${details}`;
+		const lead = counted ? `Has ${counted} to ${who}` : `Connected to ${who}`;
+		return `${lead}${via}${directionNote}${depthText(c.depth)}${details}`;
+	}
+	if (counted) {
+		const head = `Has ${counted}${via}${directionNote}${details}`;
+		return c.where ? `${head} where ${describeGroup(c.where, lookup)}` : head;
 	}
 	const head = `${c.mode === 'none' ? 'Has no' : 'Has a'} linked item${via}${directionNote}${depthText(c.depth)}${details}`;
 	return c.where ? `${head} where ${describeGroup(c.where, lookup)}` : head;

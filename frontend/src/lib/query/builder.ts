@@ -34,6 +34,7 @@ import {
 	FAR_END,
 	isGroup,
 	MAX_COLLECTION_IDS,
+	MAX_CONNECTION_COUNT,
 	MAX_CONNECTION_DEPTH,
 	MAX_TEXT_LENGTH,
 	type Condition,
@@ -417,10 +418,55 @@ type ConnectionRow = Extract<Condition, { kind: 'connection' }>;
  */
 export function withConnectionMode(c: Condition, mode: ConnectionRow['mode']): Condition {
 	if (c.kind !== 'connection' || c.mode === mode) return c;
-	const { item: _item, where: _where, ...rest } = c;
-	return mode === 'to'
-		? { ...rest, mode }
-		: { ...rest, mode, ...(c.where ? { where: c.where } : {}) };
+	const { item: _item, where: _where, ...kept } = c;
+	// An absent connection is not counted, and a connection to one item is not "the same item".
+	if (mode === 'none') {
+		const { count: _count, count_op: _op, same: _same, ...uncounted } = kept;
+		return { ...uncounted, mode, ...(c.where ? { where: c.where } : {}) };
+	}
+	if (mode === 'to') {
+		const { same: _same, ...single } = kept;
+		return { ...single, mode };
+	}
+	return { ...kept, mode, ...(c.where ? { where: c.where } : {}) };
+}
+
+/** How a row counts its connections; no count means any number, one or more. */
+export const COUNT_CHOICES = [
+	{ value: '', label: 'Any number' },
+	{ value: 'gte', label: 'At least' },
+	{ value: 'lte', label: 'At most' },
+	{ value: 'eq', label: 'Exactly' }
+] as const;
+
+/** Whether a row can be counted: one step away, and a connection that is there. */
+export function canCountConnections(c: Condition): boolean {
+	return c.kind === 'connection' && c.mode !== 'none' && (c.depth ?? 1) === 1;
+}
+
+/** Choose how connections are compared; none clears the count and its same-item choice. */
+export function withConnectionCountOp(c: Condition, op: '' | 'gte' | 'lte' | 'eq'): Condition {
+	if (c.kind !== 'connection') return c;
+	const { count_op: _op, ...rest } = c;
+	if (op === '') {
+		const { count: _count, same: _same, ...plain } = rest;
+		return plain;
+	}
+	return { ...rest, count: c.count ?? 1, count_op: op };
+}
+
+/** Set the number counted, kept whole and within the limits; "the same item" needs one. */
+export function withConnectionCount(c: Condition, count: number): Condition {
+	if (c.kind !== 'connection' || c.count === undefined) return c;
+	const whole = Math.min(MAX_CONNECTION_COUNT, Math.max(0, Math.trunc(count) || 0));
+	return { ...c, count: c.same ? Math.max(1, whole) : whole };
+}
+
+/** Count per linked item (some one item connected that many times), or in all. */
+export function withConnectionSame(c: Condition, same: boolean): Condition {
+	if (c.kind !== 'connection' || c.count === undefined) return c;
+	const { same: _same, ...rest } = c;
+	return same ? { ...rest, count: Math.max(1, c.count), same: true } : rest;
 }
 
 /** Name a relationship (null for any); a non-directional one drops the direction. */
@@ -472,8 +518,8 @@ export function withConnectionDepth(c: Condition, depth: number): Condition {
 	if (c.kind !== 'connection') return c;
 	const { depth: _old, ...rest } = c;
 	if (depth <= 1) return rest;
-	// A connection's own fields can only be filtered one step away.
-	const { details: _details, ...bare } = rest;
+	// A connection's own fields can only be filtered, and connections counted, one step away.
+	const { details: _details, count: _count, count_op: _op, same: _same, ...bare } = rest;
 	return { ...bare, depth };
 }
 

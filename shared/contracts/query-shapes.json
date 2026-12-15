@@ -2793,6 +2793,85 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "connection counted at least",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 2
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection counted at most",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 1,
+              "count_op": "lte"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection counted exactly",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 0,
+              "count_op": "eq"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection counted to the same item",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 2,
+              "same": true
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [
@@ -8410,6 +8489,210 @@
               "kind": "text",
               "q": "signed",
               "connections": "yes"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count below nothing",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": -1
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count not a number",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": "two"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count past the limit",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 1001
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count compared unknown",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 2,
+              "count_op": "more"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count of an absent connection",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "none",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 2
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count over several steps",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "out",
+              "count": 2,
+              "depth": 2
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count same not a flag",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 2,
+              "same": "yes"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count same of none",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count": 0,
+              "same": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection same without a count",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "same": true
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection count_op without a count",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "direction": "any",
+              "count_op": "lte"
             }
           ]
         },

@@ -23,6 +23,7 @@ MAX_DEPTH: Final = 4
 MAX_CONDITIONS: Final = 50
 MAX_TEXT_LENGTH: Final = 200
 MAX_LIST_LENGTH: Final = 50
+_MAX_COUNT: Final = 1000
 MAX_SORT_KEYS: Final = 3
 
 _OPERATORS: Final = frozenset(
@@ -307,6 +308,10 @@ class ConnectionCondition:
 
     `details` filters on the connection's own fields: field conditions naming the
     relationship, which one connection has to satisfy together with the rest.
+
+    `count` turns `exists` or `to` into a count of the connections that
+    qualify (`count_op`: at least, at most or exactly). With `same`, the count is
+    taken per far item: some item is connected that many times.
     """
 
     mode: Literal["exists", "none", "to"]
@@ -316,6 +321,9 @@ class ConnectionCondition:
     where: Group | None
     depth: int = 1
     details: Group | None = None
+    count: int | None = None
+    count_op: Literal["gte", "lte", "eq"] = "gte"
+    same: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -939,6 +947,7 @@ def _connection(
     depth = _depth(data, path, relationship=named, direction=direction)
     if details is not None:
         _check_details(details, named, depth, f"{path}.details")
+    count, count_op, same = _count(data, path, mode=mode, depth=depth)
     return ConnectionCondition(
         mode=cast("Literal['exists', 'none', 'to']", mode),
         relationship=named,
@@ -947,7 +956,40 @@ def _connection(
         where=where,
         depth=depth,
         details=details,
+        count=count,
+        count_op=count_op,
+        same=same,
     )
+
+
+def _count(
+    data: Mapping[str, object], path: str, *, mode: str, depth: int
+) -> tuple[int | None, Literal["gte", "lte", "eq"], bool]:
+    """Parse `count`, `count_op` and `same`; counting needs one step and a match."""
+    raw = data.get("count")
+    op = data.get("count_op", "gte")
+    same = data.get("same", False)
+    if raw is None:
+        if "count_op" in data or "same" in data:
+            msg = "'count_op' and 'same' need a 'count'."
+            raise InvalidQueryError(msg, path=path)
+        return None, "gte", False
+    if isinstance(raw, bool) or not isinstance(raw, int) or not 0 <= raw <= _MAX_COUNT:
+        msg = f"'count' must be a whole number from 0 to {_MAX_COUNT}."
+        raise InvalidQueryError(msg, path=path)
+    if not isinstance(op, str) or op not in {"gte", "lte", "eq"}:
+        msg = "'count_op' must be gte, lte or eq."
+        raise InvalidQueryError(msg, path=path)
+    if not isinstance(same, bool):
+        msg = "'same' is true or false."
+        raise InvalidQueryError(msg, path=path)
+    if mode == "none" or depth > 1:
+        msg = "A count needs a connection one step away, not an absent one."
+        raise InvalidQueryError(msg, path=path)
+    if same and (mode == "to" or raw < 1):
+        msg = "Connections to the same item need a count of at least 1, and no item."
+        raise InvalidQueryError(msg, path=path)
+    return raw, cast("Literal['gte', 'lte', 'eq']", op), same
 
 
 def _depth(
@@ -1069,6 +1111,9 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
             "where",
             "depth",
             "details",
+            "count",
+            "count_op",
+            "same",
         }
     ),
     "date": frozenset({"kind", "on", "op", "value"}),

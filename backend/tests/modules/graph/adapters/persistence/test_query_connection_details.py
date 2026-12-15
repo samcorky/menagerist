@@ -99,7 +99,48 @@ def _text(q: str, *, connections: bool | None = None) -> dict[str, Any]:
     return {"v": 1, "where": {"op": "and", "children": [leaf]}}
 
 
+def _counted(
+    count: int,
+    *details: dict[str, Any],
+    op: str = "gte",
+    direction: str = "any",
+    **extra: Any,  # noqa: ANN401
+) -> dict[str, Any]:
+    connection: dict[str, Any] = {
+        "kind": "connection",
+        "mode": "exists",
+        "relationship": "bought-from",
+        "direction": direction,
+        "count": count,
+        "count_op": op,
+        **extra,
+    }
+    if details:
+        connection["details"] = {"op": "and", "children": list(details)}
+    return {"v": 1, "where": {"op": "and", "children": [connection]}}
+
+
 CASES: list[tuple[str, dict[str, Any], set[str]]] = [
+    ("at least two connections", _counted(2), {"poster", "shop"}),
+    ("exactly one connection", _counted(1, op="eq"), {"lamp", "radio", "vase"}),
+    (
+        "at most one connection includes none",
+        _counted(1, op="lte"),
+        {"lamp", "radio", "vase", "stray"},
+    ),
+    ("counted from one end", _counted(2, direction="out"), {"poster"}),
+    ("counted among those with a detail", _counted(2, _field(">", 20)), {"shop"}),
+    (
+        "twice to the same item",
+        _counted(2, same=True),
+        {"poster", "shop"},
+    ),
+    ("three times to the same item", _counted(3, same=True), set()),
+    (
+        "once to the same item",
+        _counted(1, op="eq", same=True),
+        {"lamp", "radio", "vase", "shop"},
+    ),
     ("over a price", _bought(_field(">", 20)), {"poster", "lamp", "vase"}),
     (
         "one connection has to meet every condition",
@@ -248,6 +289,79 @@ def test_connection_text_is_true_or_false() -> None:
     raw["where"]["children"][0]["connections"] = "yes"
 
     with pytest.raises(InvalidQueryError, match="true or false"):
+        parse_query(raw)
+
+
+async def test_a_count_to_one_item(
+    seed: Callable[[], Awaitable[GraphRepos]],
+) -> None:
+    """Connections to a named item are counted, not those to others."""
+    repos = await seed()
+    shop = next(
+        hit.node.id
+        for hit in await repos.nodes.search(
+            scope=SCOPE,
+            resolved=(await prepare_query(repos, {"v": 1}, TODAY, scope=SCOPE))[0],
+            after=None,
+            limit=100,
+        )
+        if hit.node.name == "shop"
+    )
+    raw = _counted(2, direction="out", mode="to", item=str(shop))
+
+    names, _ = await _run(repos, raw)
+
+    assert names == {"poster"}
+
+
+async def test_a_count_of_a_type_that_ends_nowhere_is_zero(
+    seed: Callable[[], Awaitable[GraphRepos]],
+) -> None:
+    """A direction no end of the type can take has no connections to count."""
+    repos = await seed()
+
+    at_most, _ = await _run(repos, _counted(1, op="lte", relationship="bought-from"))
+    gone, _ = await _run(repos, _counted(1, op="lte", relationship="sold-to"))
+
+    assert len(at_most) == 4
+    assert gone == set()
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ({"count": -1}, "whole number from 0"),
+        ({"count": True}, "whole number from 0"),
+        ({"count": 2, "count_op": "more"}, "gte, lte or eq"),
+        ({"count": 2, "same": "yes"}, "true or false"),
+        ({"count": 2, "mode": "none"}, "one step away"),
+        ({"count": 2, "depth": 2, "direction": "out"}, "one step away"),
+        ({"count": 0, "same": True}, "at least 1"),
+        ({"count": 2, "same": True, "mode": "to", "item": str(OWNER)}, "at least 1"),
+        ({"count": None, "same": True}, "need a 'count'"),
+        ({"count": None, "count_op": "lte"}, "need a 'count'"),
+    ],
+    ids=[
+        "negative",
+        "boolean",
+        "unknown op",
+        "same not boolean",
+        "absent",
+        "several steps",
+        "same zero",
+        "same to an item",
+        "same alone",
+        "op alone",
+    ],
+)
+def test_counts_that_make_no_sense_are_refused(
+    extra: dict[str, Any], message: str
+) -> None:
+    """A count needs a number, a known comparison and a single present step."""
+    raw = _counted(2)
+    raw["where"]["children"][0].update(extra)
+
+    with pytest.raises(InvalidQueryError, match=message):
         parse_query(raw)
 
 

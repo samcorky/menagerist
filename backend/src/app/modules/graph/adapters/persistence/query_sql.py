@@ -745,6 +745,74 @@ def _deep(condition: ConnectionCondition, ctx: ResolvedQuery, env: QueryEnv) -> 
     return exists(select(literal(1)).select_from(source).where(*tests))
 
 
+def _compared(size: ColumnElement[int], condition: ConnectionCondition) -> _Bool:
+    """`size` is at least, at most or exactly the condition's count."""
+    count = type_cast("int", condition.count)
+    if condition.count_op == "gte":
+        return size >= count
+    if condition.count_op == "lte":
+        return size <= count
+    return size == count
+
+
+def _counted(
+    condition: ConnectionCondition,
+    sides: list[tuple[Literal["out", "in"], tuple[str, ...] | None]],
+    ctx: ResolvedQuery,
+    env: QueryEnv,
+) -> _Bool:
+    """How many qualifying connections the item has, or to one item, compared.
+
+    The qualifying edges of both ends are read in one pass, so a connection is
+    counted once. The far item is whichever end is not this item. With `same`
+    the edges are grouped by far item and some group has to satisfy the count.
+    """
+    scope = env.scope
+    far = NodeModel.__table__.alias()
+    far_id = case(
+        (EdgeModel.source_id == NodeModel.id, EdgeModel.target_id),
+        else_=EdgeModel.source_id,
+    )
+    ends = [
+        and_(
+            (EdgeModel.source_id if side == "out" else EdgeModel.target_id)
+            == NodeModel.id,
+            true() if types is None else EdgeModel.type.in_(types),
+        )
+        for side, types in sides
+    ]
+    tests: list[_Bool] = [
+        or_(*ends),
+        EdgeModel.deleted_at.is_(None),
+        owned_by(EdgeModel, scope.user_id),
+    ]
+    if condition.details is not None:
+        tests.append(_details(condition.details, ctx))
+    if condition.mode == "to":
+        tests.append(far_id == condition.item)
+    else:
+        tests += [
+            far.c.deleted_at.is_(None),
+            true() if scope.user_id is None else far.c.owner_id == scope.user_id,
+        ]
+        if condition.where is not None:
+            tests.append(ClauseAdapter(far).traverse(_group(condition.where, ctx, env)))
+    source: FromClause = EdgeModel.__table__
+    if condition.mode != "to":
+        source = source.join(far, far.c.id == far_id)
+    if condition.same:
+        grouped = (
+            select(literal(1))
+            .select_from(source)
+            .where(*tests)
+            .group_by(far_id)
+            .having(_compared(func.count(), condition))
+        )
+        return exists(grouped)
+    total = select(func.count()).select_from(source).where(*tests).scalar_subquery()
+    return _compared(total, condition)
+
+
 def _connection(
     condition: ConnectionCondition, ctx: ResolvedQuery, env: QueryEnv
 ) -> _Bool:
@@ -764,14 +832,21 @@ def _connection(
         return not_(found_deep) if condition.mode == "none" else found_deep
     ends: tuple[Literal["out", "in"], ...] = ("out", "in")
     if info is None:
-        sides = ends if condition.direction == "any" else (condition.direction,)
-        found = [_linked(condition, side, None, ctx, env) for side in sides]
+        picked = ends if condition.direction == "any" else (condition.direction,)
+        sides: list[tuple[Literal["out", "in"], tuple[str, ...] | None]] = [
+            (side, None) for side in picked
+        ]
     else:
-        found = [
-            _linked(condition, side, types, ctx, env)
+        sides = [
+            (side, types)
             for side in ends
             if (types := info.ends_at(side, condition.direction))
         ]
+    if condition.count is not None:
+        if not sides:
+            return false() if condition.same else _compared(literal(0), condition)
+        return _counted(condition, sides, ctx, env)
+    found = [_linked(condition, side, types, ctx, env) for side, types in sides]
     if condition.mode == "none":
         return and_(*(not_(each) for each in found))
     return or_(*found)

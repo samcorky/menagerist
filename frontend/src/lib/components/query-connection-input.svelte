@@ -5,22 +5,29 @@
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import QueryConnectionDetails from '$lib/components/query-connection-details.svelte';
 	import QueryGroup from '$lib/components/query-group.svelte';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import QueryItemPicker from '$lib/components/query-item-picker.svelte';
 	import {
 		ANY_RELATIONSHIP_LABEL,
 		canChooseDepth,
+		canCountConnections,
+		COUNT_CHOICES,
 		DEPTH_CHOICES,
 		directionChoices,
 		relationshipOptionLabel,
 		withFamilyDirection,
+		withConnectionCount,
+		withConnectionCountOp,
 		withConnectionDepth,
 		withConnectionDirection,
 		withConnectionFilter,
 		withConnectionItem,
 		withConnectionRelationship,
+		withConnectionSame,
 		type BuilderView
 	} from '$lib/query/builder';
-	import { FAR_END, type Condition, type Path } from '$lib/query/types';
+	import { FAR_END, MAX_CONNECTION_COUNT, type Condition, type Path } from '$lib/query/types';
 
 	type ConnectionRow = Extract<Condition, { kind: 'connection' }>;
 
@@ -52,6 +59,8 @@
 
 	// "How far" only means something one way along a relationship that has a direction.
 	const showDepth = $derived(canChooseDepth(condition, relationship));
+
+	const showCount = $derived(canCountConnections(condition));
 
 	function onRelationship(slug: string) {
 		const chosen = withFamilyDirection(all.find((r) => r.slug === slug) ?? null, all);
@@ -107,6 +116,46 @@
 			</NativeSelect.Root>
 		{/if}
 	</div>
+
+	{#if showCount}
+		<div class="flex flex-wrap items-center gap-2">
+			<NativeSelect.Root
+				class="min-w-0 flex-1 basis-36 sm:max-w-48 [&_select]:h-9"
+				aria-label="{name}, how many connections"
+				value={condition.count === undefined ? '' : (condition.count_op ?? 'gte')}
+				onchange={(e) =>
+					onchange(
+						withConnectionCountOp(condition, e.currentTarget.value as '' | 'gte' | 'lte' | 'eq')
+					)}
+			>
+				{#each COUNT_CHOICES as c (c.value)}
+					<NativeSelect.Option value={c.value}>{c.label}</NativeSelect.Option>
+				{/each}
+			</NativeSelect.Root>
+			{#if condition.count !== undefined}
+				<Input
+					type="number"
+					inputmode="numeric"
+					min={condition.same ? 1 : 0}
+					max={MAX_CONNECTION_COUNT}
+					class="h-9 w-24"
+					aria-label="{name}, number of connections"
+					value={condition.count}
+					onchange={(e) => onchange(withConnectionCount(condition, e.currentTarget.valueAsNumber))}
+				/>
+				{#if condition.mode === 'exists'}
+					<div class="flex items-center gap-2 text-sm">
+						<Checkbox
+							id="{name}-same"
+							checked={condition.same === true}
+							onCheckedChange={(on) => onchange(withConnectionSame(condition, on === true))}
+						/>
+						<label for="{name}-same">to the same item</label>
+					</div>
+				{/if}
+			{/if}
+		</div>
+	{/if}
 
 	{#if view.relationshipsFailed}
 		<div class="flex flex-wrap items-center gap-2">

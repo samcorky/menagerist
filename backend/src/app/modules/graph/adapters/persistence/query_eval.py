@@ -5,6 +5,7 @@ scenario in `test_node_search.py`.
 """
 
 import sys
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, date
@@ -480,8 +481,12 @@ def _connection_matches(
         return False
     if condition.depth > 1:
         return _deep_matches(node, condition, ctx, env)
-    found = env.links is not None and any(
-        (
+    qualifying = [
+        far.id
+        for edge, far in (
+            env.links.connected(node.id, env.scope) if env.links is not None else ()
+        )
+        if (
             _direction_ok(edge, node, condition)
             if info is None
             else info.counts(
@@ -494,9 +499,21 @@ def _connection_matches(
         and (condition.mode != "to" or far.id == condition.item)
         and (condition.where is None or matches(far, condition.where, ctx, env))
         and (condition.details is None or _details_match(edge, condition.details, ctx))
-        for edge, far in env.links.connected(node.id, env.scope)
-    )
-    return found != (condition.mode == "none")
+    ]
+    if condition.count is not None:
+        sizes = Counter(qualifying).values() if condition.same else [len(qualifying)]
+        wanted = any if condition.same else all
+        return wanted(_compared(size, condition) for size in sizes)
+    return bool(qualifying) != (condition.mode == "none")
+
+
+def _compared(size: int, condition: ConnectionCondition) -> bool:
+    """Whether a number of connections is at least, at most or exactly the count."""
+    if condition.count_op == "gte":
+        return size >= cast("int", condition.count)
+    if condition.count_op == "lte":
+        return size <= cast("int", condition.count)
+    return size == condition.count
 
 
 def _type_matches(node: Node, condition: TypeCondition) -> bool:

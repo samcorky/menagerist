@@ -6,6 +6,7 @@ import {
 	MAX_SORT_KEYS,
 	MAX_TEXT_LENGTH,
 	type Condition,
+	MAX_CONNECTION_COUNT,
 	MAX_CONNECTION_DEPTH,
 	type ConnectionCondition,
 	type Group,
@@ -223,6 +224,24 @@ function ownFields(group: Group, relationship: string): boolean {
 	);
 }
 
+/** Read a connection's `count`, `count_op` and `same` into `out`; false when they are not valid. */
+function countOf(data: Rec, out: ConnectionCondition, mode: ConnectionCondition['mode']): boolean {
+	const { count, count_op: op, same } = data;
+	if (count === undefined || count === null) {
+		return op === undefined && same === undefined;
+	}
+	if (typeof count !== 'number' || !Number.isInteger(count)) return false;
+	if (count < 0 || count > MAX_CONNECTION_COUNT) return false;
+	if (mode === 'none' || (out.depth ?? 1) > 1) return false;
+	if (op !== undefined && op !== 'gte' && op !== 'lte' && op !== 'eq') return false;
+	if (same !== undefined && typeof same !== 'boolean') return false;
+	if (same && (mode === 'to' || count < 1)) return false;
+	out.count = count;
+	if (op !== undefined) out.count_op = op;
+	if (same) out.same = true;
+	return true;
+}
+
 /**
  * A connection's far-end filter is parsed with its own depth, and may not hold another
  * connection (the server's rule). Its conditions share the budget of the whole query.
@@ -257,6 +276,7 @@ function connectionCondition(data: Rec, budget: Budget, farEnd: boolean): Condit
 		if (details === null || !ownFields(details, relationship)) return null;
 		out.details = details;
 	}
+	if (!countOf(data, out, mode)) return null;
 	const hasWhere = data.where !== undefined && data.where !== null;
 	if (mode === 'to') {
 		if (hasWhere || typeof data.item !== 'string' || !UUID.test(data.item)) return null;
