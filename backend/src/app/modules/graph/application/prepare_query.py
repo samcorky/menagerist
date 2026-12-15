@@ -46,9 +46,10 @@ from app.modules.graph.ports.external_conditions import TypeSourcing
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Iterator, Mapping, Sequence
 
     from app.modules.graph.domain.node_type import NodeType
+    from app.modules.graph.domain.query import Condition
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.outline import Outline
@@ -139,6 +140,14 @@ async def _required_sources(
     }
 
 
+def _with_details(where: Group | None) -> Iterator[tuple[str, Condition]]:
+    """Every condition, those on connections' own fields included."""
+    for path, condition in walk_conditions(where):
+        yield path, condition
+        if isinstance(condition, ConnectionCondition):
+            yield from walk_conditions(condition.details, f"{path}.details")
+
+
 async def _resolve_areas(
     repos: GraphRepos, where: Group | None, scope: ContentFilter
 ) -> tuple[dict[uuid.UUID, Outline], set[FieldCondition], list[QueryWarning]]:
@@ -146,7 +155,7 @@ async def _resolve_areas(
     areas: dict[uuid.UUID, Outline] = {}
     stale: set[FieldCondition] = set()
     warnings: list[QueryWarning] = []
-    for path, condition in walk_conditions(where):
+    for path, condition in _with_details(where):
         if not isinstance(condition, FieldCondition):
             continue
         wanted = condition.value
@@ -259,7 +268,7 @@ async def prepare_query(
         today=today,
         stale=resolution.stale | expansion.stale | lost,
         detail_kinds=details.kinds,
-        stale_details=details.stale,
+        stale_details=details.stale | lost,
         relationships=connections.relationships,
         visible_items=connections.visible_items,
         families=families,

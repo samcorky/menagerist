@@ -893,9 +893,6 @@ def _check_details(
         if not isinstance(condition, FieldCondition) or condition.type != relationship:
             msg = "A connection's details are filtered by its own fields."
             raise InvalidQueryError(msg, path=child_path)
-        if condition.op in _PLACE_OPERATORS:
-            msg = "Places on connections cannot be searched yet."
-            raise InvalidQueryError(msg, path=child_path)
 
 
 def _connection(
@@ -1039,7 +1036,6 @@ def _field(data: Mapping[str, object], path: str) -> FieldCondition:
     )
 
 
-_PLACE_OPERATORS: Final = frozenset({"near", "within", "in_area"})
 _FIELD_SCOPES: Final = ("type", "field_kind", "origin")
 
 

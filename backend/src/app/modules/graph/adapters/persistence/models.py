@@ -90,6 +90,26 @@ class NodePointModel(Base):
     lon: Mapped[float]
 
 
+class EdgePointModel(Base):
+    """Where a connection's values are: `NodePointModel` for connections.
+
+    Derived from `edges.attributes` and written with them.
+    """
+
+    __tablename__ = "edge_points"
+    __table_args__ = (Index("ix_edge_points_field_lat", "field", "sub_key", "lat"),)
+
+    edge_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("edges.id", ondelete="CASCADE"), primary_key=True
+    )
+    field: Mapped[str] = mapped_column(primary_key=True)
+    sub_key: Mapped[str] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    lat: Mapped[float]
+    lon: Mapped[float]
+
+
 class NodeModel(IdentifiableMixin, OwnedMixin, SoftDeletableMixin, Base):
     """ORM row for a node - the storage shape, kept separate from `domain.Node`."""
 

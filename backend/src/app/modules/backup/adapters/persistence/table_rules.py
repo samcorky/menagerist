@@ -40,6 +40,7 @@ TABLE_RULES = {
     ),
     # Derived from the items, and made again after a restore.
     "node_points": TableRule.SKIP,
+    "edge_points": TableRule.SKIP,
     "api_tokens": TableRule.SKIP,
     "devices": TableRule.SKIP,
     "sessions": TableRule.SKIP,

@@ -159,9 +159,7 @@ export function buildCatalogue(
 
 /** The fields of one connection type, as a catalogue its conditions are read against. */
 export function detailCatalogue(type: ItemTypeLike): Catalogue {
-	const all = buildCatalogue([type]);
-	// Places on connections cannot be searched yet.
-	return { ...all, fields: all.fields.filter((f) => f.kind !== 'location') };
+	return buildCatalogue([type]);
 }
 
 const namesByTypes = new WeakMap<object, ReturnType<typeof typeNames>>();

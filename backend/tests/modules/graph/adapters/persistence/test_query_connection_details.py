@@ -36,6 +36,7 @@ OWNER = uuid.UUID(int=401)
 TODAY = date(2026, 12, 15)
 SCOPE = ContentFilter.of(OWNER)
 
+_PLACE_FIELD = {"type": "object", "x-menagerist": {"kind": "location"}}
 _SCHEMA = {
     "type": "object",
     "properties": {
@@ -43,14 +44,25 @@ _SCHEMA = {
         "note": {"type": "string"},
         "paid": {"type": "number"},
         "asked": {"type": "number"},
+        "where": _PLACE_FIELD,
     },
 }
 
 # seller, buyer, relationship, details
 EDGES: list[tuple[str, str, str, dict[str, Any]]] = [
-    ("poster", "shop", "bought-from", {"price": 12, "note": "Signed copy"}),
+    (
+        "poster",
+        "shop",
+        "bought-from",
+        {"price": 12, "note": "Signed copy", "where": {"lat": 50.26, "lon": -5.05}},
+    ),
     ("poster", "shop", "bought-from", {"price": 40, "asked": 30, "paid": 40}),
-    ("lamp", "shop", "bought-from", {"price": 30, "asked": 30, "paid": 25}),
+    (
+        "lamp",
+        "shop",
+        "bought-from",
+        {"price": 30, "asked": 30, "paid": 25, "where": {"lat": 51.5, "lon": -0.12}},
+    ),
     ("radio", "shop", "bought-from", {}),
     # A subtype of `bought-from`: its connections are read with the parent's fields.
     ("vase", "shop", "won-from", {"price": 50}),
@@ -103,6 +115,25 @@ CASES: list[tuple[str, dict[str, Any], set[str]]] = [
         {"poster"},
     ),
     ("an empty field", _bought(_field("empty")), {"radio"}),
+    (
+        "near a place",
+        _bought(
+            _field("near", {"lat": 50.26, "lon": -5.05, "radius_m": 5000}, "where")
+        ),
+        {"poster"},
+    ),
+    (
+        "inside a box",
+        _bought(
+            _field("within", {"south": 51, "west": -1, "north": 52, "east": 1}, "where")
+        ),
+        {"lamp"},
+    ),
+    (
+        "with a place",
+        _bought(_field("not_empty", key="where")),
+        {"poster", "lamp"},
+    ),
     (
         "lacks a connection that matches",
         _bought(_field(">", 20), mode="none"),
@@ -209,12 +240,8 @@ async def test_a_gone_field_is_named_where_it_is(
         (_bought(_field(">", 1), depth=2), "one step away"),
         (_bought({"kind": "name", "op": "~", "value": "x"}), "its own fields"),
         (_bought({**_field(">", 1), "type": "thing"}), "its own fields"),
-        (
-            _bought(_field("within", {"south": 0, "west": 0, "north": 1, "east": 1})),
-            "cannot be searched yet",
-        ),
     ],
-    ids=["no type", "several steps", "not a field", "another type", "a place"],
+    ids=["no type", "several steps", "not a field", "another type"],
 )
 def test_details_that_make_no_sense_are_refused(
     raw: dict[str, Any], message: str
