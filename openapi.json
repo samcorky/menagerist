@@ -2627,6 +2627,18 @@
             "description": "Search text, matched case-insensitively. Looks in the name, the description and every text or number value in the item's details. Field names, yes/no values, ratings, removed fields and fields excluded from search are not searched."
           },
           {
+            "name": "connections",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `q`, also find the text held on an item's own connections (their text and number fields).",
+              "default": false,
+              "title": "Connections"
+            },
+            "description": "With `q`, also find the text held on an item's own connections (their text and number fields)."
+          },
+          {
             "name": "favourite",
             "in": "query",
             "required": false,
@@ -4729,6 +4741,18 @@
             "description": "Search text, matched case-insensitively. Looks in the name, the description and every text or number value in the item's details. Field names, yes/no values, ratings, removed fields and fields excluded from search are not searched."
           },
           {
+            "name": "connections",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `q`, also find the text held on an item's own connections (their text and number fields).",
+              "default": false,
+              "title": "Connections"
+            },
+            "description": "With `q`, also find the text held on an item's own connections (their text and number fields)."
+          },
+          {
             "name": "favourite",
             "in": "query",
             "required": false,
@@ -5008,6 +5032,18 @@
               "title": "Q"
             },
             "description": "Search text, matched case-insensitively. Looks in the name, the description and every text or number value in the item's details. Field names, yes/no values, ratings, removed fields and fields excluded from search are not searched."
+          },
+          {
+            "name": "connections",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With `q`, also find the text held on an item's own connections (their text and number fields).",
+              "default": false,
+              "title": "Connections"
+            },
+            "description": "With `q`, also find the text held on an item's own connections (their text and number fields)."
           },
           {
             "name": "favourite",

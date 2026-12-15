@@ -35,7 +35,9 @@ describe('fetchExactCount', () => {
 	it('sends the same filters and returns the count', async () => {
 		countNodes.mockResolvedValue({ data: { count: 1005 } });
 		expect(await fetchExactCount({ q: 'foo', type: 'game' })).toBe(1005);
-		expect(countNodes).toHaveBeenCalledWith({ query: { q: 'foo', type: 'game' } });
+		expect(countNodes).toHaveBeenCalledWith({
+			query: { q: 'foo', connections: true, type: 'game' }
+		});
 	});
 
 	it('is null on an error response or a thrown error', async () => {

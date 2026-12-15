@@ -276,7 +276,9 @@ function condition(data: Rec): Condition | null {
 	switch (data.kind) {
 		case 'text': {
 			const q = str(data.q);
-			return q === null ? null : { kind: 'text', q };
+			if (q === null) return null;
+			if (data.connections !== undefined && typeof data.connections !== 'boolean') return null;
+			return data.connections ? { kind: 'text', q, connections: true } : { kind: 'text', q };
 		}
 		case 'type': {
 			const { mode } = data;

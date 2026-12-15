@@ -17,7 +17,7 @@ import type { Condition, Group, Query } from '$lib/query/types';
 
 const fav: Condition = { kind: 'favourite', value: true };
 const wine: Condition = { kind: 'type', in: ['wine'] };
-const text = (q: string): Condition => ({ kind: 'text', q });
+const text = (q: string): Condition => ({ kind: 'text', q, connections: true });
 const tag: Condition = { kind: 'tag', mode: 'any', tags: ['red'] };
 const and = (...children: Group['children']): Group => ({ op: 'and', children });
 const or = (...children: Group['children']): Group => ({ op: 'or', children });

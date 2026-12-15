@@ -14,7 +14,7 @@ export type Operand =
 export type Value = Operand | Operand[];
 
 export type Condition =
-	| { kind: 'text'; q: string }
+	| { kind: 'text'; q: string; connections?: boolean }
 	| TypeCondition
 	| { kind: 'favourite'; value: boolean }
 	| { kind: 'tag'; mode: 'any' | 'all' | 'none'; tags: string[] }

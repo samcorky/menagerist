@@ -159,6 +159,6 @@ def test_count_route_is_in_the_spec() -> None:
 
     names = {p["name"] for p in get["parameters"]}
     # `Time-Zone` sets "today" for relative dates in the filter.
-    assert names == {"type", "q", "favourite", "collection", "Time-Zone"}
+    assert names == {"type", "q", "connections", "favourite", "collection", "Time-Zone"}
     assert names <= {p["name"] for p in listed["parameters"]}
     assert get["operationId"] == "count_nodes"

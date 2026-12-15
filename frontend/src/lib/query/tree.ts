@@ -172,7 +172,7 @@ export function pageConditions(basics: PageBasics): Condition[] {
 	const extra: Condition[] = [];
 	if (basics.type && fitsTextLimit(basics.type)) extra.push({ kind: 'type', in: [basics.type] });
 	const q = basics.q?.trim();
-	if (q && fitsTextLimit(q)) extra.push({ kind: 'text', q });
+	if (q && fitsTextLimit(q)) extra.push({ kind: 'text', q, connections: true });
 	if (basics.favourite) extra.push({ kind: 'favourite', value: true });
 	return extra;
 }

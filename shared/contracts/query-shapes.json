@@ -2776,6 +2776,23 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "text that also looks on connections",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "text",
+              "q": "signed",
+              "connections": true
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [
@@ -8375,6 +8392,24 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connections given as a word",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "text",
+              "q": "signed",
+              "connections": "yes"
             }
           ]
         },

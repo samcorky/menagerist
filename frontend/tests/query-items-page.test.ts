@@ -48,7 +48,7 @@ describe('loadItemsPage', () => {
 			cursor: 'z'
 		});
 		expect(listNodes).toHaveBeenCalledWith({
-			query: { after: 'z', limit: 50, type: 'film', q: 'alien' }
+			query: { after: 'z', limit: 50, type: 'film', q: 'alien', connections: true }
 		});
 		expect(searchNodes).not.toHaveBeenCalled();
 		expect(page).toMatchObject({
@@ -79,7 +79,7 @@ describe('loadItemsPage', () => {
 						children: [
 							{ kind: 'favourite', value: true },
 							{ kind: 'type', in: ['film'] },
-							{ kind: 'text', q: 'alien' }
+							{ kind: 'text', q: 'alien', connections: true }
 						]
 					},
 					sort: []

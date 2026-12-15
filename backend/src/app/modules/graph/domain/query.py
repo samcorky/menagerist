@@ -131,9 +131,13 @@ type Operand = (
 
 @dataclass(frozen=True, kw_only=True)
 class TextCondition:
-    """Free text across name, description and searchable values."""
+    """Free text across name, description and searchable values.
+
+    With `connections`, the text held on the item's own live connections counts too.
+    """
 
     q: str
+    connections: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -727,7 +731,12 @@ def _single_value(op: str, raw: object, path: str) -> Operand:
 
 
 def _text(data: Mapping[str, object], path: str) -> TextCondition:
-    return TextCondition(q=_string(data.get("q"), path, name="q"))
+    connections = data.get("connections", False)
+    if not isinstance(connections, bool):
+        raise InvalidQueryError("`connections` is true or false.", path=path)
+    return TextCondition(
+        q=_string(data.get("q"), path, name="q"), connections=connections
+    )
 
 
 def _description(data: Mapping[str, object], path: str) -> DescriptionCondition:
@@ -1040,7 +1049,7 @@ _FIELD_SCOPES: Final = ("type", "field_kind", "origin")
 
 
 _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
-    "text": frozenset({"kind", "q"}),
+    "text": frozenset({"kind", "q", "connections"}),
     "description": frozenset({"kind", "op", "value"}),
     "name": frozenset({"kind", "op", "value"}),
     "type": frozenset({"kind", "mode", "in"}),
