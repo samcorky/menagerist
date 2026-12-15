@@ -320,7 +320,7 @@
 		<p class="mt-1 text-muted-foreground">Restore something you deleted, or delete it for good.</p>
 	</div>
 
-	<div class="flex gap-2" role="group" aria-label="Show">
+	<div class="flex flex-wrap gap-2" role="group" aria-label="Show">
 		{#each tabs as t (t.id)}
 			<Button
 				type="button"
