@@ -55,7 +55,7 @@ def _mutated(data: dict[str, Any], path: list[str | int], value: object) -> obje
 
 _BAD: list[tuple[list[str | int], object]] = [
     (["format"], "other"),
-    (["version"], 11),
+    (["version"], 12),
     (["surprise"], 1),
     (["items"], "nope"),
     (["items", 0], "nope"),
@@ -671,3 +671,58 @@ def test_portable_connection_conditions_are_accepted(
     }
 
     assert parse_pack(_v6_with_definition(pack_data, definition=rule)).collections
+
+
+_TOTALS = [{"fn": "sum", "type": "bought-from", "key": "paid", "on": "connections"}]
+
+
+def test_parses_a_v11_collection_with_totals(pack_data: dict[str, Any]) -> None:
+    """A version 11 collection may carry the totals it shows."""
+    data = _v6_with_definition(pack_data, summary=_TOTALS)
+    data["version"] = 11
+
+    [collection] = parse_pack(data).collections
+
+    assert collection.summary == tuple(_TOTALS)
+
+
+def test_totals_before_v11_are_rejected(pack_data: dict[str, Any]) -> None:
+    """`summary` needs version 11."""
+    data = _v6_with_definition(pack_data, summary=_TOTALS)
+
+    with pytest.raises(InvalidBundleError, match="summary"):
+        parse_pack(data)
+
+
+@pytest.mark.parametrize(
+    "summary", ["sum", [{"fn": "nope"}], [*_TOTALS, *_TOTALS]], ids=str
+)
+def test_malformed_totals_are_rejected(
+    pack_data: dict[str, Any], summary: object
+) -> None:
+    """Totals are a list of distinct, well-formed measures."""
+    data = _v6_with_definition(pack_data, summary=summary)
+    data["version"] = 11
+
+    with pytest.raises(InvalidBundleError, match="summary"):
+        parse_pack(data)
+
+
+def test_a_repeated_connection_is_marked_again(pack_data: dict[str, Any]) -> None:
+    """From version 11 a connection may say it is one more between the same items."""
+    pack_data["version"] = 11
+    pack_data["connections"][0]["again"] = True
+
+    assert parse_pack(pack_data).connections[0].again is True
+
+
+@pytest.mark.parametrize(("version", "value"), [(10, True), (11, "yes")])
+def test_again_needs_version_11_and_a_yes_or_no(
+    pack_data: dict[str, Any], version: int, value: object
+) -> None:
+    """Older packs have no `again`, and it is true or false."""
+    pack_data["version"] = version
+    pack_data["connections"][0]["again"] = value
+
+    with pytest.raises(InvalidBundleError):
+        parse_pack(pack_data)

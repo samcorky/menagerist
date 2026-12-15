@@ -224,3 +224,35 @@ test("Running low compares stock with each part's own reorder level and goes wit
 	await install(page, PARTS);
 	await open();
 });
+
+test('the parts pack shows parts bought again and a build’s totals from its connections', async ({
+	page
+}) => {
+	await install(page, PARTS);
+
+	await page.goto('/collections');
+	const again = collectionCard(page, 'Bought again');
+	await expect(again).toContainText('2 items');
+	await again.click();
+	await expect(page.getByRole('heading', { name: 'Bought again', level: 1 })).toBeVisible();
+	for (const name of ['1N4007 diode', '10k resistor, 0.25 W']) {
+		await expect(page.getByRole('link', { name }).first()).toBeVisible();
+	}
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/pack-bought-again.png` });
+
+	await page.goto('/collections');
+	await collectionCard(page, 'Pico reaction game build').click();
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await expect(totals.getByText('Total price on connections')).toBeVisible();
+	await expect(totals).toContainText('£12.02');
+	await expect(totals.getByText('Total quantity on connections')).toBeVisible();
+	if (shots) {
+		await page.screenshot({ path: `${shots}/pack-build-totals.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.reload();
+		await expect(totals.getByText('Total price on connections')).toBeVisible();
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: `${shots}/pack-build-totals-phone.png` });
+	}
+});

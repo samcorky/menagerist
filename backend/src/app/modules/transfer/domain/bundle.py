@@ -7,6 +7,10 @@ from enum import StrEnum
 from typing import Any, Final
 
 from app.modules.transfer.domain.errors import InvalidBundleError
+from app.shared_kernel.measure_shape import (
+    duplicate_measure_problem,
+    measure_shape_problem,
+)
 
 PRESET_MARKER = "$preset"
 
@@ -25,6 +29,7 @@ MAX_CONNECTIONS = 2000
 MAX_COLLECTIONS = 100
 # Mirrors the collections module's name limit; transfer must not import it.
 MAX_COLLECTION_NAME = 120
+MAX_SUMMARY_ENTRIES = 10
 
 COVER_STYLES = ("sleeve", "poster", "box", "card")
 
@@ -219,6 +224,8 @@ class BundleConnection:
     """A connection (an edge) between two pack items.
 
     A `source_key` links it, as an item's does, so importing it again finds it.
+    An `again` connection is one more between two items already joined by the same
+    type, such as buying the same part from the same supplier a second time.
     """
 
     source_ref: str
@@ -226,6 +233,32 @@ class BundleConnection:
     type_ref: str
     attributes: dict[str, Any] = field(default_factory=dict)
     source_key: str | None = None
+    again: bool = False
+
+
+def parse_summary(
+    entry: Mapping[str, Any], where: str
+) -> tuple[Mapping[str, Any], ...] | None:
+    """The totals a collection shows: up to ten well-formed measures, or none given.
+
+    Raises:
+        InvalidBundleError: For anything that is not a list of distinct totals.
+    """
+    raw = entry.get("summary")
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or len(raw) > MAX_SUMMARY_ENTRIES:
+        raise InvalidBundleError(
+            f"{where} summary must be a list of up to {MAX_SUMMARY_ENTRIES} totals"
+        )
+    for total in raw:
+        problem = measure_shape_problem(total, kept=True)
+        if problem is not None:
+            raise InvalidBundleError(f"{where} summary: {problem}")
+    repeated = duplicate_measure_problem(raw)
+    if repeated is not None:
+        raise InvalidBundleError(f"{where} summary: {repeated}")
+    return tuple(dict(total) for total in raw)
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)

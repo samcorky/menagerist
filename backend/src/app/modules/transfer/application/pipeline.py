@@ -669,10 +669,13 @@ class _Planner:
         """Why a connection between live items is not made, or `None` to make it.
 
         One an earlier import made is already there; one it made that you deleted was
-        planned before this, unless restored.
+        planned before this, unless restored. An `again` connection is one more between
+        the same two items, so it is never taken for a repeat.
         """
         if known is not None and known[1] is not None:
             return _ALREADY_IMPORTED
+        if spec.again:
+            return None
         if (*joins, spec.type_ref) in seen:
             return _REPEATED
         source_id, target_id = joins

@@ -17,13 +17,10 @@ from app.modules.transfer.domain.bundle import (
     BundleItemType,
     BundlePreset,
     BundleRelationshipType,
+    parse_summary,
     unportable_condition,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
-from app.shared_kernel.measure_shape import (
-    duplicate_measure_problem,
-    measure_shape_problem,
-)
 
 _ENVELOPE = {"format", "version", "presets"}
 _TYPE_SECTIONS = {"relationship_types", "item_types"}
@@ -257,29 +254,8 @@ def _collection(raw: object, n: int) -> BundleCollection:
         description=_optional_text(entry, "description", where),
         item_refs=tuple(_text(r, f"{where} item_refs") for r in item_refs),
         definition=definition,
-        summary=_summary(entry, where),
+        summary=parse_summary(entry, where),
     )
-
-
-def _summary(
-    entry: Mapping[str, Any], where: str
-) -> tuple[Mapping[str, Any], ...] | None:
-    """The totals a collection shows: up to ten well-formed measures, or none given."""
-    raw = entry.get("summary")
-    if raw is None:
-        return None
-    if not isinstance(raw, list) or len(raw) > MAX_SUMMARY_ENTRIES:
-        raise InvalidBundleError(
-            f"{where} summary must be a list of up to {MAX_SUMMARY_ENTRIES} totals"
-        )
-    for total in raw:
-        problem = measure_shape_problem(total, kept=True)
-        if problem is not None:
-            raise InvalidBundleError(f"{where} summary: {problem}")
-    repeated = duplicate_measure_problem(raw)
-    if repeated is not None:
-        raise InvalidBundleError(f"{where} summary: {repeated}")
-    return tuple(dict(total) for total in raw)
 
 
 def _check_links(bundle: Bundle) -> None:
