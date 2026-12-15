@@ -433,3 +433,27 @@ def test_create_edges_batch_gives_each_target_its_own_values() -> None:
     assert response.status_code == 201
     made = {e["target_id"]: e["attributes"] for e in response.json()["created"]}
     assert made == {a["id"]: {"note": "left"}, b["id"]: {}}
+
+
+def test_a_removed_connection_is_listed_restored_and_purged() -> None:
+    """Only a removed connection can be restored or purged."""
+    client = TestClient(_app_with_in_memory_graph())
+    edge = _create_edge(client)
+    path = f"/api/v1/edges/{edge['id']}"
+    assert client.post(f"{path}/restore").status_code == 404
+    assert client.delete(f"{path}/purge").status_code == 404
+
+    client.delete(path)
+    [removed] = client.get("/api/v1/edges/deleted").json()
+
+    assert (removed["id"], removed["source"]["name"]) == (edge["id"], "Alien")
+    assert removed["target"] == {
+        "id": edge["target_id"],
+        "name": "Ridley Scott",
+        "deleted": False,
+    }
+    assert client.post(f"{path}/restore").json()["id"] == edge["id"]
+    assert client.get(path).status_code == 200
+    client.delete(path)
+    assert client.delete(f"{path}/purge").status_code == 204
+    assert client.get("/api/v1/edges/deleted").json() == []

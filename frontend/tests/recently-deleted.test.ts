@@ -6,7 +6,9 @@ import {
 	filterByName,
 	nextCursor,
 	purgeDescription,
-	deletedActionError
+	deletedActionError,
+	connectionBlocked,
+	deletedConnectionName
 } from '../src/lib/recently-deleted';
 
 const now = new Date('2026-10-25T12:00:00Z');
@@ -75,5 +77,27 @@ describe('filterByName', () => {
 	it('filters ignoring case', () => {
 		expect(filterByName(rows, ' ALIEN ')).toHaveLength(2);
 		expect(filterByName(rows, '')).toHaveLength(3);
+	});
+});
+
+describe('a removed connection', () => {
+	const end = (name: string | null, deleted = false) => ({ id: 'x', name, deleted });
+
+	it('is named by the items it joined', () => {
+		const edge = { source: end('Alien'), target: end(null, true) };
+
+		expect(deletedConnectionName(edge)).toBe('Alien → a deleted item');
+	});
+
+	it('says what has to come back before it can', () => {
+		const blocked = (source: ReturnType<typeof end>, target: ReturnType<typeof end>) =>
+			connectionBlocked({ source, target });
+
+		expect(blocked(end('Alien'), end('Shop'))).toBeNull();
+		expect(blocked(end('Alien'), end('Shop', true))).toBe('Restore “Shop” under Items first.');
+		expect(blocked(end('Alien', true), end('Shop', true))).toBe(
+			'Restore “Alien” and “Shop” under Items first.'
+		);
+		expect(blocked(end('Alien'), end(null, true))).toBe('One of its items no longer exists.');
 	});
 });

@@ -25,6 +25,21 @@ class EdgeRepository(Protocol):
         """Return the edge with `edge_id`, or `None` if missing, deleted or unseen."""
         ...
 
+    async def get_deleted(
+        self, edge_id: uuid.UUID, *, scope: ContentFilter
+    ) -> Edge | None:
+        """Return the soft-deleted edge with `edge_id`, or `None` if live or unseen."""
+        ...
+
+    async def list_deleted(
+        self, *, scope: ContentFilter, page: PageRequest, q: str | None = None
+    ) -> Page[Edge]:
+        """List soft-deleted edges in `scope`, one page in the order `page` asks.
+
+        The sort key is `deleted_at`; with none, the order is by id.
+        """
+        ...
+
     async def list_for_node(
         self,
         node_id: uuid.UUID,

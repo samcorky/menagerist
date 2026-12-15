@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from starlette.requests import Request
@@ -16,7 +16,11 @@ from app.entrypoints.api.shared.http.http_headers import (
     paging_responses,
     set_page_headers,
 )
-from app.entrypoints.api.shared.http.parameters import EdgeId, SearchPageParams
+from app.entrypoints.api.shared.http.parameters import (
+    EdgeId,
+    NewestFirstSearchPageParams,
+    SearchPageParams,
+)
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.graph.adapters.api.dependencies import (
@@ -24,13 +28,17 @@ from app.modules.graph.adapters.api.dependencies import (
     get_create_edges_use_case,
     get_delete_edge_use_case,
     get_get_edge_use_case,
+    get_list_deleted_edges_use_case,
     get_list_edges_use_case,
+    get_purge_deleted_edge_use_case,
+    get_restore_edge_use_case,
     get_update_edge_use_case,
 )
 from app.modules.graph.adapters.api.edge.schemas import (
     CreateEdgeRequest,
     CreateEdgesRequest,
     CreateEdgesResponse,
+    DeletedEdgeResponse,
     EdgeResponse,
     UpdateEdgeRequest,
 )
@@ -38,9 +46,24 @@ from app.modules.graph.application.create_edge import CreateEdge
 from app.modules.graph.application.create_edges import CreateEdges
 from app.modules.graph.application.delete_edge import DeleteEdge, DeleteEdgeCommand
 from app.modules.graph.application.get_edge import GetEdge, GetEdgeQuery
+from app.modules.graph.application.list_deleted_edges import (
+    DeletedEdgeSort,
+    ListDeletedEdges,
+    ListDeletedEdgesQuery,
+)
 from app.modules.graph.application.list_edges import EdgeSort, ListEdges, ListEdgesQuery
+from app.modules.graph.application.purge_deleted_edge import (
+    PurgeDeletedEdge,
+    PurgeDeletedEdgeCommand,
+)
+from app.modules.graph.application.restore_edge import RestoreEdge, RestoreEdgeCommand
 from app.modules.graph.application.update_edge import UpdateEdge
-from app.modules.graph.domain.errors import EdgeNotFoundError, NodeNotFoundError
+from app.modules.graph.domain.errors import (
+    ConnectionEndMissingError,
+    EdgeNotFoundError,
+    EdgeTypeDeletedError,
+    NodeNotFoundError,
+)
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ValidationError
 
@@ -99,6 +122,119 @@ async def create_edges(
         created=[EdgeResponse.from_domain(edge) for edge in result.created],
         skipped=result.skipped,
     )
+
+
+_DELETED_HEADERS: dict[int | str, dict[str, Any]] = {
+    200: {
+        "headers": {
+            "Link": {
+                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "schema": {"type": "string"},
+            },
+            "Total-Count": {
+                "description": "Removed connections in total.",
+                "schema": {"type": "integer"},
+            },
+        },
+        "links": {
+            "RestoreEdge": {
+                "operationId": "restore_edge",
+                "parameters": {"edge_id": "$response.body#/0/id"},
+                "description": "Restore the most recently removed one in this list.",
+            },
+            "PurgeEdge": {
+                "operationId": "purge_edge",
+                "parameters": {"edge_id": "$response.body#/0/id"},
+                "description": "Permanently delete the most recently removed one.",
+            },
+        },
+    }
+}
+
+
+@router.get(
+    "/deleted",
+    response_model=list[DeletedEdgeResponse],
+    operation_id="list_deleted_edges",
+    responses=_DELETED_HEADERS,
+)
+async def list_deleted_edges(
+    use_case: Annotated[ListDeletedEdges, Depends(get_list_deleted_edges_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstSearchPageParams[DeletedEdgeSort], Query()],
+) -> list[DeletedEdgeResponse]:
+    """List your removed connections, newest removed first unless `order` says."""
+    result = await use_case.handle(
+        ListDeletedEdgesQuery(
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+            then_by=page.then_by,
+            q=page.q,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [DeletedEdgeResponse.from_domain(edge) for edge in result.items]
+
+
+@router.post(
+    "/{edge_id}/restore",
+    response_model=EdgeResponse,
+    operation_id="restore_edge",
+    responses={
+        **error_response(
+            EdgeNotFoundError,
+            detail="Edge 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11 not found",
+        ),
+        **error_response(
+            ConnectionEndMissingError, detail="Restore the item 'Alien' first."
+        ),
+        **error_response(
+            EdgeTypeDeletedError,
+            detail=(
+                "The connection type 'bought-from' has been deleted. "
+                + "Create a connection type with that slug, then try again."
+            ),
+        ),
+    },
+)
+async def restore_edge(
+    edge_id: EdgeId,
+    use_case: Annotated[RestoreEdge, Depends(get_restore_edge_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> EdgeResponse:
+    """Bring a removed connection back, with the details it had.
+
+    This is a 409 while either item is deleted, or if its connection type has been
+    deleted since.
+    """
+    edge = await use_case.handle(RestoreEdgeCommand(edge_id=edge_id), actor)
+    return EdgeResponse.from_domain(edge)
+
+
+@router.delete(
+    "/{edge_id}/purge",
+    status_code=204,
+    operation_id="purge_edge",
+    responses=error_response(
+        EdgeNotFoundError,
+        detail="Edge 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11 not found",
+    ),
+)
+async def purge_edge(
+    edge_id: EdgeId,
+    use_case: Annotated[PurgeDeletedEdge, Depends(get_purge_deleted_edge_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> None:
+    """Permanently delete a removed connection. This cannot be undone.
+
+    A connection that has not been removed is a 404.
+    """
+    await use_case.handle(PurgeDeletedEdgeCommand(edge_id=edge_id), actor)
 
 
 @router.get(

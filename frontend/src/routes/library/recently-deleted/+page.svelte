@@ -7,20 +7,26 @@
 	import { RotateCcw, Trash2 } from '@lucide/svelte';
 	import {
 		listDeletedCollections,
+		listDeletedEdges,
 		listDeletedNodes,
 		purgeCollection,
+		purgeEdge,
 		purgeNode,
 		restoreCollection,
+		restoreEdge,
 		restoreNode,
 		type DeletedNodeSort
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { auth } from '$lib/auth.svelte.js';
+	import { fetchAllEdgeTypes } from '$lib/edge-types';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import {
 		NOTHING_DELETED_MESSAGE,
 		DELETED_PAGE_SIZE,
+		connectionBlocked,
 		deletedCollectionBadge,
+		deletedConnectionName,
 		deletedItemType,
 		describeDeleted,
 		nextCursor,
@@ -44,6 +50,8 @@
 		deletedAt: string;
 		type?: string | null;
 		badge?: 'Smart' | 'List';
+		/** Why a removed connection cannot be restored yet. */
+		blocked?: string | null;
 	};
 	type Pane = {
 		rows: Row[];
@@ -64,27 +72,49 @@
 	});
 
 	let tab = $state<DeletedTab>('items');
-	let panes = $state<Record<DeletedTab, Pane>>({ items: emptyPane(), collections: emptyPane() });
+	let panes = $state<Record<DeletedTab, Pane>>({
+		items: emptyPane(),
+		collections: emptyPane(),
+		connections: emptyPane()
+	});
 	let typeLabels = $state<Record<string, string>>({});
+	let connectionLabels = $state<Record<string, string>>({});
 	let now = $state(new Date());
 	let busyId = $state<string | null>(null);
 	let actionError = $state<{ id: string; message: string } | null>(null);
 	let purgeTarget = $state<{ tab: DeletedTab; row: Row } | null>(null);
 	let listEl = $state<HTMLElement>();
-	// Items and collections are sorted by the same two keys, so one sort serves both tabs.
-	// The server sorts, so both lists are read again from the first page when it changes.
+	// One sort serves every tab; connections have no name of their own, so ignore that key.
+	// The server sorts, so the lists are read again from the first page when it changes.
 	let sort = $state<TableSort<DeletedNodeSort> | null>(null);
 
 	const pane = $derived(panes[tab]);
 	const canRestore = $derived(
-		tab === 'items' ? auth.can('graph:item:write') : auth.can('collections:collection:write')
+		tab === 'collections' ? auth.can('collections:collection:write') : auth.can('graph:item:write')
 	);
 	const canPurge = $derived(
-		tab === 'items' ? auth.can('graph:item:purge') : auth.can('collections:collection:purge')
+		tab === 'collections' ? auth.can('collections:collection:purge') : auth.can('graph:item:purge')
 	);
 
 	async function fetchPage(which: DeletedTab, after: string | null) {
 		const query = { limit: DELETED_PAGE_SIZE, ...(after ? { after } : {}), ...sortQuery(sort) };
+		if (which === 'connections') {
+			// Connections have no name to sort by; the server's default is newest first.
+			const by =
+				sort?.key === 'deleted_at' ? { sort: ['deleted_at' as const], order: [sort.order] } : {};
+			const result = await listDeletedEdges({
+				query: { limit: DELETED_PAGE_SIZE, ...(after ? { after } : {}), ...by }
+			});
+			if (result.error || !result.data) return { error: networkAwareError(result).title };
+			const rows: Row[] = result.data.map((r) => ({
+				id: r.id,
+				name: deletedConnectionName(r),
+				deletedAt: r.deleted_at,
+				type: r.type,
+				blocked: connectionBlocked(r)
+			}));
+			return { rows, ids: result.data, response: result.response };
+		}
 		if (which === 'items') {
 			const result = await listDeletedNodes({ query });
 			if (result.error || !result.data) return { error: networkAwareError(result).title };
@@ -140,6 +170,7 @@
 		untrack(() => {
 			void load('items');
 			void load('collections');
+			void load('connections');
 		});
 	});
 
@@ -147,7 +178,25 @@
 		void fetchAllNodeTypes().then((types) => {
 			if (types) typeLabels = Object.fromEntries(types.map((t) => [t.slug, t.label]));
 		});
+		void fetchAllEdgeTypes().then((types) => {
+			if (types) connectionLabels = Object.fromEntries(types.map((t) => [t.slug, t.label]));
+		});
 	});
+
+	const calls = {
+		items: {
+			restore: (id: string) => restoreNode({ path: { node_id: id } }),
+			purge: (id: string) => purgeNode({ path: { node_id: id } })
+		},
+		collections: {
+			restore: (id: string) => restoreCollection({ path: { collection_id: id } }),
+			purge: (id: string) => purgeCollection({ path: { collection_id: id } })
+		},
+		connections: {
+			restore: (id: string) => restoreEdge({ path: { edge_id: id } }),
+			purge: (id: string) => purgeEdge({ path: { edge_id: id } })
+		}
+	};
 
 	async function removeRow(which: DeletedTab, id: string) {
 		const target = panes[which];
@@ -163,10 +212,7 @@
 		actionError = null;
 		const which = tab;
 		try {
-			const result =
-				which === 'items'
-					? await restoreNode({ path: { node_id: row.id } })
-					: await restoreCollection({ path: { collection_id: row.id } });
+			const result = await calls[which].restore(row.id);
 			if (result.error) {
 				actionError = {
 					id: row.id,
@@ -179,6 +225,8 @@
 			} else {
 				await removeRow(which, row.id);
 				toast.success(`${row.name} restored`);
+				// Restoring an item frees the connections that were waiting for it.
+				if (which === 'items') void load('connections');
 			}
 		} catch {
 			actionError = { id: row.id, message: deletedActionError('restore', undefined, '') };
@@ -193,10 +241,7 @@
 		busyId = row.id;
 		actionError = null;
 		try {
-			const result =
-				which === 'items'
-					? await purgeNode({ path: { node_id: row.id } })
-					: await purgeCollection({ path: { collection_id: row.id } });
+			const result = await calls[which].purge(row.id);
 			if (result.error) {
 				actionError = {
 					id: row.id,
@@ -205,6 +250,8 @@
 			} else {
 				await removeRow(which, row.id);
 				toast.success(`${row.name} permanently deleted`);
+				// Purging an item takes its connections with it.
+				if (which === 'items') void load('connections');
 			}
 		} catch {
 			actionError = { id: row.id, message: deletedActionError('purge', undefined, '') };
@@ -216,7 +263,8 @@
 
 	const tabs: { id: DeletedTab; label: string }[] = [
 		{ id: 'items', label: 'Items' },
-		{ id: 'collections', label: 'Collections' }
+		{ id: 'collections', label: 'Collections' },
+		{ id: 'connections', label: 'Connections' }
 	];
 </script>
 
@@ -238,7 +286,7 @@
 			type="button"
 			variant="outline"
 			class={compact ? 'h-9' : 'flex-1 sm:flex-none pointer-coarse:h-11'}
-			disabled={busyId !== null}
+			disabled={busyId !== null || Boolean(row.blocked)}
 			aria-label="Restore {row.name}"
 			onclick={() => void handleRestore(row)}
 		>
@@ -294,11 +342,12 @@
 
 	<div class="outline-none" bind:this={listEl} tabindex="-1">
 		<ListTable
-			label={tab === 'items' ? 'Deleted items' : 'Deleted collections'}
-			what={tab === 'items' ? 'the deleted items' : 'the deleted collections'}
+			label="Deleted {tab}"
+			what="the deleted {tab}"
 			columns={[
-				{ label: 'Name', sortKey: 'name' },
+				tab === 'connections' ? { label: 'Between' } : { label: 'Name', sortKey: 'name' },
 				...(tab === 'items' ? [{ label: 'Type' }] : []),
+				...(tab === 'connections' ? [{ label: 'Connection' }] : []),
 				{ label: 'When', sortKey: 'deleted_at' },
 				...(canRestore || canPurge ? [{ label: 'Actions', end: true }] : [])
 			]}
@@ -318,6 +367,9 @@
 							<p class="truncate font-medium" title={row.name}>{row.name}</p>
 							{@render collectionBadge(row)}
 						</div>
+						{#if row.blocked}
+							<p class="mt-1 text-sm text-muted-foreground">{row.blocked}</p>
+						{/if}
 						{#if actionError?.id === row.id}
 							<p class="mt-1 text-sm text-destructive" role="alert">{actionError.message}</p>
 						{/if}
@@ -325,6 +377,10 @@
 					{#if tab === 'items'}
 						<Table.Cell class="text-muted-foreground">
 							{deletedItemType(row.type, typeLabels) ?? '—'}
+						</Table.Cell>
+					{:else if tab === 'connections'}
+						<Table.Cell class="text-muted-foreground">
+							{deletedItemType(row.type, connectionLabels) ?? '—'}
 						</Table.Cell>
 					{/if}
 					<Table.Cell class="text-muted-foreground">
@@ -342,20 +398,24 @@
 				</Table.Row>
 			{/snippet}
 			{#snippet card(row)}
-				{@const type = deletedItemType(row.type, typeLabels)}
+				{@const labels = tab === 'connections' ? connectionLabels : typeLabels}
+				{@const type = deletedItemType(row.type, labels)}
 				<Card.Root>
 					<Card.Content
 						class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div class="min-w-0 space-y-1">
 							<div class="flex items-center gap-2">
-								<p class="truncate font-medium" title={row.name}>{row.name}</p>
+								<p class="font-medium break-words">{row.name}</p>
 								{@render collectionBadge(row)}
 							</div>
 							<p class="text-xs text-muted-foreground">
 								{#if type}{type} &middot;{/if}
 								{describeDeleted(row.deletedAt, now)}
 							</p>
+							{#if row.blocked}
+								<p class="text-sm text-muted-foreground">{row.blocked}</p>
+							{/if}
 							{#if actionError?.id === row.id}
 								<p class="text-sm text-destructive" role="alert">{actionError.message}</p>
 							{/if}

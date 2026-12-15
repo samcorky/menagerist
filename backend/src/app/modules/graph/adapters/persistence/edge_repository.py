@@ -28,6 +28,7 @@ _SORT_COLUMNS = {
     "type": text_column(EdgeModel.type),
     "created_at": timestamp_column(EdgeModel.created_at),
     "updated_at": timestamp_column(EdgeModel.updated_at),
+    "deleted_at": timestamp_column(EdgeModel.deleted_at),
 }
 
 
@@ -83,6 +84,11 @@ def _in_scope(scope: ContentFilter) -> ColumnElement[bool]:
     return and_(EdgeModel.deleted_at.is_(None), owned_by(EdgeModel, scope.user_id))
 
 
+def _deleted_in_scope(scope: ContentFilter) -> ColumnElement[bool]:
+    """The soft-deleted edges the `scope` covers."""
+    return and_(EdgeModel.deleted_at.is_not(None), owned_by(EdgeModel, scope.user_id))
+
+
 class SqlAlchemyEdgeRepository:
     """Postgres-backed `EdgeRepository`, scoped to a single session/transaction."""
 
@@ -113,6 +119,24 @@ class SqlAlchemyEdgeRepository:
         )
         model = result.scalar_one_or_none()
         return None if model is None else _to_domain(model)
+
+    async def get_deleted(
+        self, edge_id: uuid.UUID, *, scope: ContentFilter
+    ) -> Edge | None:
+        """Return the soft-deleted edge with `edge_id`, or `None` if live or unseen."""
+        result = await self._session.execute(
+            select(EdgeModel).where(_deleted_in_scope(scope), EdgeModel.id == edge_id)
+        )
+        model = result.scalar_one_or_none()
+        return None if model is None else _to_domain(model)
+
+    async def list_deleted(
+        self, *, scope: ContentFilter, page: PageRequest, q: str | None = None
+    ) -> Page[Edge]:
+        """List soft-deleted edges in `scope`, one page in the order `page` asks."""
+        return await self._page(
+            select(EdgeModel).where(_deleted_in_scope(scope)), page, q
+        )
 
     async def list_for_node(
         self,
