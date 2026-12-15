@@ -10,6 +10,10 @@ from app.modules.graph.application.update_edge import UpdateEdgeCommand
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
+    from app.modules.graph.application.list_deleted_edges import (
+        ConnectionEnd,
+        DeletedEdge,
+    )
     from app.modules.graph.domain.edge import Edge
 
 _EDGE_EXAMPLE: dict[str, Any] = {
@@ -177,3 +181,79 @@ class CreateEdgesResponse(BaseModel):
     skipped: list[uuid.UUID] = Field(
         description="Targets left alone because they were already connected."
     )
+
+
+class ConnectionEndResponse(BaseModel):
+    """The item at one end of a removed connection."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                    "name": "Alien",
+                    "deleted": False,
+                }
+            ]
+        }
+    )
+
+    id: uuid.UUID = Field(description="The item's id.")
+    name: str | None = Field(
+        description="Its name; null if it no longer exists or you cannot see it."
+    )
+    deleted: bool = Field(
+        description="Whether it is deleted, so must be restored before the connection."
+    )
+
+    @classmethod
+    def from_domain(cls, end: ConnectionEnd) -> ConnectionEndResponse:
+        """Build the response from the use case's answer."""
+        return cls(id=end.id, name=end.name, deleted=end.deleted)
+
+
+class DeletedEdgeResponse(BaseModel):
+    """A removed connection as listed in Recently deleted."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11",
+                    "type": "bought-from",
+                    "source": {
+                        "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                        "name": "Alien",
+                        "deleted": False,
+                    },
+                    "target": {
+                        "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e12",
+                        "name": "Corner shop",
+                        "deleted": False,
+                    },
+                    "attributes": {},
+                    "deleted_at": "2026-10-25T09:30:12.104233Z",
+                }
+            ]
+        }
+    )
+
+    id: uuid.UUID = Field(description="The connection's id.")
+    type: str = Field(description="The slug of its connection type.")
+    source: ConnectionEndResponse = Field(description="The item it went from.")
+    target: ConnectionEndResponse = Field(description="The item it went to.")
+    attributes: dict[str, Any] = Field(description="The details recorded on it.")
+    deleted_at: datetime = Field(description="When it was removed.")
+
+    @classmethod
+    def from_domain(cls, removed: DeletedEdge) -> DeletedEdgeResponse:
+        """Build the response from the use case's answer."""
+        edge = removed.edge
+        return cls(
+            id=edge.id,
+            type=edge.type,
+            source=ConnectionEndResponse.from_domain(removed.source),
+            target=ConnectionEndResponse.from_domain(removed.target),
+            attributes=edge.attributes,
+            deleted_at=edge.deleted_at or edge.updated_at,
+        )

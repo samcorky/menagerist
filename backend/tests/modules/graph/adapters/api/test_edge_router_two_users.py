@@ -104,6 +104,24 @@ def test_other_users_connection_is_404_on_get_patch_delete(world: _World) -> Non
     assert alice.get(url).status_code == 200
 
 
+def test_other_users_removed_connections_cannot_be_seen_or_touched(
+    world: _World,
+) -> None:
+    """Listing, restoring and purging cover only the caller's own."""
+    alice = world.act_as(ALICE)
+    edge = _connect(alice)
+    url = f"/api/v1/edges/{edge['id']}"
+    alice.delete(url)
+
+    bob = world.act_as(BOB)
+    assert bob.get("/api/v1/edges/deleted").json() == []
+    assert bob.post(f"{url}/restore").status_code == 404
+    assert bob.delete(f"{url}/purge").status_code == 404
+
+    alice = world.act_as(ALICE)
+    assert [e["id"] for e in alice.get("/api/v1/edges/deleted").json()] == [edge["id"]]
+
+
 def test_other_users_connections_never_appear_in_lists(world: _World) -> None:
     """The list, with or without a node filter, only covers the caller's own."""
     alice = world.act_as(ALICE)

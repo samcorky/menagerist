@@ -25,6 +25,9 @@ def _paged(edges: builtins.list[Edge], page: PageRequest, q: str | None) -> Page
             "type": lambda edge: edge.type.lower(),
             "created_at": lambda edge: timestamp_value(edge.created_at),
             "updated_at": lambda edge: timestamp_value(edge.updated_at),
+            "deleted_at": lambda edge: (
+                None if edge.deleted_at is None else timestamp_value(edge.deleted_at)
+            ),
         },
     )
 
@@ -61,6 +64,29 @@ class InMemoryEdgeRepository:
     async def get(self, edge_id: uuid.UUID, *, scope: ContentFilter) -> Edge | None:
         """Return the edge with `edge_id`, or `None` if missing, deleted or unseen."""
         return next((e for e in self._visible(scope) if e.id == edge_id), None)
+
+    async def get_deleted(
+        self, edge_id: uuid.UUID, *, scope: ContentFilter
+    ) -> Edge | None:
+        """Return the soft-deleted edge with `edge_id`, or `None` if live or unseen."""
+        edge = self._edges.get(edge_id)
+        if edge is None or not edge.is_deleted or not scope.covers(edge.owner_id):
+            return None
+        return edge
+
+    async def list_deleted(
+        self, *, scope: ContentFilter, page: PageRequest, q: str | None = None
+    ) -> Page[Edge]:
+        """List soft-deleted edges in `scope`, one page in the order `page` asks."""
+        return _paged(
+            [
+                edge
+                for edge in self._edges.values()
+                if edge.is_deleted and scope.covers(edge.owner_id)
+            ],
+            page,
+            q,
+        )
 
     async def list_for_node(
         self,

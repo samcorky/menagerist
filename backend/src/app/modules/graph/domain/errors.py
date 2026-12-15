@@ -51,6 +51,14 @@ class NodeTypeDeletedError(ConflictError):
     """Raised when undeleting an item whose item type has since been deleted."""
 
 
+class EdgeTypeDeletedError(ConflictError):
+    """Raised when restoring a connection whose type has since been deleted."""
+
+
+class ConnectionEndMissingError(ConflictError):
+    """Raised when restoring a connection to an item that is deleted or gone."""
+
+
 class EdgeTypeInUseError(ConflictError):
     """Raised when deleting an edge type still referenced by existing edges."""
 

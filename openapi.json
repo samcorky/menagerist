@@ -9333,6 +9333,693 @@
         "x-required-permission": "graph:item:write"
       }
     },
+    "/api/v1/edges/deleted": {
+      "get": {
+        "tags": [
+          "v1",
+          "Edges"
+        ],
+        "summary": "List Deleted Edges",
+        "description": "List your removed connections, newest removed first unless `order` says.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "list_deleted_edges",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DeletedEdgeSort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`.",
+              "title": "Order"
+            },
+            "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the rows whose text contains this, ignoring case and accents.",
+              "title": "Q"
+            },
+            "description": "Keep the rows whose text contains this, ignoring case and accents."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeletedEdgeResponse"
+                  },
+                  "title": "Response List Deleted Edges",
+                  "description": "Each entry is a `DeletedEdgeResponse`."
+                },
+                "example": [
+                  {
+                    "attributes": {},
+                    "deleted_at": "2026-10-25T09:30:12.104233Z",
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11",
+                    "source": {
+                      "deleted": false,
+                      "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                      "name": "Alien"
+                    },
+                    "target": {
+                      "deleted": false,
+                      "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e12",
+                      "name": "Corner shop"
+                    },
+                    "type": "bought-from"
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Removed connections in total.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "links": {
+              "RestoreEdge": {
+                "operationId": "restore_edge",
+                "parameters": {
+                  "edge_id": "$response.body#/0/id"
+                },
+                "description": "Restore the most recently removed one in this list."
+              },
+              "PurgeEdge": {
+                "operationId": "purge_edge",
+                "parameters": {
+                  "edge_id": "$response.body#/0/id"
+                },
+                "description": "Permanently delete the most recently removed one."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/deleted"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/deleted"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/edges/deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/edges/deleted"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/edges/deleted"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/edges/deleted"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
+      }
+    },
+    "/api/v1/edges/{edge_id}/restore": {
+      "post": {
+        "tags": [
+          "v1",
+          "Edges"
+        ],
+        "summary": "Restore Edge",
+        "description": "Bring a removed connection back, with the details it had.\n\nThis is a 409 while either item is deleted, or if its connection type has been\ndeleted since.\n\n**Requires permission:** `graph:item:write`",
+        "operationId": "restore_edge",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connection's id.",
+              "title": "Edge Id"
+            },
+            "description": "The connection's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeResponse"
+                },
+                "example": {
+                  "attributes": {},
+                  "created_at": "2026-08-23T10:14:44.465954Z",
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11",
+                  "source_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                  "target_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e12",
+                  "type": "directed-by",
+                  "updated_at": "2026-08-23T10:14:44.465954Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested edge does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "EdgeNotFoundError",
+                  "status": 404,
+                  "detail": "Edge 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11 not found",
+                  "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when restoring a connection whose type has since been deleted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "EdgeTypeDeletedError",
+                  "status": 409,
+                  "detail": "The connection type 'bought-from' has been deleted. Create a connection type with that slug, then try again.",
+                  "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:write"
+      }
+    },
+    "/api/v1/edges/{edge_id}/purge": {
+      "delete": {
+        "tags": [
+          "v1",
+          "Edges"
+        ],
+        "summary": "Purge Edge",
+        "description": "Permanently delete a removed connection. This cannot be undone.\n\nA connection that has not been removed is a 404.\n\n**Requires permission:** `graph:item:purge`",
+        "operationId": "purge_edge",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "edge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connection's id.",
+              "title": "Edge Id"
+            },
+            "description": "The connection's id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested edge does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "EdgeNotFoundError",
+                  "status": 404,
+                  "detail": "Edge 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11 not found",
+                  "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/edges/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/purge"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:purge"
+      }
+    },
     "/api/v1/edges/{edge_id}": {
       "get": {
         "tags": [
@@ -50832,6 +51519,48 @@
         "title": "ConnectionEnd",
         "description": "Which end of a connection the row's own item is."
       },
+      "ConnectionEndResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The item's id."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Its name; null if it no longer exists or you cannot see it."
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "description": "Whether it is deleted, so must be restored before the connection."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "deleted"
+        ],
+        "title": "ConnectionEndResponse",
+        "description": "The item at one end of a removed connection.",
+        "examples": [
+          {
+            "deleted": false,
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+            "name": "Alien"
+          }
+        ]
+      },
       "CoverRequest": {
         "properties": {
           "target_type": {
@@ -51868,6 +52597,78 @@
         ],
         "title": "DeletedCollectionSort",
         "description": "What the deleted collections can be sorted by: fields of the response."
+      },
+      "DeletedEdgeResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The connection's id."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "description": "The slug of its connection type."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ConnectionEndResponse",
+            "description": "The item it went from."
+          },
+          "target": {
+            "$ref": "#/components/schemas/ConnectionEndResponse",
+            "description": "The item it went to."
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributes",
+            "description": "The details recorded on it."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At",
+            "description": "When it was removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "source",
+          "target",
+          "attributes",
+          "deleted_at"
+        ],
+        "title": "DeletedEdgeResponse",
+        "description": "A removed connection as listed in Recently deleted.",
+        "examples": [
+          {
+            "attributes": {},
+            "deleted_at": "2026-10-25T09:30:12.104233Z",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e11",
+            "source": {
+              "deleted": false,
+              "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+              "name": "Alien"
+            },
+            "target": {
+              "deleted": false,
+              "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e12",
+              "name": "Corner shop"
+            },
+            "type": "bought-from"
+          }
+        ]
+      },
+      "DeletedEdgeSort": {
+        "type": "string",
+        "enum": [
+          "deleted_at"
+        ],
+        "title": "DeletedEdgeSort",
+        "description": "What the removed connections can be sorted by: fields of the response."
       },
       "DeletedNodeResponse": {
         "properties": {

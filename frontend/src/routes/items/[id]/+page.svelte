@@ -18,6 +18,7 @@
 	import {
 		createEdge,
 		createEdges,
+		restoreEdge,
 		createNode,
 		deleteEdge,
 		deleteNode,
@@ -1078,20 +1079,14 @@
 			return;
 		}
 		toast('Connection removed', {
-			action: { label: 'Undo', onClick: () => void recreateEdge(edge) },
+			action: { label: 'Undo', onClick: () => void restoreRemovedEdge(edge) },
 			duration: 5000
 		});
 	}
 
-	async function recreateEdge(edge: EdgeResponse) {
-		const result = await createEdge({
-			body: {
-				source_id: edge.source_id,
-				target_id: edge.target_id,
-				type: edge.type,
-				attributes: edge.attributes ?? {}
-			}
-		});
+	// The removed connection itself comes back, so nothing is left in Recently deleted.
+	async function restoreRemovedEdge(edge: EdgeResponse) {
+		const result = await restoreEdge({ path: { edge_id: edge.id } });
 		if (result.error || !result.data) {
 			const { title, description: desc } = networkAwareError(result);
 			toast.error(title, { description: desc });

@@ -1,10 +1,10 @@
-import type { CollectionKind } from '$lib/api/client';
+import type { CollectionKind, DeletedEdgeResponse } from '$lib/api/client';
 import { OFFLINE_MESSAGE } from '$lib/offline';
 
 export const NOTHING_DELETED_MESSAGE = 'Nothing has been deleted.';
 export const DELETED_PAGE_SIZE = 50;
 
-export type DeletedTab = 'items' | 'collections';
+export type DeletedTab = 'items' | 'collections' | 'connections';
 
 /** "Deleted just now", "Deleted 5 minutes ago", "Deleted 3 days ago". Elapsed time, not calendar days. */
 export function describeDeleted(deletedAt: string, now: Date): string {
@@ -36,6 +36,25 @@ export function deletedItemType(
 /** The badge for a deleted collection, matching the collections list ("Smart" or "List"). */
 export function deletedCollectionBadge(kind: CollectionKind): 'Smart' | 'List' {
 	return kind === 'dynamic' ? 'Smart' : 'List';
+}
+
+/** A removed connection by the two items it joined: "Alien → Corner shop". */
+export function deletedConnectionName(
+	edge: Pick<DeletedEdgeResponse, 'source' | 'target'>
+): string {
+	const name = (end: DeletedEdgeResponse['source']) => end.name ?? 'a deleted item';
+	return `${name(edge.source)} → ${name(edge.target)}`;
+}
+
+/** Why a removed connection cannot be restored yet, or null when it can. */
+export function connectionBlocked(
+	edge: Pick<DeletedEdgeResponse, 'source' | 'target'>
+): string | null {
+	const gone = [edge.source, edge.target].filter((end) => end.deleted);
+	if (gone.length === 0) return null;
+	if (gone.some((end) => end.name === null)) return 'One of its items no longer exists.';
+	const names = gone.map((end) => `“${end.name}”`).join(' and ');
+	return `Restore ${names} under Items first.`;
 }
 
 export function purgeDescription(name: string): string {
