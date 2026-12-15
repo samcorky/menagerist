@@ -52031,6 +52031,12 @@
             "title": "Reverse",
             "description": "Run each connection from its target to `source_id`, not from it.",
             "default": false
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again",
+            "description": "Connect a target that is already connected once more, each connection with its own details.",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -52041,7 +52047,7 @@
           "type"
         ],
         "title": "CreateEdgesRequest",
-        "description": "Request body for connecting one source to several targets at once.\n\nAttributes apply to every edge, and `attributes_by_target` adds values for one\ntarget's edge over them. A target already connected to the source\nby an edge of the same type is skipped, not duplicated.",
+        "description": "Request body for connecting one source to several targets at once.\n\nAttributes apply to every edge, and `attributes_by_target` adds values for one\ntarget's edge over them. A target already connected to the source\nby an edge of the same type is skipped, not duplicated, unless `again` is set.",
         "examples": [
           {
             "attributes": {},

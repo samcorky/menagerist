@@ -410,3 +410,22 @@ describe('table highlights', () => {
 		expect(readHighlights(written)).toEqual([{ key: 'buys', column: 'shop' }]);
 	});
 });
+
+describe('summaryItems with a fallback', () => {
+	const schema: AttributesSchema = {
+		$schema: 'https://json-schema.org/draft/2020-12/schema',
+		type: 'object',
+		properties: {
+			note: { title: 'Note', type: 'string' },
+			price: { title: 'Price', type: 'number' }
+		}
+	};
+
+	it('shows the first filled fields only when asked and none is highlighted', () => {
+		const shown = (fallback: boolean) =>
+			summaryItems({ price: 4 }, schema, 'connection', fallback).map((item) => item.key);
+
+		expect(shown(false)).toEqual([]);
+		expect(shown(true)).toEqual(['price']);
+	});
+});

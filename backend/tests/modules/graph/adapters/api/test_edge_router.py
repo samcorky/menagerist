@@ -457,3 +457,21 @@ def test_a_removed_connection_is_listed_restored_and_purged() -> None:
     client.delete(path)
     assert client.delete(f"{path}/purge").status_code == 204
     assert client.get("/api/v1/edges/deleted").json() == []
+
+
+def test_the_same_pair_is_connected_again_only_when_asked() -> None:
+    """A repeat is skipped, unless it is another occasion to record."""
+    client = TestClient(_app_with_in_memory_graph())
+    edge = _create_edge(client)
+    body = {
+        "source_id": edge["source_id"],
+        "target_ids": [edge["target_id"]],
+        "type": "directed-by",
+    }
+
+    skipped = client.post("/api/v1/edges/batch", json=body).json()
+    again = client.post("/api/v1/edges/batch", json={**body, "again": True}).json()
+
+    assert (skipped["created"], skipped["skipped"]) == ([], [edge["target_id"]])
+    assert [made["target_id"] for made in again["created"]] == [edge["target_id"]]
+    assert len(client.get("/api/v1/edges").json()) == 2
