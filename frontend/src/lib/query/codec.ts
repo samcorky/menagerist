@@ -351,6 +351,12 @@ function condition(data: Rec): Condition | null {
 			if (Object.keys(rest).length > 0) return null;
 			return { kind: 'source_picture', mode };
 		}
+		case 'required': {
+			const { kind: _kind, mode, ...rest } = data;
+			return mode === 'missing' && Object.keys(rest).length === 0
+				? { kind: 'required', mode }
+				: null;
+		}
 		case 'source_link': {
 			const { kind: _kind, mode, every, in: keys, ...rest } = data;
 			if (mode !== 'has' && mode !== 'none') return null;

@@ -14,6 +14,7 @@
 		isBlank,
 		LINK_MODES,
 		MEDIA_MODES,
+		REQUIRED_MODES,
 		operatorLabel,
 		ARCHIVED_FIELD_MESSAGE,
 		COLLECTION_MODES,
@@ -166,6 +167,7 @@
 			return MEDIA_MODES.map((m) => ({ ...m }));
 		}
 		if (condition.kind === 'source_link') return LINK_MODES.map((m) => ({ ...m }));
+		if (condition.kind === 'required') return REQUIRED_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'collection') return COLLECTION_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'type') return TYPE_MODES.map((m) => ({ ...m }));
 		if (condition.kind === 'connection') return CONNECTION_MODES.map((m) => ({ ...m }));
@@ -201,6 +203,7 @@
 					  condition.kind === 'media' ||
 					  condition.kind === 'source_picture' ||
 					  condition.kind === 'source_link' ||
+					  condition.kind === 'required' ||
 					  condition.kind === 'connection'
 					? condition.mode
 					: 'op' in condition

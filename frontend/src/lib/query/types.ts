@@ -24,6 +24,7 @@ export type Condition =
 	| MediaCondition
 	| SourcePictureCondition
 	| SourceLinkCondition
+	| RequiredCondition
 	| CollectionCondition
 	| ConnectionCondition
 	| FieldCondition;
@@ -53,6 +54,11 @@ export type MediaCondition = {
  * no cover of its own. It says nothing of the person's own files.
  */
 export type SourcePictureCondition = { kind: 'source_picture'; mode: 'has' | 'none' };
+/**
+ * Whether the item lacks a value for a field its item type marks as required. Required is a
+ * completeness signal, so nothing stopped it being saved without.
+ */
+export type RequiredCondition = { kind: 'required'; mode: 'missing' };
 /**
  * Whether the item is linked to an outside source's record. With no `in` any source counts;
  * `every` asks for every source its item type uses, and cannot go with `in`.

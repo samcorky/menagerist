@@ -399,6 +399,8 @@ function describe(c: Condition, lookup: SummaryLookup): string {
 			return c.mode === 'none' ? 'No source has a picture for it' : 'A source has a picture for it';
 		case 'source_link':
 			return describeSourceLink(c, lookup);
+		case 'required':
+			return 'A required field is not filled in';
 		case 'collection':
 			return describeCollection(c, lookup);
 		case 'connection':

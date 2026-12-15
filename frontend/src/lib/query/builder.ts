@@ -74,6 +74,7 @@ export type Subject =
 	| 'media'
 	| 'source_picture'
 	| 'source_link'
+	| 'required'
 	| 'name'
 	| 'description';
 
@@ -90,6 +91,7 @@ const SUBJECT_LABELS: Record<Exclude<Subject, 'blank'>, string> = {
 	media: 'Media',
 	source_picture: 'Source picture',
 	source_link: 'Linked source',
+	required: 'Required fields',
 	name: 'Name',
 	description: 'Description'
 };
@@ -100,6 +102,7 @@ const CONTENT_SUBJECTS: ReadonlySet<string> = new Set([
 	'media',
 	'source_picture',
 	'source_link',
+	'required',
 	'name',
 	'description'
 ]);
@@ -187,6 +190,8 @@ export function conditionFor(subject: string, catalogue: Catalogue): Condition {
 			return { kind: 'source_picture', mode: 'has' };
 		case 'source_link':
 			return { kind: 'source_link', mode: 'has' };
+		case 'required':
+			return { kind: 'required', mode: 'missing' };
 		case 'collection':
 			return { kind: 'collection', mode: 'any', in: [] };
 		case 'connection':
@@ -279,6 +284,9 @@ export const MEDIA_MODES = [
 ] as const;
 
 /** The two ways a linked-source row reads. */
+/** The one thing a required-fields row can say. */
+export const REQUIRED_MODES = [{ value: 'missing', label: 'Are not all filled in' }] as const;
+
 export const LINK_MODES = [
 	{ value: 'has', label: 'is' },
 	{ value: 'none', label: 'is not' }
@@ -826,6 +834,7 @@ export function conditionProblem(c: Condition, catalogue: Catalogue): string | n
 			case 'media':
 			case 'source_picture':
 			case 'source_link':
+			case 'required':
 				return null;
 			case 'connection':
 				return c.mode === 'to' && !c.item ? 'Choose an item.' : null;

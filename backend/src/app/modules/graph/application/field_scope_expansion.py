@@ -1,7 +1,8 @@
 """Expand field conditions that reach across item types into per-type leaves.
 
 A `field_kind` condition names a key and kind on any item, and an `origin`
-condition names every type field copied from one saved field. Both become an
+condition names every type field copied from one saved field. A `required`
+condition stands for every field an item type marks as required. All become an
 `or` of ordinary one-type leaves, found in the schemas each time the query runs,
 so a type added after a smart collection was saved is matched without re-saving
 it. A `field_kind` condition without a column also keeps itself as a leaf for
@@ -15,12 +16,14 @@ from typing import TYPE_CHECKING, Any
 
 from app.modules.graph.application.field_kinds import KIND_OPERATORS, kind_of
 from app.modules.graph.application.query_resolution import accepts
-from app.modules.graph.application.schema_meta import NAMESPACE
+from app.modules.graph.application.schema_meta import NAMESPACE, required_keys
 from app.modules.graph.domain.query import (
     ConnectionCondition,
+    FavouriteCondition,
     FieldCondition,
     Group,
     InvalidQueryError,
+    RequiredCondition,
 )
 
 if TYPE_CHECKING:
@@ -109,12 +112,34 @@ def _expand(
     return Group(op="or", children=tuple(leaves))
 
 
+def _missing_required(schemas: _Schemas) -> Group:
+    """An item that lacks a value its type marks as required.
+
+    A field whose kind cannot be tested for being empty is not asked about. With no
+    such field anywhere the group matches nothing.
+    """
+    leaves: list[Group | Condition] = [
+        FieldCondition(type=slug, key=key, op="empty")
+        for slug, schema in schemas.items()
+        for key, prop in _live(schema.get("properties"))
+        if key in required_keys(dict(schema))
+        and (kind := kind_of(prop)) is not None
+        and accepts(kind, "empty", None)
+    ]
+    if leaves:
+        return Group(op="or", children=tuple(leaves))
+    favourite = FavouriteCondition(value=True)
+    return Group(op="and", children=(favourite, Group(op="not", children=(favourite,))))
+
+
 def _group(group: Group, schemas: _Schemas, path: str) -> Group:
     children: list[Group | Condition] = []
     for index, child in enumerate(group.children):
         child_path = f"{path}.children[{index}]"
         if isinstance(child, Group):
             children.append(_group(child, schemas, child_path))
+        elif isinstance(child, RequiredCondition):
+            children.append(_missing_required(schemas))
         elif isinstance(child, FieldCondition) and child.type is None:
             children.append(_expand(child, schemas, child_path))
         elif isinstance(child, ConnectionCondition) and child.where is not None:

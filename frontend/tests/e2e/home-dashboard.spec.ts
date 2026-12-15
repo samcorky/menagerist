@@ -174,3 +174,60 @@ test('the By item type block shows each type with its icon and colour', async ({
 	await expect(icon).toHaveAttribute('data-colour', 'red');
 	await expect(row.getByTestId('type-share')).toHaveClass(/bg-red-500/);
 });
+
+test('the required-fields row lists items missing a value their type asks for', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Dash req'));
+	const patched = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: {
+			attributes_schema: {
+				type: 'object',
+				properties: { director: { title: 'Director', type: 'string' } },
+				'x-menagerist': { version: 1, required: ['director'] }
+			}
+		}
+	});
+	expect(patched.ok(), await patched.text()).toBeTruthy();
+	const names = {
+		bare: uniqueName('Dash req bare'),
+		blank: uniqueName('Dash req blank'),
+		done: uniqueName('Dash req done')
+	};
+	for (const [name, attributes] of [
+		[names.bare, {}],
+		[names.blank, { director: '' }],
+		[names.done, { director: 'A. Hitch' }]
+	] as const) {
+		const res = await request.post('/api/v1/nodes', {
+			data: { name, type: type.slug, attributes }
+		});
+		expect(res.status(), await res.text()).toBe(201);
+	}
+
+	await page.goto('/');
+	const row = page.getByRole('link', { name: /^Missing a required field/ });
+	await expect(row).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/required-tidy.png` });
+	const shown = (await row.innerText()).match(/([\d,]+)\+?\s*$/)?.[1] ?? '';
+	expect(shown).not.toBe('');
+
+	await row.click();
+
+	await expect(page).toHaveURL(/\/items\?.*f=/);
+	await expect(page.getByText('A required field is not filled in')).toBeVisible();
+	await expect(page.getByText(new RegExp(`^${shown} items?$`))).toBeVisible();
+	await page.getByPlaceholder('Search your items…').fill('Dash req');
+	await expect(page.getByRole('link', { name: names.bare })).toBeVisible();
+	await expect(page.getByRole('link', { name: names.blank })).toBeVisible();
+	await expect(page.getByRole('link', { name: names.done })).toHaveCount(0);
+	if (shots) {
+		await page.screenshot({ path: `${shots}/required-list.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.reload();
+		await expect(page.getByRole('link', { name: names.bare })).toBeVisible();
+		await page.screenshot({ path: `${shots}/required-list-phone.png` });
+	}
+});

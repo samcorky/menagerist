@@ -83,6 +83,7 @@ from app.modules.graph.domain.query import (
     NameCondition,
     Operand,
     RelativeDate,
+    RequiredCondition,
     ResolvedQuery,
     SmartTarget,
     SortKey,
@@ -921,6 +922,7 @@ _ITEM_CONDITIONS = (
     MediaCondition,
     SourcePictureCondition,
     SourceLinkCondition,
+    RequiredCondition,
     CollectionCondition,
     ConnectionCondition,
 )

@@ -9,6 +9,7 @@ import {
 	itemsHref,
 	monthQuery,
 	newestQuery,
+	missingRequiredQuery,
 	noDescriptionQuery,
 	noPhotoQuery,
 	noTypeQuery,
@@ -52,6 +53,10 @@ describe('dashboard queries', () => {
 		expect(noDescriptionQuery().where?.children).toEqual([{ kind: 'description', op: 'empty' }]);
 	});
 
+	it('finds items missing a required field', () => {
+		expect(missingRequiredQuery().where?.children).toEqual([{ kind: 'required', mode: 'missing' }]);
+	});
+
 	it('every query is one the server accepts', () => {
 		for (const query of [
 			newestQuery(),
@@ -62,6 +67,7 @@ describe('dashboard queries', () => {
 			photoQuery(),
 			noPhotoQuery(),
 			noDescriptionQuery(),
+			missingRequiredQuery(),
 			notInCollectionQuery(),
 			noTypeQuery()
 		]) {
@@ -87,6 +93,7 @@ describe('tidyRows', () => {
 			'no-cover',
 			'source-picture',
 			'no-description',
+			'missing-required',
 			'no-collection',
 			'no-type'
 		]);

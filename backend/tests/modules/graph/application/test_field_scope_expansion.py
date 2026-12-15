@@ -200,3 +200,63 @@ def test_nested_groups_and_connection_filters_are_expanded() -> None:
 def test_no_filter_stays_none() -> None:
     """A query with no filter has nothing to expand."""
     assert expand_field_scopes(None, SCHEMAS) is None
+
+
+_REQUIRED_SCHEMAS: dict[str, dict[str, Any]] = {
+    "film": {
+        "properties": {
+            "title": {"type": "string", "x-menagerist": {"kind": "text"}},
+            "year": {"type": "number", "x-menagerist": {"kind": "number"}},
+            "old": {
+                "type": "string",
+                "x-menagerist": {"kind": "text", "archived": True},
+            },
+        },
+        "x-menagerist": {"required": ["title", "old"]},
+    },
+    "game": {
+        "properties": {
+            "players": {"type": "number", "x-menagerist": {"kind": "number"}}
+        },
+        "x-menagerist": {"required": ["players", "missing-key"]},
+    },
+    "bare": {"properties": {"note": {"type": "string"}}},
+}
+
+
+def _required(schemas: dict[str, dict[str, Any]]) -> Group:
+    query = parse_query(
+        {
+            "v": 1,
+            "where": {
+                "op": "and",
+                "children": [{"kind": "required", "mode": "missing"}],
+            },
+        }
+    )
+    where = expand_field_scopes(query.where, schemas)
+    assert where is not None
+    (child,) = where.children
+    assert isinstance(child, Group)
+    return child
+
+
+def test_missing_a_required_field_asks_whether_each_marked_field_is_empty() -> None:
+    """One empty check per live required field, on the type that requires it."""
+    group = _required(_REQUIRED_SCHEMAS)
+
+    assert group.op == "or"
+    assert [
+        (c.type, c.key, c.op) for c in group.children if isinstance(c, FieldCondition)
+    ] == [
+        ("film", "title", "empty"),
+        ("game", "players", "empty"),
+    ]
+
+
+def test_missing_a_required_field_matches_nothing_when_no_type_requires_one() -> None:
+    """With no required field anywhere the condition can never hold."""
+    group = _required({"bare": _REQUIRED_SCHEMAS["bare"]})
+
+    assert group.op == "and"
+    assert [c.op for c in group.children if isinstance(c, Group)] == ["not"]

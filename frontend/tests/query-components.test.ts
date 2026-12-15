@@ -761,6 +761,7 @@ describe('content rows: name, description, media and collection', () => {
 			'Media',
 			'Source picture',
 			'Linked source',
+			'Required fields',
 			'Name',
 			'Description'
 		]);
