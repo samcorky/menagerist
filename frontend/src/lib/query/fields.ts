@@ -157,6 +157,13 @@ export function buildCatalogue(
 	};
 }
 
+/** The fields of one connection type, as a catalogue its conditions are read against. */
+export function detailCatalogue(type: ItemTypeLike): Catalogue {
+	const all = buildCatalogue([type]);
+	// Places on connections cannot be searched yet.
+	return { ...all, fields: all.fields.filter((f) => f.kind !== 'location') };
+}
+
 const namesByTypes = new WeakMap<object, ReturnType<typeof typeNames>>();
 
 /**
@@ -423,13 +430,20 @@ export function formatFieldValue(field: FieldInfo, value: unknown): string | nul
 export function summaryLookup(
 	catalogue: Catalogue,
 	collectionName?: SummaryLookup['collectionName'],
-	connections: Pick<SummaryLookup, 'relationship' | 'itemName'> = {}
+	connections: Pick<SummaryLookup, 'relationship' | 'itemName'> & {
+		relationshipType?(slug: string): ItemTypeLike | undefined;
+	} = {}
 ): SummaryLookup {
+	const { relationshipType, ...named } = connections;
 	return {
 		distanceUnits: () => distanceUnits(preferences.value('maps.distance_units')),
 		areaName: (id) => savedAreas.nameOf(id),
 		collectionName,
-		...connections,
+		...named,
+		forConnection: (slug) => {
+			const type = relationshipType?.(slug);
+			return type ? { ...summaryLookup(detailCatalogue(type)), typeLabel: () => '' } : null;
+		},
 		typeLabel: (slug) => typeLabel(catalogue, slug),
 		sourceLabel: (key) => enrichmentSources.providers.find((p) => p.key === key)?.label ?? null,
 		mediaSetLabel: (key) => catalogue.mediaSets.find((set) => set.key === key)?.label ?? null,

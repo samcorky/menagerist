@@ -94,6 +94,8 @@ export type ConnectionCondition = {
 	depth?: number;
 	item?: string;
 	where?: Group;
+	/** Conditions on the connection's own fields; each names `relationship` as its type. */
+	details?: Group;
 };
 export type MediaType = 'image' | 'document';
 

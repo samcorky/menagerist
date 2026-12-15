@@ -139,7 +139,12 @@ export function countConditions(query: Query): number {
 	const count = (g: Group): number =>
 		g.children.reduce(
 			(n, c) =>
-				n + (isGroup(c) ? count(c) : c.kind === 'connection' && c.where ? 1 + count(c.where) : 1),
+				n +
+				(isGroup(c)
+					? count(c)
+					: c.kind === 'connection'
+						? 1 + (c.where ? count(c.where) : 0) + (c.details ? count(c.details) : 0)
+						: 1),
 			0
 		);
 	return query.where ? count(query.where) : 0;

@@ -101,7 +101,8 @@
 	const builder = new BuilderState(
 		untrack(() => query),
 		() => catalogue,
-		(next, options) => onchange(next, options)
+		(next, options) => onchange(next, options),
+		() => connections.relationships
 	);
 	const connections = untrack(() => sharedConnections) ?? new ConnectionLookups();
 	let announcement = $state('');
@@ -122,7 +123,7 @@
 		const current = shown;
 		untrack(() => connections.ensureFor(current));
 	});
-	const applied = $derived(applyDraft(shown, catalogue));
+	const applied = $derived(applyDraft(shown, catalogue, connections.relationships));
 	const numbers = $derived(conditionNumbers(shown));
 
 	function toDraftKey(appliedPath: Path | null): string | null {

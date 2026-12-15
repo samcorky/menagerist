@@ -2747,6 +2747,35 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "a condition on a connection's own field",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "bought-from",
+                    "key": "price",
+                    "op": ">",
+                    "value": 10
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [
@@ -8259,6 +8288,93 @@
               "kind": "source_picture",
               "mode": "has",
               "type": "image"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection details without a connection type",
+      "path": "where.children[0].details",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "bought-from",
+                    "key": "price",
+                    "op": ">",
+                    "value": 10
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection details about another type",
+      "path": "where.children[0].details.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "film",
+                    "key": "price",
+                    "op": ">",
+                    "value": 10
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "connection details holding something but a field",
+      "path": "where.children[0].details.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "bought-from",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "name",
+                    "op": "~",
+                    "value": "x"
+                  }
+                ]
+              }
             }
           ]
         },

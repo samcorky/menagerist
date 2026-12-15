@@ -1,0 +1,220 @@
+"""Conditions on a connection's own fields: one table of scenarios, both adapters."""
+
+import uuid
+from datetime import date
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+from app.entrypoints.api.shared.bridges.collection_conditions import (
+    build_search_graph_repos,
+)
+from app.modules.graph.adapters.persistence.in_memory_external_conditions import (
+    InMemoryExternalConditions,
+)
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
+)
+from app.modules.graph.application.prepare_query import prepare_query
+from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.edge_type import EdgeType
+from app.modules.graph.domain.node import Node
+from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.query import InvalidQueryError, parse_query
+from app.shared_kernel.content_filter import ContentFilter
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from app.modules.graph.ports.unit_of_work import GraphRepos
+
+OWNER = uuid.UUID(int=401)
+TODAY = date(2026, 12, 15)
+SCOPE = ContentFilter.of(OWNER)
+
+_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "price": {"type": "number"},
+        "note": {"type": "string"},
+        "paid": {"type": "number"},
+        "asked": {"type": "number"},
+    },
+}
+
+# seller, buyer, relationship, details
+EDGES: list[tuple[str, str, str, dict[str, Any]]] = [
+    ("poster", "shop", "bought-from", {"price": 12, "note": "Signed copy"}),
+    ("poster", "shop", "bought-from", {"price": 40, "asked": 30, "paid": 40}),
+    ("lamp", "shop", "bought-from", {"price": 30, "asked": 30, "paid": 25}),
+    ("radio", "shop", "bought-from", {}),
+    # A subtype of `bought-from`: its connections are read with the parent's fields.
+    ("vase", "shop", "won-from", {"price": 50}),
+]
+NAMES = ("poster", "lamp", "radio", "vase", "stray", "shop")
+
+
+def _field(op: str, value: Any = None, key: str = "price") -> dict[str, Any]:  # noqa: ANN401
+    leaf = {"kind": "field", "type": "bought-from", "key": key, "op": op}
+    return leaf if value is None else {**leaf, "value": value}
+
+
+def _bought(
+    *children: dict[str, Any],
+    mode: str = "exists",
+    op: str = "and",
+    **extra: Any,  # noqa: ANN401
+) -> dict[str, Any]:
+    connection: dict[str, Any] = {
+        "kind": "connection",
+        "mode": mode,
+        "relationship": "bought-from",
+        "direction": "out",
+        "details": {"op": op, "children": list(children)},
+        **extra,
+    }
+    return {"v": 1, "where": {"op": "and", "children": [connection]}}
+
+
+CASES: list[tuple[str, dict[str, Any], set[str]]] = [
+    ("over a price", _bought(_field(">", 20)), {"poster", "lamp", "vase"}),
+    (
+        "one connection has to meet every condition",
+        _bought(_field("<", 20), _field("~", "signed", key="note")),
+        {"poster"},
+    ),
+    (
+        "conditions met only by different connections do not count",
+        _bought(_field(">", 20), _field("~", "signed", key="note")),
+        set(),
+    ),
+    (
+        "either condition",
+        _bought(_field("=", 30), _field("~", "signed", key="note"), op="or"),
+        {"poster", "lamp"},
+    ),
+    (
+        "compared with another field of the connection",
+        _bought(_field(">", {"ref": "asked"}, key="paid")),
+        {"poster"},
+    ),
+    ("an empty field", _bought(_field("empty")), {"radio"}),
+    (
+        "lacks a connection that matches",
+        _bought(_field(">", 20), mode="none"),
+        {"radio", "stray", "shop"},
+    ),
+    (
+        "from either end",
+        _bought(_field(">", 45), direction="any"),
+        {"vase", "shop"},
+    ),
+    ("a field that is gone matches nothing", _bought(_field("=", 1, "gone")), set()),
+]
+
+
+async def _seed(repos: GraphRepos) -> dict[str, uuid.UUID]:
+    await repos.node_types.add(
+        NodeType.create(owner_id=OWNER, slug="thing", label="Thing")
+    )
+    await repos.edge_types.add(
+        EdgeType.create(
+            owner_id=OWNER,
+            slug="bought-from",
+            label="Bought from",
+            attributes_schema=_SCHEMA,
+        )
+    )
+    await repos.edge_types.add(
+        EdgeType.create(
+            owner_id=OWNER, slug="won-from", label="Won from", parent="bought-from"
+        )
+    )
+    ids: dict[str, uuid.UUID] = {}
+    for name in NAMES:
+        node = Node.create(owner_id=OWNER, name=name, type="thing")
+        await repos.nodes.add(node)
+        ids[name] = node.id
+    for source, target, relationship, attributes in EDGES:
+        await repos.edges.add(
+            Edge.create(
+                owner_id=OWNER,
+                source_id=ids[source],
+                target_id=ids[target],
+                type=relationship,
+                attributes=attributes,
+            )
+        )
+    return ids
+
+
+@pytest.fixture(
+    params=["in_memory", pytest.param("postgres", marks=pytest.mark.integration)]
+)
+def seed(request: pytest.FixtureRequest) -> Callable[[], Awaitable[GraphRepos]]:
+    """Seeds the same world on either adapter; awaiting it gives the repositories."""
+    session = (
+        None if request.param == "in_memory" else request.getfixturevalue("db_session")
+    )
+
+    async def build() -> GraphRepos:
+        if session is None:
+            provider = InMemoryExternalConditions()
+            repos = build_in_memory_graph_repos(external=provider, definitions=provider)
+        else:
+            repos = build_search_graph_repos(session)
+        await _seed(repos)
+        return repos
+
+    return build
+
+
+async def _run(repos: GraphRepos, raw: dict[str, Any]) -> tuple[set[str], list[str]]:
+    resolved, warnings = await prepare_query(repos, raw, TODAY, scope=SCOPE)
+    hits = await repos.nodes.search(
+        scope=SCOPE, resolved=resolved, after=None, limit=100
+    )
+    return {hit.node.name for hit in hits}, [w.path for w in warnings]
+
+
+@pytest.mark.parametrize(("label", "raw", "expected"), CASES, ids=[c[0] for c in CASES])
+async def test_scenario(
+    seed: Callable[[], Awaitable[GraphRepos]],
+    label: str,
+    raw: dict[str, Any],
+    expected: set[str],
+) -> None:
+    """Each scenario gives the same answer on both adapters."""
+    names, _ = await _run(await seed(), raw)
+    assert names == expected
+
+
+async def test_a_gone_field_is_named_where_it_is(
+    seed: Callable[[], Awaitable[GraphRepos]],
+) -> None:
+    """The warning points inside the connection's details."""
+    _, paths = await _run(await seed(), _bought(_field("=", 1, "gone")))
+
+    assert paths == ["where.children[0].details.children[0]"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (_bought(_field(">", 1), relationship=None), "Choose a connection type"),
+        (_bought(_field(">", 1), depth=2), "one step away"),
+        (_bought({"kind": "name", "op": "~", "value": "x"}), "its own fields"),
+        (_bought({**_field(">", 1), "type": "thing"}), "its own fields"),
+        (
+            _bought(_field("within", {"south": 0, "west": 0, "north": 1, "east": 1})),
+            "cannot be searched yet",
+        ),
+    ],
+    ids=["no type", "several steps", "not a field", "another type", "a place"],
+)
+def test_details_that_make_no_sense_are_refused(
+    raw: dict[str, Any], message: str
+) -> None:
+    """Only the named connection type's fields can be filtered, one step away."""
+    with pytest.raises(InvalidQueryError, match=message):
+        parse_query(raw)

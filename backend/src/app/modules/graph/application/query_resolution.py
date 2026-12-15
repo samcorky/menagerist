@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from app.modules.graph.application.field_kinds import (
     KIND_OPERATORS,
@@ -303,6 +303,34 @@ def resolve_fields(query: Query, schemas: _Schemas) -> FieldResolution:
     for index, key in enumerate(query.sort):
         if key.type and key.key:
             _resolve_sort(schemas, kinds, warnings, index, key)
+    return FieldResolution(kinds=kinds, warnings=warnings, stale=frozenset(stale))
+
+
+def resolve_details(
+    group: Group | None,
+    schemas: _Schemas,
+    relationships: Mapping[str, RelationshipInfo],
+) -> FieldResolution:
+    """Resolve the fields connections are filtered on against their types' schemas.
+
+    `schemas` maps each live relationship slug to its schema. A condition on a
+    relationship that is gone already matches nothing, so it is left alone.
+
+    Raises:
+        InvalidQueryError: For an operator or value that does not fit a field.
+    """
+    kinds: dict[FieldKey, str] = {}
+    warnings: list[QueryWarning] = []
+    stale: set[FieldCondition] = set()
+    for path, condition in walk_conditions(group):
+        if not isinstance(condition, ConnectionCondition) or condition.details is None:
+            continue
+        if condition.relationship not in relationships:
+            continue
+        for inner, leaf in walk_conditions(condition.details, f"{path}.details"):
+            checked = cast("FieldCondition", leaf)
+            if _resolve_field(schemas, kinds, warnings, checked, inner):
+                stale.add(checked)
     return FieldResolution(kinds=kinds, warnings=warnings, stale=frozenset(stale))
 
 
