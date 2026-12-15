@@ -1,5 +1,12 @@
 import { untrack } from 'svelte';
-import { applyDraft, blankCondition, conditionNumbers, groupAt, queryKey } from './builder';
+import {
+	applyDraft,
+	blankCondition,
+	conditionNumbers,
+	groupAt,
+	queryKey,
+	type RelationshipChoice
+} from './builder';
 import type { Catalogue } from './fields';
 import { canAddCondition, canAddGroup } from './limits';
 import { addCondition, addGroup, emptyQuery, removeAt, replaceAt } from './tree';
@@ -17,16 +24,19 @@ export class BuilderState {
 	#lastKey: string;
 	#catalogue: () => Catalogue;
 	#onchange: (query: Query, options: { debounce: boolean }) => void;
+	#relationships: () => readonly RelationshipChoice[] | null;
 
 	constructor(
 		query: Query,
 		catalogue: () => Catalogue,
-		onchange: (query: Query, options: { debounce: boolean }) => void
+		onchange: (query: Query, options: { debounce: boolean }) => void,
+		relationships: () => readonly RelationshipChoice[] | null = () => null
 	) {
 		this.draft = query;
 		this.#lastKey = queryKey(query);
 		this.#catalogue = catalogue;
 		this.#onchange = onchange;
+		this.#relationships = relationships;
 	}
 
 	/** Follow the applied filter when it changes from elsewhere (Back, a chip removed). */
@@ -39,7 +49,7 @@ export class BuilderState {
 
 	commit(next: Query, debounce = false): void {
 		this.draft = next;
-		const applied = applyDraft(next, untrack(this.#catalogue)).query;
+		const applied = applyDraft(next, untrack(this.#catalogue), untrack(this.#relationships)).query;
 		const key = queryKey(applied);
 		if (key === this.#lastKey) return;
 		this.#lastKey = key;

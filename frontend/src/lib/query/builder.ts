@@ -1,6 +1,8 @@
 import { familyLabel, subtypesOf } from '$lib/edge-types';
 import { decodeQuery, encodeQuery } from './codec';
 import {
+	buildCatalogue,
+	detailCatalogue,
 	findField,
 	findItemField,
 	findSavedField,
@@ -400,6 +402,8 @@ export type RelationshipChoice = {
 	reverse_label: string | null;
 	directional: boolean;
 	parent?: string | null;
+	attributes_schema?: Record<string, unknown> | null;
+	effective_schema?: Record<string, unknown> | null;
 };
 
 /** An item the "Is connected to" picker can offer. */
@@ -425,7 +429,7 @@ export function withConnectionRelationship(
 	relationship: RelationshipChoice | null
 ): Condition {
 	if (c.kind !== 'connection') return c;
-	const { relationship: _old, direction, depth: _depth, ...rest } = c;
+	const { relationship: _old, direction, depth: _depth, details: _details, ...rest } = c;
 	if (!relationship) return direction === undefined ? rest : { ...rest, direction };
 	if (!relationship.directional || direction === undefined)
 		return { ...rest, relationship: relationship.slug };
@@ -467,11 +471,21 @@ export function canChooseDepth(
 export function withConnectionDepth(c: Condition, depth: number): Condition {
 	if (c.kind !== 'connection') return c;
 	const { depth: _old, ...rest } = c;
-	return depth > 1 ? { ...rest, depth } : rest;
+	if (depth <= 1) return rest;
+	// A connection's own fields can only be filtered one step away.
+	const { details: _details, ...bare } = rest;
+	return { ...bare, depth };
 }
 
 export function withConnectionItem(c: Condition, item: string): Condition {
 	return c.kind === 'connection' ? { ...c, item } : c;
+}
+
+/** Replace the conditions on the connection's own fields; with none, the key goes. */
+export function withDetails(c: Condition, children: Group['children']): Condition {
+	if (c.kind !== 'connection') return c;
+	const { details, ...rest } = c;
+	return children.length > 0 ? { ...rest, details: { op: details?.op ?? 'and', children } } : rest;
 }
 
 /** Start (or, with null, drop) the filter on the linked item. */
@@ -808,10 +822,30 @@ export type AppliedDraft = {
 	toApplied: Map<string, string>;
 };
 
+/** A connection without the rows about its own fields that are still being filled in. */
+function finishedDetails(
+	c: Condition,
+	relationships: readonly RelationshipChoice[] | null
+): Condition {
+	if (c.kind !== 'connection' || !c.details) return c;
+	const type = relationships?.find((r) => r.slug === c.relationship);
+	const fields = type ? detailCatalogue(type) : buildCatalogue([]);
+	const kept = c.details.children.filter(
+		(child) => isGroup(child) || conditionProblem(child, fields) === null
+	);
+	return withDetails(c, kept);
+}
+
 /** The draft without unfinished rows, and where each kept row ended up. */
-export function applyDraft(draft: Query, catalogue: Catalogue): AppliedDraft {
+export function applyDraft(
+	draft: Query,
+	catalogue: Catalogue,
+	relationships: readonly RelationshipChoice[] | null = null
+): AppliedDraft {
 	const toApplied = new Map<string, string>();
 	const keep = (c: Condition, from: Path, to: Path): Condition => {
+		if (c.kind !== 'connection') return c;
+		if (c.details) c = finishedDetails(c, relationships);
 		if (c.kind !== 'connection' || !c.where) return c;
 		// Unfinished rows of the far-end filter go too; the connection itself stays.
 		const where = walk(c.where, [...from, FAR_END], [...to, FAR_END]);

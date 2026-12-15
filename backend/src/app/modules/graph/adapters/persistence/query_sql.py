@@ -107,6 +107,7 @@ if TYPE_CHECKING:
     from app.shared_kernel.outline import Outline, Ring
 
 type _Expr = ColumnElement[Any]
+type _Attributes = InstrumentedAttribute[dict[str, Any]]
 type _Bool = ColumnElement[bool]
 
 _NUMERIC: Final = frozenset({"number", "duration", "rating"})
@@ -204,14 +205,19 @@ def _ordered(op: str, value: _Expr, operand: Any) -> _Bool:  # noqa: ANN401
     return _cmp(op, value, operand)
 
 
-def _operand(operand: Operand, kind: str, ctx: ResolvedQuery) -> Any:  # noqa: ANN401
+def _operand(
+    operand: Operand,
+    kind: str,
+    ctx: ResolvedQuery,
+    attributes: _Attributes = NodeModel.attributes,
+) -> Any:  # noqa: ANN401
     """A bind value, or a column expression for a field reference."""
     if isinstance(operand, tuple):
-        return [_operand(item, kind, ctx) for item in operand]
+        return [_operand(item, kind, ctx, attributes) for item in operand]
     if isinstance(operand, RelativeDate):
         return operand.resolve(ctx.today).isoformat()
     if isinstance(operand, FieldReference):
-        other = NodeModel.attributes[operand.key]
+        other = attributes[operand.key]
         if kind == "money":
             return other
         return _str(other) if kind == "date" else _num(other)
@@ -316,16 +322,22 @@ def _test_value(kind: str, op: str, j: _Expr, operand: Any) -> _Bool:  # noqa: A
     return _TESTS[kind](op, j, operand)
 
 
-def _containment(kind: str, op: str, key: str, operand: Any) -> _Bool | None:  # noqa: ANN401
+def _containment(
+    kind: str,
+    op: str,
+    key: str,
+    operand: Any,  # noqa: ANN401
+    attributes: _Attributes,
+) -> _Bool | None:
     """The `attributes @> ...` form of a test, which the GIN index serves.
 
     Containment on the non-null `attributes` column is never NULL, so it needs
     no COALESCE (which would hide it from the index).
     """
     if op == "=" and kind in {"choice", "boolean"}:
-        return NodeModel.attributes.contains({key: operand})
+        return attributes.contains({key: operand})
     if op == "has" and kind == "multichoice":
-        return NodeModel.attributes.contains({key: list(operand)})
+        return attributes.contains({key: list(operand)})
     return None
 
 
@@ -334,9 +346,10 @@ def _column_test(
     kind: str,
     op: str,
     operand: Any,  # noqa: ANN401
+    attributes: _Attributes,
 ) -> _Bool:
     """A table column: some row matches; `empty` is "no row is filled"."""
-    rows = _rows(NodeModel.attributes[condition.key], "row")
+    rows = _rows(attributes[condition.key], "row")
     cell = rows.c.value[condition.sub_key]
     if op in {"empty", "not_empty"}:
         filled = _any_row(rows, not_(_is_empty(cell)))
@@ -432,18 +445,27 @@ def _by_place(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
     return NodeModel.id.in_(select(NodePointModel.node_id).where(*where))
 
 
-def _field_test(condition: FieldCondition, kind: str, ctx: ResolvedQuery) -> _Bool:
+def _field_test(
+    condition: FieldCondition,
+    kind: str,
+    ctx: ResolvedQuery,
+    attributes: _Attributes = NodeModel.attributes,
+) -> _Bool:
     """The condition's test with a complement read as its positive; never NULL."""
     if condition.op in {"near", "within", "in_area"}:
         return _by_place(condition, ctx)
     op = COMPLEMENT_OPERATORS.get(condition.op, condition.op)
-    operand = None if condition.value is None else _operand(condition.value, kind, ctx)
+    operand = (
+        None
+        if condition.value is None
+        else _operand(condition.value, kind, ctx, attributes)
+    )
     if condition.sub_key is not None:
-        return _column_test(condition, kind, op, operand)
-    indexed = _containment(kind, op, condition.key, operand)
+        return _column_test(condition, kind, op, operand, attributes)
+    indexed = _containment(kind, op, condition.key, operand, attributes)
     if indexed is not None:
         return indexed
-    j = NodeModel.attributes[condition.key]
+    j = attributes[condition.key]
     return _never_null(_test_value(kind, op, j, operand))
 
 
@@ -608,6 +630,27 @@ def _collection(
     return any_of if condition.mode == "any" else not_(any_of)
 
 
+def _details(group: Group, ctx: ResolvedQuery) -> _Bool:
+    """A connection's own fields, as one boolean over its row; never NULL."""
+    parts: list[_Bool] = []
+    for child in group.children:
+        if isinstance(child, Group):
+            parts.append(_details(child, ctx))
+            continue
+        leaf = type_cast("FieldCondition", child)
+        kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
+        if kind is None or leaf in ctx.stale_details:
+            parts.append(false())
+            continue
+        test = _field_test(leaf, kind, ctx, EdgeModel.attributes)
+        parts.append(not_(test) if leaf.op in COMPLEMENT_OPERATORS else test)
+    if group.op == "and":
+        return and_(*parts)
+    if group.op == "or":
+        return or_(*parts)
+    return not_(parts[0])
+
+
 def _linked(
     condition: ConnectionCondition,
     side: Literal["out", "in"],
@@ -634,6 +677,8 @@ def _linked(
     ]
     if types is not None:
         tests.append(EdgeModel.type.in_(types))
+    if condition.details is not None:
+        tests.append(_details(condition.details, ctx))
     if condition.mode == "to":
         tests.append(far_id == condition.item)
         return exists(select(literal(1)).select_from(EdgeModel).where(*tests))

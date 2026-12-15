@@ -6,9 +6,9 @@ export type QueryTarget = { where: Path } | { sort: number };
 // A warning inside a collection row names the id (`.in[n]`) or a rule of a smart collection
 // it inlines (`.in[n].children[m]`, nested further the same way, even through a connection's
 // `.where`); both belong to the row itself. A connection's own `.where` leads to the rows of
-// its far-end filter.
+// its far-end filter. One about a connection's `.details` belongs to the connection's row.
 const WHERE =
-	/^where((?:\.children\[\d{1,4}\]|\.where)*)(?:\.in\[\d{1,4}\](?:\.(?:in|children)\[\d{1,4}\]|\.where)*)?$/;
+	/^where((?:\.children\[\d{1,4}\]|\.where)*)(?:\.details(?:\.children\[\d{1,4}\])+|\.in\[\d{1,4}\](?:\.(?:in|children|details)(?:\[\d{1,4}\])?|\.where)*)?$/;
 const SORT = /^sort\[(\d{1,2})\]$/;
 
 /** Parse a server path such as `where.children[2].children[0]` or `sort[0]`; null when unknown. */

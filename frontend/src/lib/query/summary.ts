@@ -27,6 +27,8 @@ export type RelationshipInfo = {
 };
 
 export type SummaryLookup = {
+	/** The labels of one connection type's fields; null until it is known. */
+	forConnection?(slug: string): SummaryLookup | null;
 	/** What distances are written in; kilometres when absent. */
 	distanceUnits?(): DistanceUnits;
 	/** A saved area's name: null when it is gone, undefined until known. */
@@ -202,7 +204,9 @@ function fieldHead(
 	const sub = subKey ? safe(() => lookup.subFieldLabel?.(c.type ?? '', c.key ?? '', subKey)) : null;
 	const field = subKey ? (sub ?? `${label} › ${subKey}`) : label;
 	const kind = safe(() => lookup.fieldKind?.(c.type ?? '', c.key ?? '', c.sub_key));
-	return { head: `${lookup.typeLabel(c.type ?? '')}: ${field}`, kind };
+	// A connection's own fields are read straight after its type, so they go unprefixed.
+	const owner = lookup.typeLabel(c.type ?? '');
+	return { head: owner ? `${owner}: ${field}` : field, kind };
 }
 
 /** How a place condition reads in a chip: "Where is within 5 km of …". */
@@ -346,12 +350,14 @@ function describeConnection(
 	lookup: SummaryLookup
 ): string {
 	const { via, directionNote } = relationshipText(c, lookup);
+	const inner = safe(() => lookup.forConnection?.(c.relationship ?? '')) ?? lookup;
+	const details = c.details ? ` with ${describeGroup(c.details, inner)}` : '';
 	if (c.mode === 'to') {
 		const name = safe(() => lookup.itemName?.(c.item ?? ''));
 		const who = name === undefined ? 'an item' : (name ?? 'an item that no longer exists');
-		return `Connected to ${who}${via}${directionNote}${depthText(c.depth)}`;
+		return `Connected to ${who}${via}${directionNote}${depthText(c.depth)}${details}`;
 	}
-	const head = `${c.mode === 'none' ? 'Has no' : 'Has a'} linked item${via}${directionNote}${depthText(c.depth)}`;
+	const head = `${c.mode === 'none' ? 'Has no' : 'Has a'} linked item${via}${directionNote}${depthText(c.depth)}${details}`;
 	return c.where ? `${head} where ${describeGroup(c.where, lookup)}` : head;
 }
 

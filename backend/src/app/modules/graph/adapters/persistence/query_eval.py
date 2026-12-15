@@ -97,7 +97,7 @@ def _is_empty(value: object) -> bool:
     return value is None or value in ("", [])
 
 
-def _reference(operand: FieldReference, node: Node, kind: str) -> Any:  # noqa: ANN401
+def _reference(operand: FieldReference, node: _Holder, kind: str) -> Any:  # noqa: ANN401
     """Read the referenced attribute as `kind`, or `_MISSING` if unusable."""
     other = node.attributes.get(operand.key)
     if kind == "money":
@@ -113,7 +113,11 @@ def _reference(operand: FieldReference, node: Node, kind: str) -> Any:  # noqa: 
     return _MISSING if number is None else number
 
 
-def _resolve(operand: Operand, node: Node, kind: str, today: date) -> Any:  # noqa: ANN401
+# Anything with field values: an item or a connection.
+type _Holder = Node | Edge
+
+
+def _resolve(operand: Operand, node: _Holder, kind: str, today: date) -> Any:  # noqa: ANN401
     """Turn an operand into a plain comparable value, or `_MISSING`."""
     if isinstance(operand, tuple):
         parts = [_resolve(item, node, kind, today) for item in operand]
@@ -228,7 +232,7 @@ def _test(kind: str, op: str, value: object, operand: Any) -> bool:  # noqa: ANN
     return _test_checklist(op, value)
 
 
-def _candidates(node: Node, condition: FieldCondition) -> list[object]:
+def _candidates(node: _Holder, condition: FieldCondition) -> list[object]:
     value = node.attributes.get(condition.key)
     if condition.sub_key is None:
         return [value]
@@ -245,7 +249,7 @@ def _candidate_hit(kind: str, op: str, value: object, operand: Any) -> bool:  # 
     return value is not None and _test(kind, op, value, operand)
 
 
-def _column_filled(node: Node, condition: FieldCondition) -> bool:
+def _column_filled(node: _Holder, condition: FieldCondition) -> bool:
     """Whether some row holds a non-empty value in the table column."""
     return any(not _is_empty(value) for value in _candidates(node, condition))
 
@@ -275,11 +279,16 @@ def _field_matches(node: Node, condition: FieldCondition, ctx: ResolvedQuery) ->
     if condition in ctx.stale:
         return False
     kind = _scope(node, condition, ctx)
-    if kind is None:
-        return False
+    return kind is not None and _value_matches(node, condition, kind, ctx)
+
+
+def _value_matches(
+    node: _Holder, condition: FieldCondition, kind: str, ctx: ResolvedQuery
+) -> bool:
+    """Whether the field's value on an item or a connection satisfies the test."""
     positive = COMPLEMENT_OPERATORS.get(condition.op)
     if positive is not None:
-        return not _field_matches(node, replace(condition, op=positive), ctx)
+        return not _value_matches(node, replace(condition, op=positive), kind, ctx)
     if condition.sub_key is not None and condition.op in {"empty", "not_empty"}:
         return _column_filled(node, condition) == (condition.op == "not_empty")
     operand: Any = None
@@ -403,6 +412,26 @@ def _collection_matches(
     return (on_manual or on_smart) == (condition.mode == "any")
 
 
+def _details_match(edge: Edge, group: Group, ctx: ResolvedQuery) -> bool:
+    """Whether the connection's own fields satisfy `group`."""
+
+    def holds(child: Group | Condition) -> bool:
+        if isinstance(child, Group):
+            return _details_match(edge, child, ctx)
+        leaf = cast("FieldCondition", child)
+        kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
+        if kind is None or leaf in ctx.stale_details:
+            return False
+        return _value_matches(edge, leaf, kind, ctx)
+
+    results = (holds(child) for child in group.children)
+    if group.op == "and":
+        return all(results)
+    if group.op == "or":
+        return any(results)
+    return not next(iter(results))
+
+
 def _direction_ok(edge: Edge, node: Node, condition: ConnectionCondition) -> bool:
     """Whether the edge touches `node` at the end the direction asks for."""
     if condition.direction == "any":
@@ -463,6 +492,7 @@ def _connection_matches(
         )
         and (condition.mode != "to" or far.id == condition.item)
         and (condition.where is None or matches(far, condition.where, ctx, env))
+        and (condition.details is None or _details_match(edge, condition.details, ctx))
         for edge, far in env.links.connected(node.id, env.scope)
     )
     return found != (condition.mode == "none")

@@ -92,8 +92,11 @@ export class ConnectionLookups {
 	}
 
 	/** The parts of `SummaryLookup` this class answers. */
-	get summary(): Pick<SummaryLookup, 'relationship' | 'itemName'> {
+	get summary(): Pick<SummaryLookup, 'relationship' | 'itemName'> & {
+		relationshipType(slug: string): RelationshipChoice | undefined;
+	} {
 		return {
+			relationshipType: (slug) => this.relationships?.find((r) => r.slug === slug),
 			relationship: (slug) =>
 				this.relationships === null
 					? undefined

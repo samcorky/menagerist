@@ -5,11 +5,13 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
 from app.modules.graph.application.collection_expansion import expand_collections
+from app.modules.graph.application.edge_type_parent import as_applied
 from app.modules.graph.application.field_scope_expansion import expand_field_scopes
 from app.modules.graph.application.query_resolution import (
     ConnectionResolution,
     connection_references,
     resolve_connections,
+    resolve_details,
     resolve_fields,
 )
 from app.modules.graph.application.schema_meta import search_excluded_keys
@@ -25,6 +27,7 @@ from app.modules.graph.application.type_families import (
 from app.modules.graph.domain.location import AreaRef
 from app.modules.graph.domain.query import (
     CollectionCondition,
+    ConnectionCondition,
     EveryManualTarget,
     FieldCondition,
     Group,
@@ -72,6 +75,33 @@ async def _resolve_connections(
         )
         visible = {node.id for node in found}
     return resolve_connections(where, live=live, visible=visible)
+
+
+async def _relationship_schemas(
+    repos: GraphRepos,
+    where: Group | None,
+    relationships: Mapping[str, RelationshipInfo],
+    scope: ContentFilter,
+) -> dict[str, dict[str, Any]]:
+    """The schema of each relationship type filtered on, its parent's fields included.
+
+    Read only when a condition is about a connection's own fields.
+    """
+    wanted = {
+        condition.relationship
+        for _, condition in walk_conditions(where)
+        if isinstance(condition, ConnectionCondition)
+        and condition.details is not None
+        and condition.relationship in relationships
+    }
+    if not wanted:
+        return {}
+    return {
+        str(found.slug): (await as_applied(repos, found, scope=scope)).attributes_schema
+        or {}
+        for found in await load_edge_types(repos, scope)
+        if str(found.slug) in wanted
+    }
 
 
 async def _required_sources(
@@ -172,11 +202,19 @@ async def prepare_query(
         self_id=self_id,
     )
     connections = await _resolve_connections(repos, expansion.where, scope)
+    details = resolve_details(
+        expansion.where,
+        await _relationship_schemas(
+            repos, expansion.where, connections.relationships, scope
+        ),
+        connections.relationships,
+    )
     areas, lost, area_warnings = await _resolve_areas(repos, expansion.where, scope)
     warnings = [
         *resolution.warnings,
         *expansion.warnings,
         *connections.warnings,
+        *details.warnings,
         *area_warnings,
     ]
     if repos.external is None:
@@ -220,6 +258,8 @@ async def prepare_query(
         },
         today=today,
         stale=resolution.stale | expansion.stale | lost,
+        detail_kinds=details.kinds,
+        stale_details=details.stale,
         relationships=connections.relationships,
         visible_items=connections.visible_items,
         families=families,

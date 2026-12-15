@@ -3,6 +3,7 @@
 	import { Plus } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
+	import QueryConnectionDetails from '$lib/components/query-connection-details.svelte';
 	import QueryGroup from '$lib/components/query-group.svelte';
 	import QueryItemPicker from '$lib/components/query-item-picker.svelte';
 	import {
@@ -120,6 +121,10 @@
 				Retry
 			</Button>
 		</div>
+	{/if}
+
+	{#if relationship && (condition.depth ?? 1) === 1}
+		<QueryConnectionDetails {condition} {name} type={relationship} {view} {onchange} />
 	{/if}
 
 	{#if condition.mode === 'to'}

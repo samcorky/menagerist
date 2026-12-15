@@ -300,6 +300,9 @@ class ConnectionCondition:
     `depth` is how many hops of that relationship may lie between the two
     items; more than one needs a named relationship and a direction of `out`
     or `in`, and every item along the way must itself be live and in scope.
+
+    `details` filters on the connection's own fields: field conditions naming the
+    relationship, which one connection has to satisfy together with the rest.
     """
 
     mode: Literal["exists", "none", "to"]
@@ -308,6 +311,7 @@ class ConnectionCondition:
     item: uuid.UUID | None
     where: Group | None
     depth: int = 1
+    details: Group | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -502,6 +506,10 @@ class ResolvedQuery:
     search_exclusions: Mapping[str, Sequence[str]]
     today: date
     stale: frozenset[FieldCondition] = frozenset()
+    # The kinds and stale conditions of the connections' own fields, kept apart from
+    # the items': an item type and a connection type may share a slug.
+    detail_kinds: Mapping[FieldKey, str] = field(default_factory=dict)
+    stale_details: frozenset[FieldCondition] = frozenset()
     relationships: Mapping[str, RelationshipInfo] = field(default_factory=dict)
     visible_items: frozenset[uuid.UUID] = frozenset()
     families: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
@@ -871,8 +879,30 @@ def _collection(data: Mapping[str, object], path: str) -> CollectionCondition:
     )
 
 
+def _check_details(
+    group: Group, relationship: str | None, depth: int, path: str
+) -> None:
+    """Reject anything but conditions on the named connection type's fields."""
+    if relationship is None:
+        msg = "Choose a connection type to filter on its details."
+        raise InvalidQueryError(msg, path=path)
+    if depth > 1:
+        msg = "A connection's details can only be filtered one step away."
+        raise InvalidQueryError(msg, path=path)
+    for child_path, condition in walk_conditions(group, path):
+        if not isinstance(condition, FieldCondition) or condition.type != relationship:
+            msg = "A connection's details are filtered by its own fields."
+            raise InvalidQueryError(msg, path=child_path)
+        if condition.op in _PLACE_OPERATORS:
+            msg = "Places on connections cannot be searched yet."
+            raise InvalidQueryError(msg, path=child_path)
+
+
 def _connection(
-    data: Mapping[str, object], path: str, where: Group | None
+    data: Mapping[str, object],
+    path: str,
+    where: Group | None,
+    details: Group | None,
 ) -> ConnectionCondition:
     """Parse a connection; `where` is its already parsed far-end filter."""
     mode = data.get("mode")
@@ -900,13 +930,17 @@ def _connection(
         if relationship is None
         else _string(relationship, path, name="relationship")
     )
+    depth = _depth(data, path, relationship=named, direction=direction)
+    if details is not None:
+        _check_details(details, named, depth, f"{path}.details")
     return ConnectionCondition(
         mode=cast("Literal['exists', 'none', 'to']", mode),
         relationship=named,
         direction=cast("Literal['out', 'in', 'any']", direction),
         item=item_id,
         where=where,
-        depth=_depth(data, path, relationship=named, direction=direction),
+        depth=depth,
+        details=details,
     )
 
 
@@ -1005,6 +1039,7 @@ def _field(data: Mapping[str, object], path: str) -> FieldCondition:
     )
 
 
+_PLACE_OPERATORS: Final = frozenset({"near", "within", "in_area"})
 _FIELD_SCOPES: Final = ("type", "field_kind", "origin")
 
 
@@ -1020,7 +1055,16 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "source_link": frozenset({"kind", "mode", "in", "every"}),
     "collection": frozenset({"kind", "mode", "in"}),
     "connection": frozenset(
-        {"kind", "mode", "relationship", "direction", "item", "where", "depth"}
+        {
+            "kind",
+            "mode",
+            "relationship",
+            "direction",
+            "item",
+            "where",
+            "depth",
+            "details",
+        }
     ),
     "date": frozenset({"kind", "on", "op", "value"}),
     "field": frozenset(
@@ -1164,7 +1208,9 @@ class _Parser:
                 where = self.group(raw, f"{path}.where", 1)
             finally:
                 self._far_end = False
-        return _connection(data, path, where)
+        raw = data.get("details")
+        details = None if raw is None else self.group(raw, f"{path}.details", 1)
+        return _connection(data, path, where, details)
 
 
 def parse_query(data: object) -> Query:
@@ -1206,6 +1252,18 @@ class TypeCount:
     count: int
 
 
+def _retype(group: Any, old: str, new: str) -> Any:  # noqa: ANN401
+    """Return a connection's details naming `new` where they named `old`."""
+    if isinstance(group, list):
+        return [_retype(part, old, new) for part in group]
+    if not isinstance(group, dict):
+        return group
+    copied = {k: _retype(v, old, new) for k, v in group.items()}
+    if copied.get("kind") == "field" and copied.get("type") == old:
+        copied["type"] = new
+    return copied
+
+
 def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
     """Return stored search JSON naming `new` wherever it followed `old`.
 
@@ -1220,4 +1278,6 @@ def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
     follows = copied.get("kind") == "connection" or copied.get("by") == "related"
     if follows and copied.get("relationship") == old:
         copied["relationship"] = new
+        if "details" in copied:
+            copied["details"] = _retype(copied["details"], old, new)
     return copied

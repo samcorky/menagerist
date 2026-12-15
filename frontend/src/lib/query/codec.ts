@@ -13,7 +13,8 @@ import {
 	type Operand,
 	type Query,
 	type SortKey,
-	type Value
+	type Value,
+	isGroup
 } from './types';
 import {
 	LIST_OPERATORS,
@@ -213,6 +214,15 @@ function textCondition(data: Rec): Condition | null {
 	return value === null ? null : ({ kind, op, value } as Condition);
 }
 
+/** Whether every condition under `group` is about a field of the connection type. */
+function ownFields(group: Group, relationship: string): boolean {
+	return group.children.every((child) =>
+		isGroup(child)
+			? ownFields(child, relationship)
+			: child.kind === 'field' && child.type === relationship
+	);
+}
+
 /**
  * A connection's far-end filter is parsed with its own depth, and may not hold another
  * connection (the server's rule). Its conditions share the budget of the whole query.
@@ -239,6 +249,13 @@ function connectionCondition(data: Rec, budget: Budget, farEnd: boolean): Condit
 		// Several steps only make sense along a named relationship with a direction.
 		if (depth > 1 && (!out.relationship || !out.direction || out.direction === 'any')) return null;
 		out.depth = depth;
+	}
+	if (data.details !== undefined && data.details !== null) {
+		const { relationship } = out;
+		if (!relationship || (out.depth ?? 1) > 1) return null;
+		const details = group(data.details, 1, budget, true);
+		if (details === null || !ownFields(details, relationship)) return null;
+		out.details = details;
 	}
 	const hasWhere = data.where !== undefined && data.where !== null;
 	if (mode === 'to') {
