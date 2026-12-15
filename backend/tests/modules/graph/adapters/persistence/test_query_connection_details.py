@@ -20,7 +20,11 @@ from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
-from app.modules.graph.domain.query import InvalidQueryError, parse_query
+from app.modules.graph.domain.query import (
+    InvalidQueryError,
+    parse_query,
+    rename_relationship,
+)
 from app.shared_kernel.content_filter import ContentFilter
 
 if TYPE_CHECKING:
@@ -218,3 +222,27 @@ def test_details_that_make_no_sense_are_refused(
     """Only the named connection type's fields can be filtered, one step away."""
     with pytest.raises(InvalidQueryError, match=message):
         parse_query(raw)
+
+
+async def test_details_of_a_connection_type_that_is_gone_match_nothing(
+    seed: Callable[[], Awaitable[GraphRepos]],
+) -> None:
+    """The connection type is warned about; its fields are not looked for."""
+    raw = _bought(_field(">", 1), relationship="sold-to")
+    raw["where"]["children"][0]["details"]["children"][0]["type"] = "sold-to"
+
+    names, paths = await _run(await seed(), raw)
+
+    assert (names, paths) == (set(), ["where.children[0]"])
+
+
+def test_renaming_a_connection_type_renames_it_in_saved_details() -> None:
+    """A saved search keeps filtering on the same fields under the new name."""
+    stored = _bought(_field(">", 1), _field("empty", key="note"))
+    renamed = _bought(
+        {**_field(">", 1), "type": "paid"},
+        {**_field("empty", key="note"), "type": "paid"},
+        relationship="paid",
+    )
+
+    assert rename_relationship(stored, "bought-from", "paid") == renamed

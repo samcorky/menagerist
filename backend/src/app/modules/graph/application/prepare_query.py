@@ -27,6 +27,7 @@ from app.modules.graph.application.type_families import (
 from app.modules.graph.domain.location import AreaRef
 from app.modules.graph.domain.query import (
     CollectionCondition,
+    ConnectionCondition,
     EveryManualTarget,
     FieldCondition,
     Group,
@@ -78,17 +79,29 @@ async def _resolve_connections(
 
 async def _relationship_schemas(
     repos: GraphRepos,
+    where: Group | None,
     relationships: Mapping[str, RelationshipInfo],
     scope: ContentFilter,
 ) -> dict[str, dict[str, Any]]:
-    """The schema of each named relationship type, its parent's fields included."""
-    schemas: dict[str, dict[str, Any]] = {}
-    for slug in relationships:
-        found = await repos.edge_types.get_by_slug(slug, scope=scope)
-        if found is not None:
-            applied = await as_applied(repos, found, scope=scope)
-            schemas[slug] = applied.attributes_schema or {}
-    return schemas
+    """The schema of each relationship type filtered on, its parent's fields included.
+
+    Read only when a condition is about a connection's own fields.
+    """
+    wanted = {
+        condition.relationship
+        for _, condition in walk_conditions(where)
+        if isinstance(condition, ConnectionCondition)
+        and condition.details is not None
+        and condition.relationship in relationships
+    }
+    if not wanted:
+        return {}
+    return {
+        str(found.slug): (await as_applied(repos, found, scope=scope)).attributes_schema
+        or {}
+        for found in await load_edge_types(repos, scope)
+        if str(found.slug) in wanted
+    }
 
 
 async def _required_sources(
@@ -191,7 +204,9 @@ async def prepare_query(
     connections = await _resolve_connections(repos, expansion.where, scope)
     details = resolve_details(
         expansion.where,
-        await _relationship_schemas(repos, connections.relationships, scope),
+        await _relationship_schemas(
+            repos, expansion.where, connections.relationships, scope
+        ),
         connections.relationships,
     )
     areas, lost, area_warnings = await _resolve_areas(repos, expansion.where, scope)
