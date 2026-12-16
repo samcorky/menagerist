@@ -37,6 +37,9 @@ export const sourcePictureQuery = (): Query =>
 	where({ kind: 'source_picture', mode: 'has' }, { kind: 'media', mode: 'none', cover: true });
 export const noDescriptionQuery = (): Query => where({ kind: 'description', op: 'empty' });
 
+/** Items missing a value for a field their item type marks as required. */
+export const missingRequiredQuery = (): Query => where({ kind: 'required', mode: 'missing' });
+
 /** Items in no collection of the person's own, however many collections there are. */
 /** Items in at least one collection, a smart collection's matches included. */
 export const inCollectionQuery = (): Query => where({ kind: 'collection', mode: 'any' });
@@ -59,6 +62,11 @@ export function tidyRows(): TidyRow[] {
 			query: sourcePictureQuery()
 		},
 		{ id: 'no-description', label: 'No description', query: noDescriptionQuery() },
+		{
+			id: 'missing-required',
+			label: 'Missing a required field',
+			query: missingRequiredQuery()
+		},
 		{ id: 'no-collection', label: 'Not in any collection', query: notInCollectionQuery() },
 		{ id: 'no-type', label: 'No item type', query: noTypeQuery() }
 	];

@@ -214,6 +214,18 @@ class SourcePictureCondition:
 
 
 @dataclass(frozen=True, kw_only=True)
+class RequiredCondition:
+    """The item is missing a field its item type marks as required.
+
+    It is rewritten into an `or` of one-type "field is empty" leaves before the query
+    runs (`expand_field_scopes`), so neither adapter ever sees it. Required is advisory:
+    nothing stops an item being saved without the value.
+    """
+
+    mode: Literal["missing"] = "missing"
+
+
+@dataclass(frozen=True, kw_only=True)
 class SourceLinkCondition:
     """The item is (`has`) or is not (`none`) linked to an outside source's record.
 
@@ -369,6 +381,7 @@ type Condition = (
     | MediaCondition
     | SourcePictureCondition
     | SourceLinkCondition
+    | RequiredCondition
     | CollectionCondition
     | ConnectionCondition
     | DateCondition
@@ -843,6 +856,13 @@ def _source_picture(data: Mapping[str, object], path: str) -> SourcePictureCondi
     return SourcePictureCondition(mode=cast("Literal['has', 'none']", mode))
 
 
+def _required(data: Mapping[str, object], path: str) -> RequiredCondition:
+    if data.get("mode") != "missing":
+        msg = "'mode' must be missing."
+        raise InvalidQueryError(msg, path=path)
+    return RequiredCondition()
+
+
 def _source_link(data: Mapping[str, object], path: str) -> SourceLinkCondition:
     mode = data.get("mode")
     if not isinstance(mode, str) or mode not in {"has", "none"}:
@@ -1100,6 +1120,7 @@ _CONDITION_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "media": frozenset({"kind", "mode", "type", "field", "cover"}),
     "source_picture": frozenset({"kind", "mode"}),
     "source_link": frozenset({"kind", "mode", "in", "every"}),
+    "required": frozenset({"kind", "mode"}),
     "collection": frozenset({"kind", "mode", "in"}),
     "connection": frozenset(
         {
@@ -1150,6 +1171,7 @@ _CONDITION_PARSERS: Final[
     "media": _media,
     "source_picture": _source_picture,
     "source_link": _source_link,
+    "required": _required,
     "collection": _collection,
     "date": _date,
     "field": _field,

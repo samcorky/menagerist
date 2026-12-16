@@ -2872,6 +2872,22 @@
         },
         "sort": []
       }
+    },
+    {
+      "name": "missing a required field",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "required",
+              "mode": "missing"
+            }
+          ]
+        },
+        "sort": []
+      }
     }
   ],
   "invalid": [
@@ -8693,6 +8709,23 @@
               "relationship": "bought-from",
               "direction": "any",
               "count_op": "lte"
+            }
+          ]
+        },
+        "sort": []
+      }
+    },
+    {
+      "name": "a required check with the wrong mode",
+      "path": "where.children[0]",
+      "query": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "required",
+              "mode": "has"
             }
           ]
         },
