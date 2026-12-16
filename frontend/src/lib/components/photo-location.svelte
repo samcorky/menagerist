@@ -9,13 +9,27 @@
 	import { mapSource } from '$lib/field-types/location/map-source';
 	import { mapApp, mapLink } from '$lib/field-types/location/maps';
 	import PlaceMap from '$lib/field-types/location/PlaceMap.svelte';
-	import { emptyPlaceField, photoPlaces, setPlace } from '$lib/photo-place.svelte';
+	import {
+		emptyPlaceField,
+		photoPlaces,
+		setPlace,
+		type PlaceTarget
+	} from '$lib/photo-place.svelte';
 	import { preferences } from '$lib/preferences.svelte';
 
 	// Where a picture says it was taken, read from its file when it is looked at, and a way to
 	// take that out of the file. Shown on the viewer's dark panel; nothing at all when the
 	// picture records no place.
-	let { assetId, itemId }: { assetId: string; itemId: string } = $props();
+	let {
+		assetId,
+		itemId,
+		on = 'node'
+	}: {
+		assetId: string;
+		/** The item, or the connection, the picture is kept on. */
+		itemId: string;
+		on?: PlaceTarget;
+	} = $props();
 
 	let point = $state<{ lat: number; lon: number } | null>(null);
 	let confirming = $state(false);
@@ -26,7 +40,7 @@
 	$effect(() => {
 		void photoPlaces.set;
 		const item = itemId;
-		void emptyPlaceField(item).then((found) => {
+		void emptyPlaceField(item, on).then((found) => {
 			if (item === itemId) field = found;
 		});
 	});
@@ -108,7 +122,7 @@
 					<Button
 						variant="outline"
 						class={outline}
-						onclick={() => point && setPlace(itemId, field!, point)}
+						onclick={() => point && setPlace(itemId, field!, point, on)}
 					>
 						<MapPin aria-hidden="true" /> Set {field.title}
 					</Button>

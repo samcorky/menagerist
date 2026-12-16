@@ -263,7 +263,7 @@
 				if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
 				await loadMedia();
 				if (attributeKey === 'cover') oncoverchange?.();
-				if (targetType === 'node') void offerPhotoPlace(targetId, result.data.taken_at);
+				void offerPhotoPlace(targetId, result.data.taken_at, targetType);
 			}
 		});
 	}
@@ -875,6 +875,7 @@
 
 <MediaViewer
 	nodeId={targetType === 'node' ? targetId : undefined}
+	edgeId={targetType === 'edge' ? targetId : undefined}
 	bind:open={viewerOpen}
 	bind:index={viewerIndex}
 	items={viewerImages}

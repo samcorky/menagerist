@@ -73,6 +73,79 @@ test('a file can be added to a connection, kept after a reload and removed', asy
 	await request.delete(`/api/v1/edge-types/${edgeType.id}`);
 });
 
+test('a photo on a connection can set where the connection happened', async ({ page, request }) => {
+	const label = uniqueName('Met at');
+	const created = await request.post('/api/v1/edge-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			reverse_label: 'Hosted',
+			directional: true,
+			attributes_schema: {
+				$schema: 'https://json-schema.org/draft/2020-12/schema',
+				type: 'object',
+				properties: {
+					where: {
+						title: 'Where',
+						type: 'object',
+						properties: { lat: { type: 'number' }, lon: { type: 'number' } },
+						required: ['lat', 'lon'],
+						'x-menagerist': { kind: 'location' }
+					}
+				}
+			}
+		}
+	});
+	expect(created.status(), await created.text()).toBe(201);
+	const edgeType = (await created.json()) as { id: string; slug: string };
+	const guest = await makeItem(request, uniqueName('Guest'));
+	const host = await makeItem(request, uniqueName('Host'));
+	const edge = await request.post('/api/v1/edges', {
+		data: { source_id: guest.id, target_id: host.id, type: edgeType.slug }
+	});
+	expect(edge.status(), await edge.text()).toBe(201);
+	const edgeId = ((await edge.json()) as { id: string }).id;
+	const upload = await request.post('/api/v1/media/attachments', {
+		multipart: {
+			target_type: 'edge',
+			target_id: edgeId,
+			file: {
+				name: 'party.jpg',
+				mimeType: 'image/jpeg',
+				buffer: readFileSync(new URL('./assets/photo-with-gps.jpg', import.meta.url))
+			}
+		}
+	});
+	expect(upload.ok(), await upload.text()).toBeTruthy();
+
+	await page.goto(`/items/${guest.id}`);
+	await page.getByRole('button', { name: /^Edit connection to/ }).click();
+	await page
+		.getByRole('dialog', { name: 'Edit connection' })
+		.getByRole('button', { name: /party\.jpg/ })
+		.first()
+		.click();
+	const details = page.getByTestId('viewer-details');
+	await expect(details.getByText('51.507222, -0.1275')).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/connection-place.png` });
+	await page.setViewportSize({ width: 390, height: 800 });
+	if (shots) await page.screenshot({ path: `${shots}/connection-place-phone.png` });
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await details.getByRole('button', { name: 'Set Where' }).click();
+	await expect(page.getByText('Where set from the photo')).toBeVisible();
+
+	const saved = await request.get(`/api/v1/edges/${edgeId}`);
+	expect(
+		((await saved.json()) as { attributes: Record<string, unknown> }).attributes.where
+	).toEqual({ lat: 51.507222, lon: -0.1275, source: 'photo' });
+	// Having a place, it is not offered again.
+	await expect(details.getByRole('button', { name: 'Set Where' })).toHaveCount(0);
+
+	await request.delete(`/api/v1/edges/${edgeId}`);
+	await request.delete(`/api/v1/edge-types/${edgeType.id}`);
+});
+
 test.afterEach(async ({ request }) => {
 	await cleanUp(request);
 });

@@ -22,6 +22,7 @@
 		createNode,
 		deleteEdge,
 		deleteNode,
+		getEdge,
 		getNode,
 		listEdges,
 		listEdgeTypes,
@@ -637,8 +638,22 @@
 	$effect(() => {
 		if (photoPlaces.set === placesSeen) return;
 		placesSeen = photoPlaces.set;
-		untrack(() => void refreshItem());
+		untrack(() => {
+			void refreshItem();
+			void refreshEditedEdge();
+		});
 	});
+
+	/** Read the connection being edited again, so a place set from its photo is not saved over. */
+	async function refreshEditedEdge() {
+		const editing = editingEdge;
+		if (!editing) return;
+		const result = await getEdge({ path: { edge_id: editing.id } });
+		if (!result.data || editingEdge?.id !== editing.id) return;
+		edges = edges.map((e) => (e.id === editing.id ? result.data! : e));
+		editingEdge = result.data;
+		editRows = attributesToRows(result.data.attributes, edgeTypeSchemaOf(result.data));
+	}
 
 	async function refreshItem() {
 		const [result, types] = await Promise.all([

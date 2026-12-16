@@ -41,6 +41,7 @@
 	// delete dialogs and the calls.
 	let {
 		nodeId,
+		edgeId,
 		open = $bindable(false),
 		items,
 		index = $bindable(0),
@@ -50,9 +51,10 @@
 		onrename,
 		ondelete
 	}: {
-		/** The item the pictures belong to, which a place can be set on. */
-		/** The item the picture is on; none for a picture on a connection. */
+		/** The item the pictures are on, which a place can be set on. */
 		nodeId?: string;
+		/** The connection the pictures are on, which a place can be set on. */
+		edgeId?: string;
 		open?: boolean;
 		items: readonly NodeMediaItemResponse[];
 		index?: number;
@@ -469,6 +471,8 @@
 						</dl>
 						{#if nodeId}
 							<PhotoLocation assetId={current.id} itemId={nodeId} />
+						{:else if edgeId}
+							<PhotoLocation assetId={current.id} itemId={edgeId} on="edge" />
 						{/if}
 						<div class="flex flex-col gap-2">
 							<Button

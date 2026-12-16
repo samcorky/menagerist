@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeTypeResponse } from '$lib/api/client';
-import { emptyLocationField } from '$lib/photo-place.svelte';
+import { emptyEdgeLocationField, emptyLocationField } from '$lib/photo-place.svelte';
 
 const location = (title: string) => ({
 	title,
@@ -34,5 +34,31 @@ describe('emptyLocationField', () => {
 
 	it('finds none on an item with nowhere to keep one', () => {
 		expect(emptyLocationField(item({}, null), types)).toBeNull();
+	});
+});
+
+describe('emptyEdgeLocationField', () => {
+	const edgeTypes = [
+		{
+			slug: 'met',
+			attributes_schema: { type: 'object', properties: { where: location('Met at') } }
+		},
+		{ slug: 'plain', attributes_schema: null }
+	];
+
+	it('is the first location field of the connection holding nothing', () => {
+		expect(emptyEdgeLocationField({ type: 'met', attributes: {} }, edgeTypes)).toEqual({
+			key: 'where',
+			title: 'Met at'
+		});
+	});
+
+	it('never offers to write over a place', () => {
+		const attributes = { where: { lat: 1, lon: 2 } };
+		expect(emptyEdgeLocationField({ type: 'met', attributes }, edgeTypes)).toBeNull();
+	});
+
+	it('finds none on a connection type with no fields', () => {
+		expect(emptyEdgeLocationField({ type: 'plain', attributes: {} }, edgeTypes)).toBeNull();
 	});
 });
