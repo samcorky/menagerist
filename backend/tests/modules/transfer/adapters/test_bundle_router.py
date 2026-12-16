@@ -325,6 +325,28 @@ async def test_items_travel_with_their_type_and_connections(shared: Shared) -> N
     assert imported.json()["created"] == 7
 
 
+async def test_a_pair_connected_twice_keeps_both_connections(shared: Shared) -> None:
+    """The second of a pair is marked, so importing makes it too, not skips it."""
+    ids, _ = await _alices_records(shared)
+    await _alice_targets(shared).graph.create_connection(
+        BundleConnection(source_ref="s", target_ref="t", type_ref="by"),
+        source_id=ids[0],
+        target_id=ids[1],
+        type_slug="by",
+    )
+
+    file = _export_items(shared, ids)
+
+    assert [c.get("again", False) for c in file["connections"]] == [False, True]
+    bob = _client(shared, BOB)
+    plan = bob.post("/api/v1/bundles/import/plan", json=file)
+    imported = bob.post("/api/v1/bundles/import", json=file)
+    assert plan.json()["ready"] is True
+    kinds = [e["kind"] for e in plan.json()["entities"]]
+    assert kinds.count("connection") == 2
+    assert imported.status_code == 200
+
+
 _SMART: dict[str, Any] = {
     "v": 1,
     "where": {"op": "and", "children": [{"kind": "type", "in": ["record"]}]},
