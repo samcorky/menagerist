@@ -251,6 +251,11 @@ class BundleConnectionEntry(BaseModel):
     attributes: dict[str, Any] = Field(
         default_factory=dict, description="Its field values, by field key."
     )
+    again: bool = Field(
+        default=False,
+        description="One more between two items the file already joins by the same "
+        + "connection type, such as a second purchase from the same seller.",
+    )
 
 
 class BundleCollectionEntry(BaseModel):

@@ -49754,6 +49754,12 @@
             "type": "object",
             "title": "Attributes",
             "description": "Its field values, by field key."
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again",
+            "description": "One more between two items the file already joins by the same connection type, such as a second purchase from the same seller.",
+            "default": false
           }
         },
         "additionalProperties": false,

@@ -34,7 +34,7 @@ _ITEM_KEYS = _ITEM_REQUIRED | {
     "extra_schema",
 }
 _CONNECTION_REQUIRED = {"source_ref", "target_ref", "type_ref"}
-_CONNECTION_KEYS = _CONNECTION_REQUIRED | {"attributes"}
+_CONNECTION_KEYS = _CONNECTION_REQUIRED | {"attributes", "again"}
 _COLLECTION_REQUIRED = {"ref", "name"}
 # A collection's totals, as many as the collections module keeps.
 MAX_SUMMARY_ENTRIES = 10
@@ -179,6 +179,13 @@ def _object(entry: Mapping[str, Any], key: str, where: str) -> dict[str, Any]:
     return value
 
 
+def _flag(entry: Mapping[str, Any], key: str, where: str) -> bool:
+    value = entry.get(key, False)
+    if not isinstance(value, bool):
+        raise InvalidBundleError(f"{where} {key} must be true or false")
+    return value
+
+
 def _ref_text(entry: Mapping[str, Any], key: str, where: str) -> str:
     ref = _text(entry[key], f"{where} {key}")
     if not REF_PATTERN.match(ref):
@@ -231,6 +238,7 @@ def _connection(raw: object, n: int) -> BundleConnection:
         target_ref=_ref_text(raw, "target_ref", where),
         type_ref=_ref_text(raw, "type_ref", where),
         attributes=_object(raw, "attributes", where),
+        again=_flag(raw, "again", where),
     )
 
 
@@ -411,6 +419,8 @@ class MenageristBundleCodec:
                     "target_ref": c.target_ref,
                     "type_ref": c.type_ref,
                     "attributes": c.attributes,
+                    # Only written for a repeat, so a file without one reads as before.
+                    **({"again": True} if c.again else {}),
                 }
                 for c in bundle.connections
             ],

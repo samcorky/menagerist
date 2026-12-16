@@ -912,6 +912,7 @@ class GraphPackTarget:
             edges = await self._edges_between(repos, item_ids)
             type_ids: dict[str, str | None] = {}
             found: list[BundleConnection] = []
+            joined: set[tuple[uuid.UUID, uuid.UUID, str]] = set()
             for edge in edges:
                 if edge.type not in type_ids:
                     edge_type = await repos.edge_types.get_by_slug(
@@ -922,14 +923,19 @@ class GraphPackTarget:
                     )
                 type_ref = type_ids[edge.type]
                 if type_ref is not None:
+                    # A second connection of a pair is marked, or importing it would
+                    # skip it as a repeat.
+                    key = (edge.source_id, edge.target_id, edge.type)
                     found.append(
                         BundleConnection(
                             source_ref=str(edge.source_id),
                             target_ref=str(edge.target_id),
                             type_ref=type_ref,
                             attributes=edge.attributes,
+                            again=key in joined,
                         )
                     )
+                    joined.add(key)
         return found
 
     async def _edges_between(

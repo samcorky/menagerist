@@ -474,6 +474,27 @@ def test_an_item_and_a_connection_may_leave_out_what_is_optional() -> None:
     assert bundle.connections[0].attributes == {}
 
 
+def test_a_repeated_connection_keeps_its_mark_and_others_stay_unmarked() -> None:
+    """`again` is written only where true, and read back."""
+    data = _v3()
+    again = {**data["connections"][0], "again": True}
+    data["connections"] = [data["connections"][0], again]
+
+    bundle = CODEC.decode(data)
+
+    assert [c.again for c in bundle.connections] == [False, True]
+    assert CODEC.encode(bundle)["connections"] == data["connections"]
+
+
+def test_a_connections_again_must_be_true_or_false() -> None:
+    """Anything else is refused."""
+    data = _v3()
+    data["connections"] = [{**data["connections"][0], "again": "yes"}]
+
+    with pytest.raises(InvalidBundleError, match="again must be true or false"):
+        CODEC.decode(data)
+
+
 @pytest.mark.parametrize(
     ("data", "message"),
     [
