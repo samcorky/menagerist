@@ -186,13 +186,42 @@ def _group_measures(
     """One value per measure: items for most, the connections touching them for some."""
     touching: dict[uuid.UUID, Edge] = {}
     if edges_of is not None and any(m.measure.on_connections for m in measures):
-        for node in found:
-            for edge in edges_of(node):
-                touching[edge.id] = edge
+        touching = _touching(found, edges_of)
     return tuple(
         measure_values(touching.values() if m.measure.on_connections else found, [m])[0]
         for m in measures
     )
+
+
+def _touching(
+    nodes: Iterable[Node], edges_of: Callable[[Node], Iterable[Edge]]
+) -> dict[uuid.UUID, Edge]:
+    """The connections touching any of the nodes, each once."""
+    found: dict[uuid.UUID, Edge] = {}
+    for node in nodes:
+        for edge in edges_of(node):
+            found[edge.id] = edge
+    return found
+
+
+def _by_connection_type(
+    nodes: Iterable[Node],
+    edges_of: Callable[[Node], Iterable[Edge]] | None,
+) -> dict[str, list[Edge]]:
+    """The connections touching the nodes, listed under their type."""
+    listed: dict[str, list[Edge]] = defaultdict(list)
+    if edges_of is None:
+        return listed
+    for edge in _touching(nodes, edges_of).values():
+        listed[str(edge.type)].append(edge)
+    return listed
+
+
+def _of_connections(
+    edges: Sequence[Edge], measures: Sequence[ResolvedMeasure]
+) -> tuple[MeasureValue, ...]:
+    """One value per measure, each over the connections."""
+    return tuple(measure_values(edges, [m])[0] for m in measures)
 
 
 def group_values(
@@ -206,6 +235,16 @@ def group_values(
 
     A measure of connections reads those touching the nodes, each once.
     """
+    if group.group.by == "connection":
+        return [
+            GroupValue(
+                key=slug,
+                label=None,
+                count=len(edges),
+                values=_of_connections(edges, measures),
+            )
+            for slug, edges in _by_connection_type(nodes, edges_of).items()
+        ]
     members: dict[str | None, list[Node]] = defaultdict(list)
     labels: dict[str | None, str | None] = {}
     for node in nodes:
@@ -232,6 +271,16 @@ def outside_group_values(
     edges_of: Callable[[Node], Iterable[Edge]] | None = None,
 ) -> GroupValue:
     """The nodes in a group that is not shown, each counted once."""
+    if group.group.by == "connection":
+        left = [
+            edge
+            for slug, edges in _by_connection_type(nodes, edges_of).items()
+            if slug not in shown
+            for edge in edges
+        ]
+        return GroupValue(
+            key=None, count=len(left), values=_of_connections(left, measures)
+        )
     found = [
         node
         for node in nodes

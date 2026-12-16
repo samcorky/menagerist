@@ -226,7 +226,7 @@
 	let addOpen = $state(false);
 	let fieldValue = $state('');
 	let fn = $state<TotalFunction>('sum');
-	/** What the dialog's Split by holds: '', 'type', 'tag', or `part:type/key` for a place. */
+	/** What the dialog's Split by holds: '', 'type', 'tag', 'connection' or `part:type/key`. */
 	let by = $state('');
 	const addId = $props.id();
 
@@ -473,6 +473,11 @@
 					<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
 					<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
 					<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
+					{#if chosenField?.field.on === 'connections'}
+						<NativeSelect.Option value="connection">
+							{splitLabel('connection')}
+						</NativeSelect.Option>
+					{/if}
 					{#each placeSplits as option (option.value)}
 						<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
 					{/each}

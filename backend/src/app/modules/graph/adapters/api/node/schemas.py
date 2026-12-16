@@ -982,7 +982,7 @@ class NodeGroupByRequest(RequestModel):
         }
     )
 
-    by: Literal["field", "related", "tag", "type"] = Field(
+    by: Literal["field", "related", "tag", "type", "connection"] = Field(
         description=(
             "`field` for a text, choice, multiple-choice, yes/no or location "
             + "field (named with `type` and `key`, or `origin`), `related` for the "

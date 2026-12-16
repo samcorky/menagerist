@@ -55,6 +55,7 @@ UNSET_LABELS: Mapping[str, str] = {
     "tag": "No tag",
     "type": "No item type",
     "related": "Not connected",
+    "connection": "No connection type",
     "field": "Unset",
 }
 
@@ -157,6 +158,7 @@ class AggregateNodes(
         group = None
         if grouping is not None:
             _check_order(grouping, ready)
+            _check_connection_split(grouping, runnable)
             relationships = (
                 relationship_infos(await load_edge_types(self._repos, scope))
                 if grouping.by == "related"
@@ -199,6 +201,10 @@ class AggregateNodes(
             scope=scope, resolved=resolved, group=group, measures=runnable
         )
         labels = {str(t.slug): t.label for t in node_types}
+        if grouping.by == "connection":
+            labels = {
+                str(t.slug): t.label for t in await load_edge_types(self._repos, scope)
+            }
         every = [_labelled(_aligned(g, ready), grouping, labels) for g in listed]
         shown, hidden = arrange_groups(every, grouping)
         other = None
@@ -241,6 +247,19 @@ def _resolve_all(
             warnings.append(QueryWarning(path, "That field no longer exists."))
         ready.append(found)
     return ready
+
+
+def _check_connection_split(
+    grouping: GroupBy, runnable: Sequence[ResolvedMeasure]
+) -> None:
+    """Refuse a split by connection type of anything but totals of connections."""
+    if grouping.by == "connection" and not all(
+        m.measure.on_connections for m in runnable
+    ):
+        raise InvalidQueryError(
+            "Only totals of connections can be split by connection type.",
+            path="group_by",
+        )
 
 
 def _check_order(grouping: GroupBy, ready: Sequence[ResolvedMeasure | None]) -> None:
@@ -401,7 +420,9 @@ def _labelled(
     if group.key is None or group.label is not None:
         return group
     label = (
-        type_labels.get(group.key, group.key) if grouping.by == "type" else group.key
+        type_labels.get(group.key, group.key)
+        if grouping.by in {"type", "connection"}
+        else group.key
     )
     return replace(group, label=label)
 

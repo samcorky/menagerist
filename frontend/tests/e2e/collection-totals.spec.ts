@@ -332,3 +332,69 @@ test('splits a total of connections by the type of the items they touch', async 
 
 	await request.delete(`/api/v1/edge-types/${edgeType.id}`);
 });
+
+test('a count of connections can be split by the connection type', async ({ page, request }) => {
+	const made: string[] = [];
+	const edgeTypes: { slug: string; label: string }[] = [];
+	for (const [prefix, reverse] of [
+		['Aa lent to', 'Was lent by'],
+		['Bb sold to', 'Was sold by']
+	]) {
+		const label = uniqueName(prefix);
+		const created = await request.post('/api/v1/edge-types', {
+			data: {
+				slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+				label,
+				reverse_label: reverse,
+				directional: true
+			}
+		});
+		expect(created.status(), await created.text()).toBe(201);
+		const body = (await created.json()) as { id: string; slug: string };
+		made.push(body.id);
+		edgeTypes.push({ slug: body.slug, label });
+	}
+
+	const items = [
+		await makeItem(request, uniqueName('Lamp')),
+		await makeItem(request, uniqueName('Radio')),
+		await makeItem(request, uniqueName('Vase'))
+	];
+	for (const [from, to, type] of [
+		[0, 1, 0],
+		[1, 2, 0],
+		[2, 0, 1]
+	] as const) {
+		const res = await request.post('/api/v1/edges', {
+			data: { source_id: items[from].id, target_id: items[to].id, type: edgeTypes[type].slug }
+		});
+		expect(res.status(), await res.text()).toBe(201);
+	}
+	const collection = await makeCollection(request, uniqueName('Totals'));
+	await addToCollection(
+		request,
+		collection.id,
+		items.map((item) => item.id)
+	);
+
+	await page.goto(`/collections/${collection.id}`);
+	const totals = page.getByRole('region', { name: 'Totals' });
+	await totals.getByRole('button', { name: 'Add a total' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a total' });
+	await dialog.getByLabel('Field').selectOption({ label: 'Number of connections' });
+	await dialog.getByLabel('Split by').selectOption('connection');
+	await dialog.getByRole('button', { name: 'Add total' }).click();
+	await expect(page.getByText('Total added')).toBeVisible();
+
+	const split = totals.getByRole('group', { name: /by connection type$/i });
+	await expect(split.locator('dt')).toHaveText(edgeTypes.map((t) => t.label));
+	await expect(split.locator('dd')).toHaveText(['2', '1']);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/split-by-connection-type.png` });
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.reload();
+	await expect(split.locator('dd')).toHaveText(['2', '1']);
+	if (shots) await page.screenshot({ path: `${shots}/split-by-connection-type-phone.png` });
+
+	for (const id of made) await request.delete(`/api/v1/edge-types/${id}`);
+});

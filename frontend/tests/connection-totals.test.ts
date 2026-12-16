@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { measuresFromSetting } from '$lib/home-totals';
-import { describeTotal, groupOf, measureOf, totalKey, uniqueTotals, type Total } from '$lib/totals';
+import {
+	describeTotal,
+	groupOf,
+	measureOf,
+	splitLabel,
+	totalKey,
+	uniqueTotals,
+	type Total
+} from '$lib/totals';
 import type { Catalogue } from '$lib/query/fields';
 
 const paid: Total = { fn: 'sum', type: 'bought-from', key: 'paid' };
@@ -90,5 +98,13 @@ describe('splitting a total of connections', () => {
 			key: 'paid',
 			on: 'connections'
 		});
+	});
+
+	it('can be split by the connection type, which items cannot', () => {
+		const count = { fn: 'count', on: 'connections', by: 'connection' } as const;
+
+		expect(groupOf(count)).toEqual({ by: 'connection' });
+		expect(measureOf(count)).toEqual({ fn: 'count', on: 'connections' });
+		expect(splitLabel('connection')).toBe('Connection type');
 	});
 });

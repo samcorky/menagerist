@@ -7,8 +7,9 @@ one looks like live here, once. Whether its field still exists, and a function
 that can read the field's kind, are checked where the measure runs.
 
 A total that is kept (a collection's, Home's, a bundle's) may also say `by`: split
-the figure by item type or by tag. That is a choice about how to show it, so the
-aggregate endpoint, which takes its grouping for the whole request, does not accept it.
+the figure by item type, by tag or (for connections) by connection type. That is a
+choice about how to show it, so the aggregate endpoint, which takes its grouping for
+the whole request, does not accept it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -22,7 +23,7 @@ FUNCTIONS: Final[frozenset[str]] = frozenset(
 MEASURE_KEYS: Final[frozenset[str]] = frozenset({"fn", "type", "key", "origin", "on"})
 # What a kept total may be split by; the aggregate endpoint groups by more. A part of
 # an address splits by that part of a location field: `of`, or the measured field.
-SPLITS: Final[frozenset[str]] = frozenset({"type", "tag", *PLACE_PARTS})
+SPLITS: Final[frozenset[str]] = frozenset({"type", "tag", "connection", *PLACE_PARTS})
 STORED_MEASURE_KEYS: Final[frozenset[str]] = MEASURE_KEYS | {"by", "of"}
 _PLACE_KEYS: Final[frozenset[str]] = frozenset({"type", "key", "origin"})
 MAX_FIELD_TEXT: Final = 200
@@ -112,6 +113,8 @@ def _on_problem(on: object, split: object) -> str | None:
         return f"`on` is {CONNECTIONS}, or left out for items."
     if split is not None and (not isinstance(split, str) or split not in SPLITS):
         return f"`by` is one of {', '.join(sorted(SPLITS))}."
+    if split == "connection" and on != CONNECTIONS:
+        return "Only a total of connections can be split by connection type."
     return None
 
 

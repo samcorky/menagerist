@@ -23,6 +23,7 @@ from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
+from app.modules.graph.domain.query import InvalidQueryError
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 
@@ -298,3 +299,76 @@ async def test_the_groups_left_out_total_their_connections_as_other(
     assert result.other is not None
     assert result.other.groups == 2
     assert result.other.values[0].value == 5
+
+
+async def test_connections_are_totalled_by_their_own_type(
+    world: Callable[[], Awaitable[AggregateNodes]],
+) -> None:
+    """Each connection is in the one group of its type, named by the type's label."""
+    result = await (await world()).handle(
+        AggregateNodesQuery(
+            measures=[_measure("count"), _measure("sum", "paid")],
+            group_by={"by": "connection", "order": "key"},
+        ),
+        ACTOR,
+    )
+
+    found = {g.key: g for g in result.groups or []}
+    assert {k: g.label for k, g in found.items()} == {
+        "bought-from": "Bought from",
+        "won-from": "Won from",
+    }
+    assert {k: g.count for k, g in found.items()} == {"bought-from": 4, "won-from": 1}
+    assert found["bought-from"].values == [
+        MeasureValue(value=4),
+        MeasureValue(value=75),
+    ]
+    assert found["won-from"].values == [MeasureValue(value=1), MeasureValue(value=100)]
+
+
+async def test_the_connection_types_follow_the_filter(
+    world: Callable[[], Awaitable[AggregateNodes]],
+) -> None:
+    """Only connections touching a matching item are in any group."""
+    result = await (await world()).handle(
+        AggregateNodesQuery(
+            query=_named("lamp"),
+            measures=[_measure("count")],
+            group_by={"by": "connection", "order": "key"},
+        ),
+        ACTOR,
+    )
+
+    assert {g.key: g.values[0].value for g in result.groups or []} == {"bought-from": 1}
+
+
+async def test_the_connection_types_left_out_are_totalled_as_other(
+    world: Callable[[], Awaitable[AggregateNodes]],
+) -> None:
+    """Types past the limit are gathered, with their connections."""
+    result = await (await world()).handle(
+        AggregateNodesQuery(
+            measures=[_measure("count"), _measure("sum", "paid")],
+            group_by={"by": "connection", "order": "key", "limit": 1},
+        ),
+        ACTOR,
+    )
+
+    assert [g.key for g in result.groups or []] == ["bought-from"]
+    assert result.other is not None
+    assert result.other.groups == 1
+    assert result.other.count == 1
+    assert result.other.values == [MeasureValue(value=1), MeasureValue(value=100)]
+
+
+async def test_items_cannot_be_split_by_connection_type(
+    world: Callable[[], Awaitable[AggregateNodes]],
+) -> None:
+    """A connection type says nothing of an item."""
+    with pytest.raises(InvalidQueryError):
+        await (await world()).handle(
+            AggregateNodesQuery(
+                measures=[{"fn": "count"}], group_by={"by": "connection"}
+            ),
+            ACTOR,
+        )
