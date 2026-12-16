@@ -1336,17 +1336,28 @@ def _retype(group: Any, old: str, new: str) -> Any:  # noqa: ANN401
     return copied
 
 
+def _retype_measure(measure: dict[str, Any], old: str, new: str) -> None:
+    """Point a total of connections' fields at `new` where they named `old`."""
+    if measure.get("type") == old:
+        measure["type"] = new
+    place = measure.get("of")
+    if isinstance(place, dict) and place.get("type") == old:
+        measure["of"] = {**place, "type": new}
+
+
 def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
     """Return stored search JSON naming `new` wherever it followed `old`.
 
-    A connection condition and a grouping by related items name a relationship;
-    everything else is left as it was.
+    A connection condition, a grouping by related items and a total of connections'
+    fields name a relationship; everything else is left as it was.
     """
     if isinstance(stored, list):
         return [rename_relationship(part, old, new) for part in stored]
     if not isinstance(stored, dict):
         return stored
     copied = {k: rename_relationship(v, old, new) for k, v in stored.items()}
+    if copied.get("on") == "connections":
+        _retype_measure(copied, old, new)
     follows = copied.get("kind") == "connection" or copied.get("by") == "related"
     if follows and copied.get("relationship") == old:
         copied["relationship"] = new
