@@ -31,13 +31,9 @@ from app.modules.examples.application.list_example_packs import (
     ListExamplePacksQuery,
 )
 from app.modules.graph.adapters.api.dependencies import (
-    get_get_node_use_case,
-    get_list_edges_use_case,
     get_list_node_types_use_case,
     get_list_nodes_use_case,
 )
-from app.modules.graph.application.get_node import GetNode, GetNodeQuery
-from app.modules.graph.application.list_edges import ListEdges, ListEdgesQuery
 from app.modules.graph.application.list_node_types import (
     ListNodeTypes,
     ListNodeTypesQuery,
@@ -63,14 +59,13 @@ from app.modules.settings.application.list_settings import (
     ListSettingsQuery,
 )
 from app.platform.config import get_server_settings
-from app.shared_kernel.errors import NotFoundError
 from app.shared_kernel.paging import MAX_PAGE_ROWS
 from app.shared_kernel.text import fold
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from app.modules.graph.domain.node import Node
+    from app.modules.graph.application.connection_matches import ConnectionMatch
     from app.modules.search.ports.search_source import SearchSource
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.paging import Cursor, Page
@@ -80,23 +75,6 @@ if TYPE_CHECKING:
 # their list is asked for the matches (`q`) a page at a time, up to a cap.
 _MATCH_PAGE = 100
 _MATCH_CAP = 10_000
-# How many of an item's connections are read to say which one held the text.
-_VIA_EDGES = 50
-
-
-def _scalars(value: object) -> list[str]:
-    """Every text and number inside a field value, in order; never keys or booleans."""
-    if isinstance(value, bool) or value is None:
-        return []
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, int | float):
-        return [str(value)]
-    if isinstance(value, dict):
-        return [text for item in value.values() for text in _scalars(item)]
-    if isinstance(value, list):
-        return [text for item in value for text in _scalars(item)]
-    return []
 
 
 async def _every_match[Row](
@@ -128,87 +106,50 @@ class ItemSource:
 
     kind = SearchKind.ITEM
 
-    def __init__(
-        self,
-        use_case: ListNodes,
-        resolver: ResolveCollection,
-        edges: ListEdges,
-        get_node: GetNode,
-    ) -> None:
+    def __init__(self, use_case: ListNodes, resolver: ResolveCollection) -> None:
         self._use_case = use_case
         self._resolver = resolver
-        self._edges = edges
-        self._get_node = get_node
-
-    async def _via(
-        self, node: Node, query: str, actor: Actor
-    ) -> tuple[str, str] | None:
-        """Find the other end and text of the connection that held `query`.
-
-        Nothing is given where the item's own words already explain the match.
-        """
-        needle = fold(query.strip())
-        own = (node.name, node.description, *_scalars(node.attributes))
-        if not needle or any(needle in fold(text) for text in own if text):
-            return None
-        page = await self._edges.handle(
-            ListEdgesQuery(node_id=node.id, limit=_VIA_EDGES), actor
-        )
-        for edge in page.items:
-            text = next(
-                (t for t in _scalars(edge.attributes) if needle in fold(t)), None
-            )
-            if text is None:
-                continue
-            other = edge.target_id if edge.source_id == node.id else edge.source_id
-            try:
-                found = await self._get_node.handle(GetNodeQuery(node_id=other), actor)
-            except NotFoundError:
-                continue
-            return found.name, text
-        return None
 
     async def find(
         self, query: str, limit: int, actor: Actor, *, collection: str | None = None
     ) -> list[SearchHit]:
         """Return items matching `query`, marking those in `collection`."""
         members: list[Any] = []
+        matches: dict[Any, ConnectionMatch] = {}
         if collection is not None:
             collection_id = await self._resolver.handle(
                 ResolveCollectionQuery(id_or_slug=collection), actor
             )
-            members = (
-                await self._use_case.handle(
-                    ListNodesQuery(
-                        q=query, limit=limit, collection=collection_id, connections=True
-                    ),
-                    actor,
-                )
-            ).items
-        everywhere = (
-            await self._use_case.handle(
-                ListNodesQuery(q=query, limit=limit, connections=True), actor
+            in_collection = await self._use_case.handle(
+                ListNodesQuery(
+                    q=query, limit=limit, collection=collection_id, connections=True
+                ),
+                actor,
             )
-        ).items
+            members = in_collection.items
+            matches.update(in_collection.connection_matches)
+        elsewhere = await self._use_case.handle(
+            ListNodesQuery(q=query, limit=limit, connections=True), actor
+        )
+        matches.update(elsewhere.connection_matches)
         member_ids = {node.id for node in members}
-        nodes = members + [node for node in everywhere if node.id not in member_ids]
-        hits: list[SearchHit] = []
-        for node in nodes:
-            via = await self._via(node, query, actor)
-            hits.append(
-                SearchHit(
-                    kind=self.kind,
-                    ref=str(node.id),
-                    title=node.name,
-                    description=node.description,
-                    group=node.type,
-                    attributes=node.attributes,
-                    via_item=None if via is None else via[0],
-                    via_text=None if via is None else via[1],
-                    in_collection=node.id in member_ids,
-                )
+        nodes = members + [
+            node for node in elsewhere.items if node.id not in member_ids
+        ]
+        return [
+            SearchHit(
+                kind=self.kind,
+                ref=str(node.id),
+                title=node.name,
+                description=node.description,
+                group=node.type,
+                attributes=node.attributes,
+                via_item=matches[node.id].item if node.id in matches else None,
+                via_text=matches[node.id].text if node.id in matches else None,
+                in_collection=node.id in member_ids,
             )
-        return hits
+            for node in nodes
+        ]
 
 
 class CollectionSource:
@@ -464,8 +405,6 @@ class ScheduledTaskSource:
 def get_search_sources(
     nodes: Annotated[ListNodes, Depends(get_list_nodes_use_case)],
     resolver: Annotated[ResolveCollection, Depends(get_resolve_collection_use_case)],
-    edges: Annotated[ListEdges, Depends(get_list_edges_use_case)],
-    get_node: Annotated[GetNode, Depends(get_get_node_use_case)],
     collections: Annotated[ListCollections, Depends(get_list_collections_use_case)],
     node_types: Annotated[ListNodeTypes, Depends(get_list_node_types_use_case)],
     presets: Annotated[ListPresets, Depends(get_list_presets_use_case)],
@@ -477,7 +416,7 @@ def get_search_sources(
 ) -> list[SearchSource]:
     """Return one source per kind, each backed by its owner's use case."""
     return [
-        ItemSource(nodes, resolver, edges, get_node),
+        ItemSource(nodes, resolver),
         CollectionSource(collections),
         ItemTypeSource(node_types),
         SavedFieldSource(presets),

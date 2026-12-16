@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
 
+from app.modules.graph.application.connection_matches import (
+    ConnectionMatch,
+    find_connection_matches,
+)
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
 from app.modules.graph.application.schema_meta import search_excluded_keys
@@ -101,6 +105,9 @@ class ListNodesResult:
     covers: dict[uuid.UUID, str] = field(default_factory=dict)
     # For an item with no cover, the picture a source offers, to show live.
     source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
+    # For a text search that reads connections: where an item's own words do not
+    # explain the match, the connection that held the text.
+    connection_matches: dict[uuid.UUID, ConnectionMatch] = field(default_factory=dict)
     next: PageCursor | None = None
 
 
@@ -420,6 +427,15 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         pictures = await self._item_covers.source_pictures(bare, actor) if bare else {}
         return replace(result, covers=covers, source_pictures=pictures)
 
+    async def _with_connection_matches(
+        self, result: ListNodesResult, query: ListNodesQuery, scope: ContentFilter
+    ) -> ListNodesResult:
+        """Say which connection held the text, for a search that reads connections."""
+        if not query.connections or not query.q or not result.items:
+            return result
+        found = await find_connection_matches(self._repos, scope, result.items, query.q)
+        return replace(result, connection_matches=found)
+
     async def _handle(self, query: ListNodesQuery, actor: Actor) -> ListNodesResult:
         """Return a page of nodes and total count matching the query."""
         scope = self.scope(actor)
@@ -428,7 +444,9 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         if engine is not None:
             smart = await self._list_smart(query, engine, scope)
             logger.debug("nodes listed", count=len(smart.items), total=smart.total)
-            return await self._with_covers(smart, actor)
+            return await self._with_connection_matches(
+                await self._with_covers(smart, actor), query, scope
+            )
         assert not isinstance(source, SmartSource)
         exclusions = (
             await self._search_exclusions(scope) if query.q is not None else None
@@ -460,5 +478,6 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             ),
             actor,
         )
+        result = await self._with_connection_matches(result, query, scope)
         logger.debug("nodes listed", count=len(result.items), total=result.total)
         return result

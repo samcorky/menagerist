@@ -890,6 +890,7 @@ async def list_nodes(
             node,
             cover_thumbnail_url=result.covers.get(node.id),
             source_picture=result.source_pictures.get(node.id),
+            matched_connection=result.connection_matches.get(node.id),
         )
         for node in result.items
     ]

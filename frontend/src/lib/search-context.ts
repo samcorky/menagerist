@@ -54,7 +54,14 @@ export function connectionMatch(hit: {
 	via_item?: string | null;
 	via_text?: string | null;
 }): MatchContext | null {
-	return hit.via_item && hit.via_text
-		? { label: `Connection to ${hit.via_item}`, text: hit.via_text }
-		: null;
+	return connectionMatchOf(
+		hit.via_item && hit.via_text ? { item: hit.via_item, text: hit.via_text } : null
+	);
+}
+
+/** The same, from a listed item's `matched_connection`. */
+export function connectionMatchOf(
+	match: { item: string; text: string } | null | undefined
+): MatchContext | null {
+	return match ? { label: `Connection to ${match.item}`, text: match.text } : null;
 }

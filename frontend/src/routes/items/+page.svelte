@@ -106,7 +106,7 @@
 	import { CUSTOM_SORT, SORT_CHOICES, sortChoiceOf, withSortChoice } from '$lib/query/sort-choices';
 	import { inFamilyOrder, typeNames } from '$lib/type-names';
 	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
-	import { matchContext } from '$lib/search-context';
+	import { connectionMatchOf, matchContext } from '$lib/search-context';
 	import { SearchField } from '$lib/components/ui/search-field/index.js';
 	import { normaliseQuery } from '$lib/search-palette';
 	import { registerShortcut } from '$lib/shortcuts.svelte';
@@ -794,7 +794,10 @@
 						showSourcePicture={showsSourcePicture(item.type, allCategories)}
 						look={cardLookOf(item.type, allCategories)}
 						typeColour={appearanceOf(item.type, allCategories).colour}
-						match={q ? matchContext(item, schemaOf(item.type), q) : null}
+						match={q
+							? (matchContext(item, schemaOf(item.type), q) ??
+								connectionMatchOf(item.matched_connection))
+							: null}
 						isExample={exampleItemIds.has(item.id)}
 					/>
 				{/each}
@@ -818,7 +821,10 @@
 						showSourcePicture={showsSourcePicture(item.type, allCategories)}
 						look={cardLookOf(item.type, allCategories)}
 						typeColour={appearanceOf(item.type, allCategories).colour}
-						match={q ? matchContext(item, schemaOf(item.type), q) : null}
+						match={q
+							? (matchContext(item, schemaOf(item.type), q) ??
+								connectionMatchOf(item.matched_connection))
+							: null}
 						isExample={exampleItemIds.has(item.id)}
 					/>
 				{/each}

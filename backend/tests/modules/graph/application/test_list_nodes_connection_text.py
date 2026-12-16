@@ -116,3 +116,47 @@ async def test_a_list_by_ids_or_second_sort_keeps_the_plain_list(
     )
     assert by_ids == set()
     assert then == set()
+
+
+async def test_each_end_says_which_connection_held_the_text(world: World) -> None:
+    """The poster names the shop and the shop names the poster."""
+    result = await world.use_case.handle(
+        ListNodesQuery(q="signed", connections=True), AS_OWNER
+    )
+
+    said = {
+        item.name: (m.item, m.text)
+        for item in result.items
+        if (m := result.connection_matches.get(item.id))
+    }
+
+    assert said == {
+        "poster": ("shop", "Signed copy"),
+        "shop": ("poster", "Signed copy"),
+    }
+
+
+async def test_an_item_whose_own_name_matches_needs_no_connection(world: World) -> None:
+    """The name is reason enough; the other end still names the connection."""
+    result = await world.use_case.handle(
+        ListNodesQuery(q="poster", connections=True), AS_OWNER
+    )
+
+    assert world.ids["poster"] not in result.connection_matches
+
+
+async def test_a_list_not_reading_connections_names_none(world: World) -> None:
+    """Without `connections` there is nothing to say."""
+    result = await world.use_case.handle(ListNodesQuery(q="poster"), AS_OWNER)
+
+    assert result.connection_matches == {}
+
+
+async def test_a_smart_list_names_the_connection_too(world: World) -> None:
+    """A search inside a collection says it as well."""
+    result = await world.use_case.handle(
+        ListNodesQuery(q="signed", connections=True, collection=world.collection),
+        AS_OWNER,
+    )
+
+    assert [m.item for m in result.connection_matches.values()] == ["shop"]

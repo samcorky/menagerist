@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import '../src/lib/field-types/index';
-import { connectionMatch, matchContext } from '../src/lib/search-context';
+import { connectionMatch, connectionMatchOf, matchContext } from '../src/lib/search-context';
 import type { AttributesSchema } from '../src/lib/schema-types';
 
 const schema = {
@@ -124,5 +124,16 @@ describe('connectionMatch', () => {
 	it('is null when no connection held the text', () => {
 		expect(connectionMatch({})).toBeNull();
 		expect(connectionMatch({ via_item: null, via_text: null })).toBeNull();
+	});
+});
+
+describe('connectionMatchOf', () => {
+	it("reads a listed item's matched connection", () => {
+		expect(connectionMatchOf({ item: 'Corner shop', text: 'Signed copy' })).toEqual({
+			label: 'Connection to Corner shop',
+			text: 'Signed copy'
+		});
+		expect(connectionMatchOf(null)).toBeNull();
+		expect(connectionMatchOf(undefined)).toBeNull();
 	});
 });
