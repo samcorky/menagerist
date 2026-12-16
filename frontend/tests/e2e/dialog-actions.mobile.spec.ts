@@ -39,3 +39,20 @@ test('Edit list keeps its title and Save in view on a short screen', async ({ pa
 		await request.delete(`/api/v1/presets/${id}`);
 	}
 });
+
+test('New smart collection keeps its Create button in view on a short screen', async ({ page }) => {
+	await page.setViewportSize({ width: 667, height: 340 });
+	await page.goto('/collections');
+	await page.getByRole('button', { name: 'New collection' }).first().click();
+	const dialog = page.getByRole('dialog', { name: 'New collection' });
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('radio', { name: /Smart/ }).check();
+
+	await expect(dialog.getByRole('heading', { name: 'New collection' })).toBeInViewport();
+	await expect(dialog.getByRole('button', { name: 'Create collection' })).toBeInViewport();
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport();
+	const body = dialog.locator('[data-slot="responsive-dialog-body"]');
+	expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/dialog-smart-phone.png` });
+});

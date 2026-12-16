@@ -467,75 +467,73 @@
 	<ResponsiveDialog.Content
 		title="New collection"
 		size="md"
-		class={kind === 'smart' ? 'pb-0 sm:max-w-2xl' : undefined}
+		pinned
+		class={kind === 'smart' ? 'sm:max-w-2xl' : undefined}
 	>
-		<form class="mt-4 space-y-4" onsubmit={handleSubmit} novalidate>
-			<div class="space-y-1.5">
-				<Label for="collection-name">Name</Label>
-				<Input
-					id="collection-name"
-					bind:value={name}
-					maxlength={MAX_COLLECTION_NAME_LENGTH}
-					required
-					autocomplete="off"
-					aria-invalid={showNameHint}
-					aria-describedby={showNameHint ? 'collection-name-hint' : undefined}
-					onblur={() => (touched = true)}
-				/>
-				{#if showNameHint}
-					<p id="collection-name-hint" class="text-sm text-destructive">{nameHint}</p>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleSubmit} novalidate>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="collection-name">Name</Label>
+					<Input
+						id="collection-name"
+						bind:value={name}
+						maxlength={MAX_COLLECTION_NAME_LENGTH}
+						required
+						autocomplete="off"
+						aria-invalid={showNameHint}
+						aria-describedby={showNameHint ? 'collection-name-hint' : undefined}
+						onblur={() => (touched = true)}
+					/>
+					{#if showNameHint}
+						<p id="collection-name-hint" class="text-sm text-destructive">{nameHint}</p>
+					{/if}
+				</div>
+				<div class="space-y-1.5">
+					<Label for="collection-description">Description</Label>
+					<Textarea id="collection-description" bind:value={description} placeholder="Optional" />
+				</div>
+				<div role="radiogroup" aria-label="Kind of collection" class="grid gap-2 sm:grid-cols-2">
+					{#each kinds as option (option.value)}
+						<label
+							class="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
+						>
+							<input
+								type="radio"
+								name="collection-kind-{kindId}"
+								value={option.value}
+								checked={kind === option.value}
+								onchange={() => chooseKind(option.value)}
+								aria-labelledby="{kindId}-{option.value}-label"
+								aria-describedby="{kindId}-{option.value}-hint"
+								class="mt-0.5 size-4 shrink-0 accent-primary"
+							/>
+							<span class="min-w-0 text-sm">
+								<span id="{kindId}-{option.value}-label" class="block font-medium">
+									{option.label}
+								</span>
+								<span id="{kindId}-{option.value}-hint" class="block text-muted-foreground">
+									{option.hint}
+								</span>
+							</span>
+						</label>
+					{/each}
+				</div>
+				{#if kind === 'smart'}
+					<QueryBuilder
+						inline
+						query={smartQuery}
+						{catalogue}
+						collections={pickerCollections}
+						{collectionsFailed}
+						onretrycollections={() => void loadCollectionChoices()}
+						onchange={(next) => (smartQuery = next)}
+					/>
 				{/if}
-			</div>
-			<div class="space-y-1.5">
-				<Label for="collection-description">Description</Label>
-				<Textarea id="collection-description" bind:value={description} placeholder="Optional" />
-			</div>
-			<div role="radiogroup" aria-label="Kind of collection" class="grid gap-2 sm:grid-cols-2">
-				{#each kinds as option (option.value)}
-					<label
-						class="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
-					>
-						<input
-							type="radio"
-							name="collection-kind-{kindId}"
-							value={option.value}
-							checked={kind === option.value}
-							onchange={() => chooseKind(option.value)}
-							aria-labelledby="{kindId}-{option.value}-label"
-							aria-describedby="{kindId}-{option.value}-hint"
-							class="mt-0.5 size-4 shrink-0 accent-primary"
-						/>
-						<span class="min-w-0 text-sm">
-							<span id="{kindId}-{option.value}-label" class="block font-medium">
-								{option.label}
-							</span>
-							<span id="{kindId}-{option.value}-hint" class="block text-muted-foreground">
-								{option.hint}
-							</span>
-						</span>
-					</label>
-				{/each}
-			</div>
-			{#if kind === 'smart'}
-				<QueryBuilder
-					inline
-					query={smartQuery}
-					{catalogue}
-					collections={pickerCollections}
-					{collectionsFailed}
-					onretrycollections={() => void loadCollectionChoices()}
-					onchange={(next) => (smartQuery = next)}
-				/>
-			{/if}
-			{#if saveError}
-				<p role="alert" class="text-sm text-destructive">{saveError}</p>
-			{/if}
-			<div
-				class={[
-					'flex flex-wrap items-center justify-end gap-2',
-					kind === 'smart' && 'sticky bottom-0 -mx-6 border-t bg-background px-6 py-4'
-				]}
-			>
+				{#if saveError}
+					<p role="alert" class="text-sm text-destructive">{saveError}</p>
+				{/if}
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer class="flex-wrap items-center">
 				{#if showSmartReason}
 					<p id="{kindId}-reason" class="w-full text-sm text-muted-foreground sm:mr-auto sm:w-auto">
 						{smartReason}
@@ -551,7 +549,7 @@
 				>
 					{saving ? 'Creating…' : 'Create collection'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
