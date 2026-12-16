@@ -357,8 +357,8 @@
 		if (!v) close();
 	}}
 >
-	<ResponsiveDialog.Content title="Quick capture" size="lg">
-		<div class="mt-4 space-y-4">
+	<ResponsiveDialog.Content title="Quick capture" size="lg" pinned>
+		<ResponsiveDialog.Body class="space-y-4 px-1">
 			<!-- Photo -->
 			{#if stagedAsset}
 				<div class="relative">
@@ -504,25 +504,24 @@
 				onundo={takeBackName}
 				typeName={selectedType === null ? (match) => typeOf(match)?.label : undefined}
 			/>
-
-			<!-- Footer -->
-			<div class="flex items-center justify-between">
-				<button
-					type="button"
-					onclick={openFullForm}
-					class="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
-				>
-					Use full form <ArrowRight class="inline size-3.5 align-[-2px]" aria-hidden="true" />
-				</button>
-				<Button
-					class="pointer-coarse:h-11"
-					onclick={save}
-					disabled={!name.trim() || saving || creatingType}
-				>
-					{saving ? 'Saving…' : 'Save'}
-				</Button>
-			</div>
-		</div>
+		</ResponsiveDialog.Body>
+		<!-- Footer -->
+		<ResponsiveDialog.Footer class="items-center justify-between">
+			<button
+				type="button"
+				onclick={openFullForm}
+				class="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+			>
+				Use full form <ArrowRight class="inline size-3.5 align-[-2px]" aria-hidden="true" />
+			</button>
+			<Button
+				class="pointer-coarse:h-11"
+				onclick={save}
+				disabled={!name.trim() || saving || creatingType}
+			>
+				{saving ? 'Saving…' : 'Save'}
+			</Button>
+		</ResponsiveDialog.Footer>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 

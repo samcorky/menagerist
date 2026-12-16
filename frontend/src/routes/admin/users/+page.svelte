@@ -877,11 +877,11 @@
 		if (!open) devicesTarget = null;
 	}}
 >
-	<ResponsiveDialog.Content title="Devices for {devicesTarget?.display_name}" size="md">
+	<ResponsiveDialog.Content title="Devices for {devicesTarget?.display_name}" size="md" pinned>
 		<ResponsiveDialog.Description>
 			Active devices currently signed in to this account.
 		</ResponsiveDialog.Description>
-		<div class="mt-4 space-y-4">
+		<ResponsiveDialog.Body class="space-y-4 px-1">
 			{#if userDevicesError}
 				<Alert.Root variant="destructive">
 					<Alert.Description>{userDevicesError}</Alert.Description>
@@ -918,7 +918,7 @@
 					{/each}
 				</ul>
 			{/if}
-		</div>
+		</ResponsiveDialog.Body>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 

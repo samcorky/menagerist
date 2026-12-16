@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { uniqueName } from './helpers';
+import { openQuickCapture, uniqueName } from './helpers';
 
 /**
  * A dialog keeps its title and its actions in view while a long body scrolls (#1333). A phone held
@@ -55,4 +55,15 @@ test('New smart collection keeps its Create button in view on a short screen', a
 	expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 	const shots = process.env.SHOTS_DIR;
 	if (shots) await page.screenshot({ path: `${shots}/dialog-smart-phone.png` });
+});
+
+test('Quick capture keeps its Save in view on a short screen', async ({ page }) => {
+	await page.setViewportSize({ width: 667, height: 300 });
+	await page.goto('/');
+	const dialog = await openQuickCapture(page);
+
+	await expect(dialog.getByRole('heading', { name: 'Quick capture' })).toBeInViewport();
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeInViewport();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/dialog-capture-phone.png` });
 });
