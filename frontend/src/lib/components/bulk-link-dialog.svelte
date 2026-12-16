@@ -69,28 +69,31 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && onOpenChange(value)}>
-	<ResponsiveDialog.Content {title}>
-		<div class="mt-4 space-y-3 text-sm">
-			<p>
-				Each item is linked to its type's other sources wherever a shared id gives exactly one
-				record. Anything less certain is left for you to pick.
-			</p>
-			<p class="text-muted-foreground">
-				It works in the background, changes no values on your items, never replaces a link, and can
-				be undone. An item needs a link already, or an ISBN, IMDb or Wikidata id in its fields.
-			</p>
-			<div aria-live="polite" class="empty:hidden">
-				{#if unreadable}
-					<p class="text-destructive">The items couldn't be read just now.</p>
-				{:else if chosen === null}
-					<p class="text-muted-foreground">Counting the items…</p>
-				{:else if chosen.length === 0}
-					<p>There are no items here to link.</p>
-				{:else if gathered?.more}
-					<p>Only the first {MOST_IN_A_RUN.toLocaleString('en-GB')} are linked in one run.</p>
-				{/if}
-			</div>
-			<ResponsiveDialog.Footer class="mt-0">
+	<ResponsiveDialog.Content {title} pinned>
+		<div class="flex min-h-0 flex-1 flex-col">
+			<ResponsiveDialog.Body class="space-y-3 px-1 text-sm">
+				<p>
+					Each item is linked to its type's other sources wherever a shared id gives exactly one
+					record. Anything less certain is left for you to pick.
+				</p>
+				<p class="text-muted-foreground">
+					It works in the background, changes no values on your items, never replaces a link, and
+					can be undone. An item needs a link already, or an ISBN, IMDb or Wikidata id in its
+					fields.
+				</p>
+				<div aria-live="polite" class="empty:hidden">
+					{#if unreadable}
+						<p class="text-destructive">The items couldn't be read just now.</p>
+					{:else if chosen === null}
+						<p class="text-muted-foreground">Counting the items…</p>
+					{:else if chosen.length === 0}
+						<p>There are no items here to link.</p>
+					{:else if gathered?.more}
+						<p>Only the first {MOST_IN_A_RUN.toLocaleString('en-GB')} are linked in one run.</p>
+					{/if}
+				</div>
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="button" disabled={sending || !chosen?.length} onclick={() => void start()}>
 					{sending ? 'Starting…' : 'Start linking'}

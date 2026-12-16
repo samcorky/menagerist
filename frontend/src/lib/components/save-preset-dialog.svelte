@@ -61,21 +61,23 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Save for reuse" size="md">
-		<form class="mt-4 space-y-4" onsubmit={handleSubmit}>
-			<div class="space-y-1.5">
-				<Label for="preset-label">Label</Label>
-				<Input id="preset-label" bind:value={label} bind:ref={labelInput} required />
-			</div>
-			<div class="space-y-1.5">
-				<Label for="preset-description">Description</Label>
-				<Textarea
-					id="preset-description"
-					bind:value={description}
-					placeholder="Optional description"
-				/>
-			</div>
-			<ResponsiveDialog.Footer class="mt-0">
+	<ResponsiveDialog.Content title="Save for reuse" size="md" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleSubmit}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="preset-label">Label</Label>
+					<Input id="preset-label" bind:value={label} bind:ref={labelInput} required />
+				</div>
+				<div class="space-y-1.5">
+					<Label for="preset-description">Description</Label>
+					<Textarea
+						id="preset-description"
+						bind:value={description}
+						placeholder="Optional description"
+					/>
+				</div>
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={saving || label.trim() === ''}>
 					{saving ? 'Saving…' : 'Save'}

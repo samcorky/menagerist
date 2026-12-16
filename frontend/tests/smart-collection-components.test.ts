@@ -12,6 +12,7 @@ vi.mock('$lib/components/ui/responsive-dialog/index.js', async () => {
 		Root: Passthrough,
 		Content: Passthrough,
 		Description: Passthrough,
+		Body: Passthrough,
 		Footer: Passthrough
 	};
 });

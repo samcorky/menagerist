@@ -102,29 +102,31 @@
 </Button>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && (open = value)}>
-	<ResponsiveDialog.Content title="Connect to {title}">
-		<form class="mt-4 space-y-4" onsubmit={submit}>
-			{#if ways === null}
-				<p class="text-sm text-muted-foreground">Looking at your connection types…</p>
-			{:else if ways.length === 0}
-				<p class="text-sm text-muted-foreground">
-					{error ?? 'None of your connection types joins these two items yet.'}
-				</p>
-			{:else}
-				<div class="space-y-1.5">
-					<Label for="{id}-way">{ownTitle}</Label>
-					<NativeSelect.Root id="{id}-way" bind:value={slug}>
-						{#each ways as way (way.slug)}
-							<NativeSelect.Option value={way.slug}>{way.label}</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-					<p class="text-sm text-muted-foreground" aria-live="polite">{title}</p>
-				</div>
-				{#if error}
-					<p class="text-sm text-destructive" role="alert">{error}</p>
+	<ResponsiveDialog.Content title="Connect to {title}" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={submit}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				{#if ways === null}
+					<p class="text-sm text-muted-foreground">Looking at your connection types…</p>
+				{:else if ways.length === 0}
+					<p class="text-sm text-muted-foreground">
+						{error ?? 'None of your connection types joins these two items yet.'}
+					</p>
+				{:else}
+					<div class="space-y-1.5">
+						<Label for="{id}-way">{ownTitle}</Label>
+						<NativeSelect.Root id="{id}-way" bind:value={slug}>
+							{#each ways as way (way.slug)}
+								<NativeSelect.Option value={way.slug}>{way.label}</NativeSelect.Option>
+							{/each}
+						</NativeSelect.Root>
+						<p class="text-sm text-muted-foreground" aria-live="polite">{title}</p>
+					</div>
+					{#if error}
+						<p class="text-sm text-destructive" role="alert">{error}</p>
+					{/if}
 				{/if}
-			{/if}
-			<ResponsiveDialog.Footer class="mt-0">
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (open = false)} disabled={sending}>
 					Cancel
 				</Button>

@@ -66,21 +66,23 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && onOpenChange(value)}>
-	<ResponsiveDialog.Content title="Tag {itemCount(ids.length)}">
-		<form class="mt-4 space-y-4" onsubmit={submit}>
-			<div class="space-y-1.5">
-				<Label for="bulk-tags-add">Add tags</Label>
-				<Input id="bulk-tags-add" bind:value={add} placeholder="to-watch, favourite" />
-			</div>
-			<div class="space-y-1.5">
-				<Label for="bulk-tags-remove">Remove tags</Label>
-				<Input id="bulk-tags-remove" bind:value={remove} placeholder="watched" />
-			</div>
-			<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
-			{#if error}
-				<p role="alert" class="text-sm text-destructive">{error}</p>
-			{/if}
-			<ResponsiveDialog.Footer class="mt-0">
+	<ResponsiveDialog.Content title="Tag {itemCount(ids.length)}" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={submit}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="bulk-tags-add">Add tags</Label>
+					<Input id="bulk-tags-add" bind:value={add} placeholder="to-watch, favourite" />
+				</div>
+				<div class="space-y-1.5">
+					<Label for="bulk-tags-remove">Remove tags</Label>
+					<Input id="bulk-tags-remove" bind:value={remove} placeholder="watched" />
+				</div>
+				<p class="text-xs text-muted-foreground">Separate tags with commas.</p>
+				{#if error}
+					<p role="alert" class="text-sm text-destructive">{error}</p>
+				{/if}
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={sending || (toAdd.length === 0 && toRemove.length === 0)}>
 					{sending ? 'Saving…' : 'Apply'}

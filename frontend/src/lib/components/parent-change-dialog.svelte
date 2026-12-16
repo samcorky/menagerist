@@ -73,57 +73,59 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(next) => !next && !busy && oncancel()}>
-	<ResponsiveDialog.Content {title} size="sm">
-		{#if question}
-			<div class="space-y-4 text-sm">
-				{#if leaving && question.kind !== 'merge'}
-					<p>
-						{typeLabel} will stop being a subtype of {previousLabel ?? 'its parent type'}.
-						{#if question.items > 0}
-							Its {question.items === 1 ? 'item keeps' : `${question.items} items keep`} every value
-							{question.items === 1 ? 'it holds' : 'they hold'}.
-						{/if}
-					</p>
-					<div role="radiogroup" aria-label="Fields from {previousLabel}" class="grid gap-2">
-						{#each options as option (option.value)}
-							<label
-								class="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
-							>
-								<input
-									type="radio"
-									name="detach-{id}"
-									value={option.value}
-									checked={onDetach === option.value}
-									onchange={() => (onDetach = option.value)}
-									aria-labelledby="{id}-{option.value}-label"
-									aria-describedby="{id}-{option.value}-hint"
-									class="mt-0.5 size-4 shrink-0 accent-primary"
-								/>
-								<span class="min-w-0">
-									<span id="{id}-{option.value}-label" class="block font-medium">
-										{option.label}
+	<ResponsiveDialog.Content {title} size="sm" pinned>
+		<ResponsiveDialog.Body class="space-y-4 px-1 text-sm">
+			{#if question}
+				<div class="space-y-4">
+					{#if leaving && question.kind !== 'merge'}
+						<p>
+							{typeLabel} will stop being a subtype of {previousLabel ?? 'its parent type'}.
+							{#if question.items > 0}
+								Its {question.items === 1 ? 'item keeps' : `${question.items} items keep`} every value
+								{question.items === 1 ? 'it holds' : 'they hold'}.
+							{/if}
+						</p>
+						<div role="radiogroup" aria-label="Fields from {previousLabel}" class="grid gap-2">
+							{#each options as option (option.value)}
+								<label
+									class="flex cursor-pointer items-start gap-3 rounded-md border border-input p-3 has-checked:border-primary has-checked:bg-accent/40 has-focus-visible:ring-1 has-focus-visible:ring-ring pointer-coarse:min-h-11"
+								>
+									<input
+										type="radio"
+										name="detach-{id}"
+										value={option.value}
+										checked={onDetach === option.value}
+										onchange={() => (onDetach = option.value)}
+										aria-labelledby="{id}-{option.value}-label"
+										aria-describedby="{id}-{option.value}-hint"
+										class="mt-0.5 size-4 shrink-0 accent-primary"
+									/>
+									<span class="min-w-0">
+										<span id="{id}-{option.value}-label" class="block font-medium">
+											{option.label}
+										</span>
+										<span id="{id}-{option.value}-hint" class="block text-muted-foreground">
+											{option.hint}
+										</span>
+										<span class="mt-1 block text-xs text-muted-foreground">
+											{names(question.fields)}
+										</span>
 									</span>
-									<span id="{id}-{option.value}-hint" class="block text-muted-foreground">
-										{option.hint}
-									</span>
-									<span class="mt-1 block text-xs text-muted-foreground">
-										{names(question.fields)}
-									</span>
-								</span>
-							</label>
-						{/each}
-					</div>
-				{/if}
-				{#if merging}
-					<p>
-						{typeLabel} and {parentLabel} both have
-						{names(merged)}. {typeLabel} will use
-						{parentLabel}'s version of each. Where it is a list of choices, the options are
-						combined, so nothing already saved stops being one of them. Items keep every value.
-					</p>
-				{/if}
-			</div>
-		{/if}
+								</label>
+							{/each}
+						</div>
+					{/if}
+					{#if merging}
+						<p>
+							{typeLabel} and {parentLabel} both have
+							{names(merged)}. {typeLabel} will use
+							{parentLabel}'s version of each. Where it is a list of choices, the options are
+							combined, so nothing already saved stops being one of them. Items keep every value.
+						</p>
+					{/if}
+				</div>
+			{/if}
+		</ResponsiveDialog.Body>
 		<ResponsiveDialog.Footer>
 			<Button
 				type="button"
