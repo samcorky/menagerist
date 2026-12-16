@@ -92,6 +92,7 @@ class PurgeExpiredNodes(
                 batch = await repos.edges.list_deleted_before(
                     command.older_than, limit=command.batch_size
                 )
+                await self._dependents.purge_for_edges([e.id for e in batch])
                 for edge in batch:
                     await repos.edges.purge(edge.id)
                 await self._uow.commit()
@@ -122,6 +123,9 @@ class PurgeExpiredNodes(
             if node is None or not (node.deleted_at and node.deleted_at < cutoff):
                 return False
             await self._dependents.purge_for_item(node.id)
+            await self._dependents.purge_for_edges(
+                await repos.edges.ids_for_node(node.id)
+            )
             await repos.edges.purge_for_node(node.id)
             await repos.nodes.purge(node.id)
             if repos.history is not None:

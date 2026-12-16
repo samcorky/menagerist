@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
+from app.entrypoints.api.shared.bridges.item_dependents import get_item_dependents
 from app.modules.graph.adapters.api.dependencies import get_graph_repos, get_graph_uow
 from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
     InMemoryEdgeRepository,
@@ -23,7 +24,19 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
 from app.modules.graph.ports.unit_of_work import GraphRepos
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from fastapi import FastAPI
+
+
+class _NoDependents:
+    """Nothing is attached to a connection in these tests."""
+
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        return None
+
+    async def purge_for_edges(self, edge_ids: Collection[uuid.UUID]) -> None:
+        return None
 
 
 def _app_with_in_memory_graph() -> FastAPI:
@@ -42,6 +55,7 @@ def _app_with_in_memory_graph() -> FastAPI:
     )
     app.dependency_overrides[get_graph_uow] = lambda: create_in_memory_graph_uow(repos)
     app.dependency_overrides[get_graph_repos] = lambda: repos
+    app.dependency_overrides[get_item_dependents] = _NoDependents
     return app
 
 

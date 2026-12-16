@@ -25,7 +25,7 @@ from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
 
     from fastapi import FastAPI
 
@@ -42,6 +42,9 @@ class _Dependents:
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         self.purged.append(item_id)
+
+    async def purge_for_edges(self, edge_ids: Collection[uuid.UUID]) -> None:
+        return None
 
 
 async def _delete_type(repos: GraphRepos, slug: str) -> None:

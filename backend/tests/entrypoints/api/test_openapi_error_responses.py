@@ -9,7 +9,7 @@ from app.entrypoints.api import create_app
 _METHODS = ("get", "put", "post", "delete", "patch")
 _UNSAFE = ("put", "post", "delete", "patch")
 # Answer an unknown parent with an empty list, never a 404.
-_NO_NOT_FOUND = {"list_node_media"}
+_NO_NOT_FOUND = {"list_node_media", "list_edge_media"}
 
 
 @pytest.fixture(scope="module")

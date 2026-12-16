@@ -372,8 +372,9 @@ def get_restore_edge_use_case(
 def get_purge_deleted_edge_use_case(
     uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    dependents: Annotated[ItemDependentsPurger, Depends(get_item_dependents)],
 ) -> PurgeDeletedEdge:
-    return PurgeDeletedEdge(uow, guard)
+    return PurgeDeletedEdge(uow, guard, dependents)
 
 
 def get_delete_edge_use_case(

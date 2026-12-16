@@ -19,9 +19,10 @@ logger = structlog.get_logger()
 
 @dataclass(kw_only=True)
 class ListNodeMediaQuery:
-    """Request for all media assets attached to a given node."""
+    """Request for all media assets attached to an item or a connection."""
 
-    node_id: uuid.UUID
+    target_id: uuid.UUID
+    target_type: AttachmentTarget = AttachmentTarget.NODE
 
 
 @dataclass
@@ -34,7 +35,7 @@ class NodeMediaItem:
 
 
 class ListNodeMedia(QueryHandler[MediaRepos, ListNodeMediaQuery, list[NodeMediaItem]]):
-    """Return all media assets currently attached to a node, with their slot labels."""
+    """Return all media assets currently attached to an item or connection."""
 
     access: ClassVar[Access] = Content(MediaPermission.ITEM_READ)
 
@@ -44,7 +45,7 @@ class ListNodeMedia(QueryHandler[MediaRepos, ListNodeMediaQuery, list[NodeMediaI
         """Fetch attachments for the node then resolve each asset."""
         scope = self.scope(actor)
         attachments = await self._repos.attachments.list_for_target(
-            AttachmentTarget.NODE, query.node_id, scope=scope
+            query.target_type, query.target_id, scope=scope
         )
         results: list[NodeMediaItem] = []
         for att in attachments:
@@ -57,5 +58,10 @@ class ListNodeMedia(QueryHandler[MediaRepos, ListNodeMediaQuery, list[NodeMediaI
                         field_key=att.field_key,
                     )
                 )
-        logger.debug("node media listed", node_id=query.node_id, count=len(results))
+        logger.debug(
+            "media listed",
+            target_type=query.target_type.value,
+            target_id=query.target_id,
+            count=len(results),
+        )
         return results

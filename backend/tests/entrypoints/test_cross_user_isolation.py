@@ -1246,6 +1246,14 @@ class World:
                 data={"target_type": "node", "target_id": item["id"]},
             )
         )
+        # So that asking for the files on A's connection has something to leak.
+        _created(
+            a.post(
+                "/api/v1/media/attachments",
+                files={"file": ("receipt-alpha.jpg", TINY_JPEG, "image/jpeg")},
+                data={"target_type": "edge", "target_id": edge["id"]},
+            )
+        )
         cover = a.post(
             f"/api/v1/media/{asset['asset_id']}/attachments/cover",
             json={"target_type": "node", "target_id": item["id"]},
@@ -1401,6 +1409,7 @@ class World:
             f"/api/v1/collections/{seed.smart}",
             f"/api/v1/nodes?collection={seed.smart}",
             f"/api/v1/nodes/{seed.item}/media",
+            f"/api/v1/edges/{seed.edge}/media",
             f"/api/v1/media/{seed.asset}",
             f"/api/v1/media/{seed.staged}",
             "/api/v1/examples/entities",

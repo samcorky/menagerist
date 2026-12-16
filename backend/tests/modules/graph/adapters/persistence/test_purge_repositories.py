@@ -74,6 +74,22 @@ async def test_purging_connections_then_the_node_respects_foreign_keys(
     assert {b.id, c.id} <= await _ids(db_session, NodeModel)
 
 
+async def test_the_connections_of_an_item_are_named_before_they_go(
+    db_session: AsyncSession,
+) -> None:
+    """Both directions, live and soft-deleted; another item's connection is not."""
+    edges = SqlAlchemyEdgeRepository(db_session)
+    a, b, c = await _node(db_session), await _node(db_session), await _node(db_session)
+    outgoing, incoming = await _edge(db_session, a, b), await _edge(db_session, c, a)
+    soft = await _edge(db_session, a, c)
+    soft.soft_delete()
+    await edges.save(soft)
+    await _edge(db_session, b, c)
+
+    assert set(await edges.ids_for_node(a.id)) == {outgoing.id, incoming.id, soft.id}
+    assert await edges.ids_for_node(uuid.uuid7()) == []
+
+
 async def test_purge_edge_removes_the_row_even_when_soft_deleted(
     db_session: AsyncSession,
 ) -> None:

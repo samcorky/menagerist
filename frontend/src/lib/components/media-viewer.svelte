@@ -51,7 +51,8 @@
 		ondelete
 	}: {
 		/** The item the pictures belong to, which a place can be set on. */
-		nodeId: string;
+		/** The item the picture is on; none for a picture on a connection. */
+		nodeId?: string;
 		open?: boolean;
 		items: readonly NodeMediaItemResponse[];
 		index?: number;
@@ -466,7 +467,9 @@
 							<dt class="text-white/70">Cover</dt>
 							<dd>{isCover ? 'This is the cover' : 'Not the cover'}</dd>
 						</dl>
-						<PhotoLocation assetId={current.id} itemId={nodeId} />
+						{#if nodeId}
+							<PhotoLocation assetId={current.id} itemId={nodeId} />
+						{/if}
 						<div class="flex flex-col gap-2">
 							<Button
 								variant="secondary"

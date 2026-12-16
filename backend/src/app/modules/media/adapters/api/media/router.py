@@ -16,7 +16,7 @@ from app.entrypoints.api.shared.http.http_headers import (
     conditional_get_responses,
     conditional_patch_responses,
 )
-from app.entrypoints.api.shared.http.parameters import AssetId, NodeId
+from app.entrypoints.api.shared.http.parameters import AssetId, EdgeId, NodeId
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.http.rate_limit import (
     RATE_LIMITED_RESPONSE,
@@ -121,6 +121,10 @@ router = APIRouter(prefix="/media", tags=["Media"], route_class=PermissionAwareR
 # A node's media is addressed through the node.
 node_media_router = APIRouter(
     prefix="/nodes", tags=["Media"], route_class=PermissionAwareRoute
+)
+# So is a connection's.
+edge_media_router = APIRouter(
+    prefix="/edges", tags=["Media"], route_class=PermissionAwareRoute
 )
 
 
@@ -255,7 +259,25 @@ async def list_node_media(
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> list[NodeMediaItemResponse]:
     """List all media assets currently attached to a node, with their slot labels."""
-    items = await use_case.handle(ListNodeMediaQuery(node_id=node_id), actor)
+    items = await use_case.handle(ListNodeMediaQuery(target_id=node_id), actor)
+    return [NodeMediaItemResponse.from_domain(i) for i in items]
+
+
+@edge_media_router.get(
+    "/{edge_id}/media",
+    response_model=list[NodeMediaItemResponse],
+    operation_id="list_edge_media",
+)
+async def list_edge_media(
+    edge_id: EdgeId,
+    use_case: Annotated[ListNodeMedia, Depends(get_list_node_media_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> list[NodeMediaItemResponse]:
+    """List all media assets currently attached to a connection."""
+    items = await use_case.handle(
+        ListNodeMediaQuery(target_id=edge_id, target_type=AttachmentTarget.EDGE),
+        actor,
+    )
     return [NodeMediaItemResponse.from_domain(i) for i in items]
 
 

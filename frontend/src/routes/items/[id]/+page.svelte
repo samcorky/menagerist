@@ -42,7 +42,7 @@
 	import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 	import { effectiveSchema, fetchAllNodeTypes } from '$lib/node-types';
 	import { fetchItemsById } from '$lib/fetch-items';
-	import { archivedKeys, mergeAttributeSchemas, readSchemaMeta } from '$lib/schema-meta';
+	import { mergeAttributeSchemas, readSchemaMeta } from '$lib/schema-meta';
 	import { normalise, isSectionItem } from '$lib/layout';
 	import { coreForProp } from '$lib/field-types';
 	import { formatDateTime, formatRelativeTime } from '$lib/format-date';
@@ -1033,14 +1033,6 @@
 		return schema ?? null;
 	}
 
-	function isEdgeEditable(edge: EdgeResponse): boolean {
-		if (Object.keys(edge.attributes ?? {}).length > 0) return true;
-		const schema = edgeTypeSchemaOf(edge);
-		if (!schema) return false;
-		const archived = archivedKeys(schema);
-		return Object.keys(schema.properties).some((key) => !archived.has(key));
-	}
-
 	function openEditEdge(edge: EdgeResponse, trigger: HTMLElement) {
 		editTrigger = trigger;
 		editRows = attributesToRows(edge.attributes, edgeTypeSchemaOf(edge));
@@ -1228,7 +1220,7 @@
 							)}
 						attributes={edge.attributes ?? {}}
 						schema={edgeTypeSchemaOf(edge)}
-						onedit={isEdgeEditable(edge) ? (trigger) => openEditEdge(edge, trigger) : undefined}
+						onedit={(trigger) => openEditEdge(edge, trigger)}
 						onremove={() => handleDeleteEdge(edge)}
 					/>
 				</li>
@@ -1832,7 +1824,7 @@
 						<Card.Content>
 							{#key coverVersion}
 								<MediaGallery
-									{nodeId}
+									targetId={nodeId}
 									sets={mediaSetsOf(nodeSchema)}
 									oncoverchange={() => headerCoverVersion++}
 								/>
@@ -1934,15 +1926,24 @@
 					: editingEdge.type}
 				{editingOther?.name ?? ''}
 			</ResponsiveDialog.Description>
-			<form class="mt-4 space-y-4" onsubmit={handleSaveEdge}>
-				<AttributesEditor bind:rows={editRows} schema={edgeSchema} serverErrors={editErrors} />
-				<div class="flex justify-end gap-2">
-					<Button type="button" variant="outline" onclick={closeEditEdge}>Cancel</Button>
-					<Button type="submit" disabled={savingEdge}>
-						{savingEdge ? 'Saving…' : 'Save'}
-					</Button>
-				</div>
-			</form>
+			<!-- A connection type with no fields has no details to edit, only files to keep. -->
+			{#if editRows.length > 0 || Object.keys(edgeSchema?.properties ?? {}).length > 0}
+				<form class="mt-4 space-y-4" onsubmit={handleSaveEdge}>
+					<AttributesEditor bind:rows={editRows} schema={edgeSchema} serverErrors={editErrors} />
+					<div class="flex justify-end gap-2">
+						<Button type="button" variant="outline" onclick={closeEditEdge}>Cancel</Button>
+						<Button type="submit" disabled={savingEdge}>
+							{savingEdge ? 'Saving…' : 'Save'}
+						</Button>
+					</div>
+				</form>
+			{/if}
+			<section class="mt-6 space-y-3" aria-label="Files on this connection">
+				<h3 class="font-heading text-sm font-medium">Files</h3>
+				{#key editingEdge.id}
+					<MediaGallery targetId={editingEdge.id} targetType="edge" />
+				{/key}
+			</section>
 		{/if}
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

@@ -30,7 +30,7 @@ _PROBLEM_REF = {"$ref": "#/components/schemas/ProblemDetail"}
 _ORIGIN = "https://menagerist.example"
 _EXAMPLE_ID = "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10"
 # Operations whose missing parent is answered with an empty result, not a 404.
-_NO_NOT_FOUND = frozenset({"list_node_media"})
+_NO_NOT_FOUND = frozenset({"list_node_media", "list_edge_media"})
 
 _UNPROCESSABLE = {
     "description": "A field is missing or has the wrong type.",

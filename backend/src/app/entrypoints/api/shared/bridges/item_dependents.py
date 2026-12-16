@@ -38,7 +38,7 @@ from app.shared_kernel.content_filter import ContentFilter
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncIterator, Callable, Collection
     from contextlib import AbstractAsyncContextManager
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -75,17 +75,28 @@ class ItemDependentsPurger:
         self._enrichment_uow = enrichment_uow
         self._media_read = media_read
 
-    async def purge_for_item(self, item_id: uuid.UUID) -> None:
-        """Remove the item from collections and delete its attachments and links."""
+    async def purge_for_edges(self, edge_ids: Collection[uuid.UUID]) -> None:
+        """Delete the attachments of connections that are being purged."""
+        for edge_id in edge_ids:
+            await self._purge_attachments(AttachmentTarget.EDGE, edge_id)
+
+    async def _purge_attachments(
+        self, target: AttachmentTarget, target_id: uuid.UUID
+    ) -> None:
+        """Delete everything attached to one item or connection."""
         async with self._media_read() as repos:
-            # all-users: system clean-up of an item the caller has been checked to own
+            # all-users: system clean-up of a target the caller has been checked to own
             attachments = await repos.attachments.list_for_target(
-                AttachmentTarget.NODE, item_id, scope=ContentFilter.everyone()
+                target, target_id, scope=ContentFilter.everyone()
             )
         for attachment in attachments:
             await PurgeAttachment(self._media_uow(), self._guard, self._storage).handle(
                 PurgeAttachmentCommand(attachment_id=attachment.id), SYSTEM_ACTOR
             )
+
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        """Remove the item from collections and delete its attachments and links."""
+        await self._purge_attachments(AttachmentTarget.NODE, item_id)
         await PurgeItemMemberships(self._collections_uow(), self._guard).handle(
             PurgeItemMembershipsCommand(item_id=item_id), SYSTEM_ACTOR
         )

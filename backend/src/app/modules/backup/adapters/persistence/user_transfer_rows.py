@@ -64,7 +64,6 @@ MAX_ROW_BYTES = 16 * 1024 * 1024
 _PARENTS = {
     "edges": (("source_id", "nodes"), ("target_id", "nodes")),
     "collection_members": (("collection_id", "collections"), ("item_id", "nodes")),
-    "media_attachments": (("target_id", "nodes"),),
     "node_favourites": (("node_id", "nodes"),),
     "enrichment_links": (("item_id", "nodes"),),
     "enrichment_rejected_matches": (("item_id", "nodes"),),
@@ -80,6 +79,10 @@ def skip_row(name: str, row: dict[str, object], skipped: dict[str, set[str]]) ->
     if name in SOFT_DELETABLE and row.get("deleted_at") is not None:
         skipped[name].add(str(row.get("id")))
         return True
+    if name == "media_attachments":
+        # A file follows the item or connection it is on.
+        parent = "edges" if row.get("target_type") == "edge" else "nodes"
+        return str(row.get("target_id")) in skipped[parent]
     return any(
         str(row.get(key)) in skipped[parent] for key, parent in _PARENTS.get(name, ())
     )

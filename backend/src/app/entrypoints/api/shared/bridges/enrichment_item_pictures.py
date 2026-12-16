@@ -103,7 +103,7 @@ class MediaItemPictures:
 
     async def held(self, actor: Actor, item_id: uuid.UUID) -> HeldPictures:
         """The source pictures the item holds, and whether it has a cover."""
-        files = await self._listing.handle(ListNodeMediaQuery(node_id=item_id), actor)
+        files = await self._listing.handle(ListNodeMediaQuery(target_id=item_id), actor)
         return HeldPictures(
             from_sources=frozenset(
                 (entry.asset.source_provider, entry.asset.source_ref)

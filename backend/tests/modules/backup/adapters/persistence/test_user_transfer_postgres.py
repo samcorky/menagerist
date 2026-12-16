@@ -229,3 +229,78 @@ async def test_presets_export_whole_and_import_without_reusing_donor_rows(
         assert sum(row.label == "Used" for row in rows) == 2
     finally:
         await engine.dispose()
+
+
+async def test_files_on_a_connection_are_exported_with_it(
+    snapshot_database: str,
+) -> None:
+    """A person's own live connection brings its files; another's does not."""
+    engine = create_async_engine(snapshot_database)
+    owner, other, a, b, theirs = (uuid7() for _ in range(5))
+    mine, foreign, asset, foreign_asset = (uuid7() for _ in range(4))
+    try:
+        async with engine.begin() as connection:
+            for identifier, username in ((owner, "owner"), (other, "other")):
+                await connection.execute(
+                    text("""INSERT INTO users
+                    (id, username, display_name, password_hash, role,
+                    password_expired, disabled, created_at, updated_at)
+                    VALUES (:id, :name, :name, 'secret-hash', 'member',
+                    false, false, now(), now())"""),
+                    {"id": identifier, "name": username},
+                )
+            for identifier, user_id in ((a, owner), (b, owner), (theirs, other)):
+                await connection.execute(
+                    text("""INSERT INTO nodes
+                    (id, owner_id, name, type, attributes, tags,
+                    created_at, updated_at)
+                    VALUES (:id,:owner,'Item',NULL,'{}','[]',now(),now())"""),
+                    {"id": identifier, "owner": user_id},
+                )
+            for identifier, user_id, source, target in (
+                (mine, owner, a, b),
+                (foreign, other, theirs, theirs),
+            ):
+                await connection.execute(
+                    text("""INSERT INTO edges
+                    (id, owner_id, source_id, target_id, type, attributes,
+                    created_at, updated_at)
+                    VALUES (:id,:owner,:source,:target,'knows','{}',now(),now())"""),
+                    {
+                        "id": identifier,
+                        "owner": user_id,
+                        "source": source,
+                        "target": target,
+                    },
+                )
+            for identifier, user_id, target in (
+                (asset, owner, mine),
+                (foreign_asset, other, foreign),
+            ):
+                await connection.execute(
+                    text("""INSERT INTO media_assets
+                    (id, owner_id, filename, content_type, size, sha256, status,
+                    has_thumbnail, created_at, updated_at)
+                    VALUES (:id,:owner,'r.jpg','image/jpeg',4,'x','attached',
+                    false,now(),now())"""),
+                    {"id": identifier, "owner": user_id},
+                )
+                await connection.execute(
+                    text("""INSERT INTO media_attachments
+                    (id, asset_id, target_type, target_id, created_at, updated_at)
+                    VALUES (:id,:asset,'edge',:target,now(),now())"""),
+                    {"id": uuid7(), "asset": identifier, "target": target},
+                )
+        members = {
+            member.name: b"".join([chunk async for chunk in member.chunks])
+            async for member in SqlAlchemyUserDatabaseSnapshot(
+                async_sessionmaker(engine)
+            ).export(scope=ContentFilter.of(owner))
+        }
+        [row] = [
+            json.loads(line)
+            for line in members["data/media_attachments.ndjson"].splitlines()
+        ]
+        assert (row["target_type"], row["target_id"]) == ("edge", str(mine))
+    finally:
+        await engine.dispose()
