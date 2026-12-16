@@ -246,7 +246,7 @@ export function withDismissed(dismissed: readonly string[], key: string): string
 }
 
 /** A web address, or text with no letter in it (a code, a year), is not the name of a thing. */
-function readsAsName(name: string): boolean {
+export function readsAsName(name: string): boolean {
 	return /\p{L}/u.test(name) && !/^https?:\/\//i.test(name);
 }
 
@@ -284,4 +284,53 @@ export function provideNameSuggestions(suggestions: NameSuggestions): void {
 
 export function nameSuggestions(): NameSuggestions | undefined {
 	return hasContext(SUGGESTIONS_KEY) ? getContext<NameSuggestions>(SUGGESTIONS_KEY) : undefined;
+}
+
+/** One way to make an item from a name: the type to give it and how it would be connected. */
+export type CreateOffer = { type: string; typeLabel: string; way: Way };
+
+/**
+ * The items a name that is none of the person's could be made into: for every way the item can
+ * be connected, each type that way's far end names. A far end open to any type says nothing
+ * about what the name is, so it offers nothing, and a type that no longer exists is skipped.
+ */
+export function createOffers(
+	choices: readonly ConnectionChoice[],
+	types: readonly { slug: string; label: string }[]
+): CreateOffer[] {
+	const labels = new Map(types.map((type) => [type.slug, type.label]));
+	return choices.flatMap((choice) =>
+		choice.pickedTypes.flatMap((type) => {
+			const typeLabel = labels.get(type);
+			if (typeLabel === undefined) return [];
+			return [
+				{
+					type,
+					typeLabel,
+					way: {
+						key: choice.key,
+						label: choiceText(choice),
+						typeSlug: choice.typeSlug,
+						reverse: choice.reverse
+					}
+				}
+			];
+		})
+	);
+}
+
+/** What a name that is none of the person's items could be made into, and a call to make it. */
+export type NameCreation = { offers: CreateOffer[]; create: (offer: CreateOffer) => Promise<void> };
+
+export type NameCreates = (name: string) => NameCreation | undefined;
+
+const CREATES_KEY = Symbol('name-creates');
+
+/** Offer an item page's way to make an item from a name nothing matches. */
+export function provideNameCreates(creates: NameCreates): void {
+	setContext(CREATES_KEY, creates);
+}
+
+export function nameCreates(): NameCreates | undefined {
+	return hasContext(CREATES_KEY) ? getContext<NameCreates>(CREATES_KEY) : undefined;
 }
