@@ -22,6 +22,8 @@ from app.modules.graph.domain.aggregate import (
 )
 
 if TYPE_CHECKING:
+    import uuid
+
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
 
@@ -176,13 +178,34 @@ def group_members(
     return [(raw if isinstance(raw, str) else None, None)]
 
 
+def _group_measures(
+    found: Sequence[Node],
+    measures: Sequence[ResolvedMeasure],
+    edges_of: Callable[[Node], Iterable[Edge]] | None,
+) -> tuple[MeasureValue, ...]:
+    """One value per measure: items for most, the connections touching them for some."""
+    touching: dict[uuid.UUID, Edge] = {}
+    if edges_of is not None and any(m.measure.on_connections for m in measures):
+        for node in found:
+            for edge in edges_of(node):
+                touching[edge.id] = edge
+    return tuple(
+        measure_values(touching.values() if m.measure.on_connections else found, [m])[0]
+        for m in measures
+    )
+
+
 def group_values(
     nodes: Iterable[Node],
     group: ResolvedGroup,
     measures: Sequence[ResolvedMeasure],
     neighbours: Neighbours | None = None,
+    edges_of: Callable[[Node], Iterable[Edge]] | None = None,
 ) -> list[GroupValue]:
-    """Each group's size and one value per measure, over the nodes in it."""
+    """Each group's size and one value per measure, over the nodes in it.
+
+    A measure of connections reads those touching the nodes, each once.
+    """
     members: dict[str | None, list[Node]] = defaultdict(list)
     labels: dict[str | None, str | None] = {}
     for node in nodes:
@@ -194,7 +217,7 @@ def group_values(
             key=key,
             label=labels[key],
             count=len(found),
-            values=tuple(measure_values(found, measures)),
+            values=_group_measures(found, measures, edges_of),
         )
         for key, found in members.items()
     ]
@@ -206,6 +229,7 @@ def outside_group_values(
     measures: Sequence[ResolvedMeasure],
     shown: Collection[str | None],
     neighbours: Neighbours | None = None,
+    edges_of: Callable[[Node], Iterable[Edge]] | None = None,
 ) -> GroupValue:
     """The nodes in a group that is not shown, each counted once."""
     found = [
@@ -214,5 +238,5 @@ def outside_group_values(
         if any(key not in shown for key, _ in group_members(node, group, neighbours))
     ]
     return GroupValue(
-        key=None, count=len(found), values=tuple(measure_values(found, measures))
+        key=None, count=len(found), values=_group_measures(found, measures, edges_of)
     )

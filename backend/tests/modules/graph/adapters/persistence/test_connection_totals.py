@@ -23,7 +23,6 @@ from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
-from app.modules.graph.domain.query import InvalidQueryError
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 
@@ -64,6 +63,8 @@ EDGES: list[tuple[str, str, str, dict[str, Any]]] = [
     ("vase", "shop", "won-from", {"paid": 100, "where": {"lat": 51.5, "lon": -0.1}}),
 ]
 NAMES = ("poster", "lamp", "radio", "vase", "stray", "shop")
+# Everything else is a "thing".
+TYPES = {"lamp": "other", "vase": "other", "shop": "shop"}
 
 
 def _measure(fn: str, key: str | None = None, **extra: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -136,9 +137,10 @@ CASES: list[tuple[str, dict[str, Any], dict[str, Any], MeasureValue]] = [
 
 
 async def _seed(repos: GraphRepos) -> None:
-    await repos.node_types.add(
-        NodeType.create(owner_id=OWNER, slug="thing", label="Thing")
-    )
+    for slug in ("thing", "other", "shop"):
+        await repos.node_types.add(
+            NodeType.create(owner_id=OWNER, slug=slug, label=slug.title())
+        )
     await repos.edge_types.add(
         EdgeType.create(
             owner_id=OWNER,
@@ -154,7 +156,7 @@ async def _seed(repos: GraphRepos) -> None:
     )
     ids: dict[str, uuid.UUID] = {}
     for name in NAMES:
-        node = Node.create(owner_id=OWNER, name=name, type="thing")
+        node = Node.create(owner_id=OWNER, name=name, type=TYPES.get(name, "thing"))
         await repos.nodes.add(node)
         ids[name] = node.id
     for source, target, relationship, attributes in EDGES:
@@ -233,12 +235,66 @@ async def test_a_gone_connection_field_is_warned_about(
     assert [w.path for w in result.warnings] == ["measures[0]"]
 
 
-async def test_connections_cannot_be_split_yet(
+async def test_connections_are_totalled_in_each_group_they_touch(
     world: Callable[[], Awaitable[AggregateNodes]],
 ) -> None:
-    """A grouping is of items, so it does not go with a total of connections."""
-    with pytest.raises(InvalidQueryError, match="cannot be split"):
-        await (await world()).handle(
-            AggregateNodesQuery(measures=[_measure("count")], group_by={"by": "type"}),
-            ACTOR,
-        )
+    """A group holds the connections at either end of its items, each once."""
+    result = await (await world()).handle(
+        AggregateNodesQuery(
+            measures=[
+                _measure("count"),
+                _measure("sum", "paid"),
+                _measure("sum", "cost"),
+            ],
+            group_by={"by": "type", "order": "key"},
+        ),
+        ACTOR,
+    )
+
+    found = {g.key: g.values for g in result.groups or []}
+    assert found["thing"][:2] == [MeasureValue(value=3), MeasureValue(value=50)]
+    assert found["other"][:2] == [MeasureValue(value=2), MeasureValue(value=125)]
+    assert found["shop"][:2] == [MeasureValue(value=5), MeasureValue(value=175)]
+    assert found["thing"][2] == MeasureValue(
+        currencies=(CurrencyValue(currency="GBP", value=45),)
+    )
+    assert found["other"][2] == MeasureValue(
+        currencies=(CurrencyValue(currency="USD", value=7),)
+    )
+
+
+async def test_a_group_total_of_connections_follows_the_filter(
+    world: Callable[[], Awaitable[AggregateNodes]],
+) -> None:
+    """Only the matching items bring their connections into a group."""
+    result = await (await world()).handle(
+        AggregateNodesQuery(
+            query=_named("poster", "lamp"),
+            measures=[_measure("count")],
+            group_by={"by": "type", "order": "key"},
+        ),
+        ACTOR,
+    )
+
+    assert {g.key: g.values[0].value for g in result.groups or []} == {
+        "thing": 2,
+        "other": 1,
+    }
+
+
+async def test_the_groups_left_out_total_their_connections_as_other(
+    world: Callable[[], Awaitable[AggregateNodes]],
+) -> None:
+    """Groups past the limit are gathered, with the connections touching their items."""
+    result = await (await world()).handle(
+        AggregateNodesQuery(
+            measures=[_measure("count")],
+            group_by={"by": "type", "order": "key", "limit": 1},
+        ),
+        ACTOR,
+    )
+
+    assert [g.key for g in result.groups or []] == ["other"]
+    assert result.other is not None
+    assert result.other.groups == 2
+    assert result.other.values[0].value == 5
