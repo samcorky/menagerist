@@ -106,6 +106,9 @@
 		endsOf,
 		itemsNaming,
 		provideNameChoices,
+		provideNameCreates,
+		createOffers,
+		readsAsName,
 		provideNameLinks,
 		provideNameSuggestions,
 		suggestedNames,
@@ -113,6 +116,7 @@
 		dismissalKey,
 		typesToLookIn,
 		waysToConnect,
+		type CreateOffer,
 		type LinkedItem,
 		type ResolvedName,
 		type Way
@@ -307,6 +311,49 @@
 		return item ? offered(item) : undefined;
 	});
 	provideNameChoices((name) => (severalNames.get(foldText(name)) ?? []).map(offered));
+	// A name that is none of the person's items can be made into one, of a type and connection the
+	// connection types allow. Nothing is made until the person picks, and it can be undone.
+	provideNameCreates((name) => {
+		const offers = createOffers(edgeChoices, nodeTypes);
+		return offers.length > 0 && readsAsName(name) && !offlineController.offline
+			? { offers, create: (offer) => createFromName(name, offer) }
+			: undefined;
+	});
+	async function createFromName(name: string, offer: CreateOffer) {
+		const made = await createNode({ body: { name: name.trim(), type: offer.type } });
+		if (made.error || !made.data) {
+			const { title, description: desc } = networkAwareError(made);
+			toast.error(title, { description: desc });
+			return;
+		}
+		const item = made.data;
+		const ends = endsOf(offer.way, nodeId, item.id);
+		const result = await createEdge({
+			body: { ...ends, type: offer.way.typeSlug, attributes: {} }
+		});
+		if (result.error || !result.data) {
+			await deleteNode({ path: { node_id: item.id } });
+			const { title, description: desc } = networkAwareError(result);
+			toast.error(title, { description: desc });
+			return;
+		}
+		const edge = result.data;
+		edges = [...edges, edge];
+		otherNodes = [...otherNodes, item];
+		linkedNames = new Map([...linkedNames, [foldText(name), item]]);
+		toast(`Made ${item.name} and connected it`, {
+			action: {
+				label: 'Undo',
+				onClick: async () => {
+					await handleDeleteEdge(edge);
+					await deleteNode({ path: { node_id: item.id } });
+					otherNodes = otherNodes.filter((n) => n.id !== item.id);
+					linkedNames = new Map([...linkedNames].filter(([key]) => key !== foldText(name)));
+				}
+			},
+			duration: 5000
+		});
+	}
 	// The named items not yet connected, once each however many fields name them.
 	const unconnectedNames = $derived(
 		[...new Map([...linkedNames.values()].map((item) => [item.id, item])).values()]

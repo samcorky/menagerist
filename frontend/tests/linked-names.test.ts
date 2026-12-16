@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	createOffers,
 	endsOf,
 	itemsNaming,
 	linkNames,
@@ -228,5 +229,46 @@ describe('itemsNaming', () => {
 	it('counts an item once, however many fields name it', () => {
 		const found = itemsNaming('Dahl', [book('a', { w: 'Dahl', x: ['Dahl'] })], ['book'], 'me');
 		expect(found).toHaveLength(1);
+	});
+});
+
+describe('createOffers', () => {
+	const types = [
+		{ slug: 'author', label: 'Author' },
+		{ slug: 'publisher', label: 'Publisher' }
+	];
+	const reading = (key: string, pickedTypes: string[], reverse = false) => ({
+		key,
+		typeSlug: key.split(':')[0],
+		reverse,
+		label: key,
+		pickedTypes
+	});
+
+	it('offers each type a connection names, with how it would connect', () => {
+		const offers = createOffers(
+			[reading('written-by:forward', ['author']), reading('published-by:forward', ['publisher'])],
+			types
+		);
+		expect(offers.map((o) => [o.type, o.typeLabel, o.way.key])).toEqual([
+			['author', 'Author', 'written-by:forward'],
+			['publisher', 'Publisher', 'published-by:forward']
+		]);
+	});
+
+	it('offers one type once per way it can connect', () => {
+		const offers = createOffers(
+			[reading('wrote:forward', ['author']), reading('edited:forward', ['author'])],
+			types
+		);
+		expect(offers.map((o) => o.way.key)).toEqual(['wrote:forward', 'edited:forward']);
+	});
+
+	it('offers nothing where the far end is open to any type', () => {
+		expect(createOffers([reading('related:forward', [])], types)).toEqual([]);
+	});
+
+	it('skips a type that no longer exists', () => {
+		expect(createOffers([reading('written-by:forward', ['gone'])], types)).toEqual([]);
 	});
 });

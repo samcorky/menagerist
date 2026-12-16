@@ -266,3 +266,33 @@ test('a match nothing expects is only suggested, and can be turned down for good
 	await page.waitForTimeout(1000);
 	await expect(page.getByTestId('suggested-match')).toHaveCount(0);
 });
+
+test('a name that is none of your items can be made into one, connected, and undone', async ({
+	page,
+	request
+}) => {
+	const { bookType, create } = await seed(request);
+	const writer = uniqueName('Nobody Yet');
+	const book = await create(uniqueName('A book'), bookType.slug, { writer });
+
+	await page.goto(`/items/${book.id}`);
+	await page.getByTestId('create-from-name').filter({ hasText: writer }).click();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/create-from-name-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 780 });
+		await page.screenshot({ path: `${shots}/create-from-name-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+	await page.getByTestId('create-offer').first().click();
+
+	// It is now an item of its own, and the name links to it.
+	await expect(page.getByTestId('linked-name').filter({ hasText: writer })).toBeVisible();
+	const found = await request.get(`/api/v1/nodes?q=${encodeURIComponent(writer)}`);
+	const items = (await found.json()) as { id: string; name: string }[];
+	expect(items.filter((n) => n.name === writer)).toHaveLength(1);
+	for (const n of items.filter((n) => n.name === writer)) itemIds.push(n.id);
+
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByTestId('create-from-name').filter({ hasText: writer })).toBeVisible();
+});
