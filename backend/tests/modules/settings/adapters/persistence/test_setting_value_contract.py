@@ -103,6 +103,28 @@ async def test_user_rows_are_isolated_by_owner_and_scope(
     assert await values.get(SettingScope.USER, uuid7(), key) is None
 
 
+async def test_the_rows_of_some_keys_are_listed_for_one_person_or_everyone(
+    values: SettingValueRepository, make_stored: Stored
+) -> None:
+    """Only people's rows of the asked keys: not the instance's, not other keys."""
+    mine, other = f"contract.{uuid7().hex}", f"contract.{uuid7().hex}"
+    ann, bob = uuid7(), uuid7()
+    await values.save(make_stored(mine, "a", ann, SettingScope.USER))
+    await values.save(make_stored(mine, "b", bob, SettingScope.USER))
+    await values.save(make_stored(other, "c", ann, SettingScope.USER))
+    await values.save(make_stored(mine, "instance"))
+
+    everyone = await values.list_of_users([mine])
+    just_ann = await values.list_of_users([mine, other], owner_id=ann)
+
+    assert sorted(str(row.value) for row in everyone if row.owner_id in {ann, bob}) == [
+        "a",
+        "b",
+    ]
+    assert all(row.scope is SettingScope.USER for row in everyone)
+    assert sorted(str(row.value) for row in just_ann) == ["a", "c"]
+
+
 async def test_delete_reports_whether_a_value_existed(
     values: SettingValueRepository, make_stored: Stored
 ) -> None:

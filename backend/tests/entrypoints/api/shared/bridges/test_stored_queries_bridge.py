@@ -5,6 +5,8 @@ import pytest
 
 from app.entrypoints.api.shared.bridges.stored_queries import (
     CollectionStoredQueries,
+    CombinedStoredQueries,
+    UserSettingsStoredQueries,
     build_command_graph_repos,
 )
 from app.modules.collections.adapters.persistence import (
@@ -18,6 +20,14 @@ from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import rename_relationship
+from app.modules.settings.adapters.persistence.in_memory_setting_value_repository import (  # noqa: E501
+    InMemorySettingValueRepository,
+)
+from app.modules.settings.domain.setting import (
+    SettingScope,
+    SettingValue,
+    StoredSetting,
+)
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.slug import Slug
 
@@ -102,3 +112,82 @@ async def test_a_rename_reaches_the_stored_rows(db_session: AsyncSession) -> Non
     assert saved is not None
     assert (moved.type, subtype.parent) == ("written-by", "written-by")
     assert saved.definition == _search("written-by")
+
+
+def _home(
+    owner: uuid.UUID | None, key: str, type_: str, scope: SettingScope
+) -> StoredSetting:
+    total: SettingValue = {
+        "fn": "sum",
+        "on": "connections",
+        "type": type_,
+        "key": "paid",
+    }
+    value: SettingValue = (
+        {"automatic": False, "measures": [total]}
+        if key == "home.totals"
+        else [{"id": str(uuid.uuid7()), "title": "Paid", "measures": [total]}]
+    )
+    return StoredSetting.create(
+        scope=scope, owner_id=owner, key=key, value=value, updated_by=None
+    )
+
+
+async def test_the_totals_on_home_follow_a_rename() -> None:
+    """Both Home settings of the people in scope move; others and other keys stay."""
+    ann, bob = uuid.uuid7(), uuid.uuid7()
+    values = InMemorySettingValueRepository()
+    for owner in (ann, bob):
+        for key in ("home.totals", "home.cards"):
+            await values.save(_home(owner, key, "wrote", SettingScope.USER))
+    await values.save(_home(ann, "other.key", "wrote", SettingScope.USER))
+    await values.save(_home(None, "home.totals", "wrote", SettingScope.INSTANCE))
+
+    await UserSettingsStoredQueries(values).rewrite(
+        _change, scope=ContentFilter.of(ann)
+    )
+
+    def read(row: StoredSetting | None) -> str:
+        assert row is not None
+        return str(row.value)
+
+    assert "written-by" in read(await values.get(SettingScope.USER, ann, "home.totals"))
+    assert "written-by" in read(await values.get(SettingScope.USER, ann, "home.cards"))
+    assert "wrote" in read(await values.get(SettingScope.USER, bob, "home.totals"))
+    assert "wrote" in read(await values.get(SettingScope.USER, ann, "other.key"))
+    assert "wrote" in read(await values.get(SettingScope.INSTANCE, None, "home.totals"))
+
+
+async def test_a_type_shared_with_everyone_moves_every_persons_totals() -> None:
+    """An unowned type is the same for all, so everyone's Home follows it."""
+    ann, bob = uuid.uuid7(), uuid.uuid7()
+    values = InMemorySettingValueRepository()
+    for owner in (ann, bob):
+        await values.save(_home(owner, "home.totals", "wrote", SettingScope.USER))
+
+    await UserSettingsStoredQueries(values).rewrite(
+        _change, scope=ContentFilter.everyone()
+    )
+
+    rows = await values.list_of_users(["home.totals"])
+    assert len(rows) == 2
+    assert all("written-by" in str(row.value) for row in rows)
+
+
+async def test_every_keeper_of_stored_searches_is_rewritten() -> None:
+    """Collections and Home are rewritten by one call."""
+    owner = uuid.uuid7()
+    collections = in_memory.InMemoryCollectionRepository()
+    smart = _smart(owner, "Written", "wrote")
+    await collections.add(smart)
+    values = InMemorySettingValueRepository()
+    await values.save(_home(owner, "home.totals", "wrote", SettingScope.USER))
+
+    await CombinedStoredQueries(
+        CollectionStoredQueries(collections), UserSettingsStoredQueries(values)
+    ).rewrite(_change, scope=ContentFilter.of(owner))
+
+    assert smart.definition == _search("written-by")
+    row = await values.get(SettingScope.USER, owner, "home.totals")
+    assert row is not None
+    assert "written-by" in str(row.value)
