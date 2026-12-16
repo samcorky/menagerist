@@ -2867,11 +2867,11 @@ The world's libraries file one name many ways, and VIAF joins their authority fi
 
 ## A connection type's slug can be renamed (2026-12-10)
 
-**Decision:** `PATCH /edge-types/{id}` takes a `slug`. In one transaction the type, the owner's connections (deleted ones too), subtypes, the searches saved in smart collections and the totals saved on collections move to the new slug. A slug already held by another of the owner's types, or by existing connections, is refused.
+**Decision:** `PATCH /edge-types/{id}` takes a `slug`. In one transaction the type, the owner's connections (deleted ones too), subtypes, the searches saved in smart collections, and the totals saved on collections and on people's Home, move to the new slug. A slug already held by another of the owner's types, or by existing connections, is refused.
 
 **Rationale:** the slug comes from the first label typed, so a typo or a change of mind stayed for good, and deleting the type means removing its connections first.
 
-**Tradeoffs:** history entries keep the slug they recorded. Totals on Home are not changed, so one that reads a renamed type's field needs choosing again. Nothing outside the app is changed: saved API calls, bookmarked searches and a pack or export made earlier still name the old slug, and importing one brings the old type back. The graph module reaches saved searches through a port (`StoredQueries`) that only the command-side repositories carry. Item type slugs stay immutable.
+**Tradeoffs:** history entries keep the slug they recorded. Nothing outside the app is changed: saved API calls, bookmarked searches and a pack or export made earlier still name the old slug, and importing one brings the old type back. The graph module reaches saved searches through a port (`StoredQueries`) that only the command-side repositories carry. Item type slugs stay immutable.
 
 ---
 

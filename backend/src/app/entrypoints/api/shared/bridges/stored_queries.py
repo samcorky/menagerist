@@ -7,6 +7,9 @@ from app.modules.collections.adapters.persistence.collection_repository import (
     SqlAlchemyCollectionRepository,
 )
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
+from app.modules.settings.adapters.persistence.setting_value_repository import (
+    SqlAlchemySettingValueRepository,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -14,7 +17,11 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.modules.collections.ports.collection_repository import CollectionRepository
+    from app.modules.graph.ports.stored_queries import StoredQueries
     from app.modules.graph.ports.unit_of_work import GraphRepos
+    from app.modules.settings.ports.setting_value_repository import (
+        SettingValueRepository,
+    )
     from app.shared_kernel.content_filter import ContentFilter
 
 
@@ -39,10 +46,45 @@ class CollectionStoredQueries:
             await self._collections.save(collection)
 
 
+class UserSettingsStoredQueries:
+    """Rewrites the totals people keep on Home, which read the same fields."""
+
+    KEYS = ("home.totals", "home.cards")
+
+    def __init__(self, values: SettingValueRepository) -> None:
+        self._values = values
+
+    async def rewrite(
+        self, change: Callable[[Any], Any], *, scope: ContentFilter
+    ) -> None:
+        """Save each person's Home total `change` alters, keeping when it was set."""
+        for row in await self._values.list_of_users(self.KEYS, owner_id=scope.user_id):
+            value = change(row.value)
+            if value != row.value:
+                await self._values.save(replace(row, value=value))
+
+
+class CombinedStoredQueries:
+    """Several keepers of stored searches, rewritten one after another."""
+
+    def __init__(self, *keepers: StoredQueries) -> None:
+        self._keepers = keepers
+
+    async def rewrite(
+        self, change: Callable[[Any], Any], *, scope: ContentFilter
+    ) -> None:
+        """Apply `change` to what each keeper holds."""
+        for keeper in self._keepers:
+            await keeper.rewrite(change, scope=scope)
+
+
 def build_command_graph_repos(session: AsyncSession) -> GraphRepos:
     """Graph repositories for commands, which may need to change stored searches."""
     collections = SqlAlchemyCollectionRepository(session)
     return replace(
         build_graph_repos(session),
-        stored_queries=CollectionStoredQueries(collections),
+        stored_queries=CombinedStoredQueries(
+            CollectionStoredQueries(collections),
+            UserSettingsStoredQueries(SqlAlchemySettingValueRepository(session)),
+        ),
     )

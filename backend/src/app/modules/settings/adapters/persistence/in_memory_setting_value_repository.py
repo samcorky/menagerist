@@ -1,9 +1,13 @@
 """A dictionary-backed `SettingValueRepository` for fast tests."""
 
 from copy import copy
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from app.modules.settings.domain.setting import SettingScope, StoredSetting
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Sequence
 
 type Address = tuple[SettingScope, UUID | None, str]
 
@@ -30,6 +34,18 @@ class InMemorySettingValueRepository:
             for (row_scope, row_owner, key), row in self._rows.items()
             if row_scope is scope and row_owner == owner_id
         }
+
+    async def list_of_users(
+        self, keys: Collection[str], *, owner_id: UUID | None = None
+    ) -> Sequence[StoredSetting]:
+        """Return copies of the people's rows of these keys."""
+        return [
+            copy(row)
+            for (scope, owner, key), row in self._rows.items()
+            if scope is SettingScope.USER
+            and key in keys
+            and (owner_id is None or owner == owner_id)
+        ]
 
     async def save(self, row: StoredSetting) -> None:
         """Store a copy, replacing any row at the same address."""

@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Sequence
     from uuid import UUID
 
     from app.modules.settings.domain.setting import SettingScope, StoredSetting
@@ -21,6 +22,12 @@ class SettingValueRepository(Protocol):
         self, scope: SettingScope, owner_id: UUID | None
     ) -> dict[str, StoredSetting]:
         """Return every saved row for one owner, by key."""
+        ...
+
+    async def list_of_users(
+        self, keys: Collection[str], *, owner_id: UUID | None = None
+    ) -> Sequence[StoredSetting]:
+        """Return the people's saved rows of these keys: one person's, or everyone's."""
         ...
 
     async def save(self, row: StoredSetting) -> None:

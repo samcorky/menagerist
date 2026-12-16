@@ -9,6 +9,7 @@ from app.modules.settings.adapters.persistence.models import SettingValueModel
 from app.modules.settings.domain.setting import SettingScope, StoredSetting
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Sequence
     from uuid import UUID
 
     from sqlalchemy import ColumnElement
@@ -70,6 +71,21 @@ class SqlAlchemySettingValueRepository:
             .execution_options(populate_existing=True)
         )
         return {m.key: _to_domain(m) for m in models}
+
+    async def list_of_users(
+        self, keys: Collection[str], *, owner_id: UUID | None = None
+    ) -> Sequence[StoredSetting]:
+        """Return the people's saved rows of these keys: one person's, or everyone's."""
+        query = select(SettingValueModel).where(
+            SettingValueModel.scope == SettingScope.USER.value,
+            SettingValueModel.key.in_(list(keys)),
+        )
+        if owner_id is not None:
+            query = query.where(SettingValueModel.owner_id == owner_id)
+        models = await self._session.scalars(
+            query.execution_options(populate_existing=True)
+        )
+        return [_to_domain(m) for m in models]
 
     async def save(self, row: StoredSetting) -> None:
         """Insert the row, or replace the value already saved at its address."""
