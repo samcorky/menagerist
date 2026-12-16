@@ -58,6 +58,7 @@
   "measure_keys": [
     "fn",
     "key",
+    "on",
     "origin",
     "type"
   ],
@@ -83,6 +84,16 @@
       "fn": "distinct",
       "type": "film",
       "key": "format"
+    },
+    {
+      "fn": "count",
+      "on": "connections"
+    },
+    {
+      "fn": "sum",
+      "type": "bought-from",
+      "key": "paid",
+      "on": "connections"
     }
   ],
   "invalid": [
@@ -139,6 +150,20 @@
         "key": "price"
       },
       "error": "not both"
+    },
+    {
+      "measure": {
+        "fn": "count",
+        "on": "items"
+      },
+      "error": "`on` is connections"
+    },
+    {
+      "measure": {
+        "fn": "count",
+        "on": 3
+      },
+      "error": "`on` is connections"
     }
   ]
 }

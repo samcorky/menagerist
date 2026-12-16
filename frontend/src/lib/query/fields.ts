@@ -76,6 +76,8 @@ export type Catalogue = {
 	savedFields: readonly SavedField[] | null;
 	/** The media sets the item types define, once each by key, for a media row to narrow to. */
 	mediaSets: readonly { key: string; label: string }[];
+	/** The connection types and their fields, where totals may read them; null until loaded. */
+	connections?: Pick<Catalogue, 'types' | 'fields'> | null;
 };
 
 /** The most rows the server returns; a listing this long may be missing fields. */

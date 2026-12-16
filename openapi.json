@@ -57457,6 +57457,19 @@
             ],
             "title": "Origin",
             "description": "Id of a saved field, to read every item type field copied from it instead of naming `type` and `key`."
+          },
+          "on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "connections"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On",
+            "description": "`connections` to read the connections that touch the matching items (each counted once, whichever end matched) instead of the items themselves: `type` and `key` then name a connection type and one of its fields, and `count` with no field counts the connections. Not with a grouping."
           }
         },
         "additionalProperties": false,
@@ -57471,6 +57484,12 @@
             "fn": "sum",
             "key": "price",
             "type": "film"
+          },
+          {
+            "fn": "sum",
+            "key": "paid",
+            "on": "connections",
+            "type": "bought-from"
           },
           {
             "fn": "avg",

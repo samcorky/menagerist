@@ -58,9 +58,11 @@ def relationship_infos(
 
 
 def type_views(
-    node_types: Iterable[NodeType],
+    node_types: Iterable[NodeType | EdgeType],
 ) -> tuple[dict[str, dict[str, Any]], dict[str, tuple[str, ...]]]:
     """The fields each type uses, and each parent's subtypes, by slug.
+
+    Reads item types and connection types alike.
 
     A subtype's fields are its parent's followed by its own. A parent with no
     subtype is not in the second mapping.

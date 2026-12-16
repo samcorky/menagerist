@@ -147,13 +147,14 @@ class AggregateNodes(
         )
         node_types = await load_node_types(self._repos, scope)
         schemas, families = type_views(node_types)
-        ready: list[ResolvedMeasure | None] = []
-        for index, measure in enumerate(measures):
-            path = f"measures[{index}]"
-            found = _resolve(measure, schemas, families, path)
-            if found is None:
-                warnings.append(QueryWarning(path, "That field no longer exists."))
-            ready.append(found)
+        edge_views = (
+            type_views(await load_edge_types(self._repos, scope))
+            if any(m.on_connections for m in measures)
+            else ({}, {})
+        )
+        ready = _resolve_all(
+            measures, (schemas, families), edge_views, warnings, split=grouping
+        )
         runnable = [m for m in ready if m is not None]
         group = None
         if grouping is not None:
@@ -170,12 +171,26 @@ class AggregateNodes(
                     QueryWarning("group_by", f"That {lost} no longer exists.")
                 )
         counted = await self._repos.nodes.search_count(scope=scope, resolved=resolved)
+        of_items = [m for m in runnable if not m.measure.on_connections]
+        of_connections = [m for m in runnable if m.measure.on_connections]
         answers = iter(
             await self._repos.nodes.aggregate(
-                scope=scope, resolved=resolved, measures=runnable
+                scope=scope, resolved=resolved, measures=of_items
             )
         )
-        values = [MeasureValue() if found is None else next(answers) for found in ready]
+        connection_answers = iter(
+            await self._repos.nodes.aggregate_connections(
+                scope=scope, resolved=resolved, measures=of_connections
+            )
+            if of_connections
+            else []
+        )
+        values = [
+            MeasureValue()
+            if found is None
+            else next(connection_answers if found.measure.on_connections else answers)
+            for found in ready
+        ]
         logger.debug("nodes aggregated", measures=len(values), items=counted)
         result = AggregateNodesResult(items=counted, values=values, warnings=warnings)
         if grouping is None:
@@ -207,6 +222,33 @@ class AggregateNodes(
             groups=[_group(g, grouping) for g in shown],
             other=other,
         )
+
+
+def _resolve_all(
+    measures: Sequence[Measure],
+    item_views: tuple[Mapping[str, Mapping[str, Any]], Mapping[str, tuple[str, ...]]],
+    edge_views: tuple[Mapping[str, Mapping[str, Any]], Mapping[str, tuple[str, ...]]],
+    warnings: list[QueryWarning],
+    *,
+    split: GroupBy | None,
+) -> list[ResolvedMeasure | None]:
+    """Resolve each measure against the item or connection types it reads.
+
+    A measure whose field is gone is None, with a warning at its path.
+    """
+    ready: list[ResolvedMeasure | None] = []
+    for index, measure in enumerate(measures):
+        path = f"measures[{index}]"
+        if measure.on_connections and split is not None:
+            raise InvalidQueryError(
+                "A total of connections cannot be split yet.", path=path
+            )
+        fields, family = edge_views if measure.on_connections else item_views
+        found = _resolve(measure, fields, family, path)
+        if found is None:
+            warnings.append(QueryWarning(path, "That field no longer exists."))
+        ready.append(found)
+    return ready
 
 
 def _check_order(grouping: GroupBy, ready: Sequence[ResolvedMeasure | None]) -> None:

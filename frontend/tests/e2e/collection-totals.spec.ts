@@ -243,8 +243,14 @@ test('a collection with nothing to total offers a quiet way to count its items b
 
 	await totals.getByRole('button', { name: 'Add a total' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add a total' });
-	// The count of items is the only choice, since no field can be totalled.
-	await expect(dialog.getByLabel('Field').locator('option')).toHaveText(['Number of items']);
+	// Only counts are offered, since no field can be totalled. Connections can be counted too
+	// once any connection type exists, which other tests leave behind in a shared database.
+	const options = dialog.getByLabel('Field').locator('option');
+	await expect(options).not.toHaveCount(0);
+	const labels = await options.allTextContents();
+	expect(labels).toContain('Number of items');
+	expect(labels.filter((label) => !label.startsWith('Number of'))).toEqual([]);
+	await dialog.getByLabel('Field').selectOption({ label: 'Number of items' });
 	await dialog.getByLabel('Split by').selectOption('type');
 	await dialog.getByRole('button', { name: 'Add total' }).click();
 	await expect(page.getByText('Total added')).toBeVisible();

@@ -13,7 +13,9 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import type { Catalogue } from '$lib/query/fields';
+	import { onMount } from 'svelte';
+	import { ConnectionLookups } from '$lib/query/connection-lookups.svelte';
+	import { buildCatalogue, type Catalogue } from '$lib/query/fields';
 	import {
 		MAX_TOTALS,
 		SPLIT_LIMIT,
@@ -22,6 +24,7 @@
 		describeTotal,
 		formatResult,
 		functionLabel,
+		CONNECTIONS_KIND,
 		ITEMS_KIND,
 		functionsFor,
 		measureOf,
@@ -48,7 +51,7 @@
 		quietAdd = false,
 		query,
 		chosen,
-		catalogue,
+		catalogue: itemCatalogue,
 		typeSlugs,
 		itemCount,
 		refreshKey,
@@ -82,13 +85,22 @@
 		onsave: (next: Total[] | null) => Promise<PreferenceOutcome>;
 	} = $props();
 
+	// The connection types are read once, so a total may read a connection's fields.
+	const lookups = new ConnectionLookups();
+	onMount(() => void lookups.loadRelationships());
+	const catalogue = $derived<Catalogue>({
+		...itemCatalogue,
+		connections: lookups.relationships ? buildCatalogue(lookups.relationships) : null
+	});
 	const automatic = $derived(automaticTotals(catalogue, typeSlugs));
 	const totals = $derived(shownTotals(chosen, automatic));
 	// Only the fields of the types the items are of, and of any total already chosen.
 	const choices = $derived(totalChoices(catalogue, typeSlugs, chosen ?? []));
 	const hasItems = $derived(itemCount > 0);
 	// Counting items is always possible, so it alone does not make the strip worth showing.
-	const hasFields = $derived(countAlone || choices.some((c) => c.kind !== ITEMS_KIND));
+	const hasFields = $derived(
+		countAlone || choices.some((c) => c.kind !== ITEMS_KIND && c.kind !== CONNECTIONS_KIND)
+	);
 	// Whether a total can be added: a field to total, or (quietly) counting the items.
 	const canAdd = $derived(hasFields || quietAdd);
 	// Nothing to show and nothing to total but the count: only the button, no heading or text.
@@ -228,7 +240,7 @@
 
 	/** The split chosen in the dialog, as the part of a total that says so. */
 	const splitPart = (): Pick<Total, 'by' | 'of'> => {
-		if (by === '') return {};
+		if (by === '' || chosenField?.field.on === 'connections') return {};
 		if (isSplit(by)) return { by };
 		const [part, value] = by.split(/:(.*)/);
 		if (!isPlacePart(part)) return {};
@@ -240,7 +252,7 @@
 	// Splitting by where something is: each part of each location field's address.
 	const placeSplits = $derived(
 		choices
-			.filter((choice) => choice.kind === 'location')
+			.filter((choice) => choice.kind === 'location' && choice.field.on === undefined)
 			.flatMap((choice) =>
 				PLACE_PARTS.map((part) => ({
 					value: `${part}:${choice.value}`,
@@ -258,6 +270,7 @@
 
 	function pickField(value: string) {
 		fieldValue = value;
+		by = '';
 		const options = functionsFor(choices.find((c) => c.value === value)?.kind ?? '');
 		if (!options.includes(fn)) fn = options[0] ?? 'sum';
 	}
@@ -433,7 +446,10 @@
 					{/each}
 				</NativeSelect.Root>
 			</div>
-			<div class="space-y-1.5" hidden={chosenField?.kind === ITEMS_KIND}>
+			<div
+				class="space-y-1.5"
+				hidden={chosenField?.kind === ITEMS_KIND || chosenField?.kind === CONNECTIONS_KIND}
+			>
 				<Label for="{addId}-fn">Show the</Label>
 				<NativeSelect.Root
 					id="{addId}-fn"
@@ -452,6 +468,7 @@
 				<NativeSelect.Root
 					id="{addId}-by"
 					value={by}
+					disabled={chosenField?.field.on === 'connections'}
 					onchange={(e) => (by = e.currentTarget.value)}
 				>
 					<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>

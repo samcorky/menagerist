@@ -59,7 +59,9 @@ def _scalar(kind: str, raw: object, fn: str = "count") -> _Value | None:
     return raw if isinstance(raw, str) else None
 
 
-def _read(node: Node, measure: ResolvedMeasure) -> tuple[str | None, _Value | None]:
+def _read(
+    node: Node | Edge, measure: ResolvedMeasure
+) -> tuple[str | None, _Value | None]:
     """The currency (money only) and value a node gives the measure, if any."""
     kind = measure.kind or ""
     for source in measure.sources:
@@ -78,7 +80,7 @@ def _read(node: Node, measure: ResolvedMeasure) -> tuple[str | None, _Value | No
     return None, None
 
 
-def _holds(node: Node, measure: ResolvedMeasure) -> bool:
+def _holds(node: Node | Edge, measure: ResolvedMeasure) -> bool:
     """Whether the node's type has the field the measure reads."""
     return any(node.type in source.types for source in measure.sources)
 
@@ -97,9 +99,9 @@ def _apply(fn: str, values: Sequence[_Value]) -> float | int | str | None:
 
 
 def measure_values(
-    nodes: Iterable[Node], measures: Sequence[ResolvedMeasure]
+    nodes: Iterable[Node | Edge], measures: Sequence[ResolvedMeasure]
 ) -> list[MeasureValue]:
-    """One value per measure over the nodes the query matched."""
+    """One value per measure over the nodes the query matched, or their connections."""
     matched = list(nodes)
     answers: list[MeasureValue] = []
     for measure in measures:

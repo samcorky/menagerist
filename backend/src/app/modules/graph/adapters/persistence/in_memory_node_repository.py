@@ -456,6 +456,20 @@ class InMemoryNodeRepository:
         hits = self._matching(scope, resolved)
         return measure_values((hit.node for hit in hits), measures)
 
+    async def aggregate_connections(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        measures: Sequence[ResolvedMeasure],
+    ) -> builtins.list[MeasureValue]:
+        """Evaluate each measure over the connections touching the matching nodes."""
+        edges: dict[uuid.UUID, Edge] = {}
+        for hit in self._matching(scope, resolved):
+            for edge, _far in self.connected(hit.node.id, scope):
+                edges[edge.id] = edge
+        return measure_values(edges.values(), measures)
+
     async def aggregate_groups(
         self,
         *,
