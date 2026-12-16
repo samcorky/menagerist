@@ -57252,6 +57252,33 @@
           }
         ]
       },
+      "NodeConnectionMatchResponse": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item",
+            "description": "The name of the item at the connection's other end."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "The text on the connection that matched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "text"
+        ],
+        "title": "NodeConnectionMatchResponse",
+        "description": "The connection that held the text a search found an item by.",
+        "examples": [
+          {
+            "item": "Corner shop",
+            "text": "Signed copy"
+          }
+        ]
+      },
       "NodeContentsEntryResponse": {
         "properties": {
           "item": {
@@ -58178,6 +58205,17 @@
               }
             ],
             "description": "For an item with no cover, the picture a source it is matched to offers, shown live and not stored. Only lists, searches and the random pick fill it in; null if there is none, the item has a cover, or this response does not say."
+          },
+          "matched_connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeConnectionMatchResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an item a text search found by text on one of its connections, which one. Only lists that read connections fill it in, and only where the item's own words do not explain the match; null otherwise."
           },
           "cover_thumbnail_url": {
             "anyOf": [

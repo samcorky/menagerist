@@ -637,7 +637,7 @@ An add-on item of a base item type inherits that type's cover style, read throug
 
 **Accents:** matching is accent-insensitive on the server (`unaccent`) and in the local filters and match context (`foldText`), so "cafe" matches "Café" and the reverse.
 
-**Connection text (#1354):** the search box says why an item was found by text on a connection. `ItemSource` reads the item's first 50 connections, and when no word of the item itself matches, the first connection holding the text gives `via_item` (the item at its other end) and `via_text` on the hit; the popup shows "Connection to Corner shop: Signed copy". The Items page and collection lists do not say it yet.
+**Connection text (#1354):** the search box says why an item was found by text on a connection. `ItemSource` reads the item's first 50 connections, and when no word of the item itself matches, the first connection holding the text gives `via_item` (the item at its other end) and `via_text` on the hit; the popup shows "Connection to Corner shop: Signed copy". `find_connection_matches` (graph application) does the reading for both: `ListNodes` returns it as `connection_matches` when `connections` and `q` are set, `NodeResponse.matched_connection` carries it, and the Items page and collection lists show it on the card. The search box reads it from the same list.
 
 **Consequence:** one keystroke burst costs up to two requests (items, collections); a single endpoint would cut that and allow cross-group ranking.
 

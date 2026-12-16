@@ -13,8 +13,6 @@ from app.modules.graph.adapters.persistence.in_memory_external_conditions import
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
-from app.modules.graph.application.get_node import GetNode
-from app.modules.graph.application.list_edges import ListEdges
 from app.modules.graph.application.list_nodes import ListNodes
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.node import Node
@@ -46,8 +44,6 @@ async def _source(poster_note: dict[str, object]) -> ItemSource:
     return ItemSource(
         ListNodes(repos, guard, InMemoryCollectionMembers()),
         ResolveCollection.__new__(ResolveCollection),
-        ListEdges(repos, guard),
-        GetNode(repos, guard),
     )
 
 

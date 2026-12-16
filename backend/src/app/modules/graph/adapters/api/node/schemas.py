@@ -21,6 +21,7 @@ from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
     from app.modules.graph.application.aggregate_nodes import AggregateNodesResult
+    from app.modules.graph.application.connection_matches import ConnectionMatch
     from app.modules.graph.application.map_nodes import MapNodesResult
     from app.modules.graph.application.preview_duplicate import DuplicatePreview
     from app.modules.graph.application.search_node_counts import SearchCount
@@ -347,6 +348,17 @@ class PromoteExtraSchemaFieldRequest(RequestModel):
     node_type_id: uuid.UUID = Field(description="The item type to move the field to.")
 
 
+class NodeConnectionMatchResponse(BaseModel):
+    """The connection that held the text a search found an item by."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"item": "Corner shop", "text": "Signed copy"}]}
+    )
+
+    item: str = Field(description="The name of the item at the connection's other end.")
+    text: str = Field(description="The text on the connection that matched.")
+
+
 class NodeSourcePictureResponse(BaseModel):
     """A picture a source offers for an item, shown live and credited to it."""
 
@@ -402,6 +414,12 @@ class NodeResponse(BaseModel):
         + "does not say.",
         default=None,
     )
+    matched_connection: NodeConnectionMatchResponse | None = Field(
+        description="For an item a text search found by text on one of its "
+        + "connections, which one. Only lists that read connections fill it in, and "
+        + "only where the item's own words do not explain the match; null otherwise.",
+        default=None,
+    )
     cover_thumbnail_url: str | None = Field(
         description="Where to fetch its cover's thumbnail. Only lists, searches and "
         + "the random pick fill it in, so a card can show its picture without a "
@@ -416,10 +434,18 @@ class NodeResponse(BaseModel):
         *,
         cover_thumbnail_url: str | None = None,
         source_picture: SourcePicture | None = None,
+        matched_connection: ConnectionMatch | None = None,
     ) -> NodeResponse:
         """Build a response from a domain `Node`."""
         return cls(
             cover_thumbnail_url=cover_thumbnail_url,
+            matched_connection=(
+                None
+                if matched_connection is None
+                else NodeConnectionMatchResponse(
+                    item=matched_connection.item, text=matched_connection.text
+                )
+            ),
             source_picture=(
                 None
                 if source_picture is None
