@@ -38,6 +38,57 @@ async function openWithSlash(page: Page, path = '/') {
 	await expect(popup(page)).toBeVisible();
 }
 
+test('an item found by text on a connection says which connection held it', async ({
+	page,
+	request
+}) => {
+	const label = uniqueName('Bought from');
+	const created = await request.post('/api/v1/edge-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			reverse_label: 'Sold to',
+			directional: true,
+			attributes_schema: {
+				type: 'object',
+				properties: { note: { type: 'string', title: 'Note' } }
+			}
+		}
+	});
+	expect(created.status(), await created.text()).toBe(201);
+	const edgeType = (await created.json()) as { id: string; slug: string };
+	const poster = await makeItem(request, uniqueName('Poster'));
+	const shop = await makeItem(request, uniqueName('Corner shop'));
+	const word = uniqueName('Signedcopy').replace(/[^a-z0-9]/gi, '');
+	const edge = await request.post('/api/v1/edges', {
+		data: {
+			source_id: poster.id,
+			target_id: shop.id,
+			type: edgeType.slug,
+			attributes: { note: word }
+		}
+	});
+	expect(edge.status(), await edge.text()).toBe(201);
+	const edgeId = ((await edge.json()) as { id: string }).id;
+
+	try {
+		await openWithSlash(page);
+		await input(page).fill(word);
+		const row = popup(page).getByRole('option', { name: new RegExp(`^${poster.name}`) });
+		await expect(row).toContainText(`Connection to ${shop.name}: ${word}`);
+		await expect(
+			popup(page).getByRole('option', { name: new RegExp(`^${shop.name}`) })
+		).toContainText(`Connection to ${poster.name}: ${word}`);
+		const shots = process.env.SHOTS_DIR;
+		if (shots) await page.screenshot({ path: `${shots}/search-connection.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		if (shots) await page.screenshot({ path: `${shots}/search-connection-phone.png` });
+	} finally {
+		await request.delete(`/api/v1/edges/${edgeId}`);
+		await request.delete(`/api/v1/edge-types/${edgeType.id}`);
+	}
+});
+
 test('/ opens the popup with the input focused and a hint', async ({ page }) => {
 	await openWithSlash(page);
 	await expect(input(page)).toBeFocused();

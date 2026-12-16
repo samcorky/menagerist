@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import '../src/lib/field-types/index';
-import { matchContext } from '../src/lib/search-context';
+import { connectionMatch, matchContext } from '../src/lib/search-context';
 import type { AttributesSchema } from '../src/lib/schema-types';
 
 const schema = {
@@ -111,5 +111,18 @@ describe('matchContext accents', () => {
 			matchContext({ name: 'Café', attributes: { director: 'cafe' } }, schema, 'cafe')
 		).toBeNull();
 		expect(matchContext({ name: 'x', description: 'Un café' }, schema, 'cafe')).toBeNull();
+	});
+});
+
+describe('connectionMatch', () => {
+	it('names the item at the other end and the text held', () => {
+		expect(connectionMatch({ via_item: 'Corner shop', via_text: 'Signed copy' })).toEqual({
+			label: 'Connection to Corner shop',
+			text: 'Signed copy'
+		});
+	});
+	it('is null when no connection held the text', () => {
+		expect(connectionMatch({})).toBeNull();
+		expect(connectionMatch({ via_item: null, via_text: null })).toBeNull();
 	});
 });

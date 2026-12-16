@@ -47,7 +47,7 @@
 		type PaletteGroup,
 		type StaticRoute
 	} from '$lib/palette-search';
-	import { matchContext } from '$lib/search-context';
+	import { connectionMatch, matchContext } from '$lib/search-context';
 	import { effectiveSchema } from '$lib/node-types';
 	import {
 		collectionsAtCap,
@@ -279,7 +279,7 @@
 		const found = { name: item.title, description: item.description, attributes: item.attributes };
 		return resultSubtitle(
 			type ? typeNames(types).path(type.slug) : null,
-			matchContext(found, schema, query)
+			matchContext(found, schema, query) ?? connectionMatch(item)
 		);
 	}
 
