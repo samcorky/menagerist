@@ -441,128 +441,130 @@
 	<ResponsiveDialog.Content
 		title="New token"
 		size="md"
+		pinned
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
 			nameEl?.focus();
 		}}
 	>
-		<form class="mt-4 space-y-4" onsubmit={handleCreate}>
-			{#if createError}
-				<Alert.Root variant="destructive" role="alert">
-					<Alert.Description>{createError}</Alert.Description>
-				</Alert.Root>
-			{/if}
-			{#if grantableError}
-				<Alert.Root variant="destructive" role="alert">
-					<Alert.Description>{grantableError}</Alert.Description>
-				</Alert.Root>
-			{/if}
-
-			<div class="space-y-1.5">
-				<Label for="token-name">Name</Label>
-				<Input
-					id="token-name"
-					bind:ref={nameEl}
-					name="token_name"
-					class="pointer-coarse:h-11"
-					autocomplete="off"
-					required
-					placeholder="For example, Home server"
-					disabled={creating}
-					bind:value={name}
-				/>
-			</div>
-
-			<div class="space-y-1.5">
-				<HiddenUsername username={auth.user?.username ?? ''} />
-				<Label for="token-password">Your password</Label>
-				<PasswordInput
-					id="token-password"
-					name="current_password"
-					autocomplete="current-password"
-					required
-					disabled={creating}
-					bind:value={password}
-				/>
-				<p class="text-xs text-muted-foreground">We ask for it to make sure it is you.</p>
-			</div>
-
-			<fieldset class="space-y-2" disabled={creating}>
-				<legend class="text-sm font-medium">Access</legend>
-				{#each Object.entries(TOKEN_PRESETS) as [key, label] (key)}
-					<label
-						class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 has-[:checked]:border-primary pointer-coarse:min-h-11"
-					>
-						<input
-							type="radio"
-							name="token_preset"
-							class="size-4 accent-primary"
-							value={key}
-							checked={preset === key}
-							onchange={() => choosePreset(key as TokenPreset)}
-						/>
-						<span class="text-sm">{label}</span>
-					</label>
-				{/each}
-				{#if preset === null}
-					<p class="text-xs text-muted-foreground">Custom access, set under Advanced.</p>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleCreate}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				{#if createError}
+					<Alert.Root variant="destructive" role="alert">
+						<Alert.Description>{createError}</Alert.Description>
+					</Alert.Root>
 				{/if}
-			</fieldset>
+				{#if grantableError}
+					<Alert.Root variant="destructive" role="alert">
+						<Alert.Description>{grantableError}</Alert.Description>
+					</Alert.Root>
+				{/if}
 
-			<Collapsible.Root bind:open={advancedOpen}>
-				<Collapsible.Trigger
-					class="group flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline pointer-coarse:min-h-11"
-				>
-					Advanced
-					<ChevronDown
-						class="size-4 transition-transform duration-150 group-data-[state=open]:rotate-180"
+				<div class="space-y-1.5">
+					<Label for="token-name">Name</Label>
+					<Input
+						id="token-name"
+						bind:ref={nameEl}
+						name="token_name"
+						class="pointer-coarse:h-11"
+						autocomplete="off"
+						required
+						placeholder="For example, Home server"
+						disabled={creating}
+						bind:value={name}
 					/>
-				</Collapsible.Trigger>
-				<Collapsible.Content class="-m-1 space-y-2 p-1 pt-2">
-					{#each visibleAreas as area (area.id)}
-						<div class="flex items-center justify-between gap-3">
-							<Label for={`token-area-${area.id}`}>{area.label}</Label>
-							<NativeSelect
-								id={`token-area-${area.id}`}
-								class="pointer-coarse:[&_select]:h-11"
-								aria-label={accessLabel(area.id)}
-								disabled={creating}
-								value={selection[area.id] ?? 'none'}
-								onchange={(e) =>
-									setAccess(area.id, (e.target as HTMLSelectElement).value as AreaAccess)}
-							>
-								<NativeSelectOption value="none">No access</NativeSelectOption>
-								{#if canGrant(area.id, 'read')}
-									<NativeSelectOption value="read">Read</NativeSelectOption>
-								{/if}
-								{#if canGrant(area.id, 'write')}
-									<NativeSelectOption value="write">Read and write</NativeSelectOption>
-								{/if}
-							</NativeSelect>
-						</div>
+				</div>
+
+				<div class="space-y-1.5">
+					<HiddenUsername username={auth.user?.username ?? ''} />
+					<Label for="token-password">Your password</Label>
+					<PasswordInput
+						id="token-password"
+						name="current_password"
+						autocomplete="current-password"
+						required
+						disabled={creating}
+						bind:value={password}
+					/>
+					<p class="text-xs text-muted-foreground">We ask for it to make sure it is you.</p>
+				</div>
+
+				<fieldset class="space-y-2" disabled={creating}>
+					<legend class="text-sm font-medium">Access</legend>
+					{#each Object.entries(TOKEN_PRESETS) as [key, label] (key)}
+						<label
+							class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 has-[:checked]:border-primary pointer-coarse:min-h-11"
+						>
+							<input
+								type="radio"
+								name="token_preset"
+								class="size-4 accent-primary"
+								value={key}
+								checked={preset === key}
+								onchange={() => choosePreset(key as TokenPreset)}
+							/>
+							<span class="text-sm">{label}</span>
+						</label>
 					{/each}
-				</Collapsible.Content>
-			</Collapsible.Root>
+					{#if preset === null}
+						<p class="text-xs text-muted-foreground">Custom access, set under Advanced.</p>
+					{/if}
+				</fieldset>
 
-			<div class="space-y-1.5">
-				<Label for="token-expiry">Expires after</Label>
-				<NativeSelect
-					id="token-expiry"
-					class="w-full pointer-coarse:[&_select]:h-11"
-					disabled={creating}
-					bind:value={expiryDays}
-				>
-					{#each EXPIRY_OPTIONS as option (option.days)}
-						<NativeSelectOption value={option.days}>{option.label}</NativeSelectOption>
-					{/each}
-				</NativeSelect>
-			</div>
+				<Collapsible.Root bind:open={advancedOpen}>
+					<Collapsible.Trigger
+						class="group flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline pointer-coarse:min-h-11"
+					>
+						Advanced
+						<ChevronDown
+							class="size-4 transition-transform duration-150 group-data-[state=open]:rotate-180"
+						/>
+					</Collapsible.Trigger>
+					<Collapsible.Content class="-m-1 space-y-2 p-1 pt-2">
+						{#each visibleAreas as area (area.id)}
+							<div class="flex items-center justify-between gap-3">
+								<Label for={`token-area-${area.id}`}>{area.label}</Label>
+								<NativeSelect
+									id={`token-area-${area.id}`}
+									class="pointer-coarse:[&_select]:h-11"
+									aria-label={accessLabel(area.id)}
+									disabled={creating}
+									value={selection[area.id] ?? 'none'}
+									onchange={(e) =>
+										setAccess(area.id, (e.target as HTMLSelectElement).value as AreaAccess)}
+								>
+									<NativeSelectOption value="none">No access</NativeSelectOption>
+									{#if canGrant(area.id, 'read')}
+										<NativeSelectOption value="read">Read</NativeSelectOption>
+									{/if}
+									{#if canGrant(area.id, 'write')}
+										<NativeSelectOption value="write">Read and write</NativeSelectOption>
+									{/if}
+								</NativeSelect>
+							</div>
+						{/each}
+					</Collapsible.Content>
+				</Collapsible.Root>
 
-			{#if grants.length === 0 && grantable.length > 0}
-				<p class="text-xs text-muted-foreground">Give the token access to at least one area.</p>
-			{/if}
+				<div class="space-y-1.5">
+					<Label for="token-expiry">Expires after</Label>
+					<NativeSelect
+						id="token-expiry"
+						class="w-full pointer-coarse:[&_select]:h-11"
+						disabled={creating}
+						bind:value={expiryDays}
+					>
+						{#each EXPIRY_OPTIONS as option (option.days)}
+							<NativeSelectOption value={option.days}>{option.label}</NativeSelectOption>
+						{/each}
+					</NativeSelect>
+				</div>
 
-			<ResponsiveDialog.Footer class="mt-0">
+				{#if grants.length === 0 && grantable.length > 0}
+					<p class="text-xs text-muted-foreground">Give the token access to at least one area.</p>
+				{/if}
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button
 					type="button"
 					variant="outline"
@@ -594,52 +596,54 @@
 	<ResponsiveDialog.Content
 		title="Regenerate token"
 		size="md"
+		pinned
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
 			rotatePasswordEl?.focus();
 		}}
 	>
-		<form class="mt-4 space-y-4" onsubmit={handleRotate}>
-			<ResponsiveDialog.Description class="text-sm text-muted-foreground">
-				{rotateTarget?.name ?? ''} will get a new value with the same access. The old one stops working
-				straight away.
-			</ResponsiveDialog.Description>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleRotate}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<ResponsiveDialog.Description class="text-sm text-muted-foreground">
+					{rotateTarget?.name ?? ''} will get a new value with the same access. The old one stops working
+					straight away.
+				</ResponsiveDialog.Description>
 
-			{#if rotateError}
-				<Alert.Root variant="destructive" role="alert">
-					<Alert.Description>{rotateError}</Alert.Description>
-				</Alert.Root>
-			{/if}
+				{#if rotateError}
+					<Alert.Root variant="destructive" role="alert">
+						<Alert.Description>{rotateError}</Alert.Description>
+					</Alert.Root>
+				{/if}
 
-			<div class="space-y-1.5">
-				<HiddenUsername username={auth.user?.username ?? ''} />
-				<Label for="rotate-password">Your password</Label>
-				<PasswordInput
-					id="rotate-password"
-					bind:ref={rotatePasswordEl}
-					name="current_password"
-					autocomplete="current-password"
-					required
-					disabled={rotating}
-					bind:value={rotatePassword}
-				/>
-			</div>
+				<div class="space-y-1.5">
+					<HiddenUsername username={auth.user?.username ?? ''} />
+					<Label for="rotate-password">Your password</Label>
+					<PasswordInput
+						id="rotate-password"
+						bind:ref={rotatePasswordEl}
+						name="current_password"
+						autocomplete="current-password"
+						required
+						disabled={rotating}
+						bind:value={rotatePassword}
+					/>
+				</div>
 
-			<div class="space-y-1.5">
-				<Label for="rotate-expiry">Expires after</Label>
-				<NativeSelect
-					id="rotate-expiry"
-					class="w-full pointer-coarse:[&_select]:h-11"
-					disabled={rotating}
-					bind:value={rotateExpiryDays}
-				>
-					{#each EXPIRY_OPTIONS as option (option.days)}
-						<NativeSelectOption value={option.days}>{option.label}</NativeSelectOption>
-					{/each}
-				</NativeSelect>
-			</div>
-
-			<ResponsiveDialog.Footer class="mt-0">
+				<div class="space-y-1.5">
+					<Label for="rotate-expiry">Expires after</Label>
+					<NativeSelect
+						id="rotate-expiry"
+						class="w-full pointer-coarse:[&_select]:h-11"
+						disabled={rotating}
+						bind:value={rotateExpiryDays}
+					>
+						{#each EXPIRY_OPTIONS as option (option.days)}
+							<NativeSelectOption value={option.days}>{option.label}</NativeSelectOption>
+						{/each}
+					</NativeSelect>
+				</div>
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button
 					type="button"
 					variant="outline"
@@ -672,9 +676,9 @@
 		if (!open) closeSecret();
 	}}
 >
-	<ResponsiveDialog.Content title="Your new token" size="lg">
+	<ResponsiveDialog.Content title="Your new token" size="lg" pinned>
 		{#if secret}
-			<div class="mt-4 space-y-4">
+			<ResponsiveDialog.Body class="space-y-4 px-1">
 				<Alert.Root>
 					<Alert.Title>Copy it now</Alert.Title>
 					<Alert.Description>
@@ -722,11 +726,10 @@
 							>{curlSample}</code
 						></pre>
 				</div>
-
-				<ResponsiveDialog.Footer class="mt-0 gap-0">
-					<Button type="button" class="pointer-coarse:h-11" onclick={closeSecret}>Done</Button>
-				</ResponsiveDialog.Footer>
-			</div>
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer class="gap-0">
+				<Button type="button" class="pointer-coarse:h-11" onclick={closeSecret}>Done</Button>
+			</ResponsiveDialog.Footer>
 		{/if}
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
