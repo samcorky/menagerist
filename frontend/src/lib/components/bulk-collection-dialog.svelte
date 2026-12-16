@@ -72,33 +72,35 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={(value) => !sending && onOpenChange(value)}>
-	<ResponsiveDialog.Content title="Add {itemCount(ids.length)} to a collection">
-		<form class="mt-4 space-y-4" onsubmit={submit}>
-			{#if loadFailed}
-				<p class="text-sm text-muted-foreground">Couldn't load your collections.</p>
-			{:else if collections !== null && manual.length === 0}
-				<p class="text-sm text-muted-foreground">
-					You have no collections to add to yet. Create one from the Collections page.
-				</p>
-			{:else}
-				<div class="space-y-1.5">
-					<Label for="bulk-collection">Collection</Label>
-					<NativeSelect.Root
-						id="bulk-collection"
-						bind:value={chosen}
-						disabled={collections === null}
-					>
-						<NativeSelect.Option value="">Choose a collection</NativeSelect.Option>
-						{#each manual as collection (collection.id)}
-							<NativeSelect.Option value={collection.id}>{collection.name}</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-				</div>
-			{/if}
-			{#if error}
-				<p role="alert" class="text-sm text-destructive">{error}</p>
-			{/if}
-			<ResponsiveDialog.Footer class="mt-0">
+	<ResponsiveDialog.Content title="Add {itemCount(ids.length)} to a collection" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={submit}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				{#if loadFailed}
+					<p class="text-sm text-muted-foreground">Couldn't load your collections.</p>
+				{:else if collections !== null && manual.length === 0}
+					<p class="text-sm text-muted-foreground">
+						You have no collections to add to yet. Create one from the Collections page.
+					</p>
+				{:else}
+					<div class="space-y-1.5">
+						<Label for="bulk-collection">Collection</Label>
+						<NativeSelect.Root
+							id="bulk-collection"
+							bind:value={chosen}
+							disabled={collections === null}
+						>
+							<NativeSelect.Option value="">Choose a collection</NativeSelect.Option>
+							{#each manual as collection (collection.id)}
+								<NativeSelect.Option value={collection.id}>{collection.name}</NativeSelect.Option>
+							{/each}
+						</NativeSelect.Root>
+					</div>
+				{/if}
+				{#if error}
+					<p role="alert" class="text-sm text-destructive">{error}</p>
+				{/if}
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={sending || !chosen}>
 					{sending ? 'Adding…' : 'Add'}

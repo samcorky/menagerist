@@ -74,39 +74,41 @@
 </script>
 
 <ResponsiveDialog.Root {open} {onOpenChange}>
-	<ResponsiveDialog.Content title="Edit list" size="md">
-		<form class="mt-4 space-y-4" onsubmit={handleSubmit} novalidate>
-			<div class="space-y-1.5">
-				<Label for="edit-list-label">Label</Label>
-				<Input
-					id="edit-list-label"
-					bind:value={form.label}
-					required
-					aria-invalid={labelError !== '' || undefined}
-					aria-describedby={labelError ? 'edit-list-label-error' : undefined}
-				/>
-				{#if labelError}
-					<p id="edit-list-label-error" class="text-sm text-destructive">{labelError}</p>
-				{/if}
-			</div>
-			<div class="space-y-1.5">
-				<Label for="edit-list-description">Description</Label>
-				<Input id="edit-list-description" bind:value={form.description} placeholder="Optional" />
-			</div>
-			<div class="space-y-1.5">
-				<Label for="edit-list-options">Options</Label>
-				<Textarea
-					id="edit-list-options"
-					bind:value={form.optionsText}
-					placeholder="One option per line"
-					aria-invalid={optionsError !== '' || undefined}
-					aria-describedby={optionsError ? 'edit-list-options-error' : undefined}
-				/>
-				{#if optionsError}
-					<p id="edit-list-options-error" class="text-sm text-destructive">{optionsError}</p>
-				{/if}
-			</div>
-			<ResponsiveDialog.Footer class="mt-0">
+	<ResponsiveDialog.Content title="Edit list" size="md" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleSubmit} novalidate>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="edit-list-label">Label</Label>
+					<Input
+						id="edit-list-label"
+						bind:value={form.label}
+						required
+						aria-invalid={labelError !== '' || undefined}
+						aria-describedby={labelError ? 'edit-list-label-error' : undefined}
+					/>
+					{#if labelError}
+						<p id="edit-list-label-error" class="text-sm text-destructive">{labelError}</p>
+					{/if}
+				</div>
+				<div class="space-y-1.5">
+					<Label for="edit-list-description">Description</Label>
+					<Input id="edit-list-description" bind:value={form.description} placeholder="Optional" />
+				</div>
+				<div class="space-y-1.5">
+					<Label for="edit-list-options">Options</Label>
+					<Textarea
+						id="edit-list-options"
+						bind:value={form.optionsText}
+						placeholder="One option per line"
+						aria-invalid={optionsError !== '' || undefined}
+						aria-describedby={optionsError ? 'edit-list-options-error' : undefined}
+					/>
+					{#if optionsError}
+						<p id="edit-list-options-error" class="text-sm text-destructive">{optionsError}</p>
+					{/if}
+				</div>
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="submit" disabled={saving}>
 					{saving ? 'Saving…' : 'Save'}

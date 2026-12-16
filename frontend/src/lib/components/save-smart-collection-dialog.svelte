@@ -75,32 +75,34 @@
 </script>
 
 <ResponsiveDialog.Root {open} onOpenChange={handleOpenChange}>
-	<ResponsiveDialog.Content {title} size="md">
-		<form class="mt-4 space-y-4" onsubmit={handleSubmit} novalidate>
-			<p class="text-sm text-muted-foreground">
-				{intro}
-			</p>
-			<div class="space-y-1.5">
-				<Label for="{nameId}-name">Name</Label>
-				<Input
-					id="{nameId}-name"
-					bind:ref={nameEl}
-					bind:value={name}
-					maxlength={MAX_COLLECTION_NAME_LENGTH}
-					required
-					autocomplete="off"
-					aria-invalid={showNameHint}
-					aria-describedby={showNameHint ? `${nameId}-hint` : undefined}
-					onblur={() => (touched = true)}
-				/>
-				{#if showNameHint}
-					<p id="{nameId}-hint" class="text-sm text-destructive">{nameHint}</p>
+	<ResponsiveDialog.Content {title} size="md" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleSubmit} novalidate>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<p class="text-sm text-muted-foreground">
+					{intro}
+				</p>
+				<div class="space-y-1.5">
+					<Label for="{nameId}-name">Name</Label>
+					<Input
+						id="{nameId}-name"
+						bind:ref={nameEl}
+						bind:value={name}
+						maxlength={MAX_COLLECTION_NAME_LENGTH}
+						required
+						autocomplete="off"
+						aria-invalid={showNameHint}
+						aria-describedby={showNameHint ? `${nameId}-hint` : undefined}
+						onblur={() => (touched = true)}
+					/>
+					{#if showNameHint}
+						<p id="{nameId}-hint" class="text-sm text-destructive">{nameHint}</p>
+					{/if}
+				</div>
+				{#if saveError}
+					<p role="alert" class="text-sm text-destructive">{saveError}</p>
 				{/if}
-			</div>
-			{#if saveError}
-				<p role="alert" class="text-sm text-destructive">{saveError}</p>
-			{/if}
-			<ResponsiveDialog.Footer class="mt-0">
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => handleOpenChange(false)}>
 					Cancel
 				</Button>
