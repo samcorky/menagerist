@@ -135,3 +135,59 @@ async def test_purging_an_item_clears_memberships_links_and_its_own_media() -> N
         )
         == []
     )
+
+
+async def test_purging_connections_deletes_their_own_media_only() -> None:
+    """A connection's files go; a picture another connection also uses stays."""
+    media, storage = make_in_memory_repos(), InMemoryMediaStorage()
+    edge, other_edge, item = uuid.uuid7(), uuid.uuid7(), uuid.uuid7()
+    own, shared, on_item = (
+        await _asset(media, storage),
+        await _asset(media, storage),
+        await _asset(media, storage),
+    )
+    for asset, target in ((own, edge), (shared, edge), (shared, other_edge)):
+        await media.attachments.add(
+            MediaAttachment.for_edge(asset_id=asset.id, edge_id=target)
+        )
+    await media.attachments.add(
+        MediaAttachment.for_node(asset_id=on_item.id, node_id=item)
+    )
+
+    @asynccontextmanager
+    async def read() -> AsyncIterator[MediaRepos]:
+        yield media
+
+    purger = ItemDependentsPurger(
+        guard=get_access_guard(),
+        storage=storage,
+        collections_uow=lambda: create_in_memory_collections_uow(
+            CollectionsRepos(
+                collections=InMemoryCollectionRepository(),
+                memberships=InMemoryMembershipRepository(
+                    InMemoryCollectionRepository()
+                ),
+            )
+        ),
+        media_uow=lambda: create_in_memory_media_uow(media),
+        enrichment_uow=lambda: create_in_memory_enrichment_uow(
+            EnrichmentRepos(
+                links=InMemoryEnrichmentLinkRepository(),
+                type_sources=InMemoryTypeSourceRepository(),
+                runs=InMemoryEnrichmentRunRepository(),
+                rejections=InMemoryRejectedMatchRepository(),
+            )
+        ),
+        media_read=read,
+    )
+
+    await purger.purge_for_edges([edge])
+
+    everyone = ContentFilter.everyone()
+    assert await media.assets.get(own.id, scope=everyone) is None
+    assert await media.assets.get(shared.id, scope=everyone) is shared
+    assert await media.assets.get(on_item.id, scope=everyone) is on_item
+    assert set(storage._files) == {
+        (shared.id, MediaStatus.ATTACHED.value),
+        (on_item.id, MediaStatus.ATTACHED.value),
+    }

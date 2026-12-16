@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -36,6 +37,9 @@ from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
 ALICE = Actor(id=uuid.UUID(int=101), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=102), roles=frozenset({"member"}))
 GUARD = InMemoryAccessGuard()
@@ -46,9 +50,13 @@ class _Dependents:
 
     def __init__(self) -> None:
         self.purged: list[uuid.UUID] = []
+        self.purged_edges: list[uuid.UUID] = []
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         self.purged.append(item_id)
+
+    async def purge_for_edges(self, edge_ids: Collection[uuid.UUID]) -> None:
+        self.purged_edges.extend(edge_ids)
 
 
 def _repos() -> GraphRepos:
@@ -233,6 +241,7 @@ async def test_purge_removes_the_item_its_connections_and_dependents() -> None:
     everyone = ContentFilter.everyone()
     assert uow.committed
     assert dependents.purged == [item.id]
+    assert sorted(dependents.purged_edges) == sorted(e.id for e in edges)
     assert await repos.nodes.get_deleted(item.id, scope=everyone) is None
     assert await repos.nodes.get(other.id, scope=everyone) is not None
     assert await repos.edges.get(edges[0].id, scope=everyone) is None

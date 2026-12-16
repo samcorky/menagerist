@@ -110,7 +110,7 @@ def _validate_references(
     references = {
         "edges": (("source_id", "nodes"), ("target_id", "nodes")),
         "collection_members": (("collection_id", "collections"), ("item_id", "nodes")),
-        "media_attachments": (("asset_id", "media_assets"), ("target_id", "nodes")),
+        "media_attachments": (("asset_id", "media_assets"),),
         "node_favourites": (("node_id", "nodes"),),
         "enrichment_links": (("item_id", "nodes"),),
         "enrichment_rejected_matches": (("item_id", "nodes"),),
@@ -121,5 +121,14 @@ def _validate_references(
             raise CorruptBackupError(
                 "User archive references content outside the import."
             )
-    if name == "media_attachments" and row.get("target_type") != "node":
-        raise CorruptBackupError("User archive has an unsupported attachment target.")
+    if name == "media_attachments":
+        # A file is on an item or a connection, and both come earlier in the archive.
+        parent = {"node": "nodes", "edge": "edges"}.get(str(row.get("target_type")))
+        if parent is None:
+            raise CorruptBackupError(
+                "User archive has an unsupported attachment target."
+            )
+        if str(row.get("target_id")) not in imported[parent]:
+            raise CorruptBackupError(
+                "User archive references content outside the import."
+            )

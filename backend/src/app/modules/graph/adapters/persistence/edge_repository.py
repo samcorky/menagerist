@@ -284,6 +284,15 @@ class SqlAlchemyEdgeRepository:
         await self._session.execute(delete(EdgeModel).where(EdgeModel.id == edge_id))
         await self._session.flush()
 
+    async def ids_for_node(self, node_id: uuid.UUID) -> builtins.list[uuid.UUID]:
+        """The ids of every edge, live or soft-deleted, touching `node_id`."""
+        result = await self._session.scalars(
+            select(EdgeModel.id).where(
+                or_(EdgeModel.source_id == node_id, EdgeModel.target_id == node_id)
+            )
+        )
+        return list(result)
+
     async def purge_for_node(self, node_id: uuid.UUID) -> None:
         """Hard-delete every edge, live or soft-deleted, touching `node_id`."""
         await self._session.execute(

@@ -57,12 +57,21 @@ class InMemoryUserDatabaseSnapshot:
             if str(row.get("collection_id")) in collections
             and str(row.get("item_id")) in nodes
         ]
+        edge_ids = {str(row.get("id")) for row in selected["edges"]}
         selected["media_attachments"] = [
             row
             for row in self.tables.get("media_attachments", [])
             if str(row.get("asset_id")) in assets
-            and row.get("target_type") == "node"
-            and str(row.get("target_id")) in nodes
+            and (
+                (
+                    row.get("target_type") == "node"
+                    and str(row.get("target_id")) in nodes
+                )
+                or (
+                    row.get("target_type") == "edge"
+                    and str(row.get("target_id")) in edge_ids
+                )
+            )
         ]
         # A link to an item the export leaves out (soft-deleted) would dangle.
         selected["enrichment_links"] = [

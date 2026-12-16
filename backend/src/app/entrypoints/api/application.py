@@ -65,6 +65,7 @@ from app.modules.identity.adapters.api.session_router import router as session_r
 from app.modules.identity.adapters.api.token_router import router as token_router
 from app.modules.identity.adapters.api.user_router import router as user_router
 from app.modules.media.adapters.api.media.router import (
+    edge_media_router,
     node_media_router,
     router as media_router,
 )
@@ -121,6 +122,7 @@ api_v1_router.include_router(edge_type_router)
 api_v1_router.include_router(area_router)
 api_v1_router.include_router(media_router)
 api_v1_router.include_router(node_media_router)
+api_v1_router.include_router(edge_media_router)
 api_v1_router.include_router(preset_router)
 api_v1_router.include_router(scheduling_router)
 api_v1_router.include_router(settings_router)

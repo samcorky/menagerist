@@ -19,6 +19,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		listNodeMedia,
+		listEdgeMedia,
 		uploadAndAttachMedia,
 		deleteMedia,
 		setMediaCover,
@@ -65,11 +66,15 @@
 	} from '$lib/media-selection';
 
 	let {
-		nodeId,
+		targetId,
+		targetType = 'node',
 		sets = [],
 		oncoverchange
 	}: {
-		nodeId: string;
+		/** The item, or the connection, whose files these are. */
+		targetId: string;
+		/** A connection's files are plain: no cover, no sets, no place taken from a photo. */
+		targetType?: 'node' | 'edge';
 		/** The item type's media sets, in order. With none, the item has one gallery. */
 		sets?: readonly MediaSet[];
 		/** Called after the item's cover changes here (set, removed, deleted or uploaded as one). */
@@ -185,7 +190,10 @@
 
 	async function loadMedia() {
 		loading = true;
-		const result = await listNodeMedia({ path: { node_id: nodeId } });
+		const result =
+			targetType === 'edge'
+				? await listEdgeMedia({ path: { edge_id: targetId } })
+				: await listNodeMedia({ path: { node_id: targetId } });
 		if (result.data) assets = result.data;
 		loading = false;
 	}
@@ -223,7 +231,7 @@
 
 		const hasExistingCover = coverIds.size > 0;
 		const firstImageIndex =
-			hasExistingCover || !coverAllowed(target)
+			targetType === 'edge' || hasExistingCover || !coverAllowed(target)
 				? -1
 				: list.findIndex((f) => f.type.startsWith('image/'));
 		const attributeKeys: ('cover' | undefined)[] = list.map((_, i) =>
@@ -237,8 +245,8 @@
 			const result = await uploadAndAttachMedia({
 				body: {
 					file,
-					target_type: 'node',
-					target_id: nodeId,
+					target_type: targetType,
+					target_id: targetId,
 					...(fieldKey ? { field_key: fieldKey } : {}),
 					...(attributeKey ? { attribute_key: attributeKey } : {})
 				}
@@ -255,7 +263,7 @@
 				if (entry.previewUrl) URL.revokeObjectURL(entry.previewUrl);
 				await loadMedia();
 				if (attributeKey === 'cover') oncoverchange?.();
-				void offerPhotoPlace(nodeId, result.data.taken_at);
+				if (targetType === 'node') void offerPhotoPlace(targetId, result.data.taken_at);
 			}
 		});
 	}
@@ -294,7 +302,7 @@
 	async function setCover(asset: NodeMediaItemResponse) {
 		const result = await setMediaCover({
 			path: { asset_id: asset.id },
-			body: { target_type: 'node', target_id: nodeId }
+			body: { target_type: 'node', target_id: targetId }
 		});
 		if (result.error) {
 			toast.error('Failed to set cover', { description: errorMessage(result.error) });
@@ -307,7 +315,7 @@
 	async function removeCover(asset: NodeMediaItemResponse) {
 		const result = await clearMediaCover({
 			path: { asset_id: asset.id },
-			query: { target_type: 'node', target_id: nodeId }
+			query: { target_type: 'node', target_id: targetId }
 		});
 		if (result.error) {
 			toast.error('Failed to remove cover', { description: errorMessage(result.error) });
@@ -371,7 +379,7 @@
 		if (coverIds.has(asset.id) && !coverAllowed(setFor(sets, key))) await removeCover(asset);
 		const result = await setMediaSet({
 			path: { asset_id: asset.id },
-			body: { target_type: 'node', target_id: nodeId, field_key: key }
+			body: { target_type: 'node', target_id: targetId, field_key: key }
 		});
 		if (result.error) {
 			toast.error("Couldn't move it", { description: errorMessage(result.error) });
@@ -559,7 +567,7 @@
 								</DropdownMenu.Trigger>
 								<DropdownMenu.Content align="end">
 									<DropdownMenu.Item onSelect={() => openViewer(asset)}>Open</DropdownMenu.Item>
-									{#if coverAllowed(setFor(sets, asset.field_key)) || coverIds.has(asset.id)}
+									{#if targetType === 'node' && (coverAllowed(setFor(sets, asset.field_key)) || coverIds.has(asset.id))}
 										<DropdownMenu.Item
 											onSelect={() =>
 												coverIds.has(asset.id) ? removeCover(asset) : setCover(asset)}
@@ -849,22 +857,24 @@
 		<p class="text-center text-xs text-muted-foreground">No files attached yet.</p>
 	{/if}
 
-	<SourcePictures
-		{nodeId}
-		{sets}
-		assets={displayAssets}
-		{providers}
-		{counts}
-		hasCover={coverIds.size > 0}
-		onsaved={async (asCover) => {
-			await loadMedia();
-			if (asCover) oncoverchange?.();
-		}}
-	/>
+	{#if targetType === 'node'}
+		<SourcePictures
+			nodeId={targetId}
+			{sets}
+			assets={displayAssets}
+			{providers}
+			{counts}
+			hasCover={coverIds.size > 0}
+			onsaved={async (asCover) => {
+				await loadMedia();
+				if (asCover) oncoverchange?.();
+			}}
+		/>
+	{/if}
 </div>
 
 <MediaViewer
-	{nodeId}
+	nodeId={targetType === 'node' ? targetId : undefined}
 	bind:open={viewerOpen}
 	bind:index={viewerIndex}
 	items={viewerImages}

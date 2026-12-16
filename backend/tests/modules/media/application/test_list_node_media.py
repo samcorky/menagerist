@@ -14,7 +14,11 @@ from app.modules.media.application.list_node_media import (
     ListNodeMediaQuery,
 )
 from app.modules.media.domain.media_asset import MediaAsset
-from app.modules.media.domain.media_attachment import AttachmentKey, MediaAttachment
+from app.modules.media.domain.media_attachment import (
+    AttachmentKey,
+    AttachmentTarget,
+    MediaAttachment,
+)
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
 
@@ -47,7 +51,7 @@ async def test_list_node_media_returns_attached_assets() -> None:
     await assets.add(asset)
     await attachments.add(MediaAttachment.for_node(asset_id=asset.id, node_id=node_id))
 
-    result = await use_case.handle(ListNodeMediaQuery(node_id=node_id), SYSTEM_ACTOR)
+    result = await use_case.handle(ListNodeMediaQuery(target_id=node_id), SYSTEM_ACTOR)
 
     assert len(result) == 1
     assert result[0].asset.id == asset.id
@@ -67,7 +71,7 @@ async def test_list_node_media_preserves_attribute_key() -> None:
         )
     )
 
-    result = await use_case.handle(ListNodeMediaQuery(node_id=node_id), SYSTEM_ACTOR)
+    result = await use_case.handle(ListNodeMediaQuery(target_id=node_id), SYSTEM_ACTOR)
 
     assert result[0].attribute_key is AttachmentKey.COVER
 
@@ -77,7 +81,7 @@ async def test_list_node_media_returns_empty_for_unattached_node() -> None:
     use_case, _, _ = _make_use_case()
 
     result = await use_case.handle(
-        ListNodeMediaQuery(node_id=uuid.uuid4()), SYSTEM_ACTOR
+        ListNodeMediaQuery(target_id=uuid.uuid4()), SYSTEM_ACTOR
     )
 
     assert result == []
@@ -91,7 +95,7 @@ async def test_list_node_media_skips_dangling_attachments() -> None:
     orphan_attachment = MediaAttachment.for_node(asset_id=uuid.uuid4(), node_id=node_id)
     await attachments.add(orphan_attachment)
 
-    result = await use_case.handle(ListNodeMediaQuery(node_id=node_id), SYSTEM_ACTOR)
+    result = await use_case.handle(ListNodeMediaQuery(target_id=node_id), SYSTEM_ACTOR)
 
     assert result == []
 
@@ -109,7 +113,7 @@ async def test_list_node_media_excludes_other_nodes() -> None:
     await attachments.add(MediaAttachment.for_node(asset_id=asset_a.id, node_id=node_a))
     await attachments.add(MediaAttachment.for_node(asset_id=asset_b.id, node_id=node_b))
 
-    result = await use_case.handle(ListNodeMediaQuery(node_id=node_a), SYSTEM_ACTOR)
+    result = await use_case.handle(ListNodeMediaQuery(target_id=node_a), SYSTEM_ACTOR)
 
     assert len(result) == 1
     assert result[0].asset.id == asset_a.id
@@ -129,9 +133,35 @@ async def test_list_node_media_says_which_set_each_belongs_to() -> None:
     )
     await attachments.add(MediaAttachment.for_node(asset_id=loose.id, node_id=node_id))
 
-    result = await use_case.handle(ListNodeMediaQuery(node_id=node_id), SYSTEM_ACTOR)
+    result = await use_case.handle(ListNodeMediaQuery(target_id=node_id), SYSTEM_ACTOR)
 
     assert {item.asset.filename: item.field_key for item in result} == {
         "box.jpg": "box-photos",
         "loose.jpg": None,
     }
+
+
+async def test_list_media_of_a_connection_is_kept_apart_from_an_items() -> None:
+    """The same id names one target type only, so a connection's list is its own."""
+    use_case, assets, attachments = _make_use_case()
+    shared_id = uuid.uuid4()
+    receipt, photo = _make_asset("receipt.pdf"), _make_asset("photo.jpg")
+    await assets.add(receipt)
+    await assets.add(photo)
+    await attachments.add(
+        MediaAttachment.for_edge(asset_id=receipt.id, edge_id=shared_id)
+    )
+    await attachments.add(
+        MediaAttachment.for_node(asset_id=photo.id, node_id=shared_id)
+    )
+
+    on_edge = await use_case.handle(
+        ListNodeMediaQuery(target_id=shared_id, target_type=AttachmentTarget.EDGE),
+        SYSTEM_ACTOR,
+    )
+    on_node = await use_case.handle(
+        ListNodeMediaQuery(target_id=shared_id), SYSTEM_ACTOR
+    )
+
+    assert [i.asset.id for i in on_edge] == [receipt.id]
+    assert [i.asset.id for i in on_node] == [photo.id]

@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, MetaData, and_, false, select
+from sqlalchemy import JSON, MetaData, and_, false, or_, select
 
 from app.modules.backup.adapters.persistence.database_snapshot import (
     SqlAlchemyDatabaseSnapshot,
@@ -99,8 +99,18 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             tables["media_attachments"].c.asset_id.in_(
                 select(tables["media_assets"].c.id).where(predicates["media_assets"])
             ),
-            tables["media_attachments"].c.target_type == "node",
-            tables["media_attachments"].c.target_id.in_(nodes),
+            or_(
+                and_(
+                    tables["media_attachments"].c.target_type == "node",
+                    tables["media_attachments"].c.target_id.in_(nodes),
+                ),
+                and_(
+                    tables["media_attachments"].c.target_type == "edge",
+                    tables["media_attachments"].c.target_id.in_(
+                        select(tables["edges"].c.id).where(predicates["edges"])
+                    ),
+                ),
+            ),
         )
         # A link to an item the export leaves out (soft-deleted) would dangle.
         predicates["enrichment_links"] = and_(

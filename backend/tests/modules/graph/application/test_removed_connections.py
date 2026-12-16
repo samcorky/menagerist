@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -40,6 +41,9 @@ from app.modules.graph.domain.node import Node
 from app.modules.graph.ports.unit_of_work import GraphRepos, GraphUnitOfWork
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 ME = Actor(id=uuid.UUID(int=1))
 
@@ -143,13 +147,29 @@ async def test_will_not_restore_without_its_connection_type() -> None:
         await _restore(world).handle(RestoreEdgeCommand(edge_id=world.edge.id), ME)
 
 
+class _Dependents:
+    """Records the connections whose attachments were purged."""
+
+    def __init__(self) -> None:
+        self.purged_edges: list[uuid.UUID] = []
+
+    async def purge_for_item(self, item_id: uuid.UUID) -> None:
+        raise AssertionError(item_id)
+
+    async def purge_for_edges(self, edge_ids: Collection[uuid.UUID]) -> None:
+        self.purged_edges.extend(edge_ids)
+
+
 async def test_purges_a_removed_connection_once() -> None:
-    """After that there is nothing to purge or restore."""
+    """After that there is nothing to purge or restore, and its files went too."""
     world = await _world()
-    purge = PurgeDeletedEdge(world.uow, InMemoryAccessGuard())
+    dependents = _Dependents()
+    purge = PurgeDeletedEdge(world.uow, InMemoryAccessGuard(), dependents)
     command = PurgeDeletedEdgeCommand(edge_id=world.edge.id)
 
     await purge.handle(command, ME)
+
+    assert dependents.purged_edges == [world.edge.id]
 
     with pytest.raises(EdgeNotFoundError):
         await purge.handle(command, ME)

@@ -54,6 +54,9 @@ class PurgeDeletedNode(CommandHandler[GraphUnitOfWork, PurgeDeletedNodeCommand, 
                 raise NodeNotFoundError(f"Node {command.node_id} not found")
             self._guard.assert_can_delete(actor, node.owner_id)
             await self._dependents.purge_for_item(node.id)
+            await self._dependents.purge_for_edges(
+                await repos.edges.ids_for_node(node.id)
+            )
             await repos.edges.purge_for_node(node.id)
             await repos.nodes.purge(node.id)
             if repos.history is not None:

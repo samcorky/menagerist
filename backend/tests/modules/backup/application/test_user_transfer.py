@@ -13,6 +13,9 @@ from app.modules.backup.adapters.persistence.in_memory_user_database_restorer im
 from app.modules.backup.adapters.persistence.in_memory_user_database_snapshot import (
     InMemoryUserDatabaseSnapshot,
 )
+from app.modules.backup.adapters.persistence.user_database_restorer import (
+    _validate_references,
+)
 from app.modules.backup.adapters.persistence.user_transfer_rows import USER_TABLES
 from app.modules.backup.adapters.storage.in_memory_backup_store import (
     InMemoryBackupStore,
@@ -397,3 +400,94 @@ async def test_media_record_size_is_bounded(
     )
     with pytest.raises(CorruptBackupError, match="size limit"):
         await _media_records(chunks(data))
+
+
+async def test_files_on_a_connection_travel_with_it() -> None:
+    """Only the exporter's live connections bring their files into the archive."""
+    actor, other = Actor(id=uuid7()), Actor(id=uuid7())
+    a, b, theirs = uuid7(), uuid7(), uuid7()
+    mine, foreign = uuid7(), uuid7()
+    asset_id, foreign_asset = uuid7(), uuid7()
+    digest = hashlib.sha256(b"data").hexdigest()
+    tables: dict[str, list[dict[str, object]]] = {
+        "nodes": [
+            {"id": a, "owner_id": actor.id, "name": "A"},
+            {"id": b, "owner_id": actor.id, "name": "B"},
+            {"id": theirs, "owner_id": other.id, "name": "T"},
+        ],
+        "edges": [
+            {"id": mine, "owner_id": actor.id, "source_id": a, "target_id": b},
+            {"id": foreign, "owner_id": other.id, "source_id": theirs, "target_id": a},
+        ],
+        "media_assets": [
+            {
+                "id": asset_id,
+                "owner_id": actor.id,
+                "status": "attached",
+                "size": 4,
+                "sha256": digest,
+            },
+            {
+                "id": foreign_asset,
+                "owner_id": other.id,
+                "status": "attached",
+                "size": 4,
+                "sha256": digest,
+            },
+        ],
+        "media_attachments": [
+            {
+                "id": uuid7(),
+                "asset_id": asset_id,
+                "target_type": "edge",
+                "target_id": mine,
+            },
+            {
+                "id": uuid7(),
+                "asset_id": foreign_asset,
+                "target_type": "edge",
+                "target_id": foreign,
+            },
+        ],
+    }
+    media = InMemoryMediaFiles()
+    media.refs[asset_id] = MediaFileRef(
+        asset_id=asset_id, status="attached", size=4, sha256=digest
+    )
+    media.files[(asset_id, "attached")] = b"data"
+    store = InMemoryBackupStore()
+    summary = await ExportUserData(
+        store,
+        InMemoryUserDatabaseSnapshot("rev", tables),
+        media,
+        InMemoryAccessGuard(),
+        app_version="test",
+    ).handle(ExportUserDataCommand(), actor)
+
+    restorer, restored = InMemoryUserDatabaseRestorer("rev"), InMemoryMediaFiles()
+    await ImportUserData(
+        store, restorer, restored, InMemoryBackupWorkspace(), InMemoryAccessGuard()
+    ).handle(ImportUserDataCommand(backup_id=summary.id), Actor(id=uuid7()))
+
+    [row] = restorer.tables["media_attachments"]
+    assert (row["target_type"], str(row["target_id"])) == ("edge", str(mine))
+    assert len(restored.files) == 1
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"asset_id": "x", "target_type": "collection", "target_id": "y"},
+        {"asset_id": "x", "target_type": "edge", "target_id": "elsewhere"},
+        {"asset_id": "x", "target_type": "node", "target_id": "y"},
+    ],
+    ids=["unknown kind", "connection not in the archive", "item not in the archive"],
+)
+def test_a_file_must_be_on_something_in_the_archive(row: dict[str, object]) -> None:
+    """A forged archive cannot hang a file off another account's content."""
+    imported = {name: set[str]() for name in USER_TABLES}
+    imported["media_assets"].add("x")
+    imported["edges"].add("y")
+
+    with pytest.raises(CorruptBackupError):
+        _validate_references("media_attachments", row, imported)

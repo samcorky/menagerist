@@ -129,6 +129,10 @@ class EdgeRepository(Protocol):
         """Hard-delete the edge row, live or soft-deleted; an unknown id is a no-op."""
         ...
 
+    async def ids_for_node(self, node_id: uuid.UUID) -> builtins.list[uuid.UUID]:
+        """The ids of every edge, live or soft-deleted, touching `node_id`."""
+        ...
+
     async def purge_for_node(self, node_id: uuid.UUID) -> None:
         """Hard-delete every edge, live or soft-deleted, touching `node_id`."""
         ...

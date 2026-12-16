@@ -121,6 +121,7 @@ _ADD = "persists a new entity; the use case stamps the owner"
 _SAVE = "persists an entity already fetched through a scoped read"
 _RETENTION = "system-only retention purge reads every owner's rows by age"
 _PURGE = "system-only hard delete by id; the System use case reads no content"
+_PURGE_IDS = "names the ids a purge is about to delete, of an item already checked"
 NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
     NodeRepository: {
         "add": _ADD,
@@ -152,6 +153,7 @@ NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
         "list_deleted_before": _RETENTION,
         "count_deleted_before": _RETENTION,
         "purge_for_node": _PURGE,
+        "ids_for_node": _PURGE_IDS,
     },
     CollectionRepository: {
         "add": _ADD,

@@ -447,8 +447,8 @@ async def test_listing_media_for_another_owners_item_is_empty(world: World) -> N
     _, _, item = await _attached(world)
     use_case = ListNodeMedia(world.repos, POLICY)
 
-    mine = await use_case.handle(ListNodeMediaQuery(node_id=item), ALICE)
-    theirs = await use_case.handle(ListNodeMediaQuery(node_id=item), BOB)
+    mine = await use_case.handle(ListNodeMediaQuery(target_id=item), ALICE)
+    theirs = await use_case.handle(ListNodeMediaQuery(target_id=item), BOB)
 
     assert len(mine) == 1
     assert theirs == []

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -33,6 +34,9 @@ from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ForbiddenError, ValidationError
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
 ALICE = uuid.UUID(int=101)
 BOB = uuid.UUID(int=102)
 NOW = datetime.now(UTC)
@@ -47,9 +51,13 @@ class _Dependents:
 
     def __init__(self, repos: GraphRepos) -> None:
         self.purged: list[uuid.UUID] = []
+        self.purged_edges: list[uuid.UUID] = []
         self._repos = repos
         self.item_still_stored: list[bool] = []
         self.on_purge: dict[uuid.UUID, Node] = {}
+
+    async def purge_for_edges(self, edge_ids: Collection[uuid.UUID]) -> None:
+        self.purged_edges.extend(edge_ids)
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         self.purged.append(item_id)
@@ -160,6 +168,7 @@ async def test_a_purged_item_takes_its_connections_and_dependents_first() -> Non
 
     assert result.items == 1
     assert dependents.purged == [gone.id]
+    assert sorted(dependents.purged_edges) == sorted([live_edge.id, deleted_edge.id])
     assert dependents.item_still_stored == [True]
     assert await _edge_ids(repos) == {other.id}
     assert live_edge.id not in await _edge_ids(repos)
@@ -173,10 +182,12 @@ async def test_a_connection_deleted_on_its_own_goes_only_when_old_enough() -> No
     old = await _edge(repos, a, b, deleted_at=LONG_AGO)
     recent = await _edge(repos, b, a, deleted_at=MINUTE_AGO)
     live = await _edge(repos, a, b)
+    dependents = _Dependents(repos)
 
-    result = await _run(repos)
+    result = await _run(repos, dependents)
 
     assert result == PurgeExpiredNodesResult(items=0, connections=1)
+    assert dependents.purged_edges == [old.id]
     assert await _edge_ids(repos) == {recent.id, live.id}
     assert old.id not in await _edge_ids(repos)
 
