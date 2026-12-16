@@ -83,6 +83,10 @@ class SearchHit:
     item_count: int | None = None
     # An item's field values, which the client uses to say why it matched.
     attributes: dict[str, Any] | None = field(default=None, hash=False)
+    # An item found by text held on one of its connections: the item at the other end,
+    # and the text, so the result can say why it matched.
+    via_item: str | None = None
+    via_text: str | None = None
     # An item that belongs to the collection the search was asked about.
     in_collection: bool = False
     # A person's current picture, so their row can show it; None shows initials.
@@ -101,6 +105,8 @@ class SearchHit:
             slug=self.slug,
             item_count=self.item_count,
             attributes=self.attributes,
+            via_item=self.via_item,
+            via_text=self.via_text,
             in_collection=self.in_collection,
             avatar_version=self.avatar_version,
             score=value,

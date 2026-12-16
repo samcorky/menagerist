@@ -48,3 +48,13 @@ export function matchContext(
 	}
 	return null;
 }
+
+/** Why an item was found by text on a connection: the item at its other end, and the text. */
+export function connectionMatch(hit: {
+	via_item?: string | null;
+	via_text?: string | null;
+}): MatchContext | null {
+	return hit.via_item && hit.via_text
+		? { label: `Connection to ${hit.via_item}`, text: hit.via_text }
+		: null;
+}

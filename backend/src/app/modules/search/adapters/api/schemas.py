@@ -30,6 +30,15 @@ class SearchHitResponse(BaseModel):
     attributes: dict[str, Any] | None = Field(
         default=None, description="An item's field values."
     )
+    via_item: str | None = Field(
+        default=None,
+        description="For an item found by text on one of its connections, the name "
+        + "of the item at the other end of that connection.",
+    )
+    via_text: str | None = Field(
+        default=None,
+        description="For an item found by text on one of its connections, the text.",
+    )
     in_collection: bool = Field(
         default=False,
         description="Whether an item is in the collection the search was asked about.",

@@ -409,6 +409,8 @@ async def test_a_user_hit_carries_no_more_than_the_users_page_shows() -> None:
         "slug",
         "item_count",
         "attributes",
+        "via_item",
+        "via_text",
         "in_collection",
         "avatar_version",
         "score",

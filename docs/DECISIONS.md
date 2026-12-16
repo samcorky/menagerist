@@ -637,6 +637,8 @@ An add-on item of a base item type inherits that type's cover style, read throug
 
 **Accents:** matching is accent-insensitive on the server (`unaccent`) and in the local filters and match context (`foldText`), so "cafe" matches "Café" and the reverse.
 
+**Connection text (#1354):** the search box says why an item was found by text on a connection. `ItemSource` reads the item's first 50 connections, and when no word of the item itself matches, the first connection holding the text gives `via_item` (the item at its other end) and `via_text` on the hit; the popup shows "Connection to Corner shop: Signed copy". The Items page and collection lists do not say it yet.
+
 **Consequence:** one keystroke burst costs up to two requests (items, collections); a single endpoint would cut that and allow cross-group ranking.
 
 **Collections follow-up (2026-10-09):** the collections page gained a search box that uses the collection `q` (same debounce, `?q=` pick-up and "Nothing matched" state as the items page). When the popup's Collections group is full (`GROUP_CAPS.collections` rows, so more may exist) it adds a last "See all collections" row that opens `/collections?q=...`. It is a normal row of that group: it joins arrow-key navigation, is disabled while the group is stale and follows the same focus rules.
