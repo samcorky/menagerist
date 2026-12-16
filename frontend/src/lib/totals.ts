@@ -76,8 +76,11 @@ export function functionLabel(fn: string, kind: string | null): string {
 export const PLACE_PARTS = ['country', 'region', 'city'] as const;
 export type PlacePart = (typeof PLACE_PARTS)[number];
 
-/** What a total can be split by: item type, tag, or where a location field says it is. */
-export type Split = 'type' | 'tag' | PlacePart;
+/**
+ * What a total can be split by: item type, tag, where a location field says it is, or (for a
+ * total of connections) the connection's own type.
+ */
+export type Split = 'type' | 'tag' | 'connection' | PlacePart;
 
 /** Most groups a split lists; the rest are folded into "Other" (the server's `other` row). */
 export const SPLIT_LIMIT = 5;
@@ -85,6 +88,7 @@ export const SPLIT_LIMIT = 5;
 const SPLIT_LABELS: Record<Split, string> = {
 	type: 'Item type',
 	tag: 'Tag',
+	connection: 'Connection type',
 	country: 'Country',
 	region: 'Region',
 	city: 'Town or city'

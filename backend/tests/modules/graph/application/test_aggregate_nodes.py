@@ -440,6 +440,7 @@ def test_the_empty_group_is_named_for_what_it_lacks_on_every_axis() -> None:
         "tag": "No tag",
         "type": "No item type",
         "related": "Not connected",
+        "connection": "No connection type",
         "field": "Unset",
     }
 

@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import (
 )
 
 from app.modules.graph.adapters.persistence.aggregate_sql import (
+    CONNECTIONS,
     ITEMS,
     PAIR_EDGE,
     connection_pairs,
@@ -734,7 +735,9 @@ class SqlAlchemyNodeRepository:
         answers: builtins.list[dict[str | None, MeasureValue]] = []
         sizes: builtins.list[Any] = []
         visible = select(NodeModel.id).where(_in_scope(scope))
-        for measure in (ITEMS, *measures):
+        # Connection types are sized by their connections, anything else by its items.
+        first = CONNECTIONS if group.group.by == "connection" else ITEMS
+        for measure in (first, *measures):
             if measure.measure.on_connections:
                 pairs = connection_pairs(
                     group,
@@ -750,17 +753,15 @@ class SqlAlchemyNodeRepository:
                         PAIR_EDGE.c.target_id.in_(visible),
                     ],
                 )
-                answers.append(
-                    read_aggregate_groups(
-                        measure,
-                        (
-                            await self._run(
-                                aggregate_connection_statement(measure, pairs),
-                                resolved,
-                            )
-                        ).all(),
+                rows = (
+                    await self._run(
+                        aggregate_connection_statement(measure, pairs), resolved
                     )
-                )
+                ).all()
+                if measure is first:
+                    sizes = [(row[0], None, row[-1]) for row in rows]
+                else:
+                    answers.append(read_aggregate_groups(measure, rows))
                 continue
             stmt = aggregate_statement(measure, group, scope=scope).where(
                 _in_scope(scope)
@@ -768,7 +769,7 @@ class SqlAlchemyNodeRepository:
             if where is not None:
                 stmt = stmt.where(where)
             rows = (await self._run(stmt, resolved)).all()
-            if measure is ITEMS:
+            if measure is first:
                 sizes = [tuple(row) for row in rows]
             else:
                 answers.append(read_aggregate_groups(measure, rows))
@@ -786,16 +787,28 @@ class SqlAlchemyNodeRepository:
         """Evaluate the measures over the nodes in a group that is not `shown`."""
         where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
         await _jit_off_for_text(self._session, has_text=_has_text(resolved))
-        hidden = aggregate_outside(group, shown, scope).where(_in_scope(scope))
+        by_type = group.group.by == "connection"
+        # Connection types are not item groups: every item is in play, and the
+        # connections left out are those of a type that is not shown.
+        hidden = (
+            select(NodeModel.id) if by_type else aggregate_outside(group, shown, scope)
+        ).where(_in_scope(scope))
+        elsewhere = (
+            EdgeModel.type.notin_([key for key in shown if key is not None])
+            if by_type
+            else None
+        )
         values: builtins.list[MeasureValue] = []
         size = 0
-        for measure in (ITEMS, *measures):
+        for measure in (CONNECTIONS if by_type else ITEMS, *measures):
             if measure.measure.on_connections:
-                values.append(
-                    await self._outside_connections(
-                        measure, scope, resolved, where, hidden
-                    )
+                found = await self._outside_connections(
+                    measure, scope, resolved, where, hidden, elsewhere
                 )
+                if measure is CONNECTIONS:
+                    size = int(found.value or 0)
+                else:
+                    values.append(found)
                 continue
             stmt = aggregate_statement(measure).where(
                 _in_scope(scope), NodeModel.id.in_(hidden)
@@ -816,6 +829,7 @@ class SqlAlchemyNodeRepository:
         resolved: ResolvedQuery,
         where: ColumnElement[bool] | None,
         hidden: Select[Any],
+        elsewhere: ColumnElement[bool] | None = None,
     ) -> MeasureValue:
         """A measure over the connections touching the matching nodes in `hidden`."""
         visible = select(NodeModel.id).where(_in_scope(scope))
@@ -828,6 +842,7 @@ class SqlAlchemyNodeRepository:
             EdgeModel.source_id.in_(visible),
             EdgeModel.target_id.in_(visible),
             or_(EdgeModel.source_id.in_(inside), EdgeModel.target_id.in_(inside)),
+            *([] if elsewhere is None else [elsewhere]),
         )
         return read_aggregate(measure, (await self._run(stmt, resolved)).all())
 

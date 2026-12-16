@@ -57124,7 +57124,8 @@
               "field",
               "related",
               "tag",
-              "type"
+              "type",
+              "connection"
             ],
             "title": "By",
             "description": "`field` for a text, choice, multiple-choice, yes/no or location field (named with `type` and `key`, or `origin`), `related` for the item at the other end of a `relationship`, `type` for the item type, `tag` for the tags."

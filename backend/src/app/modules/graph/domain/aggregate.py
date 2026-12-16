@@ -25,7 +25,7 @@ MAX_KEY_LENGTH: Final = 200
 # Most groups an aggregate lists; the rest are counted in one `other` row.
 MAX_GROUPS: Final = 100
 
-type GroupAxis = Literal["field", "type", "tag", "related"]
+type GroupAxis = Literal["field", "type", "tag", "related", "connection"]
 type Direction = Literal["out", "in", "any"]
 type GroupOrder = Literal["key", "count", "measure"]
 type AggregateFn = Literal["count", "missing", "sum", "avg", "min", "max", "distinct"]
@@ -201,6 +201,8 @@ def tidy(value: Any) -> float:  # noqa: ANN401
 class GroupBy:
     """What to split the matching items by: a field, the item type, a tag or an item.
 
+    `connection` splits totals of connections by the connection's own type.
+
     A field is named as a measure's is (`type` and `key`, or `origin`). `related`
     groups by the item at the other end of a named `relationship`, read in
     `direction` as a connection condition reads it. `order`
@@ -324,8 +326,10 @@ def parse_group_by(raw: object) -> GroupBy:
             f"Unknown grouping property: {sorted(unknown)[0]}.", path=path
         )
     by = raw.get("by")
-    if by not in {"field", "type", "tag", "related"}:
-        raise InvalidQueryError("`by` is one of field, related, tag, type.", path=path)
+    if by not in {"field", "type", "tag", "related", "connection"}:
+        raise InvalidQueryError(
+            "`by` is one of connection, field, related, tag, type.", path=path
+        )
     type_slug, key, origin = _field_ref(raw, path)
     has_field = key is not None or origin is not None
     if by == "field" and not has_field:

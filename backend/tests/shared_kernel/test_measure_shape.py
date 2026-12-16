@@ -81,7 +81,7 @@ def test_a_kept_total_is_split_only_these_ways(by: object) -> None:
 
     problem = measure_shape_problem(raw, kept=True) or ""
 
-    assert "`by` is one of city, country, region, tag, type" in problem
+    assert "`by` is one of city, connection, country, region, tag, type" in problem
 
 
 def test_the_same_total_split_two_ways_is_not_a_repeat() -> None:
@@ -125,3 +125,11 @@ def test_a_total_of_connections_can_be_split_and_is_not_a_repeat_of_items() -> N
         is None
     )
     assert duplicate_measure_problem([paid, {**paid, "on": "connections"}]) is None
+
+
+def test_only_a_total_of_connections_can_be_split_by_connection_type() -> None:
+    """Items have no connection type to split by."""
+    count = {"fn": "count", "by": "connection"}
+
+    assert measure_shape_problem({**count, "on": "connections"}, kept=True) is None
+    assert "connections" in str(measure_shape_problem(count, kept=True))

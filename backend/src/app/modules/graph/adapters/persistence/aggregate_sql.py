@@ -139,6 +139,10 @@ def _function(
 
 # What a grouped count of items is measured with.
 ITEMS = ResolvedMeasure(measure=Measure(fn="count"), kind=None, sources=())
+# What a grouped count is measured with when the groups are connection types.
+CONNECTIONS = ResolvedMeasure(
+    measure=Measure(fn="count", on="connections"), kind=None, sources=()
+)
 
 # The keys of an item that belongs to no group: one NULL.
 _UNSET = literal_column("'[null]'::jsonb", JSONB)
@@ -292,25 +296,29 @@ def connection_pairs(
     """Each connection with the key of every group of an item at one of its ends.
 
     A connection is in a group when an item at either end is, and once however many
-    of its ends are. `conditions` hold the item and connection filters, which the
-    caller builds over the item (`NodeModel`) and the connection (`edge`).
+    of its ends are. Grouped by connection type it is in the one group of its type.
+    `conditions` hold the item and connection filters, which the caller builds over
+    the item (`NodeModel`) and the connection (`edge`).
     """
-    rows = _group_rows(group, scope)
     edge = PAIR_EDGE
+    by_type = group.group.by == "connection"
+    rows = None if by_type else _group_rows(group, scope)
+    key = edge.c.type if rows is None else rows.c.gkey
     joined = (
-        select(edge.c.id.label("eid"), rows.c.gkey)
+        select(edge.c.id.label("eid"), key.label("gkey"))
         .select_from(NodeModel)
         .join(
             edge,
             or_(edge.c.source_id == NodeModel.id, edge.c.target_id == NodeModel.id),
         )
     )
-    # A related item may not exist: the connection is then in the unset group.
-    joined = (
-        joined.outerjoin(rows, true())
-        if group.group.by == "related"
-        else joined.join(rows, true())
-    )
+    if rows is not None:
+        # A related item may not exist: the connection is then in the unset group.
+        joined = (
+            joined.outerjoin(rows, true())
+            if group.group.by == "related"
+            else joined.join(rows, true())
+        )
     return joined.where(*conditions).distinct().subquery("pairs")
 
 
