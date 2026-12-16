@@ -11,6 +11,7 @@ from app.modules.transfer.domain.bundle import (
     BundleItemType,
     BundlePreset,
     BundleRelationshipType,
+    parse_summary,
     unportable_condition,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
@@ -26,8 +27,8 @@ FORMAT_VERSION = 1
 # v6 lets a collection carry a `definition` instead of `items`; v7 lets an item
 # type carry an `icon` and a `colour`; v8 lets an item type name a `parent`, the ref
 # of another item type in the pack; v9 lets a relationship type name a `parent` too.
-# v10 adds top-level `sources`.
-PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+# v10 adds top-level `sources`; v11 lets a collection carry a `summary`, its totals.
+PACK_VERSIONS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 
 # Same rule as the domain's pack id; ids become file names, so keep it strict.
 PACK_ID = re.compile(r"^[a-z0-9][a-z0-9-]*\Z")
@@ -264,18 +265,22 @@ def _parse_item(i: Mapping[str, Any]) -> BundleItem:
     )
 
 
-def _parse_connection(c: Mapping[str, Any]) -> BundleConnection:
+def _parse_connection(c: Mapping[str, Any], version: int) -> BundleConnection:
     _check_keys(
         c,
         required={"from", "to", "type"},
-        optional={"attributes"},
+        optional={"attributes"} | ({"again"} if version >= 11 else set()),
         where="a connection",
     )
+    again = c.get("again", False)
+    if not isinstance(again, bool):
+        raise InvalidBundleError("a connection's again is true or false")
     return BundleConnection(
         source_ref=_str(c["from"], "from"),
         target_ref=_str(c["to"], "to"),
         type_ref=_str(c["type"], "type"),
         attributes=_dict(c.get("attributes", {}), "attributes"),
+        again=again,
     )
 
 
@@ -308,7 +313,9 @@ def _parse_collection(c: Mapping[str, Any], version: int) -> BundleCollection:
     _check_keys(
         c,
         required={"ref", "name"},
-        optional={"description", "items"} | ({"definition"} if version >= 6 else set()),
+        optional={"description", "items"}
+        | ({"definition"} if version >= 6 else set())
+        | ({"summary"} if version >= 11 else set()),
         where="a collection",
     )
     ref = _str(c["ref"], "ref")
@@ -320,6 +327,7 @@ def _parse_collection(c: Mapping[str, Any], version: int) -> BundleCollection:
         definition=(
             _parse_definition(c["definition"], ref) if "definition" in c else None
         ),
+        summary=parse_summary(c, f"collection '{ref}'"),
     )
 
 
@@ -372,7 +380,10 @@ def parse_pack(data: object) -> ExamplePack:
         ),
         item_types=_parse_all(root, "item_types", _parse_item_type),
         items=_parse_all(root, "items", _parse_item),
-        connections=_parse_all(root, "connections", _parse_connection),
+        connections=tuple(
+            _parse_connection(raw, root["version"])
+            for raw in _section(root, "connections")
+        ),
         collections=tuple(
             _parse_collection(raw, root["version"])
             for raw in _section(root, "collections")

@@ -25,7 +25,7 @@
     {
       "id": "parts",
       "name": "Electronic parts",
-      "description": "A small parts drawer: what is in stock, what is running low, what each build uses and who sells it."
+      "description": "A small parts drawer: what is in stock, what is running low, what each build uses, who sells it and what you paid, including the parts you have bought again."
     },
     {
       "id": "games",

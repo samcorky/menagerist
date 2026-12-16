@@ -263,6 +263,24 @@ async def test_a_repeated_connection_in_the_file_is_made_once(shared: Shared) ->
     assert applied.created[EntityKind.CONNECTION] == 1
 
 
+async def test_a_connection_marked_again_is_one_more(shared: Shared) -> None:
+    """A connection that says it is another between the same items is made."""
+    world = await _world(shared)
+    again = BundleConnection(
+        source_ref="s1", target_ref="p1", type_ref="signed-by", again=True
+    )
+    bundle = _bundle(
+        _row("s1", "Signed photo"),
+        _named("p1", "Rick Astley"),
+        connections=(_joins("s1", "p1"), again),
+    )
+
+    plan, applied = await world.run(bundle)
+
+    assert _connections(plan) == [(PlanAction.CREATE, None), (PlanAction.CREATE, None)]
+    assert applied.created[EntityKind.CONNECTION] == 2
+
+
 async def test_names_found_twice_over_are_one_connection(shared: Shared) -> None:
     """Two names finding the same item of yours make one connection, not two."""
     world = await _world(shared)

@@ -42,6 +42,7 @@ _SMART = [
     ("games", "Still to try"),
     ("movies", "No poster yet"),
     ("parts", "Running low"),
+    ("parts", "Bought again"),
 ]
 
 
@@ -189,6 +190,37 @@ async def test_running_low_compares_each_part_with_its_own_reorder_level(
         "10-turn trimmer potentiometer",
         "LM317 voltage regulator",
         "Solder wire, 0.8 mm, 100 g reel",
+    ]
+
+
+async def test_bought_again_finds_parts_bought_twice_from_one_supplier(
+    make_world: MakeWorld,
+) -> None:
+    """Two connections to the same supplier count; two suppliers do not."""
+    rig = await _rig(make_world, "parts")
+    await rig.install("parts")
+
+    assert await rig.matches("Bought again") == [
+        "10k resistor, 0.25 W",
+        "1N4007 diode",
+    ]
+
+
+async def test_a_build_shows_totals_read_from_its_connections(
+    make_world: MakeWorld,
+) -> None:
+    """The Pico build is kept with the totals of what its parts cost and need."""
+    rig = await _rig(make_world, "parts")
+    await rig.install("parts")
+
+    found = (
+        await rig.repos.collections.list(scope=_EVERYONE, page=PageRequest(limit=100))
+    ).items
+    build = next(c for c in found if c.name == "Pico reaction game build")
+
+    assert [(m["type"], m["on"]) for m in build.summary or []] == [
+        ("parts-supplied-by", "connections"),
+        ("parts-used-in", "connections"),
     ]
 
 

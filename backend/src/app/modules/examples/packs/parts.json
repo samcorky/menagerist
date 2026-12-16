@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 8,
+  "version": 11,
   "id": "parts",
   "relationship_types": [
     {
@@ -38,7 +38,7 @@
       "slug": "parts-supplied-by",
       "label": "Supplied by",
       "reverse_label": "Supplies",
-      "description": "Who sells a part, and at what price.",
+      "description": "Who sells a part, at what price, and when you bought it. Buying the same part again adds another connection.",
       "directional": true,
       "attributes_schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -60,6 +60,14 @@
             "x-menagerist": {
               "kind": "money"
             }
+          },
+          "bought_on": {
+            "title": "Bought on",
+            "type": "string",
+            "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+            "x-menagerist": {
+              "kind": "partialdate"
+            }
           }
         },
         "x-menagerist": {
@@ -67,6 +75,9 @@
           "layout": [
             {
               "key": "price"
+            },
+            {
+              "key": "bought_on"
             }
           ],
           "required": []
@@ -1051,7 +1062,8 @@
         "price": {
           "value": 0.06,
           "currency": "GBP"
-        }
+        },
+        "bought_on": "2025-03"
       }
     },
     {
@@ -1150,7 +1162,8 @@
         "price": {
           "value": 0.04,
           "currency": "GBP"
-        }
+        },
+        "bought_on": "2025-03"
       }
     },
     {
@@ -1174,6 +1187,32 @@
           "currency": "GBP"
         }
       }
+    },
+    {
+      "from": "1n4007-diode",
+      "to": "spark-and-solder-ltd",
+      "type": "supplied-by",
+      "attributes": {
+        "price": {
+          "value": 0.05,
+          "currency": "GBP"
+        },
+        "bought_on": "2024-06"
+      },
+      "again": true
+    },
+    {
+      "from": "10k-resistor-025-w",
+      "to": "bench-bits",
+      "type": "supplied-by",
+      "attributes": {
+        "price": {
+          "value": 0.03,
+          "currency": "GBP"
+        },
+        "bought_on": "2024-06"
+      },
+      "again": true
     }
   ],
   "collections": [
@@ -1206,6 +1245,27 @@
       }
     },
     {
+      "ref": "bought-again",
+      "name": "Bought again",
+      "description": "Parts you have bought from the same supplier more than once, so the price can be compared.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "parts-supplied-by",
+              "direction": "out",
+              "count": 2,
+              "same": true
+            }
+          ]
+        }
+      }
+    },
+    {
       "ref": "pico-reaction-game-build",
       "name": "Pico reaction game build",
       "description": "The assembly and what it uses.",
@@ -1216,6 +1276,20 @@
         "green-led-5-mm",
         "tactile-push-button-6-mm",
         "half-size-breadboard"
+      ],
+      "summary": [
+        {
+          "fn": "sum",
+          "type": "parts-supplied-by",
+          "key": "price",
+          "on": "connections"
+        },
+        {
+          "fn": "sum",
+          "type": "parts-used-in",
+          "key": "quantity",
+          "on": "connections"
+        }
       ]
     }
   ]
