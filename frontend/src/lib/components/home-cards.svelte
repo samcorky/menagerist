@@ -134,40 +134,42 @@
 </div>
 
 <ResponsiveDialog.Root bind:open>
-	<ResponsiveDialog.Content title={editing ? 'Edit card' : 'Add a card'} size="md">
-		<form class="mt-4 space-y-4" onsubmit={submit}>
-			<div class="space-y-1.5">
-				<Label for="{formId}-title">Title</Label>
-				<Input
-					id="{formId}-title"
-					bind:value={title}
-					maxlength={MAX_CARD_TITLE}
-					placeholder="Spend on films"
-					required
-				/>
-			</div>
-			<div class="space-y-1.5">
-				<Label for="{formId}-scope">Looks at</Label>
-				<NativeSelect.Root
-					id="{formId}-scope"
-					value={collection}
-					onchange={(e) => (collection = e.currentTarget.value)}
-				>
-					<NativeSelect.Option value="">All items</NativeSelect.Option>
-					{#each collections as option (option.id)}
-						<NativeSelect.Option value={option.id}>{option.name}</NativeSelect.Option>
-					{/each}
-				</NativeSelect.Root>
-			</div>
-			<p class="text-sm text-muted-foreground">
-				You choose the totals on the card itself, and can split any of them by item type or tag.
-			</p>
-			<div class="flex justify-end gap-2">
+	<ResponsiveDialog.Content title={editing ? 'Edit card' : 'Add a card'} size="md" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={submit}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="{formId}-title">Title</Label>
+					<Input
+						id="{formId}-title"
+						bind:value={title}
+						maxlength={MAX_CARD_TITLE}
+						placeholder="Spend on films"
+						required
+					/>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="{formId}-scope">Looks at</Label>
+					<NativeSelect.Root
+						id="{formId}-scope"
+						value={collection}
+						onchange={(e) => (collection = e.currentTarget.value)}
+					>
+						<NativeSelect.Option value="">All items</NativeSelect.Option>
+						{#each collections as option (option.id)}
+							<NativeSelect.Option value={option.id}>{option.name}</NativeSelect.Option>
+						{/each}
+					</NativeSelect.Root>
+				</div>
+				<p class="text-sm text-muted-foreground">
+					You choose the totals on the card itself, and can split any of them by item type or tag.
+				</p>
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (open = false)}>Cancel</Button>
 				<Button type="submit" disabled={saving || title.trim() === ''}>
 					{saving ? 'Saving…' : editing ? 'Save' : 'Add card'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

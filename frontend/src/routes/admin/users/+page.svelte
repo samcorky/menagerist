@@ -928,44 +928,46 @@
 		if (!open) resetTarget = null;
 	}}
 >
-	<ResponsiveDialog.Content title="Reset password" size="sm">
+	<ResponsiveDialog.Content title="Reset password" size="sm" pinned>
 		<ResponsiveDialog.Description>
 			Choose a new starting password for {resetTarget?.display_name}. They will be signed out
 			everywhere and must change it at their next sign-in.
 		</ResponsiveDialog.Description>
-		<form class="mt-4 space-y-4" onsubmit={handleReset}>
-			<HiddenUsername username={resetTarget?.username ?? ''} autocomplete="off" />
-			{#if resetError}
-				<Alert.Root variant="destructive">
-					<Alert.Description>{resetError}</Alert.Description>
-				</Alert.Root>
-			{/if}
-			<div class="space-y-1.5">
-				<Label for="reset-password">New starting password</Label>
-				<div class="flex gap-2">
-					<PasswordInput
-						id="reset-password"
-						autocomplete="off"
-						autocapitalize="none"
-						spellcheck={false}
-						required
-						disabled={resetting}
-						bind:value={resetPassword}
-					/>
-					<Button
-						type="button"
-						variant="outline"
-						class="shrink-0 pointer-coarse:h-11"
-						disabled={resetting}
-						onclick={() => (resetPassword = generatePassword())}
-					>
-						<Dices class="size-4" />
-						Randomise
-					</Button>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleReset}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<HiddenUsername username={resetTarget?.username ?? ''} autocomplete="off" />
+				{#if resetError}
+					<Alert.Root variant="destructive">
+						<Alert.Description>{resetError}</Alert.Description>
+					</Alert.Root>
+				{/if}
+				<div class="space-y-1.5">
+					<Label for="reset-password">New starting password</Label>
+					<div class="flex gap-2">
+						<PasswordInput
+							id="reset-password"
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck={false}
+							required
+							disabled={resetting}
+							bind:value={resetPassword}
+						/>
+						<Button
+							type="button"
+							variant="outline"
+							class="shrink-0 pointer-coarse:h-11"
+							disabled={resetting}
+							onclick={() => (resetPassword = generatePassword())}
+						>
+							<Dices class="size-4" />
+							Randomise
+						</Button>
+					</div>
+					<p class="text-xs text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</p>
 				</div>
-				<p class="text-xs text-muted-foreground">At least {PASSWORD_MIN_LENGTH} characters.</p>
-			</div>
-			<div class="flex gap-2 pt-2">
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer class="justify-start">
 				<Button
 					type="submit"
 					class="pointer-coarse:h-11"
@@ -985,7 +987,7 @@
 				>
 					Cancel
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

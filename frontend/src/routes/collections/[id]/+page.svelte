@@ -1679,51 +1679,53 @@
 </Page>
 
 <ResponsiveDialog.Root open={editOpen} onOpenChange={handleEditOpenChange}>
-	<ResponsiveDialog.Content title="Edit collection" size="md">
-		<form class="mt-4 space-y-4" onsubmit={handleEditSubmit} novalidate>
-			<div class="space-y-1.5">
-				<Label for="edit-collection-name">Name</Label>
-				<Input
-					id="edit-collection-name"
-					bind:value={editName}
-					maxlength={MAX_COLLECTION_NAME_LENGTH}
-					required
-					autocomplete="off"
-					aria-invalid={showNameHint}
-					aria-describedby={showNameHint ? 'edit-collection-name-hint' : undefined}
-					onblur={() => (editTouched = true)}
+	<ResponsiveDialog.Content title="Edit collection" size="md" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={handleEditSubmit} novalidate>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="edit-collection-name">Name</Label>
+					<Input
+						id="edit-collection-name"
+						bind:value={editName}
+						maxlength={MAX_COLLECTION_NAME_LENGTH}
+						required
+						autocomplete="off"
+						aria-invalid={showNameHint}
+						aria-describedby={showNameHint ? 'edit-collection-name-hint' : undefined}
+						onblur={() => (editTouched = true)}
+					/>
+					{#if showNameHint}
+						<p id="edit-collection-name-hint" class="text-sm text-destructive">{nameHint}</p>
+					{/if}
+				</div>
+				<CollectionSlugField
+					bind:value={editSlug}
+					error={slugError}
+					{regenerating}
+					disabled={saving}
+					{nameUnsaved}
+					onRegenerate={regenerateSlug}
 				/>
-				{#if showNameHint}
-					<p id="edit-collection-name-hint" class="text-sm text-destructive">{nameHint}</p>
+				<div class="space-y-1.5">
+					<Label for="edit-collection-description">Description</Label>
+					<Textarea
+						id="edit-collection-description"
+						bind:value={editDescription}
+						placeholder="Optional"
+					/>
+				</div>
+				{#if saveError}
+					<p role="alert" class="text-sm text-destructive">{saveError}</p>
 				{/if}
-			</div>
-			<CollectionSlugField
-				bind:value={editSlug}
-				error={slugError}
-				{regenerating}
-				disabled={saving}
-				{nameUnsaved}
-				onRegenerate={regenerateSlug}
-			/>
-			<div class="space-y-1.5">
-				<Label for="edit-collection-description">Description</Label>
-				<Textarea
-					id="edit-collection-description"
-					bind:value={editDescription}
-					placeholder="Optional"
-				/>
-			</div>
-			{#if saveError}
-				<p role="alert" class="text-sm text-destructive">{saveError}</p>
-			{/if}
-			<div class="flex justify-end gap-2">
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => handleEditOpenChange(false)}>
 					Cancel
 				</Button>
 				<Button type="submit" disabled={saving}>
 					{saving ? 'Saving…' : 'Save'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

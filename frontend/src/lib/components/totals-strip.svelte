@@ -432,71 +432,73 @@
 {/if}
 
 <ResponsiveDialog.Root bind:open={addOpen}>
-	<ResponsiveDialog.Content title="Add a total" size="md">
-		<form class="mt-4 space-y-4" onsubmit={add}>
-			<div class="space-y-1.5">
-				<Label for="{addId}-field">Field</Label>
-				<NativeSelect.Root
-					id="{addId}-field"
-					value={fieldValue}
-					onchange={(e) => pickField(e.currentTarget.value)}
+	<ResponsiveDialog.Content title="Add a total" size="md" pinned>
+		<form class="flex min-h-0 flex-1 flex-col" onsubmit={add}>
+			<ResponsiveDialog.Body class="space-y-4 px-1">
+				<div class="space-y-1.5">
+					<Label for="{addId}-field">Field</Label>
+					<NativeSelect.Root
+						id="{addId}-field"
+						value={fieldValue}
+						onchange={(e) => pickField(e.currentTarget.value)}
+					>
+						{#each choices as choice (choice.value)}
+							<NativeSelect.Option value={choice.value}>{choice.label}</NativeSelect.Option>
+						{/each}
+					</NativeSelect.Root>
+				</div>
+				<div
+					class="space-y-1.5"
+					hidden={chosenField?.kind === ITEMS_KIND || chosenField?.kind === CONNECTIONS_KIND}
 				>
-					{#each choices as choice (choice.value)}
-						<NativeSelect.Option value={choice.value}>{choice.label}</NativeSelect.Option>
-					{/each}
-				</NativeSelect.Root>
-			</div>
-			<div
-				class="space-y-1.5"
-				hidden={chosenField?.kind === ITEMS_KIND || chosenField?.kind === CONNECTIONS_KIND}
-			>
-				<Label for="{addId}-fn">Show the</Label>
-				<NativeSelect.Root
-					id="{addId}-fn"
-					value={fn}
-					onchange={(e) => (fn = e.currentTarget.value as TotalFunction)}
-				>
-					{#each functions as option (option)}
-						<NativeSelect.Option value={option}>
-							{functionLabel(option, chosenField?.kind ?? null)}
-						</NativeSelect.Option>
-					{/each}
-				</NativeSelect.Root>
-			</div>
-			<div class="space-y-1.5">
-				<Label for="{addId}-by">Split by</Label>
-				<NativeSelect.Root
-					id="{addId}-by"
-					value={by}
-					onchange={(e) => (by = e.currentTarget.value)}
-				>
-					<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
-					<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
-					<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
-					{#if chosenField?.field.on === 'connections'}
-						<NativeSelect.Option value="connection">
-							{splitLabel('connection')}
-						</NativeSelect.Option>
-					{/if}
-					{#each placeSplits as option (option.value)}
-						<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
-					{/each}
-				</NativeSelect.Root>
-			</div>
-			{#if alreadyShown}
-				<p class="text-sm text-muted-foreground">That total is already shown.</p>
-			{/if}
-			{#if chosenField?.kind === 'money'}
-				<p class="text-sm text-muted-foreground">
-					Money is never converted: each currency gets its own total.
-				</p>
-			{/if}
-			<div class="flex justify-end gap-2">
+					<Label for="{addId}-fn">Show the</Label>
+					<NativeSelect.Root
+						id="{addId}-fn"
+						value={fn}
+						onchange={(e) => (fn = e.currentTarget.value as TotalFunction)}
+					>
+						{#each functions as option (option)}
+							<NativeSelect.Option value={option}>
+								{functionLabel(option, chosenField?.kind ?? null)}
+							</NativeSelect.Option>
+						{/each}
+					</NativeSelect.Root>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="{addId}-by">Split by</Label>
+					<NativeSelect.Root
+						id="{addId}-by"
+						value={by}
+						onchange={(e) => (by = e.currentTarget.value)}
+					>
+						<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
+						<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
+						<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
+						{#if chosenField?.field.on === 'connections'}
+							<NativeSelect.Option value="connection">
+								{splitLabel('connection')}
+							</NativeSelect.Option>
+						{/if}
+						{#each placeSplits as option (option.value)}
+							<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
+						{/each}
+					</NativeSelect.Root>
+				</div>
+				{#if alreadyShown}
+					<p class="text-sm text-muted-foreground">That total is already shown.</p>
+				{/if}
+				{#if chosenField?.kind === 'money'}
+					<p class="text-sm text-muted-foreground">
+						Money is never converted: each currency gets its own total.
+					</p>
+				{/if}
+			</ResponsiveDialog.Body>
+			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => (addOpen = false)}>Cancel</Button>
 				<Button type="submit" disabled={saving || alreadyShown || !chosenField}>
 					{saving ? 'Adding…' : 'Add total'}
 				</Button>
-			</div>
+			</ResponsiveDialog.Footer>
 		</form>
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>

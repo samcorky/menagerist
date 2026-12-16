@@ -1925,6 +1925,7 @@
 	<ResponsiveDialog.Content
 		title="Edit connection"
 		size="lg"
+		pinned
 		onCloseAutoFocus={(e) => {
 			e.preventDefault();
 			editTrigger?.focus();
@@ -1933,6 +1934,8 @@
 		{#if editingEdge}
 			{@const editType = edgeTypesById.get(editingEdge.type)}
 			{@const outgoing = editingEdge.source_id === nodeId}
+			{@const hasEdgeFields =
+				editRows.length > 0 || Object.keys(edgeSchema?.properties ?? {}).length > 0}
 			<ResponsiveDialog.Description class="truncate">
 				{editType
 					? outgoing
@@ -1941,24 +1944,28 @@
 					: editingEdge.type}
 				{editingOther?.name ?? ''}
 			</ResponsiveDialog.Description>
-			<!-- A connection type with no fields has no details to edit, only files to keep. -->
-			{#if editRows.length > 0 || Object.keys(edgeSchema?.properties ?? {}).length > 0}
-				<form class="mt-4 space-y-4" onsubmit={handleSaveEdge}>
-					<AttributesEditor bind:rows={editRows} schema={edgeSchema} serverErrors={editErrors} />
-					<div class="flex justify-end gap-2">
-						<Button type="button" variant="outline" onclick={closeEditEdge}>Cancel</Button>
-						<Button type="submit" disabled={savingEdge}>
-							{savingEdge ? 'Saving…' : 'Save'}
-						</Button>
-					</div>
-				</form>
+			<ResponsiveDialog.Body class="space-y-6 px-1">
+				<!-- A connection type with no fields has no details to edit, only files to keep. -->
+				{#if hasEdgeFields}
+					<form id="edit-connection-form" class="space-y-4" onsubmit={handleSaveEdge}>
+						<AttributesEditor bind:rows={editRows} schema={edgeSchema} serverErrors={editErrors} />
+					</form>
+				{/if}
+				<section class="space-y-3" aria-label="Files on this connection">
+					<h3 class="font-heading text-sm font-medium">Files</h3>
+					{#key editingEdge.id}
+						<MediaGallery targetId={editingEdge.id} targetType="edge" />
+					{/key}
+				</section>
+			</ResponsiveDialog.Body>
+			{#if hasEdgeFields}
+				<ResponsiveDialog.Footer>
+					<Button type="button" variant="outline" onclick={closeEditEdge}>Cancel</Button>
+					<Button type="submit" form="edit-connection-form" disabled={savingEdge}>
+						{savingEdge ? 'Saving…' : 'Save'}
+					</Button>
+				</ResponsiveDialog.Footer>
 			{/if}
-			<section class="mt-6 space-y-3" aria-label="Files on this connection">
-				<h3 class="font-heading text-sm font-medium">Files</h3>
-				{#key editingEdge.id}
-					<MediaGallery targetId={editingEdge.id} targetType="edge" />
-				{/key}
-			</section>
 		{/if}
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
