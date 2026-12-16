@@ -81,6 +81,7 @@ export type CollectionCondition = { kind: 'collection'; mode: 'any' | 'none'; in
  * another connection.
  */
 export const MAX_CONNECTION_DEPTH = 25;
+export const MAX_CONNECTION_COUNT = 1000;
 
 /**
  * `depth` follows the relationship that many steps (1 to 25, default 1) and needs a named
@@ -96,6 +97,14 @@ export type ConnectionCondition = {
 	where?: Group;
 	/** Conditions on the connection's own fields; each names `relationship` as its type. */
 	details?: Group;
+	/**
+	 * How many of the connections that match: `count_op` (default at least) compares them with
+	 * `count` (0 to 1000). With `same`, some one linked item has to be connected that many times.
+	 * Not for `none`, nor over several steps; `same` needs a count of 1 or more and no `to` item.
+	 */
+	count?: number;
+	count_op?: 'gte' | 'lte' | 'eq';
+	same?: boolean;
 };
 export type MediaType = 'image' | 'document';
 
