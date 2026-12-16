@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 7,
+  "version": 11,
   "id": "storage",
   "requires": [
     "games"
@@ -197,6 +197,26 @@
               "mode": "none",
               "relationship": "storage-located-in",
               "direction": "out"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "busy-places",
+      "name": "Holding three or more",
+      "description": "Rooms, shelves and boxes with at least three things in them.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "storage-located-in",
+              "direction": "in",
+              "count": 3
             }
           ]
         }

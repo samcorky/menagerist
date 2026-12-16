@@ -5,22 +5,22 @@
     {
       "id": "music",
       "name": "Music: records, gigs and friends",
-      "description": "A small record collection with the artists, gigs, venues and friends around it, including who signed what and where."
+      "description": "A small record collection with the artists, gigs, venues and friends around it, including who signed what, what you wrote on the sleeve, and what the tickets cost."
     },
     {
       "id": "recipes",
       "name": "Recipes",
-      "description": "A few family and cookbook recipes with ingredient tables, full methods, and where each one came from."
+      "description": "A few family and cookbook recipes with ingredient tables, full methods, how much of each ingredient and which page each one is on."
     },
     {
       "id": "movies",
       "name": "Movies",
-      "description": "Films you have watched, where and with whom, plus the posters you have collected and who signed them."
+      "description": "Films you have watched, where and with whom and what the tickets cost, plus the posters you have collected and who signed them."
     },
     {
       "id": "conventions",
       "name": "Comic con: signed posters and photo ops",
-      "description": "Posters and prints signed by many people at many events, with each signature kept as its own entry, plus the selfies and photo ops from the same days."
+      "description": "Posters and prints signed by many people at many events, with each signature kept as its own entry along with what was written and what it cost, plus the selfies and photo ops from the same days."
     },
     {
       "id": "parts",
@@ -30,7 +30,7 @@
     {
       "id": "games",
       "name": "Board games",
-      "description": "A shelf of board games with their publishers and designers, the game nights they came out at, and a wishlist of the ones still to get."
+      "description": "A shelf of board games with their publishers and designers, the game nights they came out at and how long each play took, and a wishlist of the ones still to get."
     },
     {
       "id": "music-formats",
@@ -50,12 +50,12 @@
     {
       "id": "royal-family",
       "name": "Royal family: a family tree",
-      "description": "Six generations of the British royal family from George V, with parents, marriages and the line of the crown. Shows connection types grouped under Family."
+      "description": "Six generations of the British royal family from George V, with parents, marriages, coronations and the line of the crown. Shows connection types grouped under Family."
     },
     {
       "id": "places",
       "name": "Places to visit",
-      "description": "A few made-up shops, museums and markets on the map, with a list of the ones still to visit."
+      "description": "A few made-up shops, museums and markets on the map, with how far apart they are and where to meet, and a list of the ones still to visit."
     },
     {
       "id": "games-extras",

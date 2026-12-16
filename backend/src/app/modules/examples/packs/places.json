@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 8,
+  "version": 11,
   "id": "places",
   "presets": [],
   "relationship_types": [
@@ -8,8 +8,77 @@
       "ref": "near",
       "slug": "places-near",
       "label": "Near",
-      "description": "Two places close enough to visit on the same day.",
-      "directional": false
+      "description": "Two places close enough to visit on the same day, how far apart and where to meet.",
+      "directional": false,
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "miles": {
+            "title": "Miles apart",
+            "type": "number",
+            "x-menagerist": {
+              "kind": "number"
+            }
+          },
+          "meet_at": {
+            "title": "Meeting point",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "title": "Latitude",
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "title": "Longitude",
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "label": {
+                "title": "Place",
+                "type": "string"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "device",
+                  "lookup",
+                  "photo"
+                ]
+              },
+              "accuracy_m": {
+                "title": "Accuracy in metres",
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "x-menagerist": {
+              "kind": "location"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "miles"
+            },
+            {
+              "key": "meet_at"
+            }
+          ],
+          "required": []
+        }
+      }
     }
   ],
   "item_types": [
@@ -172,13 +241,48 @@
           "label": "Lemon Quay, Truro"
         }
       }
+    },
+    {
+      "ref": "harbourside-flea",
+      "type": "place",
+      "name": "Harbourside Flea",
+      "description": "A Sunday flea market by the water, ten minutes from the record shop.",
+      "attributes": {
+        "location": {
+          "lat": 51.4496,
+          "lon": -2.5972,
+          "label": "Harbourside, Bristol"
+        },
+        "notes": "Best before ten."
+      }
     }
   ],
   "connections": [
     {
       "from": "spinning-jenny",
       "to": "paper-lantern",
-      "type": "near"
+      "type": "near",
+      "attributes": {
+        "miles": 45,
+        "meet_at": {
+          "lat": 51.4491,
+          "lon": -2.5805,
+          "label": "Bristol Temple Meads"
+        }
+      }
+    },
+    {
+      "from": "harbourside-flea",
+      "to": "spinning-jenny",
+      "type": "near",
+      "attributes": {
+        "miles": 0.4,
+        "meet_at": {
+          "lat": 51.4491,
+          "lon": -2.5805,
+          "label": "Bristol Temple Meads"
+        }
+      }
     }
   ],
   "collections": [
@@ -190,6 +294,72 @@
         "meadow-market",
         "quay-curios"
       ]
+    },
+    {
+      "ref": "on-foot",
+      "name": "On foot",
+      "description": "Places with another place under a mile away.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "places-near",
+              "direction": "any",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "places-near",
+                    "key": "miles",
+                    "op": "<",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "meet-in-bristol",
+      "name": "Meet in Bristol",
+      "description": "Places whose meeting point is within a few miles of Bristol Temple Meads.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "places-near",
+              "direction": "any",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "places-near",
+                    "key": "meet_at",
+                    "op": "near",
+                    "value": {
+                      "lat": 51.4491,
+                      "lon": -2.5805,
+                      "radius_m": 5000
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }

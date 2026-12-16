@@ -1,6 +1,6 @@
 {
   "format": "menagerist-example-pack",
-  "version": 9,
+  "version": 11,
   "id": "royal-family",
   "relationship_types": [
     {
@@ -82,14 +82,37 @@
       "slug": "royal-family-succeeded",
       "label": "Succeeded",
       "reverse_label": "Succeeded by",
-      "description": "Who took the throne after whom.",
+      "description": "Who took the throne after whom, and when they were crowned.",
       "directional": true,
       "source_types": [
         "royal-family-monarch"
       ],
       "target_types": [
         "royal-family-monarch"
-      ]
+      ],
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "crowned": {
+            "title": "Crowned",
+            "type": "string",
+            "format": "date",
+            "x-menagerist": {
+              "kind": "date"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "crowned"
+            }
+          ],
+          "required": []
+        }
+      }
     }
   ],
   "item_types": [
@@ -987,17 +1010,26 @@
     {
       "from": "george-vi",
       "to": "edward-viii",
-      "type": "succeeded"
+      "type": "succeeded",
+      "attributes": {
+        "crowned": "1937-05-12"
+      }
     },
     {
       "from": "elizabeth-ii",
       "to": "george-vi",
-      "type": "succeeded"
+      "type": "succeeded",
+      "attributes": {
+        "crowned": "1953-06-02"
+      }
     },
     {
       "from": "charles-iii",
       "to": "elizabeth-ii",
-      "type": "succeeded"
+      "type": "succeeded",
+      "attributes": {
+        "crowned": "2023-05-06"
+      }
     }
   ],
   "collections": [
@@ -1029,6 +1061,108 @@
               "in": [
                 "royal-family-monarch"
               ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "crowned-since-1950",
+      "name": "Crowned since 1950",
+      "description": "Monarchs whose coronation was in 1950 or later.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "royal-family-succeeded",
+              "direction": "out",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "royal-family-succeeded",
+                    "key": "crowned",
+                    "op": ">=",
+                    "value": "1950-01-01"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "married-before-1900",
+      "name": "Married before 1900",
+      "description": "People whose marriage began before 1900.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "royal-family-married-to",
+              "direction": "any",
+              "details": {
+                "op": "and",
+                "children": [
+                  {
+                    "kind": "field",
+                    "type": "royal-family-married-to",
+                    "key": "married",
+                    "op": "<",
+                    "value": "1900-01-01"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "large-families",
+      "name": "Three or more children",
+      "description": "Parents with at least three children in the tree.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "royal-family-parent-of",
+              "direction": "out",
+              "count": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ref": "married-twice",
+      "name": "Married more than once",
+      "description": "People with two marriages in the tree.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "royal-family-married-to",
+              "direction": "any",
+              "count": 2
             }
           ]
         }

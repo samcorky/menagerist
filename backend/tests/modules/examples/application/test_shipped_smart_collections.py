@@ -43,6 +43,27 @@ _SMART = [
     ("movies", "No poster yet"),
     ("parts", "Running low"),
     ("parts", "Bought again"),
+    ("conventions", "Paid signatures"),
+    ("movies", "Cinema nights"),
+    ("recipes", "From a page"),
+    ("royal-family", "Crowned since 1950"),
+    ("places", "Meet in Bristol"),
+    ("games", "Quick plays"),
+]
+
+# Smart collections that read a connection's own fields, count connections or both.
+_CONNECTIONS = [
+    ("conventions", "Paid signatures", 6),
+    ("conventions", "Signed by three or more", 2),
+    ("movies", "Cinema nights", 3),
+    ("movies", "Seen more than once", 1),
+    ("movies", "Dedicated", 1),
+    ("recipes", "Three or more ingredients", 1),
+    ("royal-family", "Crowned since 1950", 2),
+    ("royal-family", "Married before 1900", 2),
+    ("royal-family", "Married more than once", 2),
+    ("places", "On foot", 2),
+    ("games", "Played on two nights", 1),
 ]
 
 
@@ -224,6 +245,30 @@ async def test_a_build_shows_totals_read_from_its_connections(
     ]
 
 
+@pytest.mark.parametrize(("pack_id", "name", "count"), _CONNECTIONS)
+async def test_collections_read_what_a_connection_holds_or_how_many_there_are(
+    make_world: MakeWorld, pack_id: str, name: str, count: int
+) -> None:
+    """Each finds items by a connection's fields or by how many connections it has."""
+    rig = await _rig(make_world, pack_id)
+    await rig.install(pack_id)
+
+    assert len(await rig.matches(name)) == count
+
+
+async def test_music_collections_read_connection_fields_and_counts(
+    make_world: MakeWorld,
+) -> None:
+    """Music links to movies, so both are installed."""
+    rig = await _rig(make_world, "movies", "music")
+    await rig.install("movies")
+    await rig.install("music")
+
+    assert await rig.matches("Full line-ups") == ["The Velvet Static"]
+    assert await rig.matches("Signed on the cover") == ["Night Drive"]
+    assert await rig.matches("Vocalists") == ["Ines Calloway"]
+
+
 @pytest.mark.parametrize(("pack_id", "name"), _SMART)
 async def test_a_pack_smart_collection_goes_with_the_pack_and_comes_back(
     make_world: MakeWorld, pack_id: str, name: str
@@ -265,6 +310,8 @@ async def test_the_other_games_collections_stay_manual(
         "Games for two": CollectionKind.MANUAL,
         "Family game night": CollectionKind.MANUAL,
         "Still to try": CollectionKind.DYNAMIC,
+        "Played on two nights": CollectionKind.DYNAMIC,
+        "Quick plays": CollectionKind.DYNAMIC,
     }
 
 
@@ -273,6 +320,13 @@ async def _storage(make_world: MakeWorld) -> Rig:
     await rig.install("games")
     await rig.install("storage")
     return rig
+
+
+async def test_busy_places_hold_three_or_more_things(make_world: MakeWorld) -> None:
+    """Counting what is located in a place finds the crowded shelf."""
+    rig = await _storage(make_world)
+
+    assert await rig.matches("Holding three or more") == ["Top shelf"]
 
 
 async def test_not_put_away_is_owned_games_with_no_place(

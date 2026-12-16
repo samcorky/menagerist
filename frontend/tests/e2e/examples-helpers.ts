@@ -10,7 +10,9 @@ export const GAME_COLLECTIONS = [
 	{ name: 'Wishlist', count: '2 items' },
 	{ name: 'Games for two', count: '2 items' },
 	{ name: 'Family game night', count: '4 items' },
-	{ name: 'Still to try', count: '3 items' }
+	{ name: 'Still to try', count: '3 items' },
+	{ name: 'Played on two nights', count: '1 item' },
+	{ name: 'Quick plays', count: '3 items' }
 ];
 export const FAMILY_NIGHT_ITEMS = [
 	'Slow Parcel Panic',
