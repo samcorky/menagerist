@@ -10,7 +10,7 @@
 		DATE_OPERATORS,
 		fieldOf,
 		fieldSubject,
-		GENERAL_SUBJECTS,
+		generalSubjects,
 		isBlank,
 		LINK_MODES,
 		MEDIA_MODES,
@@ -90,7 +90,7 @@
 							: STATUS_SUFFIX[status];
 			items.push({ value: subject, label: `${label}${suffix}` });
 		}
-		for (const general of GENERAL_SUBJECTS) {
+		for (const general of generalSubjects(view.scope)) {
 			// A connection cannot sit inside another connection's filter on the linked item.
 			if (general.value === 'connection' && !view.canNestConnection(path)) continue;
 			items.push({ value: general.value, label: general.label, group: general.group });
@@ -105,8 +105,11 @@
 				});
 			}
 		}
-		items.push(...itemFieldPickerItems(view.catalogue));
-		items.push(...savedFieldPickerItems(view.catalogue));
+		// Per-item and saved fields are about items, not connections.
+		if (view.scope !== 'connections') {
+			items.push(...itemFieldPickerItems(view.catalogue));
+			items.push(...savedFieldPickerItems(view.catalogue));
+		}
 		// A per-item row chosen before the listing was read still needs a label on the trigger.
 		if (condition.kind === 'field' && condition.field_kind !== undefined && status === 'ok') {
 			if (!items.some((i) => i.value === subject)) {

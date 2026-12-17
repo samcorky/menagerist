@@ -7,14 +7,21 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ArrowLeftRight, ArrowRight, ListChecks, Pencil, Trash2, X } from '@lucide/svelte';
+	import {
+		ArrowLeftRight,
+		ArrowRight,
+		ListChecks,
+		Pencil,
+		SlidersHorizontal,
+		Trash2,
+		TriangleAlert,
+		X
+	} from '@lucide/svelte';
 	import {
 		deleteEdge,
 		getNode,
-		listEdges,
 		listNodes,
 		type EdgeResponse,
-		type EdgeSort,
 		type EdgeTypeResponse,
 		type NodeResponse,
 		restoreEdge,
@@ -38,9 +45,37 @@
 	import NodeCover from '$lib/components/node-cover.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { formatRelativeTime } from '$lib/format-date';
-	import { nextSort, sortQuery, type TableSort } from '$lib/table-sort';
 	import type { AttributesSchema } from '$lib/schema-types';
-	import { PagedList } from '$lib/paged-list.svelte';
+	import { PagedList, type PageRequest } from '$lib/paged-list.svelte';
+	import type { PageResult } from '$lib/paging';
+	import * as Alert from '$lib/components/ui/alert/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import QueryBuilder from '$lib/components/query-builder.svelte';
+	import QueryChips from '$lib/components/query-chips.svelte';
+	import { conditionNumbers, type BuilderError } from '$lib/query/builder';
+	import { loadConnectionsPage } from '$lib/query/connections-page';
+	import { buildCatalogue, summaryLookup } from '$lib/query/fields';
+	import {
+		createFilterWriter,
+		FILTER_PARAM,
+		INVALID_LINK_MESSAGE,
+		readFilter,
+		TOO_MANY_MESSAGE,
+		usesSearch,
+		withFilter
+	} from '$lib/query/items-page';
+	import { CUSTOM_SORT, SORT_CHOICES, sortChoiceOf, withSortChoice } from '$lib/query/sort-choices';
+	import { combinePrefix } from '$lib/query/items-page';
+	import { countConditions, emptyQuery, removeAt } from '$lib/query/tree';
+	import type { Path, Query } from '$lib/query/types';
+	import {
+		mapWarnings,
+		pathKey,
+		splitDetail,
+		toFilterPath,
+		type WarningMarks
+	} from '$lib/query/warnings';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -50,18 +85,18 @@
 
 	// Every connection as a row: "Roald Dahl · Written by · Matilda". It is the same
 	// connections an item shows, listed together so they can be narrowed to one type or one item.
-	const PAGE_SIZE = 50;
 
 	const typeParam = $derived(page.url.searchParams.get('type') ?? '');
 	const itemParam = $derived(page.url.searchParams.get('item') ?? '');
 	const textParam = $derived(page.url.searchParams.get('q') ?? '');
 
-	let sort = $state<TableSort<EdgeSort> | null>(null);
 	let types = $state<EdgeTypeResponse[]>([]);
+	let loadedTypes = $state(false);
 	// Each type as a connection of it is shown: with the fields it takes from its parent.
 	const typesBySlug = $derived(new Map(asApplied(types).map((type) => [type.slug, type])));
 	void fetchAllEdgeTypes().then((all) => {
 		if (all) types = all;
+		loadedTypes = true;
 	});
 
 	// The item types, for the icon an item shows where it has no picture.
@@ -83,29 +118,127 @@
 		items = next;
 	}
 
-	const list = new PagedList<
-		EdgeResponse,
-		{ type: string; item: string; text: string; sort: TableSort<EdgeSort> | null }
-	>(
-		async ({ after, params }) => {
-			const result = await listEdges({
-				query: {
-					after,
-					limit: PAGE_SIZE,
-					...(params.type && { type: params.type }),
-					...(params.item && { node_id: params.item }),
-					...(params.text && { q: params.text }),
-					...sortQuery(params.sort)
-				}
-			});
-			if (result.data) void readNames(result.data);
-			return result;
-		},
-		{ mode: 'page' }
-	);
+	const readParams = (): ConnectionsRead => ({
+		filter,
+		type: typeParam,
+		item: itemParam,
+		text: textParam
+	});
+
+	// What the list is read for: the filter, and the page's own type, search box and item.
+	type ConnectionsRead = { filter: Query; type: string; item: string; text: string };
+
+	// The list reads a page at a time through the server's cursor: from the plain list, or with a
+	// filter or a sort from the search, as the Items list does.
+	const list = new PagedList<EdgeResponse, ConnectionsRead>(readConnections, { mode: 'page' });
+
+	let marks = $state<WarningMarks>({ conditions: new Set(), messages: new Map(), sort: false });
+	let filterError = $state<BuilderError | null>(null);
+	let tooMany = $state(false);
+	let filtersOpen = $state(false);
+	let filtersFocus = $state<Path | null>(null);
+	let filterAnnouncement = $state('');
+
+	async function readConnections({
+		after,
+		params
+	}: PageRequest<ConnectionsRead>): Promise<PageResult<EdgeResponse>> {
+		const basics = { type: params.type || null, q: params.text };
+		const result = await loadConnectionsPage({
+			filter: params.filter,
+			basics,
+			nodeId: params.item || null,
+			cursor: after ?? null
+		});
+		if (result.status === 'ok') {
+			marks = mapWarnings(result.warnings, result.prefix);
+			filterError = null;
+			tooMany = false;
+			void readNames(result.edges);
+			return { data: result.edges, cursor: result.cursor, total: result.total };
+		}
+		if (result.status === 'failed') return { error: result };
+		tooMany = result.status === 'too-many';
+		if (result.status === 'rejected') {
+			const { target, message } = splitDetail(result.detail);
+			const path =
+				target && 'where' in target
+					? toFilterPath(target.where, combinePrefix(params.filter, basics))
+					: null;
+			filterError = { message, path };
+		} else filterError = null;
+		return { data: [], cursor: null, total: null };
+	}
+
+	// The advanced filter lives in the URL (`?f=`), as on the Items page.
+	const filterState = $derived(readFilter(page.url.searchParams.get(FILTER_PARAM)));
+	const filter = $derived(filterState.query);
+	const conditionCount = $derived(countConditions(filter));
+	const searching = $derived(usesSearch(filter));
+	// What a connection's conditions are read against: every connection type's fields.
+	const catalogue = $derived(buildCatalogue(asApplied(types), types.length > 0 || loadedTypes));
+	const lookup = $derived(summaryLookup(catalogue));
+	const sortChoice = $derived(sortChoiceOf(filter.sort));
+	// Connections sort by when they were added or changed, or by a field.
+	const SORTS = SORT_CHOICES.filter((c) => !['edited', 'name-asc', 'name-desc'].includes(c.value));
+	const filterErrorText = $derived.by(() => {
+		if (!filterError) return '';
+		const n = filterError.path
+			? conditionNumbers(filter).get(pathKey(filterError.path))
+			: undefined;
+		return n ? `Condition ${n}: ${filterError.message}` : filterError.message;
+	});
+
+	const writer = createFilterWriter((next: Query, replace: boolean) => {
+		const search = withFilter(page.url.searchParams, next).toString();
+		void goto(resolve((search ? `${page.url.pathname}?${search}` : page.url.pathname) as '/'), {
+			replaceState: replace,
+			keepFocus: true,
+			noScroll: true
+		});
+	});
+	$effect(() => () => writer.cancel());
 
 	$effect(() => {
-		const params = { type: typeParam, item: itemParam, text: textParam, sort };
+		if (!filterState.invalid) return;
+		untrack(() => {
+			toast.error(INVALID_LINK_MESSAGE);
+			const params = new SvelteURLSearchParams(page.url.searchParams);
+			params.delete(FILTER_PARAM);
+			const rest = params.toString();
+			void goto(resolve((rest ? `${page.url.pathname}?${rest}` : page.url.pathname) as '/'), {
+				replaceState: true,
+				keepFocus: true,
+				noScroll: true
+			});
+		});
+	});
+
+	function setSort(value: string) {
+		writer.startSession();
+		writer.write(withSortChoice(filter, value));
+	}
+	function openFilters(focus: Path | null) {
+		filtersFocus = focus;
+		writer.startSession();
+		filtersOpen = true;
+	}
+	$effect(() => {
+		if (!filtersOpen) writer.flush();
+	});
+	function removeFilter(path: Path, text: string) {
+		writer.startSession();
+		writer.write(removeAt(filter, path));
+		filterAnnouncement = `Filter removed: ${text}.`;
+	}
+	function clearFilters() {
+		writer.startSession();
+		writer.write(emptyQuery());
+		filterAnnouncement = 'Filters cleared.';
+	}
+
+	$effect(() => {
+		const params = readParams();
 		untrack(() => void list.load(params, { keepRows: true }));
 	});
 
@@ -219,7 +352,7 @@
 	}
 
 	const empty = $derived(
-		typeParam || itemParam || textParam
+		typeParam || itemParam || textParam || searching
 			? 'No connections match.'
 			: 'No connections yet. Connect one item to another from its page.'
 	);
@@ -354,6 +487,33 @@
 				{/each}
 			</NativeSelect>
 		</div>
+		<Button variant="outline" aria-haspopup="dialog" onclick={() => openFilters(null)}>
+			<SlidersHorizontal />
+			Filters
+			{#if conditionCount > 0}
+				<Badge class="ml-0.5 h-5 min-w-5 px-1.5 tabular-nums">
+					{conditionCount}<span class="sr-only">
+						{conditionCount === 1 ? 'condition' : 'conditions'}
+					</span>
+				</Badge>
+			{/if}
+		</Button>
+		<div class="space-y-1.5">
+			<Label for="connections-sort">Sort by</Label>
+			<NativeSelect
+				id="connections-sort"
+				class="w-48"
+				value={sortChoice}
+				onchange={(e) => setSort(e.currentTarget.value)}
+			>
+				{#each SORTS as choice (choice.value)}
+					<NativeSelectOption value={choice.value}>{choice.label}</NativeSelectOption>
+				{/each}
+				{#if sortChoice === CUSTOM_SORT}
+					<NativeSelectOption value={CUSTOM_SORT} disabled>Custom sort</NativeSelectOption>
+				{/if}
+			</NativeSelect>
+		</div>
 		{#if canSelect && list.rows.length > 0}
 			<Button
 				variant={selection.active ? 'secondary' : 'outline'}
@@ -372,6 +532,43 @@
 			</Button>
 		{/if}
 	</div>
+
+	{#if conditionCount > 0 || searching}
+		<div class="flex flex-col gap-3">
+			<QueryChips
+				query={filter}
+				{lookup}
+				warned={marks.conditions}
+				warnedMessages={marks.messages}
+				{catalogue}
+				onopen={(path) => openFilters(path)}
+				onremove={removeFilter}
+				onclear={clearFilters}
+			/>
+			{#if filterError}
+				<Alert.Root variant="destructive">
+					<TriangleAlert />
+					<Alert.Title>This filter can't be used</Alert.Title>
+					<Alert.Description>
+						{filterErrorText}
+						<Button
+							variant="link"
+							class="h-auto p-0"
+							onclick={() => openFilters(filterError?.path ?? null)}
+						>
+							Edit filters
+						</Button>
+					</Alert.Description>
+				</Alert.Root>
+			{:else if tooMany}
+				<Alert.Root>
+					<TriangleAlert />
+					<Alert.Description>{TOO_MANY_MESSAGE}</Alert.Description>
+				</Alert.Root>
+			{/if}
+		</div>
+		<p class="sr-only" role="status" aria-live="polite">{filterAnnouncement}</p>
+	{/if}
 
 	{#if selection.active}
 		<SelectionBar
@@ -399,19 +596,17 @@
 		columns={[
 			...(selection.active ? [{ label: 'Select' }] : []),
 			{ label: 'From' },
-			{ label: 'Connection', sortKey: 'type' },
+			{ label: 'Connection' },
 			{ label: 'To' },
-			{ label: 'Added', sortKey: 'created_at' },
+			{ label: 'Added' },
 			{ label: 'Actions', end: true }
 		]}
 		rows={list.rows}
 		rowKey={(edge) => edge.id}
 		loading={list.loading}
 		failed={list.failed}
-		onretry={() => void list.load({ type: typeParam, item: itemParam, text: textParam, sort })}
+		onretry={() => void list.load(readParams())}
 		{empty}
-		{sort}
-		onsort={(key) => (sort = nextSort(sort, key as EdgeSort))}
 		{list}
 		noun="connection"
 		skeletonClass="h-20"
@@ -455,4 +650,19 @@
 		editing = null;
 	}}
 	onclose={() => (editing = null)}
+/>
+
+<QueryBuilder
+	bind:open={filtersOpen}
+	query={filter}
+	{catalogue}
+	scope="connections"
+	description="Show only the connections that match. Changes apply as you go."
+	error={filterError}
+	notice={tooMany ? TOO_MANY_MESSAGE : null}
+	focus={filtersFocus}
+	warned={marks.conditions}
+	warnedMessages={marks.messages}
+	sortWarned={marks.sort}
+	onchange={(next, { debounce }) => writer.write(next, { debounce })}
 />

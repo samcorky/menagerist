@@ -56,6 +56,7 @@
 		saving = false,
 		inline = false,
 		sortable = true,
+		scope = 'items',
 		onsave,
 		oncancel,
 		onchange
@@ -91,6 +92,8 @@
 		inline?: boolean;
 		/** Whether to offer an order; not where nothing is listed. */
 		sortable?: boolean;
+		/** What the conditions are about: items, or connections (their text, type and fields). */
+		scope?: 'items' | 'connections';
 		/** When `oncancel` is set, keep the draft until Save. */
 		onsave?: () => void;
 		oncancel?: () => void;
@@ -168,6 +171,7 @@
 	}
 
 	const view: BuilderView = $derived({
+		scope,
 		catalogue,
 		collections,
 		excludeCollectionId,
@@ -246,10 +250,10 @@
 	const sortItems = $derived.by((): ComboboxItem[] => {
 		const items: ComboboxItem[] = [
 			{ value: 'default', label: 'Order added (default)' },
-			{ value: 'name', label: 'Name' },
+			...(scope === 'connections' ? [] : [{ value: 'name', label: 'Name' }]),
 			{ value: 'created', label: 'Date added' },
 			{ value: 'updated', label: 'Date changed' },
-			{ value: 'edited', label: 'Date edited by you' }
+			...(scope === 'connections' ? [] : [{ value: 'edited', label: 'Date edited by you' }])
 		];
 		if (staleSort) {
 			const archived = findField(catalogue, staleSort.type, staleSort.key)?.archived;

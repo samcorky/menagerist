@@ -115,6 +115,22 @@ export const GENERAL_SUBJECTS = (
 	group: CONTENT_SUBJECTS.has(value) ? 'Content' : 'Any item'
 }));
 
+/** What a connections filter can ask about besides a connection type's fields. */
+const CONNECTION_SUBJECTS: Partial<Record<Subject, string>> = {
+	text: 'Text',
+	type: 'Connection type'
+};
+
+/** The general subjects a condition row offers: all of an item's, or a connection's few. */
+export function generalSubjects(scope: 'items' | 'connections' = 'items') {
+	if (scope === 'items') return GENERAL_SUBJECTS;
+	return GENERAL_SUBJECTS.filter((s) => s.value in CONNECTION_SUBJECTS).map((s) => ({
+		...s,
+		label: CONNECTION_SUBJECTS[s.value as Subject] ?? s.label,
+		group: 'Connection'
+	}));
+}
+
 export function fieldSubject(type: string, key: string, subKey?: string): string {
 	return `field:${JSON.stringify([type, key, subKey ?? null])}`;
 }
@@ -1062,6 +1078,8 @@ export function isDateCondition(c: Condition): c is DateCondition {
 
 /** What the builder's rows and groups need from the panel. */
 export type BuilderView = {
+	/** What the conditions are about; connections offer only their text, type and fields. */
+	scope?: 'items' | 'connections';
 	catalogue: Catalogue;
 	/** Condition numbers by draft path key. */
 	numbers: Map<string, number>;
