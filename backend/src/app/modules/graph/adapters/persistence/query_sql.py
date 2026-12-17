@@ -640,12 +640,16 @@ def _collection(
     return any_of if condition.mode == "any" else not_(any_of)
 
 
-def _details(group: Group, ctx: ResolvedQuery) -> _Bool:
-    """A connection's own fields, as one boolean over its row; never NULL."""
+def _details(group: Group, ctx: ResolvedQuery, *, typed: bool = False) -> _Bool:
+    """A connection's own fields, as one boolean over its row; never NULL.
+
+    With `typed`, a field counts only on connections of the type it names or of
+    a subtype of it, as when connections themselves are searched.
+    """
     parts: list[_Bool] = []
     for child in group.children:
         if isinstance(child, Group):
-            parts.append(_details(child, ctx))
+            parts.append(_details(child, ctx, typed=typed))
             continue
         leaf = type_cast("FieldCondition", child)
         kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
@@ -653,7 +657,14 @@ def _details(group: Group, ctx: ResolvedQuery) -> _Bool:
             parts.append(false())
             continue
         test = _field_test(leaf, kind, ctx, EdgeModel.attributes)
-        parts.append(not_(test) if leaf.op in COMPLEMENT_OPERATORS else test)
+        test = not_(test) if leaf.op in COMPLEMENT_OPERATORS else test
+        if typed:
+            info = ctx.relationships.get(leaf.type or "")
+            members = (
+                (leaf.type or "",) if info is None else [m.slug for m in info.members]
+            )
+            test = and_(EdgeModel.type.in_(members), test)
+        parts.append(test)
     if group.op == "and":
         return and_(*parts)
     if group.op == "or":
@@ -968,13 +979,25 @@ def compile_where(ctx: ResolvedQuery, env: QueryEnv) -> _Bool | None:
     return None if where is None else _group(where, ctx, env)
 
 
-def _field_sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
-    kind = ctx.field_kinds.get((key.type or "", key.key or "", None))
+def compile_edge_where(ctx: ResolvedQuery) -> _Bool | None:
+    """The filter over connections as one boolean expression, or None for "all"."""
+    where = ctx.query.where
+    return None if where is None else _details(where, ctx, typed=True)
+
+
+def _field_sort_expression(
+    key: SortKey, ctx: ResolvedQuery, *, edges: bool = False
+) -> _Expr:
+    """The field's value to sort by, on items or (with `edges`) on connections."""
+    kinds = ctx.detail_kinds if edges else ctx.field_kinds
+    kind = kinds.get((key.type or "", key.key or "", None))
     if kind is None or key.key is None:
         return cast(null(), Text)
-    j = NodeModel.attributes[key.key]
-    # A parent's field is read from its subtypes' items too.
-    in_family = NodeModel.type.in_((key.type, *ctx.families.get(key.type or "", ())))
+    j = (EdgeModel.attributes if edges else NodeModel.attributes)[key.key]
+    # A parent's field is read from its subtypes' rows too.
+    in_family = (EdgeModel.type if edges else NodeModel.type).in_(
+        _family(key, ctx, edges)
+    )
     if kind in _NUMERIC:
         return case((in_family, _num(j)), else_=null())
     if kind == "money":
@@ -983,20 +1006,33 @@ def _field_sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
     return case((in_family, text), else_=null()).collate(_C)
 
 
-def _distance_sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
-    """Metres from the key's point to the item's place; NULL for an item with none."""
-    if (key.type or "", key.key or "", None) not in ctx.field_kinds:
+def _family(key: SortKey, ctx: ResolvedQuery, edges: bool) -> tuple[str, ...]:
+    """The type a sort key names and its subtypes."""
+    slug = key.type or ""
+    if edges:
+        info = ctx.relationships.get(slug)
+        return (slug,) if info is None else tuple(m.slug for m in info.members)
+    return (slug, *ctx.families.get(slug, ()))
+
+
+def _distance_sort_expression(
+    key: SortKey, ctx: ResolvedQuery, *, edges: bool = False
+) -> _Expr:
+    """Metres from the key's point to the row's place; NULL for one with none."""
+    kinds = ctx.detail_kinds if edges else ctx.field_kinds
+    if (key.type or "", key.key or "", None) not in kinds:
         return cast(null(), Float)
-    metres = _metres(
-        NodePointModel.lat, NodePointModel.lon, key.lat or 0.0, key.lon or 0.0
-    )
+    points = EdgePointModel if edges else NodePointModel
+    owner = EdgePointModel.edge_id if edges else NodePointModel.node_id
+    row = EdgeModel if edges else NodeModel
+    metres = _metres(points.lat, points.lon, key.lat or 0.0, key.lon or 0.0)
     place = select(metres).where(
-        NodePointModel.node_id == NodeModel.id,
-        NodePointModel.field == key.key,
-        NodePointModel.sub_key == "",
-        NodePointModel.position == 0,
+        owner == row.id,
+        points.field == key.key,
+        points.sub_key == "",
+        points.position == 0,
     )
-    in_family = NodeModel.type.in_((key.type, *ctx.families.get(key.type or "", ())))
+    in_family = row.type.in_(_family(key, ctx, edges))
     return case((in_family, place.scalar_subquery()), else_=null())
 
 
@@ -1005,30 +1041,35 @@ def _epoch(stamp: SQLColumnExpression[Any]) -> _Expr:
     return cast(func.extract("epoch", func.timezone("UTC", stamp)), Float)
 
 
-def _sort_expression(key: SortKey, ctx: ResolvedQuery) -> _Expr:
+def _sort_expression(key: SortKey, ctx: ResolvedQuery, *, edges: bool = False) -> _Expr:
+    row = EdgeModel if edges else NodeModel
     if key.by == "name":
         return _folded(NodeModel.name).collate(_C)
     if key.by == "created":
-        return _epoch(NodeModel.created_at)
+        return _epoch(row.created_at)
     if key.by == "updated":
-        return _epoch(NodeModel.updated_at)
+        return _epoch(row.updated_at)
     if key.by == "edited":
         return _epoch(NodeModel.edited_at)
     if key.by == "distance":
-        return _distance_sort_expression(key, ctx)
-    return _field_sort_expression(key, ctx)
+        return _distance_sort_expression(key, ctx, edges=edges)
+    return _field_sort_expression(key, ctx, edges=edges)
 
 
 # Sorts of a value an item may lack.
 _MAY_BE_NULL: Final = frozenset({"field", "distance"})
 
 
-def sort_expressions(ctx: ResolvedQuery) -> list[_Expr]:
+def sort_expressions(ctx: ResolvedQuery, *, edges: bool = False) -> list[_Expr]:
     """One expression per sort key, in order; each yields the hit's sort value."""
-    return [_sort_expression(key, ctx) for key in ctx.query.sort]
+    return [_sort_expression(key, ctx, edges=edges) for key in ctx.query.sort]
 
 
-def order_by(ctx: ResolvedQuery, exprs: list[_Expr]) -> list[_Expr]:
+def order_by(
+    ctx: ResolvedQuery,
+    exprs: list[_Expr],
+    id_column: SQLColumnExpression[uuid.UUID] = NodeModel.id,
+) -> list[_Expr]:
     """ORDER BY terms: each key, then id.
 
     Field keys sort nulls last. Name and the timestamps cannot be NULL, so they
@@ -1038,10 +1079,15 @@ def order_by(ctx: ResolvedQuery, exprs: list[_Expr]) -> list[_Expr]:
     for expr, key in zip(exprs, ctx.query.sort, strict=True):
         term = expr.desc() if key.dir == "desc" else expr.asc()
         terms.append(term.nulls_last() if key.by in _MAY_BE_NULL else term)
-    return [*terms, NodeModel.id.asc()]
+    return [*terms, id_column.asc()]
 
 
-def after_clause(ctx: ResolvedQuery, exprs: list[_Expr], cursor: Cursor) -> _Bool:
+def after_clause(
+    ctx: ResolvedQuery,
+    exprs: list[_Expr],
+    cursor: Cursor,
+    id_column: SQLColumnExpression[uuid.UUID] = NodeModel.id,
+) -> _Bool:
     """Rows strictly after `cursor` in the order `order_by` produces.
 
     Works when the cursor row itself is gone: only its values are used.
@@ -1059,7 +1105,7 @@ def after_clause(ctx: ResolvedQuery, exprs: list[_Expr], cursor: Cursor) -> _Boo
             same = expr == value
         branches.append(and_(*equal, later))
         equal.append(same)
-    branches.append(and_(*equal, NodeModel.id > cursor.id))
+    branches.append(and_(*equal, id_column > cursor.id))
     after = or_(*branches)
     if not ctx.query.sort:
         return after

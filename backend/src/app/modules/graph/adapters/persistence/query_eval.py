@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, date
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from app.modules.graph.adapters.persistence.text_match import (
@@ -33,6 +34,7 @@ from app.modules.graph.domain.query import (
     Cursor,
     DateCondition,
     DescriptionCondition,
+    EdgeHit,
     EveryManualTarget,
     FavouriteCondition,
     FieldCondition,
@@ -415,15 +417,23 @@ def _collection_matches(
     return (on_manual or on_smart) == (condition.mode == "any")
 
 
-def _details_match(edge: Edge, group: Group, ctx: ResolvedQuery) -> bool:
-    """Whether the connection's own fields satisfy `group`."""
+def _details_match(
+    edge: Edge, group: Group, ctx: ResolvedQuery, *, typed: bool = False
+) -> bool:
+    """Whether the connection's own fields satisfy `group`.
+
+    With `typed`, a field counts only on connections of the type it names or of a
+    subtype of it, as when connections themselves are searched.
+    """
 
     def holds(child: Group | Condition) -> bool:
         if isinstance(child, Group):
-            return _details_match(edge, child, ctx)
+            return _details_match(edge, child, ctx, typed=typed)
         leaf = cast("FieldCondition", child)
         kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
         if kind is None or leaf in ctx.stale_details:
+            return False
+        if typed and edge.type not in _edge_family(leaf.type, ctx):
             return False
         return _value_matches(edge, leaf, kind, ctx)
 
@@ -433,6 +443,17 @@ def _details_match(edge: Edge, group: Group, ctx: ResolvedQuery) -> bool:
     if group.op == "or":
         return any(results)
     return not next(iter(results))
+
+
+def _edge_family(slug: str | None, ctx: ResolvedQuery) -> tuple[str, ...]:
+    """The connection type `slug` and its subtypes."""
+    info = ctx.relationships.get(slug or "")
+    return (slug or "",) if info is None else tuple(m.slug for m in info.members)
+
+
+def edge_matches(edge: Edge, group: Group, ctx: ResolvedQuery) -> bool:
+    """Whether a connection satisfies a filter over connections."""
+    return _details_match(edge, group, ctx, typed=True)
 
 
 def _direction_ok(edge: Edge, node: Node, condition: ConnectionCondition) -> bool:
@@ -605,9 +626,16 @@ def matches(node: Node, group: Group, ctx: ResolvedQuery, env: QueryEnv) -> bool
     return not next(iter(results))
 
 
-def _field_sort_value(node: Node, key: SortKey, ctx: ResolvedQuery) -> SortValue:
-    kind = ctx.field_kinds.get((key.type or "", key.key or "", None))
-    family = (key.type, *ctx.families.get(key.type or "", ()))
+def _field_sort_value(
+    node: _Holder, key: SortKey, ctx: ResolvedQuery, *, edges: bool = False
+) -> SortValue:
+    kinds = ctx.detail_kinds if edges else ctx.field_kinds
+    kind = kinds.get((key.type or "", key.key or "", None))
+    family = (
+        _edge_family(key.type, ctx)
+        if edges
+        else (key.type, *ctx.families.get(key.type or "", ()))
+    )
     if kind is None or node.type not in family:
         return None
     value = node.attributes.get(key.key or "")
@@ -644,6 +672,19 @@ def sort_values(node: Node, ctx: ResolvedQuery) -> tuple[SortValue, ...]:
     return tuple(values)
 
 
+def edge_sort_values(edge: Edge, ctx: ResolvedQuery) -> tuple[SortValue, ...]:
+    """The value of each sort key for a connection (None sorts last)."""
+    values: list[SortValue] = []
+    for key in ctx.query.sort:
+        if key.by == "created":
+            values.append(edge.created_at.timestamp())
+        elif key.by == "updated":
+            values.append(edge.updated_at.timestamp())
+        else:
+            values.append(_field_sort_value(edge, key, ctx, edges=True))
+    return tuple(values)
+
+
 def _order(left: SortValue, right: SortValue, *, desc: bool) -> int:
     """Negative when `left` sorts first; None is always last."""
     if left is None and right is None:
@@ -656,7 +697,29 @@ def _order(left: SortValue, right: SortValue, *, desc: bool) -> int:
     return -result if desc else result
 
 
-def is_after(hit: SearchHit, cursor: Cursor, sort: tuple[SortKey, ...]) -> bool:
+def _value_at(hit: SearchHit | EdgeHit, *, index: int) -> str | float:
+    """The non-null sort value at `index`."""
+    return cast("str | float", hit.sort_values[index])
+
+
+def order_hits[Hit: (SearchHit, EdgeHit)](
+    hits: list[Hit], sort: tuple[SortKey, ...]
+) -> list[Hit]:
+    """`hits` in the order of `sort`: nulls last, ties left in their given order."""
+    # Stable passes from the last key to the first give the multi-key order.
+    for index in reversed(range(len(sort))):
+        present = [h for h in hits if h.sort_values[index] is not None]
+        absent = [h for h in hits if h.sort_values[index] is None]
+        present.sort(
+            key=partial(_value_at, index=index), reverse=sort[index].dir == "desc"
+        )
+        hits = present + absent
+    return hits
+
+
+def is_after(
+    hit: SearchHit | EdgeHit, cursor: Cursor, sort: tuple[SortKey, ...]
+) -> bool:
     """Whether `hit` sorts strictly after the cursor row."""
     for index, key in enumerate(sort):
         order = _order(
@@ -664,4 +727,5 @@ def is_after(hit: SearchHit, cursor: Cursor, sort: tuple[SortKey, ...]) -> bool:
         )
         if order:
             return order > 0
-    return hit.node.id > cursor.id
+    row = hit.node if isinstance(hit, SearchHit) else hit.edge
+    return row.id > cursor.id

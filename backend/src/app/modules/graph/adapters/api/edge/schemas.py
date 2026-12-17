@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.graph.adapters.api.node.schemas import QueryWarningResponse
 from app.modules.graph.application.create_edge import CreateEdgeCommand
 from app.modules.graph.application.create_edges import CreateEdgesCommand
 from app.modules.graph.application.update_edge import UpdateEdgeCommand
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
         ConnectionEnd,
         DeletedEdge,
     )
+    from app.modules.graph.application.search_edges import SearchEdgesResult
     from app.modules.graph.domain.edge import Edge
 
 _EDGE_EXAMPLE: dict[str, Any] = {
@@ -265,4 +267,96 @@ class DeletedEdgeResponse(BaseModel):
             target=ConnectionEndResponse.from_domain(removed.target),
             attributes=edge.attributes,
             deleted_at=edge.deleted_at or edge.updated_at,
+        )
+
+
+_EDGE_QUERY = (
+    "The condition tree, as for `POST /nodes/search`, of fields of connection types."
+)
+
+
+class EdgeSearchRequest(RequestModel):
+    """Request body for searching connections with a condition tree."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "query": {
+                        "v": 1,
+                        "where": {
+                            "op": "and",
+                            "children": [
+                                {
+                                    "kind": "field",
+                                    "type": "directed-by",
+                                    "key": "credit",
+                                    "op": "~",
+                                    "value": "story",
+                                }
+                            ],
+                        },
+                        "sort": [{"by": "created", "dir": "desc"}],
+                    },
+                    "limit": 50,
+                }
+            ]
+        }
+    )
+
+    query: dict[str, Any] = Field(description=_EDGE_QUERY)
+    limit: int = Field(
+        description="Most connections to return on this page.",
+        default=50,
+        ge=1,
+        le=200,
+        strict=True,
+    )
+    cursor: str | None = Field(
+        default=None, description="The `next_cursor` of the previous page."
+    )
+
+
+class EdgeSearchResponse(BaseModel):
+    """One page of connection search results."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "items": [_EDGE_EXAMPLE],
+                    "total": 1,
+                    "total_capped": False,
+                    "next_cursor": None,
+                    "warnings": [],
+                }
+            ]
+        }
+    )
+
+    items: list[EdgeResponse] = Field(description="This page of matching connections.")
+    total: int = Field(description="How many connections match.")
+    total_capped: bool = Field(
+        description="True when `total` is a lower bound, not the exact count."
+    )
+    next_cursor: str | None = Field(
+        description="Pass as `cursor` for the next page; null on the last.",
+        default=None,
+    )
+    warnings: list[QueryWarningResponse] = Field(
+        description="Parts of the query that no longer apply."
+    )
+
+    @classmethod
+    def from_result(cls, result: SearchEdgesResult) -> EdgeSearchResponse:
+        """Build a response from a `SearchEdgesResult`."""
+        return cls(
+            items=[EdgeResponse.from_domain(edge) for edge in result.edges],
+            total=result.total,
+            total_capped=result.total_capped,
+            next_cursor=result.next_cursor,
+            warnings=[
+                QueryWarningResponse(path=w.path, message=w.message)
+                for w in result.warnings
+            ],
         )

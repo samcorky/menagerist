@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
+from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.location import MAX_RADIUS_M, AreaRef, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
@@ -456,6 +457,14 @@ class SearchHit:
     """A matching node with the sort values the repository ordered it by."""
 
     node: Node
+    sort_values: tuple[SortValue, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class EdgeHit:
+    """A matching connection with the sort values the repository ordered it by."""
+
+    edge: Edge
     sort_values: tuple[SortValue, ...]
 
 

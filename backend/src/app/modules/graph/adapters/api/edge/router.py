@@ -22,6 +22,11 @@ from app.entrypoints.api.shared.http.parameters import (
     SearchPageParams,
 )
 from app.entrypoints.api.shared.http.problem_response import error_response
+from app.entrypoints.api.shared.http.rate_limit import (
+    RATE_LIMITED_RESPONSE,
+    RateLimitBucket,
+    rate_limited,
+)
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.graph.adapters.api.dependencies import (
     get_create_edge_use_case,
@@ -32,6 +37,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_edges_use_case,
     get_purge_deleted_edge_use_case,
     get_restore_edge_use_case,
+    get_search_edges_use_case,
     get_update_edge_use_case,
 )
 from app.modules.graph.adapters.api.edge.schemas import (
@@ -40,6 +46,8 @@ from app.modules.graph.adapters.api.edge.schemas import (
     CreateEdgesResponse,
     DeletedEdgeResponse,
     EdgeResponse,
+    EdgeSearchRequest,
+    EdgeSearchResponse,
     UpdateEdgeRequest,
 )
 from app.modules.graph.application.create_edge import CreateEdge
@@ -57,6 +65,7 @@ from app.modules.graph.application.purge_deleted_edge import (
     PurgeDeletedEdgeCommand,
 )
 from app.modules.graph.application.restore_edge import RestoreEdge, RestoreEdgeCommand
+from app.modules.graph.application.search_edges import SearchEdges, SearchEdgesQuery
 from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.domain.errors import (
     ConnectionEndMissingError,
@@ -64,6 +73,7 @@ from app.modules.graph.domain.errors import (
     EdgeTypeDeletedError,
     NodeNotFoundError,
 )
+from app.modules.graph.domain.query import InvalidQueryError
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ValidationError
 
@@ -309,6 +319,43 @@ async def list_edges(
     )
     set_page_headers(request, response, result)
     return [EdgeResponse.from_domain(edge) for edge in result.items]
+
+
+@router.post(
+    "/search",
+    response_model=EdgeSearchResponse,
+    operation_id="search_edges",
+    dependencies=[Depends(rate_limited(RateLimitBucket.SEARCH))],
+    responses={
+        **RATE_LIMITED_RESPONSE,
+        **error_response(
+            InvalidQueryError,
+            detail="where.children[0]: Not a field of a connection.",
+        ),
+    },
+)
+async def search_edges(
+    body: EdgeSearchRequest,
+    use_case: Annotated[SearchEdges, Depends(get_search_edges_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> EdgeSearchResponse:
+    """Search connections with a condition tree, paged by cursor.
+
+    `query` is `{"v": 1, "where": <group>, "sort": [...]}` as for
+    `POST /nodes/search`. A condition is on a field of a connection type: it names
+    that `type` and counts only on connections of it or a subtype. Place
+    conditions (`near`, `within`, `in_area`) work on a location field. The sort is
+    `created`, `updated`, `field` (a connection type's field) or `distance` (from
+    a point to a location field). A condition that refers to a removed field
+    matches nothing and is reported in `warnings`. A malformed query, or one
+    about anything but a connection's fields, is a 400 whose `detail` names the
+    JSON path.
+    """
+    result = await use_case.handle(
+        SearchEdgesQuery(query=body.query, limit=body.limit, cursor=body.cursor),
+        actor,
+    )
+    return EdgeSearchResponse.from_result(result)
 
 
 @router.patch(

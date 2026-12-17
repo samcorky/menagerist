@@ -11,12 +11,19 @@ from app.modules.graph.adapters.persistence.models import (
     NodeModel,
 )
 from app.modules.graph.adapters.persistence.node_points import write_edge_points
+from app.modules.graph.adapters.persistence.query_sql import (
+    after_clause,
+    compile_edge_where,
+    order_by,
+    sort_expressions,
+)
 from app.modules.graph.adapters.persistence.search_sql import (
     has_matching_value,
     like_pattern,
     unaccent_ilike,
 )
 from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.query import EdgeHit
 from app.platform.keyset import keyset_page, text_column, timestamp_column
 from app.platform.orm_mixins import claim_rows, owned_by
 
@@ -27,6 +34,7 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement, Select, SQLColumnExpression
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from app.modules.graph.domain.query import Cursor, ResolvedQuery
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import Page, PageRequest
 
@@ -379,3 +387,43 @@ class SqlAlchemyEdgeRepository:
         """Give `owner_id` every connection with no owner or a legacy owner."""
         await claim_rows(self._session, EdgePointModel, owner_id, legacy_owner_ids)
         return await claim_rows(self._session, EdgeModel, owner_id, legacy_owner_ids)
+
+    async def search(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        after: Cursor | None,
+        limit: int,
+    ) -> builtins.list[EdgeHit]:
+        """Return one page of live edges matching the query, in its order."""
+        logger.debug("searching edges", after=after, limit=limit)
+        exprs = sort_expressions(resolved, edges=True)
+        stmt = select(EdgeModel, *exprs).where(_in_scope(scope))
+        where = compile_edge_where(resolved)
+        if where is not None:
+            stmt = stmt.where(where)
+        if after is not None:
+            stmt = stmt.where(after_clause(resolved, exprs, after, EdgeModel.id))
+        stmt = stmt.order_by(*order_by(resolved, exprs, EdgeModel.id)).limit(limit)
+        rows = (await self._session.execute(stmt)).all()
+        return [
+            EdgeHit(edge=_to_domain(row[0]), sort_values=tuple(row[1:])) for row in rows
+        ]
+
+    async def search_count(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        limit: int | None = None,
+    ) -> int:
+        """Return how many live edges in `scope` match the query, up to `limit`."""
+        matches = select(EdgeModel.id).where(_in_scope(scope))
+        where = compile_edge_where(resolved)
+        if where is not None:
+            matches = matches.where(where)
+        if limit is not None:
+            matches = matches.limit(limit)
+        stmt = select(func.count()).select_from(matches.subquery())
+        return int((await self._session.execute(stmt)).scalar_one())

@@ -1,6 +1,13 @@
 from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any
 
+from app.modules.graph.adapters.persistence.query_eval import (
+    edge_matches,
+    edge_sort_values,
+    is_after,
+    order_hits,
+)
+from app.modules.graph.domain.query import EdgeHit
 from app.shared_kernel.paging import page_rows, timestamp_value
 from app.shared_kernel.text import matches_text
 
@@ -10,6 +17,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.query import Cursor, ResolvedQuery
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import Page, PageRequest
 
@@ -321,3 +329,40 @@ class InMemoryEdgeRepository:
         for row in claimed:
             row.owner_id = owner_id
         return len(claimed)
+
+    def _matching(
+        self, scope: ContentFilter, resolved: ResolvedQuery
+    ) -> builtins.list[EdgeHit]:
+        """Every matching edge in the query's order (nulls last, then id)."""
+        where = resolved.query.where
+        hits = [
+            EdgeHit(edge=edge, sort_values=edge_sort_values(edge, resolved))
+            for edge in sorted(self._visible(scope), key=lambda edge: edge.id)
+            if where is None or edge_matches(edge, where, resolved)
+        ]
+        return order_hits(hits, resolved.query.sort)
+
+    async def search(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        after: Cursor | None,
+        limit: int,
+    ) -> builtins.list[EdgeHit]:
+        """Return live edges matching the query, in its order, one page."""
+        hits = self._matching(scope, resolved)
+        if after is not None:
+            hits = [h for h in hits if is_after(h, after, resolved.query.sort)]
+        return hits[:limit]
+
+    async def search_count(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        limit: int | None = None,
+    ) -> int:
+        """Return how many live edges in `scope` match the query, up to `limit`."""
+        count = len(self._matching(scope, resolved))
+        return count if limit is None else min(count, limit)
