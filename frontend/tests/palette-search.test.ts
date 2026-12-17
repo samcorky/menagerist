@@ -88,6 +88,7 @@ describe('PAGES', () => {
 			'/explore',
 			'/settings',
 			'/library/item-types',
+			'/library/connections',
 			'/library/connection-types',
 			'/library/saved-fields',
 			'/library/examples',
@@ -102,7 +103,10 @@ describe('matchPages', () => {
 		expect(matchPages('explo')).toEqual([{ label: 'Explore', path: '/explore' }]);
 	});
 	it('matches on keyword', () => {
-		expect(matchPages('connections').map((p) => p.label)).toEqual(['Connection types']);
+		expect(matchPages('connections').map((p) => p.label)).toEqual([
+			'Connections',
+			'Connection types'
+		]);
 	});
 	it('yields nothing for an empty query', () => {
 		expect(matchPages('')).toEqual([]);

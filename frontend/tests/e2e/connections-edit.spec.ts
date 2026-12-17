@@ -60,3 +60,48 @@ test('edits a connection’s details and removes it with an undo', async ({ page
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(page.getByRole('row').filter({ hasText: poster.name })).toHaveCount(1);
 });
+
+test('picks several connections, removes them together and undoes it', async ({
+	page,
+	request
+}) => {
+	const label = uniqueName('Bought from');
+	const created = await request.post('/api/v1/edge-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			directional: true
+		}
+	});
+	expect(created.status(), await created.text()).toBe(201);
+	const edgeType = (await created.json()) as { id: string; slug: string };
+	edgeTypeIds.push(edgeType.id);
+	const shop = await makeItem(request, uniqueName('Shop'));
+	const books = [
+		await makeItem(request, uniqueName('Book')),
+		await makeItem(request, uniqueName('Book'))
+	];
+	for (const book of books) {
+		const made = await request.post('/api/v1/edges', {
+			data: { source_id: book.id, target_id: shop.id, type: edgeType.slug }
+		});
+		expect(made.status(), await made.text()).toBe(201);
+	}
+
+	await page.goto(`/library/connections?type=${edgeType.slug}`);
+	await expect(page.getByRole('row').filter({ hasText: shop.name })).toHaveCount(2);
+	await page.getByRole('button', { name: 'Select', exact: true }).click();
+	await page.getByRole('checkbox', { name: 'Select all' }).click();
+	await expect(page.getByTestId('selection-count')).toContainText('2');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/connections-bulk-desktop.png` });
+	await page.getByRole('toolbar').getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByRole('row').filter({ hasText: shop.name })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByRole('row').filter({ hasText: shop.name })).toHaveCount(2);
+	if (shots) {
+		await page.setViewportSize({ width: 390, height: 780 });
+		await page.getByRole('checkbox', { name: 'Select this connection' }).first().click();
+		await page.screenshot({ path: `${shots}/connections-bulk-phone.png` });
+	}
+});

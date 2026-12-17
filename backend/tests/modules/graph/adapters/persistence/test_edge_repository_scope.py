@@ -44,7 +44,8 @@ class _Repos(NamedTuple):
 def repos(request: pytest.FixtureRequest) -> _Repos:
     """The same scenarios run against both adapters."""
     if request.param == "in_memory":
-        return _Repos(InMemoryEdgeRepository(), InMemoryNodeRepository())
+        nodes = InMemoryNodeRepository()
+        return _Repos(InMemoryEdgeRepository(name_of=nodes.name_of), nodes)
     session = request.getfixturevalue("db_session")
     return _Repos(SqlAlchemyEdgeRepository(session), SqlAlchemyNodeRepository(session))
 
@@ -245,3 +246,50 @@ async def test_count_and_list_with_attribute_match_and_are_scoped(
         "owns", "note", scope=A, after=paged[0].id, limit=50
     )
     assert len(paged) + len(rest) == 2
+
+
+async def test_list_keeps_one_type_and_one_end(repos: _Repos) -> None:
+    """list() narrows by type and by source, target or either end, and combines them."""
+    a, b, c = [Node.create(owner_id=ALICE, name=name) for name in "abc"]
+    for node in (a, b, c):
+        await repos.nodes.add(node)
+    signed = await _edge(repos, ALICE, type="signed-by", source=a, target=b)
+    also = await _edge(repos, ALICE, type="signed-by", source=c, target=b)
+    bought = await _edge(repos, ALICE, type="bought-from", source=a, target=c)
+
+    async def ids(**kept: Any) -> set[uuid.UUID]:  # noqa: ANN401
+        return set(await _ids(repos, ALL, **kept))
+
+    assert await ids(type_slug="signed-by") == {signed.id, also.id}
+    assert await ids(source_id=a.id) == {signed.id, bought.id}
+    assert await ids(target_id=b.id, type_slug="signed-by") == {signed.id, also.id}
+    assert await ids(node_id=c.id, type_slug="bought-from") == {bought.id}
+
+
+async def test_list_searches_type_details_and_end_names(repos: _Repos) -> None:
+    """Q finds a connection by its type, its own details or the name of either end."""
+    book = Node.create(owner_id=ALICE, name="Matilda")
+    author = Node.create(owner_id=ALICE, name="Roald Dahl")
+    shop = Node.create(owner_id=ALICE, name="Café Corner")
+    for node in (book, author, shop):
+        await repos.nodes.add(node)
+    signed = await _edge(
+        repos,
+        ALICE,
+        type="signed-by",
+        source=book,
+        target=author,
+        attributes={"note": "Book fair", "price": 12.5},
+    )
+    bought = await _edge(repos, ALICE, type="bought-from", source=book, target=shop)
+
+    async def found(text: str) -> set[uuid.UUID]:
+        return set(await _ids(repos, ALL, q=text))
+
+    assert await found("signed") == {signed.id}
+    assert await found("fair") == {signed.id}
+    assert await found("12.5") == {signed.id}
+    assert await found("DAHL") == {signed.id}
+    assert await found("cafe") == {bought.id}
+    assert await found("matilda") == {signed.id, bought.id}
+    assert await found("nothing like it") == set()

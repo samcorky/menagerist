@@ -7,7 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ArrowLeftRight, ArrowRight, Pencil, Trash2, X } from '@lucide/svelte';
+	import { ArrowLeftRight, ArrowRight, ListChecks, Pencil, Trash2, X } from '@lucide/svelte';
 	import {
 		deleteEdge,
 		getNode,
@@ -25,6 +25,12 @@
 	import IconButton from '$lib/components/icon-button.svelte';
 	import { toast } from 'svelte-sonner';
 	import { networkAwareError } from '$lib/api/errors';
+	import SelectionBar from '$lib/components/selection-bar.svelte';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Selection } from '$lib/selection.svelte';
+	import { SELECTION_LIMIT } from '$lib/selection.svelte';
+	import { SELECTION_FULL_MESSAGE } from '$lib/bulk-actions';
+	import { auth } from '$lib/auth.svelte.js';
 	import NodeSummary from '$lib/components/node-summary.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { typeLook } from '$lib/item-type-look';
@@ -143,31 +149,63 @@
 			: ''
 	);
 
-	async function remove(edge: EdgeResponse) {
-		list.rows = list.rows.filter((row) => row.id !== edge.id);
-		const result = await deleteEdge({ path: { edge_id: edge.id } });
-		if (result.error) {
-			const { title, description } = networkAwareError(result);
+	// Bulk selection, kept across searches and filters and ended with the page.
+	const selection = new Selection({ onlimit: () => toast.info(SELECTION_FULL_MESSAGE) });
+	const canSelect = $derived(auth.can('graph:item:write'));
+	const rowIds = $derived(list.rows.map((row) => row.id));
+	const visibleSelected = $derived(rowIds.filter((id) => selection.has(id)).length);
+
+	function toggleVisible() {
+		if (visibleSelected === rowIds.length) selection.deselectAll(rowIds);
+		else selection.selectAll(rowIds);
+	}
+
+	/** Remove connections, one request each, with a single Undo that brings them all back. */
+	async function removeMany(edges: EdgeResponse[], picked = false) {
+		const ids = new Set(edges.map((edge) => edge.id));
+		list.rows = list.rows.filter((row) => !ids.has(row.id));
+		const results = await Promise.all(
+			edges.map((edge) => deleteEdge({ path: { edge_id: edge.id } }))
+		);
+		const removed = edges.filter((_, i) => !results[i].error);
+		const failed = results.find((result) => result.error);
+		if (failed) {
+			const { title, description } = networkAwareError(failed);
 			toast.error(title, { description });
-			void list.refresh();
-			return;
 		}
-		toast('Connection removed', {
-			action: {
-				label: 'Undo',
-				onClick: async () => {
-					const back = await restoreEdge({ path: { edge_id: edge.id } });
-					if (back.error) {
-						const { title, description } = networkAwareError(back);
-						toast.error(title, { description });
+		selection.drop(edges.map((edge) => edge.id));
+		if (removed.length > 0) {
+			toast(removed.length === 1 ? 'Connection removed' : `${removed.length} connections removed`, {
+				action: {
+					label: 'Undo',
+					onClick: async () => {
+						const back = await Promise.all(
+							removed.map((edge) => restoreEdge({ path: { edge_id: edge.id } }))
+						);
+						// Undo picks them again, as it does on the item lists.
+						for (const [i, edge] of removed.entries()) {
+							if (picked && !back[i].error) selection.toggle(edge.id);
+						}
+						const bad = back.find((result) => result.error);
+						if (bad) {
+							const { title, description } = networkAwareError(bad);
+							toast.error(title, { description });
+						}
+						void list.refresh();
 					}
-					void list.refresh();
-				}
-			},
-			duration: 5000
-		});
+				},
+				duration: 5000
+			});
+		}
 		void list.refresh();
 	}
+
+	const remove = (edge: EdgeResponse) => removeMany([edge]);
+	const removeSelected = () =>
+		removeMany(
+			list.rows.filter((row) => selection.has(row.id)),
+			true
+		);
 
 	function narrow(key: 'type' | 'item' | 'q', value: string) {
 		const url = new SvelteURL(page.url);
@@ -221,6 +259,16 @@
 				wrap
 			/>
 		{/if}
+	</span>
+{/snippet}
+
+{#snippet pick(edge: EdgeResponse)}
+	<span class="flex size-8 items-center justify-center pointer-coarse:size-11">
+		<Checkbox
+			checked={selection.has(edge.id)}
+			onCheckedChange={() => selection.toggle(edge.id)}
+			aria-label="Select this connection"
+		/>
 	</span>
 {/snippet}
 
@@ -306,6 +354,16 @@
 				{/each}
 			</NativeSelect>
 		</div>
+		{#if canSelect && list.rows.length > 0}
+			<Button
+				variant={selection.active ? 'secondary' : 'outline'}
+				aria-pressed={selection.active}
+				onclick={() => (selection.active ? selection.exit() : selection.enter())}
+			>
+				<ListChecks />
+				Select
+			</Button>
+		{/if}
 		{#if itemParam}
 			<Button variant="outline" onclick={() => narrow('item', '')}>
 				Connections of {itemName || 'this item'}
@@ -315,10 +373,31 @@
 		{/if}
 	</div>
 
+	{#if selection.active}
+		<SelectionBar
+			count={selection.count}
+			hidden={selection.hiddenCount(rowIds)}
+			limit={SELECTION_LIMIT}
+			{visibleSelected}
+			visibleTotal={rowIds.length}
+			ontogglevisible={toggleVisible}
+			onclear={() => selection.clear()}
+			onexit={() => selection.exit()}
+		>
+			{#snippet actions({ disabled })}
+				<Button variant="outline" {disabled} onclick={removeSelected}>
+					<Trash2 />
+					Remove
+				</Button>
+			{/snippet}
+		</SelectionBar>
+	{/if}
+
 	<ListTable
 		label="Connections"
 		what="your connections"
 		columns={[
+			...(selection.active ? [{ label: 'Select' }] : []),
 			{ label: 'From' },
 			{ label: 'Connection', sortKey: 'type' },
 			{ label: 'To' },
@@ -340,6 +419,9 @@
 		<!-- The table tops its cells; these rows hold pictures, so the text sits level with them. -->
 		{#snippet row(edge)}
 			<Table.Row>
+				{#if selection.active}
+					<Table.Cell class="align-middle!">{@render pick(edge)}</Table.Cell>
+				{/if}
 				<Table.Cell class="align-middle!">{@render end(edge.source_id)}</Table.Cell>
 				<Table.Cell class="align-middle!">{@render connection(edge)}</Table.Cell>
 				<Table.Cell class="align-middle!">{@render end(edge.target_id)}</Table.Cell>
@@ -352,6 +434,7 @@
 		{#snippet card(edge)}
 			<Card.Root>
 				<Card.Content class="space-y-3 p-4">
+					{#if selection.active}{@render pick(edge)}{/if}
 					{@render end(edge.source_id)}
 					<div class="border-l-2 pl-3 text-sm">{@render connection(edge)}</div>
 					{@render end(edge.target_id)}
