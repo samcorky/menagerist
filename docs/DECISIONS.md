@@ -3015,6 +3015,14 @@ Television series, seasons, episodes and people (#1403), with no key. It is off 
 - **Seasons and episodes** are records of their own. TVmaze searches neither by name, so the words name the series, with numbers after it to narrow (`Breaking Bad S2E3`), and its best match is read with all of them in one request. A season is known by its series' number and its own, since TVmaze does not say which series a season's number belongs to; a pasted season address is therefore not read.
 - **Not yet done.** A series has no episode count: TVmaze leaves a running season's length empty.
 
+## The Connections list reads one connection list route (2026-12-17)
+
+**Decision:** Library › Connections is `GET /api/v1/edges` with `type`, `source_id`, `target_id` and `node_id` as filters (the item's own page uses `node_id` too, so one rule narrows both), and `q` matching the type slug, any text in the connection's details or the name of either end item. It sorts by `type` and `created_at`, like the other lists, and pages by page rather than scroll (§19). Remove is the existing `DELETE` with the item page's Undo (`restore`), one request per connection for a selection, up to the 200 an item selection takes.
+
+**Not done:** filtering by place or by a field value, and sorting by one. Items do both through the `{v, where, sort}` query of `POST /nodes/search`; connections should get the same query language and the same Filters dialog rather than a route of their own parameters, so this waits for a connection search route built on that engine.
+
+**Tradeoffs:** `q` on the list reads the two end items' names with an `EXISTS` over `nodes`, which is slower than a filter on the edge alone but needs no stored copy of the names. A bulk remove is one request each, not a batch route, because a selection of connections is small and the item page's single removal already does exactly this.
+
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.

@@ -161,7 +161,7 @@
 	}
 
 	/** Remove connections, one request each, with a single Undo that brings them all back. */
-	async function removeMany(edges: EdgeResponse[]) {
+	async function removeMany(edges: EdgeResponse[], picked = false) {
 		const ids = new Set(edges.map((edge) => edge.id));
 		list.rows = list.rows.filter((row) => !ids.has(row.id));
 		const results = await Promise.all(
@@ -182,6 +182,10 @@
 						const back = await Promise.all(
 							removed.map((edge) => restoreEdge({ path: { edge_id: edge.id } }))
 						);
+						// Undo picks them again, as it does on the item lists.
+						for (const [i, edge] of removed.entries()) {
+							if (picked && !back[i].error) selection.toggle(edge.id);
+						}
 						const bad = back.find((result) => result.error);
 						if (bad) {
 							const { title, description } = networkAwareError(bad);
@@ -197,7 +201,11 @@
 	}
 
 	const remove = (edge: EdgeResponse) => removeMany([edge]);
-	const removeSelected = () => removeMany(list.rows.filter((row) => selection.has(row.id)));
+	const removeSelected = () =>
+		removeMany(
+			list.rows.filter((row) => selection.has(row.id)),
+			true
+		);
 
 	function narrow(key: 'type' | 'item' | 'q', value: string) {
 		const url = new SvelteURL(page.url);
