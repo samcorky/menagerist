@@ -7,16 +7,23 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { X } from '@lucide/svelte';
+	import { ArrowDown, X } from '@lucide/svelte';
 	import {
 		getNode,
 		listEdges,
 		listNodes,
 		type EdgeResponse,
 		type EdgeSort,
-		type EdgeTypeResponse
+		type EdgeTypeResponse,
+		type NodeResponse,
+		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { fetchAllEdgeTypes } from '$lib/edge-types';
+	import { fetchAllNodeTypes } from '$lib/node-types';
+	import { typeLook } from '$lib/item-type-look';
+	import { showsSourcePicture } from '$lib/type-inheritance';
+	import NodeCover from '$lib/components/node-cover.svelte';
+	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { formatRelativeTime } from '$lib/format-date';
 	import { nextSort, sortQuery, type TableSort } from '$lib/table-sort';
 	import { PagedList } from '$lib/paged-list.svelte';
@@ -39,17 +46,23 @@
 		if (all) types = all;
 	});
 
-	// The names of the items at the ends of the rows shown, read for each page.
-	let names = $state<Record<string, string>>({});
+	// The item types, for the icon an item shows where it has no picture.
+	let itemTypes = $state<NodeTypeResponse[]>([]);
+	void fetchAllNodeTypes().then((all) => {
+		if (all) itemTypes = all;
+	});
+
+	// The items at the ends of the rows shown, read for each page.
+	let items = $state<Record<string, NodeResponse>>({});
 	async function readNames(rows: readonly EdgeResponse[]) {
 		const wanted = [...new Set(rows.flatMap((row) => [row.source_id, row.target_id]))].filter(
-			(id) => !(id in names)
+			(id) => !(id in items)
 		);
 		if (wanted.length === 0) return;
 		const found = await listNodes({ query: { id: wanted, limit: wanted.length } });
-		const next = { ...names };
-		for (const node of found.data ?? []) next[node.id] = node.name;
-		names = next;
+		const next = { ...items };
+		for (const node of found.data ?? []) next[node.id] = node;
+		items = next;
 	}
 
 	const list = new PagedList<
@@ -103,7 +116,6 @@
 		});
 	}
 
-	const name = (id: string) => names[id] ?? '…';
 	const empty = $derived(
 		typeParam || itemParam
 			? 'No connections match.'
@@ -116,11 +128,34 @@
 </svelte:head>
 
 {#snippet end(id: string)}
+	{@const item = items[id]}
+	{@const look = typeLook(item?.type, itemTypes)}
 	<a
 		href={resolve('/items/[id]', { id })}
-		class="rounded-sm underline decoration-muted-foreground decoration-dotted underline-offset-4 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
+		class="flex min-w-0 items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 	>
-		{name(id)}
+		<span class="size-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+			<NodeCover
+				nodeId={id}
+				thumbnailUrl={item?.cover_thumbnail_url ?? null}
+				sourcePicture={showsSourcePicture(item?.type, itemTypes)
+					? (item?.source_picture ?? null)
+					: null}
+				class="size-full"
+			>
+				<span class="flex size-full items-center justify-center">
+					<TypeIcon icon={look?.icon} colour={look?.colour} class="text-lg" />
+				</span>
+			</NodeCover>
+		</span>
+		<span class="min-w-0">
+			<span
+				class="block truncate underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:decoration-solid"
+			>
+				{item?.name ?? '…'}
+			</span>
+			{#if look}<span class="block truncate text-xs text-muted-foreground">{look.label}</span>{/if}
+		</span>
 	</a>
 {/snippet}
 
@@ -185,10 +220,13 @@
 			</Table.Row>
 		{/snippet}
 		{#snippet card(edge)}
-			<div class="space-y-1 p-4">
-				<p class="font-medium">{@render end(edge.source_id)}</p>
-				<p class="text-sm text-muted-foreground">{typeLabels.get(edge.type) ?? edge.type}</p>
-				<p class="font-medium">{@render end(edge.target_id)}</p>
+			<div class="space-y-2 p-4">
+				{@render end(edge.source_id)}
+				<p class="flex items-center gap-2 pl-1 text-sm text-muted-foreground">
+					<ArrowDown class="size-4" aria-hidden="true" />
+					{typeLabels.get(edge.type) ?? edge.type}
+				</p>
+				{@render end(edge.target_id)}
 			</div>
 		{/snippet}
 	</ListTable>
