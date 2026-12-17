@@ -7,8 +7,9 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ArrowLeftRight, ArrowRight, X } from '@lucide/svelte';
+	import { ArrowLeftRight, ArrowRight, Pencil, Trash2, X } from '@lucide/svelte';
 	import {
+		deleteEdge,
 		getNode,
 		listEdges,
 		listNodes,
@@ -16,9 +17,14 @@
 		type EdgeSort,
 		type EdgeTypeResponse,
 		type NodeResponse,
+		restoreEdge,
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { asApplied, familyLabel, fetchAllEdgeTypes } from '$lib/edge-types';
+	import EditConnectionDialog from '$lib/components/edit-connection-dialog.svelte';
+	import IconButton from '$lib/components/icon-button.svelte';
+	import { toast } from 'svelte-sonner';
+	import { networkAwareError } from '$lib/api/errors';
 	import NodeSummary from '$lib/components/node-summary.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { typeLook } from '$lib/item-type-look';
@@ -121,6 +127,48 @@
 		return () => clearTimeout(timer);
 	});
 
+	// The connection being edited, and what opened it so focus can go back.
+	let editing = $state<EdgeResponse | null>(null);
+	let editTrigger = $state.raw<HTMLElement | null>(null);
+	const editingType = $derived(editing ? typesBySlug.get(editing.type) : undefined);
+	const editHeading = $derived(
+		editing
+			? [
+					items[editing.source_id]?.name,
+					editingType?.label ?? editing.type,
+					items[editing.target_id]?.name
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: ''
+	);
+
+	async function remove(edge: EdgeResponse) {
+		list.rows = list.rows.filter((row) => row.id !== edge.id);
+		const result = await deleteEdge({ path: { edge_id: edge.id } });
+		if (result.error) {
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			void list.refresh();
+			return;
+		}
+		toast('Connection removed', {
+			action: {
+				label: 'Undo',
+				onClick: async () => {
+					const back = await restoreEdge({ path: { edge_id: edge.id } });
+					if (back.error) {
+						const { title, description } = networkAwareError(back);
+						toast.error(title, { description });
+					}
+					void list.refresh();
+				}
+			},
+			duration: 5000
+		});
+		void list.refresh();
+	}
+
 	function narrow(key: 'type' | 'item' | 'q', value: string) {
 		const url = new SvelteURL(page.url);
 		if (value) url.searchParams.set(key, value);
@@ -173,6 +221,24 @@
 				wrap
 			/>
 		{/if}
+	</span>
+{/snippet}
+
+{#snippet actions(edge: EdgeResponse)}
+	<span class="inline-flex gap-0.5">
+		<IconButton
+			labelOnTouch={false}
+			label="Edit connection"
+			onclick={(e: MouseEvent) => {
+				editTrigger = e.currentTarget as HTMLElement;
+				editing = edge;
+			}}
+		>
+			<Pencil />
+		</IconButton>
+		<IconButton labelOnTouch={false} label="Remove connection" onclick={() => remove(edge)}>
+			<Trash2 />
+		</IconButton>
 	</span>
 {/snippet}
 
@@ -256,7 +322,8 @@
 			{ label: 'From' },
 			{ label: 'Connection', sortKey: 'type' },
 			{ label: 'To' },
-			{ label: 'Added', sortKey: 'created_at' }
+			{ label: 'Added', sortKey: 'created_at' },
+			{ label: 'Actions', end: true }
 		]}
 		rows={list.rows}
 		rowKey={(edge) => edge.id}
@@ -279,6 +346,7 @@
 				<Table.Cell class="align-middle! text-muted-foreground">
 					{formatRelativeTime(edge.created_at)}
 				</Table.Cell>
+				<Table.Cell class="text-right align-middle!">{@render actions(edge)}</Table.Cell>
 			</Table.Row>
 		{/snippet}
 		{#snippet card(edge)}
@@ -287,8 +355,21 @@
 					{@render end(edge.source_id)}
 					<div class="border-l-2 pl-3 text-sm">{@render connection(edge)}</div>
 					{@render end(edge.target_id)}
+					<div class="flex justify-end">{@render actions(edge)}</div>
 				</Card.Content>
 			</Card.Root>
 		{/snippet}
 	</ListTable>
 </Page>
+
+<EditConnectionDialog
+	edge={editing}
+	schema={editingType?.attributes_schema as AttributesSchema | null}
+	heading={editHeading}
+	returnFocusTo={editTrigger}
+	onsaved={(saved) => {
+		list.rows = list.rows.map((row) => (row.id === saved.id ? saved : row));
+		editing = null;
+	}}
+	onclose={() => (editing = null)}
+/>
