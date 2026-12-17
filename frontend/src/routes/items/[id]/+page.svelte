@@ -28,7 +28,6 @@
 		listEdgeTypes,
 		listItemSources,
 		listNodes,
-		updateEdge,
 		updateNode,
 		type EdgeResponse,
 		type EdgeTypeResponse,
@@ -40,6 +39,7 @@
 	import { toast } from 'svelte-sonner';
 	import { attributesToRows, rowsToAttributes, type AttributeRow } from '$lib/attribute-rows';
 	import AttributesEditor from '$lib/components/attributes-editor.svelte';
+	import EditConnectionDialog from '$lib/components/edit-connection-dialog.svelte';
 	import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 	import { effectiveSchema, fetchAllNodeTypes } from '$lib/node-types';
 	import { fetchItemsById } from '$lib/fetch-items';
@@ -66,7 +66,6 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
-	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import ItemDetailSkeleton from '$lib/components/item-detail-skeleton.svelte';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
@@ -459,12 +458,20 @@
 	}
 
 	let editingEdge = $state<EdgeResponse | null>(null);
-	let editRows = $state<AttributeRow[]>([]);
-	let editErrors = $state<Record<string, string> | null>(null);
-	let savingEdge = $state(false);
 	let edgeSchema = $derived(editingEdge ? edgeTypeSchemaOf(editingEdge) : null);
 	let editingOther = $derived(editingEdge ? nodesById.get(otherNodeId(editingEdge)) : undefined);
-	let editTrigger: HTMLElement | null = null;
+	// What the connection is, as this item reads it: "Written by Matilda".
+	const editHeading = $derived.by(() => {
+		if (!editingEdge) return '';
+		const type = edgeTypesById.get(editingEdge.type);
+		const reading = type
+			? editingEdge.source_id === nodeId
+				? type.label
+				: (type.reverse_label ?? type.label)
+			: editingEdge.type;
+		return `${reading} ${editingOther?.name ?? ''}`.trim();
+	});
+	let editTrigger = $state.raw<HTMLElement | null>(null);
 
 	let newEdgeType = $state('');
 	// Read from the other end: the picked items are where the connections start.
@@ -699,7 +706,6 @@
 		if (!result.data || editingEdge?.id !== editing.id) return;
 		edges = edges.map((e) => (e.id === editing.id ? result.data! : e));
 		editingEdge = result.data;
-		editRows = attributesToRows(result.data.attributes, edgeTypeSchemaOf(result.data));
 	}
 
 	async function refreshItem() {
@@ -1097,49 +1103,11 @@
 
 	function openEditEdge(edge: EdgeResponse, trigger: HTMLElement) {
 		editTrigger = trigger;
-		editRows = attributesToRows(edge.attributes, edgeTypeSchemaOf(edge));
-		editErrors = null;
 		editingEdge = edge;
 	}
 
 	function closeEditEdge() {
 		editingEdge = null;
-	}
-
-	async function handleSaveEdge(event: SubmitEvent) {
-		event.preventDefault();
-		const edge = editingEdge;
-		if (!edge || savingEdge) return;
-		savingEdge = true;
-		editErrors = null;
-		const result = await updateEdge({
-			path: { edge_id: edge.id },
-			body: { attributes: rowsToAttributes(editRows, edgeSchema) }
-		});
-		if (result.response?.status === 412) {
-			toast.error('Edit conflict', {
-				description: 'This connection was edited elsewhere - refresh to see the latest version.'
-			});
-		} else if (result.error || !result.data) {
-			const fieldErrors =
-				(
-					result.error as {
-						errors?: Array<{ path?: string; message?: string; keyword?: string; value?: unknown }>;
-					} | null
-				)?.errors ?? [];
-			const placed = serverErrorsToFields(edgeSchema, fieldErrors);
-			if (Object.keys(placed).length) {
-				editErrors = placed;
-			}
-			const { title, description: desc } = networkAwareError(result);
-			toast.error(title, { description: desc });
-		} else {
-			const saved = result.data;
-			edges = edges.map((e) => (e.id === saved.id ? saved : e));
-			editingEdge = null;
-			toast.success('Saved');
-		}
-		savingEdge = false;
 	}
 
 	async function handleDeleteEdge(edge: EdgeResponse) {
@@ -1963,59 +1931,17 @@
 	{/if}
 </Page>
 
-<ResponsiveDialog.Root
-	open={editingEdge !== null}
-	onOpenChange={(v) => {
-		if (!v) closeEditEdge();
+<EditConnectionDialog
+	edge={editingEdge}
+	schema={edgeSchema}
+	heading={editHeading}
+	returnFocusTo={editTrigger}
+	onsaved={(saved) => {
+		edges = edges.map((e) => (e.id === saved.id ? saved : e));
+		editingEdge = null;
 	}}
->
-	<ResponsiveDialog.Content
-		title="Edit connection"
-		size="lg"
-		pinned
-		onCloseAutoFocus={(e) => {
-			e.preventDefault();
-			editTrigger?.focus();
-		}}
-	>
-		{#if editingEdge}
-			{@const editType = edgeTypesById.get(editingEdge.type)}
-			{@const outgoing = editingEdge.source_id === nodeId}
-			{@const hasEdgeFields =
-				editRows.length > 0 || Object.keys(edgeSchema?.properties ?? {}).length > 0}
-			<ResponsiveDialog.Description class="truncate">
-				{editType
-					? outgoing
-						? editType.label
-						: (editType.reverse_label ?? editType.label)
-					: editingEdge.type}
-				{editingOther?.name ?? ''}
-			</ResponsiveDialog.Description>
-			<ResponsiveDialog.Body class="space-y-6 px-1">
-				<!-- A connection type with no fields has no details to edit, only files to keep. -->
-				{#if hasEdgeFields}
-					<form id="edit-connection-form" class="space-y-4" onsubmit={handleSaveEdge}>
-						<AttributesEditor bind:rows={editRows} schema={edgeSchema} serverErrors={editErrors} />
-					</form>
-				{/if}
-				<section class="space-y-3" aria-label="Files on this connection">
-					<h3 class="font-heading text-sm font-medium">Files</h3>
-					{#key editingEdge.id}
-						<MediaGallery targetId={editingEdge.id} targetType="edge" />
-					{/key}
-				</section>
-			</ResponsiveDialog.Body>
-			{#if hasEdgeFields}
-				<ResponsiveDialog.Footer>
-					<Button type="button" variant="outline" onclick={closeEditEdge}>Cancel</Button>
-					<Button type="submit" form="edit-connection-form" disabled={savingEdge}>
-						{savingEdge ? 'Saving…' : 'Save'}
-					</Button>
-				</ResponsiveDialog.Footer>
-			{/if}
-		{/if}
-	</ResponsiveDialog.Content>
-</ResponsiveDialog.Root>
+	onclose={closeEditEdge}
+/>
 
 <RoundedDownloadDialog pending={roundedExport} onClose={() => (roundedExport = null)} />
 
