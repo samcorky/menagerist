@@ -30,6 +30,7 @@ def _handler(world: World) -> ListCollections:
         CollectionsRepos(collections=world.collections, memberships=world.memberships),
         InMemoryAccessGuard(),
         world.items,
+        world.connections,
     )
 
 

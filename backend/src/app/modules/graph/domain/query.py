@@ -1362,6 +1362,25 @@ def _retype_measure(measure: dict[str, Any], old: str, new: str) -> None:
         measure["of"] = {**place, "type": new}
 
 
+def rename_connection_search(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
+    """Return a stored search over connections naming `new` where it named `old`.
+
+    A connection type's name is in a type condition, a field condition and a sort
+    on a field or a distance; everything else is left as it was.
+    """
+    if isinstance(stored, list):
+        return [rename_connection_search(part, old, new) for part in stored]
+    if not isinstance(stored, dict):
+        return stored
+    copied = {k: rename_connection_search(v, old, new) for k, v in stored.items()}
+    named = copied.get("kind") == "field" or copied.get("by") in ("field", "distance")
+    if named and copied.get("type") == old:
+        copied["type"] = new
+    if copied.get("kind") == "type" and isinstance(copied.get("in"), list):
+        copied["in"] = [new if slug == old else slug for slug in copied["in"]]
+    return copied
+
+
 def rename_relationship(stored: Any, old: str, new: str) -> Any:  # noqa: ANN401
     """Return stored search JSON naming `new` wherever it followed `old`.
 

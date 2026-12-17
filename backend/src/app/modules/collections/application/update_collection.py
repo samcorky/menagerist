@@ -13,11 +13,12 @@ from app.modules.collections.application.definition_limits import (
     ensure_definition_within_limits,
 )
 from app.modules.collections.application.permissions import CollectionPermission
-from app.modules.collections.domain.collection import Collection
+from app.modules.collections.domain.collection import Collection, CollectionKind
 from app.modules.collections.domain.errors import (
     CollectionNotFoundError,
     InvalidCollectionError,
 )
+from app.modules.collections.ports.connection_lookup import ConnectionLookup  # noqa: TC001
 from app.modules.collections.ports.definition_checker import DefinitionChecker  # noqa: TC001
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -66,9 +67,11 @@ class UpdateCollection(
         uow: CollectionsUnitOfWork,
         guard: AccessGuard,
         checker: DefinitionChecker,
+        connections: ConnectionLookup,
     ) -> None:
         super().__init__(uow, guard)
         self._checker = checker
+        self._connections = connections
 
     async def _handle(
         self, command: UpdateCollectionCommand, actor: Actor
@@ -106,9 +109,12 @@ class UpdateCollection(
             if command.definition is not None:
                 collection.ensure_dynamic()
                 ensure_definition_within_limits(command.definition)
-                await self._checker.check(
-                    command.definition, scope, self_id=collection.id
-                )
+                if collection.kind is CollectionKind.CONNECTIONS:
+                    await self._connections.check(command.definition, scope)
+                else:
+                    await self._checker.check(
+                        command.definition, scope, self_id=collection.id
+                    )
             with collection.changing():
                 if command.name is not None:
                     collection.rename(command.name)

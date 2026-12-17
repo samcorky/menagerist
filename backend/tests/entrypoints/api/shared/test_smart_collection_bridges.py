@@ -16,6 +16,10 @@ from app.entrypoints.api import create_app
 from app.entrypoints.api.shared.bridges.collection_conditions import (
     CollectionsDefinitions,
 )
+from app.entrypoints.api.shared.bridges.collection_connections import (
+    GraphConnectionLookup,
+    get_connection_lookup,
+)
 from app.entrypoints.api.shared.bridges.collection_definitions import (
     GraphDefinitionChecker,
     get_definition_checker,
@@ -138,6 +142,7 @@ def _in_memory_app() -> tuple[
     o[get_item_lookup] = lambda: GraphItemLookup(graph)
     o[get_collection_members] = lambda: CollectionsMembers(collections)
     o[get_definition_checker] = lambda: GraphDefinitionChecker(graph)
+    o[get_connection_lookup] = lambda: GraphConnectionLookup(graph)
 
     def bulk(owner_id: uuid.UUID, type_slug: str, count: int) -> None:
         async def add_all() -> None:

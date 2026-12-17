@@ -45,7 +45,10 @@ async def _create(
     world: World, name: str, slug: str | None = None, actor: Actor = ACTOR
 ) -> Collection:
     return await CreateCollection(
-        world.uow, InMemoryAccessGuard(), world.checker
+        world.uow,
+        InMemoryAccessGuard(),
+        world.checker,
+        world.connections,
     ).handle(CreateCollectionCommand(name=name, slug=slug), actor)
 
 
@@ -53,7 +56,10 @@ async def _update(
     world: World, collection: Collection, actor: Actor = ACTOR, **fields: object
 ) -> Collection:
     return await UpdateCollection(
-        world.uow, InMemoryAccessGuard(), world.checker
+        world.uow,
+        InMemoryAccessGuard(),
+        world.checker,
+        world.connections,
     ).handle(
         UpdateCollectionCommand(collection_id=collection.id, **fields),  # type: ignore[arg-type]
         actor,

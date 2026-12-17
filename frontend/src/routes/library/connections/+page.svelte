@@ -19,8 +19,10 @@
 	} from '@lucide/svelte';
 	import {
 		deleteEdge,
+		getCollection,
 		getNode,
 		listNodes,
+		type CollectionResponse,
 		type EdgeResponse,
 		type EdgeTypeResponse,
 		type NodeResponse,
@@ -28,6 +30,8 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { asApplied, familyLabel, fetchAllEdgeTypes } from '$lib/edge-types';
+	import ConnectionCollectionBar from '$lib/components/connection-collection-bar.svelte';
+	import SaveSmartCollectionDialog from '$lib/components/save-smart-collection-dialog.svelte';
 	import EditConnectionDialog from '$lib/components/edit-connection-dialog.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import { toast } from 'svelte-sonner';
@@ -53,11 +57,20 @@
 	import QueryBuilder from '$lib/components/query-builder.svelte';
 	import QueryChips from '$lib/components/query-chips.svelte';
 	import { conditionNumbers, type BuilderError } from '$lib/query/builder';
+	import { parseQuery } from '$lib/query/codec';
+	import {
+		COLLECTION_PARAM,
+		SmartCollectionError,
+		connectionCollectionAddress,
+		describeSaveError,
+		updateDefinition
+	} from '$lib/smart-collections';
 	import { loadConnectionsPage } from '$lib/query/connections-page';
 	import { buildCatalogue, summaryLookup } from '$lib/query/fields';
 	import {
 		createFilterWriter,
 		FILTER_PARAM,
+		filterToken,
 		INVALID_LINK_MESSAGE,
 		readFilter,
 		TOO_MANY_MESSAGE,
@@ -66,7 +79,7 @@
 	} from '$lib/query/items-page';
 	import { CUSTOM_SORT, SORT_CHOICES, sortChoiceOf, withSortChoice } from '$lib/query/sort-choices';
 	import { combinePrefix } from '$lib/query/items-page';
-	import { countConditions, emptyQuery, removeAt } from '$lib/query/tree';
+	import { combine, countConditions, emptyQuery, removeAt } from '$lib/query/tree';
 	import type { Path, Query } from '$lib/query/types';
 	import {
 		mapWarnings,
@@ -76,6 +89,7 @@
 		type WarningMarks
 	} from '$lib/query/warnings';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { BookmarkPlus } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -241,6 +255,72 @@
 		const params = readParams();
 		untrack(() => void list.load(params, { keepRows: true }));
 	});
+
+	// A collection of connections is this page with its saved search as the filter. The filter
+	// stays in the address, so it can be changed and then kept with "Save these conditions".
+	const collectionParam = $derived(page.url.searchParams.get(COLLECTION_PARAM) ?? '');
+	let collection = $state<CollectionResponse | null>(null);
+	let collectionSaving = $state(false);
+	let saveOpen = $state(false);
+	const saveQuery = $derived(combine(filter, { type: typeParam || null, q: textParam }));
+	const savedToken = $derived(
+		collection ? filterToken(combine(parseQuery(collection.definition) ?? emptyQuery(), {})) : null
+	);
+	const collectionChanged = $derived(collection !== null && filterToken(saveQuery) !== savedToken);
+
+	$effect(() => {
+		const wanted = collectionParam;
+		if (!wanted) {
+			collection = null;
+			return;
+		}
+		let current = true;
+		void getCollection({ path: { collection_id: wanted } }).then((result) => {
+			if (!current) return;
+			if (result.error || !result.data || result.data.kind !== 'connections') {
+				toast.error('That collection of connections was not found');
+				void goto(resolve(page.url.pathname as '/'), { replaceState: true });
+				return;
+			}
+			collection = result.data;
+			// Opening it shows its search as the filter, unless the address already has one.
+			const params = new SvelteURLSearchParams(page.url.searchParams);
+			if (params.has(FILTER_PARAM)) return;
+			const saved = parseQuery(result.data.definition);
+			if (!saved) return;
+			const next = withFilter(params, saved).toString();
+			void goto(resolve(`${page.url.pathname}?${next}` as '/'), {
+				replaceState: true,
+				keepFocus: true,
+				noScroll: true
+			});
+		});
+		return () => {
+			current = false;
+		};
+	});
+
+	async function keepConditions() {
+		if (!collection || collectionSaving) return;
+		collectionSaving = true;
+		try {
+			collection = await updateDefinition(collection.id, saveQuery);
+			toast.success('Conditions saved');
+		} catch (e) {
+			toast.error(
+				e instanceof SmartCollectionError
+					? describeSaveError(e, saveQuery)
+					: "Couldn't save the conditions"
+			);
+		} finally {
+			collectionSaving = false;
+		}
+	}
+
+	function savedAsCollection(saved: CollectionResponse) {
+		toast.success(`Saved as ${saved.name}`);
+		void goto(resolve(connectionCollectionAddress(saved) as '/'));
+	}
 
 	// The item the list is narrowed to, named in a chip that clears it.
 	let itemName = $state('');
@@ -462,6 +542,16 @@
 		<p class="mt-1 text-muted-foreground">Every connection between your items, in one list.</p>
 	</div>
 
+	{#if collection}
+		<ConnectionCollectionBar
+			{collection}
+			changed={collectionChanged}
+			saving={collectionSaving}
+			onupdate={() => void keepConditions()}
+			onrenamed={(renamed) => (collection = renamed)}
+		/>
+	{/if}
+
 	<div class="flex flex-wrap items-end gap-3">
 		<div class="min-w-48 flex-1 space-y-1.5">
 			<Label for="connections-search">Search connections</Label>
@@ -514,6 +604,12 @@
 				{/if}
 			</NativeSelect>
 		</div>
+		{#if !collection && (conditionCount > 0 || searching || typeParam || textParam)}
+			<Button variant="outline" aria-haspopup="dialog" onclick={() => (saveOpen = true)}>
+				<BookmarkPlus />
+				Save as collection
+			</Button>
+		{/if}
 		{#if canSelect && list.rows.length > 0}
 			<Button
 				variant={selection.active ? 'secondary' : 'outline'}
@@ -650,6 +746,15 @@
 		editing = null;
 	}}
 	onclose={() => (editing = null)}
+/>
+
+<SaveSmartCollectionDialog
+	bind:open={saveOpen}
+	query={saveQuery}
+	title="Save as collection"
+	intro="The connections that match the current filter, search and type are listed automatically."
+	connections
+	onsaved={savedAsCollection}
 />
 
 <QueryBuilder

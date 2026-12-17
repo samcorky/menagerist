@@ -26,6 +26,7 @@ def _handler(world: World) -> GetCollection:
         InMemoryAccessGuard(),
         world.items,
         world.checker,
+        world.connections,
     )
 
 

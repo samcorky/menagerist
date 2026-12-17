@@ -13,12 +13,18 @@ from typing import Any
 
 import pytest
 
+from app.entrypoints.api.shared.bridges.collection_connections import (
+    GraphConnectionLookup,
+)
 from app.entrypoints.api.shared.bridges.collection_items import GraphItemLookup
 from app.modules.collections.adapters.persistence.collection_repository import (
     SqlAlchemyCollectionRepository,
 )
 from app.modules.collections.adapters.persistence.in_memory_collection_repository import (  # noqa: E501
     InMemoryCollectionRepository,
+)
+from app.modules.collections.adapters.persistence.in_memory_connection_lookup import (
+    InMemoryConnectionLookup,
 )
 from app.modules.collections.adapters.persistence.in_memory_item_lookup import (
     InMemoryItemLookup,
@@ -31,6 +37,7 @@ from app.modules.collections.adapters.persistence.membership_repository import (
 )
 from app.modules.collections.adapters.persistence.models import CollectionModel
 from app.modules.collections.ports.collection_repository import CollectionRepository
+from app.modules.collections.ports.connection_lookup import ConnectionLookup
 from app.modules.collections.ports.item_lookup import ItemLookup
 from app.modules.collections.ports.membership_repository import MembershipRepository
 from app.modules.graph.adapters.persistence.edge_repository import (
@@ -170,6 +177,7 @@ NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
         "remove": "unlinks ids the use case already checked in scope",
     },
     ItemLookup: {},
+    ConnectionLookup: {},
     HistoryRepository: {
         "add": "appends the entry for a change the use case has already checked",
         "purge_for_item": _PURGE,
@@ -213,6 +221,7 @@ PORTS: list[tuple[type, tuple[type, ...]]] = [
         (InMemoryMembershipRepository, SqlAlchemyMembershipRepository),
     ),
     (ItemLookup, (InMemoryItemLookup, GraphItemLookup)),
+    (ConnectionLookup, (InMemoryConnectionLookup, GraphConnectionLookup)),
     (HistoryRepository, (InMemoryHistoryRepository, SqlAlchemyHistoryRepository)),
     (
         MediaAssetRepository,

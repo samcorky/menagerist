@@ -23,6 +23,7 @@ class CollectionKind(StrEnum):
 
     MANUAL = "manual"
     DYNAMIC = "dynamic"
+    CONNECTIONS = "connections"
 
 
 class Visibility(StrEnum):
@@ -64,14 +65,21 @@ class Collection(Identifiable, SoftDeletable):
         owner_id: uuid.UUID,
         description: str | None = None,
         definition: dict[str, Any] | None = None,
+        connections: bool = False,
     ) -> Collection:
         """Create a private collection with a new id and timestamps.
 
         The collection is dynamic when a `definition` is given, otherwise manual.
+        With `connections` the definition searches connections, not items.
 
         Raises:
-            InvalidCollectionError: If the trimmed name is not 1 to 120 characters.
+            InvalidCollectionError: If the trimmed name is not 1 to 120 characters,
+                or a collection of connections has no definition.
         """
+        if connections and definition is None:
+            raise InvalidCollectionError(
+                "A collection of connections needs a search to say which."
+            )
         now = datetime.now(UTC)
         return cls(
             id=uuid.uuid7(),
@@ -80,7 +88,11 @@ class Collection(Identifiable, SoftDeletable):
             description=description,
             owner_id=owner_id,
             kind=(
-                CollectionKind.MANUAL if definition is None else CollectionKind.DYNAMIC
+                CollectionKind.CONNECTIONS
+                if connections
+                else CollectionKind.MANUAL
+                if definition is None
+                else CollectionKind.DYNAMIC
             ),
             definition=definition,
             created_at=now,
@@ -107,7 +119,7 @@ class Collection(Identifiable, SoftDeletable):
         Raises:
             CollectionKindError: If the collection is manual.
         """
-        if self.kind is not CollectionKind.DYNAMIC:
+        if self.kind is CollectionKind.MANUAL:
             raise CollectionKindError("Only a smart collection has a definition.")
 
     def replace_definition(self, definition: dict[str, Any]) -> None:
@@ -140,6 +152,10 @@ class Collection(Identifiable, SoftDeletable):
         if self.kind is CollectionKind.DYNAMIC:
             raise CollectionKindError(
                 "Items cannot be added to or removed from a smart collection."
+            )
+        if self.kind is CollectionKind.CONNECTIONS:
+            raise CollectionKindError(
+                "Items cannot be added to or removed from a collection of connections."
             )
 
 

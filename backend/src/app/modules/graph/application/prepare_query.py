@@ -373,6 +373,30 @@ async def count_matching(
     return min(counted, cap), counted > cap
 
 
+async def count_edges_matching(
+    repos: GraphRepos,
+    raw: Mapping[str, Any],
+    scope: ContentFilter,
+    *,
+    cap: int | None,
+    today: Callable[[], date] = utc_today,
+) -> tuple[int, bool]:
+    """Return how many connections in `scope` match, up to `cap`, and if capped.
+
+    As `count_matching`, for the connection query language.
+
+    Raises:
+        InvalidQueryError: As `prepare_edge_query`.
+    """
+    resolved, _ = await prepare_edge_query(repos, raw, today(), scope=scope)
+    if cap is None:
+        return await repos.edges.search_count(scope=scope, resolved=resolved), False
+    counted = await repos.edges.search_count(
+        scope=scope, resolved=resolved, limit=cap + 1
+    )
+    return min(counted, cap), counted > cap
+
+
 async def item_matches(
     repos: GraphRepos,
     raw: Mapping[str, Any],

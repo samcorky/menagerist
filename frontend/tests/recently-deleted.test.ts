@@ -38,6 +38,7 @@ describe('labels', () => {
 	it('badges collections', () => {
 		expect(deletedCollectionBadge('dynamic')).toBe('Smart');
 		expect(deletedCollectionBadge('manual')).toBe('List');
+		expect(deletedCollectionBadge('connections')).toBe('Connections');
 	});
 	it('words the purge warning', () => {
 		expect(purgeDescription('Alien')).toBe(

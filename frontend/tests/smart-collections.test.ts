@@ -21,7 +21,9 @@ import {
 	ExactCountError,
 	SmartCollectionError,
 	countLabel,
+	connectionCollectionAddress,
 	describeCollectionCount,
+	isConnections,
 	describeSaveError,
 	fetchExactCount,
 	isSmart,
@@ -399,7 +401,8 @@ describe('manualCollections', () => {
 		const list = [
 			collection({ id: 'a', kind: 'manual', definition: null }),
 			collection({ id: 'b' }),
-			collection({ id: 'c', kind: 'manual', definition: null })
+			collection({ id: 'c', kind: 'manual', definition: null }),
+			collection({ id: 'd', kind: 'connections' })
 		];
 		expect(manualCollections(list).map((c: { id: string }) => c.id)).toEqual(['a', 'c']);
 	});
@@ -420,6 +423,29 @@ describe('describeCollectionCount', () => {
 		expect(describeCollectionCount(collection({ item_count: 1000, item_count_capped: true }))).toBe(
 			'1,000+ items'
 		);
+	});
+});
+
+describe('a collection of connections', () => {
+	it('counts connections, with the capped label', () => {
+		const stars = (n: number, capped = false) =>
+			collection({ kind: 'connections', item_count: n, item_count_capped: capped });
+		expect(describeCollectionCount(stars(0))).toBe('0 connections');
+		expect(describeCollectionCount(stars(1))).toBe('1 connection');
+		expect(describeCollectionCount(stars(12))).toBe('12 connections');
+		expect(describeCollectionCount(stars(1000, true))).toBe('1,000+ connections');
+		expect(describeCollectionCount(stars(1, true))).toBe('1+ connections');
+	});
+
+	it('is read on the Connections page, by id or slug', () => {
+		expect(isConnections(collection({ kind: 'connections' }))).toBe(true);
+		expect(isConnections(collection({ kind: 'dynamic' }))).toBe(false);
+		expect(connectionCollectionAddress({ id: 'abc', slug: 'stars' })).toBe(
+			'/library/connections?collection=stars'
+		);
+		expect(
+			connectionCollectionAddress({ id: 'abc', slug: '0b0a4f1e-5f0a-4c34-9d3e-1b4f0a3c2d10' })
+		).toBe('/library/connections?collection=abc');
 	});
 });
 

@@ -147,7 +147,7 @@ _DELETED_HEADERS: dict[int | str, dict[str, Any]] = {
 
 
 def _is_smart(collection: Collection) -> bool:
-    return collection.kind is CollectionKind.DYNAMIC
+    return collection.kind is not CollectionKind.MANUAL
 
 
 def _etag_extra(summary: CollectionSummary) -> str:

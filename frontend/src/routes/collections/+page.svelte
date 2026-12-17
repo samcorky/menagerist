@@ -57,6 +57,7 @@
 		canCreateSmart,
 		describeCollectionCount,
 		describeSaveError,
+		isConnections,
 		isSmart,
 		saveSmartCollection
 	} from '$lib/smart-collections';
@@ -401,6 +402,8 @@
 									<span class="min-w-0 truncate">{collection.name}</span>
 									{#if isSmart(collection)}
 										<Badge variant="secondary" class="shrink-0">Smart</Badge>
+									{:else if isConnections(collection)}
+										<Badge variant="secondary" class="shrink-0">Connections</Badge>
 									{/if}
 									{#if exampleCollectionIds.has(collection.id)}
 										<Badge variant="outline" class="shrink-0 text-muted-foreground">Example</Badge>

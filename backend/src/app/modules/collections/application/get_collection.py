@@ -13,6 +13,7 @@ from app.modules.collections.domain.errors import (
 )
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.collections.ports.connection_lookup import ConnectionLookup  # noqa: TC001
 from app.modules.collections.ports.definition_checker import DefinitionChecker  # noqa: TC001
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -50,10 +51,24 @@ class CollectionSummary:
 async def summarise(
     repos: CollectionsRepos,
     items: ItemLookup,
+    connections: ConnectionLookup,
     collection: Collection,
     scope: ContentFilter,
 ) -> CollectionSummary:
-    """Count `collection`'s members that are live items visible in `scope`."""
+    """Count `collection`'s members that are live items visible in `scope`.
+
+    A collection of connections counts the connections its search finds.
+    """
+    if (
+        collection.kind is CollectionKind.CONNECTIONS
+        and collection.definition is not None
+    ):
+        count, capped = await connections.count_matching(
+            collection.definition, scope, cap=ITEM_COUNT_CAP
+        )
+        return CollectionSummary(
+            collection=collection, item_count=count, item_count_capped=capped
+        )
     if collection.kind is CollectionKind.DYNAMIC and collection.definition is not None:
         count, capped = await items.count_matching(
             collection.definition, scope, cap=ITEM_COUNT_CAP
@@ -86,10 +101,12 @@ class GetCollection(
         guard: AccessGuard,
         items: ItemLookup,
         checker: DefinitionChecker,
+        connections: ConnectionLookup,
     ) -> None:
         super().__init__(repos, guard)
         self._items = items
         self._checker = checker
+        self._connections = connections
 
     async def _handle(
         self, query: GetCollectionQuery, actor: Actor
@@ -101,14 +118,16 @@ class GetCollection(
             raise CollectionNotFoundError(f"Collection {query.collection_id} not found")
         self._guard.assert_can_view(actor, collection.owner_id)
         logger.debug("collection fetched", collection_id=collection.id)
-        summary = await summarise(self._repos, self._items, collection, scope)
-        if (
-            collection.kind is not CollectionKind.DYNAMIC
-            or collection.definition is None
-        ):
+        summary = await summarise(
+            self._repos, self._items, self._connections, collection, scope
+        )
+        if collection.kind is CollectionKind.MANUAL or collection.definition is None:
             return summary
         try:
-            warnings = await self._checker.check(collection.definition, scope)
+            if collection.kind is CollectionKind.CONNECTIONS:
+                warnings = await self._connections.check(collection.definition, scope)
+            else:
+                warnings = await self._checker.check(collection.definition, scope)
         except InvalidDefinitionError as exc:
             # No longer valid (for example an item type changed): matches nothing.
             warnings = [DefinitionWarning(path=exc.path, message=str(exc))]

@@ -3031,6 +3031,16 @@ Television series, seasons, episodes and people (#1403), with no key. It is off 
 
 **Not done:** guessing a field by similar name. A source gives the detail's text, not a name for it, so there is nothing to compare a field's name with. Two connections to the same person in different roles stay one connection with both roles, comma separated (`detailValues`), as before.
 
+## A collection can be a saved search over connections (2026-12-17)
+
+**Decision:** `CollectionKind.CONNECTIONS` is a third kind, beside manual and smart. Its `definition` is a connection search, the same `{v, where, sort}` tree as `POST /edges/search`, and it lists connections, not items (#1502). `POST /collections` takes `kind: "connections"` with a `definition`; the kind cannot change afterwards, and `PATCH` may replace the search. It follows the smart-collection machinery: the definition is stored as sent after it validates, the count is capped at 1000 on the collection and exact on `GET /collections/{id}/items/count`, and stale parts come back as `warnings`.
+
+**Why a port of its own:** `ItemLookup` and `DefinitionChecker` answer questions about items and the item query language. Connections have their own fields, conditions and sorts, so `ConnectionLookup` (`check`, `count_matching`) is a sibling port with an in-memory implementation and a graph bridge (`GraphConnectionLookup`), and the use cases choose by kind. It holds no items: adding or removing items is a 409, and it never appears among the collections an item is in.
+
+**Renaming a connection type** rewrites the type, field and sort names in saved connection searches (`rename_connection_search`), through the same stored-query rewrite as item searches, which leaves them alone because their conditions mean something else.
+
+**Not done:** bundles. A bundle's collection definitions are rewritten to stable item-type names, which a connection search does not use, so exporting one is refused with a 409 rather than written wrongly. An item search's "in collection" condition naming a collection of connections matches nothing.
+
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.

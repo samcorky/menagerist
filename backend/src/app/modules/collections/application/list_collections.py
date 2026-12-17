@@ -13,6 +13,7 @@ from app.modules.collections.application.permissions import CollectionPermission
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.collections.domain.collection import CollectionKind
+from app.modules.collections.ports.connection_lookup import ConnectionLookup  # noqa: TC001
 from app.modules.collections.ports.item_lookup import ItemLookup  # noqa: TC001
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
 from app.shared_kernel.access import Access, Content
@@ -71,10 +72,15 @@ class ListCollections(
     access: ClassVar[Access] = Content(CollectionPermission.COLLECTION_READ)
 
     def __init__(
-        self, repos: CollectionsRepos, guard: AccessGuard, items: ItemLookup
+        self,
+        repos: CollectionsRepos,
+        guard: AccessGuard,
+        items: ItemLookup,
+        connections: ConnectionLookup,
     ) -> None:
         super().__init__(repos, guard)
         self._items = items
+        self._connections = connections
 
     async def _handle(
         self, query: ListCollectionsQuery, actor: Actor
@@ -83,7 +89,8 @@ class ListCollections(
         scope = self.scope(actor)
         page = await self._page(query, scope)
         summaries = [
-            await summarise(self._repos, self._items, c, scope) for c in page.items
+            await summarise(self._repos, self._items, self._connections, c, scope)
+            for c in page.items
         ]
         logger.debug("collections listed", count=len(summaries))
         return ListCollectionsResult(items=summaries, next=page.next, total=page.total)
@@ -167,6 +174,9 @@ class ListCollections(
         """Whether the item is in the collection: held if manual, matched if smart."""
         if collection.kind is CollectionKind.MANUAL:
             return collection.id in holding
-        if collection.definition is None:
+        if (
+            collection.definition is None
+            or collection.kind is CollectionKind.CONNECTIONS
+        ):
             return False
         return await self._items.matches(collection.definition, scope, item_id)
