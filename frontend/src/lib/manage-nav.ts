@@ -3,6 +3,7 @@ import {
 	Activity,
 	ArrowLeftRight,
 	Archive,
+	Cable,
 	Bookmark,
 	CalendarClock,
 	Compass,
@@ -81,6 +82,13 @@ const LIBRARY: ManageItem[] = [
 		icon: ArrowLeftRight,
 		hub: 'settings',
 		description: 'Define how items connect - "Directed by", "Signed by", "Part of".'
+	},
+	{
+		href: '/library/connections',
+		label: 'Connections',
+		icon: Cable,
+		hub: 'settings',
+		description: 'Every connection between your items, by type or by item.'
 	},
 	{
 		href: '/library/saved-fields',
