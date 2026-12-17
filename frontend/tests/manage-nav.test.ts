@@ -56,6 +56,7 @@ describe('hubTiles', () => {
 		expect(titles('settings', all)).toEqual([
 			'Item types',
 			'Connection types',
+			'Connections',
 			'Saved fields',
 			'Examples',
 			'Recently deleted',
@@ -128,6 +129,7 @@ describe('manageGroups', () => {
 		expect(hrefs(none)).toEqual([
 			'/library/item-types',
 			'/library/connection-types',
+			'/library/connections',
 			'/library/saved-fields',
 			'/library/examples',
 			'/library/recently-deleted',
