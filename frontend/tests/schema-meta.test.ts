@@ -6,9 +6,11 @@ import { Validator } from '@cfworker/json-schema';
 import {
 	archivedKeys,
 	mergeAttributeSchemas,
+	readDetailField,
 	readPropMeta,
 	readSchemaMeta,
 	validationSchema,
+	withDetailField,
 	withPropMeta,
 	withSchemaMeta
 } from '../src/lib/schema-meta';
@@ -163,5 +165,23 @@ describe('mergeAttributeSchemas', () => {
 		const type = schema({ condition: { title: 'Condition', type: 'string' } });
 		const extra = schema({ condition: { title: 'Condition 2', type: 'string' } });
 		expect(() => mergeAttributeSchemas(type, extra)).toThrow();
+	});
+});
+
+describe('detail fields', () => {
+	it('remember the field a source fills, and forget it again', () => {
+		const schema = { type: 'object', 'x-menagerist': { version: 1 } };
+		expect(readDetailField(schema, 'tmdb')).toBeNull();
+		const kept = withDetailField(schema, 'tmdb', 'part');
+		expect(readDetailField(kept, 'tmdb')).toBe('part');
+		expect(readSchemaMeta(kept).version).toBe(1);
+		const two = withDetailField(kept, 'discogs', 'note');
+		expect(readDetailField(two, 'tmdb')).toBe('part');
+		const forgotten = withDetailField(withDetailField(two, 'tmdb', null), 'discogs', null);
+		expect(readSchemaMeta(forgotten).detail_fields).toBeUndefined();
+	});
+
+	it('ignore a malformed entry', () => {
+		expect(readDetailField({ 'x-menagerist': { detail_fields: { tmdb: 4 } } }, 'tmdb')).toBeNull();
 	});
 });

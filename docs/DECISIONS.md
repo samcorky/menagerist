@@ -3023,6 +3023,14 @@ Television series, seasons, episodes and people (#1403), with no key. It is off 
 
 **Tradeoffs:** `q` on the list reads the two end items' names with an `EXISTS` over `nodes`, which is slower than a filter on the edge alone but needs no stored copy of the names. A bulk remove is one request each, not a batch route, because a selection of connections is small and the item page's single removal already does exactly this.
 
+## A connection type remembers where a source's link detail goes (2026-12-17)
+
+**Decision:** The field a source's detail about a link (the part played, the job done) is kept in is saved on the connection type, per source: `x-menagerist.detail_fields: { "tmdb": "part" }` in the type's schema, beside its highlights (#1185). Connecting from a record uses, in order, the field chosen in the dialog, the one the type remembers for that source, and the only text field; with several and no choice it asks, and keeps the answer on the type once the connections are made. The backend checks only the shape (`check_meta_shape`: an object of names to keys); a key whose field has since gone is not an error and is just not used, so a type is never left unsaveable by a stale choice.
+
+**Why here, and not in a table:** an item type's mappings are rows because they carry ranks and are read by the enrichment runs; this is one key per source, read only by the dialog, and the schema meta already holds a connection type's presentation choices. It needs no migration, route or permission beyond editing the type, which is what choosing a field for it is.
+
+**Not done:** guessing a field by similar name. A source gives the detail's text, not a name for it, so there is nothing to compare a field's name with. Two connections to the same person in different roles stay one connection with both roles, comma separated (`detailValues`), as before.
+
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.

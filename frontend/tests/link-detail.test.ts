@@ -45,6 +45,12 @@ describe('detailField', () => {
 		expect(detailField(two, 'note')).toBe('note');
 	});
 
+	it('is the field the connection type remembers, behind the one chosen now', () => {
+		expect(detailField(two, undefined, 'note')).toBe('note');
+		expect(detailField(two, 'part', 'note')).toBe('part');
+		expect(detailField(two, undefined, 'gone')).toBeNull();
+	});
+
 	it('is none with several to choose from and no choice made', () => {
 		expect(detailField(two, undefined)).toBeNull();
 		expect(detailField(two, 'gone')).toBeNull();

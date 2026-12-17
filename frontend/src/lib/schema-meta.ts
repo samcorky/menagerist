@@ -27,6 +27,8 @@ export type SchemaMeta = {
 		connection?: HighlightEntry[];
 		[list: string]: unknown;
 	};
+	/** A connection type's field for what a source says about a link, by source (#1185). */
+	detail_fields?: Record<string, string>;
 	/** Unknown members are preserved on round-trip. */
 	[member: string]: unknown;
 };
@@ -70,6 +72,29 @@ export function withHighlights<T extends object>(
 	const meta = { ...readSchemaMeta(schema) };
 	if (Object.keys(highlights).length > 0) meta.highlights = highlights;
 	else delete meta.highlights;
+	return { ...schema, [NAMESPACE]: meta };
+}
+
+/** The field a connection type keeps what `provider` says about a link in, if one was chosen. */
+export function readDetailField(
+	schema: object | null | undefined,
+	provider: string
+): string | null {
+	const chosen = readSchemaMeta(schema).detail_fields?.[provider];
+	return typeof chosen === 'string' ? chosen : null;
+}
+
+/** `schema` with the field for `provider`'s link details remembered, or forgotten with null. */
+export function withDetailField<T extends object>(
+	schema: T,
+	provider: string,
+	key: string | null
+): T {
+	const { [provider]: _previous, ...others } = readSchemaMeta(schema).detail_fields ?? {};
+	const meta = { ...readSchemaMeta(schema) };
+	const next = key === null ? others : { ...others, [provider]: key };
+	if (Object.keys(next).length > 0) meta.detail_fields = next;
+	else delete meta.detail_fields;
 	return { ...schema, [NAMESPACE]: meta };
 }
 
