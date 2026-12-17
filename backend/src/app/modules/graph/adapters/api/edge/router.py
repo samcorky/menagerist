@@ -278,8 +278,20 @@ async def list_edges(
         uuid.UUID | None,
         Query(description="Keep connections to or from the item with this id."),
     ] = None,
+    type: Annotated[
+        str | None,
+        Query(description="Keep connections of the type with this slug."),
+    ] = None,
+    source_id: Annotated[
+        uuid.UUID | None,
+        Query(description="Keep connections that start at the item with this id."),
+    ] = None,
+    target_id: Annotated[
+        uuid.UUID | None,
+        Query(description="Keep connections that end at the item with this id."),
+    ] = None,
 ) -> list[EdgeResponse]:
-    """List edges, by id unless sorted, optionally those of one item."""
+    """List edges, by id unless sorted, optionally of one item, type or end."""
     result = await use_case.handle(
         ListEdgesQuery(
             after=page.cursor,
@@ -289,6 +301,9 @@ async def list_edges(
             then_by=page.then_by,
             q=page.q,
             node_id=node_id,
+            type_slug=type,
+            source_id=source_id,
+            target_id=target_id,
         ),
         actor,
     )

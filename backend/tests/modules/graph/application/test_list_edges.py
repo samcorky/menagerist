@@ -74,3 +74,49 @@ async def test_list_edges_filters_by_node_id() -> None:
     ).items
 
     assert result == [touching]
+
+
+async def _three_edges() -> tuple[InMemoryEdgeRepository, Edge, Edge, Edge]:
+    edges = InMemoryEdgeRepository()
+    a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    owner = uuid.UUID(int=1)
+    signed = Edge.create(owner_id=owner, source_id=a, target_id=b, type="signed-by")
+    also = Edge.create(owner_id=owner, source_id=c, target_id=b, type="signed-by")
+    bought = Edge.create(owner_id=owner, source_id=a, target_id=c, type="bought-from")
+    for edge in (signed, also, bought):
+        await edges.add(edge)
+    return edges, signed, also, bought
+
+
+async def test_list_edges_keeps_one_type() -> None:
+    """Only the connections of the type asked for are listed."""
+    edges, signed, also, _bought = await _three_edges()
+    use_case = ListEdges(_make_repos(edges), InMemoryAccessGuard())
+
+    result = (
+        await use_case.handle(ListEdgesQuery(type_slug="signed-by"), SYSTEM_ACTOR)
+    ).items
+
+    assert sorted(result, key=lambda e: e.id) == sorted(
+        [signed, also], key=lambda e: e.id
+    )
+
+
+async def test_list_edges_keeps_one_end() -> None:
+    """A source or a target item narrows the list, and they combine with the type."""
+    edges, signed, _also, bought = await _three_edges()
+    use_case = ListEdges(_make_repos(edges), InMemoryAccessGuard())
+
+    from_a = await use_case.handle(
+        ListEdgesQuery(source_id=signed.source_id), SYSTEM_ACTOR
+    )
+    to_b_signed = await use_case.handle(
+        ListEdgesQuery(target_id=signed.target_id, type_slug="signed-by"), SYSTEM_ACTOR
+    )
+    at_c_bought = await use_case.handle(
+        ListEdgesQuery(node_id=bought.target_id, type_slug="bought-from"), SYSTEM_ACTOR
+    )
+
+    assert {e.id for e in from_a.items} == {signed.id, bought.id}
+    assert len(to_b_signed.items) == 2
+    assert [e.id for e in at_c_bought.items] == [bought.id]

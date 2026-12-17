@@ -52,9 +52,21 @@ class EdgeRepository(Protocol):
         ...
 
     async def list(
-        self, *, scope: ContentFilter, page: PageRequest, q: str | None = None
+        self,
+        *,
+        scope: ContentFilter,
+        page: PageRequest,
+        q: str | None = None,
+        node_id: uuid.UUID | None = None,
+        type_slug: str | None = None,
+        source_id: uuid.UUID | None = None,
+        target_id: uuid.UUID | None = None,
     ) -> Page[Edge]:
         """List non-deleted edges in `scope`, one page in the order `page` asks.
+
+        Each of `node_id`, `type_slug`, `source_id` and `target_id` that is given keeps
+        only the connections at either end of that item, of that type, from that item,
+        or to that item.
 
         The sort keys are `type` (ignoring case), `created_at` and `updated_at`;
         with none, the order is by id.

@@ -31,6 +31,9 @@ class ListEdgesQuery(SearchedPagedQuery[EdgeSort]):
     """Request for a page of edges, by id unless `sort` says, optionally of one node."""
 
     node_id: uuid.UUID | None = None
+    type_slug: str | None = None
+    source_id: uuid.UUID | None = None
+    target_id: uuid.UUID | None = None
 
 
 class ListEdges(QueryHandler[GraphRepos, ListEdgesQuery, Page[Edge]]):
@@ -42,11 +45,14 @@ class ListEdges(QueryHandler[GraphRepos, ListEdgesQuery, Page[Edge]]):
         """Return a page of edges after `query.after`, up to `query.limit`."""
         scope = self.scope(actor)
         request = query.page_request()
-        if query.node_id is not None:
-            page = await self._repos.edges.page_for_node(
-                query.node_id, scope=scope, page=request, q=query.q
-            )
-        else:
-            page = await self._repos.edges.list(scope=scope, page=request, q=query.q)
+        page = await self._repos.edges.list(
+            scope=scope,
+            page=request,
+            q=query.q,
+            node_id=query.node_id,
+            type_slug=query.type_slug,
+            source_id=query.source_id,
+            target_id=query.target_id,
+        )
         logger.debug("edges listed", count=len(page.items))
         return page

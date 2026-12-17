@@ -610,6 +610,7 @@ QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
     # The media DELETE routes name their attachment in the query.
     "target_type": lambda _: "node",
     "target_id": lambda s: s.item,
+    "source_id": lambda s: s.item,
     "attribute_key": lambda _: "cover",
 }
 # Request-body recipes by OpenAPI schema name: kwargs for `client.request`.
@@ -1601,13 +1602,16 @@ def _fill(
 QUERY_ALWAYS: dict[str, tuple[str, ...]] = {
     "/api/v1/media/{asset_id}/attachments": ("attribute_key",),
 }
-QUERY_OVERRIDES: dict[tuple[str, str], str] = {
+QUERY_OVERRIDES: dict[tuple[str, str], Any] = {
     ("/api/v1/collections", "q"): "alpha",  # collections match on their name
     # A copy of the item's own type leaves nothing behind, so another is asked for.
     ("/api/v1/nodes/{node_id}/duplicate/plan", "type"): "short",
     ("/api/v1/node-types/{node_type_id}/fields/{key}/values", "q"): "R",
     ("/api/v1/presets", "q"): "alpha",  # presets match on their label
     ("/api/v1/edges", "q"): "owns",  # connections match on their type
+    # A's one connection is "owns", from the item to the second item.
+    ("/api/v1/edges", "type"): "owns",
+    ("/api/v1/edges", "target_id"): lambda s: s.item2,
     ("/api/v1/me/tokens", "q"): "alpha",  # tokens match on their name
     ("/api/v1/users", "q"): "alice",  # accounts match on their username
     # These lists run by a key other than the id, so the cursor has to name it. The
@@ -1687,7 +1691,7 @@ def build_request(
         kwargs["params"] = _fill(case, QUERY_PARAMS, chosen, seed, "query")
         for (template, name), value in QUERY_OVERRIDES.items():
             if case.template == template and name in kwargs["params"]:
-                kwargs["params"][name] = value
+                kwargs["params"][name] = value(seed) if callable(value) else value
     content = op.get("requestBody", {}).get("content", {})
     if content:
         ref = next(iter(content.values()))["schema"]["$ref"]
