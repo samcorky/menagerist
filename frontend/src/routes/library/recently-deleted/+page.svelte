@@ -49,7 +49,7 @@
 		name: string;
 		deletedAt: string;
 		type?: string | null;
-		badge?: 'Smart' | 'List';
+		badge?: 'Smart' | 'Connections' | 'List';
 		/** Why a removed connection cannot be restored yet. */
 		blocked?: string | null;
 	};

@@ -10,6 +10,9 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
+from app.entrypoints.api.shared.bridges.collection_connections import (
+    get_connection_lookup,
+)
 from app.entrypoints.api.shared.bridges.collection_definitions import (
     get_definition_checker,
 )
@@ -20,6 +23,9 @@ from app.modules.collections.adapters.api.dependencies import (
 )
 from app.modules.collections.adapters.persistence.in_memory_collection_repository import (  # noqa: E501
     InMemoryCollectionRepository,
+)
+from app.modules.collections.adapters.persistence.in_memory_connection_lookup import (
+    InMemoryConnectionLookup,
 )
 from app.modules.collections.adapters.persistence.in_memory_definition_checker import (
     InMemoryDefinitionChecker,
@@ -59,6 +65,7 @@ class Api:
     client: TestClient
     items: InMemoryItemLookup
     checker: InMemoryDefinitionChecker
+    connections: InMemoryConnectionLookup
 
     def live_items(self, count: int) -> None:
         """Mark `count` fresh item ids live."""
@@ -83,13 +90,17 @@ def api() -> Api:
     )
     items = InMemoryItemLookup()
     checker = InMemoryDefinitionChecker()
+    connections = InMemoryConnectionLookup()
     app.dependency_overrides[get_collections_uow] = lambda: (
         create_in_memory_collections_uow(repos)
     )
     app.dependency_overrides[get_collections_repos] = lambda: repos
     app.dependency_overrides[get_item_lookup] = lambda: items
     app.dependency_overrides[get_definition_checker] = lambda: checker
-    return Api(client=TestClient(app), items=items, checker=checker)
+    app.dependency_overrides[get_connection_lookup] = lambda: connections
+    return Api(
+        client=TestClient(app), items=items, checker=checker, connections=connections
+    )
 
 
 def test_create_with_a_definition_is_a_smart_collection(api: Api) -> None:
@@ -373,3 +384,117 @@ def test_list_item_id_includes_the_smart_collections_it_matches(
 
     assert [c["id"] for c in listed] == [aliens["id"]]
     assert missing == []
+
+
+CONNECTION_DEFINITION: dict[str, Any] = {
+    "v": 1,
+    "where": {"op": "and", "children": [{"kind": "type", "in": ["stars"]}]},
+    "sort": [],
+}
+
+
+def _connections(api: Api, name: str = "Stars") -> dict[str, Any]:
+    response = api.client.post(
+        BASE,
+        json={
+            "name": name,
+            "kind": "connections",
+            "definition": CONNECTION_DEFINITION,
+        },
+    )
+    assert response.status_code == 201, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_a_collection_of_connections_counts_connections(api: Api) -> None:
+    """Kind connections: the count is the connections found, not items."""
+    api.connections.count = 4
+    api.live_items(9)
+
+    body = _connections(api)
+
+    assert body["kind"] == "connections"
+    assert body["definition"] == CONNECTION_DEFINITION
+    assert body["item_count"] == 4
+    assert api.client.get(f"{BASE}/{body['id']}").json()["item_count"] == 4
+    assert api.client.get(f"{BASE}/{body['id']}/items/count").json()["count"] == 4
+
+
+def test_a_connection_search_the_checker_refuses_is_a_validation_error(
+    api: Api,
+) -> None:
+    """A search that names something a connection lacks is refused with its path."""
+    api.connections.broken.add("bad")
+
+    response = api.client.post(
+        BASE,
+        json={
+            "name": "Bad",
+            "kind": "connections",
+            "definition": {**CONNECTION_DEFINITION, "marker": "bad"},
+        },
+    )
+
+    assert response.status_code == 400
+
+
+def test_a_collection_of_connections_needs_a_search(api: Api) -> None:
+    """Without a definition there is nothing to list."""
+    response = api.client.post(BASE, json={"name": "Empty", "kind": "connections"})
+
+    assert response.status_code == 400
+
+
+def test_a_collection_of_connections_shows_its_warnings(api: Api) -> None:
+    """A stale part of the search is reported, as for an item search."""
+    api.connections.stale["old"] = "Connection type gone"
+    response = api.client.post(
+        BASE,
+        json={
+            "name": "Old",
+            "kind": "connections",
+            "definition": {**CONNECTION_DEFINITION, "marker": "old"},
+        },
+    )
+    body = response.json()
+
+    shown = api.client.get(f"{BASE}/{body['id']}").json()
+
+    assert shown["warnings"] == [{"path": "where", "message": "Connection type gone"}]
+
+
+def test_a_collection_of_connections_takes_a_new_search_and_no_items(
+    api: Api,
+) -> None:
+    """Its search can be replaced; items cannot be added to it."""
+    body = _connections(api)
+    changed = {**CONNECTION_DEFINITION, "sort": [{"by": "created"}]}
+
+    patched = api.client.patch(
+        f"{BASE}/{body['id']}",
+        json={"definition": changed},
+        headers={"If-Match": api.client.get(f"{BASE}/{body['id']}").headers["etag"]},
+    )
+
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["definition"] == changed
+    added = api.client.put(
+        f"{BASE}/{body['id']}/items", json={"item_ids": [str(uuid.uuid7())]}
+    )
+    assert added.status_code == 409
+
+
+def test_a_collection_of_connections_is_never_listed_as_holding_an_item(
+    api: Api,
+) -> None:
+    """The collections an item is in leave out a collection of connections."""
+    body = _connections(api)
+    api.live_items(1)
+    item_id = next(iter(api.items.live))
+
+    held = api.client.get(BASE, params={"item_id": str(item_id)}).json()
+    everything = api.client.get(BASE).json()
+
+    assert body["id"] not in [c["id"] for c in held]
+    assert body["id"] in [c["id"] for c in everything]

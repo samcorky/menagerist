@@ -34,15 +34,22 @@ EVERYONE = ContentFilter.everyone()
 class _Stored:
     """One stored search, rewritten in place."""
 
-    def __init__(self, search: object) -> None:
+    def __init__(self, search: object, connection_search: object = None) -> None:
         self.search = search
+        self.connection_search = connection_search
         self.scope: ContentFilter | None = None
 
     async def rewrite(
-        self, change: Callable[[Any], Any], *, scope: ContentFilter
+        self,
+        change: Callable[[Any], Any],
+        *,
+        scope: ContentFilter,
+        connection_change: Callable[[Any], Any] | None = None,
     ) -> None:
         self.scope = scope
         self.search = change(self.search)
+        if connection_change is not None:
+            self.connection_search = connection_change(self.connection_search)
 
 
 async def _type(
@@ -71,7 +78,10 @@ async def _rename(repos: GraphRepos, edge_type: EdgeType, slug: str) -> EdgeType
 async def test_a_rename_takes_connections_subtypes_and_searches_with_it() -> None:
     """Everything of the owner's that named the old slug names the new one."""
     repos = build_in_memory_graph_repos()
-    stored = _Stored({"kind": "connection", "relationship": "wrote"})
+    stored = _Stored(
+        {"kind": "connection", "relationship": "wrote"},
+        {"kind": "type", "in": ["wrote"]},
+    )
     repos.stored_queries = stored
     edge_type = await _type(repos, "wrote")
     child = await _type(repos, "co-wrote", parent="wrote")
@@ -87,6 +97,7 @@ async def test_a_rename_takes_connections_subtypes_and_searches_with_it() -> Non
     assert (mine.type, deleted.type) == ("written-by", "written-by")
     assert child.parent == "written-by"
     assert stored.search == {"kind": "connection", "relationship": "written-by"}
+    assert stored.connection_search == {"kind": "type", "in": ["written-by"]}
     assert stored.scope == ContentFilter.of(ME)
     assert theirs.type == "wrote"
     assert str(other_type.slug) == "wrote"

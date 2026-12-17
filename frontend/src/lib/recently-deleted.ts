@@ -34,7 +34,8 @@ export function deletedItemType(
 }
 
 /** The badge for a deleted collection, matching the collections list ("Smart" or "List"). */
-export function deletedCollectionBadge(kind: CollectionKind): 'Smart' | 'List' {
+export function deletedCollectionBadge(kind: CollectionKind): 'Smart' | 'Connections' | 'List' {
+	if (kind === 'connections') return 'Connections';
 	return kind === 'dynamic' ? 'Smart' : 'List';
 }
 

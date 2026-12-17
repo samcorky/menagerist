@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from app.entrypoints.api.shared.bridges import transfer_targets
+from app.entrypoints.api.shared.bridges.collection_connections import (
+    GraphConnectionLookup,
+)
 from app.entrypoints.api.shared.bridges.collection_definitions import (
     GraphDefinitionChecker,
 )
@@ -17,8 +20,11 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     in_memory_collection_stores,
     in_memory_graph_stores,
 )
-from app.modules.collections.domain.collection import CollectionKind
-from app.modules.collections.domain.errors import InvalidDefinitionError
+from app.modules.collections.domain.collection import Collection, CollectionKind
+from app.modules.collections.domain.errors import (
+    CollectionKindError,
+    InvalidDefinitionError,
+)
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
@@ -28,6 +34,7 @@ from app.modules.transfer.ports.targets import RemoveResult
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.paging import PageRequest
+from app.shared_kernel.slug import Slug
 
 if TYPE_CHECKING:
     from app.modules.collections.ports.unit_of_work import CollectionsRepos
@@ -281,3 +288,25 @@ async def test_chosen_totals_are_stored_read_back_and_inspected(
     plain = await rig.target.create_collection(_SPEC, item_ids=[rig.blue])
     assert "summary" not in plain.content
     assert (await rig.target.read_collections([plain.entity_id]))[0].summary is None
+
+
+async def test_a_collection_of_connections_cannot_go_in_a_bundle_yet(
+    make_world: MakeWorld, sample_pack: SamplePack
+) -> None:
+    """A bundle names item searches only; a connection search is refused."""
+    rig = await _rig(make_world, sample_pack)
+    shelf = Collection.create(
+        name="Stars",
+        slug=Slug("stars"),
+        owner_id=rig.world.actor.id,
+        definition={"v": 1, "where": None},
+        connections=True,
+    )
+    await rig.repos.collections.add(shelf)
+
+    with pytest.raises(CollectionKindError):
+        await rig.target.read_collections([shelf.id])
+    async with in_memory_collection_stores(
+        rig.repos, rig.world.graph_repos
+    ).connections() as lookup:
+        assert type(lookup) is GraphConnectionLookup

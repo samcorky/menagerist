@@ -9,6 +9,7 @@ from app.modules.collections.domain.collection import CollectionKind
 from app.modules.collections.domain.errors import CollectionNotFoundError
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.collections.ports.connection_lookup import ConnectionLookup  # noqa: TC001
 from app.modules.collections.ports.item_lookup import ItemLookup  # noqa: TC001
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
 from app.shared_kernel.access import Access, Content
@@ -36,10 +37,15 @@ class CountCollectionItems(
     access: ClassVar[Access] = Content(CollectionPermission.COLLECTION_READ)
 
     def __init__(
-        self, repos: CollectionsRepos, guard: AccessGuard, items: ItemLookup
+        self,
+        repos: CollectionsRepos,
+        guard: AccessGuard,
+        items: ItemLookup,
+        connections: ConnectionLookup,
     ) -> None:
         super().__init__(repos, guard)
         self._items = items
+        self._connections = connections
 
     async def _handle(self, query: CountCollectionItemsQuery, actor: Actor) -> int:
         """Return the count, or raise `CollectionNotFoundError` if missing.
@@ -53,6 +59,13 @@ class CountCollectionItems(
             raise CollectionNotFoundError(f"Collection {query.collection_id} not found")
         self._guard.assert_can_view(actor, collection.owner_id)
         if (
+            collection.kind is CollectionKind.CONNECTIONS
+            and collection.definition is not None
+        ):
+            count, _ = await self._connections.count_matching(
+                collection.definition, scope, cap=None
+            )
+        elif (
             collection.kind is CollectionKind.DYNAMIC
             and collection.definition is not None
         ):

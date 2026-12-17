@@ -19,7 +19,7 @@ from app.modules.graph.domain.errors import (
     EdgeTypeSlugConflictError,
     InvalidSchemaError,
 )
-from app.modules.graph.domain.query import rename_relationship
+from app.modules.graph.domain.query import rename_connection_search, rename_relationship
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
@@ -143,7 +143,11 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
         await repos.edge_types.reparent(old, new, scope=owners)
         if repos.stored_queries is not None:
             await repos.stored_queries.rewrite(
-                lambda stored: rename_relationship(stored, old, new), scope=owners
+                lambda stored: rename_relationship(stored, old, new),
+                scope=owners,
+                connection_change=lambda stored: rename_connection_search(
+                    stored, old, new
+                ),
             )
         logger.info("edge type slug renamed", old=old, new=new, connections=moved)
 

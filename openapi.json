@@ -51520,7 +51520,8 @@
         "type": "string",
         "enum": [
           "manual",
-          "dynamic"
+          "dynamic",
+          "connections"
         ],
         "title": "CollectionKind",
         "description": "How a collection decides what it holds."
@@ -52352,6 +52353,19 @@
             ],
             "title": "Definition",
             "description": "A search query (as for `POST /node/search`) that makes this a smart collection. Stored as sent once it validates."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "connections"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "`connections` makes the `definition` a search over connections (as for `POST /edges/search`) and the collection a list of them. Omit it for a manual or item smart collection."
           }
         },
         "additionalProperties": false,

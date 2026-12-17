@@ -30,7 +30,9 @@ def _count(world: World) -> CountCollectionItems:
     repos = CollectionsRepos(
         collections=world.collections, memberships=world.memberships
     )
-    return CountCollectionItems(repos, InMemoryAccessGuard(), world.items)
+    return CountCollectionItems(
+        repos, InMemoryAccessGuard(), world.items, world.connections
+    )
 
 
 async def test_smart_collection_count_is_not_capped(world: World) -> None:

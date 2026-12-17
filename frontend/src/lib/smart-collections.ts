@@ -15,7 +15,7 @@ import { combineWithSaved, needsNarrowing, type NarrowBasics } from '$lib/query/
 import type { SummaryLookup } from '$lib/query/summary';
 import { runSearch, type SearchWarning } from '$lib/query/search';
 import type { Query, SortKey } from '$lib/query/types';
-import { describeItemCount, validateCollectionName } from '$lib/collections';
+import { collectionRouteParams, describeItemCount, validateCollectionName } from '$lib/collections';
 import { mapWarnings, parseQueryPath, pathKey, type QueryTarget } from '$lib/query/warnings';
 
 /** Shown in place of the conditions when a saved definition cannot be read. */
@@ -26,6 +26,22 @@ export function isSmart(collection: Pick<CollectionResponse, 'kind'>): boolean {
 	return collection.kind === 'dynamic';
 }
 
+/** A collection of connections (a saved search over them), not of items. */
+export function isConnections(collection: Pick<CollectionResponse, 'kind'>): boolean {
+	return collection.kind === 'connections';
+}
+
+/** Where a collection of connections is read: the Connections page, narrowed by its search. */
+export function connectionCollectionAddress(
+	collection: Pick<CollectionResponse, 'id' | 'slug'>
+): string {
+	const { id } = collectionRouteParams(collection);
+	return `/library/connections?${COLLECTION_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** The Connections page's parameter naming the collection it is showing. */
+export const COLLECTION_PARAM = 'collection';
+
 /** "12", or "1,000+" when the count was capped. */
 export function countLabel(count: number, capped: boolean): string {
 	return formatCount(count, capped);
@@ -35,13 +51,19 @@ export function countLabel(count: number, capped: boolean): string {
 export function manualCollections<T extends Pick<CollectionResponse, 'kind'>>(
 	collections: readonly T[]
 ): T[] {
-	return collections.filter((c) => !isSmart(c));
+	return collections.filter((c) => c.kind === 'manual');
 }
 
 /** "No items", "1 item", "12 items", or "1,000+ items" for a capped smart collection. */
 export function describeCollectionCount(
 	collection: Pick<CollectionResponse, 'kind' | 'item_count' | 'item_count_capped'>
 ): string {
+	if (isConnections(collection)) {
+		const counted = countLabel(collection.item_count, collection.item_count_capped ?? false);
+		return collection.item_count === 1 && !collection.item_count_capped
+			? '1 connection'
+			: `${counted} connections`;
+	}
 	if (!isSmart(collection)) return describeItemCount(collection.item_count);
 	const capped = collection.item_count_capped ?? false;
 	if (!capped && collection.item_count <= 1) return describeItemCount(collection.item_count);
@@ -119,11 +141,15 @@ export function canCreateSmart(name: string, query: Query): string | null {
 	);
 }
 
-/** Create a smart collection from a search. Rejects with a SmartCollectionError. */
+/**
+ * Create a smart collection from a search. With `connections` the search is over connections and
+ * the collection lists them. Rejects with a SmartCollectionError.
+ */
 export function saveSmartCollection(
 	name: string,
 	query: Query,
-	description?: string | null
+	description?: string | null,
+	connections = false
 ): Promise<CollectionResponse> {
 	const text = description?.trim();
 	return send(() =>
@@ -131,6 +157,7 @@ export function saveSmartCollection(
 			body: {
 				name: name.trim(),
 				definition: query as unknown as Record<string, unknown>,
+				...(connections ? { kind: 'connections' as const } : {}),
 				...(text ? { description: text } : {})
 			}
 		})

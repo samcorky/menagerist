@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -79,6 +79,14 @@ class CreateCollectionRequest(RequestModel):
     definition: dict[str, Any] | None = Field(
         default=None, description=_DEFINITION_DESCRIPTION
     )
+    kind: Literal[CollectionKind.CONNECTIONS] | None = Field(
+        default=None,
+        description=(
+            "`connections` makes the `definition` a search over connections (as "
+            + "for `POST /edges/search`) and the collection a list of them. "
+            + "Omit it for a manual or item smart collection."
+        ),
+    )
 
     def to_command(self) -> CreateCollectionCommand:
         """Convert this request into a `CreateCollectionCommand`."""
@@ -87,6 +95,7 @@ class CreateCollectionRequest(RequestModel):
             description=self.description,
             slug=self.slug,
             definition=self.definition,
+            connections=self.kind is CollectionKind.CONNECTIONS,
         )
 
 

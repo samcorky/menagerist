@@ -13,6 +13,9 @@ from app.entrypoints.api.shared.bridges.choice_list_source import PresetChoiceLi
 from app.entrypoints.api.shared.bridges.collection_conditions import (
     build_search_graph_repos,
 )
+from app.entrypoints.api.shared.bridges.collection_connections import (
+    GraphConnectionLookup,
+)
 from app.entrypoints.api.shared.bridges.collection_definitions import (
     GraphDefinitionChecker,
 )
@@ -54,7 +57,12 @@ from app.modules.collections.application.purge_item_memberships import (
     PurgeItemMemberships,
     PurgeItemMembershipsCommand,
 )
-from app.modules.collections.domain.errors import CollectionNotFoundError
+from app.modules.collections.domain.collection import CollectionKind
+from app.modules.collections.domain.errors import (
+    CollectionKindError,
+    CollectionNotFoundError,
+)
+from app.modules.collections.ports.connection_lookup import ConnectionLookup
 from app.modules.collections.ports.definition_checker import DefinitionChecker
 from app.modules.collections.ports.item_lookup import ItemLookup
 from app.modules.collections.ports.unit_of_work import (
@@ -241,6 +249,7 @@ class CollectionStores:
     read: Callable[[], AbstractAsyncContextManager[CollectionsRepos]]
     items: Callable[[], AbstractAsyncContextManager[ItemLookup]]
     checker: Callable[[], AbstractAsyncContextManager[DefinitionChecker]]
+    connections: Callable[[], AbstractAsyncContextManager[ConnectionLookup]]
 
 
 def build_in_memory_collections_repos() -> CollectionsRepos:
@@ -330,11 +339,16 @@ def in_memory_collection_stores(
     async def checker() -> AsyncIterator[DefinitionChecker]:
         yield GraphDefinitionChecker(graph_repos)
 
+    @asynccontextmanager
+    async def connections() -> AsyncIterator[ConnectionLookup]:
+        yield GraphConnectionLookup(graph_repos)
+
     return CollectionStores(
         uow=lambda: create_in_memory_collections_uow(collection_repos),
         read=read,
         items=items,
         checker=checker,
+        connections=connections,
     )
 
 
@@ -415,11 +429,17 @@ def build_collection_stores(
         async with session_factory() as session:
             yield GraphDefinitionChecker(build_search_graph_repos(session))
 
+    @asynccontextmanager
+    async def connections() -> AsyncIterator[ConnectionLookup]:
+        async with session_factory() as session:
+            yield GraphConnectionLookup(build_search_graph_repos(session))
+
     return CollectionStores(
         uow=lambda: create_collections_uow(session_factory),
         read=read,
         items=items,
         checker=checker,
+        connections=connections,
     )
 
 
@@ -1172,9 +1192,12 @@ class CollectionPackTarget:
         self, spec: BundleCollection, *, item_ids: Sequence[uuid.UUID]
     ) -> Created:
         """Create the collection, put the items on it and return what was stored."""
-        async with self._stores.checker() as checker:
+        async with (
+            self._stores.checker() as checker,
+            self._stores.connections() as connections,
+        ):
             collection = await CreateCollection(
-                self._stores.uow(), self._access, checker
+                self._stores.uow(), self._access, checker, connections
             ).handle(
                 CreateCollectionCommand(
                     name=spec.name,
@@ -1220,11 +1243,16 @@ class CollectionPackTarget:
                 self._stores.read() as repos,
                 self._stores.items() as items,
                 self._stores.checker() as checker,
+                self._stores.connections() as connections,
             ):
                 # Raises if it is not the person's own, as for every other kind.
-                await GetCollection(repos, self._access, items, checker).handle(
-                    GetCollectionQuery(collection_id=collection_id), self._actor
-                )
+                summary = await GetCollection(
+                    repos, self._access, items, checker, connections
+                ).handle(GetCollectionQuery(collection_id=collection_id), self._actor)
+                if summary.collection.kind is CollectionKind.CONNECTIONS:
+                    raise CollectionKindError(
+                        "A collection of connections cannot go in a bundle yet."
+                    )
                 collection = await repos.collections.get(
                     collection_id, scope=self._scope
                 )

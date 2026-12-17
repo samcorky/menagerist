@@ -103,6 +103,7 @@
 	import {
 		SmartCollectionError,
 		describeSaveError,
+		connectionCollectionAddress,
 		isSmart,
 		loadSmartCollection,
 		updateDefinition
@@ -582,6 +583,11 @@
 				loadFailed = true;
 				collection = null;
 			}
+		} else if (result.data.kind === 'connections') {
+			// A collection of connections is read on the Connections page, with its search as the filter.
+			headerLoading = false;
+			void goto(resolve(connectionCollectionAddress(result.data) as '/'), { replaceState: true });
+			return;
 		} else {
 			collection = result.data;
 			showCanonicalAddress(result.data);

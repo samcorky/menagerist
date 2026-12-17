@@ -4,6 +4,10 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Path
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.collection_connections import (
+    GraphConnectionLookup,
+    get_connection_lookup,
+)
 from app.entrypoints.api.shared.bridges.collection_definitions import (
     GraphDefinitionChecker,
     get_definition_checker,
@@ -82,8 +86,9 @@ def get_create_collection_use_case(
     uow: Annotated[CollectionsUnitOfWork, Depends(get_collections_uow)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     checker: Annotated[GraphDefinitionChecker, Depends(get_definition_checker)],
+    connections: Annotated[GraphConnectionLookup, Depends(get_connection_lookup)],
 ) -> CreateCollection:
-    return CreateCollection(uow, guard, checker)
+    return CreateCollection(uow, guard, checker, connections)
 
 
 def get_get_collection_use_case(
@@ -91,32 +96,36 @@ def get_get_collection_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     items: Annotated[GraphItemLookup, Depends(get_item_lookup)],
     checker: Annotated[GraphDefinitionChecker, Depends(get_definition_checker)],
+    connections: Annotated[GraphConnectionLookup, Depends(get_connection_lookup)],
 ) -> GetCollection:
-    return GetCollection(repos, guard, items, checker)
+    return GetCollection(repos, guard, items, checker, connections)
 
 
 def get_count_collection_items_use_case(
     repos: Annotated[CollectionsRepos, Depends(get_collections_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     items: Annotated[GraphItemLookup, Depends(get_item_lookup)],
+    connections: Annotated[GraphConnectionLookup, Depends(get_connection_lookup)],
 ) -> CountCollectionItems:
-    return CountCollectionItems(repos, guard, items)
+    return CountCollectionItems(repos, guard, items, connections)
 
 
 def get_list_collections_use_case(
     repos: Annotated[CollectionsRepos, Depends(get_collections_repos)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     items: Annotated[GraphItemLookup, Depends(get_item_lookup)],
+    connections: Annotated[GraphConnectionLookup, Depends(get_connection_lookup)],
 ) -> ListCollections:
-    return ListCollections(repos, guard, items)
+    return ListCollections(repos, guard, items, connections)
 
 
 def get_update_collection_use_case(
     uow: Annotated[CollectionsUnitOfWork, Depends(get_collections_uow)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     checker: Annotated[GraphDefinitionChecker, Depends(get_definition_checker)],
+    connections: Annotated[GraphConnectionLookup, Depends(get_connection_lookup)],
 ) -> UpdateCollection:
-    return UpdateCollection(uow, guard, checker)
+    return UpdateCollection(uow, guard, checker, connections)
 
 
 def get_delete_collection_use_case(

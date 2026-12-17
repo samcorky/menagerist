@@ -9,6 +9,9 @@ import pytest
 from app.modules.collections.adapters.persistence.in_memory_collection_repository import (  # noqa: E501
     InMemoryCollectionRepository,
 )
+from app.modules.collections.adapters.persistence.in_memory_connection_lookup import (
+    InMemoryConnectionLookup,
+)
 from app.modules.collections.adapters.persistence.in_memory_definition_checker import (
     InMemoryDefinitionChecker,
 )
@@ -32,6 +35,7 @@ class World:
     memberships: InMemoryMembershipRepository
     items: InMemoryItemLookup
     checker: InMemoryDefinitionChecker
+    connections: InMemoryConnectionLookup
     uow: InMemoryUnitOfWork[CollectionsRepos]
 
 
@@ -48,6 +52,7 @@ def _make_world() -> World:
         memberships=memberships,
         items=InMemoryItemLookup(),
         checker=InMemoryDefinitionChecker(),
+        connections=InMemoryConnectionLookup(),
         uow=InMemoryUnitOfWork(
             CollectionsRepos(collections=collections, memberships=memberships)
         ),

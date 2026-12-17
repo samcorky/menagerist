@@ -19,7 +19,7 @@ from app.modules.collections.domain.collection import Collection
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.node import Node
-from app.modules.graph.domain.query import rename_relationship
+from app.modules.graph.domain.query import rename_connection_search, rename_relationship
 from app.modules.settings.adapters.persistence.in_memory_setting_value_repository import (  # noqa: E501
     InMemorySettingValueRepository,
 )
@@ -73,6 +73,73 @@ async def test_only_collections_the_change_alters_are_saved() -> None:
     assert named.definition == _search("written-by")
     assert gone.definition == _search("written-by")
     assert (other.definition, other.updated_at) == (_search("directed"), before)
+
+
+def _connection_search(slug: str) -> dict[str, Any]:
+    return {
+        "v": 1,
+        "where": {
+            "op": "and",
+            "children": [
+                {"kind": "type", "in": [slug, "other"]},
+                {"kind": "field", "type": slug, "key": "part", "op": "=", "value": 1},
+                {
+                    "kind": "field",
+                    "type": "other",
+                    "key": "part",
+                    "op": "=",
+                    "value": 2,
+                },
+            ],
+        },
+        "sort": [
+            {"by": "field", "type": slug, "key": "part"},
+            {"by": "distance", "type": slug, "key": "spot"},
+            {"by": "created"},
+        ],
+    }
+
+
+async def test_a_collection_of_connections_follows_a_renamed_connection_type() -> None:
+    """Its type, field and sort names move; an item search's `change` is not used."""
+    owner = uuid.uuid7()
+    collections = in_memory.InMemoryCollectionRepository()
+    stars = Collection.create(
+        name="Stars",
+        slug=Slug(f"stars-{owner}"),
+        owner_id=owner,
+        definition=_connection_search("wrote"),
+        connections=True,
+    )
+    await collections.add(stars)
+    keeper = CollectionStoredQueries(collections)
+
+    await keeper.rewrite(
+        _change,
+        scope=ContentFilter.of(owner),
+        connection_change=lambda stored: rename_connection_search(
+            stored, "wrote", "written-by"
+        ),
+    )
+    assert stars.definition == _connection_search("written-by")
+
+    # Without a change for connection searches they are left as they were.
+    await keeper.rewrite(
+        lambda stored: rename_connection_search(stored, "written-by", "again"),
+        scope=ContentFilter.of(owner),
+    )
+    assert stars.definition == _connection_search("written-by")
+
+
+def test_a_connection_search_without_the_old_name_is_unchanged() -> None:
+    """Other types, and values that only look like the name, are left alone."""
+    search = {
+        "v": 1,
+        "where": {"op": "and", "children": [{"kind": "name", "q": "wrote"}]},
+    }
+
+    assert rename_connection_search(search, "wrote", "written-by") == search
+    assert rename_connection_search("wrote", "wrote", "written-by") == "wrote"
 
 
 @pytest.mark.integration

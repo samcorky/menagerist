@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from app.modules.collections.adapters.persistence.collection_repository import (
     SqlAlchemyCollectionRepository,
 )
+from app.modules.collections.domain.collection import CollectionKind
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
 from app.modules.settings.adapters.persistence.setting_value_repository import (
     SqlAlchemySettingValueRepository,
@@ -32,11 +33,25 @@ class CollectionStoredQueries:
         self._collections = collections
 
     async def rewrite(
-        self, change: Callable[[Any], Any], *, scope: ContentFilter
+        self,
+        change: Callable[[Any], Any],
+        *,
+        scope: ContentFilter,
+        connection_change: Callable[[Any], Any] | None = None,
     ) -> None:
-        """Save each collection `change` alters."""
+        """Save each collection `change` alters.
+
+        A collection of connections takes `connection_change` for its search.
+        """
         for collection in await self._collections.list_with_stored_queries(scope=scope):
-            definition = change(collection.definition)
+            if collection.kind is CollectionKind.CONNECTIONS:
+                definition = (
+                    collection.definition
+                    if connection_change is None
+                    else connection_change(collection.definition)
+                )
+            else:
+                definition = change(collection.definition)
             summary = change(collection.summary)
             if (definition, summary) == (collection.definition, collection.summary):
                 continue
@@ -55,7 +70,11 @@ class UserSettingsStoredQueries:
         self._values = values
 
     async def rewrite(
-        self, change: Callable[[Any], Any], *, scope: ContentFilter
+        self,
+        change: Callable[[Any], Any],
+        *,
+        scope: ContentFilter,
+        connection_change: Callable[[Any], Any] | None = None,
     ) -> None:
         """Save each person's Home total `change` alters, keeping when it was set."""
         for row in await self._values.list_of_users(self.KEYS, owner_id=scope.user_id):
@@ -71,11 +90,17 @@ class CombinedStoredQueries:
         self._keepers = keepers
 
     async def rewrite(
-        self, change: Callable[[Any], Any], *, scope: ContentFilter
+        self,
+        change: Callable[[Any], Any],
+        *,
+        scope: ContentFilter,
+        connection_change: Callable[[Any], Any] | None = None,
     ) -> None:
         """Apply `change` to what each keeper holds."""
         for keeper in self._keepers:
-            await keeper.rewrite(change, scope=scope)
+            await keeper.rewrite(
+                change, scope=scope, connection_change=connection_change
+            )
 
 
 def build_command_graph_repos(session: AsyncSession) -> GraphRepos:

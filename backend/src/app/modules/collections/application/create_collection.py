@@ -13,6 +13,7 @@ from app.modules.collections.application.definition_limits import (
 )
 from app.modules.collections.application.permissions import CollectionPermission
 from app.modules.collections.domain.collection import Collection
+from app.modules.collections.ports.connection_lookup import ConnectionLookup  # noqa: TC001
 from app.modules.collections.ports.definition_checker import DefinitionChecker  # noqa: TC001
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -30,13 +31,15 @@ logger = structlog.get_logger()
 class CreateCollectionCommand:
     """Request to create a collection; the slug is derived from the name if omitted.
 
-    A `definition` makes it a smart collection, stored as given.
+    A `definition` makes it a smart collection, stored as given; with `connections`
+    it searches connections, not items.
     """
 
     name: str
     description: str | None = None
     slug: str | None = None
     definition: dict[str, Any] | None = None
+    connections: bool = False
     summary: list[dict[str, Any]] | None = None
 
 
@@ -52,9 +55,11 @@ class CreateCollection(
         uow: CollectionsUnitOfWork,
         guard: AccessGuard,
         checker: DefinitionChecker,
+        connections: ConnectionLookup,
     ) -> None:
         super().__init__(uow, guard)
         self._checker = checker
+        self._connections = connections
 
     async def _handle(
         self, command: CreateCollectionCommand, actor: Actor
@@ -73,7 +78,10 @@ class CreateCollection(
         scope = self.scope(actor)
         if command.definition is not None:
             ensure_definition_within_limits(command.definition)
-            await self._checker.check(command.definition, scope)
+            if command.connections:
+                await self._connections.check(command.definition, scope)
+            else:
+                await self._checker.check(command.definition, scope)
         async with self._uow as repos:
             if command.slug is None:
                 slug = await free_slug(repos.collections, command.name, scope)
@@ -89,6 +97,7 @@ class CreateCollection(
                 owner_id=actor.id,
                 description=(command.description or "").strip() or None,
                 definition=command.definition,
+                connections=command.connections,
             )
             if command.summary is not None:
                 collection.replace_summary(command.summary)

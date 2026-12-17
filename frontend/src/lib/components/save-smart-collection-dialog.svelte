@@ -18,6 +18,7 @@
 		query,
 		title = 'Save as smart collection',
 		intro = 'Items that match the current conditions are added automatically.',
+		connections = false,
 		onsaved
 	}: {
 		open?: boolean;
@@ -25,6 +26,8 @@
 		query: Query;
 		title?: string;
 		intro?: string;
+		/** The search is over connections, and the collection lists them. */
+		connections?: boolean;
 		onsaved: (collection: CollectionResponse) => void;
 	} = $props();
 
@@ -61,7 +64,7 @@
 		saving = true;
 		saveError = null;
 		try {
-			const collection = await saveSmartCollection(name, query);
+			const collection = await saveSmartCollection(name, query, null, connections);
 			open = false;
 			onsaved(collection);
 		} catch (e) {
