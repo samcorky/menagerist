@@ -14,8 +14,10 @@
 	import ListFoot from '$lib/components/list-foot.svelte';
 	import { PagedList } from '$lib/paged-list.svelte';
 	import { untrack } from 'svelte';
+	import { itemsUsingConnection } from '$lib/query/items-page';
 	import { toast } from 'svelte-sonner';
 	import {
+		listEdges,
 		listEdgeTypes,
 		createEdgeType,
 		updateEdgeType,
@@ -57,6 +59,20 @@
 	const loadFailed = $derived(list.failed);
 	// A later page that would not load: the list says so and offers Try again (#588).
 	const pageFailed = $derived(list.nextFailed);
+
+	// How many connections each type has, so a type nothing uses says so and its links never open an
+	// empty list. Read one type at a time as the rows arrive; a count that would not load shows none.
+	let uses = $state<Record<string, number>>({});
+	async function countUses(slug: string) {
+		const result = await listEdges({ query: { type: slug, limit: 1 } });
+		const total = Number.parseInt(result.response?.headers.get('total-count') ?? '', 10);
+		if (!Number.isNaN(total)) uses = { ...uses, [slug]: total };
+	}
+	$effect(() => {
+		for (const type of relTypes) {
+			if (!(type.slug in untrack(() => uses))) void countUses(type.slug);
+		}
+	});
 
 	// One editor serves both creating (editingId null) and editing.
 	let editorOpen = $state(false);
@@ -270,6 +286,28 @@
 	<title>Connection types - Menagerist</title>
 </svelte:head>
 
+{#snippet usage(et: EdgeTypeResponse)}
+	{@const count = uses[et.slug]}
+	{#if count === 0}
+		<p class="text-xs text-muted-foreground">Not used yet</p>
+	{:else if count !== undefined}
+		<p class="flex flex-wrap gap-x-3 text-xs">
+			<a
+				class="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+				href={resolve(`/library/connections?type=${et.slug}` as '/')}
+			>
+				Show {count === 1 ? '1 connection' : `${count} connections`}
+			</a>
+			<a
+				class="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+				href={resolve(itemsUsingConnection(et.slug) as '/')}
+			>
+				Show items
+			</a>
+		</p>
+	{/if}
+{/snippet}
+
 <Page width="reading">
 	<BackButton peer fallback={resolve('/settings')} />
 
@@ -310,6 +348,7 @@
 							{#if et.description}
 								<p class="truncate text-sm text-muted-foreground">{et.description}</p>
 							{/if}
+							{@render usage(et)}
 							{#if ends}
 								<p class="truncate text-xs text-muted-foreground">
 									Joins {ends[0]}

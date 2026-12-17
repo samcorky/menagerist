@@ -4,7 +4,14 @@ import { nextCursor } from '$lib/paging';
 import { decodeQuery, encodeQuery } from './codec';
 import { fitsLimits } from './limits';
 import { runSearch, SearchError, type SearchWarning } from './search';
-import { combine, countConditions, emptyQuery, pageConditions, searchTextTooLong } from './tree';
+import {
+	addCondition,
+	combine,
+	countConditions,
+	emptyQuery,
+	pageConditions,
+	searchTextTooLong
+} from './tree';
 import type { Path, Query } from './types';
 
 /** The URL parameter that carries the filter. */
@@ -229,4 +236,14 @@ export function createFilterWriter(
 			pending = null;
 		}
 	};
+}
+
+/** The items page filtered to the items that have a connection of this type, at either end. */
+export function itemsUsingConnection(slug: string): string {
+	const query = addCondition(emptyQuery(), [], {
+		kind: 'connection',
+		mode: 'exists',
+		relationship: slug
+	});
+	return `/items?${FILTER_PARAM}=${encodeQuery(query)}`;
 }
