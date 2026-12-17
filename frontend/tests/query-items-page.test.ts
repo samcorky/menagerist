@@ -10,7 +10,9 @@ import { encodeQuery } from '$lib/query/codec';
 import {
 	combinePrefix,
 	createFilterWriter,
+	FILTER_PARAM,
 	filterToken,
+	itemsUsingConnection,
 	formatTotal,
 	loadItemsPage,
 	readFilter,
@@ -238,5 +240,19 @@ describe('review fixes', () => {
 		await loadItemsPage({ filter: readFilter(params.get('f')).query, basics });
 		expect(listNodes).toHaveBeenCalledTimes(1);
 		expect(searchNodes).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('itemsUsingConnection', () => {
+	it('links to the items page, filtered to items with a connection of the type', () => {
+		const href = itemsUsingConnection('signed-by');
+		const token = new URL(href, 'http://x').searchParams.get(FILTER_PARAM);
+		const { query, invalid } = readFilter(token);
+
+		expect(href.startsWith('/items?f=')).toBe(true);
+		expect(invalid).toBe(false);
+		expect(query.where?.children).toEqual([
+			{ kind: 'connection', mode: 'exists', relationship: 'signed-by' }
+		]);
 	});
 });
