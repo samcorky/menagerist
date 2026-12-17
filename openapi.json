@@ -8849,7 +8849,7 @@
           "Edges"
         ],
         "summary": "List Edges",
-        "description": "List edges, by id unless sorted, optionally those of one item.\n\n**Requires permission:** `graph:item:read`",
+        "description": "List edges, by id unless sorted, optionally of one item, type or end.\n\n**Requires permission:** `graph:item:read`",
         "operationId": "list_edges",
         "security": [
           {
@@ -8960,6 +8960,62 @@
               "title": "Node Id"
             },
             "description": "Keep connections to or from the item with this id."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep connections of the type with this slug.",
+              "title": "Type"
+            },
+            "description": "Keep connections of the type with this slug."
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep connections that start at the item with this id.",
+              "title": "Source Id"
+            },
+            "description": "Keep connections that start at the item with this id."
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep connections that end at the item with this id.",
+              "title": "Target Id"
+            },
+            "description": "Keep connections that end at the item with this id."
           }
         ],
         "responses": {

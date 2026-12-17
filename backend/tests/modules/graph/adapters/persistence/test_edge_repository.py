@@ -421,3 +421,29 @@ async def test_list_and_page_for_node_filter_by_type_with_q(
     assert [e.id for e in whole.items] == [owns.id]
     assert for_hub.items == []
     assert [e.id for e in for_hub_owns.items] == [owns.id]
+
+
+async def test_list_keeps_one_type_and_one_end(db_session: AsyncSession) -> None:
+    """list() narrows by type and by source, target or either end, and combines them."""
+    repository = SqlAlchemyEdgeRepository(db_session)
+    a, b, c = [await _make_node(db_session) for _ in range(3)]
+    owner = uuid.UUID(int=1)
+    signed = Edge.create(
+        owner_id=owner, source_id=a.id, target_id=b.id, type="signed-by"
+    )
+    also = Edge.create(owner_id=owner, source_id=c.id, target_id=b.id, type="signed-by")
+    bought = Edge.create(
+        owner_id=owner, source_id=a.id, target_id=c.id, type="bought-from"
+    )
+    for edge in (signed, also, bought):
+        await repository.add(edge)
+    everyone, page = ContentFilter.everyone(), PageRequest(limit=10)
+
+    async def ids(**kept: object) -> set[uuid.UUID]:
+        found = await repository.list(scope=everyone, page=page, **kept)  # type: ignore[arg-type]
+        return {edge.id for edge in found.items}
+
+    assert await ids(type_slug="signed-by") == {signed.id, also.id}
+    assert await ids(source_id=a.id) == {signed.id, bought.id}
+    assert await ids(target_id=b.id, type_slug="signed-by") == {signed.id, also.id}
+    assert await ids(node_id=c.id, type_slug="bought-from") == {bought.id}

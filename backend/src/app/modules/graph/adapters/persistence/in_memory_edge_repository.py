@@ -110,10 +110,26 @@ class InMemoryEdgeRepository:
         return ordered[:limit]
 
     async def list(
-        self, *, scope: ContentFilter, page: PageRequest, q: str | None = None
+        self,
+        *,
+        scope: ContentFilter,
+        page: PageRequest,
+        q: str | None = None,
+        node_id: uuid.UUID | None = None,
+        type_slug: str | None = None,
+        source_id: uuid.UUID | None = None,
+        target_id: uuid.UUID | None = None,
     ) -> Page[Edge]:
         """List non-deleted edges in `scope`, one page in the order `page` asks."""
-        return _paged(list(self._visible(scope)), page, q)
+        kept = [
+            edge
+            for edge in self._visible(scope)
+            if (node_id is None or node_id in (edge.source_id, edge.target_id))
+            and (type_slug is None or edge.type == type_slug)
+            and (source_id is None or edge.source_id == source_id)
+            and (target_id is None or edge.target_id == target_id)
+        ]
+        return _paged(kept, page, q)
 
     async def page_for_node(
         self,

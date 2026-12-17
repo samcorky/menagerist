@@ -166,11 +166,30 @@ class SqlAlchemyEdgeRepository:
         return [_to_domain(model) for model in result.scalars()]
 
     async def list(
-        self, *, scope: ContentFilter, page: PageRequest, q: str | None = None
+        self,
+        *,
+        scope: ContentFilter,
+        page: PageRequest,
+        q: str | None = None,
+        node_id: uuid.UUID | None = None,
+        type_slug: str | None = None,
+        source_id: uuid.UUID | None = None,
+        target_id: uuid.UUID | None = None,
     ) -> Page[Edge]:
         """List non-deleted edges in `scope`, one page in the order `page` asks."""
         logger.debug("listing edges", page=page)
-        return await self._page(select(EdgeModel).where(_in_scope(scope)), page, q)
+        stmt = select(EdgeModel).where(_in_scope(scope))
+        if node_id is not None:
+            stmt = stmt.where(
+                or_(EdgeModel.source_id == node_id, EdgeModel.target_id == node_id)
+            )
+        if type_slug is not None:
+            stmt = stmt.where(EdgeModel.type == type_slug)
+        if source_id is not None:
+            stmt = stmt.where(EdgeModel.source_id == source_id)
+        if target_id is not None:
+            stmt = stmt.where(EdgeModel.target_id == target_id)
+        return await self._page(stmt, page, q)
 
     async def page_for_node(
         self,
