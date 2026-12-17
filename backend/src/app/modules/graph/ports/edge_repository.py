@@ -64,6 +64,9 @@ class EdgeRepository(Protocol):
     ) -> Page[Edge]:
         """List non-deleted edges in `scope`, one page in the order `page` asks.
 
+        `q` keeps the connections whose type, own details or the name of an item at
+        either end contains it, ignoring case and accents.
+
         Each of `node_id`, `type_slug`, `source_id` and `target_id` that is given keeps
         only the connections at either end of that item, of that type, from that item,
         or to that item.

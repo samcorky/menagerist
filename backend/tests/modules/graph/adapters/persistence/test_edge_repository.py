@@ -447,3 +447,43 @@ async def test_list_keeps_one_type_and_one_end(db_session: AsyncSession) -> None
     assert await ids(source_id=a.id) == {signed.id, bought.id}
     assert await ids(target_id=b.id, type_slug="signed-by") == {signed.id, also.id}
     assert await ids(node_id=c.id, type_slug="bought-from") == {bought.id}
+
+
+async def test_list_searches_type_details_and_end_names(
+    db_session: AsyncSession,
+) -> None:
+    """Q finds a connection by its type, its own details or the name of either end."""
+    repository = SqlAlchemyEdgeRepository(db_session)
+    nodes = SqlAlchemyNodeRepository(db_session)
+    owner = uuid.UUID(int=1)
+    book = Node.create(owner_id=owner, name="Matilda", type="film")
+    author = Node.create(owner_id=owner, name="Roald Dahl", type="film")
+    shop = Node.create(owner_id=owner, name="Café Corner", type="film")
+    for node in (book, author, shop):
+        await nodes.add(node)
+    signed = Edge.create(
+        owner_id=owner,
+        source_id=book.id,
+        target_id=author.id,
+        type="signed-by",
+        attributes={"note": "Book fair", "price": 12.5},
+    )
+    bought = Edge.create(
+        owner_id=owner, source_id=book.id, target_id=shop.id, type="bought-from"
+    )
+    await repository.add(signed)
+    await repository.add(bought)
+
+    async def found(text: str) -> set[uuid.UUID]:
+        page = await repository.list(
+            scope=ContentFilter.everyone(), page=PageRequest(limit=10), q=text
+        )
+        return {edge.id for edge in page.items}
+
+    assert await found("signed") == {signed.id}
+    assert await found("fair") == {signed.id}
+    assert await found("12.5") == {signed.id}
+    assert await found("DAHL") == {signed.id}
+    assert await found("cafe") == {bought.id}
+    assert await found("matilda") == {signed.id, bought.id}
+    assert await found("nothing like it") == set()

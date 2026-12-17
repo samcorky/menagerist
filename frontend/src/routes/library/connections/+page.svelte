@@ -7,7 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ArrowDown, X } from '@lucide/svelte';
+	import { ArrowLeftRight, ArrowRight, X } from '@lucide/svelte';
 	import {
 		getNode,
 		listEdges,
@@ -18,7 +18,8 @@
 		type NodeResponse,
 		type NodeTypeResponse
 	} from '$lib/api/client';
-	import { fetchAllEdgeTypes } from '$lib/edge-types';
+	import { asApplied, familyLabel, fetchAllEdgeTypes } from '$lib/edge-types';
+	import NodeSummary from '$lib/components/node-summary.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { typeLook } from '$lib/item-type-look';
 	import { showsSourcePicture } from '$lib/type-inheritance';
@@ -26,10 +27,13 @@
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import { formatRelativeTime } from '$lib/format-date';
 	import { nextSort, sortQuery, type TableSort } from '$lib/table-sort';
+	import type { AttributesSchema } from '$lib/schema-types';
 	import { PagedList } from '$lib/paged-list.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 
 	// Every connection as a row: "Roald Dahl · Written by · Matilda". It is the same
@@ -38,10 +42,12 @@
 
 	const typeParam = $derived(page.url.searchParams.get('type') ?? '');
 	const itemParam = $derived(page.url.searchParams.get('item') ?? '');
+	const textParam = $derived(page.url.searchParams.get('q') ?? '');
 
 	let sort = $state<TableSort<EdgeSort> | null>(null);
 	let types = $state<EdgeTypeResponse[]>([]);
-	const typeLabels = $derived(new Map(types.map((type) => [type.slug, type.label])));
+	// Each type as a connection of it is shown: with the fields it takes from its parent.
+	const typesBySlug = $derived(new Map(asApplied(types).map((type) => [type.slug, type])));
 	void fetchAllEdgeTypes().then((all) => {
 		if (all) types = all;
 	});
@@ -67,7 +73,7 @@
 
 	const list = new PagedList<
 		EdgeResponse,
-		{ type: string; item: string; sort: TableSort<EdgeSort> | null }
+		{ type: string; item: string; text: string; sort: TableSort<EdgeSort> | null }
 	>(
 		async ({ after, params }) => {
 			const result = await listEdges({
@@ -76,6 +82,7 @@
 					limit: PAGE_SIZE,
 					...(params.type && { type: params.type }),
 					...(params.item && { node_id: params.item }),
+					...(params.text && { q: params.text }),
 					...sortQuery(params.sort)
 				}
 			});
@@ -86,7 +93,7 @@
 	);
 
 	$effect(() => {
-		const params = { type: typeParam, item: itemParam, sort };
+		const params = { type: typeParam, item: itemParam, text: textParam, sort };
 		untrack(() => void list.load(params, { keepRows: true }));
 	});
 
@@ -105,7 +112,16 @@
 		};
 	});
 
-	function narrow(key: 'type' | 'item', value: string) {
+	// What is typed in the search box, put in the address a moment after typing stops.
+	let search = $state(untrack(() => textParam));
+	$effect(() => {
+		const typed = search.trim();
+		if (typed === untrack(() => textParam)) return;
+		const timer = setTimeout(() => narrow('q', typed), 300);
+		return () => clearTimeout(timer);
+	});
+
+	function narrow(key: 'type' | 'item' | 'q', value: string) {
 		const url = new SvelteURL(page.url);
 		if (value) url.searchParams.set(key, value);
 		else url.searchParams.delete(key);
@@ -117,7 +133,7 @@
 	}
 
 	const empty = $derived(
-		typeParam || itemParam
+		typeParam || itemParam || textParam
 			? 'No connections match.'
 			: 'No connections yet. Connect one item to another from its page.'
 	);
@@ -126,6 +142,39 @@
 <svelte:head>
 	<title>Connections - Menagerist</title>
 </svelte:head>
+
+<!-- What the connection is: its name with which way it runs, how the other end reads it, and the
+	details its type highlights. -->
+{#snippet connection(edge: EdgeResponse)}
+	{@const type = typesBySlug.get(edge.type)}
+	{@const back = type?.reverse_label ?? null}
+	<span class="block min-w-0">
+		<span class="flex items-center gap-1.5 font-medium">
+			{type ? familyLabel(type, types) : edge.type}
+			{#if type?.directional}
+				<ArrowRight class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+				<span class="sr-only">from the first item to the second</span>
+			{:else if type}
+				<ArrowLeftRight class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+				<span class="sr-only">both ways</span>
+			{/if}
+		</span>
+		{#if back}
+			<span class="block text-xs text-muted-foreground">Read the other way: {back}</span>
+		{:else if type && !type.directional}
+			<span class="block text-xs text-muted-foreground">Reads the same both ways</span>
+		{/if}
+		{#if type?.attributes_schema}
+			<NodeSummary
+				attributes={edge.attributes ?? {}}
+				schema={type.attributes_schema as AttributesSchema}
+				surface="connection"
+				size="sm"
+				wrap
+			/>
+		{/if}
+	</span>
+{/snippet}
 
 {#snippet end(id: string)}
 	{@const item = items[id]}
@@ -167,6 +216,16 @@
 	</div>
 
 	<div class="flex flex-wrap items-end gap-3">
+		<div class="min-w-48 flex-1 space-y-1.5">
+			<Label for="connections-search">Search connections</Label>
+			<Input
+				id="connections-search"
+				type="search"
+				bind:value={search}
+				placeholder="A name, a type or a detail"
+				autocomplete="off"
+			/>
+		</div>
 		<div class="space-y-1.5">
 			<Label for="connections-type">Connection type</Label>
 			<NativeSelect
@@ -203,7 +262,7 @@
 		rowKey={(edge) => edge.id}
 		loading={list.loading}
 		failed={list.failed}
-		onretry={() => void list.load({ type: typeParam, item: itemParam, sort })}
+		onretry={() => void list.load({ type: typeParam, item: itemParam, text: textParam, sort })}
 		{empty}
 		{sort}
 		onsort={(key) => (sort = nextSort(sort, key as EdgeSort))}
@@ -211,23 +270,25 @@
 		noun="connection"
 		skeletonClass="h-20"
 	>
+		<!-- The table tops its cells; these rows hold pictures, so the text sits level with them. -->
 		{#snippet row(edge)}
 			<Table.Row>
-				<Table.Cell>{@render end(edge.source_id)}</Table.Cell>
-				<Table.Cell>{typeLabels.get(edge.type) ?? edge.type}</Table.Cell>
-				<Table.Cell>{@render end(edge.target_id)}</Table.Cell>
-				<Table.Cell class="text-muted-foreground">{formatRelativeTime(edge.created_at)}</Table.Cell>
+				<Table.Cell class="align-middle!">{@render end(edge.source_id)}</Table.Cell>
+				<Table.Cell class="align-middle!">{@render connection(edge)}</Table.Cell>
+				<Table.Cell class="align-middle!">{@render end(edge.target_id)}</Table.Cell>
+				<Table.Cell class="align-middle! text-muted-foreground">
+					{formatRelativeTime(edge.created_at)}
+				</Table.Cell>
 			</Table.Row>
 		{/snippet}
 		{#snippet card(edge)}
-			<div class="space-y-2 p-4">
-				{@render end(edge.source_id)}
-				<p class="flex items-center gap-2 pl-1 text-sm text-muted-foreground">
-					<ArrowDown class="size-4" aria-hidden="true" />
-					{typeLabels.get(edge.type) ?? edge.type}
-				</p>
-				{@render end(edge.target_id)}
-			</div>
+			<Card.Root>
+				<Card.Content class="space-y-3 p-4">
+					{@render end(edge.source_id)}
+					<div class="border-l-2 pl-3 text-sm">{@render connection(edge)}</div>
+					{@render end(edge.target_id)}
+				</Card.Content>
+			</Card.Root>
 		{/snippet}
 	</ListTable>
 </Page>

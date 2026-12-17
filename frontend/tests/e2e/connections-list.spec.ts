@@ -13,10 +13,10 @@ test.afterEach(async ({ request }) => {
 });
 
 test('lists connections and narrows them by type and by item', async ({ page, request }) => {
-	const makeType = async (label: string) => {
+	const makeType = async (label: string, reverse?: string) => {
 		const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 		const res = await request.post('/api/v1/edge-types', {
-			data: { slug, label, directional: true }
+			data: { slug, label, directional: true, reverse_label: reverse ?? null }
 		});
 		expect(res.status(), await res.text()).toBe(201);
 		edgeTypeIds.push(((await res.json()) as { id: string }).id);
@@ -36,7 +36,7 @@ test('lists connections and narrows them by type and by item', async ({ page, re
 		expect(res.status(), await res.text()).toBe(201);
 	};
 
-	const signed = await makeType(uniqueName('Signed by'));
+	const signed = await makeType(uniqueName('Signed by'), 'Signed for');
 	const bought = await makeType(uniqueName('Bought from'));
 	const book = uniqueName('Book');
 	const author = uniqueName('Author');
@@ -58,7 +58,18 @@ test('lists connections and narrows them by type and by item', async ({ page, re
 	await expect(rows).toHaveCount(1);
 	await expect(rows.first()).toContainText(author);
 	await expect(rows.first()).toContainText(signed.label);
+	// It says which way it runs and how the other end reads it.
+	await expect(rows.first()).toContainText('Read the other way: Signed for');
 	await expect(page.getByRole('row').filter({ hasText: shop })).toHaveCount(0);
+
+	// Searching finds a connection by an item at either end, and by its type.
+	await page.getByLabel('Connection type').selectOption('');
+	await page.getByLabel('Search connections').fill(author);
+	await expect(page.getByRole('row').filter({ hasText: author })).toHaveCount(1);
+	await expect(page.getByRole('row').filter({ hasText: shop })).toHaveCount(0);
+	await page.getByLabel('Search connections').fill(bought.slug);
+	await expect(page.getByRole('row').filter({ hasText: shop })).toHaveCount(1);
+	await expect(page.getByRole('row').filter({ hasText: author })).toHaveCount(0);
 
 	// Narrowed to one item, every connection it is in.
 	await page.goto(`/library/connections?item=${shopId}`);

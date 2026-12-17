@@ -12,8 +12,12 @@ from app.modules.graph.adapters.persistence.in_memory_node_repository import (
 from app.modules.graph.adapters.persistence.in_memory_node_type_repository import (
     InMemoryNodeTypeRepository,
 )
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
+)
 from app.modules.graph.application.list_edges import ListEdges, ListEdgesQuery
 from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.node import Node
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -120,3 +124,39 @@ async def test_list_edges_keeps_one_end() -> None:
     assert {e.id for e in from_a.items} == {signed.id, bought.id}
     assert len(to_b_signed.items) == 2
     assert [e.id for e in at_c_bought.items] == [bought.id]
+
+
+async def test_list_edges_searches_type_details_and_end_names() -> None:
+    """Text finds a connection by its type, its details or the name of either end."""
+    repos = build_in_memory_graph_repos()
+    owner = uuid.UUID(int=1)
+    book = Node.create(owner_id=owner, name="Matilda")
+    author = Node.create(owner_id=owner, name="Roald Dahl")
+    shop = Node.create(owner_id=owner, name="Café Corner")
+    for node in (book, author, shop):
+        await repos.nodes.add(node)
+    signed = Edge.create(
+        owner_id=owner,
+        source_id=book.id,
+        target_id=author.id,
+        type="signed-by",
+        attributes={"note": {"where": "Book fair"}, "price": 12.5},
+    )
+    bought = Edge.create(
+        owner_id=owner, source_id=book.id, target_id=shop.id, type="bought-from"
+    )
+    await repos.edges.add(signed)
+    await repos.edges.add(bought)
+    use_case = ListEdges(repos, InMemoryAccessGuard())
+
+    async def found(text: str) -> set[uuid.UUID]:
+        page = await use_case.handle(ListEdgesQuery(q=text), SYSTEM_ACTOR)
+        return {edge.id for edge in page.items}
+
+    assert await found("signed") == {signed.id}
+    assert await found("fair") == {signed.id}
+    assert await found("12.5") == {signed.id}
+    assert await found("DAHL") == {signed.id}
+    assert await found("cafe") == {bought.id}
+    assert await found("matilda") == {signed.id, bought.id}
+    assert await found("nothing like it") == set()

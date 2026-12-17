@@ -241,6 +241,11 @@ class InMemoryNodeRepository:
         if node is not None and scope.covers(node.owner_id):
             node.edited_at = at
 
+    def name_of(self, node_id: uuid.UUID) -> str | None:
+        """The name of item `node_id`, or None, for the edge repository's search."""
+        node = self._nodes.get(node_id)
+        return None if node is None else node.name
+
     async def get(self, node_id: uuid.UUID, *, scope: ContentFilter) -> Node | None:
         """Return the node with `node_id`, or `None` if missing, deleted or unseen."""
         found = next((n for n in self._visible(scope) if n.id == node_id), None)

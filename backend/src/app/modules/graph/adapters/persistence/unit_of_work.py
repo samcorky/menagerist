@@ -88,9 +88,10 @@ def build_in_memory_graph_repos(
     evaluate connection conditions over the edges written through `edges`.
     """
     store: EdgeStore = {}
+    nodes = InMemoryNodeRepository(external, store)
     return GraphRepos(
-        nodes=InMemoryNodeRepository(external, store),
-        edges=InMemoryEdgeRepository(store),
+        nodes=nodes,
+        edges=InMemoryEdgeRepository(store, nodes.name_of),
         node_types=InMemoryNodeTypeRepository(),
         edge_types=InMemoryEdgeTypeRepository(),
         history=InMemoryHistoryRepository(),

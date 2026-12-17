@@ -1,4 +1,5 @@
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Iterator, Mapping
+from typing import TYPE_CHECKING, Any
 
 from app.shared_kernel.paging import page_rows, timestamp_value
 from app.shared_kernel.text import matches_text
@@ -14,11 +15,43 @@ if TYPE_CHECKING:
 
 
 type EdgeStore = dict[uuid.UUID, Edge]
+type NameOf = Callable[[uuid.UUID], str | None]
 
 
-def _paged(edges: builtins.list[Edge], page: PageRequest, q: str | None) -> Page[Edge]:
+def _values(value: Any) -> Iterator[str]:  # noqa: ANN401
+    """Every string or number inside `value`, nested ones too; keys never."""
+    if isinstance(value, bool) or value is None:
+        return
+    if isinstance(value, str | int | float):
+        yield str(value)
+    elif isinstance(value, Mapping):
+        for inner in value.values():
+            yield from _values(inner)
+    elif isinstance(value, list | tuple):
+        for inner in value:
+            yield from _values(inner)
+
+
+def _paged(
+    edges: builtins.list[Edge],
+    page: PageRequest,
+    q: str | None,
+    name_of: NameOf | None = None,
+) -> Page[Edge]:
+    """One page of `edges` whose type, details or end items' names contain `q`."""
+    names = name_of or (lambda _id: None)
     return page_rows(
-        [edge for edge in edges if matches_text(q, edge.type)],
+        [
+            edge
+            for edge in edges
+            if matches_text(
+                q,
+                edge.type,
+                names(edge.source_id),
+                names(edge.target_id),
+                *_values(edge.attributes),
+            )
+        ],
         page,
         id_of=lambda edge: edge.id,
         values={
@@ -39,8 +72,12 @@ class InMemoryEdgeRepository:
     repository, which needs them to evaluate connection conditions.
     """
 
-    def __init__(self, store: EdgeStore | None = None) -> None:
+    def __init__(
+        self, store: EdgeStore | None = None, name_of: NameOf | None = None
+    ) -> None:
         self._edges: EdgeStore = {} if store is None else store
+        # How a search for text reads the name of an item at a connection's end.
+        self._name_of = name_of
 
     def _visible(self, scope: ContentFilter) -> builtins.list[Edge]:
         """The one visibility rule: live edges the `scope` covers.
@@ -129,7 +166,7 @@ class InMemoryEdgeRepository:
             and (source_id is None or edge.source_id == source_id)
             and (target_id is None or edge.target_id == target_id)
         ]
-        return _paged(kept, page, q)
+        return _paged(kept, page, q, self._name_of)
 
     async def page_for_node(
         self,
@@ -145,7 +182,7 @@ class InMemoryEdgeRepository:
             for edge in self._visible(scope)
             if edge.source_id == node_id or edge.target_id == node_id
         ]
-        return _paged(touching, page, q)
+        return _paged(touching, page, q, self._name_of)
 
     async def retype(self, old: str, new: str, *, scope: ContentFilter) -> int:
         """Move connections of type `old`, deleted ones included, to type `new`."""

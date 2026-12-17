@@ -5,12 +5,20 @@ import structlog
 from sqlalchemy import and_, column, delete, exists, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from app.modules.graph.adapters.persistence.models import EdgeModel, EdgePointModel
+from app.modules.graph.adapters.persistence.models import (
+    EdgeModel,
+    EdgePointModel,
+    NodeModel,
+)
 from app.modules.graph.adapters.persistence.node_points import write_edge_points
+from app.modules.graph.adapters.persistence.search_sql import (
+    has_matching_value,
+    like_pattern,
+    unaccent_ilike,
+)
 from app.modules.graph.domain.edge import Edge
 from app.platform.keyset import keyset_page, text_column, timestamp_column
 from app.platform.orm_mixins import claim_rows, owned_by
-from app.platform.text_search import contains_any
 
 if TYPE_CHECKING:
     import builtins
@@ -210,9 +218,22 @@ class SqlAlchemyEdgeRepository:
     async def _page(
         self, stmt: Select[EdgeModel], page: PageRequest, q: str | None
     ) -> Page[Edge]:
-        match = contains_any(q, EdgeModel.type)
-        if match is not None:
-            stmt = stmt.where(match)
+        if needle := (q or "").strip():
+            pattern = like_pattern(needle)
+            # The type, the connection's own details, or the name of an end item.
+            named = exists(
+                select(literal(1)).where(
+                    NodeModel.id.in_((EdgeModel.source_id, EdgeModel.target_id)),
+                    unaccent_ilike(NodeModel.name, pattern),
+                )
+            )
+            stmt = stmt.where(
+                or_(
+                    unaccent_ilike(EdgeModel.type, pattern),
+                    has_matching_value(EdgeModel.attributes, pattern),
+                    named,
+                )
+            )
         return await keyset_page(
             self._session,
             stmt,
