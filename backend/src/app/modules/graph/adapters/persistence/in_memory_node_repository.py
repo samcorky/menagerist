@@ -1,7 +1,6 @@
 import random
 from datetime import UTC, datetime
-from functools import partial
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from app.modules.graph.adapters.persistence.aggregate_eval import (
     group_values,
@@ -12,6 +11,7 @@ from app.modules.graph.adapters.persistence.query_env import QueryEnv
 from app.modules.graph.adapters.persistence.query_eval import (
     is_after,
     matches,
+    order_hits,
     sort_values,
 )
 from app.modules.graph.adapters.persistence.text_match import fold, text_matches
@@ -48,11 +48,6 @@ if TYPE_CHECKING:
     from app.modules.graph.ports.external_conditions import ExternalConditions
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import PageRequest
-
-
-def _sort_at(hit: SearchHit, *, index: int) -> str | float:
-    """The non-null sort value at `index`."""
-    return cast("str | float", hit.sort_values[index])
 
 
 def _label(key: str, titles: Mapping[str, int]) -> str:
@@ -380,14 +375,7 @@ class InMemoryNodeRepository:
             )
             if where is None or matches(node, where, resolved, env)
         ]
-        # Stable passes from the last key to the first give the multi-key order.
-        for index in reversed(range(len(resolved.query.sort))):
-            desc = resolved.query.sort[index].dir == "desc"
-            present = [h for h in hits if h.sort_values[index] is not None]
-            absent = [h for h in hits if h.sort_values[index] is None]
-            present.sort(key=partial(_sort_at, index=index), reverse=desc)
-            hits = present + absent
-        return hits
+        return order_hits(hits, resolved.query.sort)
 
     async def search(
         self,

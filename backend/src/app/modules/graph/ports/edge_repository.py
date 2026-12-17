@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.query import Cursor, EdgeHit, ResolvedQuery
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import Page, PageRequest
 
@@ -179,4 +180,33 @@ class EdgeRepository(Protocol):
 
         System-level and unscoped, deleted rows included. Returns the count.
         """
+        ...
+
+    async def search(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        after: Cursor | None,
+        limit: int,
+        node_id: uuid.UUID | None = None,
+    ) -> builtins.list[EdgeHit]:
+        """Return live edges matching the query, in its order, one page.
+
+        As `NodeRepository.search`, with the query's field conditions read on the
+        connection's own details: a field counts only on connections of the type it
+        names or a subtype. Order is the query's sort keys (nulls last) then id.
+        With `node_id`, only connections to or from that item count.
+        """
+        ...
+
+    async def search_count(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        limit: int | None = None,
+        node_id: uuid.UUID | None = None,
+    ) -> int:
+        """Return how many live edges in `scope` match the query, up to `limit`."""
         ...

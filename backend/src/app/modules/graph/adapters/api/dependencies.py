@@ -91,6 +91,7 @@ from app.modules.graph.application.random_node import RandomNode
 from app.modules.graph.application.rename_area import RenameArea
 from app.modules.graph.application.restore_edge import RestoreEdge
 from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.search_edges import SearchEdges
 from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
 from app.modules.graph.application.tag_nodes import TagNodes
@@ -345,6 +346,14 @@ def get_list_edges_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListEdges:
     return ListEdges(repos, guard)
+
+
+def get_search_edges_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    today: Annotated[Today, Depends(get_today)],
+) -> SearchEdges:
+    return SearchEdges(repos, guard, today=today)
 
 
 def get_update_edge_use_case(

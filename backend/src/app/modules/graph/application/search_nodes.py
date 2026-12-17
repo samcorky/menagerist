@@ -57,7 +57,7 @@ def _fits_sort_key(key: SortKey, value: object, kinds: Mapping[FieldKey, str]) -
     return isinstance(value, str)
 
 
-def _check_cursor_types(
+def check_cursor_types(
     cursor: Cursor, sort: tuple[SortKey, ...], kinds: Mapping[FieldKey, str]
 ) -> None:
     """Reject a cursor whose values do not fit the query's sort keys."""
@@ -128,7 +128,7 @@ class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult])
         after: Cursor | None = None
         if query.cursor is not None:
             after = decode_cursor(query.cursor, sort_count=len(parsed.sort))
-            _check_cursor_types(after, parsed.sort, resolved.field_kinds)
+            check_cursor_types(after, parsed.sort, resolved.field_kinds)
         hits = await self._repos.nodes.search(
             scope=scope, resolved=resolved, after=after, limit=query.limit + 1
         )

@@ -1,6 +1,13 @@
 from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any
 
+from app.modules.graph.adapters.persistence.query_eval import (
+    edge_matches,
+    edge_sort_values,
+    is_after,
+    order_hits,
+)
+from app.modules.graph.domain.query import EdgeHit
 from app.shared_kernel.paging import page_rows, timestamp_value
 from app.shared_kernel.text import matches_text
 
@@ -10,6 +17,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.query import Cursor, ResolvedQuery
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import Page, PageRequest
 
@@ -32,6 +40,18 @@ def _values(value: Any) -> Iterator[str]:  # noqa: ANN401
             yield from _values(inner)
 
 
+def has_text(edge: Edge, q: str | None, name_of: NameOf | None) -> bool:
+    """Whether the connection's type, details or an end item's name hold `q`."""
+    names = name_of or (lambda _id: None)
+    return matches_text(
+        q,
+        edge.type,
+        names(edge.source_id),
+        names(edge.target_id),
+        *_values(edge.attributes),
+    )
+
+
 def _paged(
     edges: builtins.list[Edge],
     page: PageRequest,
@@ -39,19 +59,8 @@ def _paged(
     name_of: NameOf | None = None,
 ) -> Page[Edge]:
     """One page of `edges` whose type, details or end items' names contain `q`."""
-    names = name_of or (lambda _id: None)
     return page_rows(
-        [
-            edge
-            for edge in edges
-            if matches_text(
-                q,
-                edge.type,
-                names(edge.source_id),
-                names(edge.target_id),
-                *_values(edge.attributes),
-            )
-        ],
+        [edge for edge in edges if has_text(edge, q, name_of)],
         page,
         id_of=lambda edge: edge.id,
         values={
@@ -321,3 +330,49 @@ class InMemoryEdgeRepository:
         for row in claimed:
             row.owner_id = owner_id
         return len(claimed)
+
+    def _matching(
+        self,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        node_id: uuid.UUID | None = None,
+    ) -> builtins.list[EdgeHit]:
+        """Every matching edge in the query's order (nulls last, then id)."""
+        where = resolved.query.where
+        hits = [
+            EdgeHit(edge=edge, sort_values=edge_sort_values(edge, resolved))
+            for edge in sorted(self._visible(scope), key=lambda edge: edge.id)
+            if node_id is None or node_id in (edge.source_id, edge.target_id)
+            if where is None
+            or edge_matches(
+                edge, where, resolved, lambda e, q: has_text(e, q, self._name_of)
+            )
+        ]
+        return order_hits(hits, resolved.query.sort)
+
+    async def search(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        after: Cursor | None,
+        limit: int,
+        node_id: uuid.UUID | None = None,
+    ) -> builtins.list[EdgeHit]:
+        """Return live edges matching the query, in its order, one page."""
+        hits = self._matching(scope, resolved, node_id)
+        if after is not None:
+            hits = [h for h in hits if is_after(h, after, resolved.query.sort)]
+        return hits[:limit]
+
+    async def search_count(
+        self,
+        *,
+        scope: ContentFilter,
+        resolved: ResolvedQuery,
+        limit: int | None = None,
+        node_id: uuid.UUID | None = None,
+    ) -> int:
+        """Return how many live edges in `scope` match the query, up to `limit`."""
+        count = len(self._matching(scope, resolved, node_id))
+        return count if limit is None else min(count, limit)

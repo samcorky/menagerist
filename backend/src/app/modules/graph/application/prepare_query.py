@@ -31,14 +31,18 @@ from app.modules.graph.domain.query import (
     EveryManualTarget,
     FieldCondition,
     Group,
+    InvalidQueryError,
     ManualTarget,
     MediaCondition,
     Query,
     QueryWarning,
     RelationshipInfo,
     ResolvedQuery,
+    SortKey,
     SourceLinkCondition,
     SourcePictureCondition,
+    TextCondition,
+    TypeCondition,
     parse_query,
     walk_conditions,
 )
@@ -277,6 +281,71 @@ async def prepare_query(
         areas=areas,
     )
     return resolved, warnings
+
+
+_EDGE_SORTS = frozenset({"created", "updated", "field", "distance"})
+
+
+def _check_edge_query(where: Group | None, sort: Sequence[SortKey]) -> None:
+    """Refuse what a search of connections cannot read: only their own fields."""
+    for path, condition in walk_conditions(where):
+        if isinstance(condition, TextCondition | TypeCondition):
+            continue
+        if not isinstance(condition, FieldCondition):
+            raise InvalidQueryError("Not something a connection has.", path=path)
+        if condition.type is None:
+            raise InvalidQueryError(
+                "A field of a connection names its connection type.", path=path
+            )
+    for index, key in enumerate(sort):
+        if key.by not in _EDGE_SORTS:
+            raise InvalidQueryError(
+                "Connections sort by date added, date changed or a field.",
+                path=f"sort[{index}]",
+            )
+
+
+async def prepare_edge_query(
+    repos: GraphRepos, raw: Mapping[str, Any], today: date, *, scope: ContentFilter
+) -> tuple[ResolvedQuery, list[QueryWarning]]:
+    """Return a search of connections ready to run, and what no longer applies.
+
+    The tree is the items' (`parse_query`): its conditions are fields of a
+    connection type and its sort is by when a connection was added or changed, a
+    field's value or a place's distance. The fields resolve against the
+    connection types' schemas, a subtype's including its parent's.
+
+    Raises:
+        InvalidQueryError: For a malformed query, a condition about anything but a
+            connection's fields, or an operator or value that does not fit a field.
+    """
+    parsed = parse_query(raw)
+    _check_edge_query(parsed.where, parsed.sort)
+    edge_types = await load_edge_types(repos, scope)
+    named = {
+        condition.type
+        for _, condition in walk_conditions(parsed.where)
+        if isinstance(condition, FieldCondition)
+    } | {key.type for key in parsed.sort if key.type}
+    schemas = {
+        str(found.slug): (await as_applied(repos, found, scope=scope)).attributes_schema
+        or {}
+        for found in edge_types
+        if str(found.slug) in named
+    }
+    resolution = resolve_fields(parsed, schemas)
+    areas, lost, area_warnings = await _resolve_areas(repos, parsed.where, scope)
+    resolved = ResolvedQuery(
+        query=parsed,
+        field_kinds={},
+        search_exclusions={},
+        today=today,
+        detail_kinds=resolution.kinds,
+        stale_details=resolution.stale | lost,
+        relationships=relationship_infos(edge_types),
+        areas=areas,
+    )
+    return resolved, [*resolution.warnings, *area_warnings]
 
 
 async def count_matching(

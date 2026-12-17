@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
+from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.location import MAX_RADIUS_M, AreaRef, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
@@ -460,6 +461,14 @@ class SearchHit:
 
 
 @dataclass(frozen=True, kw_only=True)
+class EdgeHit:
+    """A matching connection with the sort values the repository ordered it by."""
+
+    edge: Edge
+    sort_values: tuple[SortValue, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
 class RelationshipInfo:
     """A relationship type a connection names, with its subtypes.
 
@@ -505,6 +514,14 @@ class RelationshipInfo:
         return (at_source and relationship in self.ends_at("out", direction)) or (
             at_target and relationship in self.ends_at("in", direction)
         )
+
+
+def edge_family(
+    slug: str, relationships: Mapping[str, RelationshipInfo]
+) -> tuple[str, ...]:
+    """The connection type `slug` and its subtypes; just `slug` when it is not known."""
+    info = relationships.get(slug)
+    return (slug,) if info is None else tuple(m.slug for m in info.members)
 
 
 @dataclass(frozen=True, kw_only=True)

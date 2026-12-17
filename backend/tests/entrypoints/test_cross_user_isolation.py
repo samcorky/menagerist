@@ -699,6 +699,9 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
             }
         }
     },
+    "EdgeSearchRequest": lambda s: {
+        "json": {"query": {"v": 1, "where": None, "sort": [{"by": "created"}]}}
+    },
     "CreateEdgeRequest": lambda s: {
         "json": {"source_id": s.item, "target_id": s.item2, "type": "owns"}
     },
