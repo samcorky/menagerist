@@ -77,9 +77,11 @@ async def _edge(
     repos: _Repos,
     type: str,
     owner: uuid.UUID = ALICE,
+    *,
+    names: tuple[str, str] = ("Item", "Item"),
     **attributes: Any,  # noqa: ANN401
 ) -> Edge:
-    ends = [Node.create(owner_id=owner, name="Item") for _ in range(2)]
+    ends = [Node.create(owner_id=owner, name=name) for name in names]
     for end in ends:
         await repos.nodes.add(end)
     edge = Edge.create(
@@ -174,3 +176,69 @@ async def test_sort_by_when_added(repos: _Repos) -> None:
     second = await _edge(repos, "worked-on")
     resolved = _resolved([], [{"by": "created", "dir": "desc"}])
     assert await _ids(repos, resolved) == [second.id, first.id]
+
+
+async def test_text_reads_the_type_the_details_and_the_end_items(repos: _Repos) -> None:
+    """A word matches the type slug, any text in the details or an end item's name."""
+    by_type = await _edge(repos, "signed")
+    by_detail = await _edge(repos, "worked-on", credit="Signature")
+    by_end = await _edge(repos, "worked-on", names=("Signalman", "Item"))
+    await _edge(repos, "worked-on", credit="Story")
+    resolved = _resolved([{"kind": "text", "q": "sign"}], [])
+    assert sorted(await _ids(repos, resolved)) == sorted(
+        [by_type.id, by_detail.id, by_end.id]
+    )
+
+
+async def test_type_keeps_or_drops_a_connection_type_and_its_subtypes(
+    repos: _Repos,
+) -> None:
+    """Naming a connection type covers its subtypes; none drops them."""
+    worked = await _edge(repos, "worked-on")
+    directed = await _edge(repos, "directed")
+    signed = await _edge(repos, "signed")
+    anything = _resolved([{"kind": "type", "mode": "any"}], [])
+    assert len(await _ids(repos, anything)) == 3
+    only = _resolved([{"kind": "type", "mode": "any", "in": ["worked-on"]}], [])
+    assert sorted(await _ids(repos, only)) == sorted([worked.id, directed.id])
+    other = _resolved([{"kind": "type", "mode": "none", "in": ["worked-on"]}], [])
+    assert await _ids(repos, other) == [signed.id]
+    nothing = _resolved([{"kind": "type", "mode": "none"}], [])
+    assert await _ids(repos, nothing) == []
+
+
+async def test_text_and_type_combine_with_a_field_in_a_group(repos: _Repos) -> None:
+    """The page's own search and type narrow a field filter, as on the item list."""
+    keep = await _edge(repos, "worked-on", credit="Story", years=3)
+    await _edge(repos, "worked-on", credit="Story", years=1)
+    await _edge(repos, "signed", note="Story")
+    resolved = _resolved(
+        [
+            _field("worked-on", "years", ">=", 2),
+            {"kind": "text", "q": "story"},
+            {"kind": "type", "mode": "any", "in": ["worked-on"]},
+        ],
+        [],
+    )
+    assert await _ids(repos, resolved) == [keep.id]
+
+
+async def test_search_can_keep_to_one_items_connections(repos: _Repos) -> None:
+    """With an item, only connections to or from it are searched and counted."""
+    item = Node.create(owner_id=ALICE, name="Hub")
+    other = Node.create(owner_id=ALICE, name="Other")
+    for node in (item, other):
+        await repos.nodes.add(node)
+    mine = Edge.create(
+        owner_id=ALICE, source_id=other.id, target_id=item.id, type="worked-on"
+    )
+    await repos.edges.add(mine)
+    await _edge(repos, "worked-on")
+    resolved = _resolved([], [])
+    hits = await repos.edges.search(
+        scope=A, resolved=resolved, after=None, limit=10, node_id=item.id
+    )
+    assert [h.edge.id for h in hits] == [mine.id]
+    assert (
+        await repos.edges.search_count(scope=A, resolved=resolved, node_id=item.id) == 1
+    )

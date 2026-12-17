@@ -93,6 +93,7 @@ from app.modules.graph.domain.query import (
     TagCondition,
     TextCondition,
     TypeCondition,
+    edge_family,
 )
 from app.platform.orm_mixins import owned_by
 
@@ -640,31 +641,38 @@ def _collection(
     return any_of if condition.mode == "any" else not_(any_of)
 
 
+def _detail(child: Condition, ctx: ResolvedQuery, *, typed: bool) -> _Bool:
+    """One condition on a connection's row; never NULL."""
+    if isinstance(child, TextCondition):
+        return edge_text(child.q)
+    if isinstance(child, TypeCondition):
+        return _edge_type(child, ctx)
+    leaf = type_cast("FieldCondition", child)
+    kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
+    if kind is None or leaf in ctx.stale_details:
+        return false()
+    test = _field_test(leaf, kind, ctx, EdgeModel.attributes)
+    test = not_(test) if leaf.op in COMPLEMENT_OPERATORS else test
+    if typed:
+        return and_(
+            EdgeModel.type.in_(edge_family(leaf.type or "", ctx.relationships)), test
+        )
+    return test
+
+
 def _details(group: Group, ctx: ResolvedQuery, *, typed: bool = False) -> _Bool:
     """A connection's own fields, as one boolean over its row; never NULL.
 
     With `typed`, a field counts only on connections of the type it names or of
-    a subtype of it, as when connections themselves are searched.
+    a subtype of it, as when connections themselves are searched, and their text
+    and type can be asked about too.
     """
-    parts: list[_Bool] = []
-    for child in group.children:
-        if isinstance(child, Group):
-            parts.append(_details(child, ctx, typed=typed))
-            continue
-        leaf = type_cast("FieldCondition", child)
-        kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
-        if kind is None or leaf in ctx.stale_details:
-            parts.append(false())
-            continue
-        test = _field_test(leaf, kind, ctx, EdgeModel.attributes)
-        test = not_(test) if leaf.op in COMPLEMENT_OPERATORS else test
-        if typed:
-            info = ctx.relationships.get(leaf.type or "")
-            members = (
-                (leaf.type or "",) if info is None else [m.slug for m in info.members]
-            )
-            test = and_(EdgeModel.type.in_(members), test)
-        parts.append(test)
+    parts = [
+        _details(child, ctx, typed=typed)
+        if isinstance(child, Group)
+        else _detail(child, ctx, typed=typed)
+        for child in group.children
+    ]
     if group.op == "and":
         return and_(*parts)
     if group.op == "or":
@@ -979,6 +987,34 @@ def compile_where(ctx: ResolvedQuery, env: QueryEnv) -> _Bool | None:
     return None if where is None else _group(where, ctx, env)
 
 
+def edge_text(q: str) -> _Bool:
+    """The connection's type, its own details or the name of an end item has `q`."""
+    pattern = like_pattern(q.strip())
+    named = exists(
+        select(literal(1)).where(
+            NodeModel.id.in_((EdgeModel.source_id, EdgeModel.target_id)),
+            unaccent_ilike(NodeModel.name, pattern),
+        )
+    )
+    return or_(
+        unaccent_ilike(EdgeModel.type, pattern),
+        has_matching_value(EdgeModel.attributes, pattern),
+        named,
+    )
+
+
+def _edge_type(condition: TypeCondition, ctx: ResolvedQuery) -> _Bool:
+    """The connection is of one of the types or their subtypes, or of none of them."""
+    slugs = [
+        member
+        for slug in condition.slugs
+        for member in edge_family(slug, ctx.relationships)
+    ]
+    if condition.mode == "any":
+        return EdgeModel.type.in_(slugs) if slugs else true()
+    return EdgeModel.type.not_in(slugs) if slugs else false()
+
+
 def compile_edge_where(ctx: ResolvedQuery) -> _Bool | None:
     """The filter over connections as one boolean expression, or None for "all"."""
     where = ctx.query.where
@@ -1010,8 +1046,7 @@ def _family(key: SortKey, ctx: ResolvedQuery, edges: bool) -> tuple[str, ...]:
     """The type a sort key names and its subtypes."""
     slug = key.type or ""
     if edges:
-        info = ctx.relationships.get(slug)
-        return (slug,) if info is None else tuple(m.slug for m in info.members)
+        return edge_family(slug, ctx.relationships)
     return (slug, *ctx.families.get(slug, ()))
 
 

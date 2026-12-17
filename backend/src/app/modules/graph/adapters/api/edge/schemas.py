@@ -315,6 +315,10 @@ class EdgeSearchRequest(RequestModel):
     cursor: str | None = Field(
         default=None, description="The `next_cursor` of the previous page."
     )
+    node_id: uuid.UUID | None = Field(
+        default=None,
+        description="Keep connections to or from the item with this id.",
+    )
 
 
 class EdgeSearchResponse(BaseModel):

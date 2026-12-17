@@ -2,25 +2,28 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from sqlalchemy import and_, column, delete, exists, func, literal, or_, select, update
+from sqlalchemy import (
+    and_,
+    column,
+    delete,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 
-from app.modules.graph.adapters.persistence.models import (
-    EdgeModel,
-    EdgePointModel,
-    NodeModel,
-)
+from app.modules.graph.adapters.persistence.models import EdgeModel, EdgePointModel
 from app.modules.graph.adapters.persistence.node_points import write_edge_points
 from app.modules.graph.adapters.persistence.query_sql import (
     after_clause,
     compile_edge_where,
+    edge_text,
     order_by,
     sort_expressions,
-)
-from app.modules.graph.adapters.persistence.search_sql import (
-    has_matching_value,
-    like_pattern,
-    unaccent_ilike,
 )
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.query import EdgeHit
@@ -99,6 +102,13 @@ def _in_scope(scope: ContentFilter) -> ColumnElement[bool]:
     Edges with no owner are visible only under `everyone()`.
     """
     return and_(EdgeModel.deleted_at.is_(None), owned_by(EdgeModel, scope.user_id))
+
+
+def _at_item(node_id: uuid.UUID | None) -> ColumnElement[bool]:
+    """Edges to or from the item, or every edge with none."""
+    if node_id is None:
+        return true()
+    return or_(EdgeModel.source_id == node_id, EdgeModel.target_id == node_id)
 
 
 def _deleted_in_scope(scope: ContentFilter) -> ColumnElement[bool]:
@@ -227,21 +237,7 @@ class SqlAlchemyEdgeRepository:
         self, stmt: Select[EdgeModel], page: PageRequest, q: str | None
     ) -> Page[Edge]:
         if needle := (q or "").strip():
-            pattern = like_pattern(needle)
-            # The type, the connection's own details, or the name of an end item.
-            named = exists(
-                select(literal(1)).where(
-                    NodeModel.id.in_((EdgeModel.source_id, EdgeModel.target_id)),
-                    unaccent_ilike(NodeModel.name, pattern),
-                )
-            )
-            stmt = stmt.where(
-                or_(
-                    unaccent_ilike(EdgeModel.type, pattern),
-                    has_matching_value(EdgeModel.attributes, pattern),
-                    named,
-                )
-            )
+            stmt = stmt.where(edge_text(needle))
         return await keyset_page(
             self._session,
             stmt,
@@ -395,11 +391,12 @@ class SqlAlchemyEdgeRepository:
         resolved: ResolvedQuery,
         after: Cursor | None,
         limit: int,
+        node_id: uuid.UUID | None = None,
     ) -> builtins.list[EdgeHit]:
         """Return one page of live edges matching the query, in its order."""
         logger.debug("searching edges", after=after, limit=limit)
         exprs = sort_expressions(resolved, edges=True)
-        stmt = select(EdgeModel, *exprs).where(_in_scope(scope))
+        stmt = select(EdgeModel, *exprs).where(_in_scope(scope), _at_item(node_id))
         where = compile_edge_where(resolved)
         if where is not None:
             stmt = stmt.where(where)
@@ -417,9 +414,10 @@ class SqlAlchemyEdgeRepository:
         scope: ContentFilter,
         resolved: ResolvedQuery,
         limit: int | None = None,
+        node_id: uuid.UUID | None = None,
     ) -> int:
         """Return how many live edges in `scope` match the query, up to `limit`."""
-        matches = select(EdgeModel.id).where(_in_scope(scope))
+        matches = select(EdgeModel.id).where(_in_scope(scope), _at_item(node_id))
         where = compile_edge_where(resolved)
         if where is not None:
             matches = matches.where(where)

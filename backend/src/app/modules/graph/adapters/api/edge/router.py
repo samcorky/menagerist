@@ -330,7 +330,7 @@ async def list_edges(
         **RATE_LIMITED_RESPONSE,
         **error_response(
             InvalidQueryError,
-            detail="where.children[0]: Not a field of a connection.",
+            detail="where.children[0]: Not something a connection has.",
         ),
     },
 )
@@ -342,9 +342,11 @@ async def search_edges(
     """Search connections with a condition tree, paged by cursor.
 
     `query` is `{"v": 1, "where": <group>, "sort": [...]}` as for
-    `POST /nodes/search`. A condition is on a field of a connection type: it names
-    that `type` and counts only on connections of it or a subtype. Place
-    conditions (`near`, `within`, `in_area`) work on a location field. The sort is
+    `POST /nodes/search`. A condition is on a field of a connection type (it names
+    that `type` and counts only on connections of it or a subtype; place
+    conditions `near`, `within` and `in_area` work on a location field), a
+    `text` (the type, the details or an end item's name) or a `type` (a
+    connection type and its subtypes). The sort is
     `created`, `updated`, `field` (a connection type's field) or `distance` (from
     a point to a location field). A condition that refers to a removed field
     matches nothing and is reported in `warnings`. A malformed query, or one
@@ -352,7 +354,12 @@ async def search_edges(
     JSON path.
     """
     result = await use_case.handle(
-        SearchEdgesQuery(query=body.query, limit=body.limit, cursor=body.cursor),
+        SearchEdgesQuery(
+            query=body.query,
+            limit=body.limit,
+            cursor=body.cursor,
+            node_id=body.node_id,
+        ),
         actor,
     )
     return EdgeSearchResponse.from_result(result)

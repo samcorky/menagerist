@@ -1,5 +1,6 @@
 """Search connections with the same condition tree as items."""
 
+import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date  # noqa: TC003
@@ -37,6 +38,7 @@ class SearchEdgesQuery:
     query: Mapping[str, Any]
     limit: int = 50
     cursor: str | None = None
+    node_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -90,11 +92,18 @@ class SearchEdges(QueryHandler[GraphRepos, SearchEdgesQuery, SearchEdgesResult])
             after = decode_cursor(query.cursor, sort_count=len(resolved.query.sort))
             check_cursor_types(after, resolved.query.sort, resolved.detail_kinds)
         hits = await self._repos.edges.search(
-            scope=scope, resolved=resolved, after=after, limit=query.limit + 1
+            scope=scope,
+            resolved=resolved,
+            after=after,
+            limit=query.limit + 1,
+            node_id=query.node_id,
         )
         # One past the cap tells "exactly the cap" from "more than the cap".
         counted = await self._repos.edges.search_count(
-            scope=scope, resolved=resolved, limit=self._total_cap + 1
+            scope=scope,
+            resolved=resolved,
+            limit=self._total_cap + 1,
+            node_id=query.node_id,
         )
         page = hits[: query.limit]
         next_cursor = None

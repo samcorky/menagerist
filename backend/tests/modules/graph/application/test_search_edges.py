@@ -134,7 +134,7 @@ async def test_a_removed_field_matches_nothing_and_warns() -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        _body({"kind": "text", "q": "x"}),
+        _body({"kind": "favourite", "value": True}),
         _body(
             {
                 "kind": "field",
@@ -174,3 +174,14 @@ async def test_a_cursor_of_the_wrong_type_is_refused() -> None:
     with pytest.raises(InvalidQueryError) as caught:
         await _search(use_case, other, limit=1, cursor=first.next_cursor)
     assert caught.value.path == "cursor"
+
+
+async def test_text_and_type_narrow_the_fields() -> None:
+    """SearchEdges: the page's search words and type join a field filter."""
+    body = _body(
+        _years(">=", 3),
+        {"kind": "text", "q": "credit 4"},
+        {"kind": "type", "mode": "any", "in": ["directed"]},
+    )
+    result = await _search(await _setup(), body)
+    assert [e.attributes["years"] for e in result.edges] == [4]

@@ -41,6 +41,8 @@ from app.modules.graph.domain.query import (
     SortKey,
     SourceLinkCondition,
     SourcePictureCondition,
+    TextCondition,
+    TypeCondition,
     parse_query,
     walk_conditions,
 )
@@ -287,8 +289,10 @@ _EDGE_SORTS = frozenset({"created", "updated", "field", "distance"})
 def _check_edge_query(where: Group | None, sort: Sequence[SortKey]) -> None:
     """Refuse what a search of connections cannot read: only their own fields."""
     for path, condition in walk_conditions(where):
+        if isinstance(condition, TextCondition | TypeCondition):
+            continue
         if not isinstance(condition, FieldCondition):
-            raise InvalidQueryError("Not a field of a connection.", path=path)
+            raise InvalidQueryError("Not something a connection has.", path=path)
         if condition.type is None:
             raise InvalidQueryError(
                 "A field of a connection names its connection type.", path=path

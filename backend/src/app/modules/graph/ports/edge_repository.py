@@ -189,12 +189,14 @@ class EdgeRepository(Protocol):
         resolved: ResolvedQuery,
         after: Cursor | None,
         limit: int,
+        node_id: uuid.UUID | None = None,
     ) -> builtins.list[EdgeHit]:
         """Return live edges matching the query, in its order, one page.
 
         As `NodeRepository.search`, with the query's field conditions read on the
         connection's own details: a field counts only on connections of the type it
         names or a subtype. Order is the query's sort keys (nulls last) then id.
+        With `node_id`, only connections to or from that item count.
         """
         ...
 
@@ -204,6 +206,7 @@ class EdgeRepository(Protocol):
         scope: ContentFilter,
         resolved: ResolvedQuery,
         limit: int | None = None,
+        node_id: uuid.UUID | None = None,
     ) -> int:
         """Return how many live edges in `scope` match the query, up to `limit`."""
         ...

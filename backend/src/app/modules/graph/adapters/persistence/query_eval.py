@@ -58,6 +58,7 @@ from app.modules.graph.domain.query import (
     TagCondition,
     TextCondition,
     TypeCondition,
+    edge_family,
 )
 
 if TYPE_CHECKING:
@@ -417,25 +418,61 @@ def _collection_matches(
     return (on_manual or on_smart) == (condition.mode == "any")
 
 
+type EdgeText = Callable[[Edge, str], bool]
+
+
+def _edge_type_matches(
+    edge: Edge, condition: TypeCondition, ctx: ResolvedQuery
+) -> bool:
+    """Whether the connection is of one of the types or their subtypes, or none."""
+    slugs = [m for s in condition.slugs for m in edge_family(s, ctx.relationships)]
+    if condition.mode == "any":
+        return edge.type in slugs if slugs else True
+    return edge.type not in slugs if slugs else False
+
+
+def _detail_matches(
+    edge: Edge,
+    condition: Condition,
+    ctx: ResolvedQuery,
+    *,
+    typed: bool,
+    text: EdgeText | None,
+) -> bool:
+    """Whether one condition on a connection holds."""
+    if isinstance(condition, TextCondition):
+        return text is not None and text(edge, condition.q)
+    if isinstance(condition, TypeCondition):
+        return _edge_type_matches(edge, condition, ctx)
+    leaf = cast("FieldCondition", condition)
+    kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
+    if kind is None or leaf in ctx.stale_details:
+        return False
+    if typed and edge.type not in edge_family(leaf.type or "", ctx.relationships):
+        return False
+    return _value_matches(edge, leaf, kind, ctx)
+
+
 def _details_match(
-    edge: Edge, group: Group, ctx: ResolvedQuery, *, typed: bool = False
+    edge: Edge,
+    group: Group,
+    ctx: ResolvedQuery,
+    *,
+    typed: bool = False,
+    text: EdgeText | None = None,
 ) -> bool:
     """Whether the connection's own fields satisfy `group`.
 
     With `typed`, a field counts only on connections of the type it names or of a
-    subtype of it, as when connections themselves are searched.
+    subtype of it, as when connections themselves are searched; a connection's
+    text and type can then be asked about too, `text` saying whether a connection's
+    type, details or end items hold some words.
     """
 
     def holds(child: Group | Condition) -> bool:
         if isinstance(child, Group):
-            return _details_match(edge, child, ctx, typed=typed)
-        leaf = cast("FieldCondition", child)
-        kind = ctx.detail_kinds.get((leaf.type or "", leaf.key, leaf.sub_key))
-        if kind is None or leaf in ctx.stale_details:
-            return False
-        if typed and edge.type not in _edge_family(leaf.type, ctx):
-            return False
-        return _value_matches(edge, leaf, kind, ctx)
+            return _details_match(edge, child, ctx, typed=typed, text=text)
+        return _detail_matches(edge, child, ctx, typed=typed, text=text)
 
     results = (holds(child) for child in group.children)
     if group.op == "and":
@@ -445,15 +482,9 @@ def _details_match(
     return not next(iter(results))
 
 
-def _edge_family(slug: str | None, ctx: ResolvedQuery) -> tuple[str, ...]:
-    """The connection type `slug` and its subtypes."""
-    info = ctx.relationships.get(slug or "")
-    return (slug or "",) if info is None else tuple(m.slug for m in info.members)
-
-
-def edge_matches(edge: Edge, group: Group, ctx: ResolvedQuery) -> bool:
+def edge_matches(edge: Edge, group: Group, ctx: ResolvedQuery, text: EdgeText) -> bool:
     """Whether a connection satisfies a filter over connections."""
-    return _details_match(edge, group, ctx, typed=True)
+    return _details_match(edge, group, ctx, typed=True, text=text)
 
 
 def _direction_ok(edge: Edge, node: Node, condition: ConnectionCondition) -> bool:
@@ -632,7 +663,7 @@ def _field_sort_value(
     kinds = ctx.detail_kinds if edges else ctx.field_kinds
     kind = kinds.get((key.type or "", key.key or "", None))
     family = (
-        _edge_family(key.type, ctx)
+        edge_family(key.type or "", ctx.relationships)
         if edges
         else (key.type, *ctx.families.get(key.type or "", ()))
     )

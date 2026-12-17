@@ -516,6 +516,14 @@ class RelationshipInfo:
         )
 
 
+def edge_family(
+    slug: str, relationships: Mapping[str, RelationshipInfo]
+) -> tuple[str, ...]:
+    """The connection type `slug` and its subtypes; just `slug` when it is not known."""
+    info = relationships.get(slug)
+    return (slug,) if info is None else tuple(m.slug for m in info.members)
+
+
 @dataclass(frozen=True, kw_only=True)
 class ResolvedQuery:
     """A query plus everything adapters need to evaluate it.
