@@ -10,9 +10,18 @@ const { makeItem, trackCollectionFromUrl, cleanUp } = ownedData();
 const edgeTypeIds: string[] = [];
 
 test.afterEach(async ({ request }) => {
+	await request.delete('/api/v1/me/settings/home.collections');
 	for (const id of edgeTypeIds.splice(0)) await request.delete(`/api/v1/edge-types/${id}`);
 	await cleanUp(request);
 });
+
+/** Writes a screenshot when SHOTS_DIR is set (manual review only). */
+async function shot(page: Page, file: string) {
+	const dir = process.env.SHOTS_DIR;
+	if (!dir) return;
+	await page.waitForTimeout(400);
+	await page.screenshot({ path: `${dir}/${file}.png` });
+}
 
 const link = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(name) });
 
@@ -61,7 +70,7 @@ async function seed(request: Parameters<typeof makeItem>[0]) {
 		data: { source_id: bare.id, target_id: person.id, type: slug, attributes: { part: 'Extra' } }
 	});
 	expect(res.status(), await res.text()).toBe(201);
-	return { label, slug, young, old, none, bare, suffix };
+	return { label, slug, young, old, none, bare, person, suffix };
 }
 
 async function openRow(page: Page, label: string) {
@@ -116,6 +125,22 @@ test('films whose connection has a part, a number and a place, saved as a smart 
 		.getByRole('spinbutton', { name: 'Condition 1, connection detail 2, value', exact: true })
 		.fill('2');
 	await expect(link(page, seeded.young.name)).toBeVisible();
+
+	// From the film's end, and only to the person named: the linked item's own filter too.
+	await dialog.getByLabel('Condition 1, direction').selectOption({ label: 'From this item' });
+	await dialog.getByRole('button', { name: 'Condition 1, filter the linked item' }).click();
+	await dialog.getByRole('combobox', { name: 'Condition 2, field' }).click();
+	await page.getByPlaceholder('Search fields…').fill('Name');
+	await page.getByRole('option', { name: 'Name', exact: true }).click();
+	await dialog.getByLabel('Condition 2, operator').selectOption({ label: 'is' });
+	await dialog.getByLabel('Condition 2, value').fill('Nobody');
+	await expect(link(page, seeded.young.name)).toHaveCount(0);
+	await dialog.getByLabel('Condition 2, value').fill(seeded.person.name);
+	await expect(link(page, seeded.young.name)).toBeVisible();
+	await shot(page, 'smart-details-desktop-filter');
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot(page, 'smart-details-phone-filter');
+	await page.setViewportSize({ width: 1280, height: 720 });
 	await dialog.getByRole('button', { name: 'Done' }).click();
 
 	await page.getByRole('button', { name: 'Save as smart collection' }).click();
@@ -129,9 +154,26 @@ test('films whose connection has a part, a number and a place, saved as a smart 
 	await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 	await expect(link(page, seeded.young.name)).toBeVisible();
 	await expect(link(page, seeded.old.name)).toHaveCount(0);
-	// Either end of the connection counts: the film and the person it names.
-	await expect(page.getByText('2 items', { exact: true })).toBeVisible();
+	await expect(page.getByText('1 item', { exact: true })).toBeVisible();
+	await expect(link(page, seeded.person.name)).toHaveCount(0);
+	await shot(page, 'smart-details-desktop-collection');
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot(page, 'smart-details-phone-collection');
+	await page.setViewportSize({ width: 1280, height: 720 });
 	await expect(page.getByText(/Part contains young/i).first()).toBeVisible();
+
+	// On Home it shows the same item and the same count.
+	await page.getByRole('button', { name: 'Show on Home' }).click();
+	await expect(page.getByText('Shown on Home')).toBeVisible();
+	await page.goto('/');
+	const section = page
+		.locator('main [data-slot="collapsible"]')
+		.filter({ has: page.getByRole('heading', { name, exact: true }) });
+	await expect(section.getByRole('link', { name: /View all 1/ })).toBeVisible();
+	await expect(section.getByRole('link', { name: new RegExp(seeded.young.name) })).toBeVisible();
+	await section.scrollIntoViewIfNeeded();
+	await shot(page, 'smart-details-desktop-home');
+	await page.goBack();
 
 	// It survives a reload, and a change to the connection moves the item out.
 	await page.reload();
@@ -168,12 +210,4 @@ test('a connection with a place, or without one, finds the items', async ({ page
 		.selectOption({ label: 'is not set' });
 	await expect(link(page, seeded.bare.name)).toBeVisible();
 	await expect(link(page, seeded.young.name)).toHaveCount(0);
-
-	const shots = process.env.SHOTS_DIR;
-	if (shots) {
-		await page.screenshot({ path: `${shots}/smart-details-desktop.png` });
-		await page.setViewportSize({ width: 390, height: 780 });
-		await page.waitForTimeout(600);
-		await page.screenshot({ path: `${shots}/smart-details-phone.png` });
-	}
 });
