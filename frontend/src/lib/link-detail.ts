@@ -19,14 +19,17 @@ export function textFields(type: Pick<EdgeTypeResponse, 'attributes_schema'>): T
 }
 
 /**
- * The field the detail goes into: the one the person chose if it is still there, else the only
- * text field. With several and no choice it is not guessed, so the person is asked.
+ * The field the detail goes into: the one the person chose if it is still there, else the one
+ * the connection type remembers for this source, else the only text field. With several and no
+ * choice it is not guessed, so the person is asked.
  */
 export function detailField(
 	fields: readonly TextField[],
-	chosen: string | undefined
+	chosen: string | undefined,
+	saved: string | null = null
 ): string | null {
-	const picked = fields.find((field) => field.key === chosen);
+	const picked =
+		fields.find((field) => field.key === chosen) ?? fields.find((f) => f.key === saved);
 	if (picked) return picked.key;
 	return fields.length === 1 ? fields[0].key : null;
 }

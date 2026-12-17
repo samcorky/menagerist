@@ -271,6 +271,24 @@ def _check_root_meta(root: object) -> None:
         raise InvalidSchemaError(f"{NAMESPACE}/required must contain strings")
 
 
+def _check_detail_fields(root: object) -> None:
+    """Check `detail_fields`: source key to the connection field its link detail fills.
+
+    Only the shape: a field that goes later is just not used, so a type is never stuck
+    unsaveable by a stale choice.
+    """
+    chosen = root.get("detail_fields") if isinstance(root, dict) else None
+    if chosen is None:
+        return
+    if not isinstance(chosen, dict) or not all(
+        isinstance(source, str) and isinstance(key, str)
+        for source, key in chosen.items()
+    ):
+        raise InvalidSchemaError(
+            f"{NAMESPACE}/detail_fields must map names to field keys"
+        )
+
+
 def _check_highlight_entry(
     name: str, entry: object, props: dict[str, Any], seen: set[str]
 ) -> None:
@@ -364,6 +382,7 @@ def check_meta_shape(
         highlight refers to a missing or archived field.
     """
     _check_root_meta(schema.get(NAMESPACE))
+    _check_detail_fields(schema.get(NAMESPACE))
     properties = schema.get("properties")
     own = properties if isinstance(properties, dict) else {}
     _check_highlights(

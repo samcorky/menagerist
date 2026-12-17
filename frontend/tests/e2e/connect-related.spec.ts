@@ -32,7 +32,8 @@ async function setUp(
 	page: import('./fixtures').Page,
 	request: import('@playwright/test').APIRequestContext,
 	withPart = false,
-	showPart = false
+	showPart = false,
+	withNote = false
 ) {
 	const filmType = await makeItemType(request, uniqueName('Film'));
 	const personType = await makeItemType(request, uniqueName('Person'));
@@ -53,7 +54,10 @@ async function setUp(
 				? {
 						type: 'object',
 						properties: {
-							part: { type: 'string', title: 'Part played', 'x-menagerist': { kind: 'text' } }
+							part: { type: 'string', title: 'Part played', 'x-menagerist': { kind: 'text' } },
+							...(withNote && {
+								note: { type: 'string', title: 'Note', 'x-menagerist': { kind: 'text' } }
+							})
 						},
 						'x-menagerist': showPart ? { highlights: { connection: [{ key: 'part' }] } } : undefined
 					}
@@ -209,6 +213,44 @@ test('what the source says about each link is kept in a field of the connection'
 			attributes: { part: 'Chani' }
 		})
 	]);
+});
+
+test('the field chosen for a source is remembered on the connection type', async ({
+	page,
+	request
+}) => {
+	const { film, slug } = await setUp(page, request, true, false, true);
+	await page.goto(`/items/${film.id}`);
+	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
+	let dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await chooseWay(dialog, slug);
+	// Two text fields and nothing chosen: the person is asked.
+	const field = dialog.getByLabel('Field for what the source says about Cast');
+	await expect(field).toHaveValue('');
+	await field.selectOption('part');
+	await dialog.getByRole('button', { name: 'Connect (1)' }).click();
+	await expect(page.getByText('Connected 1 record')).toBeVisible();
+
+	const types = await request.get('/api/v1/edge-types');
+	const saved = ((await types.json()) as { slug: string; attributes_schema: object }[]).find(
+		(type) => type.slug === slug
+	);
+	expect(saved?.attributes_schema).toMatchObject({
+		'x-menagerist': { detail_fields: { tmdb: 'part' } }
+	});
+
+	// Next time the field is already chosen.
+	await page.reload();
+	await page.getByRole('button', { name: 'Connect what TMDB links to this' }).click();
+	dialog = page.getByRole('dialog', { name: 'Connect what Dune links' });
+	await chooseWay(dialog, slug);
+	await expect(dialog.getByLabel('Field for what the source says about Cast')).toHaveValue('part');
+	if (process.env.SHOTS_DIR) {
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/detail-field-desktop.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.waitForTimeout(800);
+		await page.screenshot({ path: `${process.env.SHOTS_DIR}/detail-field-phone.png` });
+	}
 });
 
 test('the detail is left off when its tick is cleared', async ({ page, request }) => {

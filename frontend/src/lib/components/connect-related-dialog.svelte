@@ -7,6 +7,7 @@
 		getNode,
 		listEdges,
 		lookUpSourceRecord,
+		updateEdgeType,
 		type EdgeResponse,
 		type NodeTypeResponse,
 		type EdgeTypeResponse,
@@ -17,6 +18,7 @@
 	import { createItemsFromRecords, madeItems } from '$lib/create-from-records';
 	import { asApplied, fetchAllEdgeTypes } from '$lib/edge-types';
 	import { detailField, detailValues, shownOnConnection, textFields } from '$lib/link-detail';
+	import { readDetailField, withDetailField } from '$lib/schema-meta';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { readPages } from '$lib/paging';
 	import { connectedTo, waysToConnect, type Way } from '$lib/record-connect';
@@ -90,9 +92,11 @@
 			const fields = textFields(wayType);
 			const hasDetail = group.records.some((record) => record.link_detail);
 			// A detail is kept either way, but the card only shows the fields its type highlights.
-			const field = detailField(fields, detailIn[group.key]);
+			// The connection type remembers the field chosen last time for this source.
+			const saved = readDetailField(wayType.attributes_schema, provider);
+			const field = detailField(fields, detailIn[group.key], saved);
 			const unseen = field !== null && !shownOnConnection(wayType, field);
-			return { group, offers, ways, creatable, fields, hasDetail, unseen };
+			return { group, offers, ways, creatable, fields, hasDetail, unseen, saved };
 		})
 	);
 
@@ -162,6 +166,18 @@
 		else ticked.delete(name);
 	}
 
+	/** Keep the field chosen on the connection type itself, so the next link of its kind knows. */
+	async function rememberField(slug: string, key: string) {
+		const own = edgeTypes.find((type) => type.slug === slug);
+		if (!own) return;
+		const saved = await updateEdgeType({
+			path: { edge_type_id: own.id },
+			body: { attributes_schema: withDetailField(own.attributes_schema ?? {}, provider, key) }
+		});
+		// Quiet: the connections are made either way, so only the memory is lost.
+		if (saved.data) edgeTypes = edgeTypes.map((type) => (type.id === own.id ? saved.data : type));
+	}
+
 	async function apply() {
 		if (sending || total === 0) return;
 		sending = true;
@@ -198,7 +214,7 @@
 			}
 			if (targets.length === 0) continue;
 			const field = keepDetail[entry.group.key]
-				? detailField(entry.fields, detailIn[entry.group.key])
+				? detailField(entry.fields, detailIn[entry.group.key], entry.saved)
 				: null;
 			const result = await createEdges({
 				body: {
@@ -216,6 +232,8 @@
 				continue;
 			}
 			connectedCount += result.data.created.length + result.data.skipped.length;
+			if (field && entry.fields.length > 1 && field !== entry.saved)
+				await rememberField(way.slug, field);
 		}
 		sending = false;
 		if (problems.length > 0)
@@ -239,7 +257,7 @@
 			{:else if groups.length === 0}
 				<p class="text-sm text-muted-foreground">The source doesn't link anything to this.</p>
 			{/if}
-			{#each groups as { group, offers, ways, creatable, fields, hasDetail, unseen } (group.key)}
+			{#each groups as { group, offers, ways, creatable, fields, hasDetail, unseen, saved } (group.key)}
 				{@const shown = opened.has(group.key) ? offers : offers.slice(0, MOST_SHOWN)}
 				<section aria-label={group.label} class="space-y-2">
 					<div class="flex flex-wrap items-center justify-between gap-2">
@@ -320,7 +338,8 @@
 							{:else}
 								<NativeSelect.Root
 									aria-label="Field for what the source says about {group.label}"
-									bind:value={detailIn[group.key]}
+									value={detailIn[group.key] ?? saved ?? ''}
+									onchange={(e) => (detailIn[group.key] = e.currentTarget.value)}
 									class="w-auto"
 								>
 									<NativeSelect.Option value="">Choose a field</NativeSelect.Option>
@@ -330,6 +349,11 @@
 								</NativeSelect.Root>
 							{/if}
 						</div>
+						{#if fields.length > 1 && keepDetail[group.key]}
+							<p class="text-xs text-muted-foreground">
+								The field is remembered for this connection type and source.
+							</p>
+						{/if}
 						{#if unseen && keepDetail[group.key]}
 							<p class="text-xs text-muted-foreground">
 								It is kept, but the connection only shows it once the connection type highlights

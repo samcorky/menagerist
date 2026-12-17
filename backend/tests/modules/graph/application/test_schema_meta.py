@@ -397,3 +397,29 @@ def test_merge_attribute_schemas_result_validates_identically_to_hand_written() 
     )
     assert merged is not None
     assert archived_keys(merged) == {"old"}
+
+
+def _with_detail_fields(chosen: object) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "a": {"type": "string"},
+            "old": {"type": "string", "x-menagerist": {"archived": True}},
+        },
+        "x-menagerist": {"detail_fields": chosen},
+    }
+
+
+def test_check_meta_shape_accepts_detail_fields() -> None:
+    """A source maps to a key, even of a field since gone, so a type stays saveable."""
+    check_meta_shape(_with_detail_fields({"tmdb": "a"}))
+    check_meta_shape(_with_detail_fields({"tmdb": "old"}))
+    check_meta_shape(_with_detail_fields({"tmdb": "missing"}))
+    check_meta_shape(_with_detail_fields({}))
+
+
+@pytest.mark.parametrize("chosen", ["no", ["tmdb"], {"tmdb": 1}])
+def test_check_meta_shape_rejects_bad_detail_fields(chosen: object) -> None:
+    """Anything but an object of names to keys is rejected."""
+    with pytest.raises(InvalidSchemaError):
+        check_meta_shape(_with_detail_fields(chosen))
