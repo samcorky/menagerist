@@ -16,6 +16,7 @@
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { itemCount } from '$lib/bulk-actions';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import { sourcesWaiting } from '$lib/sources-waiting.svelte';
 	import {
 		isMoving,
 		isOver,
@@ -108,6 +109,7 @@
 			toast.error(detail);
 		} else done?.();
 		await load(id);
+		void sourcesWaiting.refresh();
 	}
 
 	const path = () => ({ path: { run_id: id } });

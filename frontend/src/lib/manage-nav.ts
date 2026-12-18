@@ -26,6 +26,7 @@ import {
 import type { Permission } from '$lib/auth';
 import { displayMode } from '$lib/display-mode.svelte';
 import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+import { sourcesWaiting } from '$lib/sources-waiting.svelte';
 
 /** Whether the signed-in account holds a permission (`auth.can`). */
 export type ManagePermissionCheck = (permission: Permission) => boolean;
@@ -42,6 +43,8 @@ export type ManageItem = {
 	hub?: ManageHub;
 	/** Left out while this is true, for an entry that stops making sense in some state. */
 	hideWhen?: () => boolean;
+	/** A count drawn beside the label; nothing is drawn while it is zero. */
+	badge?: () => number;
 };
 
 /** The two hub pages that list entries as tiles: /settings and /admin. */
@@ -60,7 +63,9 @@ export const mainDestinations: ManageItem[] = [
 		href: '/sources',
 		label: 'Sources',
 		icon: WandSparkles,
-		hideWhen: () => !enrichmentSources.on
+		hideWhen: () => !enrichmentSources.on,
+		// What the person's runs leave them to do (#362).
+		badge: () => sourcesWaiting.count
 	}
 ];
 
