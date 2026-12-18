@@ -388,7 +388,10 @@ test('a fill run lists the details it found and writes them only when asked', as
 	await expect(ready.getByText('Can fill in: year, tags')).toHaveCount(2);
 	await expect(dialog).toHaveCount(0);
 	await page.waitForLoadState('networkidle');
-	await shot(page, 'fill-run');
+	await shot(page, 'fill-run-desktop');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await shot(page, 'fill-run-phone');
+	await page.setViewportSize({ width: 1280, height: 720 });
 	expect(applied).toBeNull();
 
 	await ready.getByRole('button', { name: 'Fill in 2 items' }).click();
