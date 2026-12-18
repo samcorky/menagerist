@@ -13,6 +13,7 @@
 		type ManageItem
 	} from '$lib/manage-nav';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
+	import { sourcesWaiting } from '$lib/sources-waiting.svelte';
 	import { sidebar } from '$lib/sidebar.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import PageScrollLock from '$lib/components/page-scroll-lock.svelte';
@@ -60,6 +61,11 @@
 	// Sources is a destination only while one is turned on, which the server says once signed in.
 	$effect(() => {
 		if (auth.user) void enrichmentSources.load();
+	});
+	// What the runs leave to do is read when signed in with a source on, and again at each page.
+	$effect(() => {
+		void active;
+		if (auth.user && enrichmentSources.on) void sourcesWaiting.refresh();
 	});
 	const destinations = $derived(visibleDestinations());
 
@@ -170,6 +176,7 @@
 	footer = false
 )}
 	{@const Icon = item.icon}
+	{@const waiting = item.badge?.() ?? 0}
 	<!-- The icon sits in the same place in every mode, so changing mode never moves it; the label
 	     stays in the page (and for screen readers) and only fades while the rail clips it. -->
 	<a
@@ -178,7 +185,13 @@
 		aria-current={current ? 'page' : undefined}
 		class={linkClass(current, footer)}
 	>
-		<Icon class="size-4 shrink-0" />
+		<div class="relative shrink-0">
+			<Icon class="size-4" />
+			{#if waiting > 0 && rail}
+				<span class="absolute -top-1 -right-1 size-2 rounded-full bg-primary" aria-hidden="true"
+				></span>
+			{/if}
+		</div>
 		<span
 			class={cn(
 				'truncate whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none',
@@ -187,6 +200,17 @@
 		>
 			{item.label}
 		</span>
+		{#if waiting > 0}
+			<span
+				class={cn(
+					'ml-auto rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums',
+					rail && 'sr-only'
+				)}
+				aria-label={`${waiting} waiting`}
+			>
+				{waiting}
+			</span>
+		{/if}
 	</a>
 {/snippet}
 
