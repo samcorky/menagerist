@@ -8,12 +8,17 @@ does. What only some sources need travels in `BundleExtras`.
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
-from app.modules.transfer.application.content_hash import item_field_hashes, preset_key
+from app.modules.transfer.application.content_hash import (
+    item_field_hashes,
+    item_field_values,
+    preset_key,
+)
 from app.modules.transfer.application.extras import (
     Adoption,
     BundleExtras,
+    ItemUpdate,
     Key,
     connection_ref,
 )
@@ -32,6 +37,7 @@ from app.modules.transfer.ports.source_link_repository import SourceLinkReposito
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.progress import NULL_PROGRESS
 from app.shared_kernel.slug import slugify
+from app.shared_kernel.three_way import FieldStatus, compare, is_empty
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -50,6 +56,7 @@ _PRESET_EXISTS = "You already have one the same."
 _NAME_TAKEN = "You already have one with this name."
 _TAKEN_BACK = "Kept from an earlier install, and taken back as it is."
 _ALREADY_IMPORTED = "Already imported."
+_SOURCE_CHANGED = "The source has changed it since it was imported."
 _DELETED = "You deleted this after importing it."
 _NO_KEY = "No key."
 _LEFT_OUT = "Left out: an item it joins is not being imported."
@@ -71,11 +78,12 @@ _ALWAYS_COUNTED = (
 
 @dataclass(kw_only=True, frozen=True, eq=False)
 class AppliedBundle:
-    """What applying a plan created, and what it left as the person had it."""
+    """What applying a plan created, updated and left as the person had it."""
 
     bundle_id: str
     created: dict[EntityKind, int] = field(default_factory=dict)
     skipped: dict[EntityKind, int] = field(default_factory=dict)
+    updated: int = 0
 
     @property
     def total_created(self) -> int:
@@ -173,6 +181,53 @@ def _name_of(found: Inspection | None, fallback: str) -> str:
     return fallback if found is None else str(found.content.get("name", fallback))
 
 
+def _statuses(
+    spec: BundleItem, link: SourceLink, current: BundleItem
+) -> dict[str, FieldStatus]:
+    """How each field the source gives stands against the item as it is now."""
+    now = item_field_values(current)
+    return {
+        key: compare(now.get(key), link.fields.get(key), value)
+        for key, value in item_field_values(spec).items()
+    }
+
+
+def _compare_fields(
+    spec: BundleItem, link: SourceLink, current: BundleItem
+) -> ItemUpdate | None:
+    """Return what to take from the source into a linked item, or `None` for nothing.
+
+    A field the source changed and the person did not is written. A field the person
+    edited stays theirs and keeps its old digest, so it is still known as edited. A
+    field that already agrees takes the source's digest. A blank value is not written
+    over anything.
+    """
+    incoming = item_field_values(spec)
+    hashes = dict(link.fields)
+    new_hashes = item_field_hashes(spec)
+    changes: dict[str, Any] = {}
+    for key, status in _statuses(spec, link, current).items():
+        if status is FieldStatus.SAME:
+            hashes[key] = new_hashes[key]
+        elif status in (FieldStatus.NEW, FieldStatus.SOURCE_CHANGED):
+            if is_empty(incoming[key]):
+                continue
+            changes[key] = incoming[key]
+            hashes[key] = new_hashes[key]
+    return ItemUpdate(changes=changes, hashes=hashes) if changes else None
+
+
+def _kept(spec: BundleItem, link: SourceLink, current: BundleItem) -> tuple[str, ...]:
+    """The fields both the person and the source changed, which stay as the person's."""
+    return tuple(
+        sorted(
+            key
+            for key, status in _statuses(spec, link, current).items()
+            if status is FieldStatus.CONFLICT
+        )
+    )
+
+
 class _Planner:
     """Decides each entity in apply order, so later kinds see earlier choices."""
 
@@ -206,6 +261,7 @@ class _Planner:
         *,
         matched: tuple[uuid.UUID, str] | None = None,
         changed: tuple[str, ...] = (),
+        kept: tuple[str, ...] = (),
         source_key: str | None = None,
         deleted: bool = False,
     ) -> None:
@@ -219,6 +275,7 @@ class _Planner:
                 matched_id=None if matched is None else matched[0],
                 matched_name=None if matched is None else matched[1],
                 changed=changed,
+                kept=kept,
                 source_key=source_key,
                 deleted=deleted,
             )
@@ -502,12 +559,30 @@ class _Planner:
                 self._leave_out(ref, name, _DELETED, source_key=key, deleted=True)
             return
         self._extras.linked[ref] = self._item_ids[ref] = link.entity_id
-        self._skip(
+        matched = (link.entity_id, _name_of(found, name))
+        current = (await graph.read_items([link.entity_id]))[0]
+        update = _compare_fields(spec, link, current)
+        if update is None:
+            self._skip(
+                ref,
+                name,
+                _ALREADY_IMPORTED,
+                matched=matched,
+                source_key=key,
+                kept=_kept(spec, link, current),
+            )
+            return
+        self._extras.updates[ref] = update
+        self._not_created.add(ref)
+        self._add(
+            EntityKind.ITEM,
             ref,
             name,
-            _ALREADY_IMPORTED,
-            matched=(link.entity_id, _name_of(found, name)),
-            changed=tuple(sorted(link.changed_fields(item_field_hashes(spec)))),
+            PlanAction.UPDATE,
+            _SOURCE_CHANGED,
+            matched=matched,
+            changed=tuple(sorted(update.changes)),
+            kept=_kept(spec, link, current),
             source_key=key,
         )
 
@@ -518,7 +593,7 @@ class _Planner:
         reason: str,
         *,
         matched: tuple[uuid.UUID, str] | None = None,
-        changed: tuple[str, ...] = (),
+        kept: tuple[str, ...] = (),
         source_key: str | None = None,
     ) -> None:
         self._not_created.add(ref)
@@ -529,7 +604,7 @@ class _Planner:
             PlanAction.UNCHANGED,
             reason,
             matched=matched,
-            changed=changed,
+            kept=kept,
             source_key=source_key,
         )
 
@@ -782,6 +857,7 @@ class _Applier:
         self._graph = graph
         self._extras = extras
         self._created: Counter[EntityKind] = Counter()
+        self._updated = 0
         self._actions: dict[tuple[EntityKind, str], PlanAction] = {}
         for e in plan.entities:
             self._actions.setdefault((e.kind, e.ref), e.action)
@@ -891,6 +967,8 @@ class _Applier:
                 # Made by an earlier import, or by the person: as they have it.
                 self._item_ids[spec.ref] = cast("uuid.UUID", existing or matched)
                 self._item_names[spec.ref] = spec.name
+                if (update := self._extras.updates.get(spec.ref)) is not None:
+                    await self._update(spec, update)
                 if matched is not None:
                     await self._link(spec, matched)
                 continue
@@ -903,6 +981,19 @@ class _Applier:
             self._item_names[spec.ref] = spec.name
             await self._made(kind, spec.ref, spec.name, created)
             await self._link(spec, created.entity_id)
+
+    async def _update(self, spec: BundleItem, update: ItemUpdate) -> None:
+        """Take the source's changes into the item, and record what is now in step."""
+        item_id = self._item_ids[spec.ref]
+        await self._graph.update_item(item_id, update.changes)
+        self._updated += 1
+        await self._record_link(
+            EntityKind.ITEM,
+            cast("str", spec.source_key),
+            item_id,
+            dict(update.hashes),
+        )
+        await self._progress.advance()
 
     async def _link(self, spec: BundleItem, entity_id: uuid.UUID) -> None:
         """Link the item to its source key, re-pointing a link whose item had gone."""
@@ -1009,8 +1100,12 @@ class _Applier:
         totals = Counter(e.kind for e in self._plan.entities)
         counted = [k for k in EntityKind if k in _ALWAYS_COUNTED or totals[k]]
         created = {kind: self._created[kind] for kind in counted}
+        skipped = {kind: totals[kind] - created[kind] for kind in counted}
+        if EntityKind.ITEM in skipped:
+            skipped[EntityKind.ITEM] -= self._updated
         return AppliedBundle(
             bundle_id=self._plan.bundle_id,
             created=created,
-            skipped={kind: totals[kind] - created[kind] for kind in counted},
+            skipped=skipped,
+            updated=self._updated,
         )

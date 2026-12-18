@@ -419,7 +419,11 @@ async def test_a_run_creates_the_items_and_says_so(
     body = await _run(instance, _with_type(instance))
 
     assert body["status"] == "succeeded"
-    assert body["result"] == {"items_added": 2, "connections_added": 0}
+    assert body["result"] == {
+        "items_added": 2,
+        "items_updated": 0,
+        "connections_added": 0,
+    }
     nodes = await shared.graph_repos.nodes.list(
         after=None, limit=10, scope=ContentFilter.everyone()
     )
@@ -479,10 +483,11 @@ async def test_plan_with_a_key_column_reports_recognised_rows(
 
     (entity,) = _plan(client, changed, key_field="name").json()["entities"]
 
-    assert entity["action"] == "unchanged"
+    assert entity["action"] == "update"
     assert entity["matched_name"] == "Alien #1"
     assert uuid.UUID(entity["matched_id"])
     assert entity["changed"] == ["attributes.signed_on"]
+    assert entity["kept"] == []
 
 
 async def test_restore_brings_a_deleted_row_back(
@@ -537,4 +542,8 @@ async def test_an_import_with_a_connection_column_reports_connections_added(
     kinds = [e["kind"] for e in plan["entities"]]
     assert kinds.count("connection") == 2
     assert "relationship_type" not in kinds
-    assert body["result"] == {"items_added": 3, "connections_added": 2}
+    assert body["result"] == {
+        "items_added": 3,
+        "items_updated": 0,
+        "connections_added": 2,
+    }

@@ -239,6 +239,7 @@ describe('itemsToAdd', () => {
 		action,
 		reason: null,
 		changed: [],
+		kept: [],
 		deleted: false
 	});
 
@@ -260,6 +261,12 @@ describe('confirmText', () => {
 
 	it('uses the plural and a thousands separator for many', () => {
 		expect(confirmText(1204)).toBe('Add 1,204 items');
+	});
+
+	it('names the items to update, with or without any to add', () => {
+		expect(confirmText(0, 3)).toBe('Update 3 items');
+		expect(confirmText(0, 1)).toBe('Update 1 item');
+		expect(confirmText(2, 3)).toBe('Add 2 items and update 3');
 	});
 });
 
@@ -325,6 +332,7 @@ describe('deletedRows', () => {
 		action,
 		reason: null,
 		changed: [],
+		kept: [],
 		deleted: false,
 		...over
 	});
@@ -430,6 +438,7 @@ describe('connecting a column to items by name', () => {
 					label: 'Photo',
 					action: 'create',
 					changed: [],
+					kept: [],
 					deleted: false
 				},
 				{
@@ -438,6 +447,7 @@ describe('connecting a column to items by name', () => {
 					label: 'eBay',
 					action: 'create',
 					changed: [],
+					kept: [],
 					deleted: false
 				},
 				{
@@ -446,6 +456,7 @@ describe('connecting a column to items by name', () => {
 					label: 'Comic Con',
 					action: 'unchanged',
 					changed: [],
+					kept: [],
 					deleted: false
 				}
 			]
@@ -463,6 +474,15 @@ describe('addedText and waitingText', () => {
 		);
 		expect(addedText({ items_added: 2, connections_added: 3 })).toBe(
 			'Added 2 items and 3 connections'
+		);
+	});
+
+	it('says what was updated too', () => {
+		expect(addedText({ items_added: 2, items_updated: 3, connections_added: 0 })).toBe(
+			'Added 2 items, updated 3 items'
+		);
+		expect(addedText({ items_added: 0, items_updated: 1, connections_added: 0 })).toBe(
+			'Updated 1 item'
 		);
 	});
 

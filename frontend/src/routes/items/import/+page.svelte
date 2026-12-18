@@ -52,6 +52,7 @@
 		fieldTitles,
 		hasName,
 		itemsToAdd,
+		itemsToUpdate,
 		KEEP,
 		keepColumn,
 		keptDetails,
@@ -808,7 +809,7 @@
 					{busy}
 					error={planError}
 					fieldTitles={titles}
-					confirmLabel={confirmText(plan ? itemsToAdd(plan) : 0)}
+					confirmLabel={confirmText(plan ? itemsToAdd(plan) : 0, plan ? itemsToUpdate(plan) : 0)}
 					cancelLabel="Back"
 					onCancel={() => (step = 'match')}
 					onConfirm={addItems}

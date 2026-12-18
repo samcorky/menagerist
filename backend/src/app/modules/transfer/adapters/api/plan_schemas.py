@@ -13,10 +13,12 @@ if TYPE_CHECKING:
 class PlanAction(StrEnum):
     """What installing would do with one entity.
 
-    `ambiguous` rows are skipped, with the reason, while the rest is installed.
+    `ambiguous` rows are skipped, with the reason, while the rest is installed. An
+    `update` is an item an earlier import made whose source has changed.
     """
 
     CREATE = "create"
+    UPDATE = "update"
     UNCHANGED = "unchanged"
     SKIP = "skip"
     CONFLICT = "conflict"
@@ -39,17 +41,19 @@ class PlannedEntityResponse(BaseModel):
                     "matched_id": None,
                     "matched_name": None,
                     "changed": [],
+                    "kept": [],
                     "deleted": False,
                 },
                 {
                     "kind": "item",
                     "ref": "row-14",
                     "label": "Alien #1",
-                    "action": "unchanged",
-                    "reason": "Already imported.",
+                    "action": "update",
+                    "reason": "The source has changed it since it was imported.",
                     "matched_id": "0192f4a8-5c3e-7d21-9a6b-3e8f1c2d4b5a",
                     "matched_name": "Alien #1",
                     "changed": ["attributes.signed_on"],
+                    "kept": ["name"],
                     "source_key": "A14",
                     "deleted": False,
                 },
@@ -75,8 +79,12 @@ class PlannedEntityResponse(BaseModel):
         default=None, description="That item's name, as it is now."
     )
     changed: list[str] = Field(
-        description="Fields whose value in the file differs from what was last "
-        + "imported: `name`, `description`, `tags` or `attributes.<key>`.",
+        description="For an `update`, the fields it takes from the source: `name`, "
+        + "`description`, `tags` or `attributes.<key>`.",
+    )
+    kept: list[str] = Field(
+        description="Fields both you and the source changed, which stay as yours; "
+        + "named as `changed` is.",
     )
     source_key: str | None = Field(
         default=None,
@@ -116,6 +124,7 @@ def entities_from_domain(plan: Plan) -> list[PlannedEntityResponse]:
             matched_id=e.matched_id,
             matched_name=e.matched_name,
             changed=list(e.changed),
+            kept=list(e.kept),
             source_key=e.source_key,
             deleted=e.deleted,
         )

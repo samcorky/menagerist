@@ -14,6 +14,7 @@ function item(label: string, over: Partial<Entity>): Entity {
 		action: 'unchanged',
 		reason: null,
 		changed: [],
+		kept: [],
 		deleted: false,
 		...over
 	};
@@ -27,20 +28,24 @@ function html(entities: Entity[], fieldTitles: Record<string, string> = {}): str
 }
 
 describe('PlanPreview', () => {
-	it('says what changed in the file, by the names people know the fields by', () => {
+	it('says what an update takes and what it keeps, by the names people know', () => {
 		const body = html(
 			[
 				item('Alien', {
-					reason: 'Already imported.',
+					action: 'update',
+					reason: 'The source has changed it since it was imported.',
 					matched_id: 'x',
 					matched_name: 'Alien',
-					changed: ['attributes.price', 'name']
+					changed: ['attributes.price'],
+					kept: ['name']
 				})
 			],
 			{ 'attributes.price': 'Price', name: 'Name' }
 		);
 
-		expect(body).toContain('Alien · Already imported. · Changed in the file: Price, Name');
+		expect(body).toContain('Will be updated');
+		expect(body).toContain('Takes from the file: Price');
+		expect(body).toContain('Keeps your Name');
 	});
 
 	it('names your item when it is called something else now', () => {

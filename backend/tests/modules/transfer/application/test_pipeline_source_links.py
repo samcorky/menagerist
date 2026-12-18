@@ -215,10 +215,21 @@ async def test_a_recognised_row_names_the_item_it_matched(shared: Shared) -> Non
     assert entity.changed == ()
 
 
-async def test_a_recognised_row_lists_the_fields_changed_in_the_file(
-    shared: Shared,
-) -> None:
-    """A changed value is reported, and the item is left as it is."""
+async def _entity_id(links: InMemorySourceLinkRepository, key: str) -> uuid.UUID:
+    link = await _link(links, key)
+    assert link is not None
+    return link.entity_id
+
+
+async def _years(shared: Shared) -> list[int]:
+    nodes = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    return [n.attributes["year"] for n in nodes]
+
+
+async def test_a_changed_source_value_is_taken_into_the_item(shared: Shared) -> None:
+    """A field the source changed and you did not is planned and written."""
     t = shared.targets(ALICE)
     links = InMemorySourceLinkRepository()
     await _import(t, _bundle(_film("a", "k1", upc="k1", year=1979)), _extras(links))
@@ -227,11 +238,96 @@ async def test_a_recognised_row_lists_the_fields_changed_in_the_file(
         t, _bundle(_film("a", "k1", upc="k1", year=1980)), _extras(links)
     )
 
+    assert _item(plan, "a").action is PlanAction.UPDATE
     assert _item(plan, "a").changed == ("attributes.year",)
-    nodes = await shared.graph_repos.nodes.list(
-        after=None, limit=10, scope=ContentFilter.everyone()
+    assert _item(plan, "a").kept == ()
+    assert await _years(shared) == [1980]
+
+
+async def test_an_update_is_counted_and_not_counted_as_skipped(shared: Shared) -> None:
+    """The result says how many items were updated."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(t, _bundle(_film("a", "k1", upc="k1", year=1979)), _extras(links))
+    bundle = _bundle(_film("a", "k1", upc="k1", year=1980))
+    extras = _extras(links)
+    plan = await _plan(t, bundle, extras)
+
+    applied = await apply_bundle(plan, bundle, t.presets, t.graph, extras=extras)
+
+    assert applied.updated == 1
+    assert applied.skipped[EntityKind.ITEM] == 0
+
+
+async def test_an_unchanged_source_leaves_your_edit_alone(shared: Shared) -> None:
+    """You edited a field and the source did not move: nothing to do."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    bundle = _bundle(_film("a", "k1", upc="k1", year=1979))
+    await _import(t, bundle, _extras(links))
+    await t.graph.update_item(await _entity_id(links, "k1"), {"attributes.year": 1990})
+
+    plan = await _import(t, bundle, _extras(links))
+
+    assert _item(plan, "a").action is PlanAction.UNCHANGED
+    assert _item(plan, "a").kept == ()
+    assert await _years(shared) == [1990]
+
+
+async def test_a_field_both_changed_stays_yours_and_is_listed(shared: Shared) -> None:
+    """Both moved: yours is kept and named, and still known as edited next time."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(t, _bundle(_film("a", "k1", upc="k1", year=1979)), _extras(links))
+    await t.graph.update_item(await _entity_id(links, "k1"), {"attributes.year": 1990})
+    newer = _bundle(_film("a", "k1", upc="k1", year=1980))
+
+    plan = await _import(t, newer, _extras(links))
+    again = await _plan(t, newer, _extras(links))
+
+    assert _item(plan, "a").action is PlanAction.UNCHANGED
+    assert _item(plan, "a").kept == ("attributes.year",)
+    assert _item(again, "a").kept == ("attributes.year",)
+    assert await _years(shared) == [1990]
+
+
+async def test_an_update_takes_only_the_fields_you_did_not_edit(
+    shared: Shared,
+) -> None:
+    """One field moves with the source while another stays as you edited it."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t, _bundle(_film("a", "k1", name="Alien", upc="k1", year=1979)), _extras(links)
     )
-    assert [n.attributes["year"] for n in nodes] == [1979]
+    await t.graph.update_item(await _entity_id(links, "k1"), {"name": "Mine"})
+
+    plan = await _import(
+        t, _bundle(_film("a", "k1", name="Aliens", upc="k1", year=1980)), _extras(links)
+    )
+
+    assert _item(plan, "a").action is PlanAction.UPDATE
+    assert _item(plan, "a").changed == ("attributes.year",)
+    assert _item(plan, "a").kept == ("name",)
+    assert await _years(shared) == [1980]
+    (read,) = await t.graph.read_items([await _entity_id(links, "k1")])
+    assert read.name == "Mine"
+
+
+async def test_a_blank_source_value_does_not_empty_a_field(shared: Shared) -> None:
+    """A source that now gives nothing for a field leaves it as it is."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1", year=1979)),
+        _extras(links),
+    )
+
+    plan = await _import(t, _bundle(_film("a", "k1", upc="k1")), _extras(links))
+
+    assert _item(plan, "a").action is PlanAction.UNCHANGED
+    assert await _years(shared) == [1979]
 
 
 async def test_a_hand_made_match_names_the_item_too(shared: Shared) -> None:

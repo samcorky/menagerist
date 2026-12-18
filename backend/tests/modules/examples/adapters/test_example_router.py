@@ -227,6 +227,7 @@ def test_plan_lists_what_adding_would_do_and_writes_nothing(
         "matched_id": None,
         "matched_name": None,
         "changed": [],
+        "kept": [],
         "source_key": None,
         "deleted": False,
     }

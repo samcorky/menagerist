@@ -47,6 +47,8 @@ export interface PlanGroup {
 export interface PlanSummary {
 	/** What would be added, by kind. */
 	adding: PlanGroup[];
+	/** The items you have that the source has changed, and what each takes from it. */
+	updating: PlannedEntityResponse[];
 	/** What you already have, with why. */
 	have: PlannedEntityResponse[];
 	/** What is left out, with why, apart from what was deleted after importing. */
@@ -82,6 +84,7 @@ export function summarisePlan(plan: ImportPlan): PlanSummary {
 		});
 	return {
 		adding,
+		updating: plan.entities.filter((e) => e.action === 'update'),
 		have: plan.entities.filter((e) => e.action === 'unchanged'),
 		// One deleted after importing is listed by the page that can bring it back.
 		skipped: plan.entities.filter(
@@ -89,6 +92,6 @@ export function summarisePlan(plan: ImportPlan): PlanSummary {
 		),
 		conflicts: plan.entities.filter((e) => e.action === 'conflict'),
 		blockers: plan.blockers,
-		canAdd: plan.ready && adding.length > 0
+		canAdd: plan.ready && (adding.length > 0 || plan.entities.some((e) => e.action === 'update'))
 	};
 }

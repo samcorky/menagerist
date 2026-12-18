@@ -561,6 +561,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         )
         return ImportOutcome(
             items_added=applied.created.get(EntityKind.ITEM, 0),
+            items_updated=applied.updated,
             connections_added=applied.created.get(EntityKind.CONNECTION, 0),
         )
 

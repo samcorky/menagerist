@@ -34,6 +34,7 @@
 	const stuck = $derived(
 		summary !== null && (summary.blockers.length > 0 || summary.conflicts.length > 0)
 	);
+	const updatingShown = $derived(summary ? summary.updating.slice(0, LISTED) : []);
 	const haveShown = $derived(summary ? summary.have.slice(0, LISTED) : []);
 	const skippedShown = $derived(summary ? summary.skipped.slice(0, LISTED) : []);
 
@@ -43,9 +44,12 @@
 		if (entity.matched_name && entity.matched_name !== entity.label) {
 			parts.push(`Yours is called ${entity.matched_name}`);
 		}
+		const title = (key: string) => fieldTitles[key] ?? key;
 		if (entity.changed.length > 0) {
-			const names = entity.changed.map((key) => fieldTitles[key] ?? key);
-			parts.push(`Changed in the file: ${names.join(', ')}`);
+			parts.push(`Takes from the file: ${entity.changed.map(title).join(', ')}`);
+		}
+		if (entity.kept.length > 0) {
+			parts.push(`Keeps your ${entity.kept.map(title).join(', ')}`);
 		}
 		return parts.map((part) => ` · ${part}`).join('');
 	}
@@ -89,8 +93,25 @@
 					{/each}
 				</ul>
 			</section>
-		{:else if !stuck}
+		{:else if !stuck && summary.updating.length === 0}
 			<p class="text-sm text-muted-foreground">You already have everything here.</p>
+		{/if}
+		{#if summary.updating.length > 0}
+			<section class="space-y-1" aria-label="What will be updated">
+				<h3 class="text-sm font-medium">Will be updated</h3>
+				<ul class="space-y-1 text-sm">
+					{#each updatingShown as entity (entity.kind + entity.ref)}
+						<li>
+							{entity.label}<span class="text-muted-foreground">{note(entity)}</span>
+						</li>
+					{/each}
+					{#if summary.updating.length > updatingShown.length}
+						<li class="text-muted-foreground">
+							and {summary.updating.length - updatingShown.length} more
+						</li>
+					{/if}
+				</ul>
+			</section>
 		{/if}
 		{#if summary.have.length > 0}
 			<section class="space-y-1" aria-label="What you already have">

@@ -55,10 +55,11 @@ class ImportOptions:
 
 @dataclass(frozen=True, kw_only=True)
 class ImportOutcome:
-    """What a finished import added."""
+    """What a finished import added and brought up to date."""
 
     items_added: int
     connections_added: int
+    items_updated: int = 0
 
 
 @dataclass(kw_only=True, eq=False)

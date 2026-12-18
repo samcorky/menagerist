@@ -2,6 +2,8 @@ import hashlib
 import json
 from typing import TYPE_CHECKING, Any
 
+from app.shared_kernel.field_hash import value_hash
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -21,12 +23,16 @@ def preset_key(kind: str, label: str, definition: Mapping[str, Any]) -> str:
     return content_hash({"kind": kind, "label": label, "definition": definition})
 
 
-def item_field_hashes(item: BundleItem) -> dict[str, str]:
-    """Return a hash per field of `item`, as a source link records them."""
+def item_field_values(item: BundleItem) -> dict[str, Any]:
+    """Return the value of each field of `item`, by the key a source link records."""
     values: dict[str, Any] = {
         "name": item.name,
         "description": item.description,
         "tags": list(item.tags),
     }
-    values |= {f"attributes.{key}": value for key, value in item.attributes.items()}
-    return {field: content_hash({"value": value}) for field, value in values.items()}
+    return values | {f"attributes.{key}": v for key, v in item.attributes.items()}
+
+
+def item_field_hashes(item: BundleItem) -> dict[str, str]:
+    """Return a hash per field of `item`, as a source link records them."""
+    return {key: value_hash(v) for key, v in item_field_values(item).items()}

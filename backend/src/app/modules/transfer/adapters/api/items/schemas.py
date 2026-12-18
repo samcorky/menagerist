@@ -246,13 +246,19 @@ class ItemImportResultResponse(BaseModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "examples": [{"items_added": 1204, "connections_added": 980}]
+            "examples": [
+                {"items_added": 1204, "items_updated": 3, "connections_added": 980}
+            ]
         }
     )
 
     items_added: int = Field(
         description="How many items were added: the rows, and the items their "
         + "connection columns named that you did not have."
+    )
+    items_updated: int = Field(
+        description="How many items you already had were brought up to date with "
+        + "what the source changed, leaving what you edited."
     )
     connections_added: int = Field(description="How many connections were added.")
 
@@ -261,5 +267,6 @@ class ItemImportResultResponse(BaseModel):
         """Build from what applying the import did."""
         return cls(
             items_added=applied.created.get(EntityKind.ITEM, 0),
+            items_updated=applied.updated,
             connections_added=applied.created.get(EntityKind.CONNECTION, 0),
         )

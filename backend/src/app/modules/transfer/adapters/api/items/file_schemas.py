@@ -170,6 +170,7 @@ class ItemImportResponse(BaseModel):
                 if outcome is None
                 else ItemImportResultResponse(
                     items_added=outcome.items_added,
+                    items_updated=outcome.items_updated,
                     connections_added=outcome.connections_added,
                 )
             ),

@@ -76,6 +76,20 @@ class Ledger(Protocol):
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)
+class ItemUpdate:
+    """What applying takes from the source into an item an earlier import made.
+
+    `changes` holds the new value of each field to write, by the key a source link
+    uses (`name`, `description`, `tags`, `attributes.<key>`), and `hashes` what the
+    link records afterwards: the fields written or already equal move to the
+    source's value, and the ones the person edited keep the old digest.
+    """
+
+    changes: Mapping[str, Any]
+    hashes: Mapping[str, str]
+
+
+@dataclass(kw_only=True, frozen=True, eq=False)
 class BundleExtras:
     """The source-specific inputs to `plan_bundle` and `apply_bundle`.
 
@@ -105,6 +119,7 @@ class BundleExtras:
     linked: dict[str, uuid.UUID] = field(default_factory=dict)
     matched: dict[str, uuid.UUID] = field(default_factory=dict)
     named: dict[str, uuid.UUID] = field(default_factory=dict)
+    updates: dict[str, ItemUpdate] = field(default_factory=dict)
     restore: frozenset[str] = frozenset()
 
 

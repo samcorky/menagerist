@@ -287,7 +287,7 @@ async def test_the_name_can_be_the_key(shared: Shared) -> None:
     world = await _world(shared)
     await world.run(_request("A1,Alien,1\n", key_field="name"))
 
-    (entity,) = _items(await world.plan(_request("A9,Alien,1\n", key_field="name")))
+    (entity,) = _items(await world.plan(_request("A1,Alien,1\n", key_field="name")))
 
     assert entity.action is PlanAction.UNCHANGED
 

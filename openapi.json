@@ -25374,6 +25374,7 @@
                       "label": "Album",
                       "action": "create",
                       "changed": [],
+                      "kept": [],
                       "deleted": false
                     },
                     {
@@ -25382,6 +25383,7 @@
                       "label": "Blue",
                       "action": "unchanged",
                       "changed": [],
+                      "kept": [],
                       "deleted": false,
                       "reason": "Kept from an earlier install, and taken back as it is."
                     }
@@ -26409,6 +26411,7 @@
                       "label": "Person",
                       "action": "unchanged",
                       "changed": [],
+                      "kept": [],
                       "deleted": false,
                       "reason": "You already have one with this name."
                     },
@@ -26418,6 +26421,7 @@
                       "label": "Place",
                       "action": "create",
                       "changed": [],
+                      "kept": [],
                       "deleted": false
                     }
                   ]
@@ -35113,6 +35117,7 @@
                       "label": "Condition grades",
                       "action": "unchanged",
                       "changed": [],
+                      "kept": [],
                       "deleted": false,
                       "reason": "You already have one the same."
                     }
@@ -37386,6 +37391,7 @@
                       "action": "unchanged",
                       "changed": [],
                       "deleted": false,
+                      "kept": [],
                       "kind": "preset",
                       "label": "Condition grades",
                       "reason": "You already have one the same.",
@@ -51188,6 +51194,7 @@
                 "action": "unchanged",
                 "changed": [],
                 "deleted": false,
+                "kept": [],
                 "kind": "item_type",
                 "label": "Person",
                 "reason": "You already have one with this name.",
@@ -51197,6 +51204,7 @@
                 "action": "create",
                 "changed": [],
                 "deleted": false,
+                "kept": [],
                 "kind": "item_type",
                 "label": "Place",
                 "ref": "place"
@@ -55029,6 +55037,7 @@
                 "action": "unchanged",
                 "changed": [],
                 "deleted": false,
+                "kept": [],
                 "kind": "preset",
                 "label": "Condition grades",
                 "reason": "You already have one the same.",
@@ -55221,6 +55230,7 @@
                 "action": "create",
                 "changed": [],
                 "deleted": false,
+                "kept": [],
                 "kind": "item_type",
                 "label": "Album",
                 "ref": "album"
@@ -55229,6 +55239,7 @@
                 "action": "unchanged",
                 "changed": [],
                 "deleted": false,
+                "kept": [],
                 "kind": "item",
                 "label": "Blue",
                 "reason": "Kept from an earlier install, and taken back as it is.",
@@ -55781,6 +55792,11 @@
             "title": "Items Added",
             "description": "How many items were added: the rows, and the items their connection columns named that you did not have."
           },
+          "items_updated": {
+            "type": "integer",
+            "title": "Items Updated",
+            "description": "How many items you already had were brought up to date with what the source changed, leaving what you edited."
+          },
           "connections_added": {
             "type": "integer",
             "title": "Connections Added",
@@ -55790,6 +55806,7 @@
         "type": "object",
         "required": [
           "items_added",
+          "items_updated",
           "connections_added"
         ],
         "title": "ItemImportResultResponse",
@@ -55797,7 +55814,8 @@
         "examples": [
           {
             "connections_added": 980,
-            "items_added": 1204
+            "items_added": 1204,
+            "items_updated": 3
           }
         ]
       },
@@ -60026,13 +60044,14 @@
         "type": "string",
         "enum": [
           "create",
+          "update",
           "unchanged",
           "skip",
           "conflict",
           "ambiguous"
         ],
         "title": "PlanAction",
-        "description": "What installing would do with one entity.\n\n`ambiguous` rows are skipped, with the reason, while the rest is installed."
+        "description": "What installing would do with one entity.\n\n`ambiguous` rows are skipped, with the reason, while the rest is installed. An\n`update` is an item an earlier import made whose source has changed."
       },
       "PlanBlockerResponse": {
         "properties": {
@@ -60124,7 +60143,15 @@
             },
             "type": "array",
             "title": "Changed",
-            "description": "Fields whose value in the file differs from what was last imported: `name`, `description`, `tags` or `attributes.<key>`."
+            "description": "For an `update`, the fields it takes from the source: `name`, `description`, `tags` or `attributes.<key>`."
+          },
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kept",
+            "description": "Fields both you and the source changed, which stay as yours; named as `changed` is."
           },
           "source_key": {
             "anyOf": [
@@ -60151,6 +60178,7 @@
           "label",
           "action",
           "changed",
+          "kept",
           "deleted"
         ],
         "title": "PlannedEntityResponse",
@@ -60160,22 +60188,26 @@
             "action": "conflict",
             "changed": [],
             "deleted": false,
+            "kept": [],
             "kind": "item_type",
             "label": "Album",
             "reason": "You already have an item type called 'album'. Rename or remove it, then try again.",
             "ref": "album"
           },
           {
-            "action": "unchanged",
+            "action": "update",
             "changed": [
               "attributes.signed_on"
             ],
             "deleted": false,
+            "kept": [
+              "name"
+            ],
             "kind": "item",
             "label": "Alien #1",
             "matched_id": "0192f4a8-5c3e-7d21-9a6b-3e8f1c2d4b5a",
             "matched_name": "Alien #1",
-            "reason": "Already imported.",
+            "reason": "The source has changed it since it was imported.",
             "ref": "row-14",
             "source_key": "A14"
           }

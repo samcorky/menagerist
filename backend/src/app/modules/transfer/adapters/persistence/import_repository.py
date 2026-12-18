@@ -144,6 +144,7 @@ def _to_model(item: ItemImport) -> ItemImportModel:
         else {
             "items_added": outcome.items_added,
             "connections_added": outcome.connections_added,
+            "items_updated": outcome.items_updated,
         },
         failure=item.failure,
         queued_at=item.queued_at,

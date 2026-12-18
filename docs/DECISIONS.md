@@ -1486,7 +1486,7 @@ Two more jobs finish the picture. `media.remove_stray_files` (`RemoveStrayMediaF
 - An entity conflict (a taken type name) and a blocker (already installed, a required set missing) both stop the install, which raises the same errors as before, in the same order. A blocker's `code` is the error class name, so it matches the problem `title`.
 - An installed set's plan lists no entities: every type would clash with its own copy, which says nothing useful.
 - The install plans again rather than taking a plan from the client, so nothing a client sends can widen what is applied. A plan can go stale between the dry run and the install; the install's own plan is the one that counts.
-- Only `create`, `unchanged` and `conflict` exist. "To update" and "no longer in the source" arrive with importing a source again (#234), and CSV import (#238) gets its own planner producing the same `Plan`.
+- `create`, `unchanged`, `conflict`, `skip` and `ambiguous` came first. `update` arrived with importing a source again (#234); "no longer in the source" has not yet.
 - Applying still records each entity as it is made, so a failure part-way is undone as before.
 - The catalogue plans the same way (#450), with `GET /catalogue/{entry_id}/installation/plan` (`PlanCatalogueEntryInstall`, `catalogue:entry:install`) as its dry run. A taken name is skipped, not a conflict, so a catalogue plan is always ready; it still has `ready` and `blockers` so one preview can show either plan. The list's "present" count is the plan's `unchanged` count. Since #454 it plans through the shared pipeline below.
 
@@ -3040,6 +3040,16 @@ Television series, seasons, episodes and people (#1403), with no key. It is off 
 **Renaming a connection type** rewrites the type, field and sort names in saved connection searches (`rename_connection_search`), through the same stored-query rewrite as item searches, which leaves them alone because their conditions mean something else.
 
 **Not done:** bundles. A bundle's collection definitions are rewritten to stable item-type names, which a connection search does not use, so exporting one is refused with a 409 rather than written wrongly. An item search's "in collection" condition naming a collection of connections matches nothing.
+
+## Importing a source again updates what you did not edit (2026-12-18)
+
+An item an earlier import made is compared field by field with the source now, by the same `shared_kernel.three_way` rule the enrichment review uses. This is the second copy of the rule's callers, not of the rule: one `compare`, one `value_hash`.
+
+- A field the source changed and you did not is written (`update`). A field you edited stays yours and keeps its old digest, so it is still known as edited next time. A field both changed stays yours and is listed as kept. A field that already agrees takes the source's digest.
+- A blank value from the source never empties a field.
+- The link's hashes are `value_hash` digests, as enrichment's are, not the earlier `content_hash` ones. Links made before this change have no matching digest, so on the next import a field where you and the file differ is listed as kept and nothing is overwritten.
+- Connections between items already joined were already left alone (`connection_exists`), so a re-import does not double them.
+- Not done: reporting rows gone from the source (it needs an explicit "this file is the whole source" choice, as a sheet can be split across files), and cover images re-fetched when their hash changes.
 
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
