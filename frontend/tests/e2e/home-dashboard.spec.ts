@@ -52,6 +52,33 @@ for (const label of ['Not in any collection', 'No item type']) {
 
 // A source's picture needs a match to a real source, which a test run has none of, so nothing
 // matches here: the row counts none and opens the list filtered the same way.
+test('a long Tidy up label wraps and leaves its count at the end of the row', async ({
+	page,
+	request
+}) => {
+	await makeItem(request, uniqueName('Dash narrow'));
+	await page.setViewportSize({ width: 320, height: 800 });
+	await page.goto('/');
+	const row = page.getByRole('link', { name: /^Source picture, no cover of your own/ });
+	await expect(row).toBeVisible();
+	await row.scrollIntoViewIfNeeded();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/tidy-phone.png` });
+
+	const rowBox = (await row.boundingBox())!;
+	const count = (await row.locator('span').last().boundingBox())!;
+	// The count sits inside the row, at its right-hand end, not on a line of its own.
+	expect(count.y).toBeGreaterThanOrEqual(rowBox.y);
+	expect(count.y + count.height).toBeLessThanOrEqual(rowBox.y + rowBox.height);
+	expect(rowBox.x + rowBox.width - (count.x + count.width)).toBeLessThan(24);
+	const label = (await row.locator('span').first().boundingBox())!;
+	expect(label.x + label.width).toBeLessThanOrEqual(count.x);
+
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await row.scrollIntoViewIfNeeded();
+	if (shots) await page.screenshot({ path: `${shots}/tidy-desktop.png` });
+});
+
 test('the source picture row opens the list it counts', async ({ page, request }) => {
 	await makeItem(request, uniqueName('Dash loose'));
 	await page.goto('/');

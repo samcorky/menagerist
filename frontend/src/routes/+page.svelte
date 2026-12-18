@@ -445,10 +445,10 @@
 							<li>
 								<a
 									href={resolve(itemsHref(result.row.query) as '/items')}
-									class="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
+									class="flex min-h-10 items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
 								>
-									<span>{result.row.label}</span>
-									<span class="flex items-center gap-1 font-medium tabular-nums">
+									<span class="min-w-0">{result.row.label}</span>
+									<span class="flex shrink-0 items-center gap-1 font-medium tabular-nums">
 										{result.count ? formatCount(result.count.total, result.count.capped) : '–'}
 										<ChevronRight class="size-3.5 text-muted-foreground" />
 									</span>
