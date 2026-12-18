@@ -4,7 +4,15 @@ import { countOf, kindName, summarisePlan, type ImportPlan } from '$lib/import-p
 function entity(
 	kind: string,
 	label: string,
-	action: 'create' | 'unchanged' | 'skip' | 'conflict' | 'ambiguous' = 'create',
+	action:
+		| 'create'
+		| 'update'
+		| 'unchanged'
+		| 'skip'
+		| 'conflict'
+		| 'ambiguous'
+		| 'missing'
+		| 'delete' = 'create',
 	over: Partial<ImportPlan['entities'][number]> = {}
 ) {
 	return {
@@ -14,6 +22,7 @@ function entity(
 		action,
 		reason: null,
 		changed: [],
+		kept: [],
 		deleted: false,
 		...over
 	};
@@ -134,5 +143,35 @@ describe('summarisePlan for an import done before', () => {
 
 		expect(summary.have.map((e) => e.label)).toEqual(['Kept']);
 		expect(summary.skipped).toEqual([]);
+	});
+});
+
+describe('summarisePlan updates', () => {
+	it('lists the items to update and lets the plan go ahead with nothing to add', () => {
+		const summary = summarisePlan(
+			plan({ entities: [entity('item', 'Alien', 'update', { changed: ['attributes.year'] })] })
+		);
+		expect(summary.updating.map((e) => e.label)).toEqual(['Alien']);
+		expect(summary.adding).toEqual([]);
+		expect(summary.canAdd).toBe(true);
+	});
+});
+
+describe('items the file no longer has', () => {
+	it('are listed apart, and add nothing', () => {
+		const summary = summarisePlan(plan({ entities: [entity('item', 'Aliens', 'missing')] }));
+
+		expect(summary.missing.map((e) => e.label)).toEqual(['Aliens']);
+		expect(summary.have).toEqual([]);
+		expect(summary.canAdd).toBe(false);
+	});
+
+	it('can go ahead when only deleting what was chosen', () => {
+		const summary = summarisePlan(
+			plan({ entities: [entity('item', 'Aliens', 'delete'), entity('item', 'Alien', 'missing')] })
+		);
+
+		expect(summary.missing.map((e) => e.action)).toEqual(['delete', 'missing']);
+		expect(summary.canAdd).toBe(true);
 	});
 });

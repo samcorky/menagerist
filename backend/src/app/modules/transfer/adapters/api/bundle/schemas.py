@@ -364,6 +364,7 @@ IMPORT_PLAN_EXAMPLE: dict[str, Any] = {
             "label": "Condition grades",
             "action": "unchanged",
             "changed": [],
+            "kept": [],
             "deleted": False,
             "reason": "You already have one the same.",
         }

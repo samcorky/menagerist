@@ -52,6 +52,8 @@
 		fieldTitles,
 		hasName,
 		itemsToAdd,
+		itemsToDelete,
+		itemsToUpdate,
 		KEEP,
 		keepColumn,
 		keptDetails,
@@ -116,6 +118,10 @@
 	// The column that recognises rows imported before, and the keys of deleted rows to bring back.
 	let keyColumn = $state<string | null>(null);
 	let restore = $state<string[]>([]);
+	// Whether the file is everything the source has, so rows gone from it can be listed.
+	let wholeSource = $state(false);
+	// Keys of items the file no longer has that the person ticked to delete.
+	let deleteMissing = $state<string[]>([]);
 	// The person's connection types, loaded once a column is connected.
 	const lookups = new ConnectionLookups();
 
@@ -149,6 +155,8 @@
 		planError = null;
 		keyColumn = null;
 		restore = [];
+		wholeSource = false;
+		deleteMissing = [];
 	}
 
 	/** Remove the uploaded copy of a file the person moved on from; it would expire anyway. */
@@ -267,6 +275,8 @@
 			day_month_order: dateOrder,
 			key_field: keyFieldFor(choices, fieldKeys, activeKey),
 			restore,
+			whole_source: wholeSource && activeKey !== null,
+			delete_missing: wholeSource ? deleteMissing : [],
 			connections: connectionEntries(choices)
 		};
 	}
@@ -276,6 +286,7 @@
 		step = 'preview';
 		plan = null;
 		restore = [];
+		deleteMissing = [];
 		await planAgain();
 	}
 
@@ -295,6 +306,12 @@
 
 	function bringBack(key: string, on: boolean) {
 		restore = on ? [...restore, key] : restore.filter((k) => k !== key);
+		void planAgain();
+	}
+
+	function chooseDelete(keys: string[], on: boolean) {
+		const rest = deleteMissing.filter((key) => !keys.includes(key));
+		deleteMissing = on ? [...rest, ...keys] : rest;
 		void planAgain();
 	}
 
@@ -335,7 +352,9 @@
 
 	$effect(() => {
 		if (step !== 'adding' || running?.status !== 'succeeded') return;
-		toast.success(addedText(running.result ?? { items_added: 0, connections_added: 0 }));
+		toast.success(
+			addedText(running.result ?? { items_added: 0, items_deleted: 0, connections_added: 0 })
+		);
 		void goto(resolve('/items'));
 	});
 
@@ -764,6 +783,28 @@
 							: ''}.
 					</p>
 				{/if}
+				{#if activeKey !== null}
+					<div class="flex items-start gap-2 pointer-coarse:min-h-11">
+						<Checkbox
+							id="csv-whole-source"
+							checked={wholeSource}
+							disabled={loading}
+							onCheckedChange={(on) => {
+								wholeSource = on === true;
+								if (!wholeSource) deleteMissing = [];
+								void planAgain();
+							}}
+							class="mt-0.5"
+						/>
+						<label for="csv-whole-source" class="flex flex-col text-sm">
+							This file is everything in the source
+							<span class="text-xs text-muted-foreground">
+								Items you imported before that it no longer has are listed, and you choose which to
+								delete.
+							</span>
+						</label>
+					</div>
+				{/if}
 				{#if deleted.length > 0}
 					<section class="space-y-2" aria-label="Deleted after importing">
 						<h3 class="text-sm font-medium">Deleted after importing</h3>
@@ -808,7 +849,12 @@
 					{busy}
 					error={planError}
 					fieldTitles={titles}
-					confirmLabel={confirmText(plan ? itemsToAdd(plan) : 0)}
+					confirmLabel={confirmText(
+						plan ? itemsToAdd(plan) : 0,
+						plan ? itemsToUpdate(plan) : 0,
+						plan ? itemsToDelete(plan) : 0
+					)}
+					onChooseDelete={wholeSource ? chooseDelete : undefined}
 					cancelLabel="Back"
 					onCancel={() => (step = 'match')}
 					onConfirm={addItems}

@@ -11,15 +11,21 @@ class PlanAction(StrEnum):
     `UNCHANGED` is one the person already has. `SKIP` is left out, with the reason:
     it has no key, something it joins is not imported, or the person deleted it
     after importing it. `AMBIGUOUS` names more than one entity, so it is left out
-    too. Neither stops the rest being applied. Updating an entity and noticing one
-    that is no longer in the source come with importing a source again (#234).
+    too. Neither stops the rest being applied. `UPDATE` is an item an earlier import
+    made whose source has since changed fields that the person has not edited.
+    `MISSING` is an item an earlier import made that the source no longer holds; it
+    is only reported, and applying leaves it as it is, unless the person chose to
+    delete it: then it is a `DELETE`, which applying moves to Recently deleted.
     """
 
     CREATE = "create"
+    UPDATE = "update"
     UNCHANGED = "unchanged"
     SKIP = "skip"
     CONFLICT = "conflict"
     AMBIGUOUS = "ambiguous"
+    MISSING = "missing"
+    DELETE = "delete"
 
 
 class ClashPolicy(StrEnum):
@@ -38,11 +44,12 @@ class PlannedEntity:
     """One entity of the bundle and what applying the plan would do with it.
 
     An item recognised as one the person has names it in `matched_id` and
-    `matched_name`, and `changed` lists the fields whose value in the source differs
-    from what was last imported (`name`, `description`, `tags`, `attributes.<key>`).
-    `source_key` is the key the entity has in its source, if it has one, and
-    `deleted` marks one left out because the person deleted it after importing it,
-    which sending its key in `restore` brings back.
+    `matched_name`. For an `UPDATE`, `changed` lists the fields applying takes from
+    the source (`name`, `description`, `tags`, `attributes.<key>`) and `kept` the
+    ones both the person and the source changed, which stay as theirs. `source_key`
+    is the key the entity has in its source, if it has one, and `deleted` marks one
+    left out because the person deleted it after importing it, which sending its
+    key in `restore` brings back.
     """
 
     kind: EntityKind
@@ -53,6 +60,7 @@ class PlannedEntity:
     matched_id: uuid.UUID | None = None
     matched_name: str | None = None
     changed: tuple[str, ...] = ()
+    kept: tuple[str, ...] = ()
     source_key: str | None = None
     deleted: bool = False
 

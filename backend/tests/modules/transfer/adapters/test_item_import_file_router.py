@@ -419,7 +419,12 @@ async def test_a_run_creates_the_items_and_says_so(
     body = await _run(instance, _with_type(instance))
 
     assert body["status"] == "succeeded"
-    assert body["result"] == {"items_added": 2, "connections_added": 0}
+    assert body["result"] == {
+        "items_added": 2,
+        "items_updated": 0,
+        "items_deleted": 0,
+        "connections_added": 0,
+    }
     nodes = await shared.graph_repos.nodes.list(
         after=None, limit=10, scope=ContentFilter.everyone()
     )
@@ -479,10 +484,11 @@ async def test_plan_with_a_key_column_reports_recognised_rows(
 
     (entity,) = _plan(client, changed, key_field="name").json()["entities"]
 
-    assert entity["action"] == "unchanged"
+    assert entity["action"] == "update"
     assert entity["matched_name"] == "Alien #1"
     assert uuid.UUID(entity["matched_id"])
     assert entity["changed"] == ["attributes.signed_on"]
+    assert entity["kept"] == []
 
 
 async def test_restore_brings_a_deleted_row_back(
@@ -501,6 +507,55 @@ async def test_restore_brings_a_deleted_row_back(
 
     assert kept["entities"][0]["reason"] == "You deleted this after importing it."
     assert restored["entities"][0]["action"] == "create"
+
+
+async def test_a_whole_source_lists_what_the_file_no_longer_has(
+    instance: Instance,
+) -> None:
+    """Only when the file is said to be the whole source, and nothing is deleted."""
+    client = _with_type(instance)
+    await _run(instance, client, KEYED, key_field="name")
+    smaller = b"title,signed_on,authenticated\n"
+
+    partial = _plan(client, smaller, key_field="name").json()
+    whole = _plan(client, smaller, key_field="name", whole_source=True).json()
+
+    assert partial["entities"] == []
+    [gone] = whole["entities"]
+    assert (gone["action"], gone["source_key"]) == ("missing", "Alien #1")
+    assert gone["matched_name"] == "Alien #1"
+
+
+async def test_a_chosen_missing_item_is_deleted_by_the_import(
+    instance: Instance, shared: Shared
+) -> None:
+    """Only with the whole source, and the result says how many went."""
+    client = _with_type(instance)
+    await _run(instance, client, KEYED, key_field="name")
+    smaller = b"title,signed_on,authenticated\n"
+
+    ignored = await _run(
+        instance, client, smaller, key_field="name", delete_missing=["Alien #1"]
+    )
+    kept = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    done = await _run(
+        instance,
+        client,
+        smaller,
+        key_field="name",
+        whole_source=True,
+        delete_missing=["Alien #1"],
+    )
+    gone = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+
+    assert ignored["result"]["items_deleted"] == 0
+    assert len(kept) == 1
+    assert done["result"]["items_deleted"] == 1
+    assert gone == []
 
 
 CONNECT_FILE: dict[str, Any] = {
@@ -537,4 +592,9 @@ async def test_an_import_with_a_connection_column_reports_connections_added(
     kinds = [e["kind"] for e in plan["entities"]]
     assert kinds.count("connection") == 2
     assert "relationship_type" not in kinds
-    assert body["result"] == {"items_added": 3, "connections_added": 2}
+    assert body["result"] == {
+        "items_added": 3,
+        "items_updated": 0,
+        "items_deleted": 0,
+        "connections_added": 2,
+    }

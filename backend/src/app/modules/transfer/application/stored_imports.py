@@ -84,6 +84,8 @@ def import_request(options: ImportOptions, data: bytes) -> ItemImportRequest:
         key_field=options.key_field,
         restore=options.restore,
         connections=options.connections,
+        whole_source=options.whole_source,
+        delete_missing=options.delete_missing,
     )
 
 
@@ -561,6 +563,8 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         )
         return ImportOutcome(
             items_added=applied.created.get(EntityKind.ITEM, 0),
+            items_updated=applied.updated,
+            items_deleted=applied.deleted,
             connections_added=applied.created.get(EntityKind.CONNECTION, 0),
         )
 

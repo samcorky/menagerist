@@ -350,6 +350,111 @@ test('a re-import keyed by ID adds only new rows and keeps deletions', async ({
 	await expect(page.getByText(`${prefix} Prowse`).first()).toBeVisible();
 });
 
+async function shot(page: Page, file: string) {
+	const dir = process.env.SHOTS_DIR;
+	if (dir) await page.screenshot({ path: `${dir}/${file}.png` });
+}
+
+test('a re-import updates what the file changed and keeps what you edited', async ({
+	page,
+	request
+}) => {
+	const type = await makeType(request);
+	prefix = uniqueName('Auto').replace(/\W+/g, '');
+	await chooseFileAndType(page, keyed([`5,${prefix} Prowse,cover`]), type.label);
+	await matchKeyedByID(page);
+	await page.getByRole('button', { name: 'Add 1 item' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	// You rename the item; the file then changes both its title and its position.
+	const nodes = await listAll<{ id: string; name: string }>(request, '/api/v1/nodes');
+	const mine = nodes.find((n) => n.name === `${prefix} Prowse`)!;
+	expect(
+		(await request.patch(`/api/v1/nodes/${mine.id}`, { data: { name: `${prefix} Mine` } })).ok()
+	).toBeTruthy();
+
+	await chooseFileAndType(page, keyed([`5,${prefix} Prowse renamed,back`]), type.label);
+	await matchKeyedByID(page);
+	const updating = page.getByRole('region', { name: 'What will be updated' });
+	await expect(updating.getByText('Takes from the file: Position')).toBeVisible();
+	await expect(updating.getByText(/Keeps your Name/)).toBeVisible();
+	await shot(page, 'reimport-update-desktop');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await shot(page, 'reimport-update-phone');
+	await page.getByRole('button', { name: 'Update 1 item' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	const after = await (await request.get(`/api/v1/nodes/${mine.id}`)).json();
+	expect(after.name).toBe(`${prefix} Mine`);
+	expect(after.attributes.position).toBe('back');
+});
+
+test('a whole-source re-import lists what the file no longer has and deletes nothing', async ({
+	page,
+	request
+}) => {
+	const type = await makeType(request);
+	prefix = uniqueName('Gone').replace(/\W+/g, '');
+	await chooseFileAndType(
+		page,
+		keyed([`5,${prefix} Prowse,cover`, `6,${prefix} Hamill,back`]),
+		type.label
+	);
+	await matchKeyedByID(page);
+	await page.getByRole('button', { name: 'Add 2 items' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	await chooseFileAndType(page, keyed([`5,${prefix} Prowse,cover`]), type.label);
+	await matchKeyedByID(page);
+	await expect(page.getByRole('region', { name: 'No longer in the file' })).toHaveCount(0);
+	await page.getByLabel('This file is everything in the source').check();
+
+	const gone = page.getByRole('region', { name: 'No longer in the file' });
+	await expect(gone.getByText(`${prefix} Hamill`)).toBeVisible();
+	await shot(page, 'reimport-missing-desktop');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await shot(page, 'reimport-missing-phone');
+	const nodes = await listAll<{ id: string; name: string }>(request, '/api/v1/nodes');
+	expect(nodes.filter((n) => n.name.startsWith(prefix))).toHaveLength(2);
+});
+
+test('an item the file no longer has is deleted only when ticked, and can be restored', async ({
+	page,
+	request
+}) => {
+	const type = await makeType(request);
+	prefix = uniqueName('Drop').replace(/\W+/g, '');
+	await chooseFileAndType(
+		page,
+		keyed([`5,${prefix} Prowse,cover`, `6,${prefix} Hamill,back`]),
+		type.label
+	);
+	await matchKeyedByID(page);
+	await page.getByRole('button', { name: 'Add 2 items' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	await chooseFileAndType(page, keyed([`5,${prefix} Prowse,cover`]), type.label);
+	await matchKeyedByID(page);
+	await page.getByLabel('This file is everything in the source').check();
+	const gone = page.getByRole('region', { name: 'No longer in the file' });
+	await expect(page.getByRole('button', { name: /^(Add|Update|Delete)/ })).toHaveCount(0);
+
+	await gone.getByLabel(`${prefix} Hamill`).check();
+	await expect(gone.getByText(/Recently deleted/)).toBeVisible();
+	await shot(page, 'reimport-delete-desktop');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await shot(page, 'reimport-delete-phone');
+	await page.getByRole('button', { name: 'Delete 1 item' }).click();
+	await expect(page).toHaveURL(/\/items$/);
+
+	const live = await listAll<{ id: string; name: string }>(request, '/api/v1/nodes');
+	expect(live.filter((n) => n.name.startsWith(prefix)).map((n) => n.name)).toEqual([
+		`${prefix} Prowse`
+	]);
+	const trash = await listAll<{ name: string }>(request, '/api/v1/nodes/deleted');
+	expect(trash.map((n) => n.name)).toContain(`${prefix} Hamill`);
+});
+
 type Edge = { id: string; source_id: string; target_id: string };
 
 test('a column connects rows to items by name, once, and deletions stay deleted', async ({

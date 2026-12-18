@@ -312,13 +312,34 @@ export function itemsToAdd(plan: ImportPlan): number {
 	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'create').length;
 }
 
+/** How many items going ahead would bring up to date from the source. */
+export function itemsToUpdate(plan: ImportPlan): number {
+	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'update').length;
+}
+
 function count(n: number): string {
 	return n.toLocaleString('en-GB');
 }
 
-/** "Add 1,204 items". Item types have no plural form, so the type's name is not used. */
-export function confirmText(n: number): string {
-	return `Add ${count(n)} ${n === 1 ? 'item' : 'items'}`;
+/** How many items going ahead would delete, because the person chose to. */
+export function itemsToDelete(plan: ImportPlan): number {
+	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'delete').length;
+}
+
+/** "Add 1,204 items", "Update 3 items", "Add 2 items, update 3 and delete 1". */
+export function confirmText(added: number, updated = 0, deleted = 0): string {
+	const steps = [
+		[added, 'add'],
+		[updated, 'update'],
+		[deleted, 'delete']
+	].filter(([n]) => (n as number) > 0) as [number, string][];
+	if (steps.length === 0) return 'Add 0 items';
+	const words = steps.map(([n, verb], index) =>
+		index === 0 ? `${verb} ${count(n)} ${n === 1 ? 'item' : 'items'}` : `${verb} ${count(n)}`
+	);
+	const text =
+		words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** "1,204 rows, 6 columns". */
@@ -347,13 +368,29 @@ export function encodingName(encoding: CsvEncoding): string {
 }
 
 /** What a finished import added, as the toast says it. */
-export function addedText(result: { items_added: number; connections_added: number }): string {
+export function addedText(result: {
+	items_added: number;
+	items_updated?: number;
+	items_deleted?: number;
+	connections_added: number;
+}): string {
 	const count = (n: number, one: string, many: string) =>
 		`${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
-	const items = count(result.items_added, 'item', 'items');
-	return result.connections_added > 0
-		? `Added ${items} and ${count(result.connections_added, 'connection', 'connections')}`
-		: `Added ${items}`;
+	const updated = result.items_updated ?? 0;
+	const deleted = result.items_deleted ?? 0;
+	const parts = [];
+	if (result.items_added > 0 || (updated === 0 && deleted === 0)) {
+		parts.push(count(result.items_added, 'item', 'items'));
+	}
+	if (result.connections_added > 0) {
+		parts.push(count(result.connections_added, 'connection', 'connections'));
+	}
+	const segments = [];
+	if (parts.length > 0) segments.push(`added ${parts.join(' and ')}`);
+	if (updated > 0) segments.push(`updated ${count(updated, 'item', 'items')}`);
+	if (deleted > 0) segments.push(`deleted ${count(deleted, 'item', 'items')}`);
+	const text = segments.join(', ');
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** What a queued import is waiting for: `ahead` imports run before it. */

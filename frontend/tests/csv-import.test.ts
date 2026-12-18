@@ -239,6 +239,7 @@ describe('itemsToAdd', () => {
 		action,
 		reason: null,
 		changed: [],
+		kept: [],
 		deleted: false
 	});
 
@@ -260,6 +261,15 @@ describe('confirmText', () => {
 
 	it('uses the plural and a thousands separator for many', () => {
 		expect(confirmText(1204)).toBe('Add 1,204 items');
+	});
+
+	it('names the items to update, with or without any to add', () => {
+		expect(confirmText(0, 3)).toBe('Update 3 items');
+		expect(confirmText(0, 1)).toBe('Update 1 item');
+		expect(confirmText(2, 3)).toBe('Add 2 items and update 3');
+		expect(confirmText(0, 0, 1)).toBe('Delete 1 item');
+		expect(confirmText(2, 0, 3)).toBe('Add 2 items and delete 3');
+		expect(confirmText(2, 3, 1)).toBe('Add 2 items, update 3 and delete 1');
 	});
 });
 
@@ -325,6 +335,7 @@ describe('deletedRows', () => {
 		action,
 		reason: null,
 		changed: [],
+		kept: [],
 		deleted: false,
 		...over
 	});
@@ -430,6 +441,7 @@ describe('connecting a column to items by name', () => {
 					label: 'Photo',
 					action: 'create',
 					changed: [],
+					kept: [],
 					deleted: false
 				},
 				{
@@ -438,6 +450,7 @@ describe('connecting a column to items by name', () => {
 					label: 'eBay',
 					action: 'create',
 					changed: [],
+					kept: [],
 					deleted: false
 				},
 				{
@@ -446,6 +459,7 @@ describe('connecting a column to items by name', () => {
 					label: 'Comic Con',
 					action: 'unchanged',
 					changed: [],
+					kept: [],
 					deleted: false
 				}
 			]
@@ -458,11 +472,26 @@ describe('connecting a column to items by name', () => {
 describe('addedText and waitingText', () => {
 	it('says what an import added, naming connections only when there are some', () => {
 		expect(addedText({ items_added: 1, connections_added: 0 })).toBe('Added 1 item');
+		expect(addedText({ items_added: 0, items_deleted: 2, connections_added: 0 })).toBe(
+			'Deleted 2 items'
+		);
+		expect(
+			addedText({ items_added: 1, items_updated: 3, items_deleted: 1, connections_added: 0 })
+		).toBe('Added 1 item, updated 3 items, deleted 1 item');
 		expect(addedText({ items_added: 1200, connections_added: 1 })).toBe(
 			'Added 1,200 items and 1 connection'
 		);
 		expect(addedText({ items_added: 2, connections_added: 3 })).toBe(
 			'Added 2 items and 3 connections'
+		);
+	});
+
+	it('says what was updated too', () => {
+		expect(addedText({ items_added: 2, items_updated: 3, connections_added: 0 })).toBe(
+			'Added 2 items, updated 3 items'
+		);
+		expect(addedText({ items_added: 0, items_updated: 1, connections_added: 0 })).toBe(
+			'Updated 1 item'
 		);
 	});
 

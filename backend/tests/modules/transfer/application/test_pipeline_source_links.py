@@ -57,10 +57,12 @@ def _film(
     )
 
 
-def _bundle(*items: BundleItem, key_field: str | None = "upc") -> Bundle:
+def _bundle(
+    *items: BundleItem, key_field: str | None = "upc", whole: bool = False
+) -> Bundle:
     return Bundle(
         id="b",
-        source=BundleSource(name="lddb", key_field=key_field),
+        source=BundleSource(name="lddb", key_field=key_field, whole=whole),
         item_types=(FILM,),
         items=items,
     )
@@ -215,10 +217,21 @@ async def test_a_recognised_row_names_the_item_it_matched(shared: Shared) -> Non
     assert entity.changed == ()
 
 
-async def test_a_recognised_row_lists_the_fields_changed_in_the_file(
-    shared: Shared,
-) -> None:
-    """A changed value is reported, and the item is left as it is."""
+async def _entity_id(links: InMemorySourceLinkRepository, key: str) -> uuid.UUID:
+    link = await _link(links, key)
+    assert link is not None
+    return link.entity_id
+
+
+async def _years(shared: Shared) -> list[int]:
+    nodes = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    return [n.attributes["year"] for n in nodes]
+
+
+async def test_a_changed_source_value_is_taken_into_the_item(shared: Shared) -> None:
+    """A field the source changed and you did not is planned and written."""
     t = shared.targets(ALICE)
     links = InMemorySourceLinkRepository()
     await _import(t, _bundle(_film("a", "k1", upc="k1", year=1979)), _extras(links))
@@ -227,11 +240,96 @@ async def test_a_recognised_row_lists_the_fields_changed_in_the_file(
         t, _bundle(_film("a", "k1", upc="k1", year=1980)), _extras(links)
     )
 
+    assert _item(plan, "a").action is PlanAction.UPDATE
     assert _item(plan, "a").changed == ("attributes.year",)
-    nodes = await shared.graph_repos.nodes.list(
-        after=None, limit=10, scope=ContentFilter.everyone()
+    assert _item(plan, "a").kept == ()
+    assert await _years(shared) == [1980]
+
+
+async def test_an_update_is_counted_and_not_counted_as_skipped(shared: Shared) -> None:
+    """The result says how many items were updated."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(t, _bundle(_film("a", "k1", upc="k1", year=1979)), _extras(links))
+    bundle = _bundle(_film("a", "k1", upc="k1", year=1980))
+    extras = _extras(links)
+    plan = await _plan(t, bundle, extras)
+
+    applied = await apply_bundle(plan, bundle, t.presets, t.graph, extras=extras)
+
+    assert applied.updated == 1
+    assert applied.skipped[EntityKind.ITEM] == 0
+
+
+async def test_an_unchanged_source_leaves_your_edit_alone(shared: Shared) -> None:
+    """You edited a field and the source did not move: nothing to do."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    bundle = _bundle(_film("a", "k1", upc="k1", year=1979))
+    await _import(t, bundle, _extras(links))
+    await t.graph.update_item(await _entity_id(links, "k1"), {"attributes.year": 1990})
+
+    plan = await _import(t, bundle, _extras(links))
+
+    assert _item(plan, "a").action is PlanAction.UNCHANGED
+    assert _item(plan, "a").kept == ()
+    assert await _years(shared) == [1990]
+
+
+async def test_a_field_both_changed_stays_yours_and_is_listed(shared: Shared) -> None:
+    """Both moved: yours is kept and named, and still known as edited next time."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(t, _bundle(_film("a", "k1", upc="k1", year=1979)), _extras(links))
+    await t.graph.update_item(await _entity_id(links, "k1"), {"attributes.year": 1990})
+    newer = _bundle(_film("a", "k1", upc="k1", year=1980))
+
+    plan = await _import(t, newer, _extras(links))
+    again = await _plan(t, newer, _extras(links))
+
+    assert _item(plan, "a").action is PlanAction.UNCHANGED
+    assert _item(plan, "a").kept == ("attributes.year",)
+    assert _item(again, "a").kept == ("attributes.year",)
+    assert await _years(shared) == [1990]
+
+
+async def test_an_update_takes_only_the_fields_you_did_not_edit(
+    shared: Shared,
+) -> None:
+    """One field moves with the source while another stays as you edited it."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t, _bundle(_film("a", "k1", name="Alien", upc="k1", year=1979)), _extras(links)
     )
-    assert [n.attributes["year"] for n in nodes] == [1979]
+    await t.graph.update_item(await _entity_id(links, "k1"), {"name": "Mine"})
+
+    plan = await _import(
+        t, _bundle(_film("a", "k1", name="Aliens", upc="k1", year=1980)), _extras(links)
+    )
+
+    assert _item(plan, "a").action is PlanAction.UPDATE
+    assert _item(plan, "a").changed == ("attributes.year",)
+    assert _item(plan, "a").kept == ("name",)
+    assert await _years(shared) == [1980]
+    (read,) = await t.graph.read_items([await _entity_id(links, "k1")])
+    assert read.name == "Mine"
+
+
+async def test_a_blank_source_value_does_not_empty_a_field(shared: Shared) -> None:
+    """A source that now gives nothing for a field leaves it as it is."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1", year=1979)),
+        _extras(links),
+    )
+
+    plan = await _import(t, _bundle(_film("a", "k1", upc="k1")), _extras(links))
+
+    assert _item(plan, "a").action is PlanAction.UNCHANGED
+    assert await _years(shared) == [1979]
 
 
 async def test_a_hand_made_match_names_the_item_too(shared: Shared) -> None:
@@ -769,3 +867,148 @@ async def test_keys_without_a_link_store_import_without_links(shared: Shared) ->
 
     assert applied.created[EntityKind.ITEM] == 2
     assert applied.created[EntityKind.CONNECTION] == 1
+
+
+async def _missing(plan: Plan) -> list[PlannedEntity]:
+    return list(plan.with_action(PlanAction.MISSING))
+
+
+async def test_a_whole_source_reports_what_it_no_longer_holds(shared: Shared) -> None:
+    """An item imported before and not in the file now is listed, and kept."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1", name="Alien"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+
+    again = _bundle(_film("a", "k1", upc="k1", name="Alien"), whole=True)
+    plan = await _import(t, again, _extras(links))
+
+    [gone] = await _missing(plan)
+    assert (gone.source_key, gone.label, gone.action) == (
+        "k2",
+        "Alien",
+        PlanAction.MISSING,
+    )
+    assert gone.matched_id is not None
+    assert plan.ready
+    nodes = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert len(nodes) == 2
+
+
+async def test_a_partial_file_reports_nothing_missing(shared: Shared) -> None:
+    """Without the whole-source choice, absence says nothing."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+
+    plan = await _plan(t, _bundle(_film("a", "k1", upc="k1")), _extras(links))
+
+    assert await _missing(plan) == []
+
+
+async def test_an_item_you_deleted_is_not_reported_missing(shared: Shared) -> None:
+    """It is already gone, so there is nothing to tell you."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import_then_delete(t, _bundle(_film("a", "k1", upc="k1")), links)
+
+    plan = await _plan(t, _bundle(whole=True), _extras(links))
+
+    assert await _missing(plan) == []
+
+
+async def test_another_persons_items_are_not_reported_missing(shared: Shared) -> None:
+    """Only the actor's own links are read."""
+    links = InMemorySourceLinkRepository()
+    await _import(
+        shared.targets(BOB),
+        _bundle(_film("a", "k1", upc="k1")),
+        _extras(links, BOB),
+    )
+
+    plan = await _plan(
+        shared.targets(ALICE), _bundle(whole=True), _extras(links, ALICE)
+    )
+
+    assert await _missing(plan) == []
+
+
+async def _two_then_one(
+    shared: Shared, *, delete: frozenset[str]
+) -> tuple[Plan, InMemorySourceLinkRepository, BundleExtras]:
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2", name="Gone")),
+        _extras(links),
+    )
+    extras = BundleExtras(links=links, owner_id=ALICE.id, delete=delete)
+    return (
+        await _import(t, _bundle(_film("a", "k1", upc="k1"), whole=True), extras),
+        links,
+        extras,
+    )
+
+
+async def test_a_missing_item_the_person_chose_is_deleted_and_stays_gone(
+    shared: Shared,
+) -> None:
+    """It moves to Recently deleted, and a later import does not bring it back."""
+    plan, links, _ = await _two_then_one(shared, delete=frozenset({"k2"}))
+
+    [chosen] = plan.with_action(PlanAction.DELETE)
+    assert (chosen.source_key, chosen.label) == ("k2", "Gone")
+    live = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert [n.name for n in live] == ["Alien"]
+    t = shared.targets(ALICE)
+    again = await _plan(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+    assert _reason(again, "b") == "You deleted this after importing it."
+
+
+async def test_only_the_keys_chosen_are_deleted(shared: Shared) -> None:
+    """Another missing item, and a key nothing lists, are left alone."""
+    plan, _, _ = await _two_then_one(shared, delete=frozenset({"nothing"}))
+
+    assert plan.with_action(PlanAction.DELETE) == ()
+    assert len(await _missing(plan)) == 1
+    live = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert len(live) == 2
+
+
+async def test_missing_and_deleted_items_are_not_counted_as_skipped(
+    shared: Shared,
+) -> None:
+    """They are not the file's rows: the result counts what was deleted."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+    bundle = _bundle(_film("a", "k1", upc="k1"), whole=True)
+    extras = BundleExtras(links=links, owner_id=ALICE.id, delete=frozenset({"k2"}))
+    plan = await _plan(t, bundle, extras)
+
+    applied = await apply_bundle(plan, bundle, t.presets, t.graph, extras=extras)
+
+    assert applied.deleted == 1
+    assert applied.skipped[EntityKind.ITEM] == 1

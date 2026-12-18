@@ -228,6 +228,25 @@ class GraphTarget(Protocol):
         """Create the item under the item type `type_slug`."""
         ...
 
+    async def delete_item(self, item_id: uuid.UUID) -> None:
+        """Move the person's item to Recently deleted, where it can be restored.
+
+        Raises:
+            NotFoundError: the item is already gone.
+        """
+        ...
+
+    async def update_item(self, item_id: uuid.UUID, changes: Mapping[str, Any]) -> None:
+        """Write `changes` into the person's item, leaving every other field as is.
+
+        `changes` is keyed as a source link keys a field: `name`, `description`,
+        `tags` or `attributes.<key>`.
+
+        Raises:
+            NotFoundError: the item is gone.
+        """
+        ...
+
     async def create_connection(
         self,
         spec: BundleConnection,

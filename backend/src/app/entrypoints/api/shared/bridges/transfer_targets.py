@@ -117,6 +117,7 @@ from app.modules.graph.application.delete_edge_type import (
     DeleteEdgeType,
     DeleteEdgeTypeCommand,
 )
+from app.modules.graph.application.delete_node import DeleteNode, DeleteNodeCommand
 from app.modules.graph.application.delete_unused_node_type import (
     DeleteUnusedNodeType,
     DeleteUnusedNodeTypeCommand,
@@ -127,6 +128,7 @@ from app.modules.graph.application.get_node_type import GetNodeType, GetNodeType
 from app.modules.graph.application.list_edges import ListEdges, ListEdgesQuery
 from app.modules.graph.application.purge_edge import PurgeEdge, PurgeEdgeCommand
 from app.modules.graph.application.purge_node import PurgeNode, PurgeNodeCommand
+from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.edge import Edge  # noqa: TC001
 from app.modules.graph.domain.edge_type import EdgeType  # noqa: TC001
 from app.modules.graph.domain.errors import (
@@ -995,6 +997,41 @@ class GraphPackTarget:
                 command, self._actor
             )
         return Created(entity_id=node.id, content=_node_content(node))
+
+    async def delete_item(self, item_id: uuid.UUID) -> None:
+        """Soft-delete the item, as deleting it by hand does."""
+        await DeleteNode(self._stores.uow(), self._access).handle(
+            DeleteNodeCommand(node_id=item_id), self._actor
+        )
+
+    async def update_item(self, item_id: uuid.UUID, changes: Mapping[str, Any]) -> None:
+        """Write `changes` into the item, keeping every attribute it does not name."""
+        async with self._stores.read() as repos:
+            node = await GetNode(repos, self._access).handle(
+                GetNodeQuery(node_id=item_id), self._actor
+            )
+        prefix = "attributes."
+        attributes = copy.deepcopy(node.attributes)
+        attributes.update(
+            {
+                k.removeprefix(prefix): v
+                for k, v in changes.items()
+                if k.startswith(prefix)
+            }
+        )
+        tags = changes.get("tags")
+        command = UpdateNodeCommand(
+            node_id=item_id,
+            name=changes.get("name"),
+            description=changes.get("description"),
+            attributes=attributes,
+            tags=None if tags is None else list(tags),
+            cause=ChangeCause.IMPORT,
+        )
+        async with self._stores.choice_lists(self._scope) as source:
+            await UpdateNode(self._stores.uow(), self._access, source).handle(
+                command, self._actor
+            )
 
     async def create_connection(
         self,

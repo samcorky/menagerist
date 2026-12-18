@@ -102,7 +102,9 @@ class ItemImportRequest:
     `key_field` is the field or kept detail that recognises rows imported before,
     and `restore` holds the keys of rows and connections deleted after importing
     that are to be created again. Each of `connections` joins every row to an item
-    its column names.
+    its column names. With `whole_source`, the file is everything the source has, so
+    items imported earlier that it no longer holds are listed, and those whose keys are
+    in `delete_missing` are deleted (moved to Recently deleted).
     """
 
     data: bytes
@@ -113,6 +115,8 @@ class ItemImportRequest:
     key_field: str | None = None
     restore: tuple[str, ...] = ()
     connections: tuple[ConnectionColumn, ...] = ()
+    whole_source: bool = False
+    delete_missing: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -141,6 +145,7 @@ def build_item_bundle(
     key_field: str | None = None,
     connections: Sequence[ConnectionColumn] = (),
     addresses: Mapping[str, FoundPlace | None] | None = None,
+    whole_source: bool = False,
 ) -> tuple[Bundle, list[CellProblem]]:
     """Turn the rows into a bundle of items of `item_type`, with what is wrong.
 
@@ -213,6 +218,8 @@ def build_item_bundle(
                 name=f"csv:{item_type}:{key_field}",
                 key_field=key_field,
                 require_keys=True,
+                # A row left out for a problem would look missing; the plan is blocked.
+                whole=whole_source and not problems,
             )
         ),
         relationship_types=connected.relationship_types,
@@ -557,6 +564,7 @@ class _Importer:
             request.key_field,
             request.connections,
             addresses,
+            request.whole_source,
         )
         listed = [(p.row, f"Row {p.row}, {p.field}: {p.message}.") for p in problems]
         rows = [item for item in bundle.items if item.lookup is None]
@@ -586,7 +594,10 @@ def _link_extras(
 ) -> BundleExtras:
     """What planning and applying need to recognise and link the actor's rows."""
     return BundleExtras(
-        links=links, owner_id=actor.id, restore=frozenset(request.restore)
+        links=links,
+        owner_id=actor.id,
+        restore=frozenset(request.restore),
+        delete=frozenset(request.delete_missing),
     )
 
 

@@ -2,6 +2,7 @@
 	import type { PlannedEntityResponse } from '$lib/api/client';
 	import { LISTED, summarisePlan, type ImportPlan, type PlanGroup } from '$lib/import-plan';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 
 	let {
 		plan,
@@ -12,6 +13,7 @@
 		busyLabel = 'Adding…',
 		cancelLabel = 'Cancel',
 		fieldTitles = {},
+		onChooseDelete,
 		onCancel,
 		onConfirm
 	}: {
@@ -26,6 +28,8 @@
 		cancelLabel?: string;
 		/** What people call each field a recognised row lists as changed, by its plan key. */
 		fieldTitles?: Record<string, string>;
+		/** Given when items the source no longer holds can be chosen for deleting, by key. */
+		onChooseDelete?: (keys: string[], on: boolean) => void;
 		onCancel: () => void;
 		onConfirm: () => void;
 	} = $props();
@@ -34,7 +38,12 @@
 	const stuck = $derived(
 		summary !== null && (summary.blockers.length > 0 || summary.conflicts.length > 0)
 	);
+	const updatingShown = $derived(summary ? summary.updating.slice(0, LISTED) : []);
 	const haveShown = $derived(summary ? summary.have.slice(0, LISTED) : []);
+	const missingShown = $derived(summary ? summary.missing.slice(0, LISTED) : []);
+	const allKeys = $derived(
+		summary ? summary.missing.flatMap((e) => (e.source_key ? [e.source_key] : [])) : []
+	);
 	const skippedShown = $derived(summary ? summary.skipped.slice(0, LISTED) : []);
 
 	/** Why it is left as you have it: the reason, what it is called now and what changed. */
@@ -43,9 +52,12 @@
 		if (entity.matched_name && entity.matched_name !== entity.label) {
 			parts.push(`Yours is called ${entity.matched_name}`);
 		}
+		const title = (key: string) => fieldTitles[key] ?? key;
 		if (entity.changed.length > 0) {
-			const names = entity.changed.map((key) => fieldTitles[key] ?? key);
-			parts.push(`Changed in the file: ${names.join(', ')}`);
+			parts.push(`Takes from the file: ${entity.changed.map(title).join(', ')}`);
+		}
+		if (entity.kept.length > 0) {
+			parts.push(`Keeps your ${entity.kept.map(title).join(', ')}`);
 		}
 		return parts.map((part) => ` · ${part}`).join('');
 	}
@@ -89,8 +101,25 @@
 					{/each}
 				</ul>
 			</section>
-		{:else if !stuck}
+		{:else if !stuck && summary.updating.length === 0}
 			<p class="text-sm text-muted-foreground">You already have everything here.</p>
+		{/if}
+		{#if summary.updating.length > 0}
+			<section class="space-y-1" aria-label="What will be updated">
+				<h3 class="text-sm font-medium">Will be updated</h3>
+				<ul class="space-y-1 text-sm">
+					{#each updatingShown as entity (entity.kind + entity.ref)}
+						<li>
+							{entity.label}<span class="text-muted-foreground">{note(entity)}</span>
+						</li>
+					{/each}
+					{#if summary.updating.length > updatingShown.length}
+						<li class="text-muted-foreground">
+							and {summary.updating.length - updatingShown.length} more
+						</li>
+					{/if}
+				</ul>
+			</section>
 		{/if}
 		{#if summary.have.length > 0}
 			<section class="space-y-1" aria-label="What you already have">
@@ -103,6 +132,63 @@
 						<li>and {summary.have.length - haveShown.length} more</li>
 					{/if}
 				</ul>
+			</section>
+		{/if}
+		{#if summary.missing.length > 0}
+			<section class="space-y-1" aria-label="No longer in the file">
+				<h3 class="text-sm font-medium">No longer in the file</h3>
+				<p class="text-xs text-muted-foreground">
+					You imported {summary.missing.length === 1 ? 'this' : 'these'} before.
+					{#if onChooseDelete}
+						They are kept unless you tick them. Ticked ones go to Recently deleted, where they can
+						be restored, along with their connections.
+					{:else}
+						They are kept as they are.
+					{/if}
+				</p>
+				<ul class="space-y-1 text-sm text-muted-foreground">
+					{#each missingShown as entity, index (entity.kind + entity.ref)}
+						<li class="flex items-center gap-2 pointer-coarse:min-h-11">
+							{#if onChooseDelete && entity.source_key}
+								<Checkbox
+									id={`plan-delete-${index}`}
+									checked={entity.action === 'delete'}
+									onCheckedChange={(on) => onChooseDelete([entity.source_key!], on === true)}
+								/>
+								<label for={`plan-delete-${index}`}>{entity.label}</label>
+							{:else}
+								{entity.label}
+							{/if}
+						</li>
+					{/each}
+					{#if summary.missing.length > missingShown.length}
+						<li>and {summary.missing.length - missingShown.length} more</li>
+					{/if}
+				</ul>
+				{#if onChooseDelete}
+					<div class="flex flex-wrap gap-2 pt-1">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							class="pointer-coarse:h-11"
+							onclick={() => onChooseDelete(allKeys, true)}
+						>
+							Tick all {summary.missing.length}
+						</Button>
+						{#if summary.missing.some((e) => e.action === 'delete')}
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								class="pointer-coarse:h-11"
+								onclick={() => onChooseDelete(allKeys, false)}
+							>
+								Untick all
+							</Button>
+						{/if}
+					</div>
+				{/if}
 			</section>
 		{/if}
 		{#if summary.skipped.length > 0}
