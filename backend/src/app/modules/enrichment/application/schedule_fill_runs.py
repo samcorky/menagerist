@@ -11,6 +11,9 @@ from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     RunKind,
 )
+
+# Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
@@ -41,13 +44,16 @@ class ScheduleFillRunsCommand:
 class ScheduleFillRuns(
     CommandHandler[EnrichmentUnitOfWork, ScheduleFillRunsCommand, int]
 ):
-    """Queue one fill run per person over their linked items not checked lately.
+    """Queue one fill run per person over their items not checked lately.
 
-    A scheduled run is the same fill run a person starts: it reads what the sources
-    would put in each item and lists it for them, and writes nothing. Each person gets
-    at most `MAX_RUN_ITEMS` items a pass, the oldest first; the rest wait for the next.
-    A person who has turned the check off in their preferences is left out. Returns
-    how many runs were queued.
+    A scheduled run is the same fill run a person starts. Each item is first linked
+    wherever a shared id leaves no doubt, so an item not yet linked is linked when an
+    id in its fields proves the record; then the run reads what the sources would put
+    in it and lists that for them. Linking is all it writes: the fields stay as they
+    are until the person ticks them. Linked items come first, then items of types that
+    have sources but no link yet. Each person gets at most `MAX_RUN_ITEMS` items a
+    pass, the rest waiting for the next. A person who has turned the check off in
+    their preferences is left out. Returns how many runs were queued.
     """
 
     access: ClassVar[Access] = System()
@@ -58,10 +64,12 @@ class ScheduleFillRuns(
         guard: AccessGuard,
         jobs: JobQueue,
         settings: SettingsReader,
+        item_types: ItemTypes,
     ) -> None:
         super().__init__(uow, guard)
         self._jobs = jobs
         self._settings = settings
+        self._item_types = item_types
 
     async def _handle(self, command: ScheduleFillRunsCommand, actor: Actor) -> int:
         """Store a run for each person with items due, then ask for the queue's job."""
@@ -79,7 +87,7 @@ class ScheduleFillRuns(
         return len(due)
 
     async def _due(self, repos: EnrichmentRepos) -> dict[uuid.UUID, list[uuid.UUID]]:
-        """Each person's linked items to check, leaving out people who opted out."""
+        """Each person's items to check, leaving out people who opted out."""
         everyone = ContentFilter.everyone()
         since = datetime.now(UTC) - CHECKED_WITHIN
         checked: dict[uuid.UUID, set[uuid.UUID]] = {}
@@ -88,7 +96,8 @@ class ScheduleFillRuns(
                 checked.setdefault(run.owner_id, set()).update(run.item_ids)
         due: dict[uuid.UUID, list[uuid.UUID]] = {}
         linked = await repos.links.list_linked_items(scope=everyone)
-        for owner_id, item_id in linked:
+        # The ones with a source to ask but no link yet, behind the linked ones.
+        for owner_id, item_id in [*linked, *await self._unlinked(repos, linked)]:
             if item_id not in checked.get(owner_id, ()):
                 due.setdefault(owner_id, []).append(item_id)
         wanted = {
@@ -99,3 +108,24 @@ class ScheduleFillRuns(
         return {
             owner_id: items for owner_id, items in due.items() if owner_id in wanted
         }
+
+    async def _unlinked(
+        self, repos: EnrichmentRepos, linked: list[tuple[uuid.UUID, uuid.UUID]]
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Items of the types that have sources which hold no link yet."""
+        sourced = {
+            source.type_id
+            for source in await repos.type_sources.list_all(
+                scope=ContentFilter.everyone()
+            )
+        }
+        if not sourced:
+            return []
+        have = set(linked)
+        return [
+            pair
+            for pair in await self._item_types.owned_items_of(
+                sourced, scope=ContentFilter.everyone()
+            )
+            if pair not in have
+        ]

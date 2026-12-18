@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from app.modules.enrichment.ports.item_types import ItemType, TypeRef
     from app.shared_kernel.content_filter import ContentFilter
@@ -48,3 +48,17 @@ class InMemoryItemTypes:
         """Return the item's type, or `None` if the item cannot be seen."""
         found = self._items.get(item_id)
         return found[1] if found and scope.covers(found[0]) else None
+
+    async def owned_items_of(
+        self, type_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each seen item whose type, or its parent, is one of `type_ids`."""
+        wanted = set(type_ids)
+        found = [
+            (owner_id, item_id)
+            for item_id, (owner_id, item) in self._items.items()
+            if scope.covers(owner_id)
+            and item.type is not None
+            and (item.type.id in wanted or item.type.parent_id in wanted)
+        ]
+        return sorted(found, key=lambda pair: pair[1])

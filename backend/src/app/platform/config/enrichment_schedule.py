@@ -13,18 +13,19 @@ from app.platform.config._types import Cron  # noqa: TC001 - pydantic resolves i
 class EnrichmentScheduleSettings(
     MenageristBaseSettings, group="enrichment", label="Checking sources"
 ):
-    """The scheduled check of linked items against their sources."""
+    """The scheduled check of items against their sources."""
 
     schedule: Annotated[
         Cron,
         Field(
-            title="Check linked items",
+            title="Check items against their sources",
             description=(
                 "Cron expression, in the instance timezone, for checking each person's "
-                + "linked items against their sources. A check reads what the sources "
-                + "would put in each item and lists it on the Sources page; it writes "
-                + "nothing. Items checked in the last six days are left for a later "
-                + "check. Empty turns it off."
+                + "items against their sources. A check links an item wherever a "
+                + "shared id leaves no doubt, then reads what the sources would put "
+                + "in it and lists that on the Sources page; it fills in nothing. "
+                + "Items checked in the last six days are left for a later check. "
+                + "Empty turns it off."
             ),
         ),
         Tunable(),
@@ -32,11 +33,11 @@ class EnrichmentScheduleSettings(
     scheduled_check: Annotated[
         bool,
         Field(
-            title="Check my linked items",
+            title="Check my items",
             description=(
-                "Let the scheduled check look at your linked items against their "
-                + "sources. Turn it off to be left out of it; checking by hand still "
-                + "works."
+                "Let the scheduled check link your items and look at them against "
+                + "their sources. Turn it off to be left out of it; checking by hand "
+                + "still works."
             ),
         ),
         Tunable(scope=Scope.USER),
