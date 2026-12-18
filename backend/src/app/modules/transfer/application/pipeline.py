@@ -58,6 +58,7 @@ _TAKEN_BACK = "Kept from an earlier install, and taken back as it is."
 _ALREADY_IMPORTED = "Already imported."
 _SOURCE_CHANGED = "The source has changed it since it was imported."
 _DELETED = "You deleted this after importing it."
+_NOT_IN_SOURCE = "It is no longer in the source. It is kept as it is."
 _NO_KEY = "No key."
 _LEFT_OUT = "Left out: an item it joins is not being imported."
 _NAME_FOUND = "Matches your existing item."
@@ -122,6 +123,7 @@ async def plan_bundle(
     await planner.types(graph, clash)
     await planner.items(graph)
     await planner.items_fit(graph)
+    await planner.missing(graph)
     await planner.connections(graph)
     planner.collections()
     await planner.covers()
@@ -651,6 +653,33 @@ class _Planner:
         pack_id, local = split_ref(type_ref)
         found = self._extras.external.get((EntityKind.ITEM_TYPE, pack_id or "", local))
         return None if found is None else found.slug
+
+    async def missing(self, graph: GraphTarget) -> None:
+        """Report the items an earlier import made that a whole source no longer holds.
+
+        Only reported: nothing is deleted. An item the person deleted is not listed.
+        """
+        keyed = self._keyed_items()
+        if keyed is None or not keyed.source.whole:
+            return
+        present = {i.source_key for i in self._bundle.items if i.source_key}
+        links = await keyed.links.list_for_source(keyed.source.name, scope=keyed.scope)
+        for link in links:
+            if link.kind is not EntityKind.ITEM or link.key in present:
+                continue
+            found = await graph.inspect(EntityKind.ITEM, link.entity_id)
+            if found is None:
+                continue
+            name = _name_of(found, link.key)
+            self._add(
+                EntityKind.ITEM,
+                f"missing-{link.key}",
+                name,
+                PlanAction.MISSING,
+                _NOT_IN_SOURCE,
+                matched=(link.entity_id, name),
+                source_key=link.key,
+            )
 
     async def items_fit(self, graph: GraphTarget) -> None:
         """Block when items would go under a type the person has that lacks a field.

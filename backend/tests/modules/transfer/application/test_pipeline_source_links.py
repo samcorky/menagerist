@@ -57,10 +57,12 @@ def _film(
     )
 
 
-def _bundle(*items: BundleItem, key_field: str | None = "upc") -> Bundle:
+def _bundle(
+    *items: BundleItem, key_field: str | None = "upc", whole: bool = False
+) -> Bundle:
     return Bundle(
         id="b",
-        source=BundleSource(name="lddb", key_field=key_field),
+        source=BundleSource(name="lddb", key_field=key_field, whole=whole),
         item_types=(FILM,),
         items=items,
     )
@@ -865,3 +867,76 @@ async def test_keys_without_a_link_store_import_without_links(shared: Shared) ->
 
     assert applied.created[EntityKind.ITEM] == 2
     assert applied.created[EntityKind.CONNECTION] == 1
+
+
+async def _missing(plan: Plan) -> list[PlannedEntity]:
+    return list(plan.with_action(PlanAction.MISSING))
+
+
+async def test_a_whole_source_reports_what_it_no_longer_holds(shared: Shared) -> None:
+    """An item imported before and not in the file now is listed, and kept."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1", name="Alien"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+
+    again = _bundle(_film("a", "k1", upc="k1", name="Alien"), whole=True)
+    plan = await _import(t, again, _extras(links))
+
+    [gone] = await _missing(plan)
+    assert (gone.source_key, gone.label, gone.action) == (
+        "k2",
+        "Alien",
+        PlanAction.MISSING,
+    )
+    assert gone.matched_id is not None
+    assert plan.ready
+    nodes = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert len(nodes) == 2
+
+
+async def test_a_partial_file_reports_nothing_missing(shared: Shared) -> None:
+    """Without the whole-source choice, absence says nothing."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+
+    plan = await _plan(t, _bundle(_film("a", "k1", upc="k1")), _extras(links))
+
+    assert await _missing(plan) == []
+
+
+async def test_an_item_you_deleted_is_not_reported_missing(shared: Shared) -> None:
+    """It is already gone, so there is nothing to tell you."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import_then_delete(t, _bundle(_film("a", "k1", upc="k1")), links)
+
+    plan = await _plan(t, _bundle(whole=True), _extras(links))
+
+    assert await _missing(plan) == []
+
+
+async def test_another_persons_items_are_not_reported_missing(shared: Shared) -> None:
+    """Only the actor's own links are read."""
+    links = InMemorySourceLinkRepository()
+    await _import(
+        shared.targets(BOB),
+        _bundle(_film("a", "k1", upc="k1")),
+        _extras(links, BOB),
+    )
+
+    plan = await _plan(
+        shared.targets(ALICE), _bundle(whole=True), _extras(links, ALICE)
+    )
+
+    assert await _missing(plan) == []

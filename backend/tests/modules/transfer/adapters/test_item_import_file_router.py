@@ -508,6 +508,23 @@ async def test_restore_brings_a_deleted_row_back(
     assert restored["entities"][0]["action"] == "create"
 
 
+async def test_a_whole_source_lists_what_the_file_no_longer_has(
+    instance: Instance,
+) -> None:
+    """Only when the file is said to be the whole source, and nothing is deleted."""
+    client = _with_type(instance)
+    await _run(instance, client, KEYED, key_field="name")
+    smaller = b"title,signed_on,authenticated\n"
+
+    partial = _plan(client, smaller, key_field="name").json()
+    whole = _plan(client, smaller, key_field="name", whole_source=True).json()
+
+    assert partial["entities"] == []
+    [gone] = whole["entities"]
+    assert (gone["action"], gone["source_key"]) == ("missing", "Alien #1")
+    assert gone["matched_name"] == "Alien #1"
+
+
 CONNECT_FILE: dict[str, Any] = {
     **TYPE_FILE,
     "relationship_types": [{"ref": "signed", "slug": "signed", "label": "Signed"}],

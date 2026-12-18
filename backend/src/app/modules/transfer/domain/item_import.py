@@ -51,6 +51,7 @@ class ImportOptions:
     key_field: str | None = None
     restore: tuple[str, ...] = ()
     connections: tuple[ConnectionColumn, ...] = ()
+    whole_source: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

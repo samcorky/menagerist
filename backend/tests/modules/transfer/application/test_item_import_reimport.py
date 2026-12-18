@@ -101,6 +101,7 @@ def _request(
     mapping: tuple[ColumnMapping, ...] = MAPPING,
     header: str = HEADER,
     restore: tuple[str, ...] = (),
+    whole_source: bool = False,
 ) -> ItemImportRequest:
     return ItemImportRequest(
         data=(header + body).encode(),
@@ -108,6 +109,7 @@ def _request(
         mapping=mapping,
         key_field=key_field,
         restore=restore,
+        whole_source=whole_source,
     )
 
 
@@ -337,3 +339,31 @@ async def test_a_number_key_finds_items_imported_without_links(shared: Shared) -
 
     assert entity.action is PlanAction.UNCHANGED
     assert await _names(shared) == ["Alien"]
+
+
+async def test_a_whole_source_lists_the_rows_it_no_longer_has(shared: Shared) -> None:
+    """Rows imported before and missing from the file are reported and kept."""
+    world = await _world(shared)
+    await world.run(_request("A1,Alien,1\nA2,Aliens,2\n"))
+
+    plan = await world.plan(_request("A1,Alien,1\n", whole_source=True))
+
+    [gone] = plan.with_action(PlanAction.MISSING)
+    assert (gone.source_key, gone.label) == ("A2", "Aliens")
+    await world.run(_request("A1,Alien,1\n", whole_source=True))
+    assert await _names(shared) == ["Alien", "Aliens"]
+
+
+async def test_a_file_with_a_problem_row_reports_nothing_missing(
+    shared: Shared,
+) -> None:
+    """The row left out for its problem would look gone, so nothing is claimed."""
+    world = await _world(shared)
+    await world.run(_request("A1,Alien,1\nA2,Aliens,2\n"))
+
+    plan = await world.plan(
+        _request("A1,Alien,1\nA2,Aliens,not a number\n", whole_source=True)
+    )
+
+    assert plan.with_action(PlanAction.MISSING) == ()
+    assert plan.blockers

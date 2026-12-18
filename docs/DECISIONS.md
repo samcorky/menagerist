@@ -3049,7 +3049,8 @@ An item an earlier import made is compared field by field with the source now, b
 - A blank value from the source never empties a field.
 - The link's hashes are `value_hash` digests, as enrichment's are, not the earlier `content_hash` ones. Links made before this change have no matching digest, so on the next import a field where you and the file differ is listed as kept and nothing is overwritten.
 - Connections between items already joined were already left alone (`connection_exists`), so a re-import does not double them.
-- Not done: reporting rows gone from the source (it needs an explicit "this file is the whole source" choice, as a sheet can be split across files), and cover images re-fetched when their hash changes.
+- A row gone from the source is only reported, never deleted, and only when the person ticks "This file is everything in the source" (`whole_source`), since a sheet can be split across files. Planning then lists each earlier item of the source whose key is not in the file as `missing`; an item you deleted is not listed, and a file with a row in error claims nothing, as that row would look gone.
+- Covers need no rule of their own here: no import carries an image, the covers an example pack draws are its own, and a picture kept from an enrichment source is only ever saved when the person chooses it and never replaces a cover they set.
 
 ## Discogs and TVmaze show their logos too (2026-12-13)
 

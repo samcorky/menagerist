@@ -49,6 +49,7 @@ OPTIONS = ImportOptions(
     day_month_order=DayMonthOrder.MONTH_FIRST,
     key_field="name",
     restore=("A14",),
+    whole_source=True,
     connections=(
         ConnectionColumn(
             column="signer",

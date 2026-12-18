@@ -84,6 +84,7 @@ def import_request(options: ImportOptions, data: bytes) -> ItemImportRequest:
         key_field=options.key_field,
         restore=options.restore,
         connections=options.connections,
+        whole_source=options.whole_source,
     )
 
 

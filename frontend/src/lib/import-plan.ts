@@ -51,6 +51,8 @@ export interface PlanSummary {
 	updating: PlannedEntityResponse[];
 	/** What you already have, with why. */
 	have: PlannedEntityResponse[];
+	/** Items imported before that the file no longer has: only listed, never deleted. */
+	missing: PlannedEntityResponse[];
 	/** What is left out, with why, apart from what was deleted after importing. */
 	skipped: PlannedEntityResponse[];
 	/** What is in the way. */
@@ -86,6 +88,7 @@ export function summarisePlan(plan: ImportPlan): PlanSummary {
 		adding,
 		updating: plan.entities.filter((e) => e.action === 'update'),
 		have: plan.entities.filter((e) => e.action === 'unchanged'),
+		missing: plan.entities.filter((e) => e.action === 'missing'),
 		// One deleted after importing is listed by the page that can bring it back.
 		skipped: plan.entities.filter(
 			(e) => e.action === 'ambiguous' || (e.action === 'skip' && !e.deleted)

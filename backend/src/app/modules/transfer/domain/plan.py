@@ -13,6 +13,8 @@ class PlanAction(StrEnum):
     after importing it. `AMBIGUOUS` names more than one entity, so it is left out
     too. Neither stops the rest being applied. `UPDATE` is an item an earlier import
     made whose source has since changed fields that the person has not edited.
+    `MISSING` is an item an earlier import made that the source no longer holds; it
+    is only reported, and applying leaves it as it is.
     """
 
     CREATE = "create"
@@ -21,6 +23,7 @@ class PlanAction(StrEnum):
     SKIP = "skip"
     CONFLICT = "conflict"
     AMBIGUOUS = "ambiguous"
+    MISSING = "missing"
 
 
 class ClashPolicy(StrEnum):

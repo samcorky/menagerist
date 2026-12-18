@@ -54970,6 +54970,12 @@
             "type": "array",
             "title": "Connections",
             "description": "Columns that connect each row to another item, found by its name; at most 5."
+          },
+          "whole_source": {
+            "type": "boolean",
+            "title": "Whole Source",
+            "description": "Whether the file is everything the source has. Items imported earlier that it no longer holds are then listed as `missing`; they are never deleted. Needs `key_field`.",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -60048,10 +60054,11 @@
           "unchanged",
           "skip",
           "conflict",
-          "ambiguous"
+          "ambiguous",
+          "missing"
         ],
         "title": "PlanAction",
-        "description": "What installing would do with one entity.\n\n`ambiguous` rows are skipped, with the reason, while the rest is installed. An\n`update` is an item an earlier import made whose source has changed."
+        "description": "What installing would do with one entity.\n\n`ambiguous` rows are skipped, with the reason, while the rest is installed. An\n`update` is an item an earlier import made whose source has changed. A `missing`\nitem was imported earlier and the source no longer holds it; it is only reported."
       },
       "PlanBlockerResponse": {
         "properties": {

@@ -285,11 +285,14 @@ class BundleSource:
     `name` identifies the source in source links. `key_field` is the item field
     (`name` or an attribute key) that finds an item the person made by hand. With
     `require_keys`, an item without a source key is skipped rather than created.
+    With `whole`, the bundle holds everything the source has, so an item an earlier
+    import made that is not in it is reported as missing.
     """
 
     name: str
     key_field: str | None = None
     require_keys: bool = False
+    whole: bool = False
 
 
 def _field_keys(item_type: BundleItemType | BundleRelationshipType) -> set[str]:

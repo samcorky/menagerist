@@ -4,7 +4,8 @@ import { countOf, kindName, summarisePlan, type ImportPlan } from '$lib/import-p
 function entity(
 	kind: string,
 	label: string,
-	action: 'create' | 'update' | 'unchanged' | 'skip' | 'conflict' | 'ambiguous' = 'create',
+	action:
+		'create' | 'update' | 'unchanged' | 'skip' | 'conflict' | 'ambiguous' | 'missing' = 'create',
 	over: Partial<ImportPlan['entities'][number]> = {}
 ) {
 	return {
@@ -146,5 +147,15 @@ describe('summarisePlan updates', () => {
 		expect(summary.updating.map((e) => e.label)).toEqual(['Alien']);
 		expect(summary.adding).toEqual([]);
 		expect(summary.canAdd).toBe(true);
+	});
+});
+
+describe('items the file no longer has', () => {
+	it('are listed apart, and add nothing', () => {
+		const summary = summarisePlan(plan({ entities: [entity('item', 'Aliens', 'missing')] }));
+
+		expect(summary.missing.map((e) => e.label)).toEqual(['Aliens']);
+		expect(summary.have).toEqual([]);
+		expect(summary.canAdd).toBe(false);
 	});
 });

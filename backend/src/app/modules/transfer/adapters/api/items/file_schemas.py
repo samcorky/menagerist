@@ -95,6 +95,12 @@ class ImportOptionsBody(RequestModel):
         description="Columns that connect each row to another item, found by its "
         + "name; at most 5.",
     )
+    whole_source: bool = Field(
+        default=False,
+        description="Whether the file is everything the source has. Items imported "
+        + "earlier that it no longer holds are then listed as `missing`; they are "
+        + "never deleted. Needs `key_field`.",
+    )
 
     def to_domain(self) -> ImportOptions:
         """The options the import reads."""
@@ -106,6 +112,7 @@ class ImportOptionsBody(RequestModel):
             key_field=self.key_field,
             restore=tuple(self.restore),
             connections=tuple(c.to_domain() for c in self.connections),
+            whole_source=self.whole_source,
         )
 
 

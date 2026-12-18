@@ -36,6 +36,7 @@
 	);
 	const updatingShown = $derived(summary ? summary.updating.slice(0, LISTED) : []);
 	const haveShown = $derived(summary ? summary.have.slice(0, LISTED) : []);
+	const missingShown = $derived(summary ? summary.missing.slice(0, LISTED) : []);
 	const skippedShown = $derived(summary ? summary.skipped.slice(0, LISTED) : []);
 
 	/** Why it is left as you have it: the reason, what it is called now and what changed. */
@@ -122,6 +123,23 @@
 					{/each}
 					{#if summary.have.length > haveShown.length}
 						<li>and {summary.have.length - haveShown.length} more</li>
+					{/if}
+				</ul>
+			</section>
+		{/if}
+		{#if summary.missing.length > 0}
+			<section class="space-y-1" aria-label="No longer in the file">
+				<h3 class="text-sm font-medium">No longer in the file</h3>
+				<p class="text-xs text-muted-foreground">
+					You imported {summary.missing.length === 1 ? 'this' : 'these'} before. They are kept as they
+					are; delete any you no longer want yourself.
+				</p>
+				<ul class="space-y-1 text-sm text-muted-foreground">
+					{#each missingShown as entity (entity.kind + entity.ref)}
+						<li>{entity.label}</li>
+					{/each}
+					{#if summary.missing.length > missingShown.length}
+						<li>and {summary.missing.length - missingShown.length} more</li>
 					{/if}
 				</ul>
 			</section>

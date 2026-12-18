@@ -14,7 +14,8 @@ class PlanAction(StrEnum):
     """What installing would do with one entity.
 
     `ambiguous` rows are skipped, with the reason, while the rest is installed. An
-    `update` is an item an earlier import made whose source has changed.
+    `update` is an item an earlier import made whose source has changed. A `missing`
+    item was imported earlier and the source no longer holds it; it is only reported.
     """
 
     CREATE = "create"
@@ -23,6 +24,7 @@ class PlanAction(StrEnum):
     SKIP = "skip"
     CONFLICT = "conflict"
     AMBIGUOUS = "ambiguous"
+    MISSING = "missing"
 
 
 class PlannedEntityResponse(BaseModel):

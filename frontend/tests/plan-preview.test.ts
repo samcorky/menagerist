@@ -66,4 +66,19 @@ describe('PlanPreview', () => {
 		expect(body).toContain('Left out');
 		expect(body).toContain('Ada · No key.');
 	});
+
+	it('lists what the file no longer has, and says nothing is deleted', () => {
+		const body = html([
+			item('Aliens', {
+				action: 'missing',
+				reason: 'It is no longer in the source.',
+				source_key: 'A2'
+			})
+		]);
+
+		expect(body).toContain('No longer in the file');
+		expect(body).toContain('Aliens');
+		expect(body).toContain('kept as they');
+		expect(body).toContain('You already have everything here.');
+	});
 });

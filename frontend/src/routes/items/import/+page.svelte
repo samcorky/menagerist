@@ -117,6 +117,8 @@
 	// The column that recognises rows imported before, and the keys of deleted rows to bring back.
 	let keyColumn = $state<string | null>(null);
 	let restore = $state<string[]>([]);
+	// Whether the file is everything the source has, so rows gone from it can be listed.
+	let wholeSource = $state(false);
 	// The person's connection types, loaded once a column is connected.
 	const lookups = new ConnectionLookups();
 
@@ -150,6 +152,7 @@
 		planError = null;
 		keyColumn = null;
 		restore = [];
+		wholeSource = false;
 	}
 
 	/** Remove the uploaded copy of a file the person moved on from; it would expire anyway. */
@@ -268,6 +271,7 @@
 			day_month_order: dateOrder,
 			key_field: keyFieldFor(choices, fieldKeys, activeKey),
 			restore,
+			whole_source: wholeSource && activeKey !== null,
 			connections: connectionEntries(choices)
 		};
 	}
@@ -764,6 +768,26 @@
 							? ` and ${(toCreate.length - LISTED).toLocaleString('en-GB')} more`
 							: ''}.
 					</p>
+				{/if}
+				{#if activeKey !== null}
+					<div class="flex items-start gap-2 pointer-coarse:min-h-11">
+						<Checkbox
+							id="csv-whole-source"
+							checked={wholeSource}
+							disabled={loading}
+							onCheckedChange={(on) => {
+								wholeSource = on === true;
+								void planAgain();
+							}}
+							class="mt-0.5"
+						/>
+						<label for="csv-whole-source" class="flex flex-col text-sm">
+							This file is everything in the source
+							<span class="text-xs text-muted-foreground">
+								Items you imported before that it no longer has are listed. None is deleted.
+							</span>
+						</label>
+					</div>
 				{/if}
 				{#if deleted.length > 0}
 					<section class="space-y-2" aria-label="Deleted after importing">
