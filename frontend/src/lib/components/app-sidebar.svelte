@@ -185,13 +185,13 @@
 		aria-current={current ? 'page' : undefined}
 		class={linkClass(current, footer)}
 	>
-		<span class="relative shrink-0">
+		<div class="relative shrink-0">
 			<Icon class="size-4" />
 			{#if waiting > 0 && rail}
 				<span class="absolute -top-1 -right-1 size-2 rounded-full bg-primary" aria-hidden="true"
 				></span>
 			{/if}
-		</span>
+		</div>
 		<span
 			class={cn(
 				'truncate whitespace-nowrap transition-opacity duration-150 motion-reduce:transition-none',
