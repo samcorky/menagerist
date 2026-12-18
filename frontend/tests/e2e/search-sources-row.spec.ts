@@ -42,7 +42,9 @@ test('the popup asks no source by itself', async ({ page }) => {
 	await page.route('**/api/v1/enrichment/sources', (route) => route.fulfill({ json: providers }));
 	const asked: string[] = [];
 	await page.route('**/api/v1/enrichment/**', (route) => {
-		if (!route.request().url().endsWith('/enrichment/sources')) asked.push(route.request().url());
+		// Which sources are on, and the count of what runs left to do, are not a source asked.
+		const url = route.request().url();
+		if (!url.endsWith('/enrichment/sources') && !url.includes('/enrichment/runs')) asked.push(url);
 		return route.fallback();
 	});
 	await page.goto('/');
