@@ -10,6 +10,10 @@ dependencies = [
 
 [tool.uv]
 package = false
+# The uv every environment uses: CI (setup-uv reads this), local tools and the image.
+# Renovate moves it with the Dockerfile's uv tag, and the lock files of the scripts under
+# scripts/ are made again with `uv lock --script <file>` when uv or their dependencies move.
+required-version = "~=0.14.0"
 
 [tool.uv.workspace]
 members = [
