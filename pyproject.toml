@@ -12,7 +12,7 @@ dependencies = [
 package = false
 # The uv every environment uses: CI (setup-uv reads this), local tools and the image.
 # Renovate moves it with the Dockerfile's uv tag, and the lock files of the scripts under
-# scripts/ are made again with `uv lock --script <file>` when uv or their dependencies move.
+# scripts/ are made again with `poe lock-scripts` when uv or their dependencies move.
 required-version = "~=0.14.0"
 
 [tool.uv.workspace]
@@ -121,6 +121,10 @@ help = "Generate the frontend's typed API client from the OpenAPI schema"
 [tool.poe.groups.setup.tasks.generate-iso-data]
 cmd = "uv run --script scripts/generate_iso_data.py"
 help = "Regenerate shared/data/iso-data.json (ISO 3166-1 countries, ISO 4217 currencies) from pycountry"
+
+[tool.poe.groups.setup.tasks.lock-scripts]
+cmd = "python scripts/lock_scripts.py"
+help = "Make the lock file of each script in scripts/ with inline metadata (add --check to only verify)"
 
 [tool.poe.groups.setup.tasks.sync]
 sequence = ["sync-backend", "sync-frontend", "install-e2e-browser", "generate-frontend-client"]

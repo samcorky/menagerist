@@ -21,7 +21,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # macOS/Linux
 powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"   # Windows
 ```
 
-The uv version is pinned by `required-version` in `pyproject.toml`; CI, the image and the lock files of the scripts follow it, and uv refuses to run if yours is outside it. Run `uv sync` (the dev group carries a matching uv) rather than installing another. Each script in `scripts/` that starts with `# /// script` has a lock file beside it; make it again with `uv lock --script scripts/<name>.py` when its dependencies or the uv version change, since CI refuses a script without one.
+The uv version is pinned by `required-version` in `pyproject.toml`; CI, the image and the lock files of the scripts follow it, and uv refuses to run if yours is outside it. Run `uv sync` (the dev group carries a matching uv) rather than installing another. Each script in `scripts/` that starts with `# /// script` has a lock file beside it; make them again with `poe lock-scripts` (`poe lock-scripts --check` only verifies) when a script's dependencies or the uv version change, since CI refuses a script without one.
 
 ```sh
 git clone <repo>
