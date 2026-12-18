@@ -64,6 +64,7 @@ const REVIEW = {
 			proposed: 136,
 			combined: false,
 			chosen_from: ['wikidata'],
+			default_pick: 'wikidata',
 			status: 'new',
 			ticked: true
 		},
@@ -75,6 +76,7 @@ const REVIEW = {
 			proposed: '1999-03-31',
 			combined: false,
 			chosen_from: ['tmdb'],
+			default_pick: 'tmdb',
 			status: 'new',
 			ticked: true
 		},
@@ -86,6 +88,7 @@ const REVIEW = {
 			proposed: 'The Matrix',
 			combined: false,
 			chosen_from: ['wikidata', 'tmdb'],
+			default_pick: 'wikidata',
 			status: 'same',
 			ticked: false
 		}
@@ -187,6 +190,7 @@ test('a list is combined or taken from one source', async ({ page, request }) =>
 				offers: offers('genres', ['Rock'], ['Rock', 'Pop']),
 				proposed: ['Rock', 'Pop'],
 				chosen_from: ['wikidata', 'tmdb'],
+				default_pick: 'wikidata',
 				status: 'new',
 				ticked: true
 			},
@@ -202,6 +206,7 @@ test('a list is combined or taken from one source', async ({ page, request }) =>
 				),
 				proposed: ['A1. Come Together', 'A2. Something'],
 				chosen_from: ['wikidata'],
+				default_pick: 'wikidata',
 				status: 'new',
 				ticked: true
 			}
@@ -259,6 +264,7 @@ test('a value with nowhere to go can be given a field on this item', async ({ pa
 		proposed: 'Free your mind',
 		combined: false,
 		chosen_from: ['tmdb'],
+		default_pick: 'tmdb',
 		status: 'new',
 		ticked: true
 	};
@@ -433,6 +439,7 @@ test('a value that is not a choice yet is added only when ticked (#965)', async 
 								proposed: ['Western'],
 								combined: false,
 								chosen_from: ['wikidata'],
+								default_pick: 'wikidata',
 								status: 'new',
 								ticked: true
 							}
