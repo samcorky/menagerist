@@ -4,6 +4,9 @@ from app.shared_kernel.settings import SettingKey
 
 PROVIDER_GROUP_PREFIX = "enrichment_"
 
+# A person's own switch for the scheduled check of their linked items.
+SCHEDULED_CHECK = SettingKey[bool]("enrichment.scheduled_check")
+
 
 def provider_enabled_key(provider_key: str) -> SettingKey[bool]:
     """Return the key of a provider's `enabled` switch: `enrichment_<key>.enabled`."""

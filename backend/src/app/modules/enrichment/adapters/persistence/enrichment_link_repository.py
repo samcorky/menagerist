@@ -134,6 +134,25 @@ class SqlAlchemyEnrichmentLinkRepository:
             found.setdefault(model.item_id, []).append(_to_domain(model))
         return found
 
+    async def list_linked_items(
+        self, *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each owner and item with at least one link, once, by item id."""
+        statement = (
+            select(EnrichmentLinkModel.owner_id, EnrichmentLinkModel.item_id)
+            .where(
+                owned_by(EnrichmentLinkModel, scope.user_id),
+                EnrichmentLinkModel.owner_id.is_not(None),
+            )
+            .distinct()
+            .order_by(EnrichmentLinkModel.item_id)
+        )
+        return [
+            (owner_id, item_id)
+            for owner_id, item_id in (await self._session.execute(statement)).all()
+            if owner_id is not None
+        ]
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:

@@ -1,0 +1,223 @@
+"""Queueing a fill run for each person whose linked items are due a check."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+
+import pytest
+import time_machine
+
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+    InMemoryRejectedMatchRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
+from app.modules.enrichment.application.schedule_fill_runs import (
+    ScheduleFillRuns,
+    ScheduleFillRunsCommand,
+)
+from app.modules.enrichment.application.setting_keys import SCHEDULED_CHECK
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.enrichment_run import (
+    MAX_RUN_ITEMS,
+    EnrichmentRun,
+    RunKind,
+)
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access import System
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import SYSTEM_ACTOR
+from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.job_queue import InMemoryJobQueue
+
+if TYPE_CHECKING:
+    from app.shared_kernel.settings import SettingKey
+
+ALICE, BOB = uuid.UUID(int=0xA1), uuid.UUID(int=0xB0)
+NOW = datetime(2026, 12, 18, 9, tzinfo=UTC)
+
+
+class _Preferences:
+    """Each person's switch, on unless named in `off`."""
+
+    def __init__(self) -> None:
+        self.off: set[uuid.UUID] = set()
+
+    async def get(
+        self, key: SettingKey[bool], *, user_id: uuid.UUID | None = None
+    ) -> bool:
+        assert key == SCHEDULED_CHECK
+        return user_id not in self.off
+
+
+class _World:
+    def __init__(self) -> None:
+        self.repos = EnrichmentRepos(
+            links=InMemoryEnrichmentLinkRepository(),
+            type_sources=InMemoryTypeSourceRepository(),
+            runs=InMemoryEnrichmentRunRepository(),
+            rejections=InMemoryRejectedMatchRepository(),
+        )
+        self.jobs = InMemoryJobQueue()
+        self.preferences = _Preferences()
+
+    async def link(self, owner: uuid.UUID, count: int = 1) -> list[uuid.UUID]:
+        items = [uuid.uuid7() for _ in range(count)]
+        for item in items:
+            await self.repos.links.add(
+                EnrichmentLink.create(owner, item, "films", "movie", str(item), {})
+            )
+        return items
+
+    async def checked(
+        self, owner: uuid.UUID, items: list[uuid.UUID], kind: RunKind = RunKind.FILL
+    ) -> None:
+        await self.repos.runs.add(EnrichmentRun.create(owner, kind, items, grants=None))
+
+    async def schedule(self) -> int:
+        return await ScheduleFillRuns(
+            create_in_memory_enrichment_uow(self.repos),
+            InMemoryAccessGuard(),
+            self.jobs,
+            self.preferences,  # type: ignore[arg-type]
+        ).handle(ScheduleFillRunsCommand(), SYSTEM_ACTOR)
+
+    async def runs(self) -> list[EnrichmentRun]:
+        return await self.repos.runs.list_for_owner(scope=ContentFilter.everyone())
+
+
+@pytest.fixture
+def world() -> _World:
+    """No links and no runs."""
+    return _World()
+
+
+def test_scheduling_is_the_systems_to_do() -> None:
+    """Nobody asks for it; the scheduler does."""
+    assert ScheduleFillRuns.access == System()
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_each_person_with_linked_items_gets_a_fill_run_over_them(
+    world: _World,
+) -> None:
+    """Nothing is written; the run is one they could have started."""
+    mine = await world.link(ALICE, 2)
+    yours = await world.link(BOB)
+
+    assert await world.schedule() == 2
+
+    runs = {run.owner_id: run for run in await world.runs()}
+    assert set(runs[ALICE].item_ids) == set(mine)
+    assert runs[BOB].item_ids == tuple(yours)
+    assert all(run.kind is RunKind.FILL for run in runs.values())
+    assert world.jobs.requests == [(ENRICHMENT_QUEUE_JOB, SYSTEM_ACTOR.id)]
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_nothing_is_queued_when_nothing_is_linked(world: _World) -> None:
+    """No runs, and the queue is not asked for."""
+    assert await world.schedule() == 0
+    assert await world.runs() == []
+    assert world.jobs.requests == []
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_a_fill_run_covered_lately_are_left_for_later(
+    world: _World,
+) -> None:
+    """Only the ones not yet checked are in the new run."""
+    checked, due = await world.link(ALICE), await world.link(ALICE)
+    await world.checked(ALICE, checked)
+
+    assert await world.schedule() == 1
+
+    newest = (await world.runs())[0]
+    assert newest.item_ids == tuple(due)
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_person_whose_items_were_all_checked_lately_gets_no_run(
+    world: _World,
+) -> None:
+    """A schedule that comes round often does not check them again."""
+    items = await world.link(ALICE, 2)
+    await world.checked(ALICE, items)
+
+    assert await world.schedule() == 0
+    assert len(await world.runs()) == 1
+    assert world.jobs.requests == []
+
+
+async def test_items_checked_long_ago_are_due_again(world: _World) -> None:
+    """The check comes round: a week later they are in a new run."""
+    items = await world.link(ALICE, 2)
+    with time_machine.travel(NOW - timedelta(days=7), tick=False):
+        await world.checked(ALICE, items)
+
+    with time_machine.travel(NOW, tick=False):
+        assert await world.schedule() == 1
+
+    newest = (await world.runs())[0]
+    assert set(newest.item_ids) == set(items)
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_link_run_or_another_persons_run_does_not_count_as_a_check(
+    world: _World,
+) -> None:
+    """Only the person's own fill runs cover their items."""
+    items = await world.link(ALICE)
+    await world.checked(ALICE, items, RunKind.LINK)
+    await world.checked(BOB, items)
+
+    assert await world.schedule() == 1
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_run_holds_at_most_a_runs_items_and_the_rest_wait(
+    world: _World,
+) -> None:
+    """The oldest items go first."""
+    items = await world.link(ALICE, MAX_RUN_ITEMS + 5)
+
+    await world.schedule()
+
+    (run,) = await world.runs()
+    assert run.item_ids == tuple(sorted(items))[:MAX_RUN_ITEMS]
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_person_who_turned_the_check_off_is_left_out(world: _World) -> None:
+    """Their items are not read, and the others' still are."""
+    await world.link(ALICE)
+    mine = await world.link(BOB)
+    world.preferences.off.add(ALICE)
+
+    assert await world.schedule() == 1
+
+    (run,) = await world.runs()
+    assert (run.owner_id, run.item_ids) == (BOB, tuple(mine))
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_nothing_is_queued_when_everyone_has_turned_it_off(
+    world: _World,
+) -> None:
+    """The queue is not asked for."""
+    await world.link(ALICE)
+    world.preferences.off.add(ALICE)
+
+    assert await world.schedule() == 0
+    assert world.jobs.requests == []

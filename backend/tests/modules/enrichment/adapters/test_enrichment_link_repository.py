@@ -316,3 +316,29 @@ async def test_the_links_with_a_picture_are_read_for_several_items_at_once(
     }
     assert yours == {}
     assert await repository.list_pictured([], scope=ContentFilter.of(ME)) == {}
+
+
+async def test_the_linked_items_are_listed_once_each_with_their_owner(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """An item with two links appears once; every owner's items are there."""
+    first, second = sorted([uuid.uuid7(), uuid.uuid7()])
+    await repository.add(_link(ME, second, "open_library", "a"))
+    await repository.add(_link(ME, second, "wikidata", "b"))
+    await repository.add(_link(YOU, first, "open_library", "c"))
+
+    found = await repository.list_linked_items(scope=ContentFilter.everyone())
+
+    assert found == [(YOU, first), (ME, second)]
+
+
+async def test_the_linked_items_are_listed_only_within_the_scope(
+    repository: EnrichmentLinkRepository,
+) -> None:
+    """A person's scope shows none of another's."""
+    await repository.add(_link(ME, ITEM))
+    await repository.add(_link(YOU, OTHER_ITEM))
+
+    found = await repository.list_linked_items(scope=ContentFilter.of(ME))
+
+    assert found == [(ME, ITEM)]

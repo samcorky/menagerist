@@ -15,6 +15,7 @@ from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
 from app.entrypoints.api.shared.bridges.graph_item_types import SessionItemTypes
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
 from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
+from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.enrichment.adapters.api.dependencies import (
     get_provider_registry,
     get_provider_settings,
@@ -39,10 +40,15 @@ from app.modules.enrichment.application.run_enrichment_queue import (
     RunEnrichmentQueue,
     RunEnrichmentQueueCommand,
 )
+from app.modules.enrichment.application.schedule_fill_runs import (
+    ScheduleFillRuns,
+    ScheduleFillRunsCommand,
+)
 from app.modules.scheduling.adapters.persistence.unit_of_work import (
     create_scheduling_uow,
 )
 from app.modules.scheduling.domain.registry import JobRegistry
+from app.platform.config import get_enrichment_schedule_settings
 from app.platform.database import get_session_factory
 from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
 from app.shared_kernel.progress import NULL_PROGRESS
@@ -75,6 +81,17 @@ _DEFINITION = JobDefinition(
         "Links items to their sources, and finds what they would fill in, for runs "
         + "people have started, a minute at a time and in turns. It starts by "
         + "itself when a run is queued."
+    ),
+)
+_CHECK_KEY: Final = "enrichment.schedule"
+_CHECK_DEFINITION = JobDefinition(
+    job_key="enrichment.check_linked",
+    schedule_key=_CHECK_KEY,
+    title="Check linked items against their sources",
+    description=(
+        "Queues a run for each person that reads what the sources would put in "
+        + "their linked items and lists it on the Sources page. It writes nothing. "
+        + "Off until a schedule is set."
     ),
 )
 
@@ -148,8 +165,31 @@ async def work_enrichment_queue(
     ).handle(RunEnrichmentQueueCommand(), actor)
 
 
+@job(_CHECK_DEFINITION)
+async def check_linked_items(
+    actor: Actor, progress: ProgressReporter = NULL_PROGRESS
+) -> None:
+    """Queue a fill run for each person with linked items due a check."""
+    factory = get_session_factory()
+    await ScheduleFillRuns(
+        create_enrichment_uow(factory),
+        get_access_guard(),
+        SchedulingJobQueue(
+            lambda: create_scheduling_uow(factory), JobRegistry([_DEFINITION])
+        ),
+        get_settings_reader(),
+    ).handle(ScheduleFillRunsCommand(), actor)
+
+
+def _schedules() -> dict[str, str]:
+    return {
+        _SCHEDULE_KEY: _SCHEDULE,
+        _CHECK_KEY: get_enrichment_schedule_settings().schedule,
+    }
+
+
 def enrichment_job_contribution() -> JobContribution:
-    """The job that works the enrichment queue, and how often it checks."""
+    """The jobs that work the enrichment queue and fill it on a schedule."""
     return JobContribution.from_handlers(
-        work_enrichment_queue, schedules=lambda: {_SCHEDULE_KEY: _SCHEDULE}
+        work_enrichment_queue, check_linked_items, schedules=_schedules
     )

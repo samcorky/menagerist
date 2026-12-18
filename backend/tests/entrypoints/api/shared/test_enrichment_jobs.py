@@ -42,6 +42,7 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.run_enrichment_queue import RunEnrichmentQueue
+from app.modules.enrichment.application.schedule_fill_runs import ScheduleFillRuns
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
@@ -63,7 +64,29 @@ def test_the_job_is_in_the_catalogue_and_coalesces() -> None:
 
     assert (definition.lane, definition.overlap) == (Lane.HEAVY, Overlap.COALESCE)
     schedules = enrichment_jobs.enrichment_job_contribution().schedules()
-    assert schedules == {definition.schedule_key: "*/15 * * * *"}
+    assert schedules.get(definition.schedule_key or "") == "*/15 * * * *"
+
+
+def test_the_check_of_linked_items_is_off_until_a_schedule_is_set() -> None:
+    """It is a job of its own, with the administrator's schedule and none by default."""
+    definition = get_job_catalogue().registry.get("enrichment.check_linked")
+    schedules = enrichment_jobs.enrichment_job_contribution().schedules()
+
+    assert definition.schedule_key == "enrichment.schedule"
+    assert schedules == {**schedules, "enrichment.schedule": ""}
+
+
+@pytest.mark.integration
+async def test_the_check_of_linked_items_runs_over_the_database(
+    db_session: object,
+) -> None:
+    """Everything it composes can be built over the database."""
+    with patch.object(
+        ScheduleFillRuns, "handle", new=AsyncMock(return_value=0)
+    ) as handle:
+        await enrichment_jobs.check_linked_items(SYSTEM_ACTOR)
+
+    handle.assert_awaited_once()
 
 
 @pytest.mark.integration

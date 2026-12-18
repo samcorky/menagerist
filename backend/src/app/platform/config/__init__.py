@@ -15,6 +15,10 @@ from app.platform.config.enrichment_open_library import (
     OpenLibrarySettings,
     get_open_library_settings,
 )
+from app.platform.config.enrichment_schedule import (
+    EnrichmentScheduleSettings,
+    get_enrichment_schedule_settings,
+)
 from app.platform.config.enrichment_tmdb import TmdbSettings, get_tmdb_settings
 from app.platform.config.enrichment_tvmaze import TvmazeSettings, get_tvmaze_settings
 from app.platform.config.enrichment_viaf import ViafSettings, get_viaf_settings
@@ -74,6 +78,7 @@ INSTANCE_SETTINGS = (
     get_tmdb_settings,
     get_tvmaze_settings,
     get_transfer_settings,
+    get_enrichment_schedule_settings,
     get_viaf_settings,
     get_wikidata_settings,
 )
@@ -109,6 +114,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     TmdbSettings,
     TvmazeSettings,
     TransferSettings,
+    EnrichmentScheduleSettings,
     ViafSettings,
     WikidataSettings,
 )
@@ -123,6 +129,7 @@ __all__ = [
     "DatabaseSettings",
     "DateTimeSettings",
     "DiscogsSettings",
+    "EnrichmentScheduleSettings",
     "HomeSettings",
     "IdentityCliSettings",
     "IdentitySettings",
@@ -155,6 +162,7 @@ __all__ = [
     "get_database_settings",
     "get_date_time_settings",
     "get_discogs_settings",
+    "get_enrichment_schedule_settings",
     "get_home_settings",
     "get_identity_cli_settings",
     "get_identity_settings",

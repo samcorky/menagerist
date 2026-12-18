@@ -3060,6 +3060,14 @@ An item an earlier import made is compared field by field with the source now, b
 
 **Not done.** Pictures (a cover stays a per-item choice) and an undo for a whole run (each item's write has its own; undoing a run takes back its links).
 
+## Linked items are checked on a schedule the administrator sets (2026-12-18)
+
+**Decision.** The job `enrichment.check_linked` queues a fill run for each person over their linked items that no fill run of theirs covered in the last six days (`ScheduleFillRuns`), at most 1,000 a person a pass, oldest first. Its schedule is the instance setting `enrichment.schedule`, empty (off) by default. The run is the one a person starts by hand: it reads and lists what the sources would put in each item, so it shows up under "Waiting for you" and the Sources badge, and it writes nothing.
+
+**Why.** A check nobody has to remember finds what changed at the source, while a write nobody saw would make the background job an edit with no yes. Six days rather than seven, so a weekly schedule that runs a little late once still finds the items due.
+
+**Not done.** Finding items that are not linked yet (it needs a read of items by type across owners from the graph) and an opt-in to write automatically.
+
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.
