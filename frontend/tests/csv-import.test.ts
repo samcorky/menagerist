@@ -267,6 +267,9 @@ describe('confirmText', () => {
 		expect(confirmText(0, 3)).toBe('Update 3 items');
 		expect(confirmText(0, 1)).toBe('Update 1 item');
 		expect(confirmText(2, 3)).toBe('Add 2 items and update 3');
+		expect(confirmText(0, 0, 1)).toBe('Delete 1 item');
+		expect(confirmText(2, 0, 3)).toBe('Add 2 items and delete 3');
+		expect(confirmText(2, 3, 1)).toBe('Add 2 items, update 3 and delete 1');
 	});
 });
 
@@ -469,6 +472,12 @@ describe('connecting a column to items by name', () => {
 describe('addedText and waitingText', () => {
 	it('says what an import added, naming connections only when there are some', () => {
 		expect(addedText({ items_added: 1, connections_added: 0 })).toBe('Added 1 item');
+		expect(addedText({ items_added: 0, items_deleted: 2, connections_added: 0 })).toBe(
+			'Deleted 2 items'
+		);
+		expect(
+			addedText({ items_added: 1, items_updated: 3, items_deleted: 1, connections_added: 0 })
+		).toBe('Added 1 item, updated 3 items, deleted 1 item');
 		expect(addedText({ items_added: 1200, connections_added: 1 })).toBe(
 			'Added 1,200 items and 1 connection'
 		);

@@ -104,7 +104,8 @@ class BundleExtras:
     item its key found) and `named` (ref of an item found by name to the person's
     item of that name), which applying reads. `restore` lists the source keys of
     items and connections deleted after an earlier import that are to be created
-    again.
+    again. `delete` lists the source keys of items the source no longer holds that
+    are to be deleted.
     """
 
     adoptions: Mapping[Key, Adoption] = field(default_factory=dict)
@@ -121,6 +122,7 @@ class BundleExtras:
     named: dict[str, uuid.UUID] = field(default_factory=dict)
     updates: dict[str, ItemUpdate] = field(default_factory=dict)
     restore: frozenset[str] = frozenset()
+    delete: frozenset[str] = frozenset()
 
 
 class RunLedger:

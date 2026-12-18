@@ -1,6 +1,10 @@
 // Server-renders PlanPreview: what an import done before leaves alone, changes and leaves out.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
+vi.mock('$lib/components/ui/checkbox/index.js', async () => ({
+	Checkbox: (await import('./mocks/checkbox.svelte')).default
+}));
+
 import PlanPreview from '$lib/components/plan-preview.svelte';
 import type { ImportPlan } from '$lib/import-plan';
 
@@ -80,5 +84,22 @@ describe('PlanPreview', () => {
 		expect(body).toContain('Aliens');
 		expect(body).toContain('kept as they');
 		expect(body).toContain('You already have everything here.');
+	});
+
+	it('offers a tick for each missing item only when deleting can be chosen', () => {
+		const entities = [
+			item('Aliens', { action: 'missing', source_key: 'A2' }),
+			item('Alien 3', { action: 'delete', source_key: 'A3' })
+		];
+		const plan: ImportPlan = { ready: true, blockers: [], entities };
+		const withChoice = render(PlanPreview, {
+			props: { plan, onChooseDelete: () => {}, onCancel: () => {}, onConfirm: () => {} }
+		}).body;
+		const without = html(entities);
+
+		expect(withChoice).toContain('Tick all 2');
+		expect(withChoice).toContain('Untick all');
+		expect(withChoice).toContain('Recently deleted');
+		expect(without).not.toContain('Tick all');
 	});
 });

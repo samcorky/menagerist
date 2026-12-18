@@ -117,6 +117,7 @@ from app.modules.graph.application.delete_edge_type import (
     DeleteEdgeType,
     DeleteEdgeTypeCommand,
 )
+from app.modules.graph.application.delete_node import DeleteNode, DeleteNodeCommand
 from app.modules.graph.application.delete_unused_node_type import (
     DeleteUnusedNodeType,
     DeleteUnusedNodeTypeCommand,
@@ -996,6 +997,12 @@ class GraphPackTarget:
                 command, self._actor
             )
         return Created(entity_id=node.id, content=_node_content(node))
+
+    async def delete_item(self, item_id: uuid.UUID) -> None:
+        """Soft-delete the item, as deleting it by hand does."""
+        await DeleteNode(self._stores.uow(), self._access).handle(
+            DeleteNodeCommand(node_id=item_id), self._actor
+        )
 
     async def update_item(self, item_id: uuid.UUID, changes: Mapping[str, Any]) -> None:
         """Write `changes` into the item, keeping every attribute it does not name."""

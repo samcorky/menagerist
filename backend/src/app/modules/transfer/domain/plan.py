@@ -14,7 +14,8 @@ class PlanAction(StrEnum):
     too. Neither stops the rest being applied. `UPDATE` is an item an earlier import
     made whose source has since changed fields that the person has not edited.
     `MISSING` is an item an earlier import made that the source no longer holds; it
-    is only reported, and applying leaves it as it is.
+    is only reported, and applying leaves it as it is, unless the person chose to
+    delete it: then it is a `DELETE`, which applying moves to Recently deleted.
     """
 
     CREATE = "create"
@@ -24,6 +25,7 @@ class PlanAction(StrEnum):
     CONFLICT = "conflict"
     AMBIGUOUS = "ambiguous"
     MISSING = "missing"
+    DELETE = "delete"
 
 
 class ClashPolicy(StrEnum):

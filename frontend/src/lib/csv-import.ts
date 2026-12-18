@@ -321,12 +321,25 @@ function count(n: number): string {
 	return n.toLocaleString('en-GB');
 }
 
-/** "Add 1,204 items", "Update 3 items" or "Add 2 items and update 3". */
-export function confirmText(added: number, updated = 0): string {
-	const items = (n: number) => `${count(n)} ${n === 1 ? 'item' : 'items'}`;
-	if (updated === 0) return `Add ${items(added)}`;
-	if (added === 0) return `Update ${items(updated)}`;
-	return `Add ${items(added)} and update ${count(updated)}`;
+/** How many items going ahead would delete, because the person chose to. */
+export function itemsToDelete(plan: ImportPlan): number {
+	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'delete').length;
+}
+
+/** "Add 1,204 items", "Update 3 items", "Add 2 items, update 3 and delete 1". */
+export function confirmText(added: number, updated = 0, deleted = 0): string {
+	const steps = [
+		[added, 'add'],
+		[updated, 'update'],
+		[deleted, 'delete']
+	].filter(([n]) => (n as number) > 0) as [number, string][];
+	if (steps.length === 0) return 'Add 0 items';
+	const words = steps.map(([n, verb], index) =>
+		index === 0 ? `${verb} ${count(n)} ${n === 1 ? 'item' : 'items'}` : `${verb} ${count(n)}`
+	);
+	const text =
+		words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** "1,204 rows, 6 columns". */
@@ -358,22 +371,26 @@ export function encodingName(encoding: CsvEncoding): string {
 export function addedText(result: {
 	items_added: number;
 	items_updated?: number;
+	items_deleted?: number;
 	connections_added: number;
 }): string {
 	const count = (n: number, one: string, many: string) =>
 		`${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 	const updated = result.items_updated ?? 0;
+	const deleted = result.items_deleted ?? 0;
 	const parts = [];
-	if (result.items_added > 0 || updated === 0) {
+	if (result.items_added > 0 || (updated === 0 && deleted === 0)) {
 		parts.push(count(result.items_added, 'item', 'items'));
 	}
 	if (result.connections_added > 0) {
 		parts.push(count(result.connections_added, 'connection', 'connections'));
 	}
-	const added = parts.length > 0 ? `Added ${parts.join(' and ')}` : '';
-	if (updated === 0) return added;
-	const brought = `updated ${count(updated, 'item', 'items')}`;
-	return added ? `${added}, ${brought}` : `Updated ${count(updated, 'item', 'items')}`;
+	const segments = [];
+	if (parts.length > 0) segments.push(`added ${parts.join(' and ')}`);
+	if (updated > 0) segments.push(`updated ${count(updated, 'item', 'items')}`);
+	if (deleted > 0) segments.push(`deleted ${count(deleted, 'item', 'items')}`);
+	const text = segments.join(', ');
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** What a queued import is waiting for: `ahead` imports run before it. */

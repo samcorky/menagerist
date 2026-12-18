@@ -15,7 +15,8 @@ class PlanAction(StrEnum):
 
     `ambiguous` rows are skipped, with the reason, while the rest is installed. An
     `update` is an item an earlier import made whose source has changed. A `missing`
-    item was imported earlier and the source no longer holds it; it is only reported.
+    item was imported earlier and the source no longer holds it; it is only
+    reported, or `delete` when you chose to delete it.
     """
 
     CREATE = "create"
@@ -25,6 +26,7 @@ class PlanAction(StrEnum):
     CONFLICT = "conflict"
     AMBIGUOUS = "ambiguous"
     MISSING = "missing"
+    DELETE = "delete"
 
 
 class PlannedEntityResponse(BaseModel):

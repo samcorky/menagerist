@@ -99,7 +99,14 @@ class ImportOptionsBody(RequestModel):
         default=False,
         description="Whether the file is everything the source has. Items imported "
         + "earlier that it no longer holds are then listed as `missing`; they are "
-        + "never deleted. Needs `key_field`.",
+        + "kept unless their keys are in `delete_missing`. Needs `key_field`.",
+    )
+    delete_missing: list[str] = Field(
+        default_factory=list,
+        description="Keys of items listed as `missing` that are to be deleted. They "
+        + "move to Recently deleted. Keys not listed as missing are ignored, and "
+        + "none is honoured without `whole_source`.",
+        max_length=10_000,
     )
 
     def to_domain(self) -> ImportOptions:
@@ -113,6 +120,7 @@ class ImportOptionsBody(RequestModel):
             restore=tuple(self.restore),
             connections=tuple(c.to_domain() for c in self.connections),
             whole_source=self.whole_source,
+            delete_missing=tuple(self.delete_missing),
         )
 
 
@@ -178,6 +186,7 @@ class ItemImportResponse(BaseModel):
                 else ItemImportResultResponse(
                     items_added=outcome.items_added,
                     items_updated=outcome.items_updated,
+                    items_deleted=outcome.items_deleted,
                     connections_added=outcome.connections_added,
                 )
             ),

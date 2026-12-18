@@ -52,6 +52,7 @@ class ImportOptions:
     restore: tuple[str, ...] = ()
     connections: tuple[ConnectionColumn, ...] = ()
     whole_source: bool = False
+    delete_missing: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -61,6 +62,7 @@ class ImportOutcome:
     items_added: int
     connections_added: int
     items_updated: int = 0
+    items_deleted: int = 0
 
 
 @dataclass(kw_only=True, eq=False)

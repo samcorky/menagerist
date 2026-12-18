@@ -940,3 +940,75 @@ async def test_another_persons_items_are_not_reported_missing(shared: Shared) ->
     )
 
     assert await _missing(plan) == []
+
+
+async def _two_then_one(
+    shared: Shared, *, delete: frozenset[str]
+) -> tuple[Plan, InMemorySourceLinkRepository, BundleExtras]:
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2", name="Gone")),
+        _extras(links),
+    )
+    extras = BundleExtras(links=links, owner_id=ALICE.id, delete=delete)
+    return (
+        await _import(t, _bundle(_film("a", "k1", upc="k1"), whole=True), extras),
+        links,
+        extras,
+    )
+
+
+async def test_a_missing_item_the_person_chose_is_deleted_and_stays_gone(
+    shared: Shared,
+) -> None:
+    """It moves to Recently deleted, and a later import does not bring it back."""
+    plan, links, _ = await _two_then_one(shared, delete=frozenset({"k2"}))
+
+    [chosen] = plan.with_action(PlanAction.DELETE)
+    assert (chosen.source_key, chosen.label) == ("k2", "Gone")
+    live = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert [n.name for n in live] == ["Alien"]
+    t = shared.targets(ALICE)
+    again = await _plan(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+    assert _reason(again, "b") == "You deleted this after importing it."
+
+
+async def test_only_the_keys_chosen_are_deleted(shared: Shared) -> None:
+    """Another missing item, and a key nothing lists, are left alone."""
+    plan, _, _ = await _two_then_one(shared, delete=frozenset({"nothing"}))
+
+    assert plan.with_action(PlanAction.DELETE) == ()
+    assert len(await _missing(plan)) == 1
+    live = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    assert len(live) == 2
+
+
+async def test_missing_and_deleted_items_are_not_counted_as_skipped(
+    shared: Shared,
+) -> None:
+    """They are not the file's rows: the result counts what was deleted."""
+    t = shared.targets(ALICE)
+    links = InMemorySourceLinkRepository()
+    await _import(
+        t,
+        _bundle(_film("a", "k1", upc="k1"), _film("b", "k2", upc="k2")),
+        _extras(links),
+    )
+    bundle = _bundle(_film("a", "k1", upc="k1"), whole=True)
+    extras = BundleExtras(links=links, owner_id=ALICE.id, delete=frozenset({"k2"}))
+    plan = await _plan(t, bundle, extras)
+
+    applied = await apply_bundle(plan, bundle, t.presets, t.graph, extras=extras)
+
+    assert applied.deleted == 1
+    assert applied.skipped[EntityKind.ITEM] == 1

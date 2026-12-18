@@ -422,6 +422,7 @@ async def test_a_run_creates_the_items_and_says_so(
     assert body["result"] == {
         "items_added": 2,
         "items_updated": 0,
+        "items_deleted": 0,
         "connections_added": 0,
     }
     nodes = await shared.graph_repos.nodes.list(
@@ -525,6 +526,38 @@ async def test_a_whole_source_lists_what_the_file_no_longer_has(
     assert gone["matched_name"] == "Alien #1"
 
 
+async def test_a_chosen_missing_item_is_deleted_by_the_import(
+    instance: Instance, shared: Shared
+) -> None:
+    """Only with the whole source, and the result says how many went."""
+    client = _with_type(instance)
+    await _run(instance, client, KEYED, key_field="name")
+    smaller = b"title,signed_on,authenticated\n"
+
+    ignored = await _run(
+        instance, client, smaller, key_field="name", delete_missing=["Alien #1"]
+    )
+    kept = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+    done = await _run(
+        instance,
+        client,
+        smaller,
+        key_field="name",
+        whole_source=True,
+        delete_missing=["Alien #1"],
+    )
+    gone = await shared.graph_repos.nodes.list(
+        after=None, limit=10, scope=ContentFilter.everyone()
+    )
+
+    assert ignored["result"]["items_deleted"] == 0
+    assert len(kept) == 1
+    assert done["result"]["items_deleted"] == 1
+    assert gone == []
+
+
 CONNECT_FILE: dict[str, Any] = {
     **TYPE_FILE,
     "relationship_types": [{"ref": "signed", "slug": "signed", "label": "Signed"}],
@@ -562,5 +595,6 @@ async def test_an_import_with_a_connection_column_reports_connections_added(
     assert body["result"] == {
         "items_added": 3,
         "items_updated": 0,
+        "items_deleted": 0,
         "connections_added": 2,
     }

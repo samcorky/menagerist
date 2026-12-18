@@ -2,6 +2,7 @@
 	import type { PlannedEntityResponse } from '$lib/api/client';
 	import { LISTED, summarisePlan, type ImportPlan, type PlanGroup } from '$lib/import-plan';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 
 	let {
 		plan,
@@ -12,6 +13,7 @@
 		busyLabel = 'Adding…',
 		cancelLabel = 'Cancel',
 		fieldTitles = {},
+		onChooseDelete,
 		onCancel,
 		onConfirm
 	}: {
@@ -26,6 +28,8 @@
 		cancelLabel?: string;
 		/** What people call each field a recognised row lists as changed, by its plan key. */
 		fieldTitles?: Record<string, string>;
+		/** Given when items the source no longer holds can be chosen for deleting, by key. */
+		onChooseDelete?: (keys: string[], on: boolean) => void;
 		onCancel: () => void;
 		onConfirm: () => void;
 	} = $props();
@@ -37,6 +41,9 @@
 	const updatingShown = $derived(summary ? summary.updating.slice(0, LISTED) : []);
 	const haveShown = $derived(summary ? summary.have.slice(0, LISTED) : []);
 	const missingShown = $derived(summary ? summary.missing.slice(0, LISTED) : []);
+	const allKeys = $derived(
+		summary ? summary.missing.flatMap((e) => (e.source_key ? [e.source_key] : [])) : []
+	);
 	const skippedShown = $derived(summary ? summary.skipped.slice(0, LISTED) : []);
 
 	/** Why it is left as you have it: the reason, what it is called now and what changed. */
@@ -131,17 +138,57 @@
 			<section class="space-y-1" aria-label="No longer in the file">
 				<h3 class="text-sm font-medium">No longer in the file</h3>
 				<p class="text-xs text-muted-foreground">
-					You imported {summary.missing.length === 1 ? 'this' : 'these'} before. They are kept as they
-					are; delete any you no longer want yourself.
+					You imported {summary.missing.length === 1 ? 'this' : 'these'} before.
+					{#if onChooseDelete}
+						They are kept unless you tick them. Ticked ones go to Recently deleted, where they can
+						be restored, along with their connections.
+					{:else}
+						They are kept as they are.
+					{/if}
 				</p>
 				<ul class="space-y-1 text-sm text-muted-foreground">
-					{#each missingShown as entity (entity.kind + entity.ref)}
-						<li>{entity.label}</li>
+					{#each missingShown as entity, index (entity.kind + entity.ref)}
+						<li class="flex items-center gap-2 pointer-coarse:min-h-11">
+							{#if onChooseDelete && entity.source_key}
+								<Checkbox
+									id={`plan-delete-${index}`}
+									checked={entity.action === 'delete'}
+									onCheckedChange={(on) => onChooseDelete([entity.source_key!], on === true)}
+								/>
+								<label for={`plan-delete-${index}`}>{entity.label}</label>
+							{:else}
+								{entity.label}
+							{/if}
+						</li>
 					{/each}
 					{#if summary.missing.length > missingShown.length}
 						<li>and {summary.missing.length - missingShown.length} more</li>
 					{/if}
 				</ul>
+				{#if onChooseDelete}
+					<div class="flex flex-wrap gap-2 pt-1">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							class="pointer-coarse:h-11"
+							onclick={() => onChooseDelete(allKeys, true)}
+						>
+							Tick all {summary.missing.length}
+						</Button>
+						{#if summary.missing.some((e) => e.action === 'delete')}
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								class="pointer-coarse:h-11"
+								onclick={() => onChooseDelete(allKeys, false)}
+							>
+								Untick all
+							</Button>
+						{/if}
+					</div>
+				{/if}
 			</section>
 		{/if}
 		{#if summary.skipped.length > 0}

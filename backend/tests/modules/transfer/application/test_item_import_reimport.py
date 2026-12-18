@@ -102,6 +102,7 @@ def _request(
     header: str = HEADER,
     restore: tuple[str, ...] = (),
     whole_source: bool = False,
+    delete_missing: tuple[str, ...] = (),
 ) -> ItemImportRequest:
     return ItemImportRequest(
         data=(header + body).encode(),
@@ -110,6 +111,7 @@ def _request(
         key_field=key_field,
         restore=restore,
         whole_source=whole_source,
+        delete_missing=delete_missing,
     )
 
 
@@ -367,3 +369,25 @@ async def test_a_file_with_a_problem_row_reports_nothing_missing(
 
     assert plan.with_action(PlanAction.MISSING) == ()
     assert plan.blockers
+
+
+async def test_a_missing_row_is_deleted_only_when_chosen(shared: Shared) -> None:
+    """Choosing its key moves the item to Recently deleted; the others stay."""
+    world = await _world(shared)
+    await world.run(_request("A1,Alien,1\nA2,Aliens,2\nA3,Alien 3,3\n"))
+
+    await world.run(_request("A1,Alien,1\n", whole_source=True, delete_missing=("A2",)))
+
+    assert await _names(shared) == ["Alien", "Alien 3"]
+
+
+async def test_a_deleted_key_is_ignored_without_the_whole_source(
+    shared: Shared,
+) -> None:
+    """A partial file never deletes, whatever keys are sent."""
+    world = await _world(shared)
+    await world.run(_request("A1,Alien,1\nA2,Aliens,2\n"))
+
+    await world.run(_request("A1,Alien,1\n", delete_missing=("A2",)))
+
+    assert await _names(shared) == ["Alien", "Aliens"]

@@ -59,6 +59,7 @@ _ALREADY_IMPORTED = "Already imported."
 _SOURCE_CHANGED = "The source has changed it since it was imported."
 _DELETED = "You deleted this after importing it."
 _NOT_IN_SOURCE = "It is no longer in the source. It is kept as it is."
+_DELETING = "You chose to delete it. It goes to Recently deleted."
 _NO_KEY = "No key."
 _LEFT_OUT = "Left out: an item it joins is not being imported."
 _NAME_FOUND = "Matches your existing item."
@@ -85,6 +86,7 @@ class AppliedBundle:
     created: dict[EntityKind, int] = field(default_factory=dict)
     skipped: dict[EntityKind, int] = field(default_factory=dict)
     updated: int = 0
+    deleted: int = 0
 
     @property
     def total_created(self) -> int:
@@ -657,7 +659,8 @@ class _Planner:
     async def missing(self, graph: GraphTarget) -> None:
         """Report the items an earlier import made that a whole source no longer holds.
 
-        Only reported: nothing is deleted. An item the person deleted is not listed.
+        Only reported unless the person chose its key in `delete`, then it is planned
+        as deleted. An item the person deleted already is not listed.
         """
         keyed = self._keyed_items()
         if keyed is None or not keyed.source.whole:
@@ -671,12 +674,13 @@ class _Planner:
             if found is None:
                 continue
             name = _name_of(found, link.key)
+            deleting = link.key in self._extras.delete
             self._add(
                 EntityKind.ITEM,
                 f"missing-{link.key}",
                 name,
-                PlanAction.MISSING,
-                _NOT_IN_SOURCE,
+                PlanAction.DELETE if deleting else PlanAction.MISSING,
+                _DELETING if deleting else _NOT_IN_SOURCE,
                 matched=(link.entity_id, name),
                 source_key=link.key,
             )
@@ -863,6 +867,7 @@ async def apply_bundle(
     await applier.relationship_types()
     await applier.item_types()
     await applier.items()
+    await applier.delete_missing()
     await applier.connections()
     await applier.collections()
     await applier.covers()
@@ -887,6 +892,7 @@ class _Applier:
         self._extras = extras
         self._created: Counter[EntityKind] = Counter()
         self._updated = 0
+        self._deleted = 0
         self._actions: dict[tuple[EntityKind, str], PlanAction] = {}
         for e in plan.entities:
             self._actions.setdefault((e.kind, e.ref), e.action)
@@ -976,6 +982,13 @@ class _Applier:
                     spec, self._preset_ids, parent_slug=parent_slug
                 )
                 await self._made(kind, spec.ref, spec.label, created)
+
+    async def delete_missing(self) -> None:
+        """Move the items the person chose to delete to Recently deleted."""
+        for entity in self._plan.entities:
+            if entity.action is PlanAction.DELETE and entity.matched_id is not None:
+                await self._graph.delete_item(entity.matched_id)
+                self._deleted += 1
 
     async def items(self) -> None:
         """Create the items, or take back the ones an earlier install kept."""
@@ -1126,7 +1139,12 @@ class _Applier:
 
     def result(self) -> AppliedBundle:
         """Count what was created and what was left as the person had it."""
-        totals = Counter(e.kind for e in self._plan.entities)
+        # Items only reported or deleted are not the bundle's, so are not skipped ones.
+        totals = Counter(
+            e.kind
+            for e in self._plan.entities
+            if e.action not in (PlanAction.MISSING, PlanAction.DELETE)
+        )
         counted = [k for k in EntityKind if k in _ALWAYS_COUNTED or totals[k]]
         created = {kind: self._created[kind] for kind in counted}
         skipped = {kind: totals[kind] - created[kind] for kind in counted}
@@ -1137,4 +1155,5 @@ class _Applier:
             created=created,
             skipped=skipped,
             updated=self._updated,
+            deleted=self._deleted,
         )

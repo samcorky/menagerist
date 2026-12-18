@@ -247,7 +247,12 @@ class ItemImportResultResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
-                {"items_added": 1204, "items_updated": 3, "connections_added": 980}
+                {
+                    "items_added": 1204,
+                    "items_updated": 3,
+                    "items_deleted": 0,
+                    "connections_added": 980,
+                }
             ]
         }
     )
@@ -260,6 +265,10 @@ class ItemImportResultResponse(BaseModel):
         description="How many items you already had were brought up to date with "
         + "what the source changed, leaving what you edited."
     )
+    items_deleted: int = Field(
+        description="How many items the source no longer held were moved to Recently "
+        + "deleted, because you chose to."
+    )
     connections_added: int = Field(description="How many connections were added.")
 
     @classmethod
@@ -268,5 +277,6 @@ class ItemImportResultResponse(BaseModel):
         return cls(
             items_added=applied.created.get(EntityKind.ITEM, 0),
             items_updated=applied.updated,
+            items_deleted=applied.deleted,
             connections_added=applied.created.get(EntityKind.CONNECTION, 0),
         )

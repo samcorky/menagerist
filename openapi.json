@@ -54974,8 +54974,17 @@
           "whole_source": {
             "type": "boolean",
             "title": "Whole Source",
-            "description": "Whether the file is everything the source has. Items imported earlier that it no longer holds are then listed as `missing`; they are never deleted. Needs `key_field`.",
+            "description": "Whether the file is everything the source has. Items imported earlier that it no longer holds are then listed as `missing`; they are kept unless their keys are in `delete_missing`. Needs `key_field`.",
             "default": false
+          },
+          "delete_missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "title": "Delete Missing",
+            "description": "Keys of items listed as `missing` that are to be deleted. They move to Recently deleted. Keys not listed as missing are ignored, and none is honoured without `whole_source`."
           }
         },
         "additionalProperties": false,
@@ -55803,6 +55812,11 @@
             "title": "Items Updated",
             "description": "How many items you already had were brought up to date with what the source changed, leaving what you edited."
           },
+          "items_deleted": {
+            "type": "integer",
+            "title": "Items Deleted",
+            "description": "How many items the source no longer held were moved to Recently deleted, because you chose to."
+          },
           "connections_added": {
             "type": "integer",
             "title": "Connections Added",
@@ -55813,6 +55827,7 @@
         "required": [
           "items_added",
           "items_updated",
+          "items_deleted",
           "connections_added"
         ],
         "title": "ItemImportResultResponse",
@@ -55821,6 +55836,7 @@
           {
             "connections_added": 980,
             "items_added": 1204,
+            "items_deleted": 0,
             "items_updated": 3
           }
         ]
@@ -60055,10 +60071,11 @@
           "skip",
           "conflict",
           "ambiguous",
-          "missing"
+          "missing",
+          "delete"
         ],
         "title": "PlanAction",
-        "description": "What installing would do with one entity.\n\n`ambiguous` rows are skipped, with the reason, while the rest is installed. An\n`update` is an item an earlier import made whose source has changed. A `missing`\nitem was imported earlier and the source no longer holds it; it is only reported."
+        "description": "What installing would do with one entity.\n\n`ambiguous` rows are skipped, with the reason, while the rest is installed. An\n`update` is an item an earlier import made whose source has changed. A `missing`\nitem was imported earlier and the source no longer holds it; it is only\nreported, or `delete` when you chose to delete it."
       },
       "PlanBlockerResponse": {
         "properties": {

@@ -5,7 +5,14 @@ function entity(
 	kind: string,
 	label: string,
 	action:
-		'create' | 'update' | 'unchanged' | 'skip' | 'conflict' | 'ambiguous' | 'missing' = 'create',
+		| 'create'
+		| 'update'
+		| 'unchanged'
+		| 'skip'
+		| 'conflict'
+		| 'ambiguous'
+		| 'missing'
+		| 'delete' = 'create',
 	over: Partial<ImportPlan['entities'][number]> = {}
 ) {
 	return {
@@ -157,5 +164,14 @@ describe('items the file no longer has', () => {
 		expect(summary.missing.map((e) => e.label)).toEqual(['Aliens']);
 		expect(summary.have).toEqual([]);
 		expect(summary.canAdd).toBe(false);
+	});
+
+	it('can go ahead when only deleting what was chosen', () => {
+		const summary = summarisePlan(
+			plan({ entities: [entity('item', 'Aliens', 'delete'), entity('item', 'Alien', 'missing')] })
+		);
+
+		expect(summary.missing.map((e) => e.action)).toEqual(['delete', 'missing']);
+		expect(summary.canAdd).toBe(true);
 	});
 });

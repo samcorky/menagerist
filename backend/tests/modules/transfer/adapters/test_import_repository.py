@@ -50,6 +50,7 @@ OPTIONS = ImportOptions(
     key_field="name",
     restore=("A14",),
     whole_source=True,
+    delete_missing=("A2",),
     connections=(
         ConnectionColumn(
             column="signer",
