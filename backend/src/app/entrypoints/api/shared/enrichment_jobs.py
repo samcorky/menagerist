@@ -89,8 +89,9 @@ _CHECK_DEFINITION = JobDefinition(
     schedule_key=_CHECK_KEY,
     title="Check linked items against their sources",
     description=(
-        "Queues a run for each person that reads what the sources would put in "
-        + "their linked items and lists it on the Sources page. It writes nothing. "
+        "Queues a run for each person over their items that have sources: it links "
+        + "an item wherever a shared id leaves no doubt, then reads what the sources "
+        + "would put in it and lists that on the Sources page. It fills in nothing. "
         + "Off until a schedule is set."
     ),
 )
@@ -169,7 +170,7 @@ async def work_enrichment_queue(
 async def check_linked_items(
     actor: Actor, progress: ProgressReporter = NULL_PROGRESS
 ) -> None:
-    """Queue a fill run for each person with linked items due a check."""
+    """Queue a fill run for each person with items due a check."""
     factory = get_session_factory()
     await ScheduleFillRuns(
         create_enrichment_uow(factory),
@@ -178,6 +179,7 @@ async def check_linked_items(
             lambda: create_scheduling_uow(factory), JobRegistry([_DEFINITION])
         ),
         get_settings_reader(),
+        SessionItemTypes(factory),
     ).handle(ScheduleFillRunsCommand(), actor)
 
 

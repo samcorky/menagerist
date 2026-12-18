@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from app.shared_kernel.content_filter import ContentFilter
 
@@ -52,4 +52,14 @@ class ItemTypes(Protocol):
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> ItemType | None:
         """Return the type of the item, or `None` if the item cannot be seen."""
+        ...
+
+    async def owned_items_of(
+        self, type_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each owner and item whose type is one of these or a subtype of one.
+
+        Every owner in `scope`, by item id, for a pass that works through people's
+        items without a request of theirs.
+        """
         ...

@@ -22,6 +22,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
 from app.modules.enrichment.application.schedule_fill_runs import (
     ScheduleFillRuns,
@@ -34,6 +37,8 @@ from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     RunKind,
 )
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import System
 from app.shared_kernel.access_guard import InMemoryAccessGuard
@@ -71,6 +76,7 @@ class _World:
         )
         self.jobs = InMemoryJobQueue()
         self.preferences = _Preferences()
+        self.item_types = InMemoryItemTypes()
 
     async def link(self, owner: uuid.UUID, count: int = 1) -> list[uuid.UUID]:
         items = [uuid.uuid7() for _ in range(count)]
@@ -85,12 +91,41 @@ class _World:
     ) -> None:
         await self.repos.runs.add(EnrichmentRun.create(owner, kind, items, grants=None))
 
+    async def typed(
+        self,
+        owner: uuid.UUID,
+        count: int = 1,
+        *,
+        sourced: bool = True,
+        parent: TypeRef | None = None,
+    ) -> list[uuid.UUID]:
+        """Unlinked items of a new type, which has a source unless `sourced` is off."""
+        type_ref = TypeRef(
+            id=uuid.uuid7(),
+            slug="film",
+            parent_id=parent.id if parent else None,
+            field_keys=frozenset(),
+        )
+        self.item_types.add_type(owner, type_ref)
+        if sourced:
+            sourced_type = parent or type_ref
+            await self.repos.type_sources.replace_for_type(
+                sourced_type.id,
+                [TypeSource.create(owner, sourced_type.id, "tmdb", "movie", {})],
+                owner_id=owner,
+            )
+        items = [uuid.uuid7() for _ in range(count)]
+        for item in items:
+            self.item_types.add_item(owner, item, ItemType(type=type_ref))
+        return items
+
     async def schedule(self) -> int:
         return await ScheduleFillRuns(
             create_in_memory_enrichment_uow(self.repos),
             InMemoryAccessGuard(),
             self.jobs,
             self.preferences,  # type: ignore[arg-type]
+            self.item_types,
         ).handle(ScheduleFillRunsCommand(), SYSTEM_ACTOR)
 
     async def runs(self) -> list[EnrichmentRun]:
@@ -221,3 +256,60 @@ async def test_nothing_is_queued_when_everyone_has_turned_it_off(
 
     assert await world.schedule() == 0
     assert world.jobs.requests == []
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_with_a_source_but_no_link_are_checked_behind_the_linked_ones(
+    world: _World,
+) -> None:
+    """The run links what an id proves, so it covers items not linked yet."""
+    unlinked = await world.typed(ALICE, 2)
+    linked = await world.link(ALICE)
+
+    assert await world.schedule() == 1
+
+    assert (await world.runs())[0].item_ids == (*linked, *sorted(unlinked))
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_of_a_type_with_no_source_are_left_alone(world: _World) -> None:
+    """There is nothing to ask for them."""
+    await world.typed(ALICE, 2, sourced=False)
+
+    assert await world.schedule() == 0
+    assert await world.runs() == []
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_subtype_uses_its_parents_sources(world: _World) -> None:
+    """An item of a subtype is asked at the sources its parent type has."""
+    parent = TypeRef(
+        id=uuid.uuid7(), slug="media", parent_id=None, field_keys=frozenset()
+    )
+    child_items = await world.typed(ALICE, parent=parent)
+
+    assert await world.schedule() == 1
+    assert (await world.runs())[0].item_ids == tuple(child_items)
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_an_item_linked_already_is_in_the_run_once(world: _World) -> None:
+    """A linked item of a type with sources is not listed twice."""
+    (item,) = await world.typed(ALICE)
+    await world.repos.links.add(
+        EnrichmentLink.create(ALICE, item, "tmdb", "movie", "1", {})
+    )
+
+    assert await world.schedule() == 1
+    assert (await world.runs())[0].item_ids == (item,)
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_person_who_left_the_check_has_no_unlinked_items_checked(
+    world: _World,
+) -> None:
+    """The opt-out covers finding links too."""
+    await world.typed(ALICE)
+    world.preferences.off.add(ALICE)
+
+    assert await world.schedule() == 0
