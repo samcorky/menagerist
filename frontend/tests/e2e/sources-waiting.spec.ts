@@ -28,8 +28,8 @@ const run = (id: string, over: Record<string, unknown>) => ({
 	found_nothing: 0,
 	failed: 0,
 	created_at: '2026-12-18T09:00:00Z',
-	started_at: null,
-	finished_at: null,
+	started_at: '2026-12-18T09:00:00Z',
+	finished_at: '2026-12-18T09:05:00Z',
 	undone_at: null,
 	failure: null,
 	...over
@@ -70,9 +70,9 @@ test('Sources shows how many items wait, and the page lists where', async ({ pag
 	await page.getByRole('link', { name: '5 items are waiting for you' }).click();
 	await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
 	const matches = page.getByRole('region', { name: 'Matches to confirm' });
-	await expect(matches.getByText('2 items')).toBeVisible();
+	await expect(matches.getByText('2 items need you')).toBeVisible();
 	const fills = page.getByRole('region', { name: 'Ready to fill in' });
-	await expect(fills.getByText('3 items')).toBeVisible();
+	await expect(fills.getByText('3 items have details to fill in')).toBeVisible();
 	await page.waitForLoadState('networkidle');
 	await shot(page, 'waiting-page-desktop');
 
