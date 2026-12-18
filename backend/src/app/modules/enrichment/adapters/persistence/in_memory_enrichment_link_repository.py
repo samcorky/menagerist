@@ -68,6 +68,17 @@ class InMemoryEnrichmentLinkRepository:
                 found.setdefault(link.item_id, []).append(link)
         return found
 
+    async def list_linked_items(
+        self, *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each owner and item with at least one link, once, by item id."""
+        found = {
+            (link.owner_id, link.item_id)
+            for link in self._links.values()
+            if link.owner_id is not None and scope.covers(link.owner_id)
+        }
+        return sorted(found, key=lambda pair: pair[1])
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:

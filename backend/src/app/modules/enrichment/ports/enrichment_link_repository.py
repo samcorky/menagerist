@@ -52,6 +52,16 @@ class EnrichmentLinkRepository(Protocol):
         """
         ...
 
+    async def list_linked_items(
+        self, *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each owner and item with at least one link, once, by item id.
+
+        Item ids are time-ordered, so the oldest items come first. For the scheduled
+        check, which passes the scope covering everyone.
+        """
+        ...
+
     async def list_for_record(
         self, provider: str, external_id: str, *, scope: ContentFilter
     ) -> list[EnrichmentLink]:

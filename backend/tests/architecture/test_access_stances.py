@@ -82,6 +82,7 @@ EXPECTED_SYSTEM: frozenset[str] = frozenset(
         "transfer.RecordItemImportProgress",
         "transfer.RunQueuedImports",
         "enrichment.RunEnrichmentQueue",
+        "enrichment.ScheduleFillRuns",
         "enrichment.AssessEnrichmentQueue",
         "scheduling.GetWorkerStatus",
         "scheduling.GetJobNextRun",

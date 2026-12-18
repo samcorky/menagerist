@@ -100,6 +100,7 @@ def test_startup_log_does_not_contain_the_password(
         "TmdbSettings",
         "TvmazeSettings",
         "TransferSettings",
+        "EnrichmentScheduleSettings",
         "ViafSettings",
         "WikidataSettings",
     ]

@@ -330,6 +330,15 @@ How long uploaded import files are kept.
 | `MENAGERIST_TRANSFER_IMPORT_TTL_HOURS` | whole number | `24` | 1 or more | Deployment only | Hours to keep an uploaded CSV file and its import's result. A file is removed as soon as its import finishes; one never imported is removed after this long. |
 | `MENAGERIST_TRANSFER_PRUNE_IMPORTS_SCHEDULE` | cron schedule | `15 * * * *` | five fields; empty turns the job off | Admin setting | Cron expression for removing expired uploaded import files, in the instance timezone. Empty disables the job. |
 
+## Checking sources
+
+The scheduled check of linked items against their sources.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_ENRICHMENT_SCHEDULE` | cron schedule | empty | five fields; empty turns the job off | Admin setting | Cron expression, in the instance timezone, for checking each person's linked items against their sources. A check reads what the sources would put in each item and lists it on the Sources page; it writes nothing. Items checked in the last six days are left for a later check. Empty turns it off. |
+| `MENAGERIST_ENRICHMENT_SCHEDULED_CHECK` | true or false | `true` | any | Personal | Let the scheduled check look at your linked items against their sources. Turn it off to be left out of it; checking by hand still works. |
+
 ## Compose
 
 Read by Docker Compose from `.env` when it starts the stack, not by Menagerist. Recreate the stack after changing one.
