@@ -3068,6 +3068,12 @@ An item an earlier import made is compared field by field with the source now, b
 
 **Not done.** Finding items that are not linked yet (it needs a read of items by type across owners from the graph) and an opt-in to write automatically.
 
+## A bulk run follows each item type's sources (2026-12-18)
+
+**Decision.** Starting a run over several items does not ask which source to use. Each item is linked at the sources its own type is set to use ("Enrich from" on the item type), as a person opening the item would be offered, and a run reports per item what it did, including the sources it could not read (`failed`).
+
+**Why.** A selection can hold items of several types, and which sources suit each is already the type's setting; a second choice in the dialog would either override that for every type at once or leave some items with nothing to do. To keep to one source, turn the others off on the type, or select only items of one type.
+
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.

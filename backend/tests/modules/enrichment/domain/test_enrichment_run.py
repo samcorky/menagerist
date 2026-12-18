@@ -69,6 +69,17 @@ def test_results_move_it_on_and_the_summary_counts_them() -> None:
     assert made.next_item is None
 
 
+def test_the_summary_counts_the_items_a_source_could_not_be_read_for() -> None:
+    """Failed, whether or not the person has looked at it since."""
+    made = started(A, B, C)
+
+    made.record(ItemResult(item_id=A, failed=(("books", "timed out"),)))
+    made.record(ItemResult(item_id=B, failed=(("books", "timed out"),), reviewed=True))
+    made.record(ItemResult(item_id=C, linked=(LINK,)))
+
+    assert (made.failed, made.to_review, made.found_nothing) == (2, 1, 0)
+
+
 def test_a_result_for_any_other_item_is_ignored() -> None:
     """A late answer cannot shift the run on."""
     made = started()

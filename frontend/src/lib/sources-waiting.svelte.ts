@@ -1,4 +1,9 @@
 import { listEnrichmentRuns, type RunSummaryResponse } from '$lib/api/client';
+import { preferences } from '$lib/preferences.svelte';
+
+// When the person last opened the page listing what is waiting: a hidden per-person setting, so
+// the badge clears on every device.
+const SEEN_KEY = 'enrichment.waiting_seen_at';
 
 /** The most runs read when counting; more than this many with work waiting is unlikely. */
 const RUNS_READ = 100;
@@ -6,6 +11,19 @@ const RUNS_READ = 100;
 /** How many items a run leaves for the person: matches to confirm and details to fill in. */
 export const waitingIn = (run: Pick<RunSummaryResponse, 'to_review' | 'to_fill' | 'undone_at'>) =>
 	run.undone_at ? 0 : run.to_review + run.to_fill;
+
+/** When a run left what it left: its end, or its start while it is still going. */
+const leftAt = (run: Pick<RunSummaryResponse, 'finished_at' | 'started_at' | 'created_at'>) =>
+	Date.parse(run.finished_at ?? run.started_at ?? run.created_at);
+
+/** Whether a run's leavings came after `seen` (an ISO time, or empty for never). */
+export function isNewSince(
+	run: Pick<RunSummaryResponse, 'finished_at' | 'started_at' | 'created_at'>,
+	seen: string
+): boolean {
+	const since = Date.parse(seen);
+	return Number.isNaN(since) || leftAt(run) > since;
+}
 
 /**
  * What the person's runs leave them to do, read for the Sources badge in the sidebar and the
@@ -20,6 +38,17 @@ class SourcesWaiting {
 	/** Items waiting across every run. */
 	get count(): number {
 		return this.runs.reduce((sum, run) => sum + waitingIn(run), 0);
+	}
+
+	/** Items waiting that came after the page listing them was last opened: the badge. */
+	get fresh(): number {
+		const seen = String(preferences.value(SEEN_KEY) ?? '');
+		return this.runs.reduce((sum, run) => sum + (isNewSince(run, seen) ? waitingIn(run) : 0), 0);
+	}
+
+	/** Note that the person has now seen what is waiting, so the badge clears. */
+	markSeen(): Promise<unknown> {
+		return preferences.save(SEEN_KEY, new Date().toISOString());
 	}
 
 	/** Read the runs, once; `refresh` reads them again. */

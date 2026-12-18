@@ -33188,6 +33188,7 @@
                   "to_fill": 0,
                   "filled": 0,
                   "found_nothing": 9,
+                  "failed": 2,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
                   "results": [
@@ -33489,6 +33490,7 @@
                   {
                     "created_at": "2026-12-04T19:00:00Z",
                     "done": 84,
+                    "failed": 2,
                     "filled": 0,
                     "found_nothing": 9,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -33730,6 +33732,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "failed": 2,
                   "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -33984,6 +33987,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "failed": 2,
                   "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -34228,6 +34232,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "failed": 2,
                   "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -34472,6 +34477,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "failed": 2,
                   "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -34729,6 +34735,7 @@
                   "run": {
                     "created_at": "2026-12-04T19:00:00Z",
                     "done": 84,
+                    "failed": 2,
                     "filled": 0,
                     "found_nothing": 9,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -35201,6 +35208,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "failed": 2,
                   "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -49794,6 +49802,7 @@
             "run": {
               "created_at": "2026-12-04T19:00:00Z",
               "done": 84,
+              "failed": 2,
               "filled": 0,
               "found_nothing": 9,
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -62374,6 +62383,11 @@
             "title": "Found Nothing",
             "description": "Items nothing was found for."
           },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "description": "Items a source could not be read for; they are among those waiting for the person to try again."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -62452,6 +62466,7 @@
           "to_fill",
           "filled",
           "found_nothing",
+          "failed",
           "created_at",
           "results"
         ],
@@ -62461,6 +62476,7 @@
           {
             "created_at": "2026-12-04T19:00:00Z",
             "done": 84,
+            "failed": 2,
             "filled": 0,
             "found_nothing": 9,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
@@ -62556,6 +62572,11 @@
             "title": "Found Nothing",
             "description": "Items nothing was found for."
           },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "description": "Items a source could not be read for; they are among those waiting for the person to try again."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -62626,6 +62647,7 @@
           "to_fill",
           "filled",
           "found_nothing",
+          "failed",
           "created_at"
         ],
         "title": "RunSummaryResponse",
@@ -62634,6 +62656,7 @@
           {
             "created_at": "2026-12-04T19:00:00Z",
             "done": 84,
+            "failed": 2,
             "filled": 0,
             "found_nothing": 9,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",

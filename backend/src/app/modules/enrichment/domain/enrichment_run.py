@@ -171,6 +171,11 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
         return sum(bool(result.written) for result in self.results)
 
     @property
+    def failed(self) -> int:
+        """How many items a source could not be read for, reviewed or not."""
+        return sum(bool(result.failed) for result in self.results)
+
+    @property
     def found_nothing(self) -> int:
         """How many items it could do nothing for, with nothing to review."""
         return sum(

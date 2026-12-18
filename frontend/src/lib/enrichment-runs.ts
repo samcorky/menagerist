@@ -33,7 +33,8 @@ export function runCounts(run: Run): string {
 		run.to_fill > 0 && `${run.to_fill} ${run.to_fill === 1 ? 'has' : 'have'} details to fill in`,
 		run.filled > 0 && `${run.filled} filled in`,
 		run.to_review > 0 && `${run.to_review} ${run.to_review === 1 ? 'needs' : 'need'} you`,
-		run.found_nothing > 0 && `${run.found_nothing} nothing found`
+		run.found_nothing > 0 && `${run.found_nothing} nothing found`,
+		run.failed > 0 && `${run.failed} could not be read`
 	].filter(Boolean);
 	return parts.join(' · ') || 'Nothing yet';
 }
