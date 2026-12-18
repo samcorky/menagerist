@@ -190,7 +190,7 @@ test('a list is combined or taken from one source', async ({ page, request }) =>
 				offers: offers('genres', ['Rock'], ['Rock', 'Pop']),
 				proposed: ['Rock', 'Pop'],
 				chosen_from: ['wikidata', 'tmdb'],
-				default_pick: 'wikidata',
+				default_pick: null,
 				status: 'new',
 				ticked: true
 			},
