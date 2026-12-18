@@ -39,6 +39,7 @@ jobs:
           sparse-checkout: |
             pyproject.toml
             scripts/ci_changes.py
+            scripts/ci_changes.py.lock
           sparse-checkout-cone-mode: false
 
       - name: Install uv
@@ -654,6 +655,7 @@ jobs:
             .github/actions/trivy
             .trivyignore.yaml
             scripts/trivy_comment.py
+            scripts/trivy_comment.py.lock
             pyproject.toml
           sparse-checkout-cone-mode: false
 
