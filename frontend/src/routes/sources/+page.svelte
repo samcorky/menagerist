@@ -91,11 +91,18 @@
 	const skeleton = delayedLoading();
 	$effect(() => skeleton.set(loading));
 
+	// Read again on opening the page and on coming back to it, so a source an administrator has
+	// since turned on is searched without a reload.
 	$effect(() => {
-		void enrichmentSources.load().then(() => (ready = true));
+		void enrichmentSources.load(true).then(() => (ready = true));
 		void loadItemTypes()
 			.then((loaded) => (types = loaded))
 			.catch(() => {});
+		const back = () => {
+			if (document.visibilityState === 'visible') void enrichmentSources.load(true);
+		};
+		document.addEventListener('visibilitychange', back);
+		return () => document.removeEventListener('visibilitychange', back);
 	});
 
 	// A new search, or another kind, starts again from the first records.
