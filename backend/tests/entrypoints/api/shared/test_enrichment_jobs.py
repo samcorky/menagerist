@@ -1,15 +1,60 @@
 """The enrichment queue's job, as the worker runs it."""
 
+import uuid
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.entrypoints.api.shared import enrichment_jobs
 from app.entrypoints.api.shared.job_catalogue import get_job_catalogue
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
+    InMemoryEnrichmentLinkRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
+    InMemoryEnrichmentRunRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
+    InMemoryRejectedMatchRepository,
+)
+from app.modules.enrichment.adapters.persistence.in_memory_type_source_repository import (  # noqa: E501
+    InMemoryTypeSourceRepository,
+)
+from app.modules.enrichment.adapters.persistence.unit_of_work import (
+    create_in_memory_enrichment_uow,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
+    InMemoryItemFields,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
+from app.modules.enrichment.adapters.platform.in_memory_item_types import (
+    InMemoryItemTypes,
+)
+from app.modules.enrichment.adapters.platform.in_memory_provider_settings import (
+    InMemoryProviderSettings,
+)
+from app.modules.enrichment.adapters.providers.in_memory_provider import (
+    InMemoryEnrichmentProvider,
+)
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
+from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.run_enrichment_queue import RunEnrichmentQueue
-from app.shared_kernel.actor import SYSTEM_ACTOR
+from app.modules.enrichment.domain.conversion import TargetKind
+from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
+from app.modules.enrichment.domain.type_source import TypeSource
+from app.modules.enrichment.ports.item_types import ItemType, TypeRef
+from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.jobs import Lane, Overlap
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
 
 
 def test_the_job_is_in_the_catalogue_and_coalesces() -> None:
@@ -30,3 +75,91 @@ async def test_the_job_works_an_empty_queue(db_session: object) -> None:
         await enrichment_jobs.work_enrichment_queue(SYSTEM_ACTOR)
 
     handle.assert_awaited_once()
+
+
+ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
+FILM = TypeRef(id=uuid.uuid4(), slug="film", parent_id=None, field_keys=frozenset())
+ITEM = uuid.uuid4()
+
+
+async def _planner(
+    *, linked: bool, year: object | None = None
+) -> Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]]:
+    """A fill planner over one film item, with `films` as its type's source."""
+    repos = EnrichmentRepos(
+        links=InMemoryEnrichmentLinkRepository(),
+        type_sources=InMemoryTypeSourceRepository(),
+        runs=InMemoryEnrichmentRunRepository(),
+        rejections=InMemoryRejectedMatchRepository(),
+    )
+    uow = create_in_memory_enrichment_uow(repos)
+    item_types = InMemoryItemTypes()
+    item_types.add_type(ALICE.id, FILM)
+    item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
+    items = InMemoryItemFields()
+    items.add(
+        ALICE.id,
+        ITEM,
+        ItemSnapshot(
+            name="The Matrix",
+            description=None,
+            tags=[],
+            attributes={} if year is None else {"year": year},
+            version=datetime(2026, 12, 5, 12, tzinfo=UTC),
+            fields={
+                "name": FieldInfo(kind=TargetKind.TEXT, label="Name"),
+                "year": FieldInfo(kind=TargetKind.PARTIAL_DATE, label="Year"),
+            },
+        ),
+    )
+    info = ProviderInfo(
+        key="films", label="Films", kinds=(RecordKind(key="movie", label="Movies"),)
+    )
+    registry = ProviderRegistry(
+        [
+            InMemoryEnrichmentProvider(
+                info, {"movie": {"films-1": ("M", {"year": "1999-03-31"})}}
+            )
+        ]
+    )
+    async with uow as open_repos:
+        await open_repos.type_sources.replace_for_type(
+            FILM.id,
+            [TypeSource.create(ALICE.id, FILM.id, "films", "movie", {}, 0)],
+            owner_id=ALICE.id,
+        )
+        if linked:
+            await open_repos.links.add(
+                EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "films-1", {})
+            )
+        await uow.commit()
+    return enrichment_jobs.fill_planner(
+        lambda: create_in_memory_enrichment_uow(repos),
+        InMemoryAccessGuard(),
+        registry,
+        InMemoryProviderSettings(["films"]),
+        item_types,
+        items,
+        InMemoryItemPictures(),
+    )
+
+
+async def test_the_fill_planner_names_the_fields_the_review_ticks() -> None:
+    """The run reads what a person's review would tick, and writes nothing."""
+    plan = await _planner(linked=True)
+
+    assert await plan(ITEM, ALICE) == ("year",)
+
+
+async def test_the_fill_planner_leaves_out_what_the_review_does_not_tick() -> None:
+    """A field the item already holds differently is the person's to decide."""
+    plan = await _planner(linked=True, year="1998")
+
+    assert await plan(ITEM, ALICE) == ()
+
+
+async def test_the_fill_planner_has_nothing_for_an_item_that_is_not_matched() -> None:
+    """With no match at any source there is nothing to fill from."""
+    plan = await _planner(linked=False)
+
+    assert await plan(ITEM, ALICE) == ()

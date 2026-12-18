@@ -202,6 +202,7 @@ const rowOf = (status: string, ticked: boolean) => ({
 	offers: [],
 	proposed: '1999',
 	chosen_from: ['tmdb'],
+	default_pick: 'tmdb',
 	status,
 	ticked
 });

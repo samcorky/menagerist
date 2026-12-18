@@ -13,8 +13,14 @@ from app.entrypoints.api.shared.http.http_headers import (
 from app.entrypoints.api.shared.http.parameters import NewestFirstPageParams, NodeId
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
+from app.modules.enrichment.adapters.api.dependencies import (
+    get_apply_run_fills_use_case,
+)
 from app.modules.enrichment.adapters.api.enrichment.run_schemas import (
     RUN_EXAMPLE,
+    ApplyRunFillsRequest,
+    ApplyRunFillsResponse,
+    RunFillFailureResponse,
     RunResponse,
     RunSummaryResponse,
     StartRunRequest,
@@ -29,6 +35,10 @@ from app.modules.enrichment.adapters.api.run_dependencies import (
     get_resume_run_use_case,
     get_start_run_use_case,
     get_undo_run_use_case,
+)
+from app.modules.enrichment.application.apply_run_fills import (
+    ApplyRunFills,
+    ApplyRunFillsCommand,
 )
 from app.modules.enrichment.application.enrichment_runs import (
     CancelEnrichmentRun,
@@ -177,6 +187,41 @@ async def cancel_enrichment_run(
     """End a run after the item in hand, keeping what it did."""
     command = EnrichmentRunCommand(run_id=run_id)
     return RunResponse.from_domain(await use_case.handle(command, actor))
+
+
+@router.post(
+    "/{run_id}/apply",
+    response_model=ApplyRunFillsResponse,
+    operation_id="apply_enrichment_run_fills",
+    responses={**_CHANGE},
+)
+async def apply_enrichment_run_fills(
+    run_id: RunId,
+    body: ApplyRunFillsRequest,
+    use_case: Annotated[ApplyRunFills, Depends(get_apply_run_fills_use_case)],
+    actor: _ActorDep,
+) -> ApplyRunFillsResponse:
+    """Write what a fill run found into its items, as ticking every default would.
+
+    Each item is read from its sources again and written as a review would, so what
+    goes in is what they say now and an item you changed meanwhile is left alone and
+    reported. Each write can be undone from the item.
+    """
+    result = await use_case.handle(
+        ApplyRunFillsCommand(
+            run_id=run_id,
+            item_ids=None if body.item_ids is None else tuple(body.item_ids),
+        ),
+        actor,
+    )
+    return ApplyRunFillsResponse(
+        run=RunResponse.from_domain(result.run),
+        filled=result.filled,
+        failed=[
+            RunFillFailureResponse(item_id=item_id, reason=reason)
+            for item_id, reason in result.failed
+        ],
+    )
 
 
 @router.post(

@@ -36,6 +36,7 @@ const row = (over: Partial<CombinedRowResponse> = {}): CombinedRowResponse => ({
 	status: 'new',
 	ticked: true,
 	combined: false,
+	default_pick: 'wiki',
 	...over
 });
 
@@ -46,6 +47,7 @@ const list = (over: Partial<CombinedRowResponse> = {}) =>
 		combined: true,
 		proposed: ['One', 'Two'],
 		chosen_from: ['wiki', 'films'],
+		default_pick: null,
 		...over
 	});
 
@@ -249,7 +251,12 @@ describe('choosing whose list to take', () => {
 	});
 
 	it('takes an uncombined list from the first source', () => {
-		const tracks = list({ outcome: 'differ', combined: false, chosen_from: ['wiki'] });
+		const tracks = list({
+			outcome: 'differ',
+			combined: false,
+			default_pick: 'wiki',
+			chosen_from: ['wiki']
+		});
 		const { picks } = choicesFor(review([tracks]), new Set(), { ticks: {}, picks: {} });
 		expect(picks.aka).toBe('wiki');
 	});

@@ -1205,6 +1205,7 @@ COMBINED_ROW_EXAMPLE: dict[str, Any] = {
     "chosen_from": ["tmdb"],
     "status": "conflict",
     "ticked": False,
+    "default_pick": "tmdb",
     "combined": False,
 }
 SOURCE_STATE_EXAMPLE: dict[str, Any] = {
@@ -1384,6 +1385,10 @@ class CombinedRowResponse(BaseModel):
         description="How the proposed value stands against the item."
     )
     ticked: bool = Field(description="Whether the review accepts it by default.")
+    default_pick: str | None = Field(
+        description="The source whose value is taken unless another is picked; "
+        + "`null` for a list that takes every source's entries."
+    )
 
     @classmethod
     def from_domain(cls, row: CombinedRow) -> CombinedRowResponse:
@@ -1397,6 +1402,7 @@ class CombinedRowResponse(BaseModel):
             chosen_from=list(row.chosen_from),
             status=row.status,
             ticked=row.ticked,
+            default_pick=row.default_pick,
             combined=row.combined,
         )
 

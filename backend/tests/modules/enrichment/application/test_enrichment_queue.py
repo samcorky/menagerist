@@ -59,6 +59,7 @@ from app.shared_kernel.access import Content, System
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.job_queue import InMemoryJobQueue
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
@@ -104,6 +105,22 @@ class _Linker:
         )
 
 
+class _Filler:
+    """Stands in for reading what an item's sources would fill in."""
+
+    def __init__(self) -> None:
+        self.found: dict[uuid.UUID, tuple[str, ...]] = {}
+        self.fails: dict[uuid.UUID, Exception] = {}
+        self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
+
+    async def __call__(self, item_id: uuid.UUID, actor: Actor) -> tuple[str, ...]:
+        """Return the scripted fields for the item, or raise its scripted failure."""
+        self.calls.append((actor.id, item_id))
+        if item_id in self.fails:
+            raise self.fails[item_id]
+        return self.found.get(item_id, ())
+
+
 class _Actors:
     def __init__(self) -> None:
         self.gone: set[uuid.UUID] = set()
@@ -126,6 +143,7 @@ class _World:
         )
         self.jobs = InMemoryJobQueue()
         self.linker = _Linker(self)
+        self.filler = _Filler()
         self.actors = _Actors()
         self.slept: list[float] = []
 
@@ -133,11 +151,15 @@ class _World:
         """A fresh unit of work."""
         return create_in_memory_enrichment_uow(self.repos)
 
-    async def start(self, *items: uuid.UUID, actor: Actor = ALICE) -> EnrichmentRun:
+    async def start(
+        self,
+        *items: uuid.UUID,
+        actor: Actor = ALICE,
+        kind: RunKind = RunKind.LINK,
+    ) -> EnrichmentRun:
         use_case = StartEnrichmentRun(self.uow(), InMemoryAccessGuard(), self.jobs)
         return await use_case.handle(
-            StartEnrichmentRunCommand(kind=RunKind.LINK, item_ids=items or (ONE, TWO)),
-            actor,
+            StartEnrichmentRunCommand(kind=kind, item_ids=items or (ONE, TWO)), actor
         )
 
     async def steer(
@@ -159,6 +181,7 @@ class _World:
             InMemoryAccessGuard(),
             self.actors,
             self.linker,
+            self.filler,
             self.jobs,
             pause=pause,
         )
@@ -477,3 +500,61 @@ async def test_a_run_that_vanishes_before_it_is_taken_up_is_let_go() -> None:
     world.repos.runs = _Vanished()
 
     assert await world.work() == 0
+
+
+async def test_a_link_run_does_not_read_what_to_fill() -> None:
+    """Only a fill run asks the sources what they would put in the item."""
+    world = _World()
+    run = await world.start(ONE)
+
+    await world.work()
+
+    assert world.filler.calls == []
+    assert (await world.read(run)).results[0].fill == ()
+
+
+async def test_a_fill_run_links_then_names_the_fields_it_would_fill() -> None:
+    """Nothing is written: the fields wait for the person."""
+    world = _World()
+    world.filler.found[ONE] = ("year", "tags")
+    run = await world.start(ONE, TWO, kind=RunKind.FILL)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert world.filler.calls == [(ALICE.id, ONE), (ALICE.id, TWO)]
+    assert [r.fill for r in done.results] == [("year", "tags"), ()]
+    assert (done.linked, done.to_fill, done.to_review) == (2, 1, 0)
+    assert done.found_nothing == 0
+
+
+async def test_a_fill_that_fails_is_listed_for_review_beside_the_link() -> None:
+    """The item stays linked; the failure is the person's to see."""
+    world = _World()
+    world.filler.fails[ONE] = RuntimeError("source down")
+    run = await world.start(ONE, kind=RunKind.FILL)
+
+    await world.work()
+
+    (result,) = (await world.read(run)).results
+    assert len(result.linked) == 1
+    assert result.fill == ()
+    assert result.failed[0][0] == ""
+    assert result.needs_review
+
+
+async def test_an_applied_fill_is_noted_and_leaves_the_review_list() -> None:
+    """The fields written are kept on the item's result."""
+    world = _World()
+    world.filler.found[ONE] = ("year",)
+    run = await world.start(ONE, kind=RunKind.FILL)
+    await world.work()
+    done = await world.read(run)
+
+    done.mark_written(ONE, ["year"])
+
+    (result,) = done.results
+    assert (result.written, result.fill, result.needs_review) == (("year",), (), False)
+    assert (done.to_fill, done.filled) == (0, 1)
+    with pytest.raises(ValidationError):
+        done.mark_written(THREE, ["year"])

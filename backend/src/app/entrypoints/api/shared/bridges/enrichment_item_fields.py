@@ -296,6 +296,32 @@ class SessionItemValues:
             return await fields.get(item_id, scope=scope)
 
 
+class SessionItemFields(SessionItemValues):
+    """`GraphItemFields` over a session of its own for each call, for the worker.
+
+    It cannot add choices to a type: that is a person's decision, made in a review.
+    """
+
+    async def may_add_type_choices(self, actor: Actor) -> bool:
+        """A worker never changes an item type."""
+        return False
+
+    async def write(
+        self,
+        item_id: uuid.UUID,
+        changes: ItemChanges,
+        *,
+        expected_version: datetime,
+        actor: Actor,
+    ) -> ItemSnapshot:
+        """Write `changes` as `GraphItemFields` does."""
+        async with self._factory() as session:
+            update = UpdateNode(create_graph_uow(self._factory), get_access_guard())
+            return await GraphItemFields(build_graph_repos(session), update).write(
+                item_id, changes, expected_version=expected_version, actor=actor
+            )
+
+
 def get_enrichment_item_fields(
     repos: Annotated[GraphRepos, Depends(get_graph_repos)],
     update_node: Annotated[UpdateNode, Depends(get_update_node_use_case)],

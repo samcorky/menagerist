@@ -566,6 +566,7 @@ class Seed:
     run: str
     paused_run: str
     ended_run: str
+    fill_run: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -639,6 +640,7 @@ BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "SaveSourcePictureRequest": lambda s: {
         "json": {"provider": "films", "ref": "poster", "as_cover": False}
     },
+    "ApplyRunFillsRequest": lambda s: {"json": {"item_ids": None}},
     "StartRunRequest": lambda s: {"json": {"kind": "link", "item_ids": [s.item]}},
     "ApplyReviewRequest": lambda s: {
         "json": {
@@ -1294,6 +1296,7 @@ class World:
             run=runs[0],
             paused_run=runs[1],
             ended_run=runs[2],
+            fill_run=runs[3],
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],
@@ -1315,11 +1318,12 @@ class World:
     def _seed_runs(
         self, owner: uuid.UUID, item: uuid.UUID, item2: uuid.UUID
     ) -> list[str]:
-        """A run waiting with one item done, a paused one and an ended one."""
+        """A run waiting with one item done, a paused, an ended and a fill one."""
         assert self.client.portal is not None
         made = []
-        for end in ("waiting", "paused", "ended"):
-            run = EnrichmentRun.create(owner, RunKind.LINK, (item, item2), grants=None)
+        for end in ("waiting", "paused", "ended", "fill"):
+            kind = RunKind.FILL if end == "fill" else RunKind.LINK
+            run = EnrichmentRun.create(owner, kind, (item, item2), grants=None)
             run.start(run.created_at)
             run.record(ItemResult(item_id=item, choose=("films",)))
             if end == "waiting":
@@ -1542,6 +1546,7 @@ STAGED_ONLY: set[Route] = {("POST", "/api/v1/media/{asset_id}/promote")}
 RUN_FOR: dict[Route, Callable[[Seed], str]] = {
     ("POST", "/api/v1/enrichment/runs/{run_id}/resume"): lambda s: s.paused_run,
     ("POST", "/api/v1/enrichment/runs/{run_id}/undo"): lambda s: s.ended_run,
+    ("POST", "/api/v1/enrichment/runs/{run_id}/apply"): lambda s: s.fill_run,
 }
 
 

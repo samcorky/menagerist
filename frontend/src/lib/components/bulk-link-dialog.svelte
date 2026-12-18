@@ -8,6 +8,8 @@
 	import { itemCount } from '$lib/bulk-actions';
 	import { gatherIds, MOST_IN_A_RUN, type ReadIds } from '$lib/gather-ids';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
 
 	// Starting a run is the person's yes to every link it makes (#1108), so say what it will do.
@@ -28,6 +30,7 @@
 	} = $props();
 
 	let sending = $state(false);
+	let fill = $state(false);
 	let gathered = $state<{ ids: string[]; more: boolean } | null>(null);
 	let unreadable = $state(false);
 	const chosen = $derived(gather ? (gathered?.ids ?? null) : ids);
@@ -55,7 +58,9 @@
 	async function start() {
 		if (sending || !chosen?.length) return;
 		sending = true;
-		const result = await startEnrichmentRun({ body: { kind: 'link', item_ids: chosen } });
+		const result = await startEnrichmentRun({
+			body: { kind: fill ? 'fill' : 'link', item_ids: chosen }
+		});
 		sending = false;
 		if (result.error || !result.data) {
 			const { title, description } = networkAwareError(result);
@@ -77,10 +82,20 @@
 					record. Anything less certain is left for you to pick.
 				</p>
 				<p class="text-muted-foreground">
-					It works in the background, changes no values on your items, never replaces a link, and
-					can be undone. An item needs a link already, or an ISBN, IMDb or Wikidata id in its
-					fields.
+					It works in the background, changes no values on your items unless you apply what it
+					finds, never replaces a link, and can be undone. An item needs a link already, or an ISBN,
+					IMDb or Wikidata id in its fields.
 				</p>
+				<div class="flex items-start gap-2 pointer-coarse:min-h-11">
+					<Checkbox id="bulk-fill" bind:checked={fill} class="mt-0.5" />
+					<Label for="bulk-fill" class="flex flex-col items-start gap-0.5 text-sm font-normal">
+						Also find details to fill in
+						<span class="text-muted-foreground">
+							Once linked, each item is read from its sources and the details they would fill in are
+							listed. Nothing is written until you apply them.
+						</span>
+					</Label>
+				</div>
 				<div aria-live="polite" class="empty:hidden">
 					{#if unreadable}
 						<p class="text-destructive">The items couldn't be read just now.</p>
@@ -96,7 +111,7 @@
 			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
 				<Button type="button" disabled={sending || !chosen?.length} onclick={() => void start()}>
-					{sending ? 'Starting…' : 'Start linking'}
+					{sending ? 'Starting…' : fill ? 'Start linking and filling' : 'Start linking'}
 				</Button>
 			</ResponsiveDialog.Footer>
 		</div>

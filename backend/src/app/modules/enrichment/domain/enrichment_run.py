@@ -18,6 +18,7 @@ class RunKind(StrEnum):
     """The work a run does on each item."""
 
     LINK = "link"
+    FILL = "fill"
 
 
 class EnrichmentRunStatus(StrEnum):
@@ -60,20 +61,29 @@ class ItemResult:
     """What became of one item.
 
     `choose` names the sources holding several candidates, and `failed` pairs a
-    source (empty when it was not one) with why. `reviewed` takes it off the list of
-    items waiting for the person.
+    source (empty when it was not one) with why. `fill` names the item fields a fill
+    run found something to write into and nothing has yet written, and `written`
+    those a person's apply then wrote, which it takes out of `fill`. `reviewed`
+    takes it off the list of items waiting for the person.
     """
 
     item_id: uuid.UUID
     linked: tuple[MadeLink, ...] = ()
     choose: tuple[str, ...] = ()
     failed: tuple[tuple[str, str], ...] = ()
+    fill: tuple[str, ...] = ()
+    written: tuple[str, ...] = ()
     reviewed: bool = False
 
     @property
     def needs_review(self) -> bool:
         """Whether the person has something left to do about it."""
         return bool(self.choose or self.failed) and not self.reviewed
+
+    @property
+    def waiting_to_fill(self) -> bool:
+        """Whether fields are found for it that are still to be written."""
+        return bool(self.fill)
 
 
 @dataclass(kw_only=True, eq=False)
@@ -151,9 +161,22 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
         return sum(result.needs_review for result in self.results)
 
     @property
+    def to_fill(self) -> int:
+        """How many items have fields found that nothing has written yet."""
+        return sum(result.waiting_to_fill for result in self.results)
+
+    @property
+    def filled(self) -> int:
+        """How many items had fields written by an apply."""
+        return sum(bool(result.written) for result in self.results)
+
+    @property
     def found_nothing(self) -> int:
         """How many items it could do nothing for, with nothing to review."""
-        return sum(not (r.linked or r.choose or r.failed) for r in self.results)
+        return sum(
+            not (r.linked or r.choose or r.failed or r.fill or r.written)
+            for r in self.results
+        )
 
     @property
     def is_over(self) -> bool:
@@ -231,6 +254,21 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
             raise ValidationError("The run has no result for that item.")
         self.results = tuple(
             replace(r, reviewed=True) if r.item_id == item_id else r
+            for r in self.results
+        )
+        self.touch()
+
+    def mark_written(self, item_id: uuid.UUID, written: Iterable[str]) -> None:
+        """Note the fields an apply wrote into an item, so none is left to write.
+
+        Raises:
+            ValidationError: If the run has no result for the item.
+        """
+        if all(result.item_id != item_id for result in self.results):
+            raise ValidationError("The run has no result for that item.")
+        fields = tuple(written)
+        self.results = tuple(
+            replace(r, written=fields, fill=()) if r.item_id == item_id else r
             for r in self.results
         )
         self.touch()

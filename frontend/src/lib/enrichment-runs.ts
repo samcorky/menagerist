@@ -5,7 +5,7 @@ import { formatDateTime, formatDay, formatTime } from '$lib/format-date';
 // The words for a run in the enrichment queue: what it is, where it has got to and what came of it.
 
 export function runTitle(run: Run): string {
-	return `Linking ${itemCount(run.total)}`;
+	return `${run.kind === 'fill' ? 'Filling' : 'Linking'} ${itemCount(run.total)}`;
 }
 
 export function statusWords(run: Run): string {
@@ -30,6 +30,8 @@ export function statusWords(run: Run): string {
 export function runCounts(run: Run): string {
 	const parts = [
 		run.linked > 0 && `${run.linked} ${run.linked === 1 ? 'link' : 'links'} made`,
+		run.to_fill > 0 && `${run.to_fill} ${run.to_fill === 1 ? 'has' : 'have'} details to fill in`,
+		run.filled > 0 && `${run.filled} filled in`,
 		run.to_review > 0 && `${run.to_review} ${run.to_review === 1 ? 'needs' : 'need'} you`,
 		run.found_nothing > 0 && `${run.found_nothing} nothing found`
 	].filter(Boolean);
@@ -38,6 +40,11 @@ export function runCounts(run: Run): string {
 
 export function runPercent(run: Run): number {
 	return run.total > 0 ? Math.round((run.done / run.total) * 100) : 0;
+}
+
+/** The items a fill run found details for and has not yet written. */
+export function waitingToFill(run: Pick<RunResponse, 'results'>) {
+	return run.results.filter((result) => result.fill.length > 0);
 }
 
 /** Whether more is coming without the person doing anything, so the page should look again. */

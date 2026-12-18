@@ -38,7 +38,7 @@ export function choicesFor(
 		const field = row.target;
 		const kept = touched.has(field);
 		ticks[field] = kept ? before.ticks[field] === true : row.ticked;
-		const fallback = row.combined ? null : (row.chosen_from[0] ?? row.offers[0].provider);
+		const fallback = row.default_pick;
 		const picked = before.picks[field];
 		const stands = offeredBy(row, picked) || (row.combined && picked === null);
 		picks[field] = kept && stands ? picked : fallback;
