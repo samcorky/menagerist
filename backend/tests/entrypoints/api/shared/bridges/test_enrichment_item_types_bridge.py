@@ -40,3 +40,31 @@ async def test_lineages_give_each_items_type_then_its_parent() -> None:
         b.id: (record.id, media.id),
         c.id: (media.id,),
     }
+
+
+async def test_owned_items_of_gives_each_owner_and_item_of_types_and_subtypes() -> None:
+    """Items of other types, deleted items and unknown types are not given."""
+    repos = build_in_memory_graph_repos()
+    other = uuid.uuid4()
+    media = NodeType.create(owner_id=ME, slug="media", label="Media")
+    record = NodeType.create(owner_id=ME, slug="record", label="Record", parent="media")
+    plain = NodeType.create(owner_id=ME, slug="plain", label="Plain")
+    for node_type in (media, record, plain):
+        await repos.node_types.add(node_type)
+    mine = Node.create(owner_id=ME, name="A", type="record")
+    theirs = Node.create(owner_id=other, name="B", type="media")
+    skipped = Node.create(owner_id=ME, name="C", type="plain")
+    for node in (mine, theirs, skipped):
+        await repos.nodes.add(node)
+
+    found = await GraphItemTypes(repos).owned_items_of(
+        [media.id, uuid.uuid4()], scope=ContentFilter.everyone()
+    )
+
+    assert found == sorted([(ME, mine.id), (other, theirs.id)], key=lambda p: p[1])
+    assert (
+        await GraphItemTypes(repos).owned_items_of(
+            [uuid.uuid4()], scope=ContentFilter.everyone()
+        )
+        == []
+    )

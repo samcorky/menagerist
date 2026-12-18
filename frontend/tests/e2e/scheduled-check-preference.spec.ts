@@ -5,9 +5,9 @@ test.afterEach(async ({ request }) => {
 	await request.delete('/api/v1/me/settings/enrichment.scheduled_check');
 });
 
-test('a person can leave the scheduled check of their linked items', async ({ page }) => {
+test('a person can leave the scheduled check of their items', async ({ page }) => {
 	await page.goto('/settings/preferences?section=enrichment');
-	const check = page.getByLabel('Check my linked items');
+	const check = page.getByLabel('Check my items');
 	await expect(check).toBeChecked();
 	await page.waitForLoadState('networkidle');
 	const dir = process.env.SHOTS_DIR;
@@ -17,9 +17,9 @@ test('a person can leave the scheduled check of their linked items', async ({ pa
 	await check.click();
 	await expect(check).not.toBeChecked();
 	await page.reload();
-	await expect(page.getByLabel('Check my linked items')).not.toBeChecked();
+	await expect(page.getByLabel('Check my items')).not.toBeChecked();
 
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.getByLabel('Check my linked items').scrollIntoViewIfNeeded();
+	await page.getByLabel('Check my items').scrollIntoViewIfNeeded();
 	if (dir) await page.screenshot({ path: `${dir}/scheduled-check-phone.png` });
 });

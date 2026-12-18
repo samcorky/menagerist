@@ -3060,13 +3060,15 @@ An item an earlier import made is compared field by field with the source now, b
 
 **Not done.** Pictures (a cover stays a per-item choice) and an undo for a whole run (each item's write has its own; undoing a run takes back its links).
 
-## Linked items are checked on a schedule the administrator sets (2026-12-18)
+## Items are checked on a schedule the administrator sets (2026-12-18)
 
-**Decision.** The job `enrichment.check_linked` queues a fill run for each person over their linked items that no fill run of theirs covered in the last six days (`ScheduleFillRuns`), at most 1,000 a person a pass, oldest first. Its schedule is the instance setting `enrichment.schedule`, empty (off) by default. The run is the one a person starts by hand: it reads and lists what the sources would put in each item, so it shows up under "Waiting for you" and the Sources badge, and it writes nothing.
+**Decision.** The job `enrichment.check_linked` queues a fill run for each person over their items that no fill run of theirs covered in the last six days (`ScheduleFillRuns`), at most 1,000 a person a pass: items with a link first, oldest first, then items that have none yet but are of a type with sources (or a subtype of one). Its schedule is the instance setting `enrichment.schedule`, empty (off) by default. The run is the one a person starts by hand. Each item is first linked wherever a shared id leaves no doubt, as in any run, so an item whose own fields hold an id, or whose id a linked source states, gains its link; then the run reads what the sources would put in the item and lists it, so it shows up under "Waiting for you" and the Sources badge. It fills in nothing: the fields stay as they are until the person ticks them.
 
-**Why.** A check nobody has to remember finds what changed at the source, while a write nobody saw would make the background job an edit with no yes. Six days rather than seven, so a weekly schedule that runs a little late once still finds the items due.
+**Why.** A check nobody has to remember finds what changed at the source and links what an id proves, while a write nobody saw would make the background job an edit with no yes. Linking on a direct id is the one thing it writes because a person starting a run by hand gets exactly that, the link can be taken back with the run, and a name alone never links. An item with no id anywhere asks its sources nothing, so items that cannot be linked cost no outbound request. Six days rather than seven, so a weekly schedule that runs a little late once still finds the items due. The person's own switch ("Check my items") leaves them out of all of it.
 
-**Not done.** Finding items that are not linked yet (it needs a read of items by type across owners from the graph) and an opt-in to write automatically.
+**Supersedes.** The earlier form of this entry left items without a link out, and said the check wrote nothing at all.
+
+**Not done.** An opt-in to fill in fields automatically.
 
 ## A bulk run follows each item type's sources (2026-12-18)
 

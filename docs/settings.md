@@ -332,12 +332,12 @@ How long uploaded import files are kept.
 
 ## Checking sources
 
-The scheduled check of linked items against their sources.
+The scheduled check of items against their sources.
 
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `MENAGERIST_ENRICHMENT_SCHEDULE` | cron schedule | empty | five fields; empty turns the job off | Admin setting | Cron expression, in the instance timezone, for checking each person's linked items against their sources. A check reads what the sources would put in each item and lists it on the Sources page; it writes nothing. Items checked in the last six days are left for a later check. Empty turns it off. |
-| `MENAGERIST_ENRICHMENT_SCHEDULED_CHECK` | true or false | `true` | any | Personal | Let the scheduled check look at your linked items against their sources. Turn it off to be left out of it; checking by hand still works. |
+| `MENAGERIST_ENRICHMENT_SCHEDULE` | cron schedule | empty | five fields; empty turns the job off | Admin setting | Cron expression, in the instance timezone, for checking each person's items against their sources. A check links an item wherever a shared id leaves no doubt, then reads what the sources would put in it and lists that on the Sources page; it fills in nothing. Items checked in the last six days are left for a later check. Empty turns it off. |
+| `MENAGERIST_ENRICHMENT_SCHEDULED_CHECK` | true or false | `true` | any | Personal | Let the scheduled check link your items and look at them against their sources. Turn it off to be left out of it; checking by hand still works. |
 
 ## Compose
 

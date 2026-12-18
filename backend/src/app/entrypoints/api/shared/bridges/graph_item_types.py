@@ -13,13 +13,16 @@ from app.modules.graph.domain.type_settings import effective_settings
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.modules.graph.domain.node_type import NodeType
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.content_filter import ContentFilter
+
+# Items read from the graph at a time, when a pass works through everyone's.
+_PAGE = 500
 
 
 def _live_keys(schema: dict[str, Any] | None) -> set[str]:
@@ -90,6 +93,35 @@ class GraphItemTypes:
             type=None if node_type is None else await self._ref(node_type, scope)
         )
 
+    async def owned_items_of(
+        self, type_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each owner and item of these types or their subtypes, by item id."""
+        slugs: set[str] = set()
+        for type_id in type_ids:
+            node_type = await self._repos.node_types.get(type_id, scope=scope)
+            if node_type is None:
+                continue
+            slugs.add(str(node_type.slug))
+            slugs.update(
+                str(sub.slug)
+                for sub in await self._repos.node_types.list_subtypes(
+                    str(node_type.slug), scope=scope
+                )
+            )
+        if not slugs:
+            return []
+        found: list[tuple[uuid.UUID, uuid.UUID]] = []
+        after: uuid.UUID | None = None
+        while page := await self._repos.nodes.list(
+            scope=scope, after=after, limit=_PAGE, type=slugs
+        ):
+            found.extend(
+                (node.owner_id, node.id) for node in page if node.owner_id is not None
+            )
+            after = page[-1].id
+        return found
+
 
 class SessionItemTypes:
     """`GraphItemTypes` over a session of its own for each lookup, for the worker."""
@@ -111,6 +143,15 @@ class SessionItemTypes:
         async with self._factory() as session:
             return await GraphItemTypes(build_graph_repos(session)).lineages(
                 item_ids, scope=scope
+            )
+
+    async def owned_items_of(
+        self, type_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return each owner and item of these types or their subtypes."""
+        async with self._factory() as session:
+            return await GraphItemTypes(build_graph_repos(session)).owned_items_of(
+                type_ids, scope=scope
             )
 
     async def of_item(
