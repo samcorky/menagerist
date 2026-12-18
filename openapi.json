@@ -31755,6 +31755,7 @@
                       ],
                       "status": "conflict",
                       "ticked": false,
+                      "default_pick": "tmdb",
                       "combined": false
                     }
                   ],
@@ -33184,6 +33185,8 @@
                   "done": 84,
                   "linked": 61,
                   "to_review": 14,
+                  "to_fill": 0,
+                  "filled": 0,
                   "found_nothing": 9,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
@@ -33200,6 +33203,8 @@
                       ],
                       "choose": [],
                       "failed": [],
+                      "fill": [],
+                      "written": [],
                       "needs_review": false
                     }
                   ]
@@ -33234,6 +33239,13 @@
                   "run_id": "$response.body#/id"
                 },
                 "description": "Cancel enrichment run with the id from this response."
+              },
+              "ApplyEnrichmentRunFills": {
+                "operationId": "apply_enrichment_run_fills",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Apply enrichment run fills with the id from this response."
               },
               "UndoEnrichmentRun": {
                 "operationId": "undo_enrichment_run",
@@ -33477,12 +33489,14 @@
                   {
                     "created_at": "2026-12-04T19:00:00Z",
                     "done": 84,
+                    "filled": 0,
                     "found_nothing": 9,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "kind": "link",
                     "linked": 61,
                     "started_at": "2026-12-04T19:00:00Z",
                     "status": "running",
+                    "to_fill": 0,
                     "to_review": 14,
                     "total": 120
                   }
@@ -33531,6 +33545,13 @@
                   "run_id": "$response.body#/0/id"
                 },
                 "description": "Cancel enrichment run with the id from this response."
+              },
+              "ApplyEnrichmentRunFills": {
+                "operationId": "apply_enrichment_run_fills",
+                "parameters": {
+                  "run_id": "$response.body#/0/id"
+                },
+                "description": "Apply enrichment run fills with the id from this response."
               },
               "UndoEnrichmentRun": {
                 "operationId": "undo_enrichment_run",
@@ -33709,6 +33730,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -33717,6 +33739,7 @@
                     {
                       "choose": [],
                       "failed": [],
+                      "fill": [],
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -33726,11 +33749,13 @@
                           "title": "Dune"
                         }
                       ],
-                      "needs_review": false
+                      "needs_review": false,
+                      "written": []
                     }
                   ],
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
+                  "to_fill": 0,
                   "to_review": 14,
                   "total": 120
                 }
@@ -33757,6 +33782,13 @@
                   "run_id": "$response.body#/id"
                 },
                 "description": "Cancel enrichment run with the id from this response."
+              },
+              "ApplyEnrichmentRunFills": {
+                "operationId": "apply_enrichment_run_fills",
+                "parameters": {
+                  "run_id": "$response.body#/id"
+                },
+                "description": "Apply enrichment run fills with the id from this response."
               },
               "UndoEnrichmentRun": {
                 "operationId": "undo_enrichment_run",
@@ -33952,6 +33984,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -33960,6 +33993,7 @@
                     {
                       "choose": [],
                       "failed": [],
+                      "fill": [],
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -33969,11 +34003,13 @@
                           "title": "Dune"
                         }
                       ],
-                      "needs_review": false
+                      "needs_review": false,
+                      "written": []
                     }
                   ],
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
+                  "to_fill": 0,
                   "to_review": 14,
                   "total": 120
                 }
@@ -34192,6 +34228,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -34200,6 +34237,7 @@
                     {
                       "choose": [],
                       "failed": [],
+                      "fill": [],
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -34209,11 +34247,13 @@
                           "title": "Dune"
                         }
                       ],
-                      "needs_review": false
+                      "needs_review": false,
+                      "written": []
                     }
                   ],
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
+                  "to_fill": 0,
                   "to_review": 14,
                   "total": 120
                 }
@@ -34432,6 +34472,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -34440,6 +34481,7 @@
                     {
                       "choose": [],
                       "failed": [],
+                      "fill": [],
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -34449,11 +34491,13 @@
                           "title": "Dune"
                         }
                       ],
-                      "needs_review": false
+                      "needs_review": false,
+                      "written": []
                     }
                   ],
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
+                  "to_fill": 0,
                   "to_review": 14,
                   "total": 120
                 }
@@ -34620,6 +34664,264 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/cancel"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/runs/{run_id}/apply": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Apply Enrichment Run Fills",
+        "description": "Write what a fill run found into its items, as ticking every default would.\n\nEach item is read from its sources again and written as a review would, so what\ngoes in is what they say now and an item you changed meanwhile is left alone and\nreported. Each write can be undone from the item.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "apply_enrichment_run_fills",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run's id.",
+              "title": "Run Id"
+            },
+            "description": "The run's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRunFillsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyRunFillsResponse"
+                },
+                "example": {
+                  "failed": [],
+                  "filled": 12,
+                  "run": {
+                    "created_at": "2026-12-04T19:00:00Z",
+                    "done": 84,
+                    "filled": 0,
+                    "found_nothing": 9,
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                    "kind": "link",
+                    "linked": 61,
+                    "results": [
+                      {
+                        "choose": [],
+                        "failed": [],
+                        "fill": [],
+                        "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                        "linked": [
+                          {
+                            "external_id": "Q190192",
+                            "made_at": "2026-12-05T12:00:03Z",
+                            "provider": "wikidata",
+                            "title": "Dune"
+                          }
+                        ],
+                        "needs_review": false,
+                        "written": []
+                      }
+                    ],
+                    "started_at": "2026-12-04T19:00:00Z",
+                    "status": "running",
+                    "to_fill": 0,
+                    "to_review": 14,
+                    "total": 120
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a run does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "RunNotFoundError",
+                  "status": 404,
+                  "detail": "Run not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Returned when a run is not in a state that allows what was asked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidRunStateError",
+                  "status": 409,
+                  "detail": "Cannot pause a run that is cancelled.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/apply"
                     }
                   }
                 }
@@ -34899,6 +35201,7 @@
                 "example": {
                   "created_at": "2026-12-04T19:00:00Z",
                   "done": 84,
+                  "filled": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -34907,6 +35210,7 @@
                     {
                       "choose": [],
                       "failed": [],
+                      "fill": [],
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -34916,11 +35220,13 @@
                           "title": "Dune"
                         }
                       ],
-                      "needs_review": false
+                      "needs_review": false,
+                      "written": []
                     }
                   ],
                   "started_at": "2026-12-04T19:00:00Z",
                   "status": "running",
+                  "to_fill": 0,
                   "to_review": 14,
                   "total": 120
                 }
@@ -49420,6 +49726,106 @@
           }
         ]
       },
+      "ApplyRunFillsRequest": {
+        "properties": {
+          "item_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Ids",
+            "description": "The items to write. Leave out, or send null, for every item still waiting."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ApplyRunFillsRequest",
+        "description": "Which items of a fill run to write the found fields into.",
+        "examples": [
+          {
+            "item_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ]
+          },
+          {}
+        ]
+      },
+      "ApplyRunFillsResponse": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/RunResponse",
+            "description": "The run as it is now."
+          },
+          "filled": {
+            "type": "integer",
+            "title": "Filled",
+            "description": "Items fields were written into."
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/RunFillFailureResponse"
+            },
+            "type": "array",
+            "title": "Failed",
+            "description": "Items nothing was written to. They stay waiting."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "filled",
+          "failed"
+        ],
+        "title": "ApplyRunFillsResponse",
+        "description": "What applying a fill run's found fields did.",
+        "examples": [
+          {
+            "failed": [],
+            "filled": 12,
+            "run": {
+              "created_at": "2026-12-04T19:00:00Z",
+              "done": 84,
+              "filled": 0,
+              "found_nothing": 9,
+              "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+              "kind": "link",
+              "linked": 61,
+              "results": [
+                {
+                  "choose": [],
+                  "failed": [],
+                  "fill": [],
+                  "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "linked": [
+                    {
+                      "external_id": "Q190192",
+                      "made_at": "2026-12-05T12:00:03Z",
+                      "provider": "wikidata",
+                      "title": "Dune"
+                    }
+                  ],
+                  "needs_review": false,
+                  "written": []
+                }
+              ],
+              "started_at": "2026-12-04T19:00:00Z",
+              "status": "running",
+              "to_fill": 0,
+              "to_review": 14,
+              "total": 120
+            }
+          }
+        ]
+      },
       "AreaDetailResponse": {
         "properties": {
           "id": {
@@ -51912,6 +52318,7 @@
                 ],
                 "combined": false,
                 "current": "1964",
+                "default_pick": "tmdb",
                 "offers": [
                   {
                     "provider": "wikidata",
@@ -52000,6 +52407,18 @@
             "type": "boolean",
             "title": "Ticked",
             "description": "Whether the review accepts it by default."
+          },
+          "default_pick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Pick",
+            "description": "The source whose value is taken unless another is picked; `null` for a list that takes every source's entries."
           }
         },
         "type": "object",
@@ -52012,7 +52431,8 @@
           "proposed",
           "chosen_from",
           "status",
-          "ticked"
+          "ticked",
+          "default_pick"
         ],
         "title": "CombinedRowResponse",
         "description": "One item field, what each source offers for it and what is proposed.",
@@ -52023,6 +52443,7 @@
             ],
             "combined": false,
             "current": "1964",
+            "default_pick": "tmdb",
             "offers": [
               {
                 "provider": "wikidata",
@@ -61732,6 +62153,34 @@
           }
         ]
       },
+      "RunFillFailureResponse": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id",
+            "description": "The item."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Why, in words for a person."
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "reason"
+        ],
+        "title": "RunFillFailureResponse",
+        "description": "An item an apply could not write to.",
+        "examples": [
+          {
+            "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+            "reason": "This item has changed since you read it."
+          }
+        ]
+      },
       "RunItemResponse": {
         "properties": {
           "item_id": {
@@ -61764,6 +62213,22 @@
             "title": "Failed",
             "description": "What could not be done."
           },
+          "fill": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fill",
+            "description": "Fields of the item a fill run found something to write into, still to be written."
+          },
+          "written": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Written",
+            "description": "Fields an apply wrote into the item from this run."
+          },
           "needs_review": {
             "type": "boolean",
             "title": "Needs Review",
@@ -61776,6 +62241,8 @@
           "linked",
           "choose",
           "failed",
+          "fill",
+          "written",
           "needs_review"
         ],
         "title": "RunItemResponse",
@@ -61784,6 +62251,7 @@
           {
             "choose": [],
             "failed": [],
+            "fill": [],
             "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "linked": [
               {
@@ -61793,14 +62261,16 @@
                 "title": "Dune"
               }
             ],
-            "needs_review": false
+            "needs_review": false,
+            "written": []
           }
         ]
       },
       "RunKind": {
         "type": "string",
         "enum": [
-          "link"
+          "link",
+          "fill"
         ],
         "title": "RunKind",
         "description": "The work a run does on each item."
@@ -61889,6 +62359,16 @@
             "title": "To Review",
             "description": "Items waiting for the person."
           },
+          "to_fill": {
+            "type": "integer",
+            "title": "To Fill",
+            "description": "Items a fill run found fields for that are not yet written."
+          },
+          "filled": {
+            "type": "integer",
+            "title": "Filled",
+            "description": "Items an apply has written fields into."
+          },
           "found_nothing": {
             "type": "integer",
             "title": "Found Nothing",
@@ -61969,6 +62449,8 @@
           "done",
           "linked",
           "to_review",
+          "to_fill",
+          "filled",
           "found_nothing",
           "created_at",
           "results"
@@ -61979,6 +62461,7 @@
           {
             "created_at": "2026-12-04T19:00:00Z",
             "done": 84,
+            "filled": 0,
             "found_nothing": 9,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "kind": "link",
@@ -61987,6 +62470,7 @@
               {
                 "choose": [],
                 "failed": [],
+                "fill": [],
                 "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                 "linked": [
                   {
@@ -61996,11 +62480,13 @@
                     "title": "Dune"
                   }
                 ],
-                "needs_review": false
+                "needs_review": false,
+                "written": []
               }
             ],
             "started_at": "2026-12-04T19:00:00Z",
             "status": "running",
+            "to_fill": 0,
             "to_review": 14,
             "total": 120
           }
@@ -62054,6 +62540,16 @@
             "type": "integer",
             "title": "To Review",
             "description": "Items waiting for the person."
+          },
+          "to_fill": {
+            "type": "integer",
+            "title": "To Fill",
+            "description": "Items a fill run found fields for that are not yet written."
+          },
+          "filled": {
+            "type": "integer",
+            "title": "Filled",
+            "description": "Items an apply has written fields into."
           },
           "found_nothing": {
             "type": "integer",
@@ -62127,6 +62623,8 @@
           "done",
           "linked",
           "to_review",
+          "to_fill",
+          "filled",
           "found_nothing",
           "created_at"
         ],
@@ -62136,12 +62634,14 @@
           {
             "created_at": "2026-12-04T19:00:00Z",
             "done": 84,
+            "filled": 0,
             "found_nothing": 9,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "kind": "link",
             "linked": 61,
             "started_at": "2026-12-04T19:00:00Z",
             "status": "running",
+            "to_fill": 0,
             "to_review": 14,
             "total": 120
           }

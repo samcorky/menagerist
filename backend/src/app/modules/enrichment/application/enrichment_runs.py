@@ -60,9 +60,10 @@ class DismissRunItemCommand:
     item_id: uuid.UUID
 
 
-async def _owned(
+async def owned_run(
     repos: EnrichmentRepos, run_id: uuid.UUID, scope: ContentFilter
 ) -> EnrichmentRun:
+    """Return the person's run, locked for a change, or raise `RunNotFoundError`."""
     run = await repos.runs.get(run_id, scope=scope, for_update=True)
     if run is None:
         msg = f"Run {run_id} not found."
@@ -165,7 +166,7 @@ class PauseEnrichmentRun(
     ) -> EnrichmentRun:
         """Pause and commit."""
         async with self._uow as repos:
-            run = await _owned(repos, command.run_id, self.scope(actor))
+            run = await owned_run(repos, command.run_id, self.scope(actor))
             run.pause()
             await repos.runs.save(run)
             await self._uow.commit()
@@ -190,7 +191,7 @@ class ResumeEnrichmentRun(
     ) -> EnrichmentRun:
         """Resume, commit, then ask for the job."""
         async with self._uow as repos:
-            run = await _owned(repos, command.run_id, self.scope(actor))
+            run = await owned_run(repos, command.run_id, self.scope(actor))
             run.resume()
             await repos.runs.save(run)
             await self._uow.commit()
@@ -210,7 +211,7 @@ class CancelEnrichmentRun(
     ) -> EnrichmentRun:
         """Cancel and commit."""
         async with self._uow as repos:
-            run = await _owned(repos, command.run_id, self.scope(actor))
+            run = await owned_run(repos, command.run_id, self.scope(actor))
             run.cancel(datetime.now(UTC))
             await repos.runs.save(run)
             await self._uow.commit()
@@ -229,7 +230,7 @@ class DismissRunItem(
     ) -> EnrichmentRun:
         """Mark the item reviewed and commit."""
         async with self._uow as repos:
-            run = await _owned(repos, command.run_id, self.scope(actor))
+            run = await owned_run(repos, command.run_id, self.scope(actor))
             run.dismiss(command.item_id)
             await repos.runs.save(run)
             await self._uow.commit()
@@ -252,7 +253,7 @@ class UndoEnrichmentRun(
         scope = self.scope(actor)
         removed = 0
         async with self._uow as repos:
-            run = await _owned(repos, command.run_id, scope)
+            run = await owned_run(repos, command.run_id, scope)
             run.mark_undone(datetime.now(UTC))
             for result in run.results:
                 for made in result.linked:

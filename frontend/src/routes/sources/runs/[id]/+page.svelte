@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import {
+		applyEnrichmentRunFills,
 		cancelEnrichmentRun,
 		dismissEnrichmentRunItem,
 		getEnrichmentRun,
@@ -13,6 +14,7 @@
 		type RunResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
+	import { itemCount } from '$lib/bulk-actions';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import {
 		isMoving,
@@ -22,7 +24,8 @@
 		runPercent,
 		runTitle,
 		statusWords,
-		timeRange
+		timeRange,
+		waitingToFill
 	} from '$lib/enrichment-runs';
 	import ListRowSkeleton from '$lib/components/list-row-skeleton.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
@@ -49,6 +52,7 @@
 	let seq = 0;
 
 	const review = $derived((run?.results ?? []).filter((result) => result.needs_review));
+	const ready = $derived(run ? waitingToFill(run) : []);
 	const made = $derived(run ? linksOf(run) : []);
 	const madeLinks = $derived((run?.linked ?? 0) > 0);
 
@@ -108,6 +112,26 @@
 
 	const path = () => ({ path: { run_id: id } });
 
+	/** Writes the details found, for the items given or all still waiting; says what was left. */
+	function fillIn(itemIds: string[] | null) {
+		void act(async () => {
+			const result = await applyEnrichmentRunFills({
+				path: { run_id: id },
+				body: { item_ids: itemIds }
+			});
+			if (result.data) {
+				const { filled, failed } = result.data;
+				toast.success(`Filled in ${itemCount(filled)}`);
+				if (failed.length > 0) {
+					toast.error(`${itemCount(failed.length)} could not be filled in`, {
+						description: failed[0].reason
+					});
+				}
+			}
+			return result;
+		});
+	}
+
 	function undo() {
 		void act(
 			async () => {
@@ -124,7 +148,7 @@
 </script>
 
 <svelte:head>
-	<title>{run ? runTitle(run) : 'Linking'} - Menagerist</title>
+	<title>{run ? runTitle(run) : 'Run'} - Menagerist</title>
 </svelte:head>
 
 <Page width="reading" class="gap-5">
@@ -187,6 +211,30 @@
 			{/if}
 		</div>
 
+		{#if ready.length > 0}
+			<section aria-label="Ready to fill in" class="flex flex-col gap-2">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h2 class="font-medium">Ready to fill in</h2>
+					<Button aria-disabled={busy} onclick={() => !busy && fillIn(null)}>
+						Fill in {itemCount(ready.length)}
+					</Button>
+				</div>
+				<p class="text-sm text-muted-foreground">
+					Only details that are new or changed at the source are written, never ones you edited.
+					Each can be undone from the item.
+				</p>
+				<ul class="divide-y overflow-hidden rounded-xl border bg-card">
+					{#each ready.slice(0, shown) as result (result.item_id)}
+						<RunReviewItem {result} {busy} onapply={() => fillIn([result.item_id])} />
+					{/each}
+				</ul>
+				{#if ready.length > shown}
+					<Button variant="ghost" class="self-start" onclick={() => (shown += SHOWN)}>
+						Show more ({ready.length - shown})
+					</Button>
+				{/if}
+			</section>
+		{/if}
 		{#if review.length > 0}
 			<section aria-label="Needs you" class="flex flex-col gap-2">
 				<h2 class="font-medium">Needs you</h2>
@@ -208,7 +256,7 @@
 					</Button>
 				{/if}
 			</section>
-		{:else if isOver(run)}
+		{:else if isOver(run) && ready.length === 0}
 			<p class="text-sm text-muted-foreground">Nothing is waiting for you.</p>
 		{/if}
 		{#if made.length > 0}

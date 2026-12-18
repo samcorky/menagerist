@@ -1,4 +1,8 @@
-"""An `ItemPictures` that keeps the pictures in a list, for tests and local runs."""
+"""An `ItemPictures` that keeps the pictures in a list.
+
+For tests and local runs, and for a fill run, which only reads what the sources would
+fill in and keeps no picture, so it holds none.
+"""
 
 import uuid
 from dataclasses import dataclass

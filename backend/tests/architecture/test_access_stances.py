@@ -216,6 +216,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "enrichment.CancelEnrichmentRun",
         "enrichment.DismissRunItem",
         "enrichment.UndoEnrichmentRun",
+        "enrichment.ApplyRunFills",
         "enrichment.LookUpRecords",
         "enrichment.SearchCandidates",
         "enrichment.SetTypeSources",

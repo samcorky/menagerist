@@ -8,7 +8,8 @@ import {
 	runPercent,
 	runTitle,
 	statusWords,
-	timeRange
+	timeRange,
+	waitingToFill
 } from '$lib/enrichment-runs';
 import { formatDateTime, formatTime } from '$lib/format-date';
 
@@ -21,6 +22,8 @@ const run = (over: Partial<RunSummaryResponse> = {}) =>
 		done: 84,
 		linked: 61,
 		to_review: 14,
+		to_fill: 0,
+		filled: 0,
 		found_nothing: 9,
 		created_at: '2026-12-04T19:00:00Z',
 		...over
@@ -150,5 +153,34 @@ describe('timeRange', () => {
 			`From ${formatDateTime(started).local}`
 		);
 		expect(timeRange({ started_at: null, finished_at: null })).toBeNull();
+	});
+});
+
+describe('a fill run', () => {
+	it('is named for filling and counts what waits and what was written', () => {
+		expect(runTitle(run({ kind: 'fill', total: 3 }))).toBe('Filling 3 items');
+		expect(
+			runCounts(run({ linked: 0, to_review: 0, found_nothing: 0, to_fill: 2, filled: 1 }))
+		).toBe('2 have details to fill in · 1 filled in');
+		expect(runCounts(run({ linked: 0, to_review: 0, found_nothing: 0, to_fill: 1 }))).toBe(
+			'1 has details to fill in'
+		);
+	});
+
+	it('lists the items that still have details to write', () => {
+		const result = (item_id: string, fill: string[], written: string[]) => ({
+			item_id,
+			linked: [],
+			choose: [],
+			failed: [],
+			fill,
+			written,
+			needs_review: false
+		});
+		const waiting = waitingToFill({
+			results: [result('a', ['year'], []), result('b', [], ['year']), result('c', [], [])]
+		});
+
+		expect(waiting.map((r) => r.item_id)).toEqual(['a']);
 	});
 });

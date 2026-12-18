@@ -3052,6 +3052,14 @@ An item an earlier import made is compared field by field with the source now, b
 - A row gone from the source is only reported unless the person ticks it, and only when they tick "This file is everything in the source" (`whole_source`), since a sheet can be split across files. Planning then lists each earlier item of the source whose key is not in the file as `missing`; an item you deleted is not listed, and a file with a row in error claims nothing, as that row would look gone. Ticking one (`delete_missing`, keys the plan lists as missing, ignored otherwise) plans it as `delete`, and applying soft-deletes it, as deleting by hand does, so it is in Recently deleted with its connections. There is no "delete everything missing" switch, since a truncated export would empty the collection; the link stays, so a later import says "You deleted this after importing it" until the key is restored.
 - Covers need no rule of their own here: no import carries an image, the covers an example pack draws are its own, and a picture kept from an enrichment source is only ever saved when the person chooses it and never replaces a cover they set.
 
+## A fill run reads first and writes only when told (2026-12-18)
+
+**Decision.** A run can be of kind `fill` as well as `link`. The worker links each item as a link run does (where shared ids leave no doubt), then asks `ReviewAllSources`, the review a person opens, which fields it ticks by default and keeps their names on the item's result. Nothing is written. `POST /enrichment/runs/{id}/apply` then reviews each waiting item again and applies the defaults through `ApplyAllSources`, the use cases behind the review dialog, so the version check, the three-way compare (`shared_kernel/three_way.py`), the remembered hashes and the undo are the review's own. The defaults themselves are `CombinedRow.default_pick` and `fill_plan.default_values`, read by the server and the review dialog alike. Items that cannot be written are reported and stay waiting; the others are done.
+
+**Why.** Writing across hundreds of items from a worker nobody is watching would make a run an edit with no yes; reading in the background and writing on a click keeps the person's say, and rereading at apply time means what is written is what the sources say now.
+
+**Not done.** Pictures (a cover stays a per-item choice) and an undo for a whole run (each item's write has its own; undoing a run takes back its links).
+
 ## Discogs and TVmaze show their logos too (2026-12-13)
 
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.

@@ -32,6 +32,8 @@ _RESULT_EXAMPLE: dict[str, Any] = {
     "linked": [_LINK_EXAMPLE],
     "choose": [],
     "failed": [],
+    "fill": [],
+    "written": [],
     "needs_review": False,
 }
 _SUMMARY_EXAMPLE: dict[str, Any] = {
@@ -42,6 +44,8 @@ _SUMMARY_EXAMPLE: dict[str, Any] = {
     "done": 84,
     "linked": 61,
     "to_review": 14,
+    "to_fill": 0,
+    "filled": 0,
     "found_nothing": 9,
     "created_at": _AT,
     "started_at": _AT,
@@ -65,6 +69,21 @@ class StartRunRequest(RequestModel):
         min_length=1,
         max_length=MAX_RUN_ITEMS,
         description="The items, worked in this order; a repeat counts once.",
+    )
+
+
+class ApplyRunFillsRequest(RequestModel):
+    """Which items of a fill run to write the found fields into."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"item_ids": [_ID]}, {"item_ids": None}]}
+    )
+
+    item_ids: list[uuid.UUID] | None = Field(
+        default=None,
+        max_length=MAX_RUN_ITEMS,
+        description="The items to write. Leave out, or send null, for every item "
+        + "still waiting.",
     )
 
 
@@ -104,6 +123,13 @@ class RunItemResponse(BaseModel):
         description="Sources holding several candidates, for the person to pick."
     )
     failed: list[RunFailureResponse] = Field(description="What could not be done.")
+    fill: list[str] = Field(
+        description="Fields of the item a fill run found something to write into, "
+        + "still to be written."
+    )
+    written: list[str] = Field(
+        description="Fields an apply wrote into the item from this run."
+    )
     needs_review: bool = Field(
         description="Whether the person has something left to do about it."
     )
@@ -127,6 +153,8 @@ class RunItemResponse(BaseModel):
                 RunFailureResponse(provider=provider, reason=reason)
                 for provider, reason in result.failed
             ],
+            fill=list(result.fill),
+            written=list(result.written),
             needs_review=result.needs_review,
         )
 
@@ -143,6 +171,10 @@ class RunSummaryResponse(BaseModel):
     done: int = Field(description="Items worked so far.")
     linked: int = Field(description="Links made.")
     to_review: int = Field(description="Items waiting for the person.")
+    to_fill: int = Field(
+        description="Items a fill run found fields for that are not yet written."
+    )
+    filled: int = Field(description="Items an apply has written fields into.")
     found_nothing: int = Field(description="Items nothing was found for.")
     created_at: datetime = Field(description="When it was started by the person.")
     started_at: datetime | None = Field(
@@ -176,6 +208,37 @@ class RunResponse(RunSummaryResponse):
         return cls(**_summary(run), results=results)
 
 
+class RunFillFailureResponse(BaseModel):
+    """An item an apply could not write to."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"item_id": _ID, "reason": "This item has changed since you read it."}
+            ]
+        }
+    )
+
+    item_id: uuid.UUID = Field(description="The item.")
+    reason: str = Field(description="Why, in words for a person.")
+
+
+class ApplyRunFillsResponse(BaseModel):
+    """What applying a fill run's found fields did."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"run": RUN_EXAMPLE, "filled": 12, "failed": []}]
+        }
+    )
+
+    run: RunResponse = Field(description="The run as it is now.")
+    filled: int = Field(description="Items fields were written into.")
+    failed: list[RunFillFailureResponse] = Field(
+        description="Items nothing was written to. They stay waiting."
+    )
+
+
 class UndoRunResponse(BaseModel):
     """What undoing a run took back."""
 
@@ -195,6 +258,8 @@ def _summary(run: EnrichmentRun) -> dict[str, object]:
         "done": run.done,
         "linked": run.linked,
         "to_review": run.to_review,
+        "to_fill": run.to_fill,
+        "filled": run.filled,
         "found_nothing": run.found_nothing,
         "created_at": run.created_at,
         "started_at": run.started_at,

@@ -10,11 +10,14 @@
 	let {
 		result,
 		busy = false,
-		ondismiss
+		ondismiss,
+		onapply
 	}: {
 		result: RunItemResponse;
 		busy?: boolean;
-		ondismiss: () => void;
+		ondismiss?: () => void;
+		/** Writes the details found for this item; given only while there are some. */
+		onapply?: () => void;
 	} = $props();
 
 	let name = $state<string | null>(null);
@@ -26,6 +29,9 @@
 <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3">
 	<div class="min-w-0 flex-1 basis-56">
 		<ItemNameLink itemId={result.item_id} bind:name />
+		{#if result.fill.length > 0}
+			<p class="text-sm text-muted-foreground">Can fill in: {result.fill.join(', ')}</p>
+		{/if}
 		{#each result.choose as source (source)}
 			<p class="text-sm text-muted-foreground">Several records at {label(source)}: pick one</p>
 		{/each}
@@ -35,14 +41,28 @@
 			</p>
 		{/each}
 	</div>
-	<Button
-		variant="ghost"
-		size="sm"
-		class="pointer-coarse:min-h-11"
-		aria-label="Dismiss {name ?? 'this item'}"
-		aria-disabled={busy}
-		onclick={() => !busy && ondismiss()}
-	>
-		Dismiss
-	</Button>
+	{#if onapply}
+		<Button
+			variant="outline"
+			size="sm"
+			class="pointer-coarse:min-h-11"
+			aria-label="Fill in {name ?? 'this item'}"
+			aria-disabled={busy}
+			onclick={() => !busy && onapply()}
+		>
+			Fill in
+		</Button>
+	{/if}
+	{#if ondismiss}
+		<Button
+			variant="ghost"
+			size="sm"
+			class="pointer-coarse:min-h-11"
+			aria-label="Dismiss {name ?? 'this item'}"
+			aria-disabled={busy}
+			onclick={() => !busy && ondismiss()}
+		>
+			Dismiss
+		</Button>
+	{/if}
 </li>

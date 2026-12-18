@@ -40,6 +40,7 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
 from app.modules.enrichment.application.apply_review import ApplyReview
+from app.modules.enrichment.application.apply_run_fills import ApplyRunFills
 from app.modules.enrichment.application.clear_source_cache import ClearSourceCache
 from app.modules.enrichment.application.enrich_now import EnrichNow
 from app.modules.enrichment.application.find_elsewhere import FindElsewhere
@@ -307,6 +308,15 @@ def get_review_all_sources_use_case(
     return ReviewAllSources(
         repos, guard, registry, settings, item_types, item_fields, pictures
     )
+
+
+def get_apply_run_fills_use_case(
+    uow: Annotated[EnrichmentUnitOfWork, Depends(get_enrichment_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    review: Annotated[ReviewAllSources, Depends(get_review_all_sources_use_case)],
+    apply: Annotated[ApplyAllSources, Depends(get_apply_all_sources_use_case)],
+) -> ApplyRunFills:
+    return ApplyRunFills(uow, guard, review, apply)
 
 
 def get_apply_all_sources_use_case(

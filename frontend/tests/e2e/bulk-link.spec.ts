@@ -30,6 +30,8 @@ function run(over: Record<string, unknown>, results: object[] = []) {
 		done: 2,
 		linked: 1,
 		to_review: results.length,
+		to_fill: 0,
+		filled: 0,
 		found_nothing: 0,
 		created_at: '2026-12-04T19:00:00Z',
 		started_at: null,
@@ -46,6 +48,8 @@ const needsPick = (item: string) => ({
 	linked: [],
 	choose: ['wikidata'],
 	failed: [],
+	fill: [],
+	written: [],
 	needs_review: true
 });
 
@@ -158,6 +162,8 @@ const linkedItem = (item: string, linked: object[]) => ({
 	linked,
 	choose: [],
 	failed: [],
+	fill: [],
+	written: [],
 	needs_review: false
 });
 
@@ -316,4 +322,78 @@ test('a whole collection can be linked, and an empty one says so', async ({ page
 
 	await expect(page).toHaveURL(new RegExp(`/sources/runs/${RUN_ID}$`));
 	expect(sent).toEqual([{ kind: 'link', item_ids: [item.id] }]);
+});
+
+async function shot(page: Page, file: string) {
+	const dir = process.env.SHOTS_DIR;
+	if (dir) await page.screenshot({ path: `${dir}/${file}.png` });
+}
+
+test('a fill run lists the details it found and writes them only when asked', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Person'));
+	const first = await makeItem(request, 'Val Kilmer', type.slug);
+	const second = await makeItem(request, 'Frank Herbert', type.slug);
+	await sourcesOn(page);
+	let sent: { kind: string; item_ids: string[] } | null = null;
+	let written = false;
+	const found = (item: string) => ({
+		item_id: item,
+		linked: [],
+		choose: [],
+		failed: [],
+		fill: written ? [] : ['year', 'tags'],
+		written: written ? ['year', 'tags'] : [],
+		needs_review: false
+	});
+	const body = () =>
+		run(
+			{
+				kind: 'fill',
+				linked: 2,
+				to_review: 0,
+				to_fill: written ? 0 : 2,
+				filled: written ? 2 : 0
+			},
+			[found(first.id), found(second.id)]
+		);
+	await page.route('**/api/v1/enrichment/runs', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({ status: 202, json: run({ kind: 'fill', status: 'queued', done: 0 }) });
+	});
+	let applied: { item_ids: string[] | null } | null = null;
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}/apply`, (route) => {
+		applied = route.request().postDataJSON();
+		written = true;
+		return route.fulfill({ json: { run: body(), filled: 2, failed: [] } });
+	});
+	await page.route(`**/api/v1/enrichment/runs/${RUN_ID}`, (route) =>
+		route.fulfill({ json: body() })
+	);
+	await page.goto(`/items?type=${type.slug}`);
+
+	await page.getByRole('button', { name: 'Select', exact: true }).click();
+	await page.getByRole('checkbox', { name: 'Select all' }).click();
+	await page.getByRole('button', { name: 'Link to sources' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Also find details to fill in').check();
+	await shot(page, 'fill-dialog');
+	await dialog.getByRole('button', { name: 'Start linking and filling' }).click();
+
+	expect(sent!.kind).toBe('fill');
+	await expect(page.getByRole('heading', { name: 'Filling 2 items' })).toBeVisible();
+	const ready = page.getByRole('region', { name: 'Ready to fill in' });
+	await expect(ready.getByText('Can fill in: year, tags')).toHaveCount(2);
+	await expect(dialog).toHaveCount(0);
+	await page.waitForLoadState('networkidle');
+	await shot(page, 'fill-run');
+	expect(applied).toBeNull();
+
+	await ready.getByRole('button', { name: 'Fill in 2 items' }).click();
+
+	await expect(page.getByText('2 filled in')).toBeVisible();
+	await expect(ready).toHaveCount(0);
+	expect(applied!.item_ids).toBeNull();
 });

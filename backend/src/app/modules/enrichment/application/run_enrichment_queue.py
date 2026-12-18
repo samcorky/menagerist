@@ -13,6 +13,7 @@ from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRunStatus,
     ItemResult,
     MadeLink,
+    RunKind,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError
 from app.shared_kernel.access import Access, System
@@ -65,15 +66,21 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         guard: AccessGuard,
         actors: RunActors,
         link: Callable[[uuid.UUID, Actor], Awaitable[ItemLinkOutcome]],
+        plan_fill: Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]],
         jobs: JobQueue,
         *,
         pause: Callable[[float], Awaitable[None]],
     ) -> None:
-        """Initialise with fresh units of work, how to link an item and to wait."""
+        """Initialise with fresh units of work, how to link an item and to wait.
+
+        `plan_fill` names the item fields a review of the item's sources would write
+        by default, writing nothing; a fill run asks it once an item is linked.
+        """
         self._uow = uow
         self._guard = guard
         self._actors = actors
         self._link = link
+        self._plan_fill = plan_fill
         self._jobs = jobs
         self._pause = pause
 
@@ -138,15 +145,21 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             if worked and datetime.now(UTC) >= until:
                 await self._change(run.id, lambda r: r.yield_turn())
                 break
-            result = await self._item(item, owner)
+            result = await self._item(item, owner, current.kind)
             worked += 1
             current = await self._change(
                 run.id, partial(EnrichmentRun.record, result=result)
             )
         return worked
 
-    async def _item(self, item_id: uuid.UUID, owner: Actor) -> ItemResult:
-        """Link one item, waiting briefly for a busy source and trying again."""
+    async def _item(
+        self, item_id: uuid.UUID, owner: Actor, kind: RunKind
+    ) -> ItemResult:
+        """Link one item, waiting briefly for a busy source and trying again.
+
+        A fill run then reads what its sources would put in the item, as the review
+        does, and keeps only the names of those fields: nothing is written.
+        """
         linked: list[MadeLink] = []
         attempt = 0
         while True:
@@ -176,11 +189,24 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             if wait is None or wait > MAX_ITEM_WAIT or attempt == _TRIES:
                 break
             await self._pause(wait)
+        fill: tuple[str, ...] = ()
+        failed = outcome.failed
+        if kind is RunKind.FILL:
+            try:
+                fill = await self._plan_fill(item_id, owner)
+            except Exception as error:
+                logger.warning(
+                    "enrichment fill failed",
+                    item_id=item_id,
+                    error=type(error).__name__,
+                )
+                failed = (*failed, ("", failure_reason(error)))
         return ItemResult(
             item_id=item_id,
             linked=tuple(linked),
             choose=outcome.choose,
-            failed=outcome.failed,
+            failed=failed,
+            fill=fill,
         )
 
 

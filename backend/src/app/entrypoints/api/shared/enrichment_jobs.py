@@ -8,7 +8,10 @@ import asyncio
 from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
-from app.entrypoints.api.shared.bridges.enrichment_item_fields import SessionItemValues
+from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
+    SessionItemFields,
+    SessionItemValues,
+)
 from app.entrypoints.api.shared.bridges.graph_item_types import SessionItemTypes
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
 from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
@@ -19,11 +22,19 @@ from app.modules.enrichment.adapters.api.dependencies import (
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
+    InMemoryItemPictures,
+)
 from app.modules.enrichment.application.auto_link_item import (
     AutoLinkItem,
     AutoLinkItemCommand,
 )
 from app.modules.enrichment.application.enrichment_runs import ENRICHMENT_QUEUE_JOB
+from app.modules.enrichment.application.fill_plan import default_values
+from app.modules.enrichment.application.review_all_sources import (
+    ReviewAllSources,
+    ReviewAllSourcesQuery,
+)
 from app.modules.enrichment.application.run_enrichment_queue import (
     RunEnrichmentQueue,
     RunEnrichmentQueueCommand,
@@ -38,8 +49,16 @@ from app.shared_kernel.progress import NULL_PROGRESS
 
 if TYPE_CHECKING:
     import uuid
+    from collections.abc import Awaitable, Callable
 
     from app.modules.enrichment.application.auto_link_item import ItemLinkOutcome
+    from app.modules.enrichment.application.registry import ProviderRegistry
+    from app.modules.enrichment.ports.item_fields import ItemFields
+    from app.modules.enrichment.ports.item_pictures import ItemPictures
+    from app.modules.enrichment.ports.item_types import ItemTypes
+    from app.modules.enrichment.ports.provider_settings import ProviderSettings
+    from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
+    from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.progress import ProgressReporter
 
@@ -53,10 +72,37 @@ _DEFINITION = JobDefinition(
     schedule_key=_SCHEDULE_KEY,
     title="Work the enrichment queue",
     description=(
-        "Links items to their sources for runs people have started, a minute at "
-        + "a time and in turns. It starts by itself when a run is queued."
+        "Links items to their sources, and finds what they would fill in, for runs "
+        + "people have started, a minute at a time and in turns. It starts by "
+        + "itself when a run is queued."
     ),
 )
+
+
+def fill_planner(
+    uow: Callable[[], EnrichmentUnitOfWork],
+    guard: AccessGuard,
+    registry: ProviderRegistry,
+    settings: ProviderSettings,
+    item_types: ItemTypes,
+    item_fields: ItemFields,
+    pictures: ItemPictures,
+) -> Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]]:
+    """Return how a fill run reads what an item's sources would put in it.
+
+    It asks the review a person would open and keeps the names of the fields that
+    review ticks by default, so the run and the review cannot disagree. Nothing is
+    written.
+    """
+
+    async def plan_fill(item_id: uuid.UUID, owner: Actor) -> tuple[str, ...]:
+        async with uow() as repos:
+            review = await ReviewAllSources(
+                repos, guard, registry, settings, item_types, item_fields, pictures
+            ).handle(ReviewAllSourcesQuery(item_id=item_id), owner)
+        return tuple(value.target for value in default_values(review.rows))
+
+    return plan_fill
 
 
 @job(_DEFINITION)
@@ -84,6 +130,16 @@ async def work_enrichment_queue(
         guard,
         build_import_actors(factory),
         link,
+        fill_planner(
+            lambda: create_enrichment_uow(factory),
+            guard,
+            get_provider_registry(),
+            get_provider_settings(),
+            item_types,
+            SessionItemFields(factory),
+            # A fill run keeps no pictures, so nothing is ever held or saved here.
+            InMemoryItemPictures(),
+        ),
         # It only ever asks for itself again.
         SchedulingJobQueue(
             lambda: create_scheduling_uow(factory), JobRegistry([_DEFINITION])

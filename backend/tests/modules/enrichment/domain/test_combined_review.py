@@ -1,5 +1,6 @@
 """One review across a type's sources: which agree, which differ, and what to write."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from app.modules.enrichment.domain.combined_review import (
     CombinedReview,
     CombinedRow,
+    Offer,
     Outcome,
     SourceValues,
     UnmappedField,
@@ -307,3 +309,25 @@ def test_a_place_still_to_be_looked_up_waits_with_its_field() -> None:
     assert review.rows == []
     (found,) = review.unmapped
     assert (found.target, found.options) == ("birthplace", ("birthplace",))
+
+
+def test_the_default_pick_is_the_first_source_chosen_from_or_offering() -> None:
+    """A list that combines names none; a row nothing chose takes its first offer."""
+    chosen = CombinedRow(
+        target="year",
+        target_kind=TargetKind.TEXT,
+        current=None,
+        outcome=Outcome.DIFFER,
+        offers=(
+            Offer(provider="wiki", source_field="y", value="1"),
+            Offer(provider="films", source_field="y", value="2"),
+        ),
+        proposed="2",
+        chosen_from=("films",),
+        status=FieldStatus.NEW,
+        ticked=True,
+    )
+
+    assert chosen.default_pick == "films"
+    assert replace(chosen, chosen_from=()).default_pick == "wiki"
+    assert replace(chosen, combined=True).default_pick is None

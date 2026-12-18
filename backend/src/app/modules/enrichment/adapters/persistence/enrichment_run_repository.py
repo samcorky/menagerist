@@ -119,6 +119,8 @@ def _result(result: ItemResult) -> dict[str, Any]:
         ],
         "choose": list(result.choose),
         "failed": [list(pair) for pair in result.failed],
+        "fill": list(result.fill),
+        "written": list(result.written),
         "reviewed": result.reviewed,
     }
 
@@ -152,6 +154,9 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
                 ),
                 choose=tuple(r["choose"]),
                 failed=tuple((source, why) for source, why in r["failed"]),
+                # A run kept before fills were found has neither.
+                fill=tuple(r.get("fill", ())),
+                written=tuple(r.get("written", ())),
                 reviewed=r["reviewed"],
             )
             for r in model.results

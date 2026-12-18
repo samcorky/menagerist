@@ -78,6 +78,16 @@ class CombinedRow:
     ticked: bool
     combined: bool = False
 
+    @property
+    def default_pick(self) -> str | None:
+        """The source whose value a review takes unless told otherwise.
+
+        A list that is `combined` takes every source's entries, so names none.
+        """
+        if self.combined:
+            return None
+        return self.chosen_from[0] if self.chosen_from else self.offers[0].provider
+
 
 @dataclass(frozen=True, kw_only=True)
 class UnmappedField:

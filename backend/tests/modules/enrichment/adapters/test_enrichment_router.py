@@ -1141,6 +1141,7 @@ def test_one_review_covers_every_source_of_the_type(
             "chosen_from": ["films"],
             "status": "new",
             "ticked": True,
+            "default_pick": "films",
             "combined": False,
         }
     ]
