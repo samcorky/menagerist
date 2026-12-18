@@ -75,6 +75,18 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "The uv every environment uses, in required-version, so it moves with the uv tag in the Dockerfile in one pull request",
+      "managerFilePatterns": [
+        "/^pyproject\\.toml$/"
+      ],
+      "matchStrings": [
+        "required-version = \"~=(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "ghcr.io/astral-sh/uv",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "description": "The Python floor in requires-python, so it moves with .python-version in one pull request",
       "managerFilePatterns": [
         "/^pyproject\\.toml$/",
@@ -224,6 +236,18 @@
       "pinDigests": false,
       "automerge": false,
       "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "uv moves in one pull request: the required-version in pyproject.toml (read by CI, local tools and the lock files of the scripts) and the uv tag the image copies. Review by hand, since a new uv can change how scripts are locked",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/astral-sh/uv"
+      ],
+      "groupName": "uv",
+      "dependencyDashboardCategory": "CI and tooling",
+      "automerge": false
     },
     {
       "description": "Wait three months before proposing a new Postgres major, so its first point releases have fixed what early adopters find. Moving a database across a major also needs an upgrade path for existing installs, so there is no rush",
