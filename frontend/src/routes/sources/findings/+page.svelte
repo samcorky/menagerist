@@ -12,7 +12,11 @@
 	let ready = $state(false);
 
 	$effect(() => {
-		void sourcesWaiting.refresh().then(() => (ready = true));
+		void sourcesWaiting.refresh().then(() => {
+			ready = true;
+			// Opening the page is seeing what is on it, so the count beside Sources clears.
+			void sourcesWaiting.markSeen();
+		});
 	});
 
 	const live = $derived(sourcesWaiting.runs.filter((run) => !run.undone_at));

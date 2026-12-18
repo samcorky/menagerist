@@ -47,6 +47,7 @@ _SUMMARY_EXAMPLE: dict[str, Any] = {
     "to_fill": 0,
     "filled": 0,
     "found_nothing": 9,
+    "failed": 2,
     "created_at": _AT,
     "started_at": _AT,
     "finished_at": None,
@@ -176,6 +177,10 @@ class RunSummaryResponse(BaseModel):
     )
     filled: int = Field(description="Items an apply has written fields into.")
     found_nothing: int = Field(description="Items nothing was found for.")
+    failed: int = Field(
+        description="Items a source could not be read for; they are among those "
+        + "waiting for the person to try again."
+    )
     created_at: datetime = Field(description="When it was started by the person.")
     started_at: datetime | None = Field(
         default=None, description="When the worker first took it."
@@ -261,6 +266,7 @@ def _summary(run: EnrichmentRun) -> dict[str, object]:
         "to_fill": run.to_fill,
         "filled": run.filled,
         "found_nothing": run.found_nothing,
+        "failed": run.failed,
         "created_at": run.created_at,
         "started_at": run.started_at,
         "finished_at": run.finished_at,

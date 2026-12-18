@@ -64,8 +64,8 @@ export const mainDestinations: ManageItem[] = [
 		label: 'Sources',
 		icon: WandSparkles,
 		hideWhen: () => !enrichmentSources.on,
-		// What the person's runs leave them to do (#362).
-		badge: () => sourcesWaiting.count
+		// What the person's runs left for them since they last opened the page listing it (#362).
+		badge: () => sourcesWaiting.fresh
 	}
 ];
 

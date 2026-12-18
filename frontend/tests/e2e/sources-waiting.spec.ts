@@ -26,6 +26,7 @@ const run = (id: string, over: Record<string, unknown>) => ({
 	to_fill: 0,
 	filled: 0,
 	found_nothing: 0,
+	failed: 0,
 	created_at: '2026-12-18T09:00:00Z',
 	started_at: null,
 	finished_at: null,
@@ -50,6 +51,11 @@ async function shot(page: Page, file: string) {
 	const dir = process.env.SHOTS_DIR;
 	if (dir) await page.screenshot({ path: `${dir}/${file}.png` });
 }
+
+test.afterEach(async ({ request }) => {
+	// The e2e account is shared: leave its preferences as they were found.
+	await request.delete('/api/v1/me/settings/enrichment.waiting_seen_at');
+});
 
 test('Sources shows how many items wait, and the page lists where', async ({ page }) => {
 	await answer(page);
@@ -82,4 +88,21 @@ test('nothing is drawn on Sources while nothing waits', async ({ page }) => {
 
 	await expect(page.getByText('Nothing is waiting.')).toBeVisible();
 	await expect(page.getByLabel(/waiting$/)).toHaveCount(0);
+});
+
+test('opening the page clears the count, and it stays clear after a reload', async ({ page }) => {
+	await answer(page);
+	await page.goto('/sources');
+	const sources = page.getByRole('link', { name: /Sources/ });
+	await expect(sources.getByLabel('5 waiting')).toBeVisible();
+
+	await page.getByRole('link', { name: '5 items are waiting for you' }).click();
+	await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
+	await expect(sources.getByLabel(/waiting$/)).toHaveCount(0);
+
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
+	await page.goto('/sources');
+	await expect(page.getByRole('link', { name: '5 items are waiting for you' })).toBeVisible();
+	await expect(sources.getByLabel(/waiting$/)).toHaveCount(0);
 });

@@ -166,6 +166,7 @@ async def test_a_run_reads_back_with_what_became_of_each_item(
     body = app.client.get(f"{RUNS}/{run_id}").json()
 
     assert (body["linked"], body["to_review"], body["found_nothing"]) == (1, 1, 0)
+    assert body["failed"] == 1
     [result] = body["results"]
     assert result == {
         "item_id": str(ONE),

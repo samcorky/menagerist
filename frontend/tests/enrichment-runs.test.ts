@@ -25,6 +25,7 @@ const run = (over: Partial<RunSummaryResponse> = {}) =>
 		to_fill: 0,
 		filled: 0,
 		found_nothing: 9,
+		failed: 0,
 		created_at: '2026-12-04T19:00:00Z',
 		...over
 	}) as RunSummaryResponse;
@@ -61,6 +62,9 @@ describe('run words', () => {
 			'1 link made · 1 needs you'
 		);
 		expect(runCounts(run({ linked: 0, to_review: 0, found_nothing: 0 }))).toBe('Nothing yet');
+		expect(runCounts(run({ linked: 0, to_review: 1, found_nothing: 0, failed: 1 }))).toBe(
+			'1 needs you · 1 could not be read'
+		);
 	});
 
 	it('measures progress and knows when more is coming', () => {
