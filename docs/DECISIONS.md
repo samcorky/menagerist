@@ -3081,3 +3081,15 @@ An item an earlier import made is compared field by field with the source now, b
 **Decision:** `credit-logos/discogs.svg` is [Discogs logo black.svg](https://commons.wikimedia.org/wiki/File:Discogs_logo_black.svg) from Wikimedia Commons, taken there from Discogs' own file, and `credit-logos/tvmaze.png` is the header logo from tvmaze.com. Both are unaltered and only name the source.
 
 **Tradeoffs:** neither source asks for its logo, and neither was found to allow or forbid it. TVmaze's terms cover its data only. Commons marks the Discogs drawing public domain but trademarked, and the Discogs API terms could not be read automatically. If either owner objects, deleting the file removes the logo.
+
+## A computed field is a typed expression tree, worked out when read (2026-12-19)
+
+**Decision.** A computed field is defined by a versioned JSON tree (`{"v": 1, "expr": ...}`) of literals, fields of the item and calls of registered functions, and is worked out when an item is read or searched, never stored as a copy of data. The tree, the function registry's signatures and the type rules (`modules/graph/domain/expression.py`) are pure domain code. Evaluating it is the job of two adapters that must agree, a Python evaluator (the reference, used by the in-memory adapter) and a SQL compiler, as the item query is (`query_eval.py`, `query_sql.py`), and one set of scenarios runs through both. Anything that depends on today's date takes it as an argument, so the domain never reads a clock.
+
+**Why.** A stored copy goes stale when a birthday is corrected, and a tree that is data can be checked, shown in a builder and compiled to SQL for search and sorting, where a function written in code could not. A tree with a version lets a text form be added later without changing what is stored.
+
+**Missing values.** Any input may be missing. A function's result is missing when any argument is missing, unless its signature says otherwise (a fallback, a check for a missing value). A missing value is never an error and never a guess such as zero.
+
+**Types.** Number, text, date, partial date, boolean and money. A date fits where a partial date is asked, not the other way round. Money never mixes currencies. A field kind not yet mapped to a type (such as a place or a multiple choice) cannot be used in an expression.
+
+**Not done.** The functions (#126), evaluation (#125), saving on item types (#129), related-item counts (#130), and a text form (#127).

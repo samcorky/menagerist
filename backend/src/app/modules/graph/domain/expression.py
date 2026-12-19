@@ -1,0 +1,322 @@
+"""The typed expression a computed field is defined by.
+
+An expression is a tree: a literal, a field of the item, or a call of a registered
+function on other expressions. It is plain JSON on the wire (`{"v": 1, "expr": ...}`),
+and `parse_expression` turns that into frozen dataclasses, rejecting anything
+malformed with the path of the problem. The tree carries a version, so a text form
+can be added later without changing what is stored.
+
+`check_types` finds the type an expression gives, or says where it does not fit. It
+reads no values: evaluating an expression is the job of the evaluators, which are
+adapters, so the rules here are the ones both of them rely on.
+
+Missing values: any input may be missing (a field the item leaves empty). A call whose
+function `propagates_missing` gives a missing result when any argument is missing; one
+that does not (a fallback, a check for a missing value) decides for itself. A missing
+value is never an error and never a wrong guess such as zero or an empty text.
+"""
+
+import math
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from typing import Final, cast
+
+from app.shared_kernel.errors import ValidationError
+from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
+
+VERSION: Final = 1
+MAX_DEPTH: Final = 10
+MAX_NODES: Final = 100
+MAX_KEY_LENGTH: Final = 200
+_PARTIAL_DATE: Final = re.compile(PARTIAL_DATE_PATTERN)
+# A date written to the day has two dashes; a year or a year and month fewer.
+_DAY_DASHES: Final = 2
+
+type LiteralValue = str | int | float | bool
+
+
+class InvalidExpressionError(ValidationError):
+    """Raised when an expression is malformed or its types do not fit."""
+
+    def __init__(self, message: str, *, path: str = "") -> None:
+        super().__init__(f"{path}: {message}" if path else message)
+        self.path = path
+
+
+class ValueType(StrEnum):
+    """The kinds of value an expression works with."""
+
+    NUMBER = "number"
+    TEXT = "text"
+    DATE = "date"
+    PARTIAL_DATE = "partialdate"
+    BOOLEAN = "boolean"
+    MONEY = "money"
+
+
+# The type each field kind gives; a kind not here cannot be used in an expression yet.
+_FIELD_KINDS: Final[Mapping[str, ValueType]] = {
+    "number": ValueType.NUMBER,
+    "boolean": ValueType.BOOLEAN,
+    "date": ValueType.DATE,
+    "partialdate": ValueType.PARTIAL_DATE,
+    "money": ValueType.MONEY,
+    "text": ValueType.TEXT,
+    "longtext": ValueType.TEXT,
+    "choice": ValueType.TEXT,
+    "url": ValueType.TEXT,
+    "email": ValueType.TEXT,
+    "phone": ValueType.TEXT,
+}
+
+
+def field_value_type(kind: str) -> ValueType | None:
+    """Return the type a field of `kind` gives, or None if expressions cannot use it."""
+    return _FIELD_KINDS.get(kind)
+
+
+def fits(expected: ValueType, actual: ValueType) -> bool:
+    """Return whether a value of type `actual` may be given where `expected` is asked.
+
+    A full date is a partial date with every part written, so it fits; the other way
+    round it does not, as a year alone is not a day.
+    """
+    return actual is expected or (
+        expected is ValueType.PARTIAL_DATE and actual is ValueType.DATE
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Signature:
+    """What a function takes and gives; the registry maps its name to this."""
+
+    name: str
+    params: tuple[ValueType, ...]
+    result: ValueType
+    propagates_missing: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class Literal:
+    """A value written in the expression itself."""
+
+    type: ValueType
+    value: LiteralValue
+
+
+@dataclass(frozen=True, kw_only=True)
+class FieldRef:
+    """A field of the item the expression is worked out for."""
+
+    key: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class Call:
+    """A registered function applied to arguments."""
+
+    function: str
+    args: tuple["Node", ...]
+
+
+type Node = Literal | FieldRef | Call
+
+
+@dataclass(frozen=True, kw_only=True)
+class Expression:
+    """A versioned expression tree."""
+
+    version: int = VERSION
+    root: Node
+
+
+def parse_expression(raw: object) -> Expression:
+    """Return the expression `raw` (its JSON form) describes.
+
+    Raises:
+        InvalidExpressionError: it is malformed, too deep or too large.
+    """
+    if not isinstance(raw, Mapping):
+        raise InvalidExpressionError("an expression is an object")
+    body = cast("Mapping[str, object]", raw)
+    if body.get("v") != VERSION:
+        raise InvalidExpressionError(
+            f"version {VERSION} is the only one known", path="v"
+        )
+    if set(body) - {"v", "expr"} or "expr" not in body:
+        raise InvalidExpressionError("holds `v` and `expr` only")
+    count = [0]
+    return Expression(version=VERSION, root=_parse_node(body["expr"], "expr", 1, count))
+
+
+def to_json(expression: Expression) -> dict[str, object]:
+    """Return the JSON form of `expression`, the inverse of `parse_expression`."""
+    return {"v": expression.version, "expr": _node_json(expression.root)}
+
+
+def check_types(
+    expression: Expression,
+    *,
+    fields: Mapping[str, ValueType],
+    functions: Mapping[str, Signature],
+) -> ValueType:
+    """Return the type `expression` gives.
+
+    Args:
+        expression: what to check.
+        fields: the type of each field of the item type, by key.
+        functions: the registry of functions, by name.
+
+    Raises:
+        InvalidExpressionError: a field or function is unknown, or a function is
+            given the wrong number or types of arguments.
+    """
+    return _check(expression.root, "expr", fields, functions)
+
+
+def _check(
+    node: Node,
+    path: str,
+    fields: Mapping[str, ValueType],
+    functions: Mapping[str, Signature],
+) -> ValueType:
+    if isinstance(node, Literal):
+        return node.type
+    if isinstance(node, FieldRef):
+        if node.key not in fields:
+            raise InvalidExpressionError(f"no field `{node.key}`", path=path)
+        return fields[node.key]
+    signature = functions.get(node.function)
+    if signature is None:
+        raise InvalidExpressionError(f"no function `{node.function}`", path=path)
+    if len(node.args) != len(signature.params):
+        raise InvalidExpressionError(
+            f"`{node.function}` takes {len(signature.params)} arguments, not "
+            + str(len(node.args)),
+            path=path,
+        )
+    for index, (arg, expected) in enumerate(
+        zip(node.args, signature.params, strict=True)
+    ):
+        arg_path = f"{path}.args[{index}]"
+        actual = _check(arg, arg_path, fields, functions)
+        if not fits(expected, actual):
+            raise InvalidExpressionError(
+                f"`{node.function}` needs {expected.value} here, not {actual.value}",
+                path=arg_path,
+            )
+    return signature.result
+
+
+def _parse_node(raw: object, path: str, depth: int, count: list[int]) -> Node:
+    if depth > MAX_DEPTH:
+        raise InvalidExpressionError(f"nests more than {MAX_DEPTH} deep", path=path)
+    count[0] += 1
+    if count[0] > MAX_NODES:
+        raise InvalidExpressionError(f"has more than {MAX_NODES} parts", path=path)
+    if not isinstance(raw, Mapping):
+        raise InvalidExpressionError("a part is an object", path=path)
+    body = cast("Mapping[str, object]", raw)
+    op = body.get("op")
+    if op == "literal":
+        return _parse_literal(body, path)
+    if op == "field":
+        return _parse_field(body, path)
+    if op == "call":
+        return _parse_call(body, path, depth, count)
+    raise InvalidExpressionError("`op` is literal, field or call", path=path)
+
+
+def _only(body: Mapping[str, object], allowed: set[str], path: str) -> None:
+    extra = set(body) - allowed
+    if extra:
+        raise InvalidExpressionError(f"does not take `{sorted(extra)[0]}`", path=path)
+
+
+def _parse_literal(body: Mapping[str, object], path: str) -> Literal:
+    _only(body, {"op", "type", "value"}, path)
+    try:
+        kind = ValueType(str(body.get("type")))
+    except ValueError:
+        raise InvalidExpressionError("`type` is not a known type", path=path) from None
+    value = body.get("value")
+    if not _literal_fits(kind, value):
+        raise InvalidExpressionError(f"`value` is not a {kind.value}", path=path)
+    return Literal(type=kind, value=cast("LiteralValue", value))
+
+
+def _literal_fits(kind: ValueType, value: object) -> bool:
+    match kind:
+        case ValueType.NUMBER:
+            return (
+                isinstance(value, int | float)
+                and not isinstance(value, bool)
+                and math.isfinite(value)
+            )
+        case ValueType.TEXT:
+            return isinstance(value, str)
+        case ValueType.BOOLEAN:
+            return isinstance(value, bool)
+        case ValueType.DATE:
+            return isinstance(value, str) and _is_date(value)
+        case ValueType.PARTIAL_DATE:
+            return isinstance(value, str) and _is_partial_date(value)
+        case _:
+            # Money: an amount needs a currency, so it comes from a field.
+            return False
+
+
+def _is_date(value: str) -> bool:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return value.count("-") == _DAY_DASHES
+
+
+def _is_partial_date(value: str) -> bool:
+    if not _PARTIAL_DATE.fullmatch(value):
+        return False
+    return value.count("-") < _DAY_DASHES or _is_date(value)
+
+
+def _parse_field(body: Mapping[str, object], path: str) -> FieldRef:
+    _only(body, {"op", "key"}, path)
+    key = body.get("key")
+    if not isinstance(key, str) or not key or len(key) > MAX_KEY_LENGTH:
+        raise InvalidExpressionError("`key` is the key of a field", path=path)
+    return FieldRef(key=key)
+
+
+def _parse_call(
+    body: Mapping[str, object], path: str, depth: int, count: list[int]
+) -> Call:
+    _only(body, {"op", "fn", "args"}, path)
+    name = body.get("fn")
+    if not isinstance(name, str) or not name:
+        raise InvalidExpressionError("`fn` is the name of a function", path=path)
+    args = body.get("args", [])
+    if not isinstance(args, Sequence) or isinstance(args, str):
+        raise InvalidExpressionError("`args` is a list", path=path)
+    return Call(
+        function=name,
+        args=tuple(
+            _parse_node(arg, f"{path}.args[{index}]", depth + 1, count)
+            for index, arg in enumerate(args)
+        ),
+    )
+
+
+def _node_json(node: Node) -> dict[str, object]:
+    if isinstance(node, Literal):
+        return {"op": "literal", "type": node.type.value, "value": node.value}
+    if isinstance(node, FieldRef):
+        return {"op": "field", "key": node.key}
+    return {
+        "op": "call",
+        "fn": node.function,
+        "args": [_node_json(arg) for arg in node.args],
+    }
