@@ -14,7 +14,7 @@ Money is an amount with its currency and is never mixed across currencies.
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Context, Decimal
 from typing import Final
 
 from app.modules.graph.domain.expression import Signature, ValueType
@@ -23,6 +23,9 @@ from app.shared_kernel.dates import DateParts
 # Quotients are given to this many decimal places, in Python and in SQL.
 PLACES: Final = 6
 _QUANTUM: Final = Decimal(1).scaleb(-PLACES)
+# Wide enough that a sum of any two numbers a JSON float can hold is exact, as SQL's
+# numeric is, where the default 28 digits would round it.
+_CONTEXT: Final = Context(prec=1000, rounding=ROUND_HALF_UP)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -124,26 +127,26 @@ def _days_between(args: tuple[Value, ...], _today: date) -> Result:
 
 
 def _add(args: tuple[Value, ...], _today: date) -> Result:
-    return _num(args[0]) + _num(args[1])
+    return _CONTEXT.add(_num(args[0]), _num(args[1]))
 
 
 def _subtract(args: tuple[Value, ...], _today: date) -> Result:
-    return _num(args[0]) - _num(args[1])
+    return _CONTEXT.subtract(_num(args[0]), _num(args[1]))
 
 
 def _multiply(args: tuple[Value, ...], _today: date) -> Result:
-    return _num(args[0]) * _num(args[1])
+    return _CONTEXT.multiply(_num(args[0]), _num(args[1]))
 
 
 def _divide(args: tuple[Value, ...], _today: date) -> Result:
     divisor = _num(args[1])
     if divisor == 0:
         return None
-    return (_num(args[0]) / divisor).quantize(_QUANTUM, rounding=ROUND_HALF_UP)
+    return _CONTEXT.divide(_num(args[0]), divisor).quantize(_QUANTUM, context=_CONTEXT)
 
 
 def _round(args: tuple[Value, ...], _today: date) -> Result:
-    return _num(args[0]).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    return _num(args[0]).quantize(Decimal(1), context=_CONTEXT)
 
 
 def _concat(args: tuple[Value, ...], _today: date) -> Result:
@@ -158,7 +161,9 @@ def _add_money(args: tuple[Value, ...], _today: date) -> Result:
     first, second = _money(args[0]), _money(args[1])
     if first.currency != second.currency:
         return None
-    return Money(amount=first.amount + second.amount, currency=first.currency)
+    return Money(
+        amount=_CONTEXT.add(first.amount, second.amount), currency=first.currency
+    )
 
 
 def _amount(args: tuple[Value, ...], _today: date) -> Result:
