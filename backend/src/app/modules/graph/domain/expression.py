@@ -177,6 +177,45 @@ def check_types(
     return _check(expression.root, "expr", fields, functions)
 
 
+def field_keys(expression: Expression) -> frozenset[str]:
+    """Return the keys of every field `expression` reads."""
+    return frozenset(_keys(expression.root))
+
+
+def find_cycle(reads: Mapping[str, frozenset[str]]) -> list[str] | None:
+    """Return a loop among computed fields, or None when there is none.
+
+    `reads` maps each computed field's key to the keys its expression reads. The loop
+    is the keys in order with the first repeated at the end (`a`, `b`, `a`); a field
+    that reads itself is a loop of one.
+    """
+    done: set[str] = set()
+
+    def visit(key: str, trail: list[str]) -> list[str] | None:
+        if key in trail:
+            return [*trail[trail.index(key) :], key]
+        if key in done or key not in reads:
+            return None
+        for read in sorted(reads[key]):
+            if (found := visit(read, [*trail, key])) is not None:
+                return found
+        done.add(key)
+        return None
+
+    for key in sorted(reads):
+        if (found := visit(key, [])) is not None:
+            return found
+    return None
+
+
+def _keys(node: Node) -> list[str]:
+    if isinstance(node, Literal):
+        return []
+    if isinstance(node, FieldRef):
+        return [node.key]
+    return [key for arg in node.args for key in _keys(arg)]
+
+
 def _check(
     node: Node,
     path: str,

@@ -11,6 +11,17 @@ from typing import Any
 import jsonschema
 
 from app.modules.graph.domain.errors import InvalidSchemaError
+from app.modules.graph.domain.expression import (
+    InvalidExpressionError,
+    ValueType,
+    check_types,
+    field_keys,
+    field_value_type,
+    find_cycle,
+    parse_expression,
+)
+from app.modules.graph.domain.expression_functions import SIGNATURES
+from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
 
 NAMESPACE = "x-menagerist"
 
@@ -30,7 +41,9 @@ _HIGHLIGHT_LIMITS = {
     "connection": MAX_CONNECTION_HIGHLIGHTS,
 }
 # Kinds whose values are not free text (frontend descriptors: `searchable: false`).
-NON_SEARCHABLE_KINDS = frozenset({"rating"})
+NON_SEARCHABLE_KINDS = frozenset({"rating", "computed"})
+# A field worked out from others: it holds no value of its own, so none may be saved.
+COMPUTED = "computed"
 
 
 def _meta(node: object) -> dict[str, Any]:
@@ -214,14 +227,19 @@ def validation_schema(schema: dict[str, Any]) -> dict[str, Any]:
     """Return a copy of `schema` for validation.
 
     Drops the root `required` array and archived properties, so neither can
-    reject a value. The stored schema is not modified.
+    reject a value, and makes a computed field refuse any value. The stored schema is
+    not modified.
     """
     archived = archived_keys(schema)
     stripped = {key: value for key, value in schema.items() if key != "required"}
     properties = schema.get("properties")
-    if archived and isinstance(properties, dict):
+    if isinstance(properties, dict):
         stripped["properties"] = {
-            key: prop for key, prop in properties.items() if key not in archived
+            # `not {}` allows no value, so a computed field is never saved, only
+            # worked out.
+            key: {"not": {}} if _meta(prop).get("kind") == COMPUTED else prop
+            for key, prop in properties.items()
+            if key not in archived
         }
     return stripped
 
@@ -385,6 +403,7 @@ def check_meta_shape(
     _check_detail_fields(schema.get(NAMESPACE))
     properties = schema.get("properties")
     own = properties if isinstance(properties, dict) else {}
+    check_computed_fields(own, inherited)
     _check_highlights(
         schema.get(NAMESPACE), {**(inherited or {}), **own} if inherited else properties
     )
@@ -398,3 +417,86 @@ def check_meta_shape(
             for sub_key, sub_prop in sub_properties.items():
                 path = f"/properties/{key}/items/properties/{sub_key}"
                 _check_property_meta(path, sub_prop)
+
+
+def property_value_type(prop: object) -> ValueType | None:
+    """Return the type of value a field gives an expression, or None if none can.
+
+    A field's `kind` decides where it has one; a field with none is read by its shape,
+    as the editor reads it.
+    """
+    if not isinstance(prop, dict):
+        return None
+    meta = _meta(prop)
+    kind = meta.get("kind")
+    if kind == COMPUTED:
+        result = meta.get("result")
+        return ValueType(result) if result in {v.value for v in ValueType} else None
+    if isinstance(kind, str):
+        return field_value_type(kind)
+    return _shape_type(prop)
+
+
+def _shape_type(prop: dict[str, Any]) -> ValueType | None:
+    """The type a field with no kind gives, from its JSON Schema."""
+    json_type = prop.get("type")
+    if json_type in ("number", "integer"):
+        return ValueType.NUMBER
+    if json_type == "boolean":
+        return ValueType.BOOLEAN
+    if json_type != "string":
+        return None
+    if prop.get("format") == "date":
+        return ValueType.DATE
+    if prop.get("pattern") == PARTIAL_DATE_PATTERN:
+        return ValueType.PARTIAL_DATE
+    return ValueType.TEXT
+
+
+def _check_computed_field(
+    key: str, meta: dict[str, Any], fields: dict[str, ValueType]
+) -> frozenset[str]:
+    """Check one computed field and return the fields its expression reads."""
+    where = f"/properties/{key}/{NAMESPACE}"
+    try:
+        expression = parse_expression(meta.get("expression"))
+        given = check_types(expression, fields=fields, functions=SIGNATURES)
+    except InvalidExpressionError as exc:
+        raise InvalidSchemaError(f"{where}/expression: {exc}") from exc
+    if meta.get("result") != given.value:
+        raise InvalidSchemaError(
+            f"{where}/result must be {given.value!r}, the type the expression gives"
+        )
+    return field_keys(expression)
+
+
+def check_computed_fields(
+    properties: dict[str, Any], inherited: dict[str, Any] | None = None
+) -> None:
+    """Check each computed field of `properties`: its expression, and that none loops.
+
+    `inherited` is a parent type's properties, which an expression may read too.
+
+    :raises InvalidSchemaError: an expression is malformed, reads a field that is not
+        there or cannot be used, gives a type other than the field's `result`, or
+        computed fields read each other round in a loop.
+    """
+    every = {**(inherited or {}), **properties}
+    computed = {
+        key for key, prop in every.items() if _meta(prop).get("kind") == COMPUTED
+    }
+    fields = {
+        key: kind
+        for key, prop in every.items()
+        if (kind := property_value_type(prop)) is not None
+    }
+    reads = {
+        key: _check_computed_field(key, _meta(every[key]), fields)
+        for key in sorted(computed)
+        if key in properties
+    }
+    loop = find_cycle(reads)
+    if loop is not None:
+        raise InvalidSchemaError(
+            "computed fields read each other in a loop: " + " > ".join(loop)
+        )
