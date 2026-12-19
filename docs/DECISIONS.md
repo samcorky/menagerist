@@ -3092,4 +3092,6 @@ An item an earlier import made is compared field by field with the source now, b
 
 **Types.** Number, text, date, partial date, boolean and money. A date fits where a partial date is asked, not the other way round. Money never mixes currencies. A field kind not yet mapped to a type (such as a place or a multiple choice) cannot be used in an expression.
 
-**Not done.** The functions (#126), evaluation (#125), saving on item types (#129), related-item counts (#130), and a text form (#127).
+**Approximate.** A result carries a flag, set where it is only as exact as its inputs and passed on to anything worked out from it: `age` from a year or a year and month is whole years and marked approximate. The flag is for showing a value; search and sorting use the value alone, so the SQL form needs no flag. An age before birth is missing, not negative. Quotients are given to six decimal places, as aggregates are. An anniversary needs a month and a day, and a 29 February one is only today on 29 February.
+
+**Not done.** The SQL compiler and the parity tests (#125), saving on item types (#129), related-item counts (#130), and a text form (#127).

@@ -74,6 +74,8 @@ def test_domain_layer_has_no_framework_dependencies() -> None:
         .matching("packaging*")
         .matching("re*")
         .matching("math")
+        # Exact decimal arithmetic: computed fields add and divide with it.
+        .matching("decimal")
         # Pure text folding in the standard library: full-width digits in an ISBN.
         .matching("unicodedata*")
     )
