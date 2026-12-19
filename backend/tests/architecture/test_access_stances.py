@@ -229,6 +229,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "enrichment.RestoreMatch",
         "enrichment.ListRejectedMatches",
         "graph.GetNode",
+        "graph.GetComputedValues",
         "graph.ListAreas",
         "graph.ListAttributeValues",
         "graph.ListEdges",

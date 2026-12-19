@@ -5510,6 +5510,24 @@
             "description": "The item's id."
           },
           {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
+          },
+          {
             "name": "If-None-Match",
             "in": "header",
             "required": false,
@@ -5806,6 +5824,24 @@
               "title": "Node Id"
             },
             "description": "The item's id."
+          },
+          {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
           },
           {
             "name": "If-Match",
@@ -52473,6 +52509,80 @@
           }
         ]
       },
+      "ComputedValueResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The computed field's key."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "text",
+              "date",
+              "partialdate",
+              "boolean",
+              "money"
+            ],
+            "title": "Type",
+            "description": "The kind of value it gives."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The value: a number or an amount, text, a date or partial date as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, or a yes or no. Null when it cannot be worked out, such as an age with no birthday."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "The currency of an amount; null for any other kind."
+          },
+          "approximate": {
+            "type": "boolean",
+            "title": "Approximate",
+            "description": "True when the value is only as exact as inputs that were partly written, such as an age from a birth year alone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "type",
+          "value",
+          "approximate"
+        ],
+        "title": "ComputedValueResponse",
+        "description": "What one computed field gives for an item.",
+        "examples": [
+          {
+            "approximate": true,
+            "key": "age",
+            "type": "number",
+            "value": 42
+          }
+        ]
+      },
       "ConnectionColumnEntry": {
         "properties": {
           "column": {
@@ -59131,6 +59241,21 @@
             ],
             "title": "Edited At",
             "description": "When its owner last worked on it; null if they never have, as for an item only imported."
+          },
+          "computed": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ComputedValueResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed",
+            "description": "Its type's computed fields, worked out as of today (UTC) and never stored, so an age is right on the day it is read. Only fetching or updating one item fills it in; null where the response does not say, as in a list, and empty for an item whose type has none."
           },
           "source_picture": {
             "anyOf": [
