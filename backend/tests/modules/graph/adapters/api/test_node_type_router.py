@@ -1,6 +1,8 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+import time_machine
 from starlette.testclient import TestClient
 
 from app.entrypoints.api import create_app
@@ -986,3 +988,72 @@ def test_a_computed_field_that_does_not_fit_its_type_is_refused() -> None:
 
     assert response.status_code == 400
     assert "no function `nope`" in response.text
+
+
+def test_an_items_computed_values_are_worked_out_on_read() -> None:
+    """The age of a person born in a given year is read from their birthday."""
+    client = TestClient(_app_with_in_memory_graph())
+    client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "person",
+            "label": "Person",
+            "attributes_schema": _person_schema(),
+        },
+    )
+    item = client.post(
+        "/api/v1/nodes",
+        json={"name": "Ada", "type": "person", "attributes": {"born": "1815"}},
+    ).json()
+    bare = client.post("/api/v1/nodes", json={"name": "Bob", "type": "person"}).json()
+    plain = client.post("/api/v1/nodes", json={"name": "Cat"}).json()
+
+    [age] = client.get(f"/api/v1/nodes/{item['id']}").json()["computed"]
+    missing = client.get(f"/api/v1/nodes/{bare['id']}").json()["computed"]
+    none = client.get(f"/api/v1/nodes/{plain['id']}").json()["computed"]
+
+    assert (age["key"], age["type"], age["approximate"]) == ("age", "number", True)
+    assert age["value"] >= 211
+    assert missing == [
+        {
+            "key": "age",
+            "type": "number",
+            "value": None,
+            "currency": None,
+            "approximate": False,
+        }
+    ]
+    assert none == []
+    assert client.get("/api/v1/nodes").json()[0]["computed"] is None
+
+
+def test_a_cached_item_is_current_only_while_its_computed_values_are() -> None:
+    """The ETag covers the values, which can change with the date alone."""
+    client = TestClient(_app_with_in_memory_graph())
+    client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "person",
+            "label": "Person",
+            "attributes_schema": _person_schema(),
+        },
+    )
+    item = client.post(
+        "/api/v1/nodes",
+        json={"name": "Ada", "type": "person", "attributes": {"born": "1815"}},
+    ).json()
+    url = f"/api/v1/nodes/{item['id']}"
+
+    first = client.get(url)
+    again = client.get(url, headers={"If-None-Match": first.headers["ETag"]})
+    with time_machine.travel(datetime.now(UTC) + timedelta(days=400), tick=False):
+        later = client.get(url, headers={"If-None-Match": first.headers["ETag"]})
+    patched = client.patch(
+        url, json={"name": "Ada L"}, headers={"If-Match": first.headers["ETag"]}
+    )
+
+    assert again.status_code == 304
+    assert later.status_code == 200
+    assert later.headers["ETag"] != first.headers["ETag"]
+    assert patched.status_code == 200
+    assert patched.json()["computed"][0]["key"] == "age"

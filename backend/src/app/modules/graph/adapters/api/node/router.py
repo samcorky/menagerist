@@ -1,6 +1,7 @@
+import hashlib
 import uuid
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from starlette.requests import Request
@@ -43,6 +44,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_delete_node_use_case,
     get_delete_nodes_use_case,
     get_duplicate_node_use_case,
+    get_get_computed_values_use_case,
     get_get_item_path_use_case,
     get_get_node_use_case,
     get_list_deleted_nodes_use_case,
@@ -101,6 +103,10 @@ from app.modules.graph.application.create_node import CreateNode
 from app.modules.graph.application.delete_node import DeleteNode, DeleteNodeCommand
 from app.modules.graph.application.delete_nodes import DeleteNodes
 from app.modules.graph.application.duplicate_node import DuplicateNode
+from app.modules.graph.application.get_computed_values import (
+    GetComputedValues,
+    GetComputedValuesQuery,
+)
 from app.modules.graph.application.get_item_path import GetItemPath, GetItemPathQuery
 from app.modules.graph.application.get_node import GetNode, GetNodeQuery
 from app.modules.graph.application.list_deleted_nodes import (
@@ -159,15 +165,25 @@ from app.modules.graph.domain.reach import InvalidReachDepthError, ReachTooLarge
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ValidationError
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from app.modules.graph.application.get_computed_values import ComputedValue
+
 router = APIRouter(prefix="/nodes", tags=["Nodes"], route_class=PermissionAwareRoute)
 
 
-def _viewer_state(favourite: bool) -> str:
-    """The part of an item's ETag that depends on who is looking.
+def _viewer_state(favourite: bool, computed: Sequence[ComputedValue] = ()) -> str:
+    """The part of an item's ETag that depends on who is looking, and on the day.
 
-    Favouriting changes neither `updated_at` nor the item, only the viewer's copy.
+    Favouriting changes neither `updated_at` nor the item, only the viewer's copy. A
+    computed value can change with the date alone (an age), so the values are part of
+    it too; an item with none keeps the plain form.
     """
-    return "favourite" if favourite else "plain"
+    state = "favourite" if favourite else "plain"
+    if not computed:
+        return state
+    return f"{state}-{hashlib.sha256(repr(computed).encode()).hexdigest()[:16]}"
 
 
 _TOTAL_COUNT_HEADERS: dict[int | str, dict[str, Any]] = {
@@ -649,18 +665,24 @@ async def count_node_types(
 async def get_node(
     node_id: NodeId,
     use_case: Annotated[GetNode, Depends(get_get_node_use_case)],
+    computed_usecase: Annotated[
+        GetComputedValues, Depends(get_get_computed_values_use_case)
+    ],
     actor: Annotated[Actor, Depends(get_current_actor)],
     cond: ConditionalGetDep,
 ) -> NodeResponse | Response:
     """Fetch a single node by id."""
     node = await use_case.handle(GetNodeQuery(node_id=node_id), actor)
-    # The body depends on the viewer's favourite, which `updated_at` does not track,
-    # so only the ETag can say a cached copy is current.
+    computed = await computed_usecase.handle(
+        GetComputedValuesQuery(node_id=node_id), actor
+    )
+    # The body depends on the viewer's favourite and on today's computed values, which
+    # `updated_at` does not track, so only the ETag can say a cached copy is current.
     if earlier := cond.check_get(
-        node, _viewer_state(node.favourite), honour_if_modified_since=False
+        node, _viewer_state(node.favourite, computed), honour_if_modified_since=False
     ):
         return earlier
-    return NodeResponse.from_domain(node)
+    return NodeResponse.from_domain(node, computed=computed)
 
 
 @router.get(
@@ -913,17 +935,23 @@ async def update_node(
     node_id: NodeId,
     payload: UpdateNodeRequest,
     get_usecase: Annotated[GetNode, Depends(get_get_node_use_case)],
+    computed_usecase: Annotated[
+        GetComputedValues, Depends(get_get_computed_values_use_case)
+    ],
     update_usecase: Annotated[UpdateNode, Depends(get_update_node_use_case)],
     cond: ConditionalPatchDep,
     actor: Annotated[Actor, Depends(get_current_actor)],
 ) -> NodeResponse | Response:
     """Update a node's editable fields."""
+    query = GetComputedValuesQuery(node_id=node_id)
     current = await get_usecase.handle(GetNodeQuery(node_id=node_id), actor)
-    if earlier := cond.check_patch(current, _viewer_state(current.favourite)):
+    before = await computed_usecase.handle(query, actor)
+    if earlier := cond.check_patch(current, _viewer_state(current.favourite, before)):
         return earlier
     node = await update_usecase.handle(payload.to_command(node_id), actor)
-    cond.set_response_etag(node, _viewer_state(node.favourite))
-    return NodeResponse.from_domain(node)
+    computed = await computed_usecase.handle(query, actor)
+    cond.set_response_etag(node, _viewer_state(node.favourite, computed))
+    return NodeResponse.from_domain(node, computed=computed)
 
 
 @router.post(

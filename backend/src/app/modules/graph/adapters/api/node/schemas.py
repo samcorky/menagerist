@@ -1,5 +1,6 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -14,14 +15,19 @@ from app.modules.graph.application.delete_nodes import DeleteNodesCommand
 from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.update_node import UpdateNodeCommand
+from app.modules.graph.domain.expression_functions import Money, Value
 from app.modules.graph.domain.history import ChangeCause, HistoryEntry, SubjectKind
 from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
 from app.platform.request_model import RequestModel
+from app.shared_kernel.dates import DateParts
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from app.modules.graph.application.aggregate_nodes import AggregateNodesResult
     from app.modules.graph.application.connection_matches import ConnectionMatch
+    from app.modules.graph.application.get_computed_values import ComputedValue
     from app.modules.graph.application.map_nodes import MapNodesResult
     from app.modules.graph.application.preview_duplicate import DuplicatePreview
     from app.modules.graph.application.search_node_counts import SearchCount
@@ -379,6 +385,65 @@ class NodeSourcePictureResponse(BaseModel):
     url: str = Field(description="Where the app serves the small picture from.")
 
 
+class ComputedValueResponse(BaseModel):
+    """What one computed field gives for an item."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "key": "age",
+                    "type": "number",
+                    "value": 42,
+                    "currency": None,
+                    "approximate": True,
+                }
+            ]
+        }
+    )
+
+    key: str = Field(description="The computed field's key.")
+    type: Literal["number", "text", "date", "partialdate", "boolean", "money"] = Field(
+        description="The kind of value it gives."
+    )
+    value: str | float | bool | None = Field(
+        description="The value: a number or an amount, text, a date or partial date "
+        + "as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, or a yes or no. Null when it cannot "
+        + "be worked out, such as an age with no birthday."
+    )
+    currency: str | None = Field(
+        description="The currency of an amount; null for any other kind.", default=None
+    )
+    approximate: bool = Field(
+        description="True when the value is only as exact as inputs that were partly "
+        + "written, such as an age from a birth year alone."
+    )
+
+    @classmethod
+    def from_domain(cls, computed: ComputedValue) -> ComputedValueResponse:
+        """Build a response from a worked-out value."""
+        value = computed.value
+        currency = value.currency if isinstance(value, Money) else None
+        return cls(
+            key=computed.key,
+            type=computed.type.value,
+            value=_plain(value.amount if isinstance(value, Money) else value),
+            currency=currency,
+            approximate=computed.approximate,
+        )
+
+
+def _plain(value: Value | None) -> str | float | bool | None:
+    """A worked-out value as JSON writes it."""
+    if isinstance(value, DateParts):
+        return value.iso()
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    return None if isinstance(value, Money) else value
+
+
 class NodeResponse(BaseModel):
     """A node as returned by the API."""
 
@@ -406,6 +471,13 @@ class NodeResponse(BaseModel):
     edited_at: datetime | None = Field(
         description="When its owner last worked on it; null if they never have, as "
         + "for an item only imported."
+    )
+    computed: list[ComputedValueResponse] | None = Field(
+        description="Its type's computed fields, worked out as of today (UTC) and "
+        + "never stored, so an age is right on the day it is read. Only fetching or "
+        + "updating one item fills it in; null where the response does not say, as in "
+        + "a list, and empty for an item whose type has none.",
+        default=None,
     )
     source_picture: NodeSourcePictureResponse | None = Field(
         description="For an item with no cover, the picture a source it is matched to "
@@ -435,9 +507,15 @@ class NodeResponse(BaseModel):
         cover_thumbnail_url: str | None = None,
         source_picture: SourcePicture | None = None,
         matched_connection: ConnectionMatch | None = None,
+        computed: Sequence[ComputedValue] | None = None,
     ) -> NodeResponse:
         """Build a response from a domain `Node`."""
         return cls(
+            computed=(
+                None
+                if computed is None
+                else [ComputedValueResponse.from_domain(v) for v in computed]
+            ),
             cover_thumbnail_url=cover_thumbnail_url,
             matched_connection=(
                 None

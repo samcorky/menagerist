@@ -66,7 +66,8 @@ def test_create_get_list_and_404_round_trip() -> None:
 
     get_response = client.get(f"/api/v1/nodes/{node['id']}")
     assert get_response.status_code == 200
-    assert get_response.json() == node
+    # Fetching one item also says what its type works out, which creating does not.
+    assert get_response.json() == {**node, "computed": []}
 
     list_response = client.get("/api/v1/nodes")
     assert list_response.status_code == 200

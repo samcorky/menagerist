@@ -52,6 +52,7 @@ from app.modules.graph.application.delete_node_type import DeleteNodeType
 from app.modules.graph.application.delete_nodes import DeleteNodes
 from app.modules.graph.application.duplicate_node import DuplicateNode
 from app.modules.graph.application.get_area import GetArea
+from app.modules.graph.application.get_computed_values import GetComputedValues
 from app.modules.graph.application.get_edge import GetEdge
 from app.modules.graph.application.get_edge_type import GetEdgeType
 from app.modules.graph.application.get_item_path import GetItemPath
@@ -158,6 +159,14 @@ def get_get_node_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetNode:
     return GetNode(repos, guard)
+
+
+def get_get_computed_values_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    today: Annotated[Today, Depends(get_today)],
+) -> GetComputedValues:
+    return GetComputedValues(repos, guard, today=today)
 
 
 def get_list_item_contents_use_case(

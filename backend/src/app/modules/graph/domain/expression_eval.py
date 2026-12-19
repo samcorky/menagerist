@@ -5,7 +5,7 @@ The SQL compiler must give the same value for every case; the parity tests run b
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -64,9 +64,14 @@ def evaluate(
     values: Mapping[str, Value | None],
     today: date,
     functions: Mapping[str, Function] = FUNCTIONS,
+    approximate: Collection[str] = (),
 ) -> Outcome:
-    """Return what `expression` gives for an item holding `values`, by field key."""
-    return _evaluate(expression.root, values, today, functions)
+    """Return what `expression` gives for an item holding `values`, by field key.
+
+    `approximate` names the fields whose values are only as exact as their inputs (a
+    computed field that was worked out from partly written ones).
+    """
+    return _evaluate(expression.root, values, today, functions, frozenset(approximate))
 
 
 def _evaluate(
@@ -74,21 +79,22 @@ def _evaluate(
     values: Mapping[str, Value | None],
     today: date,
     functions: Mapping[str, Function],
+    approximate: frozenset[str],
 ) -> Outcome:
     if isinstance(node, Literal):
         return Outcome(value=_literal(node))
     if isinstance(node, FieldRef):
-        return Outcome(value=values.get(node.key))
+        return Outcome(value=values.get(node.key), approximate=node.key in approximate)
     function = functions[node.function]
-    args = [_evaluate(arg, values, today, functions) for arg in node.args]
-    approximate = any(arg.approximate for arg in args)
+    args = [_evaluate(arg, values, today, functions, approximate) for arg in node.args]
+    inexact = any(arg.approximate for arg in args)
     given = tuple(arg.value for arg in args)
     if function.signature.propagates_missing and any(v is None for v in given):
-        return Outcome(value=None, approximate=approximate)
+        return Outcome(value=None, approximate=inexact)
     result = function.run(tuple(v for v in given if v is not None), today)
     if isinstance(result, Approximately):
         return Outcome(value=result.value, approximate=True)
-    return Outcome(value=result, approximate=approximate and result is not None)
+    return Outcome(value=result, approximate=inexact and result is not None)
 
 
 def _literal(node: Literal) -> Value:
