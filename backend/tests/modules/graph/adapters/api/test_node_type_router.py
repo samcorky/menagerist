@@ -911,3 +911,78 @@ def test_a_setting_outside_what_it_allows_is_refused() -> None:
 
     assert bad_word.status_code == 422
     assert unknown.status_code == 422
+
+
+def _person_schema(expression_fn: str = "age") -> dict[str, Any]:
+    born = {
+        "type": "string",
+        "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+    }
+    expression = {
+        "v": 1,
+        "expr": {
+            "op": "call",
+            "fn": expression_fn,
+            "args": [{"op": "field", "key": "born"}],
+        },
+    }
+    return {
+        "type": "object",
+        "properties": {
+            "born": born,
+            "age": {
+                "x-menagerist": {
+                    "kind": "computed",
+                    "result": "number",
+                    "expression": expression,
+                }
+            },
+        },
+    }
+
+
+def test_a_computed_field_is_saved_with_its_type_and_refuses_a_value() -> None:
+    """A type keeps an age worked out from a birthday; an item cannot store one."""
+    client = TestClient(_app_with_in_memory_graph())
+
+    created = client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "person",
+            "label": "Person",
+            "attributes_schema": _person_schema(),
+        },
+    )
+    item = client.post(
+        "/api/v1/nodes",
+        json={"name": "Ada", "type": "person", "attributes": {"born": "1815-12"}},
+    )
+    stored = client.post(
+        "/api/v1/nodes",
+        json={"name": "Bob", "type": "person", "attributes": {"age": 3}},
+    )
+
+    assert created.status_code == 201
+    assert (
+        created.json()["attributes_schema"]["properties"]["age"]["x-menagerist"]["kind"]
+        == "computed"
+    )
+    assert item.status_code == 201
+    assert stored.status_code == 400
+
+
+def test_a_computed_field_that_does_not_fit_its_type_is_refused() -> None:
+    """An unknown function in the expression is refused, naming where."""
+    client = TestClient(_app_with_in_memory_graph())
+
+    response = client.post(
+        "/api/v1/node-types",
+        json={
+            "slug": "person",
+            "label": "Person",
+            "attributes_schema": _person_schema("nope"),
+        },
+    )
+
+    assert response.status_code == 400
+    assert "no function `nope`" in response.text

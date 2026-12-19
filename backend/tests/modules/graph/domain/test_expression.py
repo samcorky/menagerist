@@ -11,7 +11,9 @@ from app.modules.graph.domain.expression import (
     Signature,
     ValueType,
     check_types,
+    field_keys,
     field_value_type,
+    find_cycle,
     fits,
     parse_expression,
     to_json,
@@ -246,3 +248,38 @@ def test_a_field_kind_gives_its_type_or_none(
 ) -> None:
     """A field kind gives its type, or none if expressions cannot use it."""
     assert field_value_type(kind) is expected
+
+
+def test_the_fields_an_expression_reads_are_listed_once() -> None:
+    """Every field in any part of the tree, each key once."""
+    expression = parse_expression(
+        _wrap(_call("plus", _call("age", _field("born")), _call("age", _field("born"))))
+    )
+
+    assert field_keys(expression) == {"born"}
+    assert field_keys(parse_expression(_wrap(_literal("number", 1)))) == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("reads", "loop"),
+    [
+        ({}, None),
+        ({"a": frozenset({"x"})}, None),
+        ({"a": frozenset({"b"}), "b": frozenset({"x"})}, None),
+        ({"a": frozenset({"a"})}, ["a", "a"]),
+        ({"a": frozenset({"b"}), "b": frozenset({"a"})}, ["a", "b", "a"]),
+        (
+            {"a": frozenset({"b"}), "b": frozenset({"c"}), "c": frozenset({"b"})},
+            ["b", "c", "b"],
+        ),
+        (
+            {"a": frozenset({"c"}), "b": frozenset({"c"}), "c": frozenset()},
+            None,
+        ),
+    ],
+)
+def test_a_loop_among_computed_fields_is_found(
+    reads: dict[str, frozenset[str]], loop: list[str] | None
+) -> None:
+    """A field that reads itself, directly or through others, is a loop."""
+    assert find_cycle(reads) == loop
