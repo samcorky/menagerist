@@ -74,6 +74,8 @@ test('adds a total from Home and keeps it after a reload', async ({ page, reques
 	await totals.getByRole('button', { name: 'Add a total' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add a total' });
 	await dialog.getByLabel('Field').selectOption(`${type.slug}/price`);
+	// The first function offered depends on which field is listed first, so choose the sum.
+	await dialog.getByLabel('Show the').selectOption('sum');
 	await dialog.getByRole('button', { name: 'Add total' }).click();
 	await expect(page.getByText('Total added')).toBeVisible();
 	await expect(totals).toContainText('XTS 15.50');

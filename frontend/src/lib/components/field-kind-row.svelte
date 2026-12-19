@@ -5,6 +5,8 @@
 	import { allDescriptors, getDescriptor } from '$lib/field-types';
 	import { allowedKinds, changeKind, kindChangeWarning } from '$lib/field-types/kind-changes';
 	import { displayChoices, displayValue, setDisplayValue } from '$lib/field-types/display-options';
+	import { getContext } from 'svelte';
+	import { SCHEMA_TYPE_CONTEXT, type SchemaTypeContext } from '$lib/schema-type-context';
 	import type { EditorField } from '$lib/schema-types';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { fieldChips } from '$lib/field-flags';
@@ -31,9 +33,15 @@
 		onFieldChange: (field: EditorField) => void;
 	} = $props();
 
+	const ctx = getContext<SchemaTypeContext | undefined>(SCHEMA_TYPE_CONTEXT);
+
 	function kindOptions() {
+		// Only an item type's fields can be worked out from others; a connection's cannot yet.
 		const listed = allDescriptors().filter(
-			(d) => d.selectable !== false && (allowGroup || d.kind !== 'group')
+			(d) =>
+				d.selectable !== false &&
+				(allowGroup || d.kind !== 'group') &&
+				(ctx?.kind !== 'edge' || d.kind !== 'computed')
 		);
 		const permitted = allowedKinds(
 			field.originalKind,

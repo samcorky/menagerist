@@ -1,0 +1,249 @@
+{
+  "_comment": "The functions a computed field's expression may call, with the words the formula builder uses for each, and the type each kind of field gives an expression. Backend: modules/graph/domain/expression_functions.py and expression.py (field_value_type). Frontend: src/lib/expression.ts.",
+  "types": {
+    "number": "a number",
+    "text": "text",
+    "date": "a date",
+    "partialdate": "a date, or part of one",
+    "boolean": "yes or no",
+    "money": "an amount of money"
+  },
+  "field_kinds": {
+    "number": "number",
+    "boolean": "boolean",
+    "date": "date",
+    "partialdate": "partialdate",
+    "money": "money",
+    "text": "text",
+    "longtext": "text",
+    "choice": "text",
+    "url": "text",
+    "email": "text",
+    "phone": "text"
+  },
+  "functions": [
+    {
+      "name": "year",
+      "label": "Year",
+      "group": "Dates",
+      "params": [
+        {
+          "label": "Date",
+          "type": "partialdate"
+        }
+      ],
+      "result": "number",
+      "phrase": "the year of {0}"
+    },
+    {
+      "name": "month",
+      "label": "Month",
+      "group": "Dates",
+      "params": [
+        {
+          "label": "Date",
+          "type": "partialdate"
+        }
+      ],
+      "result": "number",
+      "phrase": "the month of {0}"
+    },
+    {
+      "name": "day",
+      "label": "Day of the month",
+      "group": "Dates",
+      "params": [
+        {
+          "label": "Date",
+          "type": "partialdate"
+        }
+      ],
+      "result": "number",
+      "phrase": "the day of the month of {0}"
+    },
+    {
+      "name": "age",
+      "label": "Age in years",
+      "group": "Dates",
+      "params": [
+        {
+          "label": "Born or made on",
+          "type": "partialdate"
+        }
+      ],
+      "result": "number",
+      "phrase": "the age in years from {0}"
+    },
+    {
+      "name": "is_anniversary_today",
+      "label": "Is it the anniversary today",
+      "group": "Dates",
+      "params": [
+        {
+          "label": "Date",
+          "type": "partialdate"
+        }
+      ],
+      "result": "boolean",
+      "phrase": "whether today is the anniversary of {0}"
+    },
+    {
+      "name": "days_between",
+      "label": "Days between",
+      "group": "Dates",
+      "params": [
+        {
+          "label": "From",
+          "type": "date"
+        },
+        {
+          "label": "To",
+          "type": "date"
+        }
+      ],
+      "result": "number",
+      "phrase": "the days from {0} to {1}"
+    },
+    {
+      "name": "add",
+      "label": "Add",
+      "group": "Numbers",
+      "params": [
+        {
+          "label": "First",
+          "type": "number"
+        },
+        {
+          "label": "Second",
+          "type": "number"
+        }
+      ],
+      "result": "number",
+      "phrase": "{0} plus {1}"
+    },
+    {
+      "name": "subtract",
+      "label": "Subtract",
+      "group": "Numbers",
+      "params": [
+        {
+          "label": "From",
+          "type": "number"
+        },
+        {
+          "label": "Take away",
+          "type": "number"
+        }
+      ],
+      "result": "number",
+      "phrase": "{0} minus {1}"
+    },
+    {
+      "name": "multiply",
+      "label": "Multiply",
+      "group": "Numbers",
+      "params": [
+        {
+          "label": "First",
+          "type": "number"
+        },
+        {
+          "label": "Second",
+          "type": "number"
+        }
+      ],
+      "result": "number",
+      "phrase": "{0} times {1}"
+    },
+    {
+      "name": "divide",
+      "label": "Divide",
+      "group": "Numbers",
+      "params": [
+        {
+          "label": "Divide",
+          "type": "number"
+        },
+        {
+          "label": "By",
+          "type": "number"
+        }
+      ],
+      "result": "number",
+      "phrase": "{0} divided by {1}"
+    },
+    {
+      "name": "round",
+      "label": "Round to a whole number",
+      "group": "Numbers",
+      "params": [
+        {
+          "label": "Number",
+          "type": "number"
+        }
+      ],
+      "result": "number",
+      "phrase": "{0} rounded to a whole number"
+    },
+    {
+      "name": "concat",
+      "label": "Join text",
+      "group": "Text",
+      "params": [
+        {
+          "label": "First",
+          "type": "text"
+        },
+        {
+          "label": "Then",
+          "type": "text"
+        }
+      ],
+      "result": "text",
+      "phrase": "{0} followed by {1}"
+    },
+    {
+      "name": "length",
+      "label": "Number of characters",
+      "group": "Text",
+      "params": [
+        {
+          "label": "Text",
+          "type": "text"
+        }
+      ],
+      "result": "number",
+      "phrase": "the number of characters in {0}"
+    },
+    {
+      "name": "add_money",
+      "label": "Add amounts",
+      "group": "Money",
+      "params": [
+        {
+          "label": "First",
+          "type": "money"
+        },
+        {
+          "label": "Second",
+          "type": "money"
+        }
+      ],
+      "result": "money",
+      "phrase": "{0} plus {1}"
+    },
+    {
+      "name": "amount",
+      "label": "Amount without the currency",
+      "group": "Money",
+      "params": [
+        {
+          "label": "Money",
+          "type": "money"
+        }
+      ],
+      "result": "number",
+      "phrase": "the amount of {0}"
+    }
+  ]
+}
