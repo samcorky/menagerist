@@ -4,10 +4,11 @@ The SQL compiler must give the same value for every case; the parity tests run b
 `today` is a parameter so the domain never reads a clock.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Final
 
 from app.modules.graph.domain.expression import (
@@ -25,8 +26,10 @@ from app.modules.graph.domain.expression_functions import (
     Value,
 )
 from app.shared_kernel.dates import DateParts
+from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
 
-_DAY_DASHES: Final = 2
+_FULL_DATE: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_PARTIAL_DATE: Final = re.compile(PARTIAL_DATE_PATTERN)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -104,17 +107,15 @@ def _literal(node: Literal) -> Value:
 
 
 def _decimal(raw: object) -> Decimal | None:
-    if isinstance(raw, bool) or not isinstance(raw, int | float | str | Decimal):
+    """A JSON number; a number written as text is not one, as in SQL."""
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
         return None
-    try:
-        number = Decimal(str(raw))
-    except InvalidOperation:
-        return None
+    number = Decimal(str(raw))
     return number if number.is_finite() else None
 
 
 def _date(raw: object) -> date | None:
-    if not isinstance(raw, str) or raw.count("-") != _DAY_DASHES:
+    if not isinstance(raw, str) or not _FULL_DATE.fullmatch(raw):
         return None
     try:
         return date.fromisoformat(raw)
@@ -123,17 +124,17 @@ def _date(raw: object) -> date | None:
 
 
 def _partial(raw: object) -> DateParts | None:
-    if not isinstance(raw, str):
+    """A year, a year and month or a whole date, as a date in parts."""
+    if not isinstance(raw, str) or not _PARTIAL_DATE.fullmatch(raw):
         return None
-    pieces = raw.split("-")
-    try:
-        numbers = [int(piece) for piece in pieces]
-    except ValueError:
+    if len(raw) == len("2000-01-01") and _date(raw) is None:
         return None
-    year, month, day = (*numbers, None, None)[:3]
-    if not 1 <= len(numbers) <= 3 or year is None:
-        return None
-    return DateParts(year, month, day)
+    pieces = [int(piece) for piece in raw.split("-")]
+    return DateParts(
+        pieces[0],
+        pieces[1] if len(pieces) > 1 else None,
+        pieces[2] if len(pieces) > 2 else None,
+    )
 
 
 def _money(raw: object) -> Money | None:

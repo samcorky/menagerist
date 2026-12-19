@@ -3094,4 +3094,6 @@ An item an earlier import made is compared field by field with the source now, b
 
 **Approximate.** A result carries a flag, set where it is only as exact as its inputs and passed on to anything worked out from it: `age` from a year or a year and month is whole years and marked approximate. The flag is for showing a value; search and sorting use the value alone, so the SQL form needs no flag. An age before birth is missing, not negative. Quotients are given to six decimal places, as aggregates are. An anniversary needs a month and a day, and a 29 February one is only today on 29 February.
 
-**Not done.** The SQL compiler and the parity tests (#125), saving on item types (#129), related-item counts (#130), and a text form (#127).
+**SQL.** `expression_sql.py` compiles a tree to a SQL value: a missing input is NULL and passes through, every cast sits inside a CASE that checked the JSON type and shape, and a date is checked for being a real day before it is built. A number is an exact decimal on both sides (Python's context is widened so a sum of two floats is not rounded), a quotient is rounded to six places half away from zero, and a number or a date written as text is missing on both. One set of cases runs through both and must agree (`test_expression_parity.py`); a test fails if a function is added that does not let a missing argument through, until the SQL form handles it.
+
+**Not done.** Saving on item types (#129), related-item counts (#130), and a text form (#127).
