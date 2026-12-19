@@ -58,7 +58,7 @@ jobs:
       # oasdiff.com for a hosted comparison page.
       - name: Summarise the API changes
         if: steps.diff.outputs.changed == 'true'
-        uses: oasdiff/oasdiff-action/changelog@e121779cea29e45c91eb4c399bc45a53efddf584 # v0.2.6
+        uses: oasdiff/oasdiff-action/changelog@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
         with:
           base: base/${{ env.SCHEMA }}
           revision: ${{ env.SCHEMA }}
@@ -98,7 +98,7 @@ jobs:
       # because an empty string is falsy in `a && '' || b`, which would always pick `b`.
       - name: Fail on breaking changes
         if: steps.diff.outputs.changed == 'true' && steps.label.outputs.exempt != 'true'
-        uses: oasdiff/oasdiff-action/breaking@e121779cea29e45c91eb4c399bc45a53efddf584 # v0.2.6
+        uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
         with:
           base: base/${{ env.SCHEMA }}
           revision: ${{ env.SCHEMA }}
@@ -108,7 +108,7 @@ jobs:
 
       - name: List breaking changes (labelled breaking-change)
         if: steps.diff.outputs.changed == 'true' && steps.label.outputs.exempt == 'true'
-        uses: oasdiff/oasdiff-action/breaking@e121779cea29e45c91eb4c399bc45a53efddf584 # v0.2.6
+        uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
         with:
           base: base/${{ env.SCHEMA }}
           revision: ${{ env.SCHEMA }}
