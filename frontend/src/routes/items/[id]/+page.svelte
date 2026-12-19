@@ -226,6 +226,8 @@
 	let description = $state('');
 	let tags = $state<string[]>([]);
 	let attributeRows = $state<AttributeRow[]>([]);
+	// What the item's type works out for it, by field key (see `NodeResponse.computed`).
+	let computedByKey = $derived(new Map((node?.computed ?? []).map((c) => [c.key, c])));
 	let extraSchema = $state<AttributesSchema | null>(null);
 
 	// Names in this item's text and list fields that are exactly one of the person's items of a
@@ -1139,7 +1141,13 @@
 
 {#snippet viewFields()}
 	{#snippet attrField(key: string, prop: JsonSchemaProperty)}
-		{@const rawValue = attributeRows.find((r) => r.key === key)?.value}
+		{@const computed = computedByKey.get(key)}
+		<!-- A computed field has no stored value: the server works it out, and says when it cannot. -->
+		{@const rawValue = computed
+			? computed.value === null
+				? undefined
+				: computed
+			: attributeRows.find((r) => r.key === key)?.value}
 		{#if rawValue !== undefined}
 			{@const desc = coreForProp(prop)}
 			{@const ViewWidget = desc?.ViewWidget}
