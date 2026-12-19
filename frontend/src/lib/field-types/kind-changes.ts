@@ -30,7 +30,9 @@ const ALLOWED: Record<string, string[]> = {
 	// Plain strings, same as date: can degrade to text without losing data.
 	url: ['url', ...TO_TEXT],
 	email: ['email', ...TO_TEXT],
-	phone: ['phone', ...TO_TEXT]
+	phone: ['phone', ...TO_TEXT],
+	// Holds no value, so there is nothing to convert; only a new field is made one.
+	computed: ['computed']
 };
 
 /**

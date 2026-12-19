@@ -531,7 +531,7 @@
 	<SchemaEditor
 		bind:schema
 		typeId={editingId ?? undefined}
-		typeKind={editingId ? 'edge' : undefined}
+		typeKind="edge"
 		highlights
 		highlightList="connection"
 	/>

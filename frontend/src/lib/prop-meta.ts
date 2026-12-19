@@ -28,6 +28,9 @@ export type PropertyMeta = {
 	capture?: boolean;
 	/** The field takes scanned barcodes. See `field-flags.ts`. */
 	barcode?: boolean;
+	/** A computed field's formula (the tree the server stores) and the type it gives. */
+	expression?: unknown;
+	result?: string;
 	/** Unknown members are preserved on round-trip. */
 	[member: string]: unknown;
 };

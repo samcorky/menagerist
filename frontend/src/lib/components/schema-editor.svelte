@@ -83,6 +83,9 @@
 		},
 		get kind() {
 			return typeKind;
+		},
+		get fields() {
+			return flatFields;
 		}
 	});
 

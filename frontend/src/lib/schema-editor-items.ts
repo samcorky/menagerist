@@ -2,6 +2,7 @@ import { normalise, isSectionItem, type XLayout } from '$lib/layout';
 import type { JsonSchemaProperty, AttributesSchema, EditorField } from '$lib/schema-types';
 import { fieldFromProperty, propertyFromField } from '$lib/field-types';
 import { resolvePendingKeys } from '$lib/field-key';
+import { renameFormulaFields } from '$lib/expression';
 import {
 	META_VERSION,
 	archivedKeys,
@@ -103,7 +104,12 @@ export function itemsToSchema(
 	const visible = items.flatMap((item) => (isSection(item) ? item.fields : [item]));
 	const all = [...visible, ...archived];
 	const resolvedList = resolvePendingKeys(all);
-	const resolved = new Map(all.map((f, i) => [f, resolvedList[i]]));
+	// A new field's key is settled here, so a formula that reads it is written with that key.
+	const renamed = new Map<string, string>();
+	all.forEach((f, i) => {
+		if (f.key !== resolvedList[i].key) renamed.set(f.key, resolvedList[i].key);
+	});
+	const resolved = new Map(all.map((f, i) => [f, renameFormulaFields(resolvedList[i], renamed)]));
 
 	const entries: [string, JsonSchemaProperty][] = [];
 	const required: string[] = [];
