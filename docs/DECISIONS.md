@@ -2465,6 +2465,14 @@ Typing "add item" or "sign out" found nothing, so reaching a command meant leavi
 - **The shortcuts help has one shared open state** (`shortcutsHelp`), as quick capture has `captureController`, so the `?` key and the popup open the same dialog.
 - **Where this leads:** the same group can hold the lookup's "Add as Film" and "Open" (#979), which are also results that run something instead of navigating.
 
+## The search popup remembers what was searched and opened (2026-12-20)
+
+With the field empty the popup shows the last few searches and results a person opened, so getting back to something needs no typing (#344).
+
+- **Kept in the browser, under the account.** `palette-recents.ts` stores the newest six searches and six opened results in local storage keyed by the signed-in person's id, so another person on the same device sees none of it. Blocked or damaged storage remembers nothing and never throws. Following a person between devices needs the server, and is #1547.
+- **What counts.** A search is remembered when a result is chosen from it or "See all results" is used, not on every keystroke. Items and collections are remembered as opened results; the title is the one seen then.
+- **Rows are ordinary rows.** Each is a popup option, so the arrow keys, Enter and screen readers reach it as the other groups; a recent search fills the field and runs again, a recent result opens. A last row clears both lists.
+
 ## Making items from records, a list at a time (2026-12-01)
 
 The lookup (#979) and the search page (#990) let a person add the record they found as an item, and several at once. The step is one module, `createItemsFromRecords`, used by both.
