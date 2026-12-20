@@ -6,6 +6,7 @@ from app.modules.graph.adapters.persistence.aggregate_eval import (
     group_values,
     measure_values,
     outside_group_values,
+    with_computed,
 )
 from app.modules.graph.adapters.persistence.query_env import QueryEnv
 from app.modules.graph.adapters.persistence.query_eval import (
@@ -447,7 +448,10 @@ class InMemoryNodeRepository:
     ) -> builtins.list[MeasureValue]:
         """Evaluate each measure over the live nodes in `scope` that match."""
         hits = self._matching(scope, resolved)
-        return measure_values((hit.node for hit in hits), measures)
+        return measure_values(
+            with_computed((hit.node for hit in hits), measures, resolved.today),
+            measures,
+        )
 
     async def aggregate_connections(
         self,
@@ -474,7 +478,7 @@ class InMemoryNodeRepository:
         """Evaluate the measures in each group of the live nodes in `scope`."""
         hits = self._matching(scope, resolved)
         return group_values(
-            (hit.node for hit in hits),
+            with_computed((hit.node for hit in hits), measures, resolved.today),
             group,
             measures,
             self._neighbours(scope),
@@ -493,7 +497,7 @@ class InMemoryNodeRepository:
         """Evaluate the measures over the nodes in a group that is not `shown`."""
         hits = self._matching(scope, resolved)
         return outside_group_values(
-            (hit.node for hit in hits),
+            with_computed((hit.node for hit in hits), measures, resolved.today),
             group,
             measures,
             shown,

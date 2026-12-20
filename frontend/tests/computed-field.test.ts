@@ -7,6 +7,9 @@ import {
 } from '../src/lib/field-types/registry';
 import { coreForProp } from '../src/lib/field-types/core';
 import type { JsonSchemaProperty } from '../src/lib/json-schema';
+import { buildCatalogue, filterableFields, sortableFields } from '../src/lib/query/fields';
+import { automaticTotals } from '../src/lib/totals';
+import { operatorsForKind } from '../src/lib/query/operators';
 
 const age = {
 	title: 'Age',
@@ -55,5 +58,78 @@ describe('computed field kind', () => {
 			title: 'Age',
 			'x-menagerist': { kind: 'computed' }
 		});
+	});
+});
+
+describe('a worked-out field in a search', () => {
+	const person = {
+		slug: 'person',
+		label: 'Person',
+		attributes_schema: {
+			type: 'object',
+			properties: {
+				born: { title: 'Born', 'x-menagerist': { kind: 'partialdate' }, type: 'string' },
+				age: {
+					title: 'Age',
+					'x-menagerist': { kind: 'computed', result: 'number', expression: { v: 1 } }
+				},
+				mystery: { title: 'Mystery', 'x-menagerist': { kind: 'computed', result: 'rating' } }
+			}
+		}
+	};
+	const catalogue = buildCatalogue([person]);
+
+	it('is filtered and sorted as the kind of value it gives', () => {
+		const age = catalogue.fields.find((f) => f.key === 'age');
+		expect(age?.kind).toBe('number');
+		expect(age?.label).toBe('Age');
+		expect(filterableFields(catalogue).map((f) => f.key)).toContain('age');
+		expect(sortableFields(catalogue).map((f) => f.key)).toContain('age');
+		expect(operatorsForKind(age!.kind)).toContain('>=');
+	});
+
+	it('is left out when it gives a kind a search cannot read', () => {
+		expect(filterableFields(catalogue).map((f) => f.key)).not.toContain('mystery');
+	});
+
+	it('keeps its archived state', () => {
+		const archived = buildCatalogue([
+			{
+				...person,
+				attributes_schema: {
+					type: 'object',
+					properties: {
+						age: {
+							...person.attributes_schema.properties.age,
+							'x-menagerist': {
+								kind: 'computed',
+								result: 'number',
+								archived: true
+							}
+						}
+					}
+				}
+			}
+		]);
+		expect(archived.fields[0].archived).toBe(true);
+		expect(filterableFields(archived)).toEqual([]);
+	});
+
+	it('is offered as a total as the kind it gives', () => {
+		const numbers = buildCatalogue([
+			{
+				...person,
+				attributes_schema: {
+					type: 'object',
+					properties: {
+						...person.attributes_schema.properties,
+						size: { title: 'Size', type: 'number' }
+					}
+				}
+			}
+		]);
+		const keys = automaticTotals(numbers, ['person']).map((t) => ('key' in t ? t.key : ''));
+		expect(keys).toContain('size');
+		expect(keys).toContain('age');
 	});
 });

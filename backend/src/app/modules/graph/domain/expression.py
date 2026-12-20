@@ -133,6 +133,21 @@ class Expression:
     root: Node
 
 
+@dataclass(frozen=True, kw_only=True)
+class ComputedFields:
+    """What an item type's expressions read and what they give.
+
+    `fields` is the type of every field an expression can read, a computed field by the
+    type it gives. `computed` lists the live computed fields in schema order, and
+    `expressions` has the ones whose stored definition still checks against `fields`;
+    one that no longer does (a field it read has gone) has none and reads as missing.
+    """
+
+    fields: Mapping[str, ValueType]
+    computed: tuple[str, ...]
+    expressions: Mapping[str, Expression]
+
+
 def parse_expression(raw: object) -> Expression:
     """Return the expression `raw` (its JSON form) describes.
 

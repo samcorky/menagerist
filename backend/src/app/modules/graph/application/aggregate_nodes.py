@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
 
+from app.modules.graph.application.computed_fields import computed_fields
 from app.modules.graph.application.field_scope_expansion import fields_reached
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
@@ -41,6 +42,7 @@ from app.shared_kernel.actor import Actor  # noqa: TC001
 from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
+    from app.modules.graph.domain.expression import ComputedFields
     from app.modules.graph.domain.query import RelationshipInfo
     from app.shared_kernel.access_guard import AccessGuard
 
@@ -328,7 +330,25 @@ def _resolve(
         raise InvalidQueryError(
             f"`{measure.fn}` cannot read a {kind} field.", path=path
         )
-    return ResolvedMeasure(measure=measure, kind=kind, sources=_sources(by_key))
+    return ResolvedMeasure(
+        measure=measure,
+        kind=kind,
+        sources=_sources(by_key),
+        computed=_computed(by_key, schemas),
+    )
+
+
+def _computed(
+    by_key: Mapping[str, list[str]], schemas: Mapping[str, Mapping[str, Any]]
+) -> dict[str, ComputedFields]:
+    """The computed fields of each type that holds a source that is computed."""
+    found: dict[str, ComputedFields] = {}
+    for key, slugs in by_key.items():
+        for slug in slugs:
+            fields = found.get(slug) or computed_fields(dict(schemas.get(slug, {})))
+            if key in fields.computed:
+                found[slug] = fields
+    return found
 
 
 def _sources(by_key: Mapping[str, list[str]]) -> tuple[MeasureSource, ...]:
@@ -374,6 +394,14 @@ def _resolve_group(
             path="group_by",
         )
     (kind,) = kinds
+    if any(
+        key in computed_fields(dict(schemas.get(slug, {}))).computed
+        for key, slugs in by_key.items()
+        for slug in slugs
+    ):
+        raise InvalidQueryError(
+            "Items cannot be grouped by a worked-out field.", path="group_by"
+        )
     _check_groups_by(kind, grouping)
     return ResolvedGroup(group=grouping, kind=kind, sources=_sources(by_key))
 

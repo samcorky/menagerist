@@ -7,8 +7,9 @@ scenario in `test_node_search.py`.
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, date
+from decimal import Decimal
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -19,6 +20,8 @@ from app.modules.graph.adapters.persistence.text_match import (
     sort_key,
     text_matches,
 )
+from app.modules.graph.application.get_computed_values import compute_for
+from app.modules.graph.domain.expression_functions import Money as ComputedMoney, Value
 from app.modules.graph.domain.location import (
     AreaRef,
     distance_m,
@@ -60,6 +63,7 @@ from app.modules.graph.domain.query import (
     TypeCondition,
     edge_family,
 )
+from app.shared_kernel.dates import DateParts
 
 if TYPE_CHECKING:
     from app.modules.graph.adapters.persistence.query_env import QueryEnv
@@ -120,7 +124,43 @@ def _reference(operand: FieldReference, node: _Holder, kind: str) -> Any:  # noq
 
 
 # Anything with field values: an item or a connection.
-type _Holder = Node | Edge
+@dataclass(frozen=True, kw_only=True)
+class _WithComputed:
+    """An item as a search reads it: stored attributes and computed values."""
+
+    type: str | None
+    attributes: Mapping[str, Any]
+
+
+type _Holder = Node | Edge | _WithComputed
+
+
+def json_value(value: Value | None) -> object:
+    """A computed value written as the JSON a stored one of that type has."""
+    match value:
+        case None | bool() | str():
+            return value
+        case Decimal():
+            return float(value)
+        case DateParts():
+            return value.iso()
+        case date():
+            return value.isoformat()
+        case ComputedMoney():
+            return {"value": float(value.amount), "currency": value.currency}
+    raise AssertionError(value)  # pragma: no cover
+
+
+def _with_computed(node: _Holder, type_slug: str | None, ctx: ResolvedQuery) -> _Holder:
+    """`node` with its computed fields' values among its attributes, if any are read."""
+    fields = ctx.computed.get(type_slug or "")
+    if fields is None:
+        return node
+    values = {
+        found.key: json_value(found.value)
+        for found in compute_for(fields, dict(node.attributes), ctx.today)
+    }
+    return _WithComputed(type=node.type, attributes={**node.attributes, **values})
 
 
 def _resolve(operand: Operand, node: _Holder, kind: str, today: date) -> Any:  # noqa: ANN401
@@ -285,7 +325,14 @@ def _field_matches(node: Node, condition: FieldCondition, ctx: ResolvedQuery) ->
     if condition in ctx.stale:
         return False
     kind = _scope(node, condition, ctx)
-    return kind is not None and _value_matches(node, condition, kind, ctx)
+    if kind is None:
+        return False
+    holder = (
+        node
+        if condition.sub_key is not None
+        else _with_computed(node, condition.type, ctx)
+    )
+    return _value_matches(holder, condition, kind, ctx)
 
 
 def _value_matches(
@@ -669,7 +716,8 @@ def _field_sort_value(
     )
     if kind is None or node.type not in family:
         return None
-    value = node.attributes.get(key.key or "")
+    holder = node if edges else _with_computed(node, key.type, ctx)
+    value = holder.attributes.get(key.key or "")
     if key.by == "distance":
         point = point_of(value)
         if point is None:

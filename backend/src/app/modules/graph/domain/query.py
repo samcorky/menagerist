@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
 from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.expression import ComputedFields
 from app.modules.graph.domain.location import MAX_RADIUS_M, AreaRef, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
@@ -439,6 +440,8 @@ class FieldResolution:
     kinds: dict[FieldKey, str]
     warnings: list[QueryWarning]
     stale: frozenset[FieldCondition] = frozenset()
+    # The computed fields of each type the query reads one of, by type slug.
+    computed: Mapping[str, ComputedFields] = field(default_factory=dict)
 
 
 type SortValue = str | float | None
@@ -548,6 +551,9 @@ class ResolvedQuery:
     search_exclusions: Mapping[str, Sequence[str]]
     today: date
     stale: frozenset[FieldCondition] = frozenset()
+    # By item type, its computed fields when the query filters or sorts on one: such a
+    # field is in `field_kinds` as the kind of value it gives and has no stored value.
+    computed: Mapping[str, ComputedFields] = field(default_factory=dict)
     # The kinds and stale conditions of the connections' own fields, kept apart from
     # the items': an item type and a connection type may share a slug.
     detail_kinds: Mapping[FieldKey, str] = field(default_factory=dict)

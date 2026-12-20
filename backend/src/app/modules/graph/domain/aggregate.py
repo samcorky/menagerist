@@ -7,9 +7,10 @@ each into the concrete fields (`ResolvedMeasure`) the repositories evaluate.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal, cast
 
+from app.modules.graph.domain.expression import ComputedFields
 from app.modules.graph.domain.query import InvalidQueryError, RelationshipInfo
 from app.shared_kernel.measure_shape import (
     CONNECTIONS,
@@ -106,12 +107,14 @@ class ResolvedMeasure:
     """A measure checked against the item types, ready for a repository.
 
     `sources` is empty for a count of items. `kind` is the one kind every source
-    holds, or None with no field.
+    holds, or None with no field. `computed` holds, by type slug, the computed fields
+    of each type whose source is one, whose values are worked out rather than read.
     """
 
     measure: Measure
     kind: str | None
     sources: tuple[MeasureSource, ...]
+    computed: Mapping[str, ComputedFields] = field(default_factory=dict)
 
     @property
     def per_currency(self) -> bool:

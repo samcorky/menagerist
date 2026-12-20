@@ -43,6 +43,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.util import ClauseAdapter
 from sqlalchemy.types import UserDefinedType
 
+from app.modules.graph.adapters.persistence.computed_sql import computed_json
 from app.modules.graph.adapters.persistence.models import (
     EdgeModel,
     EdgePointModel,
@@ -460,8 +461,13 @@ def _field_test(
     kind: str,
     ctx: ResolvedQuery,
     attributes: _Attributes = NodeModel.attributes,
+    *,
+    value: _Expr | None = None,
 ) -> _Bool:
-    """The condition's test with a complement read as its positive; never NULL."""
+    """The condition's test with a complement read as its positive; never NULL.
+
+    `value` is the field's JSONB when it is not in `attributes`, a computed field's.
+    """
     if condition.op in {"near", "within", "in_area"}:
         on_edge = attributes is EdgeModel.attributes
         return _by_place(condition, ctx, EdgePointModel if on_edge else NodePointModel)
@@ -471,6 +477,8 @@ def _field_test(
         if condition.value is None
         else _operand(condition.value, kind, ctx, attributes)
     )
+    if value is not None:
+        return _never_null(_test_value(kind, op, value, operand))
     if condition.sub_key is not None:
         return _column_test(condition, kind, op, operand, attributes)
     indexed = _containment(kind, op, condition.key, operand, attributes)
@@ -494,6 +502,16 @@ def _declares(key: str, kind: str) -> _Bool:
     return and_(overlay.isnot(None), declared, not_(archived))
 
 
+def _computed_value(
+    ctx: ResolvedQuery, type_slug: str | None, key: str
+) -> _Expr | None:
+    """The JSONB a computed field of the item type works out to, if `key` is one."""
+    fields = ctx.computed.get(type_slug or "")
+    if fields is None or key not in fields.computed:
+        return None
+    return computed_json(fields, key, today=ctx.today)
+
+
 def _field(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
     """Only items in scope can match, complements included; stale is false.
 
@@ -511,7 +529,12 @@ def _field(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:
         in_scope = _never_null(NodeModel.type == condition.type)
     if kind is None:
         return false()
-    test = _field_test(condition, kind, ctx)
+    computed = (
+        None
+        if condition.sub_key is not None
+        else _computed_value(ctx, condition.type, condition.key)
+    )
+    test = _field_test(condition, kind, ctx, value=computed)
     complement = condition.op in COMPLEMENT_OPERATORS
     return and_(in_scope, not_(test) if complement else test)
 
@@ -1029,7 +1052,12 @@ def _field_sort_expression(
     kind = kinds.get((key.type or "", key.key or "", None))
     if kind is None or key.key is None:
         return cast(null(), Text)
-    j = (EdgeModel.attributes if edges else NodeModel.attributes)[key.key]
+    computed = None if edges else _computed_value(ctx, key.type, key.key)
+    j = (
+        computed
+        if computed is not None
+        else (EdgeModel.attributes if edges else NodeModel.attributes)[key.key]
+    )
     # A parent's field is read from its subtypes' rows too.
     in_family = (EdgeModel.type if edges else NodeModel.type).in_(
         _family(key, ctx, edges)

@@ -11,13 +11,15 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final, cast
 
+from app.modules.graph.application.computed_fields import computed_fields
 from app.modules.graph.application.field_kinds import (
     KIND_OPERATORS,
     NO_VALUE_OPERATORS,
     REF_KINDS,
     kind_of,
 )
-from app.modules.graph.application.schema_meta import NAMESPACE
+from app.modules.graph.application.schema_meta import COMPUTED, NAMESPACE
+from app.modules.graph.domain.expression import ComputedFields, ValueType
 from app.modules.graph.domain.location import AreaRef, Box, NearPoint
 from app.modules.graph.domain.query import (
     ConnectionCondition,
@@ -53,6 +55,8 @@ SORTABLE_KINDS: Final = frozenset(
         "choice",
     }
 )
+# The kinds a computed field is compared as: what it gives.
+COMPUTED_KINDS: Final = frozenset(v.value for v in ValueType)
 _PARTIAL_DATE: Final = re.compile(r"[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?")
 # Only YYYY-MM-DD: stored dates are compared with it as text.
 _DATE: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -208,6 +212,15 @@ def _unexpanded(condition: FieldCondition) -> bool:
     )
 
 
+def value_kind(prop: Mapping[str, Any]) -> str | None:
+    """The kind of value a field is compared as: a computed field's is its result."""
+    meta = _meta(prop)
+    if meta.get("kind") == COMPUTED:
+        result = meta.get("result")
+        return result if result in COMPUTED_KINDS else None
+    return kind_of(prop)
+
+
 def _type_field_kind(
     schemas: _Schemas,
     warnings: list[QueryWarning],
@@ -219,7 +232,7 @@ def _type_field_kind(
     if prop is None:
         warnings.append(QueryWarning(path, gone or ""))
         return None
-    found = kind_of(prop)
+    found = value_kind(prop)
     if found is None:
         raise InvalidQueryError(
             f"The field '{condition.key}' cannot be filtered.", path=path
@@ -277,7 +290,7 @@ def _resolve_sort(
     if prop is None:
         warnings.append(QueryWarning(path, gone or ""))
         return
-    kind = kind_of(prop)
+    kind = value_kind(prop)
     wanted = {"location"} if sort.by == "distance" else SORTABLE_KINDS
     if kind is None or kind not in wanted:
         raise InvalidQueryError(f"The field '{key}' cannot be sorted on.", path=path)
@@ -303,7 +316,25 @@ def resolve_fields(query: Query, schemas: _Schemas) -> FieldResolution:
     for index, key in enumerate(query.sort):
         if key.type and key.key:
             _resolve_sort(schemas, kinds, warnings, index, key)
-    return FieldResolution(kinds=kinds, warnings=warnings, stale=frozenset(stale))
+    return FieldResolution(
+        kinds=kinds,
+        warnings=warnings,
+        stale=frozenset(stale),
+        computed=_computed_types(schemas, kinds),
+    )
+
+
+def _computed_types(
+    schemas: _Schemas, kinds: Mapping[FieldKey, str]
+) -> dict[str, ComputedFields]:
+    """The computed fields of each type the query filters or sorts on one of."""
+    named = {
+        type_slug
+        for type_slug, key, _ in kinds
+        if _meta(schemas.get(type_slug, {}).get("properties", {}).get(key)).get("kind")
+        == COMPUTED
+    }
+    return {slug: computed_fields(dict(schemas[slug])) for slug in named}
 
 
 def resolve_details(

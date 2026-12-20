@@ -271,6 +271,7 @@ async def prepare_query(
         },
         today=today,
         stale=resolution.stale | expansion.stale | lost,
+        computed={**resolution.computed, **expansion.computed},
         detail_kinds=details.kinds,
         stale_details=details.stale | lost,
         relationships=connections.relationships,

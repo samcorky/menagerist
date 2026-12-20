@@ -7,6 +7,7 @@ from the item's details the way a search reads a field, and an item whose field 
 empty or of another shape is left out of that measure.
 """
 
+from datetime import date  # noqa: TC003
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -31,6 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.modules.graph.adapters.persistence.computed_sql import computed_json
 from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
 from app.modules.graph.adapters.persistence.query_sql import (
     _C,
@@ -70,19 +72,44 @@ def _numeric(j: _Expr) -> _Expr:
 type _Subject = type[NodeModel] | type[EdgeModel]
 
 
-def _currency(subject: _Subject) -> Callable[[MeasureSource], _Expr]:
+type _Stored = Callable[[MeasureSource], _Expr]
+
+
+def _stored(subject: _Subject) -> _Stored:
+    """A source's JSON as the item or connection stores it."""
+    return lambda source: subject.attributes[source.key]
+
+
+def _worked_out(measure: ResolvedMeasure, today: date | None) -> _Stored:
+    """A source's JSON, worked out when its field is computed and stored otherwise.
+
+    The computed value is the JSON a stored one of that kind has, so everything
+    after reads it as it reads a stored field.
+    """
+
     def read(source: MeasureSource) -> _Expr:
-        return _str(subject.attributes[source.key]["currency"])
+        fields = measure.computed.get(source.types[0])
+        if fields is None or source.key not in fields.computed:
+            return NodeModel.attributes[source.key]
+        assert today is not None
+        return computed_json(fields, source.key, today=today)
 
     return read
 
 
-def _value(kind: str, fn: str, subject: _Subject) -> Callable[[MeasureSource], _Expr]:
+def _currency(json: _Stored) -> Callable[[MeasureSource], _Expr]:
+    def read(source: MeasureSource) -> _Expr:
+        return _str(json(source)["currency"])
+
+    return read
+
+
+def _value(kind: str, fn: str, json: _Stored) -> Callable[[MeasureSource], _Expr]:
     """What one source reads, for a field of this kind, on an item or a connection."""
-    currency = _currency(subject)
+    currency = _currency(json)
 
     def read(source: MeasureSource) -> _Expr:
-        j = subject.attributes[source.key]
+        j = json(source)
         if kind in _NUMERIC:
             return _numeric(j)
         if kind == MONEY:
@@ -240,8 +267,11 @@ def statement(
     group: ResolvedGroup | None = None,
     *,
     scope: ContentFilter | None = None,
+    today: date | None = None,
 ) -> Select[Any]:
     """The `SELECT` for one measure, to which the caller adds scope and filter.
+
+    `today` is the date a computed field is worked out for; a measure of one needs it.
 
     A money measure also selects its currency and groups by it, so currencies are
     never mixed. With a `group`, each row leads with the key of a group and an item
@@ -271,10 +301,11 @@ def statement(
             else sql_null()
         )
         return build(label, func.count())
-    value = _by_type(measure, _value(measure.kind or "", measure.measure.fn, NodeModel))
+    json = _worked_out(measure, today)
+    value = _by_type(measure, _value(measure.kind or "", measure.measure.fn, json))
     if not measure.per_currency:
         return build(_function(measure, value))
-    currency = _by_type(measure, _currency(NodeModel))
+    currency = _by_type(measure, _currency(json))
     return (
         build(currency, _function(measure, value))
         .where(currency.is_not(None), value.is_not(None))
@@ -341,11 +372,13 @@ def connection_statement(measure: ResolvedMeasure, pairs: Any = None) -> Select[
     if not measure.sources:
         return build(func.count())
     value = _by_type(
-        measure, _value(measure.kind or "", measure.measure.fn, EdgeModel), EdgeModel
+        measure,
+        _value(measure.kind or "", measure.measure.fn, _stored(EdgeModel)),
+        EdgeModel,
     )
     if not measure.per_currency:
         return build(_function(measure, value, EdgeModel))
-    currency = _by_type(measure, _currency(EdgeModel), EdgeModel)
+    currency = _by_type(measure, _currency(_stored(EdgeModel)), EdgeModel)
     return (
         build(currency, _function(measure, value, EdgeModel))
         .where(currency.is_not(None), value.is_not(None))
