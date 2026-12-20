@@ -114,6 +114,8 @@ EXPECTED_OWN_ACCOUNT: frozenset[str] = frozenset(
         "identity.SetOwnAvatar",
         "identity.SetOwnAvatarFromCatService",
         "identity.SetOwnDisplayName",
+        "memory.GetMyMemory",
+        "memory.SyncMemoryList",
         "search.Search",
         "settings.GetMySettingsSchema",
         "settings.ListMySettings",

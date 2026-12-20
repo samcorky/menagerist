@@ -288,6 +288,7 @@ SETTINGS = "administrator-only instance settings, not owned content; router test
 OWN_SETTINGS = (
     "the caller's own preferences, keyed by the actor; two-person router tests"
 )
+OWN_MEMORY = "the caller's own remembered lists, keyed by the actor; two-person tests"
 SCHEDULING = "administrator-only scheduler views and run-now, no content; router tests"
 DIAGNOSTICS = (
     "administrator-only build and update status, not owned content; router tests"
@@ -382,6 +383,8 @@ ALLOWED: dict[Route, str] = {
     ("GET", "/api/v1/me/settings"): OWN_SETTINGS,
     ("PATCH", "/api/v1/me/settings"): OWN_SETTINGS,
     ("DELETE", "/api/v1/me/settings/{key}"): OWN_SETTINGS,
+    ("GET", "/api/v1/me/memory"): OWN_MEMORY,
+    ("POST", "/api/v1/me/memory/{list_key}/sync"): OWN_MEMORY,
     ("GET", "/api/v1/edges/deleted"): RECENTLY_DELETED,
     ("POST", "/api/v1/edges/{edge_id}/restore"): RECENTLY_DELETED,
     ("DELETE", "/api/v1/edges/{edge_id}/purge"): RECENTLY_DELETED,

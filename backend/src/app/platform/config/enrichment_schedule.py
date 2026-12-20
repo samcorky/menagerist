@@ -42,19 +42,6 @@ class EnrichmentScheduleSettings(
         ),
         Tunable(scope=Scope.USER),
     ] = True
-    waiting_seen_at: Annotated[
-        str,
-        Field(
-            max_length=40,
-            title="Waiting for you, last opened",
-            description=(
-                "When the page listing what the runs left for you was last opened, "
-                + "as an ISO date and time. The count beside Sources counts only "
-                + "what came after it. Set by opening that page."
-            ),
-        ),
-        Tunable(scope=Scope.USER, hidden=True, env_default=False),
-    ] = ""
 
 
 @lru_cache(maxsize=1)

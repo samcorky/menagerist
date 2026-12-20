@@ -34,6 +34,7 @@ TABLE_RULES = {
             "enrichment_rejected_matches",
             "enrichment_type_sources",
             "setting_values",
+            "memory_entries",
             "areas",
         ),
         TableRule.KEEP,

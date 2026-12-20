@@ -99,6 +99,7 @@ from app.modules.media.ports.media_asset_repository import MediaAssetRepository
 from app.modules.media.ports.media_attachment_repository import (
     MediaAttachmentRepository,
 )
+from app.modules.memory.adapters.persistence.models import MemoryEntryModel
 from app.modules.presets.adapters.persistence.in_memory_preset_repository import (
     InMemoryPresetRepository,
 )
@@ -396,7 +397,9 @@ OWNER_COLUMN_WITHOUT_MIXIN = (CollectionModel,)
 OWNER_COPIED_FROM_ITEM = (NodePointModel, EdgePointModel)
 # A setting value is not content: its `owner_id` is part of the row's address (NULL
 # means instance-wide) and the repository always filters on scope, owner and key.
-OWNER_IN_ADDRESS_NOT_CONTENT = (SettingValueModel,)
+# A remembered entry is the same: its owner, list and key are its address, and the
+# repository only ever reads and writes by owner.
+OWNER_IN_ADDRESS_NOT_CONTENT = (SettingValueModel, MemoryEntryModel)
 
 
 @pytest.mark.parametrize("model", OWNED_MODELS, ids=lambda m: m.__name__)

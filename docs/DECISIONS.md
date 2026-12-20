@@ -2465,6 +2465,22 @@ Typing "add item" or "sign out" found nothing, so reaching a command meant leavi
 - **The shortcuts help has one shared open state** (`shortcutsHelp`), as quick capture has `captureController`, so the `?` key and the popup open the same dialog.
 - **Where this leads:** the same group can hold the lookup's "Add as Film" and "Open" (#979), which are also results that run something instead of navigating.
 
+## Settings are choices; what a person accumulates goes in the memory store (2026-12-20)
+
+Hidden per-person settings had become the place for anything a person's account had to keep across devices, so a list that grows by use (turned-down name suggestions, #344's recents) sat beside real choices such as the time zone. A setting is a value a person picks and replaces whole; the store holds lists the app adds to on their behalf (#1547).
+
+**Audit of the per-person settings (2026-12-20):**
+
+| Setting                                                       | Kind                                                                                                    | Where it lives            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `datetime.*`, `maps.*`, `enrichment_schedule.scheduled_check` | choices, shown on Preferences                                                                           | settings                  |
+| `home.collections`, `home.totals`, `home.cards`               | the person's Home layout, edited by hand and replaced whole, with a set limit                           | settings (hidden)         |
+| `enrichment_schedule.waiting_seen_at`                         | one "last looked" timestamp, not a list; moved with the others so every "last seen" marker has one home | memory store              |
+| `name_matches.dismissed`                                      | a list that grows, up to 500, last write wins across devices                                            | moves to the memory store |
+| recent searches and opened results (new)                      | lists that grow and are bounded                                                                         | memory store              |
+
+**The store:** a per-person table of entries under a list key, each with its own key within the list, a small value and the server's timestamp (`memory_entries`, `/me/memory`). A catalogue in code (`memory/domain/memory.py`) names each list, its limit and the shape of an entry; a new list is one line. A device sends what changed on it since its last sync, oldest first; the server stamps each change with its own clock and the last to arrive wins, so a device with a wrong clock cannot put entries out of order (UTC does not help there: it only removes time zones). It then drops the oldest entries past the list's limit, so the store stays bounded whoever writes it, and returns the list. Forgetting is an entry marked removed, kept until it falls off the list, so another device that still holds the entry is told to drop it and does not send it back. The browser keeps a copy and writes to it first; it syncs with plain requests on sign-in, when the search popup opens, when the tab regains focus or the network returns, and shortly after a change. There is no push channel (SSE and WebSockets were considered and left out: nothing needs a change to appear within seconds). The turned-down suggestions and the "last opened" time moved here from settings by migration (#1547).
+
 ## The search popup remembers what was searched and opened (2026-12-20)
 
 With the field empty the popup shows the last few searches and results a person opened, so getting back to something needs no typing (#344).

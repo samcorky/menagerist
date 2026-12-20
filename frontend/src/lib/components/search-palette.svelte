@@ -48,9 +48,11 @@
 		type StaticRoute
 	} from '$lib/palette-search';
 	import { connectionMatch, matchContext } from '$lib/search-context';
+	import { memory } from '$lib/memory.svelte';
 	import {
 		clearRecents,
-		readRecents,
+		recentOpened,
+		recentSearches,
 		rememberOpened,
 		rememberSearch,
 		type RecentOpened
@@ -124,8 +126,6 @@
 	let { inline = false }: { inline?: boolean } = $props();
 
 	let query = $state('');
-	// What this person searched for and opened here lately, shown while the field is empty.
-	let recents = $state(readRecents(undefined));
 	let groups = $state<Results>(emptyResults());
 	// Sources still waiting on an answer for the current query
 	let loading = $state<AsyncGroupKey[]>([]);
@@ -368,8 +368,11 @@
 		return () => clearTimeout(timer);
 	});
 
+	// What this person searched for and opened here lately, shown while the field is empty. The
+	// popup opening is a good moment to pick up what other devices added.
+	const recents = $derived({ searches: recentSearches(), opened: recentOpened() });
 	$effect(() => {
-		if (searchPaletteController.open) recents = readRecents(auth.user?.id);
+		if (searchPaletteController.open) void memory.sync();
 	});
 
 	$effect(() => {
@@ -457,7 +460,7 @@
 
 	function choose(key: PaletteGroup, go: () => void) {
 		if (isStale(key)) return seeAll();
-		rememberSearch(auth.user?.id, query);
+		rememberSearch(query);
 		navigating = true;
 		onOpenChange(false);
 		go();
@@ -468,7 +471,7 @@
 		void goto(resolve('/collections/[id]', collectionRouteParams({ id: ref, slug })));
 	const openItem = (item: Hit, key: PaletteGroup = 'items') =>
 		choose(key, () => {
-			rememberOpened(auth.user?.id, {
+			rememberOpened({
 				kind: 'item',
 				ref: item.ref,
 				title: item.title,
@@ -479,7 +482,7 @@
 	const openCollection = (collection: Hit) =>
 		choose('collections', () => {
 			const slug = collection.slug ?? collection.ref;
-			rememberOpened(auth.user?.id, {
+			rememberOpened({
 				kind: 'collection',
 				ref: collection.ref,
 				title: collection.title,
@@ -494,14 +497,14 @@
 		inputEl?.focus();
 	}
 	function openRecent(row: RecentOpened) {
-		rememberOpened(auth.user?.id, row);
+		rememberOpened(row);
 		navigating = true;
 		onOpenChange(false);
 		if (row.kind === 'item') gotoItem(row.ref);
 		else gotoCollection(row.ref, row.slug ?? row.ref);
 	}
 	function forgetRecents() {
-		recents = clearRecents(auth.user?.id);
+		clearRecents();
 		inputEl?.focus();
 	}
 	const hasRecents = $derived(recents.searches.length > 0 || recents.opened.length > 0);
@@ -574,7 +577,7 @@
 
 	function seeAll() {
 		const search = seeAllSearch(query);
-		rememberSearch(auth.user?.id, query);
+		rememberSearch(query);
 		navigating = true;
 		onOpenChange(false);
 		void goto(resolve(`/items?${search}`));
