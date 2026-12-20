@@ -7,7 +7,14 @@ import {
 	type Locator,
 	type Page
 } from './fixtures';
-import { asUser, createUserViaApi, ownedData, searchPopup, uniqueName } from './helpers';
+import {
+	asUser,
+	createUserViaApi,
+	ownedData,
+	searchPopup,
+	uniqueName,
+	waitForLayersClosed
+} from './helpers';
 
 /**
  * Smart collections: saving a search, the collection page, editing, narrowing, slugs and the
@@ -397,6 +404,7 @@ test('the item page shows the smart collections it matches, never offers them, a
 	// Leave the item page only once the picker has closed: a late navigation from the page
 	// would otherwise cancel the goto below with ERR_ABORTED.
 	await expect(picker).toHaveCount(0);
+	await waitForLayersClosed(page);
 
 	// The search popup opens it by slug.
 	await page.goto('/');

@@ -27,6 +27,8 @@ test('Back from an item restores a collection search', async ({ page, request })
 
 	await page.getByRole('link', { name: new RegExp(`${prefix} Wanted`) }).click();
 	await expect(page).toHaveURL(/\/items\//);
+	// Going back while the item page is still loading is ignored, so wait for it.
+	await expect(page.getByText(`${prefix} Wanted`)).toBeVisible();
 	await page.goBack();
 
 	await expect(box).toHaveValue(prefix);
@@ -46,6 +48,7 @@ test('Back from an item restores the Items page search', async ({ page, request 
 
 	await page.getByRole('link', { name: new RegExp(`${prefix} One`) }).click();
 	await expect(page).toHaveURL(/\/items\/[^?]+$/);
+	await expect(page.getByText(`${prefix} One`)).toBeVisible();
 	await page.goBack();
 
 	await expect(box).toHaveValue(prefix);
