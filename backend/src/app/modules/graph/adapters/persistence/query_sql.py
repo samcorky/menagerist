@@ -52,6 +52,7 @@ from app.modules.graph.adapters.persistence.models import (
     NodePointModel,
 )
 from app.modules.graph.adapters.persistence.reach_sql import walk
+from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.adapters.persistence.search_sql import (
     has_matching_value,
     like_pattern,
@@ -509,7 +510,12 @@ def _computed_value(
     fields = ctx.computed.get(type_slug or "")
     if fields is None or key not in fields.computed:
         return None
-    return computed_json(fields, key, today=ctx.today)
+    return computed_json(
+        fields,
+        key,
+        today=ctx.today,
+        related=related_sql(ctx.relationships, ctx.scope),
+    )
 
 
 def _field(condition: FieldCondition, ctx: ResolvedQuery) -> _Bool:

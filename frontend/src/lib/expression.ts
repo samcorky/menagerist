@@ -10,10 +10,13 @@ import contract from '$shared/contracts/expression-functions.json';
 export type ValueType = 'number' | 'text' | 'date' | 'partialdate' | 'boolean' | 'money';
 export type LiteralValue = string | number | boolean;
 
+export type Direction = 'out' | 'in' | 'any';
+
 export type Draft =
 	| { op: 'literal'; type: ValueType; value: LiteralValue }
 	| { op: 'field'; key: string }
 	| { op: 'call'; fn: string; args: Draft[] }
+	| { op: 'related'; fn: 'count'; relationship: string; direction: Direction }
 	| null;
 type Node = NonNullable<Draft>;
 
@@ -31,6 +34,29 @@ export type ExpressionFunction = {
 
 /** A field an expression can read, as the formula builder lists it. */
 export type FieldOption = { key: string; label: string; type: ValueType };
+
+/** A connection type a formula can count, as the formula builder lists it. */
+export type RelationshipOption = { slug: string; label: string; directional: boolean };
+
+/**
+ * Counting the items connected to this one sits in the calculation list beside the functions,
+ * though it is not one: it takes no places, only a connection type and a direction.
+ */
+export const CONNECTED_COUNT: ExpressionFunction = {
+	name: 'related.count',
+	label: 'Number of connected items',
+	group: 'Connections',
+	params: [],
+	result: 'number',
+	phrase: ''
+};
+
+/** How a direction reads next to a connection type's name. */
+export const DIRECTION_WORDS: Record<Direction, string> = {
+	out: 'going out from this item',
+	in: 'coming in to this item',
+	any: 'either way'
+};
 
 export const FUNCTIONS = contract.functions as ExpressionFunction[];
 export const TYPE_WORDS = contract.types as Record<ValueType, string>;
@@ -75,6 +101,7 @@ export function typeOf(draft: Draft, fields: FieldOption[]): ValueType | null {
 	if (draft === null) return null;
 	if (draft.op === 'literal') return draft.type;
 	if (draft.op === 'field') return fields.find((f) => f.key === draft.key)?.type ?? null;
+	if (draft.op === 'related') return 'number';
 	return functionNamed(draft.fn)?.result ?? null;
 }
 
@@ -83,6 +110,7 @@ export function isComplete(draft: Draft, fields: FieldOption[]): boolean {
 	if (draft === null) return false;
 	if (draft.op === 'literal') return literalFilled(draft);
 	if (draft.op === 'field') return fields.some((f) => f.key === draft.key);
+	if (draft.op === 'related') return draft.relationship !== '';
 	const fn = functionNamed(draft.fn);
 	if (!fn || draft.args.length !== fn.params.length) return false;
 	return draft.args.every((arg, i) => {
@@ -102,9 +130,17 @@ function literalFilled(draft: Extract<Node, { op: 'literal' }>): boolean {
 }
 
 /** A sentence for what the draft works out, such as "the age in years from Born". */
-export function describe(draft: Draft, fields: FieldOption[]): string {
+export function describe(
+	draft: Draft,
+	fields: FieldOption[],
+	relationships: RelationshipOption[] = []
+): string {
 	if (draft === null) return '…';
 	if (draft.op === 'field') return fields.find((f) => f.key === draft.key)?.label ?? '…';
+	if (draft.op === 'related') {
+		const name = relationships.find((r) => r.slug === draft.relationship)?.label ?? '…';
+		return `the number of ${name} connections of this item, ${DIRECTION_WORDS[draft.direction]}`;
+	}
 	if (draft.op === 'literal') {
 		return draft.type === 'text'
 			? `“${String(draft.value)}”`
@@ -117,7 +153,7 @@ export function describe(draft: Draft, fields: FieldOption[]): string {
 	const fn = functionNamed(draft.fn);
 	if (!fn) return '…';
 	return fn.phrase.replace(/\{(\d+)\}/g, (_, i: string) =>
-		describe(draft.args[Number(i)] ?? null, fields)
+		describe(draft.args[Number(i)] ?? null, fields, relationships)
 	);
 }
 
@@ -129,6 +165,14 @@ export function toExpression(draft: Draft, fields: FieldOption[]): Expression | 
 function toNode(node: Node): unknown {
 	if (node.op === 'literal') return { op: 'literal', type: node.type, value: node.value };
 	if (node.op === 'field') return { op: 'field', key: node.key };
+	if (node.op === 'related') {
+		return {
+			op: 'related',
+			fn: node.fn,
+			relationship: node.relationship,
+			direction: node.direction
+		};
+	}
 	return { op: 'call', fn: node.fn, args: node.args.map((a) => toNode(a as Node)) };
 }
 
@@ -142,6 +186,19 @@ function fromNode(raw: unknown): Draft {
 	if (!raw || typeof raw !== 'object') return null;
 	const node = raw as Record<string, unknown>;
 	if (node.op === 'field' && typeof node.key === 'string') return { op: 'field', key: node.key };
+	if (
+		node.op === 'related' &&
+		node.fn === 'count' &&
+		typeof node.relationship === 'string' &&
+		(node.direction === 'out' || node.direction === 'in' || node.direction === 'any')
+	) {
+		return {
+			op: 'related',
+			fn: 'count',
+			relationship: node.relationship,
+			direction: node.direction
+		};
+	}
 	if (node.op === 'call' && typeof node.fn === 'string') {
 		const args = Array.isArray(node.args) ? node.args : [];
 		return { op: 'call', fn: node.fn, args: args.map(fromNode) };
@@ -200,12 +257,13 @@ export function fieldOptions(
 
 // A computed field gives the type its own formula gives.
 function resultOf(draft: Draft): ValueType | null {
+	if (draft !== null && draft.op === 'related') return 'number';
 	return draft !== null && draft.op === 'call' ? (functionNamed(draft.fn)?.result ?? null) : null;
 }
 
 /** A draft with each field it reads renamed through `renamed` (old key to new key). */
 export function renameFields(draft: Draft, renamed: ReadonlyMap<string, string>): Draft {
-	if (draft === null || draft.op === 'literal') return draft;
+	if (draft === null || draft.op === 'literal' || draft.op === 'related') return draft;
 	if (draft.op === 'field') return { op: 'field', key: renamed.get(draft.key) ?? draft.key };
 	return { ...draft, args: draft.args.map((arg) => renameFields(arg, renamed)) };
 }

@@ -13,6 +13,10 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from app.modules.graph.adapters.persistence.query_eval import _number, json_value
+from app.modules.graph.adapters.persistence.related_eval import (
+    connections_of,
+    related_values,
+)
 from app.modules.graph.application.get_computed_values import compute_for
 from app.modules.graph.domain.aggregate import (
     MONEY,
@@ -23,12 +27,15 @@ from app.modules.graph.domain.aggregate import (
     ResolvedMeasure,
     tidy,
 )
+from app.modules.graph.domain.expression import related_steps
 
 if TYPE_CHECKING:
     import uuid
 
+    from app.modules.graph.adapters.persistence.query_env import Links
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
+    from app.shared_kernel.content_filter import ContentFilter
 
 # A node's live connections, each with the item at the far end.
 type Neighbours = Callable[[Node], Sequence[tuple[Edge, Node]]]
@@ -65,7 +72,11 @@ def _scalar(kind: str, raw: object, fn: str = "count") -> _Value | None:
 
 
 def with_computed(
-    nodes: Iterable[Node], measures: Sequence[ResolvedMeasure], today: date
+    nodes: Iterable[Node],
+    measures: Sequence[ResolvedMeasure],
+    today: date,
+    links: Links | None = None,
+    scope: ContentFilter | None = None,
 ) -> list[Node]:
     """The nodes with the computed fields the measures read worked out.
 
@@ -73,15 +84,31 @@ def with_computed(
     reads a stored field. A node is copied; the stored one is not touched.
     """
     computed = {slug: f for m in measures for slug, f in m.computed.items()}
+    relationships = {slug: i for m in measures for slug, i in m.relationships.items()}
     shown: list[Node] = []
     for node in nodes:
         fields = computed.get(node.type or "")
         if fields is None:
             shown.append(node)
             continue
+        steps = {
+            step
+            for expression in fields.expressions.values()
+            for step in related_steps(expression)
+        }
+        related = (
+            related_values(
+                node,
+                steps,
+                relationships=relationships,
+                connected=connections_of(node, links, scope),
+            )
+            if steps
+            else None
+        )
         worked = {
             found.key: json_value(found.value)
-            for found in compute_for(fields, dict(node.attributes), today)
+            for found in compute_for(fields, dict(node.attributes), today, related)
         }
         worked_out = copy(node)
         worked_out.attributes = {**node.attributes, **worked}

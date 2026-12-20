@@ -7,6 +7,8 @@
 		NativeSelectOption
 	} from '$lib/components/ui/native-select/index.js';
 	import {
+		CONNECTED_COUNT,
+		DIRECTION_WORDS,
 		canTypeValue,
 		emptyCall,
 		emptyLiteral,
@@ -15,7 +17,9 @@
 		functionsGiving,
 		withFunction,
 		type Draft,
+		type Direction,
 		type FieldOption,
+		type RelationshipOption,
 		type ValueType
 	} from '$lib/expression';
 
@@ -26,12 +30,14 @@
 		draft,
 		expected,
 		fields,
+		relationships = [],
 		label,
 		onChange
 	}: {
 		draft: Draft;
 		expected: ValueType | null;
 		fields: FieldOption[];
+		relationships?: RelationshipOption[];
 		label: string;
 		onChange: (draft: Draft) => void;
 	} = $props();
@@ -39,7 +45,13 @@
 	let fieldChoices = $derived(
 		expected === null ? [] : fields.filter((f) => fits(expected, f.type))
 	);
-	let calculations = $derived(functionsGiving(expected));
+	// Counting connected items is offered among the calculations wherever a number fits.
+	let calculations = $derived([
+		...functionsGiving(expected),
+		...(relationships.length > 0 && (expected === null || fits(expected, 'number'))
+			? [CONNECTED_COUNT]
+			: [])
+	]);
 	let groups = $derived([...new Set(calculations.map((f) => f.group))]);
 	let modes = $derived(
 		[
@@ -48,8 +60,17 @@
 			calculations.length > 0 ? { value: 'call', label: 'A calculation' } : null
 		].filter((m) => m !== null)
 	);
-	let mode = $derived(draft === null ? '' : draft.op);
-	let fn = $derived(draft?.op === 'call' ? functionNamed(draft.fn) : undefined);
+	let mode = $derived(draft === null ? '' : draft.op === 'related' ? 'call' : draft.op);
+	let fn = $derived(
+		draft?.op === 'call'
+			? functionNamed(draft.fn)
+			: draft?.op === 'related'
+				? CONNECTED_COUNT
+				: undefined
+	);
+	let relationship = $derived(
+		draft?.op === 'related' ? relationships.find((r) => r.slug === draft.relationship) : undefined
+	);
 
 	function chooseMode(next: string) {
 		if (next === 'field') onChange({ op: 'field', key: '' });
@@ -59,6 +80,13 @@
 	}
 
 	function chooseFunction(name: string) {
+		if (name === CONNECTED_COUNT.name) {
+			return onChange(
+				draft?.op === 'related'
+					? draft
+					: { op: 'related', fn: 'count', relationship: '', direction: 'any' }
+			);
+		}
 		const next = functionNamed(name);
 		if (!next) return onChange(null);
 		onChange(draft?.op === 'call' ? withFunction(draft, next, fields) : emptyCall(next));
@@ -134,7 +162,7 @@
 					oninput={(e) => onChange({ ...draft, value: (e.target as HTMLInputElement).value })}
 				/>
 			{/if}
-		{:else if draft?.op === 'call' || (expected === null && draft === null)}
+		{:else if draft?.op === 'call' || draft?.op === 'related' || (expected === null && draft === null)}
 			<NativeSelect
 				value={fn?.name ?? ''}
 				onchange={(e) => chooseFunction((e.target as HTMLSelectElement).value)}
@@ -152,13 +180,48 @@
 		{/if}
 	</div>
 
-	{#if draft?.op === 'call' && fn}
+	{#if draft?.op === 'related'}
+		<div class="ml-3 flex flex-wrap items-center gap-2 border-l border-input pl-3">
+			<span class="w-28 shrink-0 text-sm text-muted-foreground">Connection</span>
+			<NativeSelect
+				value={draft.relationship}
+				onchange={(e) => {
+					const slug = (e.target as HTMLSelectElement).value;
+					const chosen = relationships.find((r) => r.slug === slug);
+					onChange({
+						...draft,
+						relationship: slug,
+						direction: chosen?.directional ? draft.direction : 'any'
+					});
+				}}
+				aria-label="{label}: connection type"
+			>
+				<NativeSelectOption value="">Choose a connection type…</NativeSelectOption>
+				{#each relationships as r (r.slug)}
+					<NativeSelectOption value={r.slug}>{r.label}</NativeSelectOption>
+				{/each}
+			</NativeSelect>
+			{#if relationship?.directional}
+				<NativeSelect
+					value={draft.direction}
+					onchange={(e) =>
+						onChange({ ...draft, direction: (e.target as HTMLSelectElement).value as Direction })}
+					aria-label="{label}: direction"
+				>
+					{#each Object.entries(DIRECTION_WORDS) as [value, words] (value)}
+						<NativeSelectOption {value}>{words}</NativeSelectOption>
+					{/each}
+				</NativeSelect>
+			{/if}
+		</div>
+	{:else if draft?.op === 'call' && fn}
 		<div class="ml-3 space-y-2 border-l border-input pl-3">
 			{#each fn.params as param, i (i)}
 				<FormulaSlot
 					draft={draft.args[i] ?? null}
 					expected={param.type}
 					{fields}
+					{relationships}
 					label={param.label}
 					onChange={(arg) => setArg(i, arg)}
 				/>

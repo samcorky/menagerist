@@ -24,6 +24,7 @@ from app.modules.graph.application.type_families import (
     relationship_infos,
     type_views,
 )
+from app.modules.graph.domain.expression import related_steps
 from app.modules.graph.domain.location import AreaRef
 from app.modules.graph.domain.query import (
     CollectionCondition,
@@ -50,8 +51,9 @@ from app.modules.graph.ports.external_conditions import TypeSourcing
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Callable, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 
+    from app.modules.graph.domain.expression import ComputedFields
     from app.modules.graph.domain.node_type import NodeType
     from app.modules.graph.domain.query import Condition
     from app.modules.graph.ports.unit_of_work import GraphRepos
@@ -80,6 +82,22 @@ async def _resolve_connections(
         )
         visible = {node.id for node in found}
     return resolve_connections(where, live=live, visible=visible)
+
+
+async def related_relationships(
+    repos: GraphRepos, computed: Iterable[ComputedFields], scope: ContentFilter
+) -> dict[str, RelationshipInfo]:
+    """The live connection types the computed fields count, read only when one does."""
+    slugs = {
+        step.relationship
+        for fields in computed
+        for expression in fields.expressions.values()
+        for step in related_steps(expression)
+    }
+    if not slugs:
+        return {}
+    found = relationship_infos(await load_edge_types(repos, scope))
+    return {slug: info for slug, info in found.items() if slug in slugs}
 
 
 async def _relationship_schemas(
@@ -261,6 +279,8 @@ async def prepare_query(
     required_sources = await _required_sources(
         repos, expansion.where, node_types, scope, source_providers
     )
+    computed = {**resolution.computed, **expansion.computed}
+    related = await related_relationships(repos, computed.values(), scope)
     resolved = ResolvedQuery(
         query=Query(where=expansion.where, sort=parsed.sort),
         field_kinds={**resolution.kinds, **expansion.kinds},
@@ -271,10 +291,11 @@ async def prepare_query(
         },
         today=today,
         stale=resolution.stale | expansion.stale | lost,
-        computed={**resolution.computed, **expansion.computed},
+        computed=computed,
+        scope=scope,
         detail_kinds=details.kinds,
         stale_details=details.stale | lost,
-        relationships=connections.relationships,
+        relationships={**related, **connections.relationships},
         visible_items=connections.visible_items,
         families=families,
         source_providers=source_providers,

@@ -13,7 +13,11 @@ import structlog
 from app.modules.graph.application.computed_fields import computed_fields
 from app.modules.graph.application.field_scope_expansion import fields_reached
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.prepare_query import prepare_query, utc_today
+from app.modules.graph.application.prepare_query import (
+    prepare_query,
+    related_relationships,
+    utc_today,
+)
 from app.modules.graph.application.type_catalogue import (
     load_edge_types,
     load_node_types,
@@ -156,6 +160,17 @@ class AggregateNodes(
             else ({}, {})
         )
         ready = _resolve_all(measures, (schemas, families), edge_views, warnings)
+        ready = [
+            m
+            if m is None or not m.computed
+            else replace(
+                m,
+                relationships=await related_relationships(
+                    self._repos, m.computed.values(), scope
+                ),
+            )
+            for m in ready
+        ]
         runnable = [m for m in ready if m is not None]
         group = None
         if grouping is not None:

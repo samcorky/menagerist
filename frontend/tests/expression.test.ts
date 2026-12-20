@@ -257,3 +257,44 @@ describe('a new field whose key is settled on save', () => {
 		expect(renameFormulaFields({ kind: 'computed' }, renamed)).toEqual({ kind: 'computed' });
 	});
 });
+
+describe('counting connected items', () => {
+	const signed = { op: 'related', fn: 'count', relationship: 'signed', direction: 'in' } as const;
+	const relationships = [{ slug: 'signed', label: 'Signed', directional: true }];
+
+	it('gives a number and needs a connection type to be finished', () => {
+		expect(typeOf(signed, [])).toBe('number');
+		expect(isComplete(signed, [])).toBe(true);
+		expect(isComplete({ ...signed, relationship: '' }, [])).toBe(false);
+	});
+
+	it('is the tree the server stores, and reads back', () => {
+		const stored = toExpression(signed, []);
+		expect(stored).toEqual({
+			v: 1,
+			expr: { op: 'related', fn: 'count', relationship: 'signed', direction: 'in' }
+		});
+		expect(fromExpression(stored)).toEqual(signed);
+		expect(
+			fromExpression({
+				v: 1,
+				expr: { op: 'related', fn: 'count', relationship: 'x', direction: 'up' }
+			})
+		).toBeNull();
+	});
+
+	it('is described in words, with the connection type named', () => {
+		expect(describeDraft(signed, [], relationships)).toBe(
+			'the number of Signed connections of this item, coming in to this item'
+		);
+		expect(describeDraft(signed, [])).toContain('…');
+	});
+
+	it('is renamed past, and counted as a number by a field that holds it', () => {
+		expect(renameFields(signed, new Map([['a', 'b']]))).toBe(signed);
+		const fields = fieldOptions([
+			{ key: 'count', label: 'Count', kind: 'computed', config: { draft: signed } }
+		]);
+		expect(fields).toEqual([{ key: 'count', label: 'Count', type: 'number' }]);
+	});
+});
