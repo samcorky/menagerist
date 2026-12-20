@@ -83,6 +83,14 @@ How dates, times and weeks read. People choose; the deployment sets defaults.
 | `MENAGERIST_DATETIME_CLOCK` | text | `automatic` | `automatic`, `12h`, `24h` | Personal | How times of day are written. Automatic uses your browser's language. |
 | `MENAGERIST_DATETIME_FIRST_DAY` | text | `automatic` | `automatic`, `monday`, `sunday`, `saturday` | Personal | The day calendars start each week on. Automatic uses your region's usual start. |
 
+## Home
+
+What each person's Home shows.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_HOME_SINCE_SUMMARY` | true or false | `true` | any | Personal | After a few hours away, Home says what was added or changed in your items by imports, enrichment runs and the like, what is waiting for you, and when the app has been updated. Your own edits are left out. |
+
 ## Sign-in
 
 Configuration for the identity module.

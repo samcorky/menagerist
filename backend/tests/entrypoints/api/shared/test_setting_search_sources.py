@@ -77,8 +77,10 @@ async def test_a_section_name_finds_its_preferences() -> None:
 
 
 async def test_hidden_preferences_are_never_found() -> None:
-    """Home's collections are changed elsewhere, so search leaves them out."""
-    assert await _preferences().find("home", 10, MEMBER) == []
+    """Home's collections, totals and cards are changed elsewhere, so left out."""
+    hits = await _preferences().find("home", 10, MEMBER)
+
+    assert [hit.ref for hit in hits] == ["home.since_summary"]
 
 
 async def test_an_api_token_finds_no_preferences() -> None:

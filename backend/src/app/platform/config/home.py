@@ -167,6 +167,18 @@ class HomeSettings(MenageristBaseSettings, group="home", label="Home"):
         AfterValidator(_cards_are_distinct),
         Tunable(scope=Scope.USER, hidden=True, env_default=False),
     ]
+    since_summary: Annotated[
+        bool,
+        Field(
+            title="Show what changed since my last visit",
+            description=(
+                "After a few hours away, Home says what was added or changed in your "
+                + "items by imports, enrichment runs and the like, what is waiting for "
+                + "you, and when the app has been updated. Your own edits are left out."
+            ),
+        ),
+        Tunable(scope=Scope.USER),
+    ] = True
 
 
 @lru_cache(maxsize=1)
