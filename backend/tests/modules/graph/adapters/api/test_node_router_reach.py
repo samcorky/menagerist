@@ -140,7 +140,7 @@ def test_contents_pages_with_a_link_header(world: _World) -> None:
     assert [e["item"]["id"] for e in first.json()] == [box]
     assert box in first.headers["Link"]
     assert [e["item"]["id"] for e in second.json()] == [bag]
-    assert "Link" not in second.headers
+    assert 'rel="next"' not in second.headers.get("Link", "")
 
 
 def test_path_lists_holders_outermost_first(world: _World) -> None:

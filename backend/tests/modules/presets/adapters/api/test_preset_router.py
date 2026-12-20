@@ -245,7 +245,7 @@ def test_list_walks_every_sort_key_to_the_end_in_order(sort: str, order: str) ->
     while True:
         response = client.get(base, params=params)
         seen.extend(response.json())
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             break
         params = {**params, "after": _next_after(response.headers["Link"])}
 

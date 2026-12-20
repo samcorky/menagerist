@@ -11,6 +11,14 @@ const page = (data: unknown[], next?: string) => ({
 });
 
 describe('nextCursor', () => {
+	it('reads the next link whichever order the links come in, and ignores first', () => {
+		const next = '</x?limit=2&after=c2>; rel="next"';
+		const first = '</x?limit=2>; rel="first"';
+		expect(nextCursor(`${next}, ${first}`)).toBe('c2');
+		expect(nextCursor(`${first}, ${next}`)).toBe('c2');
+		expect(nextCursor(first)).toBeNull();
+	});
+
 	it('reads the cursor the next link carries, decoded', () => {
 		expect(nextCursor('</x?limit=2&after=eyJ2IjoxfQ>; rel="next"')).toBe('eyJ2IjoxfQ');
 		expect(nextCursor('</x?after=a%20b>; rel="next"')).toBe('a b');
