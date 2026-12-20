@@ -1,6 +1,7 @@
 import hashlib
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
@@ -61,10 +62,12 @@ from app.modules.graph.adapters.api.dependencies import (
     get_restore_node_use_case,
     get_search_node_counts_use_case,
     get_search_nodes_use_case,
+    get_summarise_changes_use_case,
     get_tag_nodes_use_case,
     get_update_node_use_case,
 )
 from app.modules.graph.adapters.api.node.schemas import (
+    ChangeCountResponse,
     CreateNodeRequest,
     DeletedNodeResponse,
     DeleteNodesRequest,
@@ -149,6 +152,10 @@ from app.modules.graph.application.search_node_counts import (
     SearchNodeCountsQuery,
 )
 from app.modules.graph.application.search_nodes import SearchNodes, SearchNodesQuery
+from app.modules.graph.application.summarise_changes import (
+    SummariseChanges,
+    SummariseChangesQuery,
+)
 from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.update_node import UpdateNode
 from app.modules.graph.domain.errors import (
@@ -520,6 +527,29 @@ async def promote_item_field(
         items=promoted.items,
         node_type=NodeTypeResponse.from_domain(promoted.node_type),
     )
+
+
+@router.get(
+    "/changes",
+    response_model=list[ChangeCountResponse],
+    operation_id="summarise_item_changes",
+)
+async def summarise_item_changes(
+    use_case: Annotated[SummariseChanges, Depends(get_summarise_changes_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    since: Annotated[
+        datetime,
+        Query(description="Count changes made after this time."),
+    ],
+) -> list[ChangeCountResponse]:
+    """Count your items changed after a time by something other than your own edits.
+
+    Grouped by what happened, why and whether an access token did it, with how many
+    different items each touched. Your own edits, and the enrichment of a single item
+    you reviewed, are left out: they are not news to you.
+    """
+    counts = await use_case.handle(SummariseChangesQuery(since=since), actor)
+    return [ChangeCountResponse.from_domain(count) for count in counts]
 
 
 @router.get(

@@ -95,6 +95,7 @@ from app.modules.graph.application.restore_node import RestoreNode
 from app.modules.graph.application.search_edges import SearchEdges
 from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
+from app.modules.graph.application.summarise_changes import SummariseChanges
 from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_edge_type import UpdateEdgeType
@@ -348,6 +349,14 @@ def get_list_node_history_use_case(
 ) -> ListNodeHistory:
     """Provide the item history reader."""
     return ListNodeHistory(repos, guard)
+
+
+def get_summarise_changes_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> SummariseChanges:
+    """Provide the reader of what changed since a time."""
+    return SummariseChanges(repos, guard)
 
 
 def get_list_edges_use_case(

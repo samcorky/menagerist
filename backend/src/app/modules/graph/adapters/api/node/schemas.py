@@ -16,7 +16,12 @@ from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.update_node import UpdateNodeCommand
 from app.modules.graph.domain.expression_functions import Money, Value
-from app.modules.graph.domain.history import ChangeCause, HistoryEntry, SubjectKind
+from app.modules.graph.domain.history import (
+    ChangeCause,
+    ChangeCount,
+    HistoryEntry,
+    SubjectKind,
+)
 from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
 from app.platform.request_model import RequestModel
@@ -1519,6 +1524,43 @@ class HistoryAction(StrEnum):
     RESTORED = "restored"
     ADDED = "added"
     REMOVED = "removed"
+
+
+class ChangeCountResponse(BaseModel):
+    """How many of your items one kind of change touched, for one cause."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "action": "updated",
+                    "cause": "enrichment",
+                    "via_token": False,
+                    "items": 12,
+                }
+            ]
+        }
+    )
+
+    action: HistoryAction = Field(
+        description="What happened: items are created, updated, deleted or restored."
+    )
+    cause: ChangeCause = Field(
+        description="Why: an edit, an enrichment, an import, a bulk action or the "
+        + "system."
+    )
+    via_token: bool = Field(description="Whether it was made with an access token.")
+    items: int = Field(description="How many different items it touched.")
+
+    @classmethod
+    def from_domain(cls, count: ChangeCount) -> ChangeCountResponse:
+        """Build a response from a `ChangeCount`."""
+        return cls(
+            action=HistoryAction(count.kind.partition(".")[2]),
+            cause=count.cause,
+            via_token=count.via_token,
+            items=count.items,
+        )
 
 
 class HistoryEntryResponse(BaseModel):

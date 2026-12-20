@@ -236,6 +236,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.ListAttributeValues",
         "graph.ListEdges",
         "graph.ListNodeHistory",
+        "graph.SummariseChanges",
         "graph.ListItemContents",
         "graph.ListItemFields",
         "graph.ListDeletedEdges",

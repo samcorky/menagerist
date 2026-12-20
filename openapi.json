@@ -4405,6 +4405,187 @@
         "x-required-permission": "graph:type:write"
       }
     },
+    "/api/v1/nodes/changes": {
+      "get": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "Summarise Item Changes",
+        "description": "Count your items changed after a time by something other than your own edits.\n\nGrouped by what happened, why and whether an access token did it, with how many\ndifferent items each touched. Your own edits, and the enrichment of a single item\nyou reviewed, are left out: they are not news to you.\n\n**Requires permission:** `graph:item:read`",
+        "operationId": "summarise_item_changes",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Count changes made after this time.",
+              "title": "Since"
+            },
+            "description": "Count changes made after this time."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChangeCountResponse"
+                  },
+                  "title": "Response Summarise Item Changes",
+                  "description": "Each entry is a `ChangeCountResponse`."
+                },
+                "example": [
+                  {
+                    "action": "updated",
+                    "cause": "enrichment",
+                    "items": 12,
+                    "via_token": false
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/changes"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/changes"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/changes"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/changes"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/changes"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/changes"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/changes"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:read"
+      }
+    },
     "/api/v1/nodes/deleted": {
       "get": {
         "tags": [
@@ -52013,6 +52194,45 @@
         ],
         "title": "ChangeCause",
         "description": "Why it happened: who alone cannot say, as a bulk run acts as the person."
+      },
+      "ChangeCountResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HistoryAction",
+            "description": "What happened: items are created, updated, deleted or restored."
+          },
+          "cause": {
+            "$ref": "#/components/schemas/ChangeCause",
+            "description": "Why: an edit, an enrichment, an import, a bulk action or the system."
+          },
+          "via_token": {
+            "type": "boolean",
+            "title": "Via Token",
+            "description": "Whether it was made with an access token."
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items",
+            "description": "How many different items it touched."
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "cause",
+          "via_token",
+          "items"
+        ],
+        "title": "ChangeCountResponse",
+        "description": "How many of your items one kind of change touched, for one cause.",
+        "examples": [
+          {
+            "action": "updated",
+            "cause": "enrichment",
+            "items": 12,
+            "via_token": false
+          }
+        ]
       },
       "ChangePasswordRequest": {
         "properties": {
