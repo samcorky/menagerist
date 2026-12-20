@@ -232,17 +232,12 @@ export function itemsNaming(
 	return [...found.values()];
 }
 
-/** How many turned-down suggestions are remembered; the server refuses more. */
-const MOST_DISMISSED = 500;
+/** The remembered list of suggestions turned down (see the memory store). */
+export const DISMISSED_MATCHES = 'name_matches.dismissed';
 
 /** The suggestion that `otherId` is what a name on `selfId` means, as it is remembered. */
 export function dismissalKey(selfId: string, otherId: string): string {
 	return `${selfId}:${otherId}`;
-}
-
-/** The remembered dismissals with one more, the oldest dropped once there are too many. */
-export function withDismissed(dismissed: readonly string[], key: string): string[] {
-	return [...dismissed.filter((other) => other !== key), key].slice(-MOST_DISMISSED);
 }
 
 /** A web address, or text with no letter in it (a code, a year), is not the name of a thing. */
@@ -274,7 +269,7 @@ export function suggestedNames(
 const SUGGESTIONS_KEY = Symbol('name-suggestions');
 
 /** A suggested item, with a way to say it is not what the name means. */
-export type Suggestion = ResolvedName & { dismiss: () => Promise<void> };
+export type Suggestion = ResolvedName & { dismiss: () => void };
 
 export type NameSuggestions = (name: string) => Suggestion[];
 

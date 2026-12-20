@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { photoPlaces } from '$lib/photo-place.svelte';
-	import { preferences } from '$lib/preferences.svelte';
+	import { memory } from '$lib/memory.svelte';
+	import { DISMISSED_MATCHES } from '$lib/linked-names';
 	import Page from '$lib/components/page.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -111,7 +112,6 @@
 		provideNameLinks,
 		provideNameSuggestions,
 		suggestedNames,
-		withDismissed,
 		dismissalKey,
 		typesToLookIn,
 		waysToConnect,
@@ -249,7 +249,7 @@
 	// Names with a match nothing expects: suggested, never linked, until turned down.
 	let possibleNames = $state.raw({ names: [] as string[], candidates: [] as LinkedItem[] });
 	const dismissedMatches = $derived(
-		new Set((preferences.value('name_matches.dismissed') as string[] | undefined) ?? [])
+		new Set(memory.entries(DISMISSED_MATCHES).map((entry) => entry.key))
 	);
 	const suggested = $derived(
 		suggestedNames(
@@ -260,10 +260,8 @@
 			dismissedMatches
 		)
 	);
-	async function dismissMatch(otherId: string) {
-		const next = withDismissed([...dismissedMatches], dismissalKey(nodeId, otherId));
-		const outcome = await preferences.save('name_matches.dismissed', next);
-		if (!outcome.ok) toast.error(outcome.message);
+	function dismissMatch(otherId: string) {
+		memory.remember(DISMISSED_MATCHES, dismissalKey(nodeId, otherId));
 	}
 	provideNameSuggestions((name) =>
 		(suggested.get(foldText(name)) ?? [])

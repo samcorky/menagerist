@@ -69,6 +69,7 @@ from app.modules.media.adapters.api.media.router import (
     node_media_router,
     router as media_router,
 )
+from app.modules.memory.adapters.api.router import router as memory_router
 from app.modules.presets.adapters.api.preset.router import router as preset_router
 from app.modules.scheduling.adapters.api.router import router as scheduling_router
 from app.modules.search.adapters.api.router import router as search_router
@@ -127,6 +128,7 @@ api_v1_router.include_router(preset_router)
 api_v1_router.include_router(scheduling_router)
 api_v1_router.include_router(settings_router)
 api_v1_router.include_router(personal_settings_router)
+api_v1_router.include_router(memory_router)
 api_v1_router.include_router(search_router)
 api_v1_router.include_router(example_router)
 api_v1_router.include_router(catalogue_router)

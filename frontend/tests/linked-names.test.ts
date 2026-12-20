@@ -6,7 +6,6 @@ import {
 	linkNames,
 	severalNamed,
 	suggestedNames,
-	withDismissed,
 	tellApart,
 	namesIn,
 	typesToLookIn,
@@ -148,15 +147,6 @@ describe('suggestedNames', () => {
 		const codes = ['1984', 'https://example.org'];
 		const items = codes.map((name, i) => ({ id: `${i}`, name }));
 		expect(suggestedNames(codes, items, none, 'me', none).size).toBe(0);
-	});
-});
-
-describe('withDismissed', () => {
-	it('adds once and keeps only the newest', () => {
-		expect(withDismissed(['a', 'b'], 'a')).toEqual(['b', 'a']);
-		const full = Array.from({ length: 500 }, (_, i) => `${i}`);
-		const next = withDismissed(full, 'new');
-		expect([next.length, next[0], next.at(-1)]).toEqual([500, '1', 'new']);
 	});
 });
 

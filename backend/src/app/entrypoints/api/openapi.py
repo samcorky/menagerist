@@ -109,6 +109,10 @@ OPENAPI_TAGS: list[dict[str, str]] = [
         "description": "Read and change your own preferences, and fetch their schema.",
     },
     {
+        "name": "Personal memory",
+        "description": "What the app remembers for you, such as recent searches.",
+    },
+    {
         "name": "Areas",
         "description": "The areas a person keeps, to search inside.",
     },

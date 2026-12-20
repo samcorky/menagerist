@@ -1,9 +1,10 @@
 import { listEnrichmentRuns, type RunSummaryResponse } from '$lib/api/client';
-import { preferences } from '$lib/preferences.svelte';
+import { memory } from '$lib/memory.svelte';
 
-// When the person last opened the page listing what is waiting: a hidden per-person setting, so
+// When the person last opened the page listing what is waiting: kept in the memory store, so
 // the badge clears on every device.
-const SEEN_KEY = 'enrichment.waiting_seen_at';
+const SEEN_LIST = 'sources.waiting_seen';
+const SEEN_KEY = 'seen';
 
 /** The most runs read when counting; more than this many with work waiting is unlikely. */
 const RUNS_READ = 100;
@@ -42,13 +43,13 @@ class SourcesWaiting {
 
 	/** Items waiting that came after the page listing them was last opened: the badge. */
 	get fresh(): number {
-		const seen = String(preferences.value(SEEN_KEY) ?? '');
+		const seen = memory.entries(SEEN_LIST)[0]?.value.at ?? '';
 		return this.runs.reduce((sum, run) => sum + (isNewSince(run, seen) ? waitingIn(run) : 0), 0);
 	}
 
 	/** Note that the person has now seen what is waiting, so the badge clears. */
-	markSeen(): Promise<unknown> {
-		return preferences.save(SEEN_KEY, new Date().toISOString());
+	markSeen(): void {
+		memory.remember(SEEN_LIST, SEEN_KEY, { at: new Date().toISOString() });
 	}
 
 	/** Read the runs, once; `refresh` reads them again. */

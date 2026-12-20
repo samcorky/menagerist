@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunSummaryResponse } from '$lib/api/client';
 import { mainDestinations } from '$lib/manage-nav';
-import { preferences } from '$lib/preferences.svelte';
+import { memory } from '$lib/memory.svelte';
 import { isNewSince, sourcesWaiting, waitingIn } from '$lib/sources-waiting.svelte';
 
 const run = (over: Partial<RunSummaryResponse>) =>
@@ -32,8 +32,14 @@ describe('waitingIn', () => {
 
 describe('the Sources badge', () => {
 	const badge = () => mainDestinations.find((item) => item.href === '/sources')!.badge!();
-	const seenAt = (value: string | undefined) =>
-		vi.spyOn(preferences, 'value').mockReturnValue(value);
+	const seenAt = (at: string | undefined) =>
+		vi
+			.spyOn(memory, 'entries')
+			.mockReturnValue(
+				at === undefined
+					? []
+					: [{ key: 'seen', value: { at }, at: '2026-12-18T00:00:00Z', removed: false }]
+			);
 
 	it('is zero while nothing is waiting', () => {
 		expect(badge()).toBe(0);
@@ -60,10 +66,12 @@ describe('the Sources badge', () => {
 		expect(badge()).toBe(2);
 	});
 
-	it('is saved as now when the page is opened', async () => {
-		const save = vi.spyOn(preferences, 'save').mockResolvedValue({ ok: true });
-		await sourcesWaiting.markSeen();
-		expect(save).toHaveBeenCalledWith('enrichment.waiting_seen_at', expect.any(String));
+	it('is remembered as now when the page is opened', () => {
+		const remember = vi.spyOn(memory, 'remember').mockImplementation(() => {});
+		sourcesWaiting.markSeen();
+		expect(remember).toHaveBeenCalledWith('sources.waiting_seen', 'seen', {
+			at: expect.any(String)
+		});
 	});
 });
 

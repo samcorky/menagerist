@@ -54,7 +54,9 @@ async function shot(page: Page, file: string) {
 
 test.afterEach(async ({ request }) => {
 	// The e2e account is shared: leave its preferences as they were found.
-	await request.delete('/api/v1/me/settings/enrichment.waiting_seen_at');
+	await request.post('/api/v1/me/memory/sources.waiting_seen/sync', {
+		data: { entries: [{ key: 'seen', value: {}, removed: true }] }
+	});
 });
 
 test('Sources shows how many items wait, and the page lists where', async ({ page }) => {

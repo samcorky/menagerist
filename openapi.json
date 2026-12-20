@@ -24785,6 +24785,342 @@
         }
       }
     },
+    "/api/v1/me/memory": {
+      "get": {
+        "tags": [
+          "v1",
+          "Personal memory"
+        ],
+        "summary": "Get My Memory",
+        "description": "Read every list the app remembers for you, newest first.\n\nLists keep a few entries each (recent searches and results opened from the search\npopup, name suggestions you turned down), so this is small. An entry with `removed`\nset was forgotten; a device drops it.",
+        "operationId": "get_my_memory",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryResponse"
+                },
+                "example": {
+                  "lists": {
+                    "palette.searches": [
+                      {
+                        "at": "2026-12-20T10:15:00Z",
+                        "key": "dune",
+                        "removed": false,
+                        "value": {
+                          "text": "Dune"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/memory"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/memory"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/me/memory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not permitted to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ForbiddenError",
+                  "status": 403,
+                  "detail": "An API token cannot read or change account memory.",
+                  "instance": "https://menagerist.example/api/v1/me/memory"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/me/memory"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/memory/{list_key}/sync": {
+      "post": {
+        "tags": [
+          "v1",
+          "Personal memory"
+        ],
+        "summary": "Sync My Memory List",
+        "description": "Merge the entries a device holds into the list, and return the list.\n\nEach change is stamped with the server's time and the last to arrive wins, so a\ndevice with a wrong clock cannot put entries out of order. The list then keeps only\nits newest entries up to its limit, so it never grows past it. Entries are checked\nfirst: one that does not fit the list saves nothing.",
+        "operationId": "sync_my_memory_list",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The list, such as `palette.searches`.",
+              "title": "List Key"
+            },
+            "description": "The list, such as `palette.searches`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncMemoryListRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemoryEntryResponse"
+                  },
+                  "title": "Response Sync My Memory List",
+                  "description": "Each entry is a `MemoryEntryResponse`."
+                },
+                "example": [
+                  {
+                    "at": "2026-12-20T10:15:00Z",
+                    "key": "dune",
+                    "removed": false,
+                    "value": {
+                      "text": "Dune"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "description": "An entry does not fit its list: a missing or stray field, or too long.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidMemoryEntryError",
+                  "status": 400,
+                  "detail": "Invalid entry for palette.searches: missing text",
+                  "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not permitted to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ForbiddenError",
+                  "status": 403,
+                  "detail": "An API token cannot read or change account memory.",
+                  "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No remembered list exists with the requested key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "UnknownMemoryListError",
+                  "status": 404,
+                  "detail": "Unknown list: palette.nope",
+                  "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/me/memory/list_key/sync"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search": {
       "get": {
         "tags": [
@@ -57949,6 +58285,90 @@
         "title": "MediaStatus",
         "description": "Lifecycle state of a media asset."
       },
+      "MemoryEntryResponse": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "What names the entry within its list."
+          },
+          "value": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Value",
+            "description": "The entry's fields; empty for a forgotten entry."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "The server's time when it was last remembered or forgotten."
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed",
+            "description": "True when the entry was forgotten; devices drop it on sight."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "at",
+          "removed"
+        ],
+        "title": "MemoryEntryResponse",
+        "description": "One remembered thing, or the mark that it was forgotten.",
+        "examples": [
+          {
+            "at": "2026-12-20T10:15:00Z",
+            "key": "dune",
+            "removed": false,
+            "value": {
+              "text": "Dune"
+            }
+          }
+        ]
+      },
+      "MemoryResponse": {
+        "properties": {
+          "lists": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/MemoryEntryResponse"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Lists",
+            "description": "Each list's entries by list key, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lists"
+        ],
+        "title": "MemoryResponse",
+        "description": "Every list that has entries, newest first.",
+        "examples": [
+          {
+            "lists": {
+              "palette.searches": [
+                {
+                  "at": "2026-12-20T10:15:00Z",
+                  "key": "dune",
+                  "removed": false,
+                  "value": {
+                    "text": "Dune"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
       "MissedRun": {
         "type": "string",
         "enum": [
@@ -59857,6 +60277,46 @@
             "provider": "tmdb",
             "source_field": "birthday",
             "value": "1964-09-02"
+          }
+        ]
+      },
+      "OfferedEntryRequest": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "What names the entry within its list."
+          },
+          "value": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Value",
+            "description": "The entry's fields; leave empty when `removed` is true.",
+            "default": {}
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed",
+            "description": "True to forget the entry on every device.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "OfferedEntryRequest",
+        "description": "What happened on a device to one key.",
+        "examples": [
+          {
+            "key": "dune",
+            "removed": false,
+            "value": {
+              "text": "Dune"
+            }
           }
         ]
       },
@@ -64327,6 +64787,38 @@
         "title": "SubjectKind",
         "description": "What a history entry is about. Open to item types and other definitions."
       },
+      "SyncMemoryListRequest": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedEntryRequest"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Entries",
+            "description": "What changed on this device since its last sync, oldest first; send none to only read the list. The server stamps the time, so a device's clock never matters."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "SyncMemoryListRequest",
+        "description": "What happened on a device to one list.",
+        "examples": [
+          {
+            "entries": [
+              {
+                "key": "dune",
+                "value": {
+                  "text": "Dune"
+                }
+              }
+            ]
+          }
+        ]
+      },
       "SystemPermission": {
         "type": "string",
         "enum": [
@@ -66453,6 +66945,10 @@
     {
       "name": "Personal settings",
       "description": "Read and change your own preferences, and fetch their schema."
+    },
+    {
+      "name": "Personal memory",
+      "description": "What the app remembers for you, such as recent searches."
     },
     {
       "name": "Areas",
