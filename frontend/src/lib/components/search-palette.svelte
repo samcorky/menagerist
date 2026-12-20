@@ -17,7 +17,7 @@
 		type PaletteAction
 	} from '$lib/palette-actions';
 	import { typeNames } from '$lib/type-names';
-	import { ArrowRight, Search, WandSparkles, X } from '@lucide/svelte';
+	import { ArrowRight, Clock, Search, Trash2, WandSparkles, X } from '@lucide/svelte';
 	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 	import { collectionRouteParams } from '$lib/collections';
 	import { type NodeTypeResponse } from '$lib/api/client';
@@ -48,6 +48,13 @@
 		type StaticRoute
 	} from '$lib/palette-search';
 	import { connectionMatch, matchContext } from '$lib/search-context';
+	import {
+		clearRecents,
+		readRecents,
+		rememberOpened,
+		rememberSearch,
+		type RecentOpened
+	} from '$lib/palette-recents';
 	import { effectiveSchema } from '$lib/node-types';
 	import {
 		collectionsAtCap,
@@ -117,6 +124,8 @@
 	let { inline = false }: { inline?: boolean } = $props();
 
 	let query = $state('');
+	// What this person searched for and opened here lately, shown while the field is empty.
+	let recents = $state(readRecents(undefined));
 	let groups = $state<Results>(emptyResults());
 	// Sources still waiting on an answer for the current query
 	let loading = $state<AsyncGroupKey[]>([]);
@@ -360,6 +369,10 @@
 	});
 
 	$effect(() => {
+		if (searchPaletteController.open) recents = readRecents(auth.user?.id);
+	});
+
+	$effect(() => {
 		if (!searchPaletteController.open) return;
 		void loadItemTypes()
 			.then((loaded) => (types = loaded))
@@ -444,24 +457,54 @@
 
 	function choose(key: PaletteGroup, go: () => void) {
 		if (isStale(key)) return seeAll();
+		rememberSearch(auth.user?.id, query);
 		navigating = true;
 		onOpenChange(false);
 		go();
 	}
 
+	const gotoItem = (ref: string) => void goto(resolve('/items/[id]', { id: ref }));
+	const gotoCollection = (ref: string, slug: string) =>
+		void goto(resolve('/collections/[id]', collectionRouteParams({ id: ref, slug })));
 	const openItem = (item: Hit, key: PaletteGroup = 'items') =>
-		choose(key, () => void goto(resolve('/items/[id]', { id: item.ref })));
+		choose(key, () => {
+			rememberOpened(auth.user?.id, {
+				kind: 'item',
+				ref: item.ref,
+				title: item.title,
+				type: item.group ?? undefined
+			});
+			gotoItem(item.ref);
+		});
 	const openCollection = (collection: Hit) =>
-		choose(
-			'collections',
-			() =>
-				void goto(
-					resolve(
-						'/collections/[id]',
-						collectionRouteParams({ id: collection.ref, slug: collection.slug ?? collection.ref })
-					)
-				)
-		);
+		choose('collections', () => {
+			const slug = collection.slug ?? collection.ref;
+			rememberOpened(auth.user?.id, {
+				kind: 'collection',
+				ref: collection.ref,
+				title: collection.title,
+				slug
+			});
+			gotoCollection(collection.ref, slug);
+		});
+
+	// A recent search fills the field and searches again; a recent result opens as it did.
+	function searchAgain(text: string) {
+		query = text;
+		inputEl?.focus();
+	}
+	function openRecent(row: RecentOpened) {
+		rememberOpened(auth.user?.id, row);
+		navigating = true;
+		onOpenChange(false);
+		if (row.kind === 'item') gotoItem(row.ref);
+		else gotoCollection(row.ref, row.slug ?? row.ref);
+	}
+	function forgetRecents() {
+		recents = clearRecents(auth.user?.id);
+		inputEl?.focus();
+	}
+	const hasRecents = $derived(recents.searches.length > 0 || recents.opened.length > 0);
 	// Built before choose() closes the popup, which clears the query
 	const openAllCollections = () => {
 		const path = seeAllCollectionsPath(query);
@@ -531,6 +574,7 @@
 
 	function seeAll() {
 		const search = seeAllSearch(query);
+		rememberSearch(auth.user?.id, query);
 		navigating = true;
 		onOpenChange(false);
 		void goto(resolve(`/items?${search}`));
@@ -886,6 +930,52 @@
 		<p class="py-6 text-center text-sm text-muted-foreground" aria-hidden="true">
 			Nothing found for "{query.trim()}"
 		</p>
+	{/if}
+	{#if view === 'hint' && hasRecents}
+		<Command.List class={inline ? 'max-h-[60dvh]' : 'mt-2 max-h-[50dvh]'}>
+			{#if recents.searches.length > 0}
+				<Command.Group heading="Recent searches">
+					{#each recents.searches as text (text)}
+						<Command.Item
+							value={`recent-search:${text}`}
+							class="pointer-coarse:min-h-11"
+							onSelect={() => searchAgain(text)}
+						>
+							<Clock class="size-4" />
+							<span class="min-w-0 flex-1 truncate">{text}</span>
+						</Command.Item>
+					{/each}
+				</Command.Group>
+			{/if}
+			{#if recents.opened.length > 0}
+				<Command.Group heading="Recently opened">
+					{#each recents.opened as row (row.kind + row.ref)}
+						{@const look = appearanceOf(row.type ?? '', types)}
+						<Command.Item
+							value={`recent-open:${row.kind}:${row.ref}`}
+							class="pointer-coarse:min-h-11"
+							onSelect={() => openRecent(row)}
+						>
+							{#if row.kind === 'item'}
+								<TypeIcon icon={look.icon} colour={look.colour} class="text-base" />
+							{/if}
+							<div class="min-w-0 flex-1">
+								<span class="block font-medium break-words max-sm:line-clamp-2 sm:truncate">
+									{row.title}
+								</span>
+								<p class="truncate text-xs text-muted-foreground">
+									{row.kind === 'item' ? 'Item' : 'Collection'}
+								</p>
+							</div>
+						</Command.Item>
+					{/each}
+				</Command.Group>
+			{/if}
+			<Command.Item value="recents-clear" class="pointer-coarse:min-h-11" onSelect={forgetRecents}>
+				<Trash2 class="size-4" />
+				<span class="flex-1">Clear recent searches and results</span>
+			</Command.Item>
+		</Command.List>
 	{/if}
 	{#if view !== 'hint'}
 		<Command.List class={inline ? 'max-h-[60dvh]' : 'mt-2 max-h-[50dvh]'}>
