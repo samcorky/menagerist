@@ -360,7 +360,7 @@ def test_list_nodes_no_link_header_on_last_page() -> None:
     response = client.get("/api/v1/nodes")
 
     assert response.status_code == 200
-    assert "Link" not in response.headers
+    assert 'rel="next"' not in response.headers.get("Link", "")
 
 
 def test_list_nodes_returns_x_total_count_header() -> None:

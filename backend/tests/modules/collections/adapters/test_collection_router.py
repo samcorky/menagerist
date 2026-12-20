@@ -282,7 +282,11 @@ def test_list_pages_with_link_header_and_counts(api: Api) -> None:
     )
 
     assert [c["id"] for c in page_two.json()] == [third["id"]]
-    assert "Link" not in page_two.headers
+    assert 'rel="next"' not in page_two.headers.get("Link", "")
+    assert 'rel="first"' not in page_one.headers["Link"]
+    first_url = page_two.headers["Link"].split("<")[1].split(">")[0]
+    assert "after" not in parse_qs(urlparse(first_url).query)
+    assert 'rel="first"' in page_two.headers["Link"]
 
 
 def _next_after(link: str) -> str:
@@ -299,7 +303,7 @@ def test_list_empty_and_no_link_when_all_fit(api: Api) -> None:
     response = api.client.get(BASE, params={"limit": 1})
 
     assert len(response.json()) == 1
-    assert "Link" not in response.headers
+    assert 'rel="next"' not in response.headers.get("Link", "")
 
 
 def test_list_item_id_filter_returns_only_shelves_holding_it(api: Api) -> None:
@@ -599,7 +603,7 @@ def test_list_limit_bounds_are_accepted_and_link_is_correct(api: Api) -> None:
     assert [c["id"] for c in one.json()] == [first["id"]]
     assert decode_cursor(_next_after(one.headers["Link"])).id == uuid.UUID(first["id"])
     assert [c["id"] for c in hundred.json()] == [first["id"], second["id"]]
-    assert "Link" not in hundred.headers
+    assert 'rel="next"' not in hundred.headers.get("Link", "")
 
 
 def test_list_q_ignores_accents(api: Api) -> None:
@@ -790,7 +794,7 @@ def test_list_sorts_by_a_key_and_pages_through_it(api: Api) -> None:
     assert [c["name"] for c in first.json()] == ["Apple", "banana"]
     assert "sort=name" in first.headers["Link"]
     assert [c["name"] for c in second.json()] == ["cherry"]
-    assert "Link" not in second.headers
+    assert 'rel="next"' not in second.headers.get("Link", "")
 
 
 def test_list_order_desc_alone_lists_the_newest_first(api: Api) -> None:
@@ -860,7 +864,7 @@ def test_list_walks_every_sort_key_to_the_end_in_order(
     while True:
         response = api.client.get(BASE, params=params)
         seen.extend(response.json())
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             break
         params = {**params, "after": _next_after(response.headers["Link"])}
 

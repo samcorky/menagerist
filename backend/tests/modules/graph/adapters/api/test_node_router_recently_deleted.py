@@ -103,7 +103,7 @@ def test_list_deleted_is_empty_then_shows_deleted_items_newest_first(
     assert [row["id"] for row in body] == [second, first]
     assert set(body[0]) == {"id", "name", "type", "deleted_at"}
     assert response.headers["Total-Count"] == "2"
-    assert "Link" not in response.headers
+    assert 'rel="next"' not in response.headers.get("Link", "")
 
 
 def test_list_deleted_pages_with_a_link_header(world: _World) -> None:
@@ -248,7 +248,7 @@ def test_list_deleted_walks_every_sort_key_to_the_end(
     while True:
         response = client.get(f"{BASE}/deleted", params=params)
         seen.extend(response.json())
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             break
         params = {**params, "after": _next_after(response.headers["Link"])}
 

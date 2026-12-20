@@ -331,7 +331,7 @@ def test_list_edges_no_link_header_on_last_page() -> None:
     response = client.get("/api/v1/edges")
 
     assert response.status_code == 200
-    assert "Link" not in response.headers
+    assert 'rel="next"' not in response.headers.get("Link", "")
 
 
 def test_create_edges_batch_creates_and_skips_existing() -> None:

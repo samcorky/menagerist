@@ -13,9 +13,10 @@ from app.entrypoints.api.shared.http.conditional_request import (
     ConditionalPatchDep,
 )
 from app.entrypoints.api.shared.http.http_headers import (
+    LINK_DESCRIPTION,
     conditional_get_responses,
     conditional_patch_responses,
-    link_next_header,
+    page_links,
     paging_responses,
     set_next_link,
     set_page_headers,
@@ -190,7 +191,7 @@ _TOTAL_COUNT_HEADERS: dict[int | str, dict[str, Any]] = {
     200: {
         "headers": {
             "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": LINK_DESCRIPTION,
                 "schema": {"type": "string"},
             },
             "Total-Count": {
@@ -215,7 +216,7 @@ _DELETED_HEADERS: dict[int | str, dict[str, Any]] = {
     200: {
         "headers": {
             "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": LINK_DESCRIPTION,
                 "schema": {"type": "string"},
             },
             "Total-Count": {
@@ -728,7 +729,7 @@ async def list_node_history(
         "200": {
             "headers": {
                 "Link": {
-                    "description": "RFC 8288 next-page cursor. Absent on last page.",
+                    "description": LINK_DESCRIPTION,
                     "schema": {"type": "string"},
                 }
             }
@@ -787,10 +788,11 @@ async def list_node_contents(
         ),
         actor,
     )
-    if len(found) > limit:
-        response.headers["Link"] = link_next_header(
-            request, str(found[limit - 1].node.id)
-        )
+    links = page_links(
+        request, str(found[limit - 1].node.id) if len(found) > limit else None
+    )
+    if links is not None:
+        response.headers["Link"] = links
     return [
         NodeContentsEntryResponse(
             item=NodeResponse.from_domain(entry.node), depth=entry.depth

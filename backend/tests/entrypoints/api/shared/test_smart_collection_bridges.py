@@ -328,7 +328,7 @@ def test_pages_with_link_across_a_boundary(env: Env) -> None:
 
     seen = [n["id"] for n in first.json()] + [n["id"] for n in second.json()]
     assert seen == sorted([ids["Alien"], ids["Aliens"], ids["Heat"]])
-    assert "Link" not in second.headers
+    assert 'rel="next"' not in second.headers.get("Link", "")
 
 
 def test_another_persons_smart_collection_never_leaks(env: Env) -> None:

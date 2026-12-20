@@ -549,7 +549,7 @@ def test_a_parents_subtypes_are_listed_with_paging() -> None:
         f"/api/v1/node-types/{parent['id']}/subtypes?after={last_id}&limit=2"
     )
     assert [t["slug"] for t in rest.json()] == ["mug"]
-    assert "Link" not in rest.headers
+    assert 'rel="next"' not in rest.headers.get("Link", "")
 
 
 def test_listing_the_subtypes_of_an_unknown_type_is_a_404() -> None:

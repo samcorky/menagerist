@@ -367,7 +367,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -1532,7 +1532,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -2730,7 +2730,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -4531,7 +4531,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -6472,7 +6472,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -6752,7 +6752,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -9082,7 +9082,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -9611,7 +9611,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -11545,7 +11545,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -12647,7 +12647,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -14528,7 +14528,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -21544,7 +21544,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -22803,7 +22803,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -23035,7 +23035,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -33543,7 +33543,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -36759,7 +36759,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -38716,7 +38716,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -39025,7 +39025,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -42121,7 +42121,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -43072,7 +43072,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -43744,7 +43744,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -45597,7 +45597,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }
@@ -46260,7 +46260,7 @@
             },
             "headers": {
               "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
                 "schema": {
                   "type": "string"
                 }

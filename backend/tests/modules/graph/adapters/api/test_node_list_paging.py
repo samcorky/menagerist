@@ -85,7 +85,7 @@ def _walk(client: TestClient, params: dict[str, Any]) -> list[dict[str, Any]]:
         response = client.get(BASE, params=params)
         assert response.status_code == 200
         seen.extend(response.json())
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             return seen
         params = {**params, "after": _next_after(response.headers["Link"])}
 

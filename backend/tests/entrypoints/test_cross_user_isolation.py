@@ -1719,7 +1719,9 @@ def is_denied(response: Response, *, admin_only: bool = False) -> bool:
         return True
     if response.status_code != 200:
         return False
-    if response.headers.get("Total-Count", "0") != "0" or "Link" in response.headers:
+    if response.headers.get(
+        "Total-Count", "0"
+    ) != "0" or 'rel="next"' in response.headers.get("Link", ""):
         return False
     if "application/json" not in response.headers.get("content-type", ""):
         return False

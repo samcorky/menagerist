@@ -61,7 +61,7 @@ def _walk(client: TestClient, url: str, params: dict[str, Any]) -> list[dict[str
         response = client.get(url, params=params)
         assert response.status_code == 200
         seen.extend(response.json())
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             return seen
         params = {**params, "after": _next_after(response.headers["Link"])}
 
@@ -237,7 +237,7 @@ def test_a_list_sorts_by_two_keys_in_their_own_directions_across_pages() -> None
         )
         assert response.status_code == 200
         pages.append([t["slug"] for t in response.json()])
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             break
         link = response.headers["Link"]
         assert link.count("sort=") == 2

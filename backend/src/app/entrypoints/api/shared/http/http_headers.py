@@ -16,6 +16,9 @@ if TYPE_CHECKING:
     from app.shared_kernel.paging import Cursor
 
 
+LINK_DESCRIPTION = "RFC 8288 links: `next` while more follow, `first` after page one."
+
+
 def http_date(dt: datetime) -> str:
     """Return an RFC 1123-formatted date string for the given datetime."""
     return formatdate(dt.timestamp(), usegmt=True)
@@ -35,12 +38,32 @@ def link_next_header(request: Request, after_cursor: str) -> str:
     return f'<{next_url}>; rel="next"'
 
 
+def link_first_header(request: Request) -> str:
+    """RFC 8288 Link header value for the first page: this request, no cursor."""
+    first_url = str(request.url.remove_query_params("after"))
+    return f'<{first_url}>; rel="first"'
+
+
+def page_links(request: Request, next_cursor: str | None) -> str | None:
+    """The `Link` header of a page: `next` while there is one, `first` after the first.
+
+    `next` comes first, so a reader that takes the first link finds the next page.
+    """
+    links = []
+    if next_cursor is not None:
+        links.append(link_next_header(request, next_cursor))
+    if request.query_params.get("after"):
+        links.append(link_first_header(request))
+    return ", ".join(links) or None
+
+
 def set_next_link(
     request: Request, response: Response, next_cursor: Cursor | None
 ) -> None:
-    """Point the `Link` header at the next page, when there is one."""
-    if next_cursor is not None:
-        response.headers["Link"] = link_next_header(request, next_cursor.encode())
+    """Set `Link`: the next page when there is one, the first after page one."""
+    links = page_links(request, None if next_cursor is None else next_cursor.encode())
+    if links is not None:
+        response.headers["Link"] = links
 
 
 # --- OpenAPI response-dict helpers (used in router decorator `responses=`) ---
@@ -119,7 +142,7 @@ def paging_responses(what: str) -> dict[int | str, dict[str, Any]]:
         200: {
             "headers": {
                 "Link": {
-                    "description": "RFC 8288 next-page cursor. Absent on last page.",
+                    "description": LINK_DESCRIPTION,
                     "schema": {"type": "string"},
                 },
                 "Total-Count": {

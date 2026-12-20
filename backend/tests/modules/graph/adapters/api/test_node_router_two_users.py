@@ -122,7 +122,7 @@ def test_other_users_items_never_appear_in_lists_search_or_counts(
         assert response.status_code == 200
         assert response.json() == []
         assert response.headers["Total-Count"] == "0"
-        assert "Link" not in response.headers
+        assert 'rel="next"' not in response.headers.get("Link", "")
 
     alice = world.act_as(ALICE)
     mine = alice.get("/api/v1/nodes", params={"q": "alien"})
@@ -143,7 +143,7 @@ def test_pagination_link_and_total_do_not_count_other_users_items(
     split = alice.get("/api/v1/nodes", params={"limit": 2})
 
     assert full.headers["Total-Count"] == "3"
-    assert "Link" not in full.headers
+    assert 'rel="next"' not in full.headers.get("Link", "")
     assert {n["name"] for n in full.json()} == {"A0", "A1", "A2"}
     assert split.headers["Total-Count"] == "3"
     assert "Link" in split.headers

@@ -130,7 +130,7 @@ def test_other_users_connections_never_appear_in_lists(world: _World) -> None:
     bob = world.act_as(BOB)
     assert bob.get("/api/v1/edges").json() == []
     assert bob.get("/api/v1/edges", params={"node_id": edge["source_id"]}).json() == []
-    assert "Link" not in bob.get("/api/v1/edges").headers
+    assert 'rel="next"' not in bob.get("/api/v1/edges").headers.get("Link", "")
 
     alice = world.act_as(ALICE)
     assert [e["id"] for e in alice.get("/api/v1/edges").json()] == [edge["id"]]

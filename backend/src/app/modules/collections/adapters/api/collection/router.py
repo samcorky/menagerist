@@ -13,6 +13,7 @@ from app.entrypoints.api.shared.http.conditional_request import (
     ConditionalPatchDep,
 )
 from app.entrypoints.api.shared.http.http_headers import (
+    LINK_DESCRIPTION,
     conditional_get_responses,
     conditional_patch_responses,
     paging_responses,
@@ -122,7 +123,7 @@ _DELETED_HEADERS: dict[int | str, dict[str, Any]] = {
     200: {
         "headers": {
             "Link": {
-                "description": "RFC 8288 next-page cursor. Absent on last page.",
+                "description": LINK_DESCRIPTION,
                 "schema": {"type": "string"},
             },
             "Total-Count": {

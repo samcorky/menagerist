@@ -92,7 +92,7 @@ def test_list_deleted_newest_first_with_total_and_paging(world: _World) -> None:
     assert set(page.json()[0]) == {"id", "name", "kind", "deleted_at"}
     assert [r["id"] for r in page.json() + rest.json()] == ids[::-1]
     assert page.headers["Total-Count"] == "3"
-    assert "Link" not in rest.headers
+    assert 'rel="next"' not in rest.headers.get("Link", "")
 
 
 def test_restore_returns_the_collection_and_leaves_recently_deleted(
@@ -198,7 +198,7 @@ def test_list_deleted_walks_every_sort_key_to_the_end(
     while True:
         response = client.get(f"{BASE}/deleted", params=params)
         seen.extend(response.json())
-        if "Link" not in response.headers:
+        if 'rel="next"' not in response.headers.get("Link", ""):
             break
         params = {**params, "after": _next_after(response.headers["Link"])}
 
