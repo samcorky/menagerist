@@ -335,3 +335,47 @@ def test_a_malformed_related_step_is_refused(
         parse_expression({"v": 1, "expr": {**_SIGNED, **change}})
 
     assert refused.value.path == path
+
+
+_RATED = {
+    "op": "related",
+    "fn": "avg",
+    "relationship": "signed",
+    "direction": "any",
+    "on": "connection",
+    "key": "rating",
+    "result": "number",
+}
+
+
+def test_a_step_that_reads_a_field_gives_the_type_it_reads() -> None:
+    """An average is a number; the highest of a date is a date."""
+    average = parse_expression({"v": 1, "expr": _RATED})
+    latest = parse_expression(
+        {"v": 1, "expr": {**_RATED, "fn": "max", "key": "when", "result": "date"}}
+    )
+
+    assert to_json(average) == {"v": 1, "expr": _RATED}
+    assert check_types(average, fields=FIELDS, functions=FUNCTIONS) is ValueType.NUMBER
+    assert check_types(latest, fields=FIELDS, functions=FUNCTIONS) is ValueType.DATE
+    on_items = parse_expression({"v": 1, "expr": {**_RATED, "on": "item"}})
+    assert isinstance(on_items.root, Related)
+    assert on_items.root.on == "item"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"key": ""},
+        {"key": 4},
+        {"on": "somewhere"},
+        {"result": "text"},
+        {"result": "nonsense"},
+        {"fn": "sum", "result": "date"},
+        {"fn": "count"},
+    ],
+)
+def test_a_malformed_reading_step_is_refused(change: dict[str, object]) -> None:
+    """A step reads a key as a type its function can use, and a count reads none."""
+    with pytest.raises(InvalidExpressionError):
+        parse_expression({"v": 1, "expr": {**_RATED, **change}})

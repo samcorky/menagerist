@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import Numeric, and_, case, cast, func, literal, or_, select, true
 
+from app.modules.graph.adapters.persistence.expression_sql import typed_field
 from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
+from app.modules.graph.domain.expression import RELATED_PLACES, ValueType
 from app.platform.orm_mixins import owned_by
 
 if TYPE_CHECKING:
@@ -63,7 +65,7 @@ def related_sql(
             )
         )
         total = (
-            select(func.count())
+            select(_measure(related, far))
             .select_from(EdgeModel.__table__.join(far, far.c.id == far_id))
             .where(
                 ends,
@@ -74,9 +76,24 @@ def related_sql(
             )
             .scalar_subquery()
         )
-        return cast(total, Numeric)
+        return total if related.result is ValueType.DATE else cast(total, Numeric)
 
     return step
+
+
+def _measure(related: Related, far: Any) -> _Expr:  # noqa: ANN401
+    """What the step reads off each connection it counts, gathered into one value."""
+    if related.function == "count":
+        return func.count()
+    assert related.key is not None
+    assert related.result is not None
+    stored = EdgeModel.attributes if related.on == "connection" else far.c.attributes
+    value = typed_field(related.result, stored[related.key]).value
+    if related.function == "sum":
+        return func.sum(value)
+    if related.function == "avg":
+        return func.round(func.avg(value), RELATED_PLACES)
+    return func.min(value) if related.function == "min" else func.max(value)
 
 
 __all__ = ["related_sql"]

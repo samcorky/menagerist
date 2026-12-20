@@ -7,6 +7,7 @@
 		typeOf,
 		type Draft,
 		type FieldOption,
+		type ReadableField,
 		type RelationshipOption
 	} from '$lib/expression';
 
@@ -16,11 +17,13 @@
 		draft,
 		fields,
 		relationships = [],
+		readable = [],
 		onChange
 	}: {
 		draft: Draft;
 		fields: FieldOption[];
 		relationships?: RelationshipOption[];
+		readable?: ReadableField[];
 		onChange: (draft: Draft) => void;
 	} = $props();
 
@@ -29,10 +32,19 @@
 </script>
 
 <div class="space-y-3 rounded-md border border-input/60 bg-muted/20 p-3">
-	<FormulaSlot {draft} expected={null} {fields} {relationships} label="Work out" {onChange} />
+	<FormulaSlot
+		{draft}
+		expected={null}
+		{fields}
+		{relationships}
+		{readable}
+		label="Work out"
+		{onChange}
+	/>
 	{#if complete && result}
 		<p class="text-sm" aria-live="polite">
-			Works out <span class="font-medium">{describe(draft, fields, relationships)}</span>, which is
+			Works out <span class="font-medium">{describe(draft, fields, relationships, readable)}</span>,
+			which is
 			{TYPE_WORDS[result]}.
 		</p>
 	{:else}

@@ -1,6 +1,6 @@
-"""A computed field that counts connected items, on both adapters (#130).
+"""A computed field that counts or reads connected items, on both adapters (#130, #131).
 
-Searching, sorting, totalling and the item page's own values all read one number, so
+Searching, sorting, totalling and the item page's own values all read one value, so
 every case runs on the in-memory adapter and on Postgres.
 """
 
@@ -59,12 +59,28 @@ def _related(relationship: str, direction: str) -> dict[str, Any]:
     }
 
 
-def _computed(title: str, expression: dict[str, Any]) -> dict[str, Any]:
+def _reads(
+    function: str, key: str, result: str = "number", on: str = "item"
+) -> dict[str, Any]:
+    return {
+        "op": "related",
+        "fn": function,
+        "relationship": "signed",
+        "direction": "in",
+        "on": on,
+        "key": key,
+        "result": result,
+    }
+
+
+def _computed(
+    title: str, expression: dict[str, Any], result: str = "number"
+) -> dict[str, Any]:
     return {
         "title": title,
         "x-menagerist": {
             "kind": "computed",
-            "result": "number",
+            "result": result,
             "expression": {"v": 1, "expr": expression},
         },
     }
@@ -77,6 +93,13 @@ _POSTER = {
         "signatures": _computed("Signatures", _related("signed", "in")),
         "contacts": _computed("Contacts", _related("neighbour", "any")),
         "ghosts": _computed("Ghosts", _related("gone", "any")),
+        "rated": _computed("Rated", _reads("sum", "rating")),
+        "mean": _computed("Mean", _reads("avg", "rating")),
+        "best": _computed("Best", _reads("max", "rating")),
+        "first": _computed(
+            "First", _reads("min", "when", "date", "connection"), "date"
+        ),
+        "last": _computed("Last", _reads("max", "when", "date", "connection"), "date"),
         "plus": _computed(
             "Plus",
             {
@@ -122,11 +145,12 @@ async def _seed(repos: GraphRepos) -> dict[str, Node]:
         ("A", "poster", OWNER, {"weight": 2}),
         ("B", "poster", OWNER, {"weight": 1}),
         ("C", "poster", OWNER, {}),
-        ("Ann", "person", OWNER, {}),
-        ("Bob", "person", OWNER, {}),
-        ("Cy", "person", OWNER, {}),
-        ("Dee", "person", OWNER, {}),
-        ("Eve", "person", OTHER, {}),
+        ("Ann", "person", OWNER, {"rating": 5}),
+        ("Bob", "person", OWNER, {"rating": 2.5}),
+        ("Cy", "person", OWNER, {"rating": 100}),
+        # Text is not a number, so it is left out.
+        ("Dee", "person", OWNER, {"rating": "high"}),
+        ("Eve", "person", OTHER, {"rating": 1000}),
     ):
         node = Node.create(
             owner_id=owner, name=name, type=type_slug, attributes=attributes
@@ -136,15 +160,15 @@ async def _seed(repos: GraphRepos) -> dict[str, Node]:
     # Cy is deleted and Eve is someone else's: neither counts for the viewer.
     nodes["Cy"].soft_delete()
     await repos.nodes.save(nodes["Cy"])
-    for source, target, relationship in (
-        ("Ann", "A", "signed"),
-        ("Bob", "A", "signed"),
-        ("Cy", "A", "signed"),
-        ("Dee", "A", "countersigned"),
-        ("Eve", "A", "signed"),
-        ("Ann", "B", "signed"),
-        ("A", "B", "neighbour"),
-        ("C", "A", "neighbour"),
+    for source, target, relationship, attributes in (
+        ("Ann", "A", "signed", {"when": "2020-05-01"}),
+        ("Bob", "A", "signed", {"when": "2019-01-31"}),
+        ("Cy", "A", "signed", {}),
+        ("Dee", "A", "countersigned", {}),
+        ("Eve", "A", "signed", {}),
+        ("Ann", "B", "signed", {"when": "2018-01-01"}),
+        ("A", "B", "neighbour", {}),
+        ("C", "A", "neighbour", {}),
     ):
         await repos.edges.add(
             Edge.create(
@@ -152,6 +176,7 @@ async def _seed(repos: GraphRepos) -> dict[str, Node]:
                 source_id=nodes[source].id,
                 target_id=nodes[target].id,
                 type=relationship,
+                attributes=attributes,
             )
         )
     return nodes
@@ -213,6 +238,15 @@ async def _names(
         ("poster", "ghosts", "=", 0, ["A", "B", "C"]),
         # Out, from the signer's end.
         ("person", "signed", ">=", 2, ["Ann"]),
+        # Ann's 5 and Bob's 2.5; Dee's text and the deleted and unseen are left out.
+        ("poster", "rated", ">", 7, ["A"]),
+        ("poster", "rated", ">=", 5, ["A", "B"]),
+        ("poster", "rated", "empty", None, ["C"]),
+        ("poster", "mean", "=", 3.75, ["A"]),
+        ("poster", "best", "=", 5, ["A", "B"]),
+        # A date on the connection itself.
+        ("poster", "first", "<", "2019-06-01", ["A", "B"]),
+        ("poster", "last", ">", "2020-01-01", ["A"]),
         # A formula that adds a count to a stored number.
         ("poster", "plus", "=", 5, ["A"]),
     ],
@@ -222,7 +256,7 @@ async def test_a_count_of_connected_items_is_searched_as_a_number(
     type_slug: str,
     key: str,
     op: str,
-    value: int,
+    value: float | str | None,
     expected: list[str],
 ) -> None:
     """The count follows direction, subtypes and what the viewer can see."""
@@ -284,5 +318,10 @@ async def test_the_item_page_gives_the_same_counts(
         "signatures": Decimal(3),
         "contacts": Decimal(2),
         "ghosts": Decimal(0),
+        "rated": Decimal("7.5"),
+        "mean": Decimal("3.75"),
+        "best": Decimal(5),
+        "first": date(2019, 1, 31),
+        "last": date(2020, 5, 1),
         "plus": Decimal(5),
     }

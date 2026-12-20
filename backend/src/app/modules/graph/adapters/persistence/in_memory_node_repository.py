@@ -32,7 +32,6 @@ if TYPE_CHECKING:
     import collections.abc
     import uuid
     from collections.abc import Collection, Mapping, Sequence
-    from decimal import Decimal
 
     from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
         EdgeStore,
@@ -45,6 +44,7 @@ if TYPE_CHECKING:
     )
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.expression import Related
+    from app.modules.graph.domain.expression_functions import Value
     from app.modules.graph.domain.location import Box, PointField, PointGroup
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.query import Cursor, RelationshipInfo, ResolvedQuery
@@ -465,7 +465,7 @@ class InMemoryNodeRepository:
         *,
         scope: ContentFilter,
         relationships: collections.abc.Mapping[str, RelationshipInfo],
-    ) -> builtins.dict[Related, Decimal | None]:
+    ) -> builtins.dict[Related, Value | None]:
         """What each related step gives for `node`, from its live connections."""
         return related_values(
             node,

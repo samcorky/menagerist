@@ -7,9 +7,11 @@
 		NativeSelectOption
 	} from '$lib/components/ui/native-select/index.js';
 	import {
-		CONNECTED_COUNT,
+		CONNECTED,
 		DIRECTION_WORDS,
 		canTypeValue,
+		connectedGiving,
+		readableTypes,
 		emptyCall,
 		emptyLiteral,
 		fits,
@@ -18,7 +20,9 @@
 		withFunction,
 		type Draft,
 		type Direction,
+		type RelatedFn,
 		type FieldOption,
+		type ReadableField,
 		type RelationshipOption,
 		type ValueType
 	} from '$lib/expression';
@@ -31,6 +35,7 @@
 		expected,
 		fields,
 		relationships = [],
+		readable = [],
 		label,
 		onChange
 	}: {
@@ -38,6 +43,7 @@
 		expected: ValueType | null;
 		fields: FieldOption[];
 		relationships?: RelationshipOption[];
+		readable?: ReadableField[];
 		label: string;
 		onChange: (draft: Draft) => void;
 	} = $props();
@@ -45,12 +51,10 @@
 	let fieldChoices = $derived(
 		expected === null ? [] : fields.filter((f) => fits(expected, f.type))
 	);
-	// Counting connected items is offered among the calculations wherever a number fits.
+	// Reading connected items is offered among the calculations wherever a number fits.
 	let calculations = $derived([
 		...functionsGiving(expected),
-		...(relationships.length > 0 && (expected === null || fits(expected, 'number'))
-			? [CONNECTED_COUNT]
-			: [])
+		...(relationships.length > 0 ? connectedGiving(expected) : [])
 	]);
 	let groups = $derived([...new Set(calculations.map((f) => f.group))]);
 	let modes = $derived(
@@ -65,7 +69,7 @@
 		draft?.op === 'call'
 			? functionNamed(draft.fn)
 			: draft?.op === 'related'
-				? CONNECTED_COUNT
+				? CONNECTED.find((c) => c.related === draft.fn)
 				: undefined
 	);
 	let relationship = $derived(
@@ -80,17 +84,37 @@
 	}
 
 	function chooseFunction(name: string) {
-		if (name === CONNECTED_COUNT.name) {
-			return onChange(
-				draft?.op === 'related'
-					? draft
-					: { op: 'related', fn: 'count', relationship: '', direction: 'any' }
-			);
+		const connected = CONNECTED.find((c) => c.name === name);
+		if (connected) {
+			const kept = draft?.op === 'related' ? draft : null;
+			return onChange({
+				op: 'related',
+				fn: connected.related,
+				relationship: kept?.relationship ?? '',
+				direction: kept?.direction ?? 'any',
+				// Only what the new function can still read is kept.
+				...(connected.related === 'count' ? {} : readingOf(kept, connected.related))
+			});
 		}
 		const next = functionNamed(name);
 		if (!next) return onChange(null);
 		onChange(draft?.op === 'call' ? withFunction(draft, next, fields) : emptyCall(next));
 	}
+
+	// The field a connected calculation reads, kept when the new function can still read it.
+	function readingOf(kept: Extract<Draft, { op: 'related' }> | null, next: RelatedFn) {
+		const on = kept?.on ?? 'item';
+		const fits = kept?.result && readableTypes(next).includes(kept.result);
+		return fits ? { on, key: kept?.key, result: kept?.result } : { on, key: '', result: undefined };
+	}
+
+	let readableHere = $derived(
+		draft?.op === 'related' && draft.fn !== 'count'
+			? readable.filter(
+					(f) => f.on === (draft.on ?? 'item') && readableTypes(draft.fn).includes(f.type)
+				)
+			: []
+	);
 
 	function setArg(index: number, arg: Draft) {
 		if (draft?.op !== 'call') return;
@@ -213,6 +237,37 @@
 					{/each}
 				</NativeSelect>
 			{/if}
+			{#if draft.fn !== 'count'}
+				<NativeSelect
+					value={draft.on ?? 'item'}
+					onchange={(e) =>
+						onChange({
+							...draft,
+							on: (e.target as HTMLSelectElement).value === 'connection' ? 'connection' : 'item',
+							key: '',
+							result: undefined
+						})}
+					aria-label="{label}: read from"
+				>
+					<NativeSelectOption value="item">The connected items</NativeSelectOption>
+					<NativeSelectOption value="connection">The connections themselves</NativeSelectOption>
+				</NativeSelect>
+				<NativeSelect
+					value={draft.key ?? ''}
+					onchange={(e) => {
+						const chosen = readableHere.find(
+							(f) => f.key === (e.target as HTMLSelectElement).value
+						);
+						onChange({ ...draft, key: chosen?.key ?? '', result: chosen?.type });
+					}}
+					aria-label="{label}: field to read"
+				>
+					<NativeSelectOption value="">Choose a field…</NativeSelectOption>
+					{#each readableHere as f (f.key + f.type)}
+						<NativeSelectOption value={f.key}>{f.label}</NativeSelectOption>
+					{/each}
+				</NativeSelect>
+			{/if}
 		</div>
 	{:else if draft?.op === 'call' && fn}
 		<div class="ml-3 space-y-2 border-l border-input pl-3">
@@ -222,6 +277,7 @@
 					expected={param.type}
 					{fields}
 					{relationships}
+					{readable}
 					label={param.label}
 					onChange={(arg) => setArg(i, arg)}
 				/>

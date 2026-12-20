@@ -6,7 +6,6 @@ if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection, Mapping, Sequence
     from datetime import datetime
-    from decimal import Decimal
 
     from app.modules.graph.domain.aggregate import (
         GroupValue,
@@ -15,6 +14,7 @@ if TYPE_CHECKING:
         ResolvedMeasure,
     )
     from app.modules.graph.domain.expression import Related
+    from app.modules.graph.domain.expression_functions import Value
     from app.modules.graph.domain.location import Box, PointField, PointGroup
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.query import (
@@ -216,7 +216,7 @@ class NodeRepository(Protocol):
         *,
         scope: ContentFilter,
         relationships: Mapping[str, RelationshipInfo],
-    ) -> builtins.dict[Related, Decimal | None]:
+    ) -> builtins.dict[Related, Value | None]:
         """What each related step gives for `node`: the live connections it counts.
 
         A connection counts once when it is of the step's relationship (or a subtype)
