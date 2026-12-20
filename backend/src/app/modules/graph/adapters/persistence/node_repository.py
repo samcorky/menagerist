@@ -682,7 +682,9 @@ class SqlAlchemyNodeRepository:
         await _jit_off_for_text(self._session, has_text=_has_text(resolved))
         answers: builtins.list[MeasureValue] = []
         for measure in measures:
-            stmt = aggregate_statement(measure).where(_in_scope(scope))
+            stmt = aggregate_statement(measure, today=resolved.today).where(
+                _in_scope(scope)
+            )
             if where is not None:
                 stmt = stmt.where(where)
             rows = (await self._run(stmt, resolved)).all()
@@ -763,9 +765,9 @@ class SqlAlchemyNodeRepository:
                 else:
                     answers.append(read_aggregate_groups(measure, rows))
                 continue
-            stmt = aggregate_statement(measure, group, scope=scope).where(
-                _in_scope(scope)
-            )
+            stmt = aggregate_statement(
+                measure, group, scope=scope, today=resolved.today
+            ).where(_in_scope(scope))
             if where is not None:
                 stmt = stmt.where(where)
             rows = (await self._run(stmt, resolved)).all()
@@ -810,7 +812,7 @@ class SqlAlchemyNodeRepository:
                 else:
                     values.append(found)
                 continue
-            stmt = aggregate_statement(measure).where(
+            stmt = aggregate_statement(measure, today=resolved.today).where(
                 _in_scope(scope), NodeModel.id.in_(hidden)
             )
             if where is not None:

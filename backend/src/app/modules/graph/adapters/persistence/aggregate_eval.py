@@ -7,10 +7,13 @@ leave an item out of a measure when its field is empty or of another shape.
 
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from copy import copy
+from datetime import date  # noqa: TC003
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from app.modules.graph.adapters.persistence.query_eval import _number
+from app.modules.graph.adapters.persistence.query_eval import _number, json_value
+from app.modules.graph.application.get_computed_values import compute_for
 from app.modules.graph.domain.aggregate import (
     MONEY,
     CurrencyValue,
@@ -59,6 +62,31 @@ def _scalar(kind: str, raw: object, fn: str = "count") -> _Value | None:
             return country if isinstance(country, str) else None
         return "" if all(_decimal(point.get(k)) is not None for k in _POINT) else None
     return raw if isinstance(raw, str) else None
+
+
+def with_computed(
+    nodes: Iterable[Node], measures: Sequence[ResolvedMeasure], today: date
+) -> list[Node]:
+    """The nodes with the computed fields the measures read worked out.
+
+    The value is the JSON a stored one of that kind has, so a measure reads it as it
+    reads a stored field. A node is copied; the stored one is not touched.
+    """
+    computed = {slug: f for m in measures for slug, f in m.computed.items()}
+    shown: list[Node] = []
+    for node in nodes:
+        fields = computed.get(node.type or "")
+        if fields is None:
+            shown.append(node)
+            continue
+        worked = {
+            found.key: json_value(found.value)
+            for found in compute_for(fields, dict(node.attributes), today)
+        }
+        worked_out = copy(node)
+        worked_out.attributes = {**node.attributes, **worked}
+        shown.append(worked_out)
+    return shown
 
 
 def _read(

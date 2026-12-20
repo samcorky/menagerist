@@ -4,24 +4,14 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
 
+from app.modules.graph.application.computed_fields import computed_fields
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import utc_today
-from app.modules.graph.application.schema_meta import (
-    COMPUTED,
-    archived_keys,
-    property_value_type,
-)
 from app.modules.graph.domain.errors import NodeNotFoundError
-from app.modules.graph.domain.expression import (
-    InvalidExpressionError,
-    ValueType,
-    check_types,
-    field_keys,
-    parse_expression,
-)
+from app.modules.graph.domain.expression import ComputedFields, ValueType, field_keys
 from app.modules.graph.domain.expression_eval import evaluate, read_value
-from app.modules.graph.domain.expression_functions import FUNCTIONS, SIGNATURES, Value
+from app.modules.graph.domain.expression_functions import FUNCTIONS, Value
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import QueryHandler
@@ -56,29 +46,22 @@ class ComputedValue:
 def compute_values(
     schema: dict[str, Any] | None, attributes: dict[str, Any], today: date
 ) -> list[ComputedValue]:
-    """Return what each live computed field of `schema` gives for `attributes`.
+    """Return what each live computed field of `schema` gives for `attributes`."""
+    return compute_for(computed_fields(schema), attributes, today)
+
+
+def compute_for(
+    fields: ComputedFields, attributes: dict[str, Any], today: date
+) -> list[ComputedValue]:
+    """Return what each computed field gives for `attributes`.
 
     A field is worked out after the ones it reads. A stored definition that no longer
-    fits the type (a field it read has gone) gives a missing value, not an error, so
-    one stale field never hides the others.
+    fits the type gives a missing value, not an error.
     """
-    properties = (schema or {}).get("properties")
-    if not isinstance(properties, dict):
-        return []
-    hidden = archived_keys(schema or {})
-    computed = {
-        key
-        for key, prop in properties.items()
-        if key not in hidden and _is_computed(prop)
-    }
-    fields = {
-        key: kind
-        for key, prop in properties.items()
-        if (kind := property_value_type(prop)) is not None
-    }
+    computed = set(fields.computed)
     values: dict[str, Value | None] = {
         key: read_value(kind, attributes.get(key))
-        for key, kind in fields.items()
+        for key, kind in fields.fields.items()
         if key not in computed
     }
     done: dict[str, ComputedValue] = {}
@@ -86,16 +69,15 @@ def compute_values(
     def work_out(key: str, trail: tuple[str, ...]) -> ComputedValue:
         if key in done:
             return done[key]
-        kind = fields.get(key, ValueType.TEXT)
-        missing = ComputedValue(key=key, type=kind, value=None)
-        try:
-            expression = parse_expression(properties[key]["x-menagerist"]["expression"])
-            check_types(expression, fields=fields, functions=SIGNATURES)
-        except InvalidExpressionError, KeyError:
-            return done.setdefault(key, missing)
+        kind = fields.fields.get(key, ValueType.TEXT)
+        expression = fields.expressions.get(key)
+        if expression is None:
+            return done.setdefault(key, ComputedValue(key=key, type=kind, value=None))
         for read in sorted(field_keys(expression) & computed):
             if read in trail or read == key:
-                return done.setdefault(key, missing)
+                return done.setdefault(
+                    key, ComputedValue(key=key, type=kind, value=None)
+                )
             values[read] = work_out(read, (*trail, key)).value
         outcome = evaluate(
             expression,
@@ -111,12 +93,7 @@ def compute_values(
             ),
         )
 
-    return [work_out(key, ()) for key in properties if key in computed]
-
-
-def _is_computed(prop: object) -> bool:
-    meta = prop.get("x-menagerist") if isinstance(prop, dict) else None
-    return isinstance(meta, dict) and meta.get("kind") == COMPUTED
+    return [work_out(key, ()) for key in fields.computed]
 
 
 class GetComputedValues(

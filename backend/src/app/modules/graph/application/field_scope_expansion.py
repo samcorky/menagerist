@@ -15,7 +15,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from app.modules.graph.application.field_kinds import KIND_OPERATORS, kind_of
-from app.modules.graph.application.query_resolution import accepts
+from app.modules.graph.application.query_resolution import accepts, value_kind
 from app.modules.graph.application.schema_meta import NAMESPACE, required_keys
 from app.modules.graph.domain.query import (
     ConnectionCondition,
@@ -69,7 +69,7 @@ def _targets(
             target = (
                 prop if condition.sub_key is None else _column(prop, condition.sub_key)
             )
-            kind = None if target is None else kind_of(target)
+            kind = None if target is None else value_kind(target)
             if kind is not None:
                 yield slug, key, kind
 

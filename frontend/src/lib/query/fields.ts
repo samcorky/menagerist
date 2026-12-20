@@ -1,10 +1,11 @@
-import { coreForProp, getDescriptor } from '$lib/field-types';
+import { coreForProp, getDescriptor, propertyFromField } from '$lib/field-types';
 import { readPropMeta, withPropMeta } from '$lib/schema-meta';
 import type { JsonSchemaProperty } from '$lib/schema-types';
 import type { ItemField } from '$lib/item-fields';
 import { mediaSetsOf } from '$lib/media-sets';
 import { typeNames } from '$lib/type-names';
 import { preferences } from '$lib/preferences.svelte';
+import { TYPE_WORDS } from '$lib/expression';
 import { operatorsForKind } from './operators';
 import { distanceUnits } from './place';
 import type { SummaryLookup } from './summary';
@@ -104,6 +105,27 @@ function kindOf(prop: JsonSchemaProperty): string | null {
 	}
 }
 
+/**
+ * A worked-out field is searched and sorted as the kind of value it gives, so an age
+ * filters like a number. Its property is replaced by that kind's, which gives the right
+ * operators, value input and wording; a worked-out field whose result is unknown stays as it
+ * is and is not offered.
+ */
+function asResult(prop: JsonSchemaProperty): JsonSchemaProperty {
+	const meta = readPropMeta(prop);
+	if (meta.kind !== 'computed') return prop;
+	const result = typeof meta.result === 'string' ? meta.result : '';
+	if (!(result in TYPE_WORDS)) return prop;
+	return propertyFromField({
+		key: '',
+		label: typeof prop.title === 'string' ? prop.title : '',
+		kind: result,
+		required: false,
+		options: [],
+		subFields: []
+	});
+}
+
 function propertiesOf(schema: unknown): [string, JsonSchemaProperty][] {
 	const props = isRec(schema) ? schema.properties : undefined;
 	if (!isRec(props)) return [];
@@ -127,11 +149,12 @@ export function buildCatalogue(
 		for (const set of mediaSetsOf(t.effective_schema ?? t.attributes_schema)) {
 			if (!mediaSets.has(set.key)) mediaSets.set(set.key, set.label);
 		}
-		for (const [key, prop] of propertiesOf(t.effective_schema ?? t.attributes_schema)) {
+		for (const [key, field] of propertiesOf(t.effective_schema ?? t.attributes_schema)) {
+			const prop = asResult(field);
 			const kind = kindOf(prop);
 			if (!kind) continue;
 			const label = title(prop, key);
-			const archived = readPropMeta(prop).archived === true;
+			const archived = readPropMeta(field).archived === true;
 			const base = { type: t.slug, typeLabel: t.label, key, prop, archived };
 			fields.push({ ...base, label, kind });
 			if (kind !== 'group' || prop.type !== 'array' || !isRec(prop.items)) continue;

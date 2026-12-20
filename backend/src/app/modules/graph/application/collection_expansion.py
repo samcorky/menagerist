@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Final
 from app.modules.graph.application.field_scope_expansion import expand_field_scopes
 from app.modules.graph.application.query_resolution import resolve_fields
 from app.modules.graph.application.type_families import Families, expand_type_families
+from app.modules.graph.domain.expression import ComputedFields
 from app.modules.graph.domain.query import (
     CollectionCondition,
     CollectionTarget,
@@ -51,12 +52,13 @@ type _Trail = tuple[uuid.UUID, ...]
 class Expansion:
     """The query filter with collection targets filled in.
 
-    `kinds` and `stale` cover the fields of inlined smart collections, to be
-    merged with the query's own.
+    `kinds`, `computed` and `stale` cover the fields of inlined smart collections,
+    to be merged with the query's own.
     """
 
     where: Group | None
     kinds: dict[FieldKey, str] = field(default_factory=dict)
+    computed: dict[str, ComputedFields] = field(default_factory=dict)
     stale: set[FieldCondition] = field(default_factory=set)
     warnings: list[QueryWarning] = field(default_factory=list)
 
@@ -186,6 +188,7 @@ class _Expander:
                 collection_id, path, "That collection's search is no longer valid."
             )
         self.out.kinds.update(resolution.kinds)
+        self.out.computed.update(resolution.computed)
         self.out.stale.update(resolution.stale)
         self.out.warnings.extend(
             QueryWarning(path + w.path.removeprefix("where"), w.message)
