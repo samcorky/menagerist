@@ -87,7 +87,6 @@ if TYPE_CHECKING:
     import collections.abc
     import uuid
     from collections.abc import Collection, Mapping, Sequence
-    from decimal import Decimal
 
     from sqlalchemy import ColumnElement, Result, Select
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -99,6 +98,7 @@ if TYPE_CHECKING:
         ResolvedMeasure,
     )
     from app.modules.graph.domain.expression import Related
+    from app.modules.graph.domain.expression_functions import Value
     from app.modules.graph.domain.location import PointField
     from app.modules.graph.domain.query import Cursor, RelationshipInfo, ResolvedQuery
     from app.modules.graph.domain.reach import ReachDirection
@@ -701,7 +701,7 @@ class SqlAlchemyNodeRepository:
         *,
         scope: ContentFilter,
         relationships: collections.abc.Mapping[str, RelationshipInfo],
-    ) -> builtins.dict[Related, Decimal | None]:
+    ) -> builtins.dict[Related, Value | None]:
         """What each related step gives for `node`, counted in one query."""
         ordered = list(steps)
         if not ordered:

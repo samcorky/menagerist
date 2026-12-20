@@ -39,6 +39,7 @@ _DAY_DASHES: Final = 2
 
 type LiteralValue = str | int | float | bool
 type Direction = typing.Literal["out", "in", "any"]
+type On = typing.Literal["item", "connection"]
 
 
 class InvalidExpressionError(ValidationError):
@@ -60,8 +61,18 @@ class ValueType(StrEnum):
     MONEY = "money"
 
 
-# What a related step can work out, and the type each gives.
-RELATED_FUNCTIONS: Final[Mapping[str, ValueType]] = {"count": ValueType.NUMBER}
+# What a related step can work out, and the types of field each can read (a count reads
+# none). A sum or an average is of numbers; the lowest and highest also of whole dates.
+RELATED_FUNCTIONS: Final[Mapping[str, frozenset[ValueType]]] = {
+    "count": frozenset(),
+    "sum": frozenset({ValueType.NUMBER}),
+    "avg": frozenset({ValueType.NUMBER}),
+    "min": frozenset({ValueType.NUMBER, ValueType.DATE}),
+    "max": frozenset({ValueType.NUMBER, ValueType.DATE}),
+}
+ONS: Final = ("item", "connection")
+# The places a sum, average, lowest or highest is rounded to, as in the aggregates.
+RELATED_PLACES: Final = 6
 
 # The type each field kind gives; a kind not here cannot be used in an expression yet.
 _FIELD_KINDS: Final[Mapping[str, ValueType]] = {
@@ -130,16 +141,29 @@ class Call:
 
 @dataclass(frozen=True, kw_only=True)
 class Related:
-    """A number worked out from the items connected to this one.
+    """A value worked out from the items connected to this one.
 
     `count` is how many live connections of `relationship` (and its subtypes) the item
     has in the direction asked, to items the viewer can see. A connection counts once
     however the item is at its ends. A relationship that no longer exists counts none.
+
+    `sum`, `avg`, `min` and `max` read the field `key` of each of those far items (or,
+    with `on` the `connection`, of each connection) as a value of type `result`, and
+    leave out any that has none or holds another shape. With nothing left the result is
+    missing, never zero.
     """
 
     function: str
     relationship: str
     direction: Direction
+    on: On = "item"
+    key: str | None = None
+    result: ValueType | None = None
+
+    @property
+    def type(self) -> ValueType:
+        """The type of value the step gives."""
+        return self.result or ValueType.NUMBER
 
 
 type Node = Literal | FieldRef | Call | Related
@@ -279,7 +303,7 @@ def _check(
             raise InvalidExpressionError(f"no field `{node.key}`", path=path)
         return fields[node.key]
     if isinstance(node, Related):
-        return RELATED_FUNCTIONS[node.function]
+        return node.type
     return _check_call(node, path, fields, functions)
 
 
@@ -394,12 +418,13 @@ def _parse_field(body: Mapping[str, object], path: str) -> FieldRef:
 
 
 def _parse_related(body: Mapping[str, object], path: str) -> Related:
-    _only(body, {"op", "fn", "relationship", "direction"}, path)
+    _only(body, {"op", "fn", "relationship", "direction", "on", "key", "result"}, path)
     function = body.get("fn")
     if function not in RELATED_FUNCTIONS:
         raise InvalidExpressionError(
             f"`fn` is one of {', '.join(RELATED_FUNCTIONS)}", path=path
         )
+    reads = RELATED_FUNCTIONS[cast("str", function)]
     relationship = body.get("relationship")
     if (
         not isinstance(relationship, str)
@@ -412,11 +437,49 @@ def _parse_related(body: Mapping[str, object], path: str) -> Related:
     direction = body.get("direction")
     if direction not in DIRECTIONS:
         raise InvalidExpressionError("`direction` is out, in or any", path=path)
+    if not reads:
+        if {"on", "key", "result"} & set(body):
+            raise InvalidExpressionError("a count reads no field", path=path)
+        return Related(
+            function=cast("str", function),
+            relationship=relationship,
+            direction=direction,
+        )
     return Related(
         function=cast("str", function),
         relationship=relationship,
         direction=direction,
+        on=_related_on(body, path),
+        key=_related_key(body, path),
+        result=_related_result(body, reads, path),
     )
+
+
+def _related_on(body: Mapping[str, object], path: str) -> On:
+    on = body.get("on", "item")
+    if on not in ONS:
+        raise InvalidExpressionError("`on` is item or connection", path=path)
+    return on
+
+
+def _related_key(body: Mapping[str, object], path: str) -> str:
+    key = body.get("key")
+    if not isinstance(key, str) or not key or len(key) > MAX_KEY_LENGTH:
+        raise InvalidExpressionError("`key` is the key of a field", path=path)
+    return key
+
+
+def _related_result(
+    body: Mapping[str, object], reads: frozenset[ValueType], path: str
+) -> ValueType:
+    try:
+        result = ValueType(str(body.get("result")))
+    except ValueError:
+        result = None
+    if result is None or result not in reads:
+        allowed = ", ".join(sorted(kind.value for kind in reads))
+        raise InvalidExpressionError(f"`result` is {allowed} here", path=path)
+    return result
 
 
 def _parse_call(
@@ -444,12 +507,15 @@ def _node_json(node: Node) -> dict[str, object]:
     if isinstance(node, FieldRef):
         return {"op": "field", "key": node.key}
     if isinstance(node, Related):
-        return {
+        step: dict[str, object] = {
             "op": "related",
             "fn": node.function,
             "relationship": node.relationship,
             "direction": node.direction,
         }
+        if node.result is not None:
+            step |= {"on": node.on, "key": node.key, "result": node.result.value}
+        return step
     return {
         "op": "call",
         "fn": node.function,

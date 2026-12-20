@@ -95,7 +95,7 @@ def _compile(
         return _literal(node)
     if isinstance(node, Related):
         value = null() if related is None else related(node)
-        return Sql(value=value, type=ValueType.NUMBER)
+        return Sql(value=value, type=node.type)
     if isinstance(node, FieldRef):
         if node.key not in fields:
             return Sql(value=null(), type=ValueType.TEXT)
@@ -107,6 +107,11 @@ def _compile(
         for arg, expected in zip(node.args, function.signature.params, strict=True)
     ]
     return _FORMS[node.function](args, today)
+
+
+def typed_field(kind: ValueType, j: _Expr) -> Sql:
+    """A stored field `j` read as `kind`; NULL where it holds another shape."""
+    return _field(kind, j)
 
 
 def _as(expected: ValueType, given: Sql) -> Sql:

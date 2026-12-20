@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import contract from '$shared/contracts/expression-functions.json';
 import {
 	FUNCTIONS,
+	connectedGiving,
+	readableTypes,
 	describe as describeDraft,
 	emptyCall,
 	emptyLiteral,
@@ -296,5 +298,67 @@ describe('counting connected items', () => {
 			{ key: 'count', label: 'Count', kind: 'computed', config: { draft: signed } }
 		]);
 		expect(fields).toEqual([{ key: 'count', label: 'Count', type: 'number' }]);
+	});
+});
+
+describe('reading a field of connected items', () => {
+	const average = {
+		op: 'related',
+		fn: 'avg',
+		relationship: 'signed',
+		direction: 'any',
+		on: 'connection',
+		key: 'rating',
+		result: 'number'
+	} as const;
+	const readable = [
+		{ key: 'rating', label: 'Rating (Poster)', on: 'connection', type: 'number' }
+	] as const;
+
+	it('gives the type of the field it reads, and needs one to be finished', () => {
+		expect(typeOf(average, [])).toBe('number');
+		expect(typeOf({ ...average, key: '', result: undefined }, [])).toBeNull();
+		expect(isComplete(average, [])).toBe(true);
+		expect(isComplete({ ...average, key: '', result: undefined }, [])).toBe(false);
+	});
+
+	it('is the tree the server stores, and reads back', () => {
+		const stored = toExpression(average, []);
+		expect(stored).toEqual({ v: 1, expr: average });
+		expect(fromExpression(stored)).toEqual(average);
+		const onItems = { ...average, on: 'item' } as const;
+		expect(fromExpression({ v: 1, expr: { ...average, on: 'anywhere' } })).toEqual(onItems);
+		expect(fromExpression({ v: 1, expr: { ...average, key: 4 } })).toBeNull();
+		expect(fromExpression({ v: 1, expr: { ...average, fn: 'median' } })).toBeNull();
+		expect(fromExpression({ v: 1, expr: { ...average, direction: 'up' } })).toBeNull();
+	});
+
+	it('is described with the field and where it is read', () => {
+		const words = describeDraft(
+			average,
+			[],
+			[{ slug: 'signed', label: 'Signed', directional: false }],
+			[...readable]
+		);
+		expect(words).toBe(
+			'the average of Rating (Poster) on the connections of Signed connections of this item, either way'
+		);
+		expect(describeDraft({ ...average, on: 'item' }, [])).toContain('the items at the other end');
+	});
+
+	it('offers a total or average for a number, and a lowest or highest for a date too', () => {
+		expect(readableTypes('count')).toEqual([]);
+		expect(readableTypes('sum')).toEqual(['number']);
+		expect(readableTypes('max')).toEqual(['number', 'date']);
+		expect(connectedGiving('number').map((c) => c.related)).toEqual([
+			'count',
+			'sum',
+			'avg',
+			'min',
+			'max'
+		]);
+		expect(connectedGiving('date').map((c) => c.related)).toEqual(['min', 'max']);
+		expect(connectedGiving('text')).toEqual([]);
+		expect(connectedGiving(null)).toHaveLength(5);
 	});
 });
