@@ -15,6 +15,7 @@ from app.modules.graph.adapters.persistence.query_eval import (
     order_hits,
     sort_values,
 )
+from app.modules.graph.adapters.persistence.related_eval import related_values
 from app.modules.graph.adapters.persistence.text_match import fold, text_matches
 from app.modules.graph.adapters.persistence.type_slugs import slugs as _slugs
 from app.modules.graph.application.field_kinds import KIND_OPERATORS
@@ -31,6 +32,7 @@ if TYPE_CHECKING:
     import collections.abc
     import uuid
     from collections.abc import Collection, Mapping, Sequence
+    from decimal import Decimal
 
     from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
         EdgeStore,
@@ -42,9 +44,10 @@ if TYPE_CHECKING:
         ResolvedMeasure,
     )
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.expression import Related
     from app.modules.graph.domain.location import Box, PointField, PointGroup
     from app.modules.graph.domain.node import Node
-    from app.modules.graph.domain.query import Cursor, ResolvedQuery
+    from app.modules.graph.domain.query import Cursor, RelationshipInfo, ResolvedQuery
     from app.modules.graph.domain.reach import ReachDirection
     from app.modules.graph.ports.external_conditions import ExternalConditions
     from app.shared_kernel.content_filter import ContentFilter
@@ -369,7 +372,7 @@ class InMemoryNodeRepository:
         where = resolved.query.where
         env = QueryEnv(scope=scope, external=self._external, links=self)
         hits = [
-            SearchHit(node=node, sort_values=sort_values(node, resolved))
+            SearchHit(node=node, sort_values=sort_values(node, resolved, env))
             for node in (
                 self._viewed(n, scope)
                 for n in sorted(self._visible(scope), key=lambda n: n.id)
@@ -449,8 +452,26 @@ class InMemoryNodeRepository:
         """Evaluate each measure over the live nodes in `scope` that match."""
         hits = self._matching(scope, resolved)
         return measure_values(
-            with_computed((hit.node for hit in hits), measures, resolved.today),
+            with_computed(
+                (hit.node for hit in hits), measures, resolved.today, self, scope
+            ),
             measures,
+        )
+
+    async def related_values(
+        self,
+        node: Node,
+        steps: collections.abc.Collection[Related],
+        *,
+        scope: ContentFilter,
+        relationships: collections.abc.Mapping[str, RelationshipInfo],
+    ) -> builtins.dict[Related, Decimal | None]:
+        """What each related step gives for `node`, from its live connections."""
+        return related_values(
+            node,
+            steps,
+            relationships=relationships,
+            connected=self.connected(node.id, scope),
         )
 
     async def aggregate_connections(
@@ -478,7 +499,9 @@ class InMemoryNodeRepository:
         """Evaluate the measures in each group of the live nodes in `scope`."""
         hits = self._matching(scope, resolved)
         return group_values(
-            with_computed((hit.node for hit in hits), measures, resolved.today),
+            with_computed(
+                (hit.node for hit in hits), measures, resolved.today, self, scope
+            ),
             group,
             measures,
             self._neighbours(scope),
@@ -497,7 +520,9 @@ class InMemoryNodeRepository:
         """Evaluate the measures over the nodes in a group that is not `shown`."""
         hits = self._matching(scope, resolved)
         return outside_group_values(
-            with_computed((hit.node for hit in hits), measures, resolved.today),
+            with_computed(
+                (hit.node for hit in hits), measures, resolved.today, self, scope
+            ),
             group,
             measures,
             shown,

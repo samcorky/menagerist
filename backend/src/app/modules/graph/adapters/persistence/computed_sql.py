@@ -20,9 +20,15 @@ from app.modules.graph.adapters.persistence.expression_sql import (
     compile_expression,
 )
 from app.modules.graph.adapters.persistence.models import NodeModel
-from app.modules.graph.domain.expression import ComputedFields, ValueType, field_keys
+from app.modules.graph.domain.expression import (
+    ComputedFields,
+    Related,
+    ValueType,
+    field_keys,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import date
 
     from sqlalchemy.sql.elements import ColumnElement
@@ -30,10 +36,17 @@ if TYPE_CHECKING:
 type _Expr = ColumnElement[Any]
 
 
-def computed_json(computed: ComputedFields, key: str, *, today: date) -> _Expr:
+def computed_json(
+    computed: ComputedFields,
+    key: str,
+    *,
+    today: date,
+    related: Callable[[Related], _Expr] | None = None,
+) -> _Expr:
     """The JSONB of computed field `key` of an item.
 
-    A field that is not defined, or that is part of a loop, reads as missing.
+    A field that is not defined, or that is part of a loop, reads as missing. `related`
+    gives what a related step counts (see `related_sql`).
     """
     done: dict[str, _Expr] = {}
 
@@ -51,7 +64,7 @@ def computed_json(computed: ComputedFields, key: str, *, today: date) -> _Expr:
         for read in field_keys(expression) & set(computed.computed):
             fields[read] = (computed.fields[read], build(read, (*trail, name)))
         value = _json(
-            compile_expression(expression, fields=fields, today=today),
+            compile_expression(expression, fields=fields, today=today, related=related),
             computed.fields[name],
         )
         done[name] = value

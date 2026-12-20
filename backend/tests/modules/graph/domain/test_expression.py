@@ -8,6 +8,7 @@ from app.modules.graph.domain.expression import (
     FieldRef,
     InvalidExpressionError,
     Literal,
+    Related,
     Signature,
     ValueType,
     check_types,
@@ -16,6 +17,7 @@ from app.modules.graph.domain.expression import (
     find_cycle,
     fits,
     parse_expression,
+    related_steps,
     to_json,
 )
 
@@ -283,3 +285,53 @@ def test_a_loop_among_computed_fields_is_found(
 ) -> None:
     """A field that reads itself, directly or through others, is a loop."""
     assert find_cycle(reads) == loop
+
+
+_SIGNED = {
+    "op": "related",
+    "fn": "count",
+    "relationship": "signed",
+    "direction": "in",
+}
+
+
+def test_a_related_step_round_trips_and_gives_a_number() -> None:
+    """A count of connected items is a number, whatever it sits inside."""
+    raw = {
+        "v": 1,
+        "expr": {
+            "op": "call",
+            "fn": "plus",
+            "args": [_SIGNED, {"op": "literal", "type": "number", "value": 1}],
+        },
+    }
+
+    expression = parse_expression(raw)
+
+    assert to_json(expression) == raw
+    found = check_types(expression, fields=FIELDS, functions=FUNCTIONS)
+    assert found is ValueType.NUMBER
+    assert related_steps(expression) == {
+        Related(function="count", relationship="signed", direction="in")
+    }
+    assert field_keys(expression) == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("change", "path"),
+    [
+        ({"fn": "median"}, "expr"),
+        ({"relationship": ""}, "expr"),
+        ({"relationship": 3}, "expr"),
+        ({"direction": "sideways"}, "expr"),
+        ({"extra": 1}, "expr"),
+    ],
+)
+def test_a_malformed_related_step_is_refused(
+    change: dict[str, object], path: str
+) -> None:
+    """Each part is checked, and the path says where."""
+    with pytest.raises(InvalidExpressionError) as refused:
+        parse_expression({"v": 1, "expr": {**_SIGNED, **change}})
+
+    assert refused.value.path == path

@@ -17,6 +17,7 @@ from app.modules.graph.domain.expression import ComputedFields
 from app.modules.graph.domain.location import MAX_RADIUS_M, AreaRef, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
+from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.outline import Outline
 
@@ -554,6 +555,10 @@ class ResolvedQuery:
     # By item type, its computed fields when the query filters or sorts on one: such a
     # field is in `field_kinds` as the kind of value it gives and has no stored value.
     computed: Mapping[str, ComputedFields] = field(default_factory=dict)
+    # Whose view the query is run for. A computed field that counts connections needs
+    # it, so that only what the viewer can see is counted; without it such a count is
+    # missing.
+    scope: ContentFilter | None = None
     # The kinds and stale conditions of the connections' own fields, kept apart from
     # the items': an item type and a connection type may share a slug.
     detail_kinds: Mapping[FieldKey, str] = field(default_factory=dict)

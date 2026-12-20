@@ -16,6 +16,7 @@ from app.modules.graph.domain.expression import (
     FieldRef,
     Literal,
     Node,
+    Related,
     ValueType,
 )
 from app.modules.graph.domain.expression_functions import (
@@ -65,13 +66,22 @@ def evaluate(
     today: date,
     functions: Mapping[str, Function] = FUNCTIONS,
     approximate: Collection[str] = (),
+    related: Mapping[Related, Value | None] | None = None,
 ) -> Outcome:
     """Return what `expression` gives for an item holding `values`, by field key.
 
     `approximate` names the fields whose values are only as exact as their inputs (a
-    computed field that was worked out from partly written ones).
+    computed field that was worked out from partly written ones). `related` holds what
+    each related step gives for the item, which only the repository can know.
     """
-    return _evaluate(expression.root, values, today, functions, frozenset(approximate))
+    return _evaluate(
+        expression.root,
+        values,
+        today,
+        functions,
+        frozenset(approximate),
+        related or {},
+    )
 
 
 def _evaluate(
@@ -80,13 +90,19 @@ def _evaluate(
     today: date,
     functions: Mapping[str, Function],
     approximate: frozenset[str],
+    related: Mapping[Related, Value | None],
 ) -> Outcome:
     if isinstance(node, Literal):
         return Outcome(value=_literal(node))
+    if isinstance(node, Related):
+        return Outcome(value=related.get(node))
     if isinstance(node, FieldRef):
         return Outcome(value=values.get(node.key), approximate=node.key in approximate)
     function = functions[node.function]
-    args = [_evaluate(arg, values, today, functions, approximate) for arg in node.args]
+    args = [
+        _evaluate(arg, values, today, functions, approximate, related)
+        for arg in node.args
+    ]
     inexact = any(arg.approximate for arg in args)
     given = tuple(arg.value for arg in args)
     if function.signature.propagates_missing and any(v is None for v in given):

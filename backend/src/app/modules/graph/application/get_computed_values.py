@@ -7,9 +7,15 @@ import structlog
 from app.modules.graph.application.computed_fields import computed_fields
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.prepare_query import utc_today
+from app.modules.graph.application.prepare_query import related_relationships, utc_today
 from app.modules.graph.domain.errors import NodeNotFoundError
-from app.modules.graph.domain.expression import ComputedFields, ValueType, field_keys
+from app.modules.graph.domain.expression import (
+    ComputedFields,
+    Related,
+    ValueType,
+    field_keys,
+    related_steps,
+)
 from app.modules.graph.domain.expression_eval import evaluate, read_value
 from app.modules.graph.domain.expression_functions import FUNCTIONS, Value
 from app.modules.graph.ports.unit_of_work import GraphRepos
@@ -17,7 +23,7 @@ from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from datetime import date
 
     from app.shared_kernel.access_guard import AccessGuard
@@ -51,9 +57,14 @@ def compute_values(
 
 
 def compute_for(
-    fields: ComputedFields, attributes: dict[str, Any], today: date
+    fields: ComputedFields,
+    attributes: dict[str, Any],
+    today: date,
+    related: Mapping[Related, Value | None] | None = None,
 ) -> list[ComputedValue]:
     """Return what each computed field gives for `attributes`.
+
+    `related` is what each related step gives for the item (see `Related`).
 
     A field is worked out after the ones it reads. A stored definition that no longer
     fits the type gives a missing value, not an error.
@@ -85,6 +96,7 @@ def compute_for(
             today=today,
             functions=FUNCTIONS,
             approximate={k for k, v in done.items() if v.approximate},
+            related=related,
         )
         return done.setdefault(
             key,
@@ -128,4 +140,18 @@ class GetComputedValues(
             return []
         schema = await resolve_effective_schema(self._repos, node_type, scope=scope)
         logger.debug("computed values worked out", node_id=query.node_id)
-        return compute_values(schema, node.attributes, self._today())
+        fields = computed_fields(schema)
+        steps = {
+            step
+            for expression in fields.expressions.values()
+            for step in related_steps(expression)
+        }
+        related = None
+        if steps:
+            related = await self._repos.nodes.related_values(
+                node,
+                steps,
+                scope=scope,
+                relationships=await related_relationships(self._repos, [fields], scope),
+            )
+        return compute_for(fields, node.attributes, self._today(), related)

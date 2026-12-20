@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     import uuid
     from collections.abc import Collection, Mapping, Sequence
     from datetime import datetime
+    from decimal import Decimal
 
     from app.modules.graph.domain.aggregate import (
         GroupValue,
@@ -13,11 +14,13 @@ if TYPE_CHECKING:
         ResolvedGroup,
         ResolvedMeasure,
     )
+    from app.modules.graph.domain.expression import Related
     from app.modules.graph.domain.location import Box, PointField, PointGroup
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.query import (
         Cursor,
         ItemFieldUse,
+        RelationshipInfo,
         ResolvedQuery,
         SearchHit,
         TypeCount,
@@ -203,6 +206,21 @@ class NodeRepository(Protocol):
         items that have a value. With no value to read the answer is `None` (a count
         is 0), and a money measure has no currencies. A money measure gives one value
         per currency, sorted by currency code, and never mixes them.
+        """
+        ...
+
+    async def related_values(
+        self,
+        node: Node,
+        steps: Collection[Related],
+        *,
+        scope: ContentFilter,
+        relationships: Mapping[str, RelationshipInfo],
+    ) -> builtins.dict[Related, Decimal | None]:
+        """What each related step gives for `node`: the live connections it counts.
+
+        A connection counts once when it is of the step's relationship (or a subtype)
+        in its direction and its far item is live and in `scope`.
         """
         ...
 

@@ -39,6 +39,7 @@ from app.modules.graph.domain.expression import (
     FieldRef,
     Literal,
     Node,
+    Related,
     ValueType,
 )
 from app.modules.graph.domain.expression_functions import FUNCTIONS, PLACES
@@ -69,6 +70,7 @@ def compile_expression(
     *,
     fields: Mapping[str, tuple[ValueType, _Expr]],
     today: date,
+    related: Callable[[Related], _Expr] | None = None,
 ) -> Sql:
     """Return the SQL for `expression`.
 
@@ -77,15 +79,23 @@ def compile_expression(
         fields: for each field key, its type and the JSONB expression holding its
             value (`NodeModel.attributes[key]`); a key not here reads as missing.
         today: the date `age` and the anniversary count from.
+        related: the SQL for what a related step gives (a number, correlated to the
+            item); without it a related step reads as missing.
     """
-    return _compile(expression.root, fields, literal(today, Date))
+    return _compile(expression.root, fields, literal(today, Date), related)
 
 
 def _compile(
-    node: Node, fields: Mapping[str, tuple[ValueType, _Expr]], today: _Expr
+    node: Node,
+    fields: Mapping[str, tuple[ValueType, _Expr]],
+    today: _Expr,
+    related: Callable[[Related], _Expr] | None,
 ) -> Sql:
     if isinstance(node, Literal):
         return _literal(node)
+    if isinstance(node, Related):
+        value = null() if related is None else related(node)
+        return Sql(value=value, type=ValueType.NUMBER)
     if isinstance(node, FieldRef):
         if node.key not in fields:
             return Sql(value=null(), type=ValueType.TEXT)
@@ -93,7 +103,7 @@ def _compile(
         return _field(kind, j)
     function = FUNCTIONS[node.function]
     args = [
-        _as(expected, _compile(arg, fields, today))
+        _as(expected, _compile(arg, fields, today, related))
         for arg, expected in zip(node.args, function.signature.params, strict=True)
     ]
     return _FORMS[node.function](args, today)

@@ -18,6 +18,7 @@ value is never an error and never a wrong guess such as zero or an empty text.
 
 import math
 import re
+import typing
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -31,11 +32,13 @@ VERSION: Final = 1
 MAX_DEPTH: Final = 10
 MAX_NODES: Final = 100
 MAX_KEY_LENGTH: Final = 200
+DIRECTIONS: Final = ("out", "in", "any")
 _PARTIAL_DATE: Final = re.compile(PARTIAL_DATE_PATTERN)
 # A date written to the day has two dashes; a year or a year and month fewer.
 _DAY_DASHES: Final = 2
 
 type LiteralValue = str | int | float | bool
+type Direction = typing.Literal["out", "in", "any"]
 
 
 class InvalidExpressionError(ValidationError):
@@ -56,6 +59,9 @@ class ValueType(StrEnum):
     BOOLEAN = "boolean"
     MONEY = "money"
 
+
+# What a related step can work out, and the type each gives.
+RELATED_FUNCTIONS: Final[Mapping[str, ValueType]] = {"count": ValueType.NUMBER}
 
 # The type each field kind gives; a kind not here cannot be used in an expression yet.
 _FIELD_KINDS: Final[Mapping[str, ValueType]] = {
@@ -122,7 +128,21 @@ class Call:
     args: tuple["Node", ...]
 
 
-type Node = Literal | FieldRef | Call
+@dataclass(frozen=True, kw_only=True)
+class Related:
+    """A number worked out from the items connected to this one.
+
+    `count` is how many live connections of `relationship` (and its subtypes) the item
+    has in the direction asked, to items the viewer can see. A connection counts once
+    however the item is at its ends. A relationship that no longer exists counts none.
+    """
+
+    function: str
+    relationship: str
+    direction: Direction
+
+
+type Node = Literal | FieldRef | Call | Related
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -228,7 +248,22 @@ def _keys(node: Node) -> list[str]:
         return []
     if isinstance(node, FieldRef):
         return [node.key]
+    if isinstance(node, Related):
+        return []
     return [key for arg in node.args for key in _keys(arg)]
+
+
+def related_steps(expression: Expression) -> frozenset[Related]:
+    """Return every related step in `expression`."""
+    return frozenset(_related(expression.root))
+
+
+def _related(node: Node) -> list[Related]:
+    if isinstance(node, Related):
+        return [node]
+    if isinstance(node, Call):
+        return [step for arg in node.args for step in _related(arg)]
+    return []
 
 
 def _check(
@@ -243,6 +278,17 @@ def _check(
         if node.key not in fields:
             raise InvalidExpressionError(f"no field `{node.key}`", path=path)
         return fields[node.key]
+    if isinstance(node, Related):
+        return RELATED_FUNCTIONS[node.function]
+    return _check_call(node, path, fields, functions)
+
+
+def _check_call(
+    node: Call,
+    path: str,
+    fields: Mapping[str, ValueType],
+    functions: Mapping[str, Signature],
+) -> ValueType:
     signature = functions.get(node.function)
     if signature is None:
         raise InvalidExpressionError(f"no function `{node.function}`", path=path)
@@ -281,7 +327,9 @@ def _parse_node(raw: object, path: str, depth: int, count: list[int]) -> Node:
         return _parse_field(body, path)
     if op == "call":
         return _parse_call(body, path, depth, count)
-    raise InvalidExpressionError("`op` is literal, field or call", path=path)
+    if op == "related":
+        return _parse_related(body, path)
+    raise InvalidExpressionError("`op` is literal, field, call or related", path=path)
 
 
 def _only(body: Mapping[str, object], allowed: set[str], path: str) -> None:
@@ -345,6 +393,32 @@ def _parse_field(body: Mapping[str, object], path: str) -> FieldRef:
     return FieldRef(key=key)
 
 
+def _parse_related(body: Mapping[str, object], path: str) -> Related:
+    _only(body, {"op", "fn", "relationship", "direction"}, path)
+    function = body.get("fn")
+    if function not in RELATED_FUNCTIONS:
+        raise InvalidExpressionError(
+            f"`fn` is one of {', '.join(RELATED_FUNCTIONS)}", path=path
+        )
+    relationship = body.get("relationship")
+    if (
+        not isinstance(relationship, str)
+        or not relationship
+        or len(relationship) > MAX_KEY_LENGTH
+    ):
+        raise InvalidExpressionError(
+            "`relationship` is the slug of a connection type", path=path
+        )
+    direction = body.get("direction")
+    if direction not in DIRECTIONS:
+        raise InvalidExpressionError("`direction` is out, in or any", path=path)
+    return Related(
+        function=cast("str", function),
+        relationship=relationship,
+        direction=direction,
+    )
+
+
 def _parse_call(
     body: Mapping[str, object], path: str, depth: int, count: list[int]
 ) -> Call:
@@ -369,6 +443,13 @@ def _node_json(node: Node) -> dict[str, object]:
         return {"op": "literal", "type": node.type.value, "value": node.value}
     if isinstance(node, FieldRef):
         return {"op": "field", "key": node.key}
+    if isinstance(node, Related):
+        return {
+            "op": "related",
+            "fn": node.function,
+            "relationship": node.relationship,
+            "direction": node.direction,
+        }
     return {
         "op": "call",
         "fn": node.function,

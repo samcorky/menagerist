@@ -54,6 +54,7 @@ from app.modules.graph.adapters.persistence.query_sql import (
     sort_expressions,
 )
 from app.modules.graph.adapters.persistence.reach_sql import execute_walk, walk
+from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.adapters.persistence.search_sql import (
     has_matching_row,
     like_pattern,
@@ -86,6 +87,7 @@ if TYPE_CHECKING:
     import collections.abc
     import uuid
     from collections.abc import Collection, Mapping, Sequence
+    from decimal import Decimal
 
     from sqlalchemy import ColumnElement, Result, Select
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -96,8 +98,9 @@ if TYPE_CHECKING:
         ResolvedGroup,
         ResolvedMeasure,
     )
+    from app.modules.graph.domain.expression import Related
     from app.modules.graph.domain.location import PointField
-    from app.modules.graph.domain.query import Cursor, ResolvedQuery
+    from app.modules.graph.domain.query import Cursor, RelationshipInfo, ResolvedQuery
     from app.modules.graph.domain.reach import ReachDirection
     from app.modules.graph.ports.external_conditions import ExternalConditions
     from app.shared_kernel.content_filter import ContentFilter
@@ -682,14 +685,36 @@ class SqlAlchemyNodeRepository:
         await _jit_off_for_text(self._session, has_text=_has_text(resolved))
         answers: builtins.list[MeasureValue] = []
         for measure in measures:
-            stmt = aggregate_statement(measure, today=resolved.today).where(
-                _in_scope(scope)
-            )
+            stmt = aggregate_statement(
+                measure, scope=scope, today=resolved.today
+            ).where(_in_scope(scope))
             if where is not None:
                 stmt = stmt.where(where)
             rows = (await self._run(stmt, resolved)).all()
             answers.append(read_aggregate(measure, rows))
         return answers
+
+    async def related_values(
+        self,
+        node: Node,
+        steps: collections.abc.Collection[Related],
+        *,
+        scope: ContentFilter,
+        relationships: collections.abc.Mapping[str, RelationshipInfo],
+    ) -> builtins.dict[Related, Decimal | None]:
+        """What each related step gives for `node`, counted in one query."""
+        ordered = list(steps)
+        if not ordered:
+            return {}
+        count = related_sql(relationships, scope)
+        row = (
+            await self._session.execute(
+                select(*(count(step) for step in ordered)).where(
+                    NodeModel.id == node.id
+                )
+            )
+        ).one()
+        return {step: row[index] for index, step in enumerate(ordered)}
 
     async def aggregate_connections(
         self,
@@ -812,9 +837,9 @@ class SqlAlchemyNodeRepository:
                 else:
                     values.append(found)
                 continue
-            stmt = aggregate_statement(measure, today=resolved.today).where(
-                _in_scope(scope), NodeModel.id.in_(hidden)
-            )
+            stmt = aggregate_statement(
+                measure, scope=scope, today=resolved.today
+            ).where(_in_scope(scope), NodeModel.id.in_(hidden))
             if where is not None:
                 stmt = stmt.where(where)
             rows = (await self._run(stmt, resolved)).all()

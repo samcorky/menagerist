@@ -13,6 +13,10 @@ from decimal import Decimal
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final, cast
 
+from app.modules.graph.adapters.persistence.related_eval import (
+    connections_of,
+    related_values,
+)
 from app.modules.graph.adapters.persistence.text_match import (
     description_blank,
     fold,
@@ -21,6 +25,7 @@ from app.modules.graph.adapters.persistence.text_match import (
     text_matches,
 )
 from app.modules.graph.application.get_computed_values import compute_for
+from app.modules.graph.domain.expression import related_steps
 from app.modules.graph.domain.expression_functions import Money as ComputedMoney, Value
 from app.modules.graph.domain.location import (
     AreaRef,
@@ -151,14 +156,36 @@ def json_value(value: Value | None) -> object:
     raise AssertionError(value)  # pragma: no cover
 
 
-def _with_computed(node: _Holder, type_slug: str | None, ctx: ResolvedQuery) -> _Holder:
+def _with_computed(
+    node: Node,
+    type_slug: str | None,
+    ctx: ResolvedQuery,
+    env: QueryEnv | None = None,
+) -> Node | _WithComputed:
     """`node` with its computed fields' values among its attributes, if any are read."""
     fields = ctx.computed.get(type_slug or "")
     if fields is None:
         return node
+    steps = {
+        step
+        for expression in fields.expressions.values()
+        for step in related_steps(expression)
+    }
+    related = (
+        related_values(
+            node,
+            steps,
+            relationships=ctx.relationships,
+            connected=connections_of(
+                node, None if env is None else env.links, ctx.scope
+            ),
+        )
+        if steps
+        else None
+    )
     values = {
         found.key: json_value(found.value)
-        for found in compute_for(fields, dict(node.attributes), ctx.today)
+        for found in compute_for(fields, dict(node.attributes), ctx.today, related)
     }
     return _WithComputed(type=node.type, attributes={**node.attributes, **values})
 
@@ -321,7 +348,9 @@ def _scope(node: Node, condition: FieldCondition, ctx: ResolvedQuery) -> str | N
     return kind if node.type == condition.type else None
 
 
-def _field_matches(node: Node, condition: FieldCondition, ctx: ResolvedQuery) -> bool:
+def _field_matches(
+    node: Node, condition: FieldCondition, ctx: ResolvedQuery, env: QueryEnv
+) -> bool:
     if condition in ctx.stale:
         return False
     kind = _scope(node, condition, ctx)
@@ -330,7 +359,7 @@ def _field_matches(node: Node, condition: FieldCondition, ctx: ResolvedQuery) ->
     holder = (
         node
         if condition.sub_key is not None
-        else _with_computed(node, condition.type, ctx)
+        else _with_computed(node, condition.type, ctx, env)
     )
     return _value_matches(holder, condition, kind, ctx)
 
@@ -686,7 +715,7 @@ def _condition(
         return _tag_matches(node, condition)
     if isinstance(condition, DateCondition):
         return _date_matches(node, condition, ctx)
-    return _field_matches(node, condition, ctx)
+    return _field_matches(node, condition, ctx, env)
 
 
 def matches(node: Node, group: Group, ctx: ResolvedQuery, env: QueryEnv) -> bool:
@@ -705,7 +734,12 @@ def matches(node: Node, group: Group, ctx: ResolvedQuery, env: QueryEnv) -> bool
 
 
 def _field_sort_value(
-    node: _Holder, key: SortKey, ctx: ResolvedQuery, *, edges: bool = False
+    node: _Holder,
+    key: SortKey,
+    ctx: ResolvedQuery,
+    *,
+    edges: bool = False,
+    env: QueryEnv | None = None,
 ) -> SortValue:
     kinds = ctx.detail_kinds if edges else ctx.field_kinds
     kind = kinds.get((key.type or "", key.key or "", None))
@@ -716,7 +750,7 @@ def _field_sort_value(
     )
     if kind is None or node.type not in family:
         return None
-    holder = node if edges else _with_computed(node, key.type, ctx)
+    holder = node if edges else _with_computed(cast("Node", node), key.type, ctx, env)
     value = holder.attributes.get(key.key or "")
     if key.by == "distance":
         point = point_of(value)
@@ -732,7 +766,9 @@ def _field_sort_value(
     return value if kind in {"date", "partialdate"} else sort_key(value)
 
 
-def sort_values(node: Node, ctx: ResolvedQuery) -> tuple[SortValue, ...]:
+def sort_values(
+    node: Node, ctx: ResolvedQuery, env: QueryEnv | None = None
+) -> tuple[SortValue, ...]:
     """The value of each sort key for `node` (None sorts last)."""
     values: list[SortValue] = []
     for key in ctx.query.sort:
@@ -747,7 +783,7 @@ def sort_values(node: Node, ctx: ResolvedQuery) -> tuple[SortValue, ...]:
                 None if node.edited_at is None else node.edited_at.timestamp()
             )
         else:
-            values.append(_field_sort_value(node, key, ctx))
+            values.append(_field_sort_value(node, key, ctx, env=env))
     return tuple(values)
 
 

@@ -41,6 +41,7 @@ from app.modules.graph.adapters.persistence.query_sql import (
     _str,
     _typed,
 )
+from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.domain.aggregate import (
     MONEY,
     CurrencyValue,
@@ -80,7 +81,9 @@ def _stored(subject: _Subject) -> _Stored:
     return lambda source: subject.attributes[source.key]
 
 
-def _worked_out(measure: ResolvedMeasure, today: date | None) -> _Stored:
+def _worked_out(
+    measure: ResolvedMeasure, today: date | None, scope: ContentFilter | None
+) -> _Stored:
     """A source's JSON, worked out when its field is computed and stored otherwise.
 
     The computed value is the JSON a stored one of that kind has, so everything
@@ -92,7 +95,12 @@ def _worked_out(measure: ResolvedMeasure, today: date | None) -> _Stored:
         if fields is None or source.key not in fields.computed:
             return NodeModel.attributes[source.key]
         assert today is not None
-        return computed_json(fields, source.key, today=today)
+        return computed_json(
+            fields,
+            source.key,
+            today=today,
+            related=related_sql(measure.relationships, scope),
+        )
 
     return read
 
@@ -301,7 +309,7 @@ def statement(
             else sql_null()
         )
         return build(label, func.count())
-    json = _worked_out(measure, today)
+    json = _worked_out(measure, today, scope)
     value = _by_type(measure, _value(measure.kind or "", measure.measure.fn, json))
     if not measure.per_currency:
         return build(_function(measure, value))
