@@ -960,6 +960,37 @@ async def test_search_count_with_ids_counts_only_those_items(
     assert (alien, chess) == (1, 0)
 
 
+async def test_exclude_ids_leaves_items_out_before_the_page_is_cut(
+    repository: NodeRepository,
+) -> None:
+    """Left-out items neither show nor use up the page's rows, and are not counted."""
+    await _seed(repository)
+    scope = ContentFilter.of(ALICE)
+    everything = _resolve({"v": 1, "where": None})
+    hits = await repository.search(
+        scope=scope, resolved=everything, after=None, limit=100
+    )
+    first, second = hits[0].node.id, hits[1].node.id
+
+    page = await repository.search(
+        scope=scope,
+        resolved=everything,
+        after=None,
+        limit=2,
+        exclude_ids=[first, second],
+    )
+    counted = await repository.search_count(
+        scope=scope, resolved=everything, exclude_ids=[first, second]
+    )
+    unchanged = await repository.search_count(
+        scope=scope, resolved=everything, exclude_ids=[]
+    )
+
+    assert [h.node.id for h in page] == [h.node.id for h in hits[2:4]]
+    assert counted == len(hits) - 2
+    assert unchanged == len(hits)
+
+
 @pytest.mark.parametrize("by", ["name", "created"])
 @pytest.mark.parametrize("direction", ["asc", "desc"])
 async def test_paging_by_name_or_time_visits_every_item_once(

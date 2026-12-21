@@ -311,6 +311,14 @@ Worker liveness and job history retention.
 | `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT_SECONDS` | whole number | `300` | more than 0 | Deployment only | Seconds without a worker heartbeat before liveness checks warn. |
 | `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_INTERVAL_SECONDS` | whole number | `60` | more than 0 | Deployment only | Seconds between the worker's liveness heartbeats. |
 
+## Search
+
+How search answers each person.
+
+| Variable | Type | Default | Allowed values | In the app | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `MENAGERIST_SEARCH_HIDE_EXAMPLES` | true or false | `false` | any | Personal | Leaves the items that came from an example pack out of the search popup, so they do not crowd your own. They stay in your library, in collections and on the Items page. |
+
 ## Server
 
 The server's time zone, its web workers, and whether it is a container.

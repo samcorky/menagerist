@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import Depends
 
+from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.collections.adapters.api.dependencies import (
     get_list_collections_use_case,
     get_resolve_collection_use_case,
@@ -24,7 +25,12 @@ from app.modules.collections.application.resolve_collection import (
     ResolveCollectionQuery,
 )
 from app.modules.examples.adapters.api.dependencies import (
+    get_list_example_entities_use_case,
     get_list_example_packs_use_case,
+)
+from app.modules.examples.application.list_example_entities import (
+    ListExampleEntities,
+    ListExampleEntitiesQuery,
 )
 from app.modules.examples.application.list_example_packs import (
     ListExamplePacks,
@@ -45,6 +51,7 @@ from app.modules.presets.adapters.api.dependencies import get_list_presets_use_c
 from app.modules.presets.application.list_presets import ListPresets, ListPresetsQuery
 from app.modules.scheduling.adapters.api.dependencies import get_list_jobs_use_case
 from app.modules.scheduling.application.list_jobs import ListJobs, ListJobsQuery
+from app.modules.search.application.setting_keys import HIDE_EXAMPLES
 from app.modules.search.domain.search_hit import SearchHit, SearchKind
 from app.modules.settings.adapters.api.dependencies import (
     get_list_my_settings_use_case,
@@ -59,6 +66,7 @@ from app.modules.settings.application.list_settings import (
     ListSettingsQuery,
 )
 from app.platform.config import get_server_settings
+from app.shared_kernel.errors import ForbiddenError
 from app.shared_kernel.paging import MAX_PAGE_ROWS
 from app.shared_kernel.text import fold
 
@@ -69,6 +77,7 @@ if TYPE_CHECKING:
     from app.modules.search.ports.search_source import SearchSource
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.paging import Cursor, Page
+    from app.shared_kernel.settings import SettingsReader
 
 # Item types and saved fields are few. The search wants every match, not the first
 # few in id order, since it ranks them itself and the best one may be the last. So
@@ -106,14 +115,38 @@ class ItemSource:
 
     kind = SearchKind.ITEM
 
-    def __init__(self, use_case: ListNodes, resolver: ResolveCollection) -> None:
+    def __init__(
+        self,
+        use_case: ListNodes,
+        resolver: ResolveCollection,
+        examples: ListExampleEntities,
+        reader: SettingsReader,
+    ) -> None:
         self._use_case = use_case
         self._resolver = resolver
+        self._examples = examples
+        self._reader = reader
+
+    async def _hidden(self, actor: Actor) -> frozenset[Any] | None:
+        """The person's example items, when they have asked for them to be left out.
+
+        Left out inside the search, before it ranks and cuts, so the examples never
+        use up the rows a real match could have had. Someone who may not read example
+        packs has no examples to hide.
+        """
+        if not await self._reader.get(HIDE_EXAMPLES, user_id=actor.id):
+            return None
+        try:
+            found = await self._examples.handle(ListExampleEntitiesQuery(), actor)
+        except ForbiddenError:
+            return None
+        return frozenset(found.item_ids)
 
     async def find(
         self, query: str, limit: int, actor: Actor, *, collection: str | None = None
     ) -> list[SearchHit]:
         """Return items matching `query`, marking those in `collection`."""
+        hidden = await self._hidden(actor)
         members: list[Any] = []
         matches: dict[Any, ConnectionMatch] = {}
         if collection is not None:
@@ -122,14 +155,19 @@ class ItemSource:
             )
             in_collection = await self._use_case.handle(
                 ListNodesQuery(
-                    q=query, limit=limit, collection=collection_id, connections=True
+                    q=query,
+                    limit=limit,
+                    collection=collection_id,
+                    connections=True,
+                    exclude_ids=hidden,
                 ),
                 actor,
             )
             members = in_collection.items
             matches.update(in_collection.connection_matches)
         elsewhere = await self._use_case.handle(
-            ListNodesQuery(q=query, limit=limit, connections=True), actor
+            ListNodesQuery(q=query, limit=limit, connections=True, exclude_ids=hidden),
+            actor,
         )
         matches.update(elsewhere.connection_matches)
         member_ids = {node.id for node in members}
@@ -413,10 +451,14 @@ def get_search_sources(
     settings: Annotated[ListSettings, Depends(get_list_settings_use_case)],
     preferences: Annotated[ListMySettings, Depends(get_list_my_settings_use_case)],
     jobs: Annotated[ListJobs, Depends(get_list_jobs_use_case)],
+    examples: Annotated[
+        ListExampleEntities, Depends(get_list_example_entities_use_case)
+    ],
+    reader: Annotated[SettingsReader, Depends(get_settings_reader)],
 ) -> list[SearchSource]:
     """Return one source per kind, each backed by its owner's use case."""
     return [
-        ItemSource(nodes, resolver),
+        ItemSource(nodes, resolver, examples, reader),
         CollectionSource(collections),
         ItemTypeSource(node_types),
         SavedFieldSource(presets),

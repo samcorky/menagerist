@@ -12,6 +12,7 @@ from sqlalchemy import (
     delete,
     func,
     literal,
+    not_,
     or_,
     select,
     text,
@@ -419,14 +420,18 @@ class SqlAlchemyNodeRepository:
         resolved: ResolvedQuery,
         after: Cursor | None,
         limit: int,
+        exclude_ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> builtins.list[SearchHit]:
         """Return one page of live nodes matching the query, in its order.
 
         The scope is its own WHERE term, so an `or` in the query cannot widen it.
+        Nodes in `exclude_ids` are left out before the page is cut.
         """
         logger.debug("searching nodes", after=after, limit=limit)
         exprs = sort_expressions(resolved)
         stmt = select(NodeModel, *exprs).where(_in_scope(scope))
+        if exclude_ids:
+            stmt = stmt.where(not_(_id_in(exclude_ids)))
         where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
         if where is not None:
             stmt = stmt.where(where)
@@ -448,16 +453,19 @@ class SqlAlchemyNodeRepository:
         resolved: ResolvedQuery,
         limit: int | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
+        exclude_ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> int:
         """Return how many live nodes in `scope` match the query.
 
         With `limit`, counting stops at that many matches. With `ids`, only those
-        nodes count.
+        nodes count; nodes in `exclude_ids` never do.
         """
         logger.debug("counting search results", limit=limit)
         matches = select(NodeModel.id).where(_in_scope(scope))
         if ids is not None:
             matches = matches.where(_id_in(ids))
+        if exclude_ids:
+            matches = matches.where(not_(_id_in(exclude_ids)))
         where = compile_where(resolved, QueryEnv(scope=scope, external=self._external))
         if where is not None:
             matches = matches.where(where)

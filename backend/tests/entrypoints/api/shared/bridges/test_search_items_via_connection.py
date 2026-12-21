@@ -1,9 +1,12 @@
 """An item found by text on a connection says which connection held it."""
 
 import uuid
+from typing import TYPE_CHECKING, cast
 
 from app.entrypoints.api.shared.bridges.search_sources import ItemSource
 from app.modules.collections.application.resolve_collection import ResolveCollection
+from app.modules.examples.application.list_example_entities import ListExampleEntities
+from app.modules.examples.ports.unit_of_work import ExampleRepos
 from app.modules.graph.adapters.persistence.in_memory_collection_members import (
     InMemoryCollectionMembers,
 )
@@ -16,11 +19,27 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
 from app.modules.graph.application.list_nodes import ListNodes
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.node import Node
+from app.modules.transfer.adapters.persistence.in_memory_run_repository import (
+    InMemoryRunRepository,
+)
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 
+if TYPE_CHECKING:
+    from app.shared_kernel.settings import SettingKey
+
 OWNER = uuid.UUID(int=1)
 ACTOR = Actor(id=OWNER, roles=frozenset({"member"}))
+
+
+class _NothingHidden:
+    """A settings reader whose people have asked for nothing to be hidden."""
+
+    async def get[T](
+        self, key: SettingKey[T], *, user_id: uuid.UUID | None = None
+    ) -> T:
+        del key, user_id
+        return cast("T", False)
 
 
 async def _source(poster_note: dict[str, object]) -> ItemSource:
@@ -44,6 +63,8 @@ async def _source(poster_note: dict[str, object]) -> ItemSource:
     return ItemSource(
         ListNodes(repos, guard, InMemoryCollectionMembers()),
         ResolveCollection.__new__(ResolveCollection),
+        ListExampleEntities(ExampleRepos(runs=InMemoryRunRepository()), guard),
+        _NothingHidden(),
     )
 
 

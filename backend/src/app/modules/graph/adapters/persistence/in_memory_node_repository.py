@@ -388,9 +388,12 @@ class InMemoryNodeRepository:
         resolved: ResolvedQuery,
         after: Cursor | None,
         limit: int,
+        exclude_ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> builtins.list[SearchHit]:
         """Return live nodes matching the query, in its order, one page."""
         hits = self._matching(scope, resolved)
+        if exclude_ids:
+            hits = [h for h in hits if h.node.id not in exclude_ids]
         if after is not None:
             hits = [h for h in hits if is_after(h, after, resolved.query.sort)]
         return hits[:limit]
@@ -402,11 +405,14 @@ class InMemoryNodeRepository:
         resolved: ResolvedQuery,
         limit: int | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
+        exclude_ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> int:
         """Return how many live nodes in `scope` match the query, up to `limit`."""
         hits = self._matching(scope, resolved)
         if ids is not None:
             hits = [h for h in hits if h.node.id in ids]
+        if exclude_ids:
+            hits = [h for h in hits if h.node.id not in exclude_ids]
         count = len(hits)
         return count if limit is None else min(count, limit)
 
