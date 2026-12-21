@@ -116,6 +116,49 @@ test('a refresh that was already on its way does not undo a saved schedule', asy
 	await expect(row.getByText(/04:15/).first()).toBeVisible();
 });
 
+test('a task with options asks for them, runs as a dry run and says what it found', async ({
+	page
+}) => {
+	const task = 'Permanently remove old deleted items';
+	await page.goto('/admin/scheduled-tasks');
+	const row = page
+		.getByRole('table', { name: 'Scheduled tasks' })
+		.getByRole('row')
+		.filter({ has: page.getByRole('rowheader', { name: task }) });
+
+	await row.getByRole('button', { name: `Run ${task} now` }).click();
+	const dialog = page.getByRole('dialog', { name: `Run "${task}" now` });
+	await expect(dialog).toBeVisible();
+	// By hand this task can only count: the dry run is fixed, not offered as a choice.
+	await expect(dialog.getByText('Started by hand, it runs with Dry run: Yes.')).toBeVisible();
+	await expect(dialog.getByText('Dry run', { exact: true })).toHaveCount(0);
+	await dialog.getByLabel('Older than (days)').fill('7');
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await page.screenshot({ path: `${shots}/job-options-desktop.png` });
+
+	const started = page.waitForResponse((r) => /\/scheduling\/jobs\/[^/]+\/run$/.test(r.url()));
+	await dialog.getByRole('button', { name: 'Run now' }).click();
+	const response = await started;
+	expect(response.status(), await response.text()).toBe(202);
+	await expect(
+		page.getByText("Started. It will run as soon as it's this task's turn.")
+	).toBeVisible();
+	await expect(row.getByText('Finished', { exact: true })).toBeVisible({ timeout: 30_000 });
+
+	await row.getByRole('button', { name: `Recent runs of ${task}` }).click();
+	const runs = page.getByRole('list', { name: `Recent runs of ${task}` });
+	await expect(runs.getByText('Run with Dry run: Yes, Older than (days): 7')).toBeVisible();
+	await expect(runs.getByText(/deleted more than 7 days ago/)).toBeVisible();
+	if (shots) {
+		await runs.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/job-options-history-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await runs.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/job-options-history-phone.png` });
+	}
+});
+
 test('a heavy task asks before it runs and is never scheduled', async ({ page }) => {
 	const heavy = 'Rebuild thumbnails';
 	await page.goto('/admin/scheduled-tasks');

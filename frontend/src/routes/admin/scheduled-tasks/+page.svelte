@@ -20,18 +20,26 @@
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
 	import { auth } from '$lib/auth.svelte.js';
+	import type { AttributeRow } from '$lib/attribute-rows';
 	import { coreForProp } from '$lib/field-types';
 	import { explainCron } from '$lib/field-types/cron/explain';
 	import { formatDateTime } from '$lib/format-date';
 	import { percentOf } from '$lib/progress';
 	import {
+		defaultRows,
+		describeArguments,
+		describeRequirements,
+		editableInputs,
+		inputSchema,
 		isActive,
 		jobId,
 		jobKeyFromHash,
 		lastRunLabel,
 		nextRunLabel,
+		runArguments,
 		runDuration,
 		runProgressText,
+		runResultText,
 		runStatusLabel,
 		runTone,
 		scheduleLabel,
@@ -49,6 +57,7 @@
 		updateBody,
 		type SettingValue
 	} from '$lib/settings-form';
+	import AttributesEditor from '$lib/components/attributes-editor.svelte';
 	import BackButton from '$lib/components/back-button.svelte';
 	import ListTable from '$lib/components/list-table.svelte';
 	import ProgressBar from '$lib/components/progress-bar.svelte';
@@ -78,6 +87,9 @@
 	let error = $state<string | null>(null);
 	let starting = $state<string | null>(null);
 	let confirming = $state<JobResponse | null>(null);
+	// The task whose options are being chosen for this one run, and the values so far.
+	let optioning = $state<JobResponse | null>(null);
+	let optionRows = $state<AttributeRow[]>([]);
 	let editing = $state<JobResponse | null>(null);
 	let panels = $state<Record<string, Panel | undefined>>({});
 	let history = $state<Record<string, History>>({});
@@ -304,15 +316,28 @@
 
 	// A heavy or disruptive task asks first; the rest start straight away.
 	function requestRun(job: JobResponse) {
-		if (job.confirm_required) confirming = job;
+		if (inputSchema(job)) {
+			// A task with options asks which to use for this run.
+			optionRows = defaultRows(job);
+			optioning = job;
+		} else if (job.confirm_required) confirming = job;
 		else void handleRun(job);
 	}
 
-	async function handleRun(job: JobResponse) {
+	function submitOptions() {
+		const job = optioning;
+		optioning = null;
+		if (job) void handleRun(job, runArguments(job, optionRows));
+	}
+
+	async function handleRun(job: JobResponse, args: Record<string, unknown> = {}) {
 		if (starting !== null) return;
 		starting = job.job_key;
 		try {
-			const res = await runJobNow({ path: { job_key: job.job_key } });
+			const res = await runJobNow({
+				path: { job_key: job.job_key },
+				body: { arguments: args }
+			});
 			if (res.error || !res.data) {
 				toast.error(errorMessage(res.error));
 			} else {
@@ -578,6 +603,14 @@
 								{startedByHand(run) ? 'Started by an administrator' : 'On schedule'}
 							</span>
 						</div>
+						{#if describeArguments(job, run.arguments)}
+							<p class="text-xs text-muted-foreground">
+								Run with {describeArguments(job, run.arguments)}
+							</p>
+						{/if}
+						{#if runResultText(run)}
+							<p class="text-xs">{runResultText(run)}</p>
+						{/if}
 						{#if runProgressText(run)}
 							<p class="text-xs text-muted-foreground">{runProgressText(run)}</p>
 						{/if}
@@ -620,6 +653,39 @@
 				Run now
 			</Button>
 		</ResponsiveDialog.Footer>
+	</ResponsiveDialog.Content>
+</ResponsiveDialog.Root>
+
+<ResponsiveDialog.Root
+	open={optioning !== null}
+	onOpenChange={(open) => {
+		if (!open) optioning = null;
+	}}
+>
+	<ResponsiveDialog.Content title={`Run "${optioning?.title ?? ''}" now`} size="sm">
+		{#if optioning}
+			{@const job = optioning}
+			{@const fixed = describeRequirements(job)}
+			<ResponsiveDialog.Description>
+				{job.description}
+				{#if fixed}
+					Started by hand, it runs with {fixed}.
+				{/if}
+			</ResponsiveDialog.Description>
+			<div class="mt-4" data-testid="run-options">
+				<AttributesEditor
+					bind:rows={optionRows}
+					schema={inputSchema(job)}
+					only={editableInputs(job)}
+				/>
+			</div>
+			<ResponsiveDialog.Footer>
+				<Button variant="outline" class="pointer-coarse:h-11" onclick={() => (optioning = null)}>
+					Cancel
+				</Button>
+				<Button class="pointer-coarse:h-11" onclick={submitOptions}>Run now</Button>
+			</ResponsiveDialog.Footer>
+		{/if}
 	</ResponsiveDialog.Content>
 </ResponsiveDialog.Root>
 

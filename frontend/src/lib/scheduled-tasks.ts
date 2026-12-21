@@ -1,5 +1,7 @@
 import type { JobResponse, JobRunResponse } from '$lib/api/client';
+import { attributesToRows, rowsToAttributes, type AttributeRow } from '$lib/attribute-rows';
 import { currentPhase, phaseText, stoppedAt } from '$lib/progress';
+import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 
 export type RunStatus = JobRunResponse['status'];
 
@@ -111,4 +113,81 @@ export function jobKeyFromHash(hash: string): string | null {
 	} catch {
 		return null;
 	}
+}
+
+/** An input's default; a job's inputs always declare one. */
+const defaultOf = (prop: JsonSchemaProperty): unknown => (prop as { default?: unknown }).default;
+
+type InputJob = Pick<JobResponse, 'inputs' | 'run_now_requires'>;
+
+/** A job's inputs as the schema the field inputs draw, or null for a job with none. */
+export function inputSchema(job: InputJob): AttributesSchema | null {
+	const properties = job.inputs?.properties as Record<string, JsonSchemaProperty> | undefined;
+	if (!properties || Object.keys(properties).length === 0) return null;
+	return {
+		$schema: 'https://json-schema.org/draft/2020-12/schema',
+		type: 'object',
+		properties
+	};
+}
+
+/** The inputs a person chooses: those a manual run does not fix to one value. */
+export function editableInputs(job: InputJob): string[] {
+	const schema = inputSchema(job);
+	return schema
+		? Object.keys(schema.properties).filter((key) => !(key in (job.run_now_requires ?? {})))
+		: [];
+}
+
+/** The form's starting rows: each editable input at its default. */
+export function defaultRows(job: InputJob): AttributeRow[] {
+	const schema = inputSchema(job);
+	if (!schema) return [];
+	const defaults = Object.fromEntries(
+		editableInputs(job).map((key) => [key, defaultOf(schema.properties[key])])
+	);
+	return attributesToRows(defaults, schema);
+}
+
+/** What to send: the chosen values, with those a manual run requires set as required. */
+export function runArguments(job: InputJob, rows: AttributeRow[]): Record<string, unknown> {
+	const chosen = rowsToAttributes(rows, inputSchema(job));
+	return { ...chosen, ...job.run_now_requires };
+}
+
+function valueText(value: unknown): string {
+	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+	return String(value);
+}
+
+/** The values a run was given that differ from the defaults, such as "Dry run: Yes". */
+export function describeArguments(
+	job: InputJob,
+	given: Record<string, unknown> | undefined
+): string | null {
+	const properties = inputSchema(job)?.properties;
+	if (!properties || !given) return null;
+	const parts = Object.entries(given)
+		.filter(([key, value]) => key in properties && value !== defaultOf(properties[key]))
+		.map(([key, value]) => `${properties[key].title ?? key}: ${valueText(value)}`);
+	return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** What a manual run is fixed to, such as "Dry run: Yes", or null when nothing is. */
+export function describeRequirements(job: InputJob): string | null {
+	return describeArgumentsOf(job, job.run_now_requires ?? {});
+}
+
+function describeArgumentsOf(job: InputJob, values: Record<string, unknown>): string | null {
+	const properties = inputSchema(job)?.properties;
+	if (!properties) return null;
+	const parts = Object.entries(values)
+		.filter(([key]) => key in properties)
+		.map(([key, value]) => `${properties[key].title ?? key}: ${valueText(value)}`);
+	return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** What a finished run did, in the job's own words, or null when it did not say. */
+export function runResultText(run: Pick<JobRunResponse, 'result'>): string | null {
+	return run.result?.message ?? null;
 }
