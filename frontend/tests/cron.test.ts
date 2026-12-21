@@ -31,12 +31,15 @@ describe('explainCron', () => {
 	});
 
 	it.each([
-		['*/5 14,18 * * *', 'Every 5 minutes, during the 14:00 and 18:00 hours'],
-		['* 14,18 * * *', 'Every minute, during the 14:00 and 18:00 hours'],
+		[
+			'*/5 14,18 * * *',
+			'Every 5 minutes, during the 14:00 hours through 14:59 and 18:00 through 18:59'
+		],
+		['* 14,18 * * *', 'Every minute, during the 14:00 hours through 14:59 and 18:00 through 18:59'],
 		['0,30 14,18 * * *', 'At 0 and 30 minutes past the hour, during the 14:00 and 18:00 hours'],
 		[
 			'*/15 8,12,16 * * 1-5',
-			'Every 15 minutes, during the 08:00, 12:00, and 16:00 hours, Monday through Friday'
+			'Every 15 minutes, during the 08:00 hours through 08:59, 12:00 through 12:59, and 16:00 through 16:59, Monday through Friday'
 		]
 	])('says the hours that several minutes fall in, for %s', (expression, text) => {
 		expect(explainCron(expression)).toEqual({ ok: true, text });
