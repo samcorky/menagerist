@@ -158,6 +158,25 @@ def counts_as_own_edit(cause: ChangeCause, run_id: uuid.UUID | None) -> bool:
     )
 
 
+def is_news(cause: ChangeCause, run_id: uuid.UUID | None, *, via_token: bool) -> bool:
+    """Whether a change is something the person did not do themselves.
+
+    Their own edits are not news to them. A change made with an access token is: it
+    was not made by hand, whatever its cause says.
+    """
+    return via_token or not counts_as_own_edit(cause, run_id)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChangeCount:
+    """How many items one kind of change touched, for one cause."""
+
+    kind: HistoryKind
+    cause: ChangeCause
+    via_token: bool
+    items: int
+
+
 def item_values(item: Node) -> dict[str, Any]:
     """A copy of what an item holds, one key per field."""
     return snapshot(

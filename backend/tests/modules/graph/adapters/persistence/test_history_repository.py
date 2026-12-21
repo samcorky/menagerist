@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
@@ -13,7 +14,12 @@ from app.modules.graph.adapters.persistence.in_memory_history_repository import 
     InMemoryHistoryRepository,
 )
 from app.modules.graph.domain.edge import Edge
-from app.modules.graph.domain.history import HistoryEntry, HistoryKind
+from app.modules.graph.domain.history import (
+    ChangeCause,
+    ChangeCount,
+    HistoryEntry,
+    HistoryKind,
+)
 from app.modules.graph.domain.node import Node
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
@@ -115,11 +121,75 @@ async def pages_an_items_entries_by_time(repo: HistoryRepository) -> None:
     assert (first.total, second.next) == (2, None)
 
 
+async def counts_what_the_person_did_not_do_themselves(repo: HistoryRepository) -> None:
+    """Their own edits are left out; everything else counts once per item and group."""
+    since = datetime.now(UTC) - timedelta(days=1)
+    token = Actor(id=OWNER, grants=frozenset({"items:read"}))
+    run = uuid.uuid7()
+    imported, enriched, edited, by_hand, by_token, bulk = (_item() for _ in range(6))
+
+    async def add(
+        item: Node,
+        kind: HistoryKind,
+        cause: ChangeCause,
+        *,
+        actor: Actor = ACTOR,
+        run_id: uuid.UUID | None = None,
+    ) -> None:
+        await repo.add(
+            HistoryEntry.for_item(item, kind, actor, cause=cause, run_id=run_id)
+        )
+
+    await add(imported, HistoryKind.ITEM_CREATED, ChangeCause.IMPORT)
+    await add(imported, HistoryKind.ITEM_UPDATED, ChangeCause.IMPORT)
+    await add(imported, HistoryKind.ITEM_UPDATED, ChangeCause.IMPORT)
+    await add(enriched, HistoryKind.ITEM_UPDATED, ChangeCause.ENRICHMENT, run_id=run)
+    await add(edited, HistoryKind.ITEM_UPDATED, ChangeCause.ENRICHMENT)
+    await add(by_hand, HistoryKind.ITEM_UPDATED, ChangeCause.EDIT)
+    await add(by_token, HistoryKind.ITEM_UPDATED, ChangeCause.EDIT, actor=token)
+    await add(bulk, HistoryKind.ITEM_DELETED, ChangeCause.BULK, run_id=run)
+    theirs = _item(owner=uuid.UUID(int=9))
+    await add(
+        theirs,
+        HistoryKind.ITEM_CREATED,
+        ChangeCause.IMPORT,
+        actor=Actor(id=uuid.UUID(int=9)),
+    )
+    edge = Edge.create(
+        owner_id=OWNER, source_id=bulk.id, target_id=by_hand.id, type="signed-by"
+    )
+    await repo.add(
+        HistoryEntry.for_connection(
+            edge, HistoryKind.CONNECTION_ADDED, ACTOR, cause=ChangeCause.IMPORT
+        )
+    )
+
+    counts = await repo.count_news_since(
+        scope=ContentFilter(user_id=OWNER), since=since
+    )
+
+    assert sorted(
+        (c.kind.value, c.cause.value, c.via_token, c.items) for c in counts
+    ) == [
+        ("item.created", "import", False, 1),
+        ("item.deleted", "bulk", False, 1),
+        ("item.updated", "edit", True, 1),
+        ("item.updated", "enrichment", False, 1),
+        ("item.updated", "import", False, 1),
+    ]
+    assert all(isinstance(c, ChangeCount) for c in counts)
+    later = await repo.count_news_since(
+        scope=ContentFilter(user_id=OWNER), since=datetime.now(UTC) + timedelta(days=1)
+    )
+    assert later == []
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
     purging_an_item_removes_all_that_concerns_it,
     pages_an_items_entries_by_time,
+    counts_what_the_person_did_not_do_themselves,
 )
 
 

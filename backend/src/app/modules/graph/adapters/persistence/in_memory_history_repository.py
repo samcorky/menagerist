@@ -2,11 +2,19 @@
 
 from typing import TYPE_CHECKING
 
+from app.modules.graph.domain.history import (
+    ChangeCause,
+    ChangeCount,
+    HistoryKind,
+    SubjectKind,
+    is_news,
+)
 from app.shared_kernel.paging import page_rows, timestamp_value
 
 if TYPE_CHECKING:
     import builtins
     import uuid
+    from datetime import datetime
 
     from app.modules.graph.domain.history import HistoryEntry
     from app.shared_kernel.content_filter import ContentFilter
@@ -44,6 +52,30 @@ class InMemoryHistoryRepository:
             id_of=lambda entry: entry.id,
             values={"created_at": lambda entry: timestamp_value(entry.at)},
         )
+
+    async def count_news_since(
+        self, *, scope: ContentFilter, since: datetime
+    ) -> builtins.list[ChangeCount]:
+        """How many items changed after `since` in ways the person did not make."""
+        groups: dict[tuple[str, str, bool], set[uuid.UUID]] = {}
+        for entry in self._entries:
+            if (
+                entry.subject_kind is SubjectKind.ITEM
+                and entry.at > since
+                and scope.covers(entry.owner_id)
+                and is_news(entry.cause, entry.run_id, via_token=entry.via_token)
+            ):
+                key = (entry.kind.value, entry.cause.value, entry.via_token)
+                groups.setdefault(key, set()).add(entry.subject_id)
+        return [
+            ChangeCount(
+                kind=HistoryKind(kind),
+                cause=ChangeCause(cause),
+                via_token=via_token,
+                items=len(ids),
+            )
+            for (kind, cause, via_token), ids in sorted(groups.items())
+        ]
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Remove every entry concerning the item."""

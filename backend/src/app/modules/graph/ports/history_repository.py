@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     import builtins
     import uuid
+    from datetime import datetime
 
-    from app.modules.graph.domain.history import HistoryEntry
+    from app.modules.graph.domain.history import ChangeCount, HistoryEntry
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import Page, PageRequest
 
@@ -28,6 +29,16 @@ class HistoryRepository(Protocol):
         self, item_id: uuid.UUID, *, scope: ContentFilter, page: PageRequest
     ) -> Page[HistoryEntry]:
         """One page of the entries in `scope` concerning the item, by `created_at`."""
+        ...
+
+    async def count_news_since(
+        self, *, scope: ContentFilter, since: datetime
+    ) -> builtins.list[ChangeCount]:
+        """How many items changed after `since` in ways the person did not make.
+
+        Grouped by kind, cause and whether a token made it, over item entries only;
+        an item counts once for each group it appears in. Their own edits are left out.
+        """
         ...
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:

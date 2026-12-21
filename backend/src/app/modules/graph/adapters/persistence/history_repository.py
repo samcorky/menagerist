@@ -2,11 +2,12 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, distinct, func, not_, or_, select
 
 from app.modules.graph.adapters.persistence.models import HistoryEntryModel
 from app.modules.graph.domain.history import (
     ChangeCause,
+    ChangeCount,
     HistoryEntry,
     HistoryKind,
     SubjectKind,
@@ -17,6 +18,7 @@ from app.platform.orm_mixins import owned_by
 if TYPE_CHECKING:
     import builtins
     import uuid
+    from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -99,6 +101,56 @@ class SqlAlchemyHistoryRepository:
             to_domain=_to_domain,
             with_total=True,
         )
+
+    async def count_news_since(
+        self, *, scope: ContentFilter, since: datetime
+    ) -> builtins.list[ChangeCount]:
+        """How many items changed after `since` in ways the person did not make."""
+        # `is_news` in SQL: a token's change is news; so is any but their own edit,
+        # which is an edit, or an enrichment of one item. A test holds the two together.
+        own_edit = and_(
+            not_(HistoryEntryModel.via_token),
+            or_(
+                HistoryEntryModel.cause == ChangeCause.EDIT.value,
+                and_(
+                    HistoryEntryModel.cause == ChangeCause.ENRICHMENT.value,
+                    HistoryEntryModel.run_id.is_(None),
+                ),
+            ),
+        )
+        rows = await self._session.execute(
+            select(
+                HistoryEntryModel.kind,
+                HistoryEntryModel.cause,
+                HistoryEntryModel.via_token,
+                func.count(distinct(HistoryEntryModel.subject_id)),
+            )
+            .where(
+                HistoryEntryModel.subject_kind == SubjectKind.ITEM.value,
+                HistoryEntryModel.at > since,
+                owned_by(HistoryEntryModel, scope.user_id),
+                not_(own_edit),
+            )
+            .group_by(
+                HistoryEntryModel.kind,
+                HistoryEntryModel.cause,
+                HistoryEntryModel.via_token,
+            )
+            .order_by(
+                HistoryEntryModel.kind,
+                HistoryEntryModel.cause,
+                HistoryEntryModel.via_token,
+            )
+        )
+        return [
+            ChangeCount(
+                kind=HistoryKind(kind),
+                cause=ChangeCause(cause),
+                via_token=via_token,
+                items=items,
+            )
+            for kind, cause, via_token, items in rows
+        ]
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Remove every entry concerning the item."""
