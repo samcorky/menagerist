@@ -7,7 +7,9 @@ import {
 	formatGroup,
 	formatLabel,
 	groupIconName,
-	metricIconName
+	LINK_LABELS,
+	metricIconName,
+	relatedLink
 } from '$lib/status-display';
 
 /**
@@ -136,5 +138,52 @@ describe('the lists stay honest', () => {
 	it('gives an unrecognised check the fallback icon, not a wrong one', () => {
 		expect(metricIconName('somethingNew')).toBe(FALLBACK_METRIC_ICON);
 		expect(groupIconName('somethingNew')).toBe(FALLBACK_GROUP_ICON);
+	});
+});
+
+describe('related links', () => {
+	const origin = 'https://menagerist.example.com';
+
+	it('words every destination the backend sends', () => {
+		for (const path of contract.link_destinations) {
+			expect(LINK_LABELS[path], path).toBeTruthy();
+		}
+		expect(Object.keys(LINK_LABELS).sort()).toEqual([...contract.link_destinations].sort());
+	});
+
+	it('turns an address on this origin into an in-app path with its label', () => {
+		expect(relatedLink({ related: `${origin}/admin/scheduled-tasks` }, origin)).toEqual({
+			label: 'View scheduled tasks',
+			href: '/admin/scheduled-tasks',
+			external: false
+		});
+	});
+
+	it('falls back to More information for a page it has no words for', () => {
+		expect(relatedLink({ related: `${origin}/somewhere?x=1` }, origin)).toEqual({
+			label: 'More information',
+			href: '/somewhere?x=1',
+			external: false
+		});
+	});
+
+	it('opens another origin as an external link', () => {
+		expect(relatedLink({ related: 'https://docs.example.org/fix' }, origin)).toEqual({
+			label: 'More information',
+			href: 'https://docs.example.org/fix',
+			external: true
+		});
+	});
+
+	it('never makes a link of anything but http and https', () => {
+		expect(relatedLink({ related: 'javascript:alert(1)' }, origin)).toBeNull();
+		expect(relatedLink({ related: 'data:text/html,hi' }, origin)).toBeNull();
+	});
+
+	it('has no link when there is no related address', () => {
+		expect(relatedLink(undefined, origin)).toBeNull();
+		expect(relatedLink(null, origin)).toBeNull();
+		expect(relatedLink({ about: `${origin}/x` }, origin)).toBeNull();
+		expect(relatedLink({ related: '' }, origin)).toBeNull();
 	});
 });

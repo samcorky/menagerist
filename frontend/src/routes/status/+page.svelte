@@ -31,7 +31,13 @@
 		type BrowserCheck,
 		type Readiness
 	} from '$lib/status';
-	import { formatGroup, formatLabel, groupIcon, metricIcon } from '$lib/status-display';
+	import {
+		formatGroup,
+		formatLabel,
+		groupIcon,
+		metricIcon,
+		relatedLink
+	} from '$lib/status-display';
 	import { formatDateTime } from '$lib/format-date';
 	import { productName } from '$lib/about';
 	import ReleaseCard from '$lib/components/release-card.svelte';
@@ -43,9 +49,11 @@
 	import {
 		Activity,
 		AlertTriangle,
+		ArrowRight,
 		CheckCircle2,
 		ChevronDown,
 		CircleX,
+		ExternalLink,
 		GlobeCheck,
 		LogIn,
 		RefreshCw,
@@ -645,6 +653,27 @@
 													>
 														{obs.output}
 													</p>
+													{#if obs.status !== 'pass'}
+														{@const link = relatedLink(obs.links, window.location.origin)}
+														{#if link}
+															<!-- eslint-disable svelte/no-navigation-without-resolve -- an in-app path is resolved here, an external address is not an app route -->
+															<a
+																href={link.external ? link.href : resolve(link.href as '/status')}
+																target={link.external ? '_blank' : undefined}
+																rel={link.external ? 'noopener' : undefined}
+																class="mt-1 inline-flex items-center gap-1 text-sm font-medium underline-offset-2 hover:underline"
+															>
+																{link.label}
+																{#if link.external}
+																	<ExternalLink class="size-3.5" />
+																	<span class="sr-only">(opens in a new tab)</span>
+																{:else}
+																	<ArrowRight class="size-3.5" />
+																{/if}
+															</a>
+															<!-- eslint-enable svelte/no-navigation-without-resolve -->
+														{/if}
+													{/if}
 												{/if}
 											</div>
 										</div>

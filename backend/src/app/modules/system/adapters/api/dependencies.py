@@ -126,7 +126,9 @@ def _readiness_registry(
             ),
             get_storage_check(),
             SchedulerWorkerCheck(session_factory),
-            SchedulerJobsCheck(session_factory),
+            SchedulerJobsCheck(
+                session_factory, public_origin=get_api_settings().public_origin
+            ),
             SignInProtectionCheck(session_factory),
             EnrichmentSourcesCheck(),
             EnrichmentQueueCheck(),

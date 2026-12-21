@@ -52440,6 +52440,26 @@
             "examples": [
               "check failed"
             ]
+          },
+          "links": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Links",
+            "description": "Link relation to absolute URI for a page that explains or fixes this check, set only when status is fail or warn.",
+            "examples": [
+              {
+                "related": "https://menagerist.example.com/admin/scheduled-tasks"
+              }
+            ]
           }
         },
         "type": "object",

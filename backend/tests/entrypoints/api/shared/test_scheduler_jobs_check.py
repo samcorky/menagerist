@@ -80,6 +80,33 @@ async def test_each_condition_warns_on_its_own_row(
     assert rows[OVERDUE_KEY].observed_value == 2
 
 
+async def test_a_warning_links_to_the_scheduled_tasks_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a row with something to act on carries the link, as an absolute URI."""
+    health = JobHealth(overdue=("Backup",))
+    monkeypatch.setattr(AssessJobHealth, "handle", AsyncMock(return_value=health))
+    check = SchedulerJobsCheck(
+        MagicMock(),
+        registry=MagicMock(),
+        schedules=MagicMock(),
+        evaluator=MagicMock(),
+        public_origin="https://menagerist.example.com",
+    )
+    rows = await check.run()
+    assert rows[OVERDUE_KEY].links == {
+        "related": "https://menagerist.example.com/admin/scheduled-tasks"
+    }
+    assert rows[STUCK_KEY].links == {}
+
+
+async def test_no_public_origin_means_no_link(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The draft asks for absolute URIs, so without an origin the row has none."""
+    health = JobHealth(overdue=("Backup",))
+    rows = await _check(monkeypatch, health).run()
+    assert rows[OVERDUE_KEY].links == {}
+
+
 @pytest.mark.parametrize(
     ("wait", "text"),
     [

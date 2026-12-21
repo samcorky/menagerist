@@ -47,6 +47,8 @@ QUEUE_KEYS = {
     Lane.HEAVY: "scheduler:heavyQueue",
 }
 ALL_KEYS = (OVERDUE_KEY, *QUEUE_KEYS.values(), STUCK_KEY, FAILING_KEY)
+# Where the rows point: the one page that lists the jobs (there is no per-job view yet).
+SCHEDULED_TASKS_PATH = "/admin/scheduled-tasks"
 
 
 def _names(names: Sequence[str]) -> str:
@@ -89,7 +91,9 @@ class SchedulerJobsCheck:
         registry: JobRegistry | None = None,
         schedules: ScheduleSource | None = None,
         evaluator: ScheduleEvaluator | None = None,
+        public_origin: str | None = None,
     ) -> None:
+        self._public_origin = public_origin
         self._factory = factory
         self._registry = registry
         self._schedules = schedules
@@ -130,8 +134,16 @@ class SchedulerJobsCheck:
             }
         return self._observations(health, now)
 
-    @staticmethod
-    def _observations(health: JobHealth, now: datetime) -> dict[str, CheckObservation]:
+    def _observations(
+        self, health: JobHealth, now: datetime
+    ) -> dict[str, CheckObservation]:
+        # The draft asks for absolute URIs, so with no public origin there is no link.
+        links = (
+            {"related": f"{self._public_origin}{SCHEDULED_TASKS_PATH}"}
+            if self._public_origin
+            else {}
+        )
+
         def row(count: int, output: str | None) -> CheckObservation:
             return CheckObservation(
                 component_type="component",
@@ -140,6 +152,7 @@ class SchedulerJobsCheck:
                 status=CheckStatus.WARN if count else CheckStatus.PASS,
                 time=now,
                 output=output if count else None,
+                links=links if count else {},
             )
 
         rows = {

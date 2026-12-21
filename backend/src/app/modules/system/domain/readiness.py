@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -21,6 +21,8 @@ class CheckObservation:
     status: CheckStatus
     time: datetime
     output: str | None = None
+    # Link relation to URI (the draft's `links`): where to read about or fix the check.
+    links: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, kw_only=True)

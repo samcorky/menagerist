@@ -197,6 +197,19 @@ class CheckObservation(BaseModel):
             examples=["check failed"],
         ),
     ] = None
+    links: Annotated[
+        dict[str, str] | None,
+        Field(
+            default=None,
+            description=(
+                "Link relation to absolute URI for a page that explains or fixes"
+                + " this check, set only when status is fail or warn."
+            ),
+            examples=[
+                {"related": "https://menagerist.example.com/admin/scheduled-tasks"}
+            ],
+        ),
+    ] = None
 
     @classmethod
     def from_domain(cls, observation: DomainCheckObservation) -> CheckObservation:
@@ -208,6 +221,7 @@ class CheckObservation(BaseModel):
             status=observation.status.value,
             time=observation.time.isoformat(),
             output=observation.output,
+            links=dict(observation.links) or None,
         )
 
 

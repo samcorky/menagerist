@@ -160,3 +160,44 @@ export function metricIconName(label: string): StatusIconName {
 
 export const groupIcon = (key: string): Component => ICONS[groupIconName(key)];
 export const metricIcon = (label: string): Component => ICONS[metricIconName(label)];
+
+/** What each page a check can point at is called, in words that say what it is for. */
+export const LINK_LABELS: Readonly<Record<string, string>> = {
+	'/admin/scheduled-tasks': 'View scheduled tasks'
+};
+const LINK_FALLBACK = 'More information';
+
+export interface StatusLink {
+	label: string;
+	/** An in-app path when `external` is false, otherwise the full address. */
+	href: string;
+	external: boolean;
+}
+
+/**
+ * The link a warning or failure offers, from the draft's `links`: its `related` address.
+ * Only http and https addresses become links, so a `javascript:` one can never be clicked. An
+ * address on this app's own origin becomes an in-app path.
+ */
+export function relatedLink(
+	links: Readonly<Record<string, string>> | null | undefined,
+	origin: string
+): StatusLink | null {
+	const value = links?.related;
+	if (!value) return null;
+	let url: URL;
+	try {
+		url = new URL(value, origin);
+	} catch {
+		return null;
+	}
+	if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+	if (url.origin === origin) {
+		return {
+			label: LINK_LABELS[url.pathname] ?? LINK_FALLBACK,
+			href: `${url.pathname}${url.search}${url.hash}`,
+			external: false
+		};
+	}
+	return { label: LINK_FALLBACK, href: url.href, external: true };
+}
