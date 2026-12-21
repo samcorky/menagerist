@@ -7,7 +7,11 @@ from app.modules.graph.application.list_nodes import ListNodes, ListNodesQuery
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.node import Node
-from app.modules.graph.ports.item_covers import ItemCovers, SourcePicture
+from app.modules.graph.ports.item_covers import (
+    CoverThumbnail,
+    ItemCovers,
+    SourcePicture,
+)
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import QueryHandler
@@ -22,7 +26,7 @@ class RandomNodeResult:
     """The item picked, and where its cover thumbnail is if it has one."""
 
     node: Node
-    cover_thumbnail_url: str | None = None
+    cover: CoverThumbnail | None = None
     source_picture: SourcePicture | None = None
 
 
@@ -64,6 +68,4 @@ class RandomNode(QueryHandler[GraphRepos, ListNodesQuery, RandomNodeResult]):
                 node.id
             )
         )
-        return RandomNodeResult(
-            node=node, cover_thumbnail_url=cover, source_picture=picture
-        )
+        return RandomNodeResult(node=node, cover=cover, source_picture=picture)

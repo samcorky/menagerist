@@ -3158,7 +3158,7 @@ They are made when a photo is staged and by the thumbnail regeneration run, whic
 
 WebP only: AVIF costs far more to encode on a self-hosted server. Generating the files ahead of time keeps image work off the request path, at the price of disk space: on pictures of 0.5 to 1 MB, the two larger sizes add roughly 100 to 280 KB, and a phone photo is several times bigger than that. Backups leave thumbnails out, as before, so the sizes cost nothing there; an imported photo has none until its thumbnails are regenerated.
 
-The item page's cover and the gallery's tiles use them. A photo with sizes shows its largest thumbnail where the original was shown before, and the original is left to the viewer, so a phone no longer downloads a full-size file for a cover. The covers on cards and in lists come from the list responses, which carry one thumbnail address; giving them sizes means widening those responses, which is left for later.
+The item page's cover and the gallery's tiles use them. A photo with sizes shows its largest thumbnail where the original was shown before, and the original is left to the viewer, so a phone no longer downloads a full-size file for a cover. The covers on cards and in lists come from the list responses, which now carry the sizes too (`cover_thumbnail_sizes`, below).
 
 ## A person can favourite a collection (2026-12-22)
 
@@ -3179,3 +3179,9 @@ A favourite item or collection ranks above an equal match that is not one (#1567
 The flag is the person's own, read by the sources (`Node.favourite`, `Collection.favourite`), so another person's favourites never move the order. Each source still hands over its candidates in id order, up to five times the limit, so a favourite beyond that window is not lifted; the window is the existing limit of the ranking, not new.
 
 The results do not show a star: only the order changes.
+
+## Card covers use the larger thumbnails too (2026-12-22)
+
+List, search and random responses carry `cover_thumbnail_sizes` beside `cover_thumbnail_url`: the cover's larger thumbnails, each with its width, height and address (the rest of #541). They come from the same cover lookup as the small one, so a list page costs no extra query: `ItemCovers.thumbnails` now returns a `CoverThumbnail` (the address and the sizes) in place of a bare address, and the media API's own response still builds them, so the shape and the address are worked out in one place.
+
+The Items grid tile and the connection card on an item's page choose with `srcset` and `sizes`. The small thumbnail's width is not in a list response, so the browser's list is built from the larger sizes' shape (`coverSrcset`), which is exact because they are scaled from the same picture. The row card's cover is 48 pixels, so it keeps the small thumbnail and gains nothing from more; the map keeps its own single address. A cover with no larger ones gets an empty list and an `<img>` with no `srcset`, as before.

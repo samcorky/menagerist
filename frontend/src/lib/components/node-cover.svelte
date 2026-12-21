@@ -12,6 +12,8 @@
 		class: cls = '',
 		hiRes = false,
 		thumbnailUrl,
+		listSrcset,
+		listSizes,
 		sourcePicture = null,
 		preview = null,
 		previewSource = null,
@@ -26,6 +28,12 @@
 		 * cover. Leave it out where the cover is not known, and the item's media is asked for instead.
 		 */
 		thumbnailUrl?: string | null;
+		/**
+		 * `srcset` and `sizes` for that thumbnail, when the list also returned larger ones, so a sharp
+		 * screen fetches more pixels. Left out, the one thumbnail is used.
+		 */
+		listSrcset?: string;
+		listSizes?: string;
 		/**
 		 * For an item with no cover, the picture a source it is matched to offers. It is shown live,
 		 * not kept, and marked with its source so it is not taken for the person's own photo.
@@ -161,7 +169,8 @@
 	src: string,
 	source: string | null = null,
 	mark: string | null = null,
-	onfail: (() => void) | null = null
+	onfail: (() => void) | null = null,
+	srcset: string | undefined = undefined
 )}
 	<!-- A card's picture is held to its space: an auto row would grow to the picture's own height
 	     and have the rest clipped, whole or cropped. -->
@@ -173,6 +182,8 @@
 		{/if}
 		<img
 			{src}
+			{srcset}
+			sizes={srcset ? listSizes : undefined}
 			alt=""
 			class="col-start-1 row-start-1 {hiRes
 				? 'w-full object-contain'
@@ -199,7 +210,7 @@
 
 {#if thumbnailUrl !== undefined}
 	{#if thumbnailUrl}
-		{@render picture(thumbnailUrl)}
+		{@render picture(thumbnailUrl, null, null, null, listSrcset)}
 	{:else if sourcePicture && !sourceFailed}
 		{@render picture(sourcePicture.url, null, sourcePicture.provider, () => (sourceFailed = true))}
 	{:else}

@@ -17,7 +17,7 @@ from app.modules.enrichment.application.list_source_pictures import (
     ListSourcePicturesQuery,
 )
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos  # noqa: TC001
-from app.modules.graph.ports.item_covers import SourcePicture
+from app.modules.graph.ports.item_covers import CoverSize, CoverThumbnail, SourcePicture
 from app.modules.media.adapters.api.dependencies import get_media_repos
 from app.modules.media.adapters.api.media.schemas import MediaAssetResponse
 from app.modules.media.application.list_node_covers import (
@@ -51,19 +51,28 @@ class MediaItemCovers:
 
     async def thumbnails(
         self, item_ids: Sequence[uuid.UUID], actor: Actor
-    ) -> dict[uuid.UUID, str]:
-        """Return where each item's cover thumbnail is served.
+    ) -> dict[uuid.UUID, CoverThumbnail]:
+        """Return where each item's cover thumbnail, and its larger ones, are served.
 
-        The URL comes from the media API's own response, so it is built in one place.
+        The addresses and shapes come from the media API's own response, so they are
+        built in one place.
         """
         covers = await self._covers.handle(
             ListNodeCoversQuery(node_ids=list(item_ids)), actor
         )
-        urls = {
-            item_id: MediaAssetResponse.from_domain(asset).thumbnail_url
-            for item_id, asset in covers.items()
-        }
-        return {item_id: url for item_id, url in urls.items() if url is not None}
+        found: dict[uuid.UUID, CoverThumbnail] = {}
+        for item_id, asset in covers.items():
+            response = MediaAssetResponse.from_domain(asset)
+            if response.thumbnail_url is None:
+                continue
+            found[item_id] = CoverThumbnail(
+                url=response.thumbnail_url,
+                sizes=tuple(
+                    CoverSize(width=s.width, height=s.height, url=s.url)
+                    for s in response.thumbnail_sizes
+                ),
+            )
+        return found
 
     async def source_pictures(
         self, item_ids: Sequence[uuid.UUID], actor: Actor
