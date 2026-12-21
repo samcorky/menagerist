@@ -503,7 +503,7 @@ START = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
 
 def _current_device(client: TestClient) -> dict[str, Any]:
     """Return the entry of the device making the request."""
-    devices = client.get(f"{ME}/devices").json()
+    devices: list[dict[str, Any]] = client.get(f"{ME}/devices").json()
     return next(d for d in devices if d["current"])
 
 

@@ -299,7 +299,7 @@ def _area(name: str, **claims: list[dict[str, Any]]) -> dict[str, Any]:
 
 async def test_a_birthplace_is_named_with_what_it_lies_in() -> None:
     """Town, county, state and country; a district it has left is passed over."""
-    left = _statement({"id": "Q900"}) | {"qualifiers": {"P582": [{}]}}
+    left: dict[str, Any] = _statement({"id": "Q900"}) | {"qualifiers": {"P582": [{}]}}
     town = _area(
         "Landstuhl",
         P17=[_statement({"id": "Q183"})],

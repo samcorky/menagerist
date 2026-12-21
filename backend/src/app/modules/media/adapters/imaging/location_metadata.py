@@ -91,10 +91,11 @@ def _entries(
     (total,) = struct.unpack_from(f"{order}H", data, at)
     if at + 2 + 12 * total > len(data):
         return []
-    return [
-        (position, *struct.unpack_from(f"{order}HHI", data, position))
-        for position in range(at + 2, at + 2 + 12 * total, 12)
-    ]
+    entries: list[tuple[int, int, int, int]] = []
+    for position in range(at + 2, at + 2 + 12 * total, 12):
+        tag, kind, count = struct.unpack_from(f"{order}HHI", data, position)
+        entries.append((position, tag, kind, count))
+    return entries
 
 
 def _gps_directories(data: bytes | bytearray, base: int, order: str) -> list[int]:
