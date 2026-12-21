@@ -43,6 +43,7 @@ from app.platform.config.rate_limit import RateLimitSettings, get_rate_limit_set
 from app.platform.config.release import ReleaseSettings, get_release_settings
 from app.platform.config.retention import RetentionSettings, get_retention_settings
 from app.platform.config.scheduler import SchedulerSettings, get_scheduler_settings
+from app.platform.config.search import SearchSettings, get_search_settings
 from app.platform.config.server import ServerSettings, get_server_settings
 from app.platform.config.shared_data import SharedDataSettings, get_shared_data_settings
 from app.platform.config.terminal import TerminalSettings, get_terminal_settings
@@ -70,6 +71,7 @@ INSTANCE_SETTINGS = (
     get_release_settings,
     get_retention_settings,
     get_scheduler_settings,
+    get_search_settings,
     get_server_settings,
     get_discogs_settings,
     get_igdb_settings,
@@ -103,6 +105,7 @@ ALL_SETTINGS: tuple[type[MenageristBaseSettings], ...] = (
     ReleaseSettings,
     RetentionSettings,
     SchedulerSettings,
+    SearchSettings,
     ServerSettings,
     SharedDataSettings,
     TerminalSettings,
@@ -143,6 +146,7 @@ __all__ = [
     "ReleaseSettings",
     "RetentionSettings",
     "SchedulerSettings",
+    "SearchSettings",
     "ServerSettings",
     "SharedDataSettings",
     "TerminalSettings",
@@ -173,6 +177,7 @@ __all__ = [
     "get_release_settings",
     "get_retention_settings",
     "get_scheduler_settings",
+    "get_search_settings",
     "get_server_settings",
     "get_shared_data_settings",
     "get_terminal_settings",

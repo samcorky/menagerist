@@ -93,6 +93,9 @@ class ListNodesQuery(SearchedPagedQuery[NodeSort]):
     ids: frozenset[uuid.UUID] | None = None
     # Let `q` find the text held on an item's connections too.
     connections: bool = False
+    # Leave these items out, before the page is cut and counted. It is answered by
+    # the search engine, so it cannot go with `ids` or a sort the engine lacks.
+    exclude_ids: frozenset[uuid.UUID] | None = None
 
 
 @dataclass(frozen=True)
@@ -216,13 +219,16 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
         """
         if isinstance(source, SmartSource):
             return source.definition
+        if query.exclude_ids is None and (query.q is None or not query.connections):
+            return None
         if (
-            query.q is None
-            or not query.connections
-            or query.ids is not None
+            query.ids is not None
             or query.then_by
             or (query.sort is not None and query.sort not in _SMART_SORTS)
         ):
+            if query.exclude_ids is not None:
+                msg = "Leaving items out cannot be combined with ids or that sort."
+                raise ValidationError(msg)
             return None
         if query.collection is None:
             return {"v": 1}
@@ -318,7 +324,11 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             return ListNodesResult(items=[], total=0)
         combined = replace(combined, query=replace(combined.query, sort=sort))
         hits = await self._repos.nodes.search(
-            scope=scope, resolved=combined, after=after, limit=request.size + 1
+            scope=scope,
+            resolved=combined,
+            after=after,
+            limit=request.size + 1,
+            exclude_ids=query.exclude_ids,
         )
         kept = hits[: request.size]
         next_cursor = (
@@ -331,6 +341,7 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             scope=scope,
             resolved=combined,
             limit=None if cap is None else cap + 1,
+            exclude_ids=query.exclude_ids,
         )
         total, capped = self._capped(counted, cap)
         return ListNodesResult(
@@ -351,7 +362,9 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             combined = await self._smart_query(query, engine, scope)
             if combined is None:
                 return 0
-            return await self._repos.nodes.search_count(scope=scope, resolved=combined)
+            return await self._repos.nodes.search_count(
+                scope=scope, resolved=combined, exclude_ids=query.exclude_ids
+            )
         assert not isinstance(source, SmartSource)
         exclusions = (
             await self._search_exclusions(scope) if query.q is not None else None

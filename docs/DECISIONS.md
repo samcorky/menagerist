@@ -3141,3 +3141,11 @@ After six hours or more away, Home shows a dismissable "Since you were last here
 "Last here" is three one-entry lists in the memory store, not settings: when the person was last using the app (renewed at most every ten minutes while it is open, and when the tab is hidden), when they last dismissed the summary, and the version last told about. Each time is the server's, so it holds across devices. The last-here time stands still while a summary is waiting, so a reload does not lose it; dismissing moves it on. The one choice, "Show what changed since my last visit" (on by default), is a setting.
 
 **Not done.** Which device made a change (nothing records it), failed backups (the backup list carries no status to count), and per-item detail: each line opens the Items page, newest change first.
+
+## A person can leave their example items out of search (2026-12-21)
+
+"Hide example items from search" (`search.hide_examples`, off by default, #538) is a per-person setting: example packs belong to a person, so it only ever touches their own examples. When it is on, the search popup's Items results leave out the items their active example packs own (`ListExampleEntities`).
+
+The server does it, before the search ranks and cuts: `ListNodesQuery.exclude_ids` goes to the search engine as `exclude_ids` on `search` and `search_count`. Doing it in the browser would leave fewer rows than the cap and could hide real matches that ranked below the examples. The filter is answered by the engine, so it is refused with `ids` or a sort the engine lacks, rather than ignored.
+
+Only the popup follows it. The Items page keeps its own Examples filter as the way to include or exclude examples there, and "See all results in Items" opens that page. Someone who may not read example packs has none to hide, so the setting changes nothing for them. The Example packs group in the popup lists packs that can be installed, not their items, so it stays.

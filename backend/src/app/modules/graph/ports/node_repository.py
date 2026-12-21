@@ -140,13 +140,15 @@ class NodeRepository(Protocol):
         resolved: ResolvedQuery,
         after: Cursor | None,
         limit: int,
+        exclude_ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> builtins.list[SearchHit]:
         """Return live nodes matching the query, in its order, one page.
 
         Order is the query's sort keys (nulls last) then id. `after` keeps only
         rows strictly later in that order. A field condition whose key is not in
         `resolved.field_kinds` matches nothing. Stored values of the wrong JSON
-        type never match and never raise.
+        type never match and never raise. Nodes in `exclude_ids` are left out
+        before the page is cut, so they never use up its `limit`.
         """
         ...
 
@@ -157,11 +159,13 @@ class NodeRepository(Protocol):
         resolved: ResolvedQuery,
         limit: int | None = None,
         ids: collections.abc.Collection[uuid.UUID] | None = None,
+        exclude_ids: collections.abc.Collection[uuid.UUID] | None = None,
     ) -> int:
         """Return how many live nodes in `scope` match the query.
 
         With `limit`, the result never exceeds it and the database stops
-        counting once it has found that many. With `ids`, only those nodes count.
+        counting once it has found that many. With `ids`, only those nodes count;
+        nodes in `exclude_ids` never do.
         """
         ...
 
