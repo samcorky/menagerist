@@ -68,7 +68,12 @@ class _Capture:
 async def test_per_item_field_condition_uses_the_extra_schema_index(
     db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A selective per-item condition is answered from the overlay index."""
+    """A selective per-item condition is answered from the overlay index.
+
+    Every row holds `signed` in its attributes, so only the overlay says which items
+    mean it as a boolean: with the attributes empty, the planner could as well pick
+    the attributes index for the same condition, and which it picked varied by run.
+    """
     # Lets the containment operands render inline for EXPLAIN.
     monkeypatch.setattr(
         JSONB,
@@ -81,7 +86,8 @@ async def test_per_item_field_condition_uses_the_extra_schema_index(
             """
             INSERT INTO nodes (id, owner_id, name, tags, attributes,
                                created_at, updated_at, type, extra_schema)
-            SELECT gen_random_uuid(), :owner, 'Item ' || n, '[]'::jsonb, '{}'::jsonb,
+            SELECT gen_random_uuid(), :owner, 'Item ' || n, '[]'::jsonb,
+                   jsonb_build_object('signed', true),
                    to_timestamp(1700000000 + n), to_timestamp(1700000000 + n),
                    NULL,
                    CASE WHEN n % 5000 = 0 THEN jsonb_build_object(
