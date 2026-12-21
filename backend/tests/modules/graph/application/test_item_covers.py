@@ -21,6 +21,7 @@ from app.modules.graph.adapters.persistence.in_memory_node_type_repository impor
 from app.modules.graph.application.list_nodes import ListNodes, ListNodesQuery
 from app.modules.graph.application.search_nodes import SearchNodes, SearchNodesQuery
 from app.modules.graph.domain.node import Node
+from app.modules.graph.ports.item_covers import CoverSize, CoverThumbnail
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -52,7 +53,21 @@ async def test_a_list_carries_the_cover_of_each_item_that_has_one() -> None:
 
     result = await use_case.handle(ListNodesQuery(), SYSTEM_ACTOR)
 
-    assert result.covers == {with_cover.id: "/api/v1/media/abc/thumbnail"}
+    assert result.covers == {
+        with_cover.id: CoverThumbnail(url="/api/v1/media/abc/thumbnail")
+    }
+
+
+async def test_a_list_carries_the_larger_thumbnails_of_a_cover() -> None:
+    """The sizes come through with the address, for a card to choose from."""
+    repos, with_cover, _, covers = await _world()
+    size = CoverSize(width=640, height=480, url="/api/v1/media/abc/thumbnail?size=640")
+    covers.set(with_cover.id, "/api/v1/media/abc/thumbnail", (size,))
+    use_case = ListNodes(repos, InMemoryAccessGuard(), item_covers=covers)
+
+    result = await use_case.handle(ListNodesQuery(), SYSTEM_ACTOR)
+
+    assert result.covers[with_cover.id].sizes == (size,)
 
 
 async def test_a_list_without_a_cover_source_has_no_covers() -> None:
@@ -90,7 +105,9 @@ async def test_a_search_carries_the_cover_of_each_item_that_has_one() -> None:
         SearchNodesQuery(query={"v": 1, "where": None}, limit=10), SYSTEM_ACTOR
     )
 
-    assert result.covers == {with_cover.id: "/api/v1/media/abc/thumbnail"}
+    assert result.covers == {
+        with_cover.id: CoverThumbnail(url="/api/v1/media/abc/thumbnail")
+    }
 
 
 async def test_only_items_without_a_cover_are_asked_for_a_source_picture() -> None:

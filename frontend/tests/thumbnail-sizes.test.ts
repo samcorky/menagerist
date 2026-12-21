@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { largestThumbnail, thumbnailSrcset } from '$lib/thumbnail-sizes';
+import { coverSrcset, largestThumbnail, thumbnailSrcset } from '$lib/thumbnail-sizes';
 
 const base = '/api/v1/media/a/thumbnail';
 const photo = {
@@ -35,5 +35,31 @@ describe('largestThumbnail', () => {
 		expect(largestThumbnail({ ...photo, thumbnail_url: null, thumbnail_sizes: [] })).toBe(
 			undefined
 		);
+	});
+});
+
+describe('coverSrcset', () => {
+	const cover = {
+		cover_thumbnail_url: base,
+		cover_thumbnail_sizes: photo.thumbnail_sizes
+	};
+
+	it('works the small width out from the shape of the larger ones', () => {
+		expect(coverSrcset(cover)).toBe(`${base} 320w, ${base}?size=640 640w, ${base}?size=1280 1280w`);
+	});
+
+	it('works out a portrait cover too', () => {
+		expect(
+			coverSrcset({
+				cover_thumbnail_url: base,
+				cover_thumbnail_sizes: [{ width: 480, height: 640, url: `${base}?size=640` }]
+			})
+		).toBe(`${base} 240w, ${base}?size=640 480w`);
+	});
+
+	it('gives nothing for a cover with only the small thumbnail, or none', () => {
+		expect(coverSrcset({ cover_thumbnail_url: base, cover_thumbnail_sizes: [] })).toBeUndefined();
+		expect(coverSrcset({ cover_thumbnail_url: null, cover_thumbnail_sizes: [] })).toBeUndefined();
+		expect(coverSrcset(undefined)).toBeUndefined();
 	});
 });

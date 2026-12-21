@@ -2254,6 +2254,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -2712,6 +2713,7 @@
                     "attributes": {
                       "year": 1979
                     },
+                    "cover_thumbnail_sizes": [],
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                     "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -3021,6 +3023,7 @@
                       "attributes": {
                         "year": 1979
                       },
+                      "cover_thumbnail_sizes": [],
                       "created_at": "2026-08-23T10:14:44.465954Z",
                       "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                       "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -5001,6 +5004,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -5739,6 +5743,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -6065,6 +6070,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -6914,6 +6920,7 @@
                       "attributes": {
                         "year": 1979
                       },
+                      "cover_thumbnail_sizes": [],
                       "created_at": "2026-08-23T10:14:44.465954Z",
                       "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                       "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -7172,6 +7179,7 @@
                     "attributes": {
                       "year": 1979
                     },
+                    "cover_thumbnail_sizes": [],
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                     "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -7413,6 +7421,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -8020,6 +8029,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -8259,6 +8269,7 @@
                   "attributes": {
                     "year": 1979
                   },
+                  "cover_thumbnail_sizes": [],
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                   "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -53362,6 +53373,40 @@
           }
         ]
       },
+      "CoverSizeResponse": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width",
+            "description": "Its width in pixels, upright."
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height",
+            "description": "Its height in pixels, upright."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where to fetch it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "url"
+        ],
+        "title": "CoverSizeResponse",
+        "description": "One of the larger thumbnails kept beside a cover's small one.",
+        "examples": [
+          {
+            "height": 480,
+            "url": "/api/v1/media/0197c3e0/thumbnail?size=640",
+            "width": 640
+          }
+        ]
+      },
       "CreateApiTokenRequest": {
         "properties": {
           "name": {
@@ -59107,6 +59152,7 @@
               "attributes": {
                 "year": 1979
               },
+              "cover_thumbnail_sizes": [],
               "created_at": "2026-08-23T10:14:44.465954Z",
               "description": "A 1979 science fiction horror film directed by Ridley Scott.",
               "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -60059,6 +60105,14 @@
             ],
             "title": "Cover Thumbnail Url",
             "description": "Where to fetch its cover's thumbnail. Only lists, searches and the random pick fill it in, so a card can show its picture without a request of its own; null if it has no cover or this response does not say."
+          },
+          "cover_thumbnail_sizes": {
+            "items": {
+              "$ref": "#/components/schemas/CoverSizeResponse"
+            },
+            "type": "array",
+            "title": "Cover Thumbnail Sizes",
+            "description": "The larger thumbnails kept beside the cover's, each with its shape, so a card on a sharp screen can fetch more pixels. Filled in where `cover_thumbnail_url` is; empty for a cover with no larger ones, or when this response does not say."
           }
         },
         "type": "object",
@@ -60070,7 +60124,8 @@
           "tags",
           "created_at",
           "updated_at",
-          "edited_at"
+          "edited_at",
+          "cover_thumbnail_sizes"
         ],
         "title": "NodeResponse",
         "description": "A node as returned by the API.",
@@ -60079,6 +60134,7 @@
             "attributes": {
               "year": 1979
             },
+            "cover_thumbnail_sizes": [],
             "created_at": "2026-08-23T10:14:44.465954Z",
             "description": "A 1979 science fiction horror film directed by Ridley Scott.",
             "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -60094,6 +60150,7 @@
           },
           {
             "attributes": {},
+            "cover_thumbnail_sizes": [],
             "created_at": "2026-08-23T10:14:44.465954Z",
             "edited_at": "2026-08-23T10:14:44.465954Z",
             "favourite": false,
@@ -60337,6 +60394,7 @@
                 "attributes": {
                   "year": 1979
                 },
+                "cover_thumbnail_sizes": [],
                 "created_at": "2026-08-23T10:14:44.465954Z",
                 "description": "A 1979 science fiction horror film directed by Ridley Scott.",
                 "edited_at": "2026-08-23T10:14:44.465954Z",

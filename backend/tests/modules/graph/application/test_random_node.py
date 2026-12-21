@@ -154,7 +154,8 @@ async def test_the_pick_carries_its_cover_thumbnail(world: World) -> None:
 
     picked = await world.use_case.handle(ListNodesQuery(), AS_ALICE)
 
-    assert picked.cover_thumbnail_url == "/api/v1/media/abc/thumbnail"
+    assert picked.cover is not None
+    assert picked.cover.url == "/api/v1/media/abc/thumbnail"
 
 
 async def test_a_pick_without_a_cover_has_no_thumbnail(world: World) -> None:
@@ -163,7 +164,7 @@ async def test_a_pick_without_a_cover_has_no_thumbnail(world: World) -> None:
 
     picked = await world.use_case.handle(ListNodesQuery(), AS_ALICE)
 
-    assert picked.cover_thumbnail_url is None
+    assert picked.cover is None
 
 
 async def test_a_pick_without_a_cover_source_has_no_thumbnail(world: World) -> None:
@@ -177,4 +178,4 @@ async def test_a_pick_without_a_cover_source_has_no_thumbnail(world: World) -> N
 
     picked = await bare.handle(ListNodesQuery(), AS_ALICE)
 
-    assert picked.cover_thumbnail_url is None
+    assert picked.cover is None

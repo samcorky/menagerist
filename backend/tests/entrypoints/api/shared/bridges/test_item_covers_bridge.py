@@ -29,6 +29,7 @@ from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
+from app.modules.graph.ports.item_covers import CoverSize, CoverThumbnail
 from app.modules.media.adapters.persistence.in_memory_media_asset_repository import (
     InMemoryMediaAssetRepository,
 )
@@ -106,7 +107,33 @@ async def test_gives_the_thumbnail_url_of_each_cover() -> None:
 
     found = await covers.thumbnails([node_id, uuid.uuid4()], SYSTEM_ACTOR)
 
-    assert found == {node_id: f"/api/v1/media/{asset.id}/thumbnail"}
+    assert found == {node_id: CoverThumbnail(url=f"/api/v1/media/{asset.id}/thumbnail")}
+
+
+async def test_gives_the_larger_thumbnails_with_their_shape() -> None:
+    """A cover with larger thumbnails lists each with its size and address."""
+    assets = InMemoryMediaAssetRepository()
+    attachments = InMemoryMediaAttachmentRepository(assets)
+    covers = MediaItemCovers(
+        make_in_memory_repos(assets=assets, attachments=attachments),
+        InMemoryAccessGuard(),
+        await _pictures(),
+    )
+    node_id = uuid.uuid4()
+    asset = await _cover(assets, attachments, node_id, thumbnail=True)
+    asset.thumbnail_width, asset.thumbnail_height = 320, 240
+    asset.thumbnail_sizes = (640, 1280)
+
+    found = await covers.thumbnails([node_id], SYSTEM_ACTOR)
+
+    assert found[node_id].sizes == (
+        CoverSize(
+            width=640, height=480, url=f"/api/v1/media/{asset.id}/thumbnail?size=640"
+        ),
+        CoverSize(
+            width=1280, height=960, url=f"/api/v1/media/{asset.id}/thumbnail?size=1280"
+        ),
+    )
 
 
 async def test_leaves_out_a_cover_with_no_thumbnail() -> None:

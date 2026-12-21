@@ -10,6 +10,7 @@
 	import NodeCover from './node-cover.svelte';
 	import NodeSummary from './node-summary.svelte';
 	import TypeIcon from './type-icon.svelte';
+	import { CONNECTION_CARD_SIZES, coverSrcset } from '$lib/thumbnail-sizes';
 
 	// One connected item on an item's page: its picture, name and type, with the connection's
 	// own details and the buttons that edit or remove it.
@@ -57,6 +58,8 @@
 			<NodeCover
 				nodeId={itemId}
 				thumbnailUrl={other?.cover_thumbnail_url ?? null}
+				listSrcset={coverSrcset(other)}
+				listSizes={CONNECTION_CARD_SIZES}
 				sourcePicture={showSourcePicture ? (other?.source_picture ?? null) : null}
 				class="size-full"
 			>

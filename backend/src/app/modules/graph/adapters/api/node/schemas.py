@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from app.modules.graph.application.search_nodes import SearchNodesResult
     from app.modules.graph.domain.aggregate import MeasureValue
     from app.modules.graph.domain.node import Node
-    from app.modules.graph.ports.item_covers import SourcePicture
+    from app.modules.graph.ports.item_covers import CoverThumbnail, SourcePicture
 
 # Written out, not an alias, so the schema lists the functions inline.
 _Function = Literal["count", "missing", "sum", "avg", "min", "max", "distinct"]
@@ -53,6 +53,7 @@ _NODE_EXAMPLE: dict[str, Any] = {
     "favourite": False,
     "tags": ["sci-fi", "horror"],
     "extra_schema": None,
+    "cover_thumbnail_sizes": [],
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
     "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -67,6 +68,7 @@ _NODE_MINIMAL_EXAMPLE: dict[str, Any] = {
     "favourite": False,
     "tags": [],
     "extra_schema": None,
+    "cover_thumbnail_sizes": [],
     "created_at": "2026-08-23T10:14:44.465954Z",
     "updated_at": "2026-08-23T10:14:44.465954Z",
     "edited_at": "2026-08-23T10:14:44.465954Z",
@@ -370,6 +372,26 @@ class NodeConnectionMatchResponse(BaseModel):
     text: str = Field(description="The text on the connection that matched.")
 
 
+class CoverSizeResponse(BaseModel):
+    """One of the larger thumbnails kept beside a cover's small one."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "width": 640,
+                    "height": 480,
+                    "url": "/api/v1/media/0197c3e0/thumbnail?size=640",
+                }
+            ]
+        }
+    )
+
+    width: int = Field(description="Its width in pixels, upright.")
+    height: int = Field(description="Its height in pixels, upright.")
+    url: str = Field(description="Where to fetch it.")
+
+
 class NodeSourcePictureResponse(BaseModel):
     """A picture a source offers for an item, shown live and credited to it."""
 
@@ -503,13 +525,19 @@ class NodeResponse(BaseModel):
         + "request of its own; null if it has no cover or this response does not say.",
         default=None,
     )
+    cover_thumbnail_sizes: list[CoverSizeResponse] = Field(
+        description="The larger thumbnails kept beside the cover's, each with its "
+        + "shape, so a card on a sharp screen can fetch more pixels. Filled in "
+        + "where `cover_thumbnail_url` is; empty for a cover with no larger ones, "
+        + "or when this response does not say."
+    )
 
     @classmethod
     def from_domain(
         cls,
         node: Node,
         *,
-        cover_thumbnail_url: str | None = None,
+        cover: CoverThumbnail | None = None,
         source_picture: SourcePicture | None = None,
         matched_connection: ConnectionMatch | None = None,
         computed: Sequence[ComputedValue] | None = None,
@@ -521,7 +549,15 @@ class NodeResponse(BaseModel):
                 if computed is None
                 else [ComputedValueResponse.from_domain(v) for v in computed]
             ),
-            cover_thumbnail_url=cover_thumbnail_url,
+            cover_thumbnail_url=None if cover is None else cover.url,
+            cover_thumbnail_sizes=(
+                []
+                if cover is None
+                else [
+                    CoverSizeResponse(width=s.width, height=s.height, url=s.url)
+                    for s in cover.sizes
+                ]
+            ),
             matched_connection=(
                 None
                 if matched_connection is None
@@ -708,7 +744,7 @@ class NodeSearchResponse(BaseModel):
             items=[
                 NodeResponse.from_domain(
                     node,
-                    cover_thumbnail_url=result.covers.get(node.id),
+                    cover=result.covers.get(node.id),
                     source_picture=result.source_pictures.get(node.id),
                 )
                 for node in result.items

@@ -132,5 +132,5 @@ class MapNodes(QueryHandler[GraphRepos, MapNodesQuery, MapNodesResult]):
             unplaced=min(unplaced, self._unplaced_cap),
             unplaced_capped=unplaced > self._unplaced_cap,
             warnings=warnings,
-            covers=covers,
+            covers={node_id: cover.url for node_id, cover in covers.items()},
         )

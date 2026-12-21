@@ -9,6 +9,23 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
+class CoverSize:
+    """One of the larger thumbnails kept beside a cover's small one."""
+
+    width: int
+    height: int
+    url: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class CoverThumbnail:
+    """Where an item's cover thumbnail is served, and the larger ones, if any."""
+
+    url: str
+    sizes: tuple[CoverSize, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class SourcePicture:
     """The picture a source offers for an item's matched record."""
 
@@ -23,7 +40,7 @@ class ItemCovers(Protocol):
 
     async def thumbnails(
         self, item_ids: Sequence[uuid.UUID], actor: Actor
-    ) -> dict[uuid.UUID, str]:
+    ) -> dict[uuid.UUID, CoverThumbnail]:
         """Return where each item's cover thumbnail can be fetched.
 
         One lookup for every item. An item with no cover, or none the actor may

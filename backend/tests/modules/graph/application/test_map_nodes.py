@@ -18,6 +18,7 @@ from app.modules.graph.application.map_nodes import MapNodes, MapNodesQuery
 from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.query import InvalidQueryError
+from app.modules.graph.ports.item_covers import CoverThumbnail
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -30,8 +31,10 @@ QUERY = {"v": 1}
 class _Covers:
     async def thumbnails(
         self, item_ids: list[uuid.UUID], _actor: object
-    ) -> dict[uuid.UUID, str]:
-        return {item_id: f"/thumb/{item_id}" for item_id in item_ids}
+    ) -> dict[uuid.UUID, CoverThumbnail]:
+        return {
+            item_id: CoverThumbnail(url=f"/thumb/{item_id}") for item_id in item_ids
+        }
 
 
 async def _use_case(**options: object) -> tuple[MapNodes, Node]:

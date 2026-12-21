@@ -19,7 +19,11 @@ from app.modules.graph.domain.query import (
     QueryWarning,
     SortKey,
 )
-from app.modules.graph.ports.item_covers import ItemCovers, SourcePicture
+from app.modules.graph.ports.item_covers import (
+    CoverThumbnail,
+    ItemCovers,
+    SourcePicture,
+)
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access import Access, Content
 
@@ -87,7 +91,7 @@ class SearchNodesResult:
     total_capped: bool
     next_cursor: str | None
     warnings: list[QueryWarning]
-    covers: dict[uuid.UUID, str] = field(default_factory=dict)
+    covers: dict[uuid.UUID, CoverThumbnail] = field(default_factory=dict)
     source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
 
 

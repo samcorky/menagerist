@@ -38,7 +38,11 @@ from app.modules.graph.ports.collection_members import (
     ManualSource,
     SmartSource,
 )
-from app.modules.graph.ports.item_covers import ItemCovers, SourcePicture
+from app.modules.graph.ports.item_covers import (
+    CoverThumbnail,
+    ItemCovers,
+    SourcePicture,
+)
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.shared_kernel.access import Access, Content
 
@@ -105,7 +109,7 @@ class ListNodesResult:
     items: list[Node]
     total: int
     total_capped: bool = False
-    covers: dict[uuid.UUID, str] = field(default_factory=dict)
+    covers: dict[uuid.UUID, CoverThumbnail] = field(default_factory=dict)
     # For an item with no cover, the picture a source offers, to show live.
     source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
     # For a text search that reads connections: where an item's own words do not

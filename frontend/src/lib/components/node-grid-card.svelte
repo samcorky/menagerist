@@ -13,6 +13,7 @@
 	import { nextCardIndex } from './card-grid-nav';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { createLongPress } from '$lib/long-press';
+	import { GRID_TILE_SIZES, coverSrcset } from '$lib/thumbnail-sizes';
 	import type { CardLook } from '$lib/type-inheritance';
 
 	let {
@@ -111,6 +112,8 @@
 			<NodeCover
 				nodeId={item.id}
 				thumbnailUrl={item.cover_thumbnail_url ?? null}
+				listSrcset={coverSrcset(item)}
+				listSizes={GRID_TILE_SIZES}
 				sourcePicture={showSourcePicture ? (item.source_picture ?? null) : null}
 				fit={look.fit === 'fit'}
 				class="h-full w-full"
