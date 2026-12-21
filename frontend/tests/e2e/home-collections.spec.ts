@@ -188,3 +188,56 @@ test('shows a collection on Home with its own totals, taken over only its items'
 		path: test.info().outputPath('home-collection-totals.png')
 	});
 });
+
+test('moves a collection up and down on Home, keeps focus, and remembers the order', async ({
+	page,
+	request
+}) => {
+	const first = await makeCollection(request, uniqueName('Alpha shelf'));
+	const second = await makeCollection(request, uniqueName('Beta shelf'));
+	const item = await makeItem(request, uniqueName('Tardis'));
+	await addToCollection(request, first.id, [item.id]);
+	await addToCollection(request, second.id, [item.id]);
+	for (const collection of [first, second]) {
+		await page.goto(`/collections/${collection.id}`);
+		await page.getByRole('button', { name: 'Show on Home' }).click();
+		await expect(page.getByText('Shown on Home')).toBeVisible();
+	}
+
+	await page.goto('/');
+	const titles = () =>
+		page
+			.locator('main [data-slot="collapsible"] h2')
+			.filter({ hasText: /shelf/ })
+			.allTextContents()
+			.then((all) => all.map((title) => title.trim()));
+	await expect.poll(titles).toEqual([first.name, second.name]);
+	// The first cannot go up, and with only one that could move each way the buttons say so.
+	await expect(
+		homeSection(page, first.name).getByRole('button', { name: `Move ${first.name} up` })
+	).toHaveAttribute('aria-disabled', 'true');
+
+	const down = homeSection(page, first.name).getByRole('button', {
+		name: `Move ${first.name} down`
+	});
+	await down.click();
+	await expect.poll(titles).toEqual([second.name, first.name]);
+	await expect(down).toBeFocused();
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await homeSection(page, second.name).scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/home-reorder-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await homeSection(page, second.name).scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/home-reorder-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+
+	await page.reload();
+	await expect.poll(titles).toEqual([second.name, first.name]);
+	await homeSection(page, first.name)
+		.getByRole('button', { name: `Move ${first.name} up` })
+		.click();
+	await expect.poll(titles).toEqual([first.name, second.name]);
+});

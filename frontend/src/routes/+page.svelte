@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Page from '$lib/components/page.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
@@ -13,7 +13,16 @@
 	import SurpriseButton from '$lib/components/surprise-button.svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { Package, Plus, Camera, ChevronRight, CircleCheck, X } from '@lucide/svelte';
+	import {
+		Package,
+		Plus,
+		Camera,
+		ChevronRight,
+		ChevronDown,
+		ChevronUp,
+		CircleCheck,
+		X
+	} from '@lucide/svelte';
 	import { offlineController, unreachableWording } from '$lib/offline.svelte.js';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { auth } from '$lib/auth.svelte.js';
@@ -36,6 +45,7 @@
 	import {
 		chosenCollections,
 		homeCollectionIds,
+		moveHomeCollection,
 		toggleHomeCollection
 	} from '$lib/home-collections';
 	import {
@@ -199,6 +209,18 @@
 	async function removeFromHome(collection: CollectionResponse) {
 		const outcome = await toggleHomeCollection(collection.id);
 		if (!outcome.ok) toast.error(outcome.message);
+	}
+
+	// Moving a section re-inserts it, which drops focus, so the button that was used gets it back.
+	async function moveOnHome(collection: CollectionResponse, direction: 'up' | 'down') {
+		const outcome = await moveHomeCollection(
+			collection.id,
+			shownCollections.map((c) => c.id),
+			direction
+		);
+		if (!outcome.ok) toast.error(outcome.message);
+		await tick();
+		document.querySelector<HTMLElement>(`[data-move="${direction}-${collection.id}"]`)?.focus();
 	}
 
 	// Coming back online, or Retry in the banner, reloads when any block had failed.
@@ -465,7 +487,7 @@
 			</CollapsibleSection>
 		</div>
 
-		{#each shownCollections as collection (collection.id)}
+		{#each shownCollections as collection, index (collection.id)}
 			{@const block = chosenItems[collection.id]}
 			<CollapsibleSection
 				id="home-collection-{collection.id}"
@@ -481,6 +503,30 @@
 							View all {formatCount(collection.item_count, collection.item_count_capped ?? false)}
 							<ChevronRight class="size-3.5" />
 						</a>
+						{#if shownCollections.length > 1}
+							<IconButton
+								label="Move {collection.name} up"
+								labelOnTouch={false}
+								data-move="up-{collection.id}"
+								aria-disabled={offlineController.offline || index === 0}
+								class={offlineController.offline || index === 0 ? 'opacity-50' : undefined}
+								onclick={() => moveOnHome(collection, 'up')}
+							>
+								<ChevronUp />
+							</IconButton>
+							<IconButton
+								label="Move {collection.name} down"
+								labelOnTouch={false}
+								data-move="down-{collection.id}"
+								aria-disabled={offlineController.offline || index === shownCollections.length - 1}
+								class={offlineController.offline || index === shownCollections.length - 1
+									? 'opacity-50'
+									: undefined}
+								onclick={() => moveOnHome(collection, 'down')}
+							>
+								<ChevronDown />
+							</IconButton>
+						{/if}
 						<IconButton
 							label="Remove {collection.name} from Home"
 							labelOnTouch={false}

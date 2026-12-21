@@ -3,7 +3,7 @@ import { offlineController } from '$lib/offline.svelte';
 import { OFFLINE_PREFERENCES, preferences, type PreferenceOutcome } from '$lib/preferences.svelte';
 import type { Query } from '$lib/query/types';
 
-// Which collections Home shows, in the order they were added: a hidden per-person setting, so
+// Which collections Home shows, in the order the person put them (added last, until moved): a hidden per-person setting, so
 // the choice follows the person to every device. An id that no longer names a collection they
 // can see is simply never shown (and comes back if the collection is restored).
 const KEY = 'home.collections';
@@ -36,6 +36,40 @@ export function toggleHomeCollection(id: string): Promise<PreferenceOutcome> {
 		KEY,
 		ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]
 	);
+}
+
+/**
+ * The saved order with `id` swapped with its neighbour among the `shown` ones, or null when it
+ * cannot move that way. A saved id that is not shown (the collection is deleted or out of
+ * reach) is skipped over and keeps its place, so it is where it was if it comes back.
+ */
+export function movedIds(
+	ids: readonly string[],
+	shown: readonly string[],
+	id: string,
+	direction: 'up' | 'down'
+): string[] | null {
+	const at = shown.indexOf(id);
+	const neighbour = shown[direction === 'up' ? at - 1 : at + 1];
+	if (at < 0 || neighbour === undefined) return null;
+	const next = [...ids];
+	const from = next.indexOf(id);
+	const to = next.indexOf(neighbour);
+	if (from < 0 || to < 0) return null;
+	[next[from], next[to]] = [next[to], next[from]];
+	return next;
+}
+
+/** Move a collection's Home section up or down. Applies at once; undone if not saved. */
+export function moveHomeCollection(
+	id: string,
+	shown: readonly string[],
+	direction: 'up' | 'down'
+): Promise<PreferenceOutcome> {
+	if (offlineController.offline)
+		return Promise.resolve({ ok: false, message: OFFLINE_PREFERENCES });
+	const next = movedIds(homeCollectionIds(), shown, id, direction);
+	return next ? preferences.save(KEY, next) : Promise.resolve({ ok: true });
 }
 
 /** The chosen collections that still exist, in the order they were chosen. */
