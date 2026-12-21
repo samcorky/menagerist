@@ -3171,3 +3171,11 @@ The star is set on `PATCH /collections/{id}` with `favourite`, as an item's is. 
 A person's favourites are in their own backup and export, last in the table order, with `user_id` set to the importing account; an archive made before the table existed imports without any (`collection_favourites` is optional there) and `KEEP` in instance backups.
 
 On screen: a Favourite button beside the collection's actions, a star on its card, and a Favourites filter on the Collections page (`?favourites=1`). The card's star is a mark, not a button, because the card is one link. **Not done:** a Favourites group on Home or the sidebar, and ranking favourites in the search popup.
+
+## Favourites rank first in search (2026-12-22)
+
+A favourite item or collection ranks above an equal match that is not one (#1567): `SearchHit.favourite` adds `FAVOURITE_BONUS` (3) to the match score, as being in the collection being viewed adds 5. Both together (8) stay under the smallest gap between two kinds of match (10), so a favourite never beats a better kind of match, only a tie, and a favourite in the viewed collection still loses to a prefix match elsewhere.
+
+The flag is the person's own, read by the sources (`Node.favourite`, `Collection.favourite`), so another person's favourites never move the order. Each source still hands over its candidates in id order, up to five times the limit, so a favourite beyond that window is not lifted; the window is the existing limit of the ranking, not new.
+
+The results do not show a star: only the order changes.

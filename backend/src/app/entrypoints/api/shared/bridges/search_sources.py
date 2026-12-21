@@ -185,6 +185,7 @@ class ItemSource:
                 via_item=matches[node.id].item if node.id in matches else None,
                 via_text=matches[node.id].text if node.id in matches else None,
                 in_collection=node.id in member_ids,
+                favourite=node.favourite,
             )
             for node in nodes
         ]
@@ -213,6 +214,7 @@ class CollectionSource:
                 description=summary.collection.description,
                 slug=str(summary.collection.slug),
                 item_count=summary.item_count,
+                favourite=summary.collection.favourite,
             )
             for summary in result.items
         ]

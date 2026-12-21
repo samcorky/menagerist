@@ -412,6 +412,7 @@ async def test_a_user_hit_carries_no_more_than_the_users_page_shows() -> None:
         "via_item",
         "via_text",
         "in_collection",
+        "favourite",
         "avatar_version",
         "score",
     }
