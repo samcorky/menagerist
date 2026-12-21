@@ -33,7 +33,9 @@ test('the Browse all link stays beside the heading when the section is folded', 
 		.locator('main')
 		.getByRole('button', { name: /^Newly added/ })
 		.click();
-	await expect(page.locator('main').getByRole('link', { name: 'Browse all' })).toBeVisible();
+	await expect(
+		page.locator('main').getByRole('link', { name: 'Browse all newly added' })
+	).toBeVisible();
 	await page
 		.locator('main')
 		.getByRole('button', { name: /^Newly added/ })

@@ -20,10 +20,12 @@
 	import { captureController } from '$lib/capture.svelte.js';
 	import { collectionRouteParams } from '$lib/collections';
 	import {
+		editedQuery,
 		favouriteQuery,
 		formatPercent,
 		greeting,
 		itemsHref,
+		newestQuery,
 		noPhotoQuery,
 		stillNeedPhoto,
 		tidyRows,
@@ -417,7 +419,8 @@
 			<CollapsibleSection id="home-newest" title="Newly added" class="gap-3">
 				{#snippet actions()}
 					<a
-						href={resolve('/items')}
+						href={resolve(itemsHref(newestQuery()) as '/items')}
+						aria-label="Browse all newly added"
 						class="flex items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
 					>
 						Browse all
@@ -613,6 +616,16 @@
 			</CollapsibleSection>
 
 			<CollapsibleSection id="home-edited" title="Pick up where you left off" class="gap-3">
+				{#snippet actions()}
+					<a
+						href={resolve(itemsHref(editedQuery()) as '/items')}
+						aria-label="Browse all recently edited"
+						class="flex items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+					>
+						Browse all
+						<ChevronRight class="size-3.5" />
+					</a>
+				{/snippet}
 				{#if edited === null}
 					<div class="h-24 animate-pulse rounded-xl bg-muted"></div>
 				{:else if edited.status === 'error'}

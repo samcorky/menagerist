@@ -258,3 +258,29 @@ test('the required-fields row lists items missing a value their type asks for', 
 		await page.screenshot({ path: `${shots}/required-list-phone.png` });
 	}
 });
+
+test('Browse all on Newly added and Pick up where you left off keep their order', async ({
+	page,
+	request
+}) => {
+	const item = await makeItem(request, uniqueName('Dash order'));
+	await request.patch(`/api/v1/nodes/${item.id}`, { data: { description: 'edited' } });
+	await page.goto('/');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.getByRole('link', { name: 'Browse all recently edited' }).scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/home-browse-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.screenshot({ path: `${shots}/home-browse-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+
+	await page.getByRole('link', { name: 'Browse all newly added' }).click();
+	await expect(page).toHaveURL(/\/items\?.*f=/);
+	await expect(page.getByRole('combobox', { name: /sort/i })).toHaveValue('newest');
+
+	await page.goto('/');
+	await page.getByRole('link', { name: 'Browse all recently edited' }).click();
+	await expect(page).toHaveURL(/\/items\?.*f=/);
+	await expect(page.getByRole('combobox', { name: /sort/i })).toHaveValue('edited');
+});

@@ -121,6 +121,13 @@ describe('itemsHref', () => {
 		const token = new URLSearchParams(href.split('?')[1]).get(FILTER_PARAM);
 		expect(decodeQuery(token!)).toEqual(noPhotoQuery());
 	});
+
+	it('keeps the order of a query with no conditions, so Browse all matches Home', () => {
+		for (const query of [newestQuery(), editedQuery()]) {
+			const token = new URLSearchParams(itemsHref(query).split('?')[1]).get(FILTER_PARAM);
+			expect(decodeQuery(token!)?.sort).toEqual(query.sort);
+		}
+	});
 });
 
 describe('greeting', () => {
