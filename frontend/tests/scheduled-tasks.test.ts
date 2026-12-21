@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { JobResponse, ProgressSnapshotResponse } from '$lib/api/client';
 import {
+	defaultRows,
+	describeArguments,
+	describeRequirements,
+	editableInputs,
+	inputSchema,
+	runArguments,
+	runResultText,
 	isActive,
 	lastRunLabel,
 	nextRunLabel,
@@ -181,5 +188,57 @@ describe('job links', () => {
 		expect(jobKeyFromHash('#job-')).toBeNull();
 		expect(jobKeyFromHash('#setting-a')).toBeNull();
 		expect(jobKeyFromHash('#job-%E0%A4%A')).toBeNull();
+	});
+});
+
+const purge = {
+	inputs: {
+		type: 'object',
+		properties: {
+			dry_run: { type: 'boolean', title: 'Dry run', default: false },
+			older_than_days: { type: 'number', title: 'Older than (days)', multipleOf: 1, default: 0 }
+		}
+	},
+	run_now_requires: { dry_run: true }
+};
+
+describe('run options', () => {
+	it('has no form for a task without inputs', () => {
+		expect(inputSchema({ inputs: null, run_now_requires: {} })).toBeNull();
+		expect(inputSchema({ run_now_requires: {} })).toBeNull();
+		expect(editableInputs({ inputs: null, run_now_requires: {} })).toEqual([]);
+	});
+
+	it('leaves out the inputs a manual run fixes', () => {
+		expect(editableInputs(purge)).toEqual(['older_than_days']);
+		expect(describeRequirements(purge)).toBe('Dry run: Yes');
+	});
+
+	it('starts the form at the defaults', () => {
+		expect(defaultRows(purge)).toEqual([{ key: 'older_than_days', kind: 'number', value: '0' }]);
+	});
+
+	it('sends the chosen values with the fixed ones', () => {
+		expect(runArguments(purge, [{ key: 'older_than_days', value: '7' }])).toEqual({
+			older_than_days: 7,
+			dry_run: true
+		});
+	});
+
+	it('words only what differs from the defaults', () => {
+		expect(describeArguments(purge, { dry_run: true, older_than_days: 7 })).toBe(
+			'Dry run: Yes, Older than (days): 7'
+		);
+		expect(describeArguments(purge, { dry_run: false, older_than_days: 0 })).toBeNull();
+		expect(describeArguments(purge, {})).toBeNull();
+		expect(describeArguments({ inputs: null, run_now_requires: {} }, { a: 1 })).toBeNull();
+	});
+
+	it('shows what a run did when the task said', () => {
+		expect(runResultText({ result: { message: 'Would remove 2 items.', counts: {} } })).toBe(
+			'Would remove 2 items.'
+		);
+		expect(runResultText({ result: null })).toBeNull();
+		expect(runResultText({})).toBeNull();
 	});
 });
