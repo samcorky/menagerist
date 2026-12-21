@@ -311,7 +311,7 @@ def test_etag_differs_at_the_cap_once_capped(api: Api) -> None:
 
 
 def test_manual_etag_is_unchanged(api: Api) -> None:
-    """A manual collection's ETag is still built from its id, time and count."""
+    """A manual collection's ETag is built from its id, time, count and favourite."""
     created = api.client.post(BASE, json={"name": "Shelf"}).json()
     entity = SimpleNamespace(
         id=uuid.UUID(created["id"]),
@@ -320,7 +320,7 @@ def test_manual_etag_is_unchanged(api: Api) -> None:
 
     response = api.client.get(f"{BASE}/{created['id']}")
 
-    assert response.headers["ETag"] == etag_from_entity(entity, "0")
+    assert response.headers["ETag"] == etag_from_entity(entity, "0:0")
     assert "Last-Modified" in response.headers
 
 

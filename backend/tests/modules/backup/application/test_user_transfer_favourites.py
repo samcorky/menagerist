@@ -94,3 +94,39 @@ async def test_an_item_without_favourites_exports_none() -> None:
     ).handle(ImportUserDataCommand(backup_id=backup_id), Actor(id=uuid7()))
 
     assert restorer.tables["node_favourites"] == []
+
+
+async def test_export_and_import_carry_only_the_exporters_favourite_collections() -> (
+    None
+):
+    """Someone else's star on a collection, and stars on theirs, stay behind."""
+    me, other = Actor(id=uuid7()), Actor(id=uuid7())
+    mine, theirs = uuid7(), uuid7()
+    when = "2026-12-22T10:00:00+00:00"
+    tables: dict[str, list[dict[str, object]]] = {
+        "collections": [
+            {"id": mine, "owner_id": me.id, "name": "Mine", "deleted_at": None},
+            {"id": theirs, "owner_id": other.id, "name": "Theirs", "deleted_at": None},
+        ],
+        "collection_favourites": [
+            {"user_id": me.id, "collection_id": mine, "created_at": when},
+            {"user_id": other.id, "collection_id": mine, "created_at": when},
+            {"user_id": other.id, "collection_id": theirs, "created_at": when},
+        ],
+    }
+    store, backup_id = await _export(me, tables)
+    destination = Actor(id=uuid7())
+    restorer = InMemoryUserDatabaseRestorer("rev")
+
+    await ImportUserData(
+        store,
+        restorer,
+        InMemoryMediaFiles(),
+        InMemoryBackupWorkspace(),
+        InMemoryAccessGuard(),
+    ).handle(ImportUserDataCommand(backup_id=backup_id), destination)
+
+    favourites = restorer.tables["collection_favourites"]
+    assert [(str(r["user_id"]), str(r["collection_id"])) for r in favourites] == [
+        (str(destination.id), str(mine))
+    ]

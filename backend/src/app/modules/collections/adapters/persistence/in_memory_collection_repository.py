@@ -1,4 +1,5 @@
 import unicodedata
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app.shared_kernel.paging import page_rows, timestamp_value
@@ -7,7 +8,6 @@ from app.shared_kernel.text import matches_text
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from datetime import datetime
 
     from app.modules.collections.domain.collection import Collection, CollectionKind
     from app.shared_kernel.content_filter import ContentFilter
@@ -29,6 +29,9 @@ class InMemoryCollectionRepository:
 
     def __init__(self) -> None:
         self._collections: dict[uuid.UUID, Collection] = {}
+        # (user, collection) -> when it was favourited; the twin of
+        # `collection_favourites`.
+        self._favourites: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
 
     async def add(self, collection: Collection) -> None:
         """Add a new collection."""
@@ -53,13 +56,47 @@ class InMemoryCollectionRepository:
     ) -> Collection | None:
         """Return the live collection with `collection_id` in `scope`, or `None`."""
         found = self._collections.get(collection_id)
-        return found if found is not None and self._visible(found, scope) else None
+        if found is None or not self._visible(found, scope):
+            return None
+        return self._viewed(found, scope)
+
+    def _viewed(self, collection: Collection, scope: ContentFilter) -> Collection:
+        """Mark the stored collection with the viewer's own favourite and return it.
+
+        The flag is set on the shared instance just before each read returns, which
+        is enough for a test double where one read is used at a time.
+        """
+        collection.favourite = self._is_favourite(collection, scope)
+        return collection
+
+    def _is_favourite(self, collection: Collection, scope: ContentFilter) -> bool:
+        """Whether the person `scope` stands for has favourited the collection."""
+        return (
+            scope.user_id is not None
+            and (scope.user_id, collection.id) in self._favourites
+        )
+
+    async def set_favourite(
+        self, collection_id: uuid.UUID, favourite: bool, *, scope: ContentFilter
+    ) -> None:
+        """Record or remove the scope's person's favourite on a live collection."""
+        if scope.user_id is None:
+            msg = "A favourite belongs to one person; the scope names none."
+            raise ValueError(msg)
+        found = self._collections.get(collection_id)
+        if found is None or not self._visible(found, scope):
+            return
+        key = (scope.user_id, collection_id)
+        if not favourite:
+            self._favourites.pop(key, None)
+        elif key not in self._favourites:
+            self._favourites[key] = datetime.now(UTC)
 
     async def get_by_slug(
         self, slug: str, *, scope: ContentFilter
     ) -> Collection | None:
         """Return the live collection with `slug` in `scope`, or `None`."""
-        return next(
+        found = next(
             (
                 c
                 for c in sorted(self._collections.values(), key=lambda c: c.id)
@@ -67,6 +104,7 @@ class InMemoryCollectionRepository:
             ),
             None,
         )
+        return None if found is None else self._viewed(found, scope)
 
     async def list(
         self,
@@ -75,18 +113,21 @@ class InMemoryCollectionRepository:
         page: PageRequest,
         q: str | None = None,
         kind: CollectionKind | None = None,
+        favourite: bool | None = None,
     ) -> Page[Collection]:
         """Return one page of live collections in `scope`, in the order `page` asks.
 
         A non-blank `q` keeps collections whose name or description contains it,
-        ignoring case and accents. A `kind` keeps only collections of that kind.
+        ignoring case and accents. A `kind` keeps only collections of that kind. A
+        `favourite` keeps only the scope's person's favourites (true) or the rest.
         """
         needle = _fold((q or "").strip())
         live = [
             c
             for c in self._collections.values()
-            if self._visible(c, scope)
+            if self._visible(self._viewed(c, scope), scope)
             and (kind is None or c.kind is kind)
+            and (favourite is None or c.favourite is favourite)
             and (
                 not needle
                 or needle in _fold(c.name)
@@ -158,6 +199,8 @@ class InMemoryCollectionRepository:
     async def purge(self, collection_id: uuid.UUID) -> None:
         """Hard-delete the collection row, live or soft-deleted; unknown is a no-op."""
         self._collections.pop(collection_id, None)
+        for key in [k for k in self._favourites if k[1] == collection_id]:
+            del self._favourites[key]
 
     async def list_deleted_before(
         self, cutoff: datetime, *, limit: int

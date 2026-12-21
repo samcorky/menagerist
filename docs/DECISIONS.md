@@ -3159,3 +3159,15 @@ They are made when a photo is staged and by the thumbnail regeneration run, whic
 WebP only: AVIF costs far more to encode on a self-hosted server. Generating the files ahead of time keeps image work off the request path, at the price of disk space: on pictures of 0.5 to 1 MB, the two larger sizes add roughly 100 to 280 KB, and a phone photo is several times bigger than that. Backups leave thumbnails out, as before, so the sizes cost nothing there; an imported photo has none until its thumbnails are regenerated.
 
 The item page's cover and the gallery's tiles use them. A photo with sizes shows its largest thumbnail where the original was shown before, and the original is left to the viewer, so a phone no longer downloads a full-size file for a cover. The covers on cards and in lists come from the list responses, which carry one thumbnail address; giving them sizes means widening those responses, which is left for later.
+
+## A person can favourite a collection (2026-12-22)
+
+A collection can be a favourite, as an item can (#1561), and it is the person's own: it is a row in `collection_favourites` (`user_id`, `collection_id`, `created_at`; the pair is the primary key), filled in on a read as `Collection.favourite` and changed by `set_favourite`. Manual, smart and connection collections can all be favourites.
+
+It is a table of its own, not `node_favourites` made to hold both. `node_favourites.node_id` is a foreign key to `nodes.id` with `ON DELETE CASCADE`, and a collection is not a node; a column holding either would lose the key, so deleting a collection would leave rows behind to clean up by hand. The collections module also owns its persistence, and sharing the table would make it reach into the graph module's.
+
+The star is set on `PATCH /collections/{id}` with `favourite`, as an item's is. A request that changes only that leaves the collection, its last-changed time and everyone else's view alone, so the ETag carries the flag (it does not move `updated_at`). `GET /collections` takes `favourite`, true for the person's favourites and false for the rest; `item_id` and `kind` still apply.
+
+A person's favourites are in their own backup and export, last in the table order, with `user_id` set to the importing account; an archive made before the table existed imports without any (`collection_favourites` is optional there) and `KEEP` in instance backups.
+
+On screen: a Favourite button beside the collection's actions, a star on its card, and a Favourites filter on the Collections page (`?favourites=1`). The card's star is a mark, not a button, because the card is one link. **Not done:** a Favourites group on Home or the sidebar, and ranking favourites in the search popup.

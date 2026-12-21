@@ -171,3 +171,81 @@ async def test_memberships_follow_the_collection_owner(repos: Repos) -> None:
     assert await repos.memberships.collection_ids_for(item, scope=A) == {shelf.id}
     assert await repos.memberships.collection_ids_for(item, scope=ALL) == {shelf.id}
     assert await repos.memberships.collection_ids_for(item, scope=B) == set()
+
+
+async def test_a_favourite_is_the_scope_persons_own(repos: Repos) -> None:
+    """A favourite shows on get and get_by_slug for its person, not under everyone()."""
+    shelf = _shelf(ALICE)
+    await repos.collections.add(shelf)
+    await repos.collections.set_favourite(shelf.id, True, scope=A)
+    await repos.collections.set_favourite(shelf.id, True, scope=A)
+
+    mine = await repos.collections.get(shelf.id, scope=A)
+    assert mine is not None
+    assert mine.favourite is True
+    by_slug = await repos.collections.get_by_slug("jazz", scope=A)
+    assert by_slug is not None
+    assert by_slug.favourite is True
+    everyone = await repos.collections.get(shelf.id, scope=ALL)
+    assert everyone is not None
+    assert everyone.favourite is False
+
+    await repos.collections.set_favourite(shelf.id, False, scope=A)
+    await repos.collections.set_favourite(shelf.id, False, scope=A)
+    after = await repos.collections.get(shelf.id, scope=A)
+    assert after is not None
+    assert after.favourite is False
+
+
+async def test_favourite_filters_the_list_and_marks_each_row(repos: Repos) -> None:
+    """True keeps the favourites, false keeps the rest, none keeps all."""
+    liked = _shelf(ALICE, "Jazz")
+    plain = _shelf(ALICE, "Blues")
+    await repos.collections.add(liked)
+    await repos.collections.add(plain)
+    await repos.collections.set_favourite(liked.id, True, scope=A)
+
+    async def listed(favourite: bool | None) -> dict[str, bool]:
+        page = await repos.collections.list(
+            scope=A, page=PageRequest(limit=10), favourite=favourite
+        )
+        return {c.name: c.favourite for c in page.items}
+
+    assert await listed(True) == {"Jazz": True}
+    assert await listed(False) == {"Blues": False}
+    assert await listed(None) == {"Jazz": True, "Blues": False}
+    everyone = await repos.collections.list(
+        scope=ALL, page=PageRequest(limit=10), favourite=True
+    )
+    assert everyone.items == []
+
+
+async def test_a_favourite_needs_a_person_and_a_collection_in_scope(
+    repos: Repos,
+) -> None:
+    """Someone else's collection is ignored, and everyone() has no favourites."""
+    shelf = _shelf(ALICE)
+    await repos.collections.add(shelf)
+
+    await repos.collections.set_favourite(shelf.id, True, scope=B)
+    await repos.collections.set_favourite(uuid.uuid7(), True, scope=A)
+    with pytest.raises(ValueError, match="belongs to one person"):
+        await repos.collections.set_favourite(shelf.id, True, scope=ALL)
+
+    mine = await repos.collections.get(shelf.id, scope=A)
+    assert mine is not None
+    assert mine.favourite is False
+
+
+async def test_a_purged_collection_takes_its_favourite_with_it(repos: Repos) -> None:
+    """Putting the same collection back after a purge starts without a favourite."""
+    shelf = _shelf(ALICE)
+    await repos.collections.add(shelf)
+    await repos.collections.set_favourite(shelf.id, True, scope=A)
+
+    await repos.collections.purge(shelf.id)
+    await repos.collections.add(shelf)
+
+    again = await repos.collections.get(shelf.id, scope=A)
+    assert again is not None
+    assert again.favourite is False

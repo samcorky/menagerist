@@ -5,7 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Library, Plus, SearchX } from '@lucide/svelte';
+	import { Library, Plus, SearchX, Star } from '@lucide/svelte';
 	import { tick, untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -21,6 +21,7 @@
 		MAX_COLLECTION_NAME_LENGTH,
 		collectionRouteParams,
 		collectionSaveErrorMessage,
+		favouritesOnly,
 		fetchAllCollections,
 		validateCollectionName
 	} from '$lib/collections';
@@ -31,6 +32,7 @@
 	import CollectionSplit from '$lib/components/collection-split.svelte';
 	import { loadCollectionSplit, type CollectionSplit as Split } from '$lib/dashboard-sources';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { Toggle } from '$lib/components/ui/toggle/index.js';
 	import { offlineController } from '$lib/offline.svelte.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -99,10 +101,16 @@
 	);
 	const list = new PagedList<
 		CollectionResponse,
-		{ q: string; sort: TableSort<CollectionSort> | null }
+		{ q: string; sort: TableSort<CollectionSort> | null; favourite: boolean }
 	>(({ after, params }) =>
 		listCollections({
-			query: { after, limit: PAGE_SIZE, q: params.q || undefined, ...sortQuery(params.sort) }
+			query: {
+				after,
+				limit: PAGE_SIZE,
+				q: params.q || undefined,
+				favourite: params.favourite || undefined,
+				...sortQuery(params.sort)
+			}
 		})
 	);
 	const collections = $derived(list.rows);
@@ -112,6 +120,8 @@
 	// A later page that would not load: the list says so and offers Try again (#588).
 	const pageFailed = $derived(list.nextFailed);
 	let exampleCollectionIds = $state<ReadonlySet<string>>(new Set());
+	// `?favourites=1` keeps only the person's favourites, so a reload or a link holds it.
+	const onlyFavourites = $derived(favouritesOnly(page.url.searchParams.get('favourites')));
 
 	let dialogOpen = $state(false);
 	let name = $state('');
@@ -153,7 +163,8 @@
 	);
 
 	const showControls = $derived(
-		!loadFailed && (collections.length > 0 || loading || q !== '' || searchInput !== '')
+		!loadFailed &&
+			(collections.length > 0 || loading || q !== '' || searchInput !== '' || onlyFavourites)
 	);
 
 	// Pick up ?q= from the URL (the search popup's "See all collections"), then drop it so the
@@ -202,8 +213,20 @@
 
 	// A new search or order starts the list again from its first page.
 	$effect(() => {
-		void list.load({ q, sort: sortChoice.sort }, { keepRows: true });
+		void list.load({ q, sort: sortChoice.sort, favourite: onlyFavourites }, { keepRows: true });
 	});
+
+	function setFavouritesOnly(on: boolean) {
+		const params = new SvelteURLSearchParams(page.url.searchParams);
+		if (on) params.set('favourites', '1');
+		else params.delete('favourites');
+		const rest = params.toString();
+		void goto(resolve(rest ? `/collections?${rest}` : '/collections'), {
+			replaceState: true,
+			keepFocus: true,
+			noScroll: true
+		});
+	}
 
 	function setSort(value: string) {
 		const params = new SvelteURLSearchParams(page.url.searchParams);
@@ -371,6 +394,15 @@
 					<NativeSelect.Option value={choice.value}>{choice.label}</NativeSelect.Option>
 				{/each}
 			</NativeSelect.Root>
+			<Toggle
+				variant="outline"
+				class="shrink-0 gap-1.5 max-sm:h-11"
+				pressed={onlyFavourites}
+				onPressedChange={setFavouritesOnly}
+			>
+				<Star class={onlyFavourites ? 'size-4 fill-current' : 'size-4'} aria-hidden="true" />
+				Favourites
+			</Toggle>
 		</div>
 	{/if}
 
@@ -400,6 +432,10 @@
 							<Card.Header class="grid-cols-[minmax(0,1fr)]">
 								<Card.Title class="flex min-w-0 items-center gap-2">
 									<span class="min-w-0 truncate">{collection.name}</span>
+									{#if collection.favourite}
+										<Star class="size-4 shrink-0 fill-current" aria-hidden="true" />
+										<span class="sr-only">Favourite</span>
+									{/if}
 									{#if isSmart(collection)}
 										<Badge variant="secondary" class="shrink-0">Smart</Badge>
 									{:else if isConnections(collection)}
@@ -421,6 +457,21 @@
 				</li>
 			{/each}
 		</ul>
+	{:else if !loading && onlyFavourites && !q}
+		<div class="flex flex-col items-center gap-3 py-12 text-center">
+			<Star class="size-10 text-muted-foreground/50" aria-hidden="true" />
+			<div>
+				<p class="font-medium">No favourite collections yet</p>
+				<p class="text-sm text-muted-foreground">Open a collection and press Favourite.</p>
+			</div>
+			<Button
+				variant="ghost"
+				class="sm:min-h-8 pointer-coarse:min-h-11"
+				onclick={() => setFavouritesOnly(false)}
+			>
+				Show all collections
+			</Button>
+		</div>
 	{:else if !loading && q}
 		<div class="flex flex-col items-center gap-3 py-12 text-center">
 			<SearchX class="size-10 text-muted-foreground/50" aria-hidden="true" />

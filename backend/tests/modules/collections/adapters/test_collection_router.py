@@ -93,6 +93,7 @@ def test_create_returns_201_with_derived_slug_and_exact_body(api: Api) -> None:
         "visibility",
         "definition",
         "summary",
+        "favourite",
         "item_count",
         "item_count_capped",
         "warnings",
@@ -107,6 +108,7 @@ def test_create_returns_201_with_derived_slug_and_exact_body(api: Api) -> None:
     assert body["item_count"] == 0
     assert body["definition"] is None
     assert body["summary"] is None
+    assert body["favourite"] is False
     assert body["item_count_capped"] is False
     assert body["warnings"] == []
     assert api.client.get(f"{BASE}/{body['id']}").json() == body
@@ -931,3 +933,48 @@ def test_patch_sets_resets_and_validates_the_summary(api: Api) -> None:
         400,
         400,
     )
+
+
+def test_patch_favourite_marks_it_without_touching_the_collection(api: Api) -> None:
+    """A favourite-only PATCH sets the flag and leaves updated_at as it was."""
+    created = api.create("Shelf")
+
+    response = api.client.patch(f"{BASE}/{created['id']}", json={"favourite": True})
+
+    assert response.status_code == 200
+    assert response.json() == {**created, "favourite": True}
+    assert api.client.get(f"{BASE}/{created['id']}").json()["favourite"] is True
+
+    response = api.client.patch(f"{BASE}/{created['id']}", json={"favourite": False})
+
+    assert response.json()["favourite"] is False
+    assert api.client.get(f"{BASE}/{created['id']}").json() == created
+
+
+def test_favourite_changes_the_etag_so_a_cached_copy_is_not_reused(api: Api) -> None:
+    """The flag does not move updated_at, so the ETag has to carry it."""
+    created = api.create("Shelf")
+    before = api.client.get(f"{BASE}/{created['id']}").headers["ETag"]
+
+    api.client.patch(f"{BASE}/{created['id']}", json={"favourite": True})
+
+    after = api.client.get(f"{BASE}/{created['id']}")
+    assert after.headers["ETag"] != before
+    stale = api.client.get(f"{BASE}/{created['id']}", headers={"If-None-Match": before})
+    assert stale.status_code == 200
+
+
+def test_list_filters_by_favourite(api: Api) -> None:
+    """favourite=true keeps the favourites, false the rest, absent all."""
+    liked = api.create("Liked")
+    api.create("Plain")
+    api.client.patch(f"{BASE}/{liked['id']}", json={"favourite": True})
+
+    def names(**params: str) -> list[str]:
+        response = api.client.get(BASE, params=params)
+        assert response.status_code == 200
+        return sorted(c["name"] for c in response.json())
+
+    assert names(favourite="true") == ["Liked"]
+    assert names(favourite="false") == ["Plain"]
+    assert names() == ["Liked", "Plain"]

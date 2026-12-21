@@ -96,6 +96,12 @@ class InMemoryUserDatabaseSnapshot:
             if str(row.get("user_id")) == str(scope.user_id)
             and str(row.get("node_id")) in nodes
         ]
+        selected["collection_favourites"] = [
+            row
+            for row in self.tables.get("collection_favourites", [])
+            if str(row.get("user_id")) == str(scope.user_id)
+            and str(row.get("collection_id")) in collections
+        ]
         return InMemoryBackupReader(
             {
                 f"data/{name}.ndjson": b"".join(

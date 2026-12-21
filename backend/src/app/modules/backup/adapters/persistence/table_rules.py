@@ -23,6 +23,7 @@ TABLE_RULES = {
             "history_entries",
             "collections",
             "collection_members",
+            "collection_favourites",
             "media_assets",
             "media_attachments",
             "node_types",

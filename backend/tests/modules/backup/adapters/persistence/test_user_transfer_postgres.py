@@ -147,6 +147,83 @@ async def test_reflected_user_transfer_keeps_other_accounts(
         await engine.dispose()
 
 
+async def test_collection_favourites_travel_only_for_the_exporting_person(
+    snapshot_database: str,
+) -> None:
+    """Another person's star on a collection stays behind; the import re-owns mine."""
+    engine = create_async_engine(snapshot_database)
+    factory = async_sessionmaker(engine)
+    owner, other, destination, mine, theirs = (uuid7() for _ in range(5))
+    try:
+        async with engine.begin() as connection:
+            for identifier, username in (
+                (owner, "owner"),
+                (other, "other"),
+                (destination, "destination"),
+            ):
+                await connection.execute(
+                    text("""INSERT INTO users
+                    (id, username, display_name, password_hash, role,
+                    password_expired, disabled, created_at, updated_at)
+                    VALUES (:id, :name, :name, 'hash', 'member',
+                    false, false, now(), now())"""),
+                    {"id": identifier, "name": username},
+                )
+            for identifier, user_id, name in (
+                (mine, owner, "Mine"),
+                (theirs, other, "Theirs"),
+            ):
+                await connection.execute(
+                    text("""INSERT INTO collections
+                    (id, owner_id, name, slug, kind, visibility, created_at, updated_at)
+                    VALUES (:id,:owner,:name,:name,'manual','private',now(),now())"""),
+                    {"id": identifier, "owner": user_id, "name": name},
+                )
+            for user_id, collection_id in (
+                (owner, mine),
+                (other, mine),
+                (other, theirs),
+            ):
+                await connection.execute(
+                    text("""INSERT INTO collection_favourites
+                    (user_id, collection_id, created_at)
+                    VALUES (:user, :collection, now())"""),
+                    {"user": user_id, "collection": collection_id},
+                )
+        members = {
+            member.name: b"".join([chunk async for chunk in member.chunks])
+            async for member in SqlAlchemyUserDatabaseSnapshot(factory).export(
+                scope=ContentFilter.of(owner)
+            )
+        }
+        starred = [
+            json.loads(line)
+            for line in members["data/collection_favourites.ndjson"].splitlines()
+        ]
+        assert [(r["user_id"], r["collection_id"]) for r in starred] == [
+            (str(owner), str(mine))
+        ]
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("DELETE FROM collections WHERE id=:id"), {"id": mine}
+            )
+        await SqlAlchemyUserDatabaseRestorer(
+            factory, BackupUserImportValidator(), rebuild_derived=rebuild_points
+        ).import_user(InMemoryBackupReader(members).members(), new_owner_id=destination)
+        async with engine.connect() as connection:
+            rows = (
+                await connection.execute(
+                    text("SELECT user_id, collection_id FROM collection_favourites")
+                )
+            ).all()
+        assert {(row.user_id, row.collection_id) for row in rows} == {
+            (destination, mine),
+            (other, theirs),
+        }
+    finally:
+        await engine.dispose()
+
+
 async def test_presets_export_whole_and_import_without_reusing_donor_rows(
     snapshot_database: str,
 ) -> None:

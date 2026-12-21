@@ -27,6 +27,7 @@ from app.shared_kernel.errors import ConflictError
 
 if TYPE_CHECKING:
     from app.modules.collections.ports.collection_repository import CollectionRepository
+    from app.modules.collections.ports.unit_of_work import CollectionsRepos
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.content_filter import ContentFilter
@@ -42,7 +43,8 @@ class UpdateCollectionCommand:
     `slug` sets the slug; `regenerate_slug` rebuilds it from the (new) name. The
     two are exclusive. The kind is immutable. `summary` sets the totals shown on the
     collection (an empty list shows none) and `reset_summary` goes back to the
-    automatic ones; the two are exclusive.
+    automatic ones; the two are exclusive. `favourite` is the caller's own flag for
+    the collection: changing only that leaves the collection and its timestamp alone.
     """
 
     collection_id: uuid.UUID
@@ -53,6 +55,7 @@ class UpdateCollectionCommand:
     regenerate_slug: bool = False
     summary: list[dict[str, Any]] | None = None
     reset_summary: bool = False
+    favourite: bool | None = None
 
 
 class UpdateCollection(
@@ -106,30 +109,61 @@ class UpdateCollection(
                     f"Collection {command.collection_id} not found"
                 )
             self._guard.assert_can_modify(actor, collection.owner_id)
-            if command.definition is not None:
-                collection.ensure_dynamic()
-                ensure_definition_within_limits(command.definition)
-                if collection.kind is CollectionKind.CONNECTIONS:
-                    await self._connections.check(command.definition, scope)
-                else:
-                    await self._checker.check(
-                        command.definition, scope, self_id=collection.id
-                    )
-            with collection.changing():
-                if command.name is not None:
-                    collection.rename(command.name)
-                if command.description is not None:
-                    collection.description = command.description.strip() or None
-                if command.definition is not None:
-                    collection.replace_definition(command.definition)
-                self._apply_summary(collection, command)
-                await self._apply_slug(
-                    repos.collections, collection, command, wanted, scope
+            if self._edits_collection(command):
+                await self._apply_edits(repos, collection, command, wanted, scope)
+            if command.favourite is not None:
+                await repos.collections.set_favourite(
+                    collection.id, command.favourite, scope=scope
                 )
-            await repos.collections.save(collection)
+                collection.favourite = command.favourite
             await self._uow.commit()
         logger.info("collection updated", collection_id=command.collection_id)
         return collection
+
+    @staticmethod
+    def _edits_collection(command: UpdateCollectionCommand) -> bool:
+        """Whether `command` changes more than the caller's own favourite."""
+        return (
+            command.favourite is None
+            or command.name is not None
+            or command.description is not None
+            or command.definition is not None
+            or command.slug is not None
+            or command.regenerate_slug
+            or command.summary is not None
+            or command.reset_summary
+        )
+
+    async def _apply_edits(
+        self,
+        repos: CollectionsRepos,
+        collection: Collection,
+        command: UpdateCollectionCommand,
+        wanted: Slug | None,
+        scope: ContentFilter,
+    ) -> None:
+        """Apply the collection's own changes and save them."""
+        if command.definition is not None:
+            collection.ensure_dynamic()
+            ensure_definition_within_limits(command.definition)
+            if collection.kind is CollectionKind.CONNECTIONS:
+                await self._connections.check(command.definition, scope)
+            else:
+                await self._checker.check(
+                    command.definition, scope, self_id=collection.id
+                )
+        with collection.changing():
+            if command.name is not None:
+                collection.rename(command.name)
+            if command.description is not None:
+                collection.description = command.description.strip() or None
+            if command.definition is not None:
+                collection.replace_definition(command.definition)
+            self._apply_summary(collection, command)
+            await self._apply_slug(
+                repos.collections, collection, command, wanted, scope
+            )
+        await repos.collections.save(collection)
 
     @staticmethod
     def _apply_summary(
