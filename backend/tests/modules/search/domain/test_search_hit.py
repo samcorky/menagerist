@@ -53,6 +53,7 @@ def test_rating_a_hit_changes_only_its_score() -> None:
         slug="films",
         item_count=3,
         attributes={"a": 1},
+        favourite=True,
     )
     rated = hit.rated(80)
     assert rated.score == 80
@@ -63,5 +64,6 @@ def test_rating_a_hit_changes_only_its_score() -> None:
         slug="films",
         item_count=3,
         attributes={"a": 1},
+        favourite=True,
         score=80,
     )

@@ -153,6 +153,44 @@ async def test_an_item_in_the_collection_beats_the_same_match_outside_it() -> No
     assert outcome.hits[0].score > outcome.hits[1].score
 
 
+async def test_a_favourite_beats_the_same_match_that_is_not_one() -> None:
+    """The favourite bonus lifts a hit above an equal one, whatever the id order."""
+    plain = SearchHit(kind=SearchKind.COLLECTION, ref="a", title="Films")
+    liked = SearchHit(
+        kind=SearchKind.COLLECTION, ref="b", title="Films", favourite=True
+    )
+    collections = InMemorySearchSource(SearchKind.COLLECTION, [plain, liked])
+    outcome = await search(collections).handle(SearchQuery(q="films"), MEMBER)
+    assert [h.ref for h in outcome.hits] == ["b", "a"]
+    assert outcome.hits[0].favourite
+
+
+async def test_a_favourite_does_not_beat_a_clearly_better_match() -> None:
+    """An exact title is still above a favourite that only contains the words."""
+    exact = SearchHit(kind=SearchKind.ITEM, ref="exact", title="Film")
+    liked = SearchHit(
+        kind=SearchKind.ITEM, ref="liked", title="The long film", favourite=True
+    )
+    items = InMemorySearchSource(SearchKind.ITEM, [liked, exact])
+    outcome = await search(items).handle(SearchQuery(q="film"), MEMBER)
+    assert [h.ref for h in outcome.hits] == ["exact", "liked"]
+
+
+async def test_both_bonuses_still_lose_to_a_better_kind_of_match() -> None:
+    """Both bonuses together stay under the gap between two kinds of match."""
+    both = SearchHit(
+        kind=SearchKind.ITEM,
+        ref="both",
+        title="The long film",
+        in_collection=True,
+        favourite=True,
+    )
+    prefix = SearchHit(kind=SearchKind.ITEM, ref="prefix", title="Film noir")
+    items = InMemorySearchSource(SearchKind.ITEM, [both, prefix])
+    outcome = await search(items).handle(SearchQuery(q="film"), MEMBER)
+    assert [h.ref for h in outcome.hits] == ["prefix", "both"]
+
+
 async def test_the_collection_reaches_every_source() -> None:
     """Each source is told which collection was asked about."""
     items = InMemorySearchSource(SearchKind.ITEM)

@@ -7,6 +7,7 @@ import structlog
 
 from app.modules.search.domain.search_hit import (
     ELSEWHERE,
+    FAVOURITE_BONUS,
     IN_COLLECTION_BONUS,
     SearchHit,
     SearchKind,
@@ -85,6 +86,7 @@ class Search(UseCase[SearchQuery, SearchOutcome]):
             hit.rated(
                 (score(request.q, hit.title, hit.description) or ELSEWHERE)
                 + (IN_COLLECTION_BONUS if hit.in_collection else 0)
+                + (FAVOURITE_BONUS if hit.favourite else 0)
             )
             for hit in found
         ]

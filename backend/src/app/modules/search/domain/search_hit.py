@@ -30,6 +30,9 @@ DESCRIPTION = 20
 ELSEWHERE = 10
 # Added to an item in the collection being viewed, so it beats the same match elsewhere.
 IN_COLLECTION_BONUS = 5
+# Added to a favourite, so it beats the same match that is not one. Small enough that
+# with the collection bonus it still stays under the gap between two kinds of match.
+FAVOURITE_BONUS = 3
 
 
 def _words(text: str) -> list[str]:
@@ -89,6 +92,8 @@ class SearchHit:
     via_text: str | None = None
     # An item that belongs to the collection the search was asked about.
     in_collection: bool = False
+    # An item or collection the person has marked as a favourite.
+    favourite: bool = False
     # A person's current picture, so their row can show it; None shows initials.
     avatar_version: str | None = None
     score: int = 0
@@ -108,6 +113,7 @@ class SearchHit:
             via_item=self.via_item,
             via_text=self.via_text,
             in_collection=self.in_collection,
+            favourite=self.favourite,
             avatar_version=self.avatar_version,
             score=value,
         )
