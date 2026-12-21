@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import Page from '$lib/components/page.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
+	import SinceSummary from '$lib/components/since-summary.svelte';
 	import HomeCards from '$lib/components/home-cards.svelte';
 	import HomeCollectionTotals from '$lib/components/home-collection-totals.svelte';
 	import HomeTotals from '$lib/components/home-totals.svelte';
@@ -265,6 +266,7 @@
 {/snippet}
 
 <Page width="fluid" class="gap-5">
+	<SinceSummary />
 	{#if stats === null}
 		<div class="space-y-3">
 			<div class="h-8 w-56 animate-pulse rounded-lg bg-muted"></div>

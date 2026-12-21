@@ -78,6 +78,15 @@ LISTS: Final[Mapping[str, MemoryListRule]] = {
         MemoryListRule(key="name_matches.dismissed", limit=500),
         # When the page of what the runs left was last opened: one entry, `seen`.
         MemoryListRule(key="sources.waiting_seen", limit=1, required=frozenset({"at"})),
+        # When the person was last using the app: one entry, `active`. Its time is the
+        # server's, so the entry carries no value.
+        MemoryListRule(key="home.last_here", limit=1),
+        # When the person last dismissed "Since you were last here": one entry.
+        MemoryListRule(key="home.summary_dismissed", limit=1),
+        # The version of the app the person last had the summary tell them about.
+        MemoryListRule(
+            key="home.version_seen", limit=1, required=frozenset({"version"})
+        ),
     )
 }
 

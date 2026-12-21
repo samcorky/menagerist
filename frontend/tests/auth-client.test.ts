@@ -6,6 +6,9 @@ vi.mock('$lib/preferences.svelte', () => ({
 	preferences: { load: vi.fn(), clear: vi.fn(), value: () => undefined, items: [] }
 }));
 vi.mock('$lib/memory.svelte', () => ({ memory: { load: vi.fn(), clear: vi.fn() } }));
+vi.mock('$lib/since.svelte', () => ({
+	sinceSummary: { begin: vi.fn(() => Promise.resolve()), reset: vi.fn() }
+}));
 import { auth } from '../src/lib/auth.svelte';
 import { clearAllEtags, getEtag, setEtag } from '../src/lib/api/etagStore';
 import { resetAuthEvents } from '../src/lib/api/auth-events';

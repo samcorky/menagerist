@@ -41,6 +41,9 @@ def test_each_list_has_a_limit_and_an_unknown_one_is_refused() -> None:
         "palette.opened": 6,
         "name_matches.dismissed": 500,
         "sources.waiting_seen": 1,
+        "home.last_here": 1,
+        "home.summary_dismissed": 1,
+        "home.version_seen": 1,
     }
     with pytest.raises(UnknownMemoryListError, match=r"palette\.nope"):
         rule_for("palette.nope")

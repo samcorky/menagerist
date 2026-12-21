@@ -14,6 +14,7 @@ import { clearAllEtags } from '$lib/api/etagStore';
 import { clearDrafts, saveDrafts } from '$lib/drafts';
 import { OFFLINE_MESSAGE } from '$lib/offline';
 import { memory } from '$lib/memory.svelte';
+import { sinceSummary } from '$lib/since.svelte';
 import { preferences } from '$lib/preferences.svelte';
 import { savedAreas } from '$lib/saved-areas.svelte';
 import {
@@ -229,6 +230,7 @@ class AuthController {
 		this.permissions = new Set();
 		preferences.clear();
 		memory.clear();
+		sinceSummary.reset();
 		savedAreas.reset();
 		clearAllEtags();
 	}
@@ -246,8 +248,9 @@ class AuthController {
 			this.user = me.data;
 			// Not awaited: the kept copy applies at once and the app needn't wait for the rest.
 			if (!me.data.password_expired) {
-				void preferences.load(me.data.id);
-				void memory.load(me.data.id);
+				const loading = [preferences.load(me.data.id), memory.load(me.data.id)];
+				// A summary that cannot be worked out is skipped; it must never get in the way.
+				sinceSummary.begin(Promise.all(loading)).catch(() => {});
 			}
 			this.permissions =
 				!permissions || permissions.error || !permissions.data
