@@ -17,6 +17,8 @@ import {
 	homeCollectionIds,
 	homeCollectionQuery,
 	homeToggleBlocked,
+	moveHomeCollection,
+	movedIds,
 	toggleHomeCollection
 } from '$lib/home-collections';
 
@@ -79,5 +81,46 @@ describe('collections chosen for Home', () => {
 			where: { op: 'and', children: [{ kind: 'collection', mode: 'any', in: ['a'] }] },
 			sort: [{ by: 'created', dir: 'desc' }]
 		});
+	});
+});
+
+describe('movedIds', () => {
+	it('swaps a collection with the one shown beside it', () => {
+		expect(movedIds(['a', 'b', 'c'], ['a', 'b', 'c'], 'b', 'up')).toEqual(['b', 'a', 'c']);
+		expect(movedIds(['a', 'b', 'c'], ['a', 'b', 'c'], 'b', 'down')).toEqual(['a', 'c', 'b']);
+	});
+
+	it('cannot move past either end, or move one that is not shown', () => {
+		expect(movedIds(['a', 'b'], ['a', 'b'], 'a', 'up')).toBeNull();
+		expect(movedIds(['a', 'b'], ['a', 'b'], 'b', 'down')).toBeNull();
+		expect(movedIds(['a', 'b'], ['a', 'b'], 'x', 'up')).toBeNull();
+	});
+
+	it('steps over a saved id that is not shown, which keeps its place', () => {
+		expect(movedIds(['a', 'gone', 'b'], ['a', 'b'], 'b', 'up')).toEqual(['b', 'gone', 'a']);
+	});
+});
+
+describe('moveHomeCollection', () => {
+	it('saves the new order', async () => {
+		prefs.values['home.collections'] = ['a', 'b'];
+		await moveHomeCollection('b', ['a', 'b'], 'up');
+		expect(prefs.save).toHaveBeenCalledWith('home.collections', ['b', 'a']);
+	});
+
+	it('saves nothing when it cannot move', async () => {
+		prefs.values['home.collections'] = ['a', 'b'];
+		expect(await moveHomeCollection('a', ['a', 'b'], 'up')).toEqual({ ok: true });
+		expect(prefs.save).not.toHaveBeenCalled();
+	});
+
+	it('says why when offline', async () => {
+		offline.offline = true;
+		prefs.values['home.collections'] = ['a', 'b'];
+		expect(await moveHomeCollection('b', ['a', 'b'], 'up')).toEqual({
+			ok: false,
+			message: 'offline reason'
+		});
+		expect(prefs.save).not.toHaveBeenCalled();
 	});
 });
