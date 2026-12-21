@@ -81,6 +81,15 @@ export function chosenCollections<T extends Pick<CollectionResponse, 'id'>>(
 	return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
+/** The person's favourite collections, by name: a group Home shows only when there are some. */
+export function favouriteCollections<T extends Pick<CollectionResponse, 'name' | 'favourite'>>(
+	collections: readonly T[]
+): T[] {
+	return collections
+		.filter((c) => c.favourite)
+		.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
 /** The collection's newest items: a collection condition reads manual and smart ones alike. */
 export function homeCollectionQuery(id: string): Query {
 	return {

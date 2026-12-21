@@ -44,6 +44,7 @@
 	import { itemActivity } from '$lib/item-activity';
 	import {
 		chosenCollections,
+		favouriteCollections,
 		homeCollectionIds,
 		moveHomeCollection,
 		toggleHomeCollection
@@ -120,6 +121,9 @@
 	);
 	const shownCollections = $derived(
 		collections?.status === 'ok' ? chosenCollections(chosenIds, collections.data) : []
+	);
+	const favouriteList = $derived(
+		collections?.status === 'ok' ? favouriteCollections(collections.data) : []
 	);
 	const smartCount = $derived(
 		collections?.status === 'ok' ? collections.data.filter((c) => c.kind === 'dynamic').length : 0
@@ -596,6 +600,30 @@
 					</ul>
 				{/if}
 			</CollapsibleSection>
+
+			{#if favouriteList.length > 0}
+				<CollapsibleSection
+					id="home-favourite-collections"
+					title="Favourite collections"
+					class="gap-3"
+				>
+					<ul class="divide-y rounded-xl border bg-card">
+						{#each favouriteList as collection (collection.id)}
+							<li>
+								<a
+									href={resolve('/collections/[id]', collectionRouteParams(collection))}
+									class="flex min-h-10 items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 pointer-coarse:min-h-11"
+								>
+									<span class="truncate">{collection.name}</span>
+									<span class="shrink-0 text-muted-foreground tabular-nums">
+										{formatCount(collection.item_count, collection.item_count_capped ?? false)}
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</CollapsibleSection>
+			{/if}
 
 			<CollapsibleSection id="home-by-type" title="By item type" class="gap-3">
 				{#if breakdown === null}

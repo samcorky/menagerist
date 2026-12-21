@@ -14,6 +14,7 @@ import {
 	HOME_FULL,
 	MAX_HOME_COLLECTIONS,
 	chosenCollections,
+	favouriteCollections,
 	homeCollectionIds,
 	homeCollectionQuery,
 	homeToggleBlocked,
@@ -122,5 +123,20 @@ describe('moveHomeCollection', () => {
 			message: 'offline reason'
 		});
 		expect(prefs.save).not.toHaveBeenCalled();
+	});
+});
+
+describe('favouriteCollections', () => {
+	it('keeps only the favourites, by name', () => {
+		const all = [
+			{ name: 'zebra', favourite: true },
+			{ name: 'Plain', favourite: false },
+			{ name: 'Apple', favourite: true }
+		];
+		expect(favouriteCollections(all).map((c) => c.name)).toEqual(['Apple', 'zebra']);
+	});
+
+	it('is empty when none is a favourite, so Home shows no box', () => {
+		expect(favouriteCollections([{ name: 'a', favourite: false }])).toEqual([]);
 	});
 });
