@@ -198,3 +198,33 @@ async def test_stage_refuses_an_image_too_large_to_decode_and_cleans_up() -> Non
         )
         == []
     )
+
+
+async def test_stage_keeps_the_larger_thumbnails_a_big_photo_has() -> None:
+    """A photo over 1280 keeps both larger sizes; one under 640 keeps none."""
+    big, _, storage = _make_use_case(InMemoryImageProcessor(longest_side=3000))
+    small, _, _ = _make_use_case()
+
+    command = StageMediaCommand(
+        filename="photo.jpg",
+        content_type="image/jpeg",
+        sniffed_content_type="image/jpeg",
+        stream=_stream(b"real-image-bytes"),
+    )
+    asset = await big.handle(command, SYSTEM_ACTOR)
+    plain = await small.handle(
+        StageMediaCommand(
+            filename="photo.jpg",
+            content_type="image/jpeg",
+            sniffed_content_type="image/jpeg",
+            stream=_stream(b"real-image-bytes"),
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert asset.thumbnail_sizes == (640, 1280)
+    assert {(a, s, z) for a, s, z in storage._larger} == {
+        (asset.id, "staged", 640),
+        (asset.id, "staged", 1280),
+    }
+    assert plain.thumbnail_sizes == ()

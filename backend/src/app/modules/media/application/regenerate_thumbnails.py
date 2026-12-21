@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.media.application.store_thumbnail_sizes import store_thumbnail_sizes
 from app.modules.media.domain.errors import ImageTooLargeError
 from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.media.domain.thumbnail_eligibility import is_thumbnailable_image
@@ -91,6 +92,13 @@ class RegenerateThumbnails(
                 sha256=hashlib.sha256(result.data).hexdigest(),
                 width=result.width,
                 height=result.height,
+                sizes=await store_thumbnail_sizes(
+                    self._image_processor,
+                    self._storage,
+                    asset.id,
+                    asset.status,
+                    data,
+                ),
             )
             async with self._uow as repos:
                 await repos.assets.save(asset)

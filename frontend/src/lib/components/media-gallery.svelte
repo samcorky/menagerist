@@ -46,6 +46,7 @@
 	import SourcePictures from './source-pictures.svelte';
 	import { enrichmentProviders } from '$lib/provider-labels';
 	import { sourceLabel } from '$lib/source-pictures';
+	import { TILE_SIZES, thumbnailSrcset } from '$lib/thumbnail-sizes';
 	import {
 		acceptAttribute,
 		acceptsFile,
@@ -515,6 +516,8 @@
 					<Attachment.Media variant="image">
 						<img
 							src={asset.thumbnail_url ?? asset.content_url}
+							srcset={thumbnailSrcset(asset)}
+							sizes={TILE_SIZES}
 							alt={asset.filename}
 							loading="lazy"
 						/>

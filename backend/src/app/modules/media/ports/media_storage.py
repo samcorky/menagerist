@@ -58,7 +58,7 @@ class MediaStoragePort(Protocol):
         target_id: uuid.UUID,
         status: MediaStatus,
     ) -> None:
-        """Copy an asset's file, and its thumbnail if it has one, to a new asset id.
+        """Copy an asset's file, and its thumbnails if it has any, to a new asset id.
 
         The copy is independent: deleting either asset leaves the other's file.
         """
@@ -77,16 +77,27 @@ class MediaStoragePort(Protocol):
         asset_id: uuid.UUID,
         status: MediaStatus,
         data: bytes,
+        *,
+        size: int | None = None,
     ) -> None:
-        """Write pre-generated thumbnail bytes alongside the original file."""
+        """Write pre-generated thumbnail bytes alongside the original file.
+
+        `size` names one of the larger thumbnails (`THUMBNAIL_SIZES`); without it
+        this is the small one every photo has.
+        """
         ...
 
     def retrieve_thumbnail(
         self,
         asset_id: uuid.UUID,
         status: MediaStatus,
+        *,
+        size: int | None = None,
     ) -> AsyncGenerator[bytes]:
-        """Return an async generator that streams the thumbnail bytes."""
+        """Return an async generator that streams the thumbnail bytes.
+
+        `size` is as for `store_thumbnail`.
+        """
         ...
 
     def list_files(self, *, older_than: datetime) -> AsyncIterator[StoredFile]:

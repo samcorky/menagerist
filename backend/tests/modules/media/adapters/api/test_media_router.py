@@ -47,13 +47,13 @@ class _AllowAllTargets:
         return True
 
 
-def _app_with_in_memory_media() -> tuple[
-    FastAPI, InMemoryMediaAssetRepository, InMemoryMediaStorage
-]:
+def _app_with_in_memory_media(
+    *, longest_side: int = 320
+) -> tuple[FastAPI, InMemoryMediaAssetRepository, InMemoryMediaStorage]:
     app = create_app()
     repo = InMemoryMediaAssetRepository()
     storage = InMemoryMediaStorage()
-    image_processor = InMemoryImageProcessor()
+    image_processor = InMemoryImageProcessor(longest_side=longest_side)
     repos = make_in_memory_repos(assets=repo)
     uow = create_in_memory_media_uow(repos)
     app.dependency_overrides[get_media_uow] = lambda: uow
@@ -324,6 +324,65 @@ def test_stream_thumbnail_returns_thumbnail_bytes() -> None:
         headers={"If-None-Match": etag},
     )
     assert cached_resp.status_code == 304
+
+
+def test_a_big_photo_lists_its_larger_thumbnails_and_serves_each() -> None:
+    """The response names each size with its shape; `?size=` streams that one."""
+    app, _, _ = _app_with_in_memory_media(longest_side=3000)
+    client = TestClient(app)
+    stage = client.post(
+        "/api/v1/media",
+        files={"file": ("f.jpg", TINY_JPEG, "image/jpeg")},
+    ).json()
+    base = f"/api/v1/media/{stage['id']}/thumbnail"
+
+    assert stage["thumbnail_sizes"] == [
+        {"width": 640, "height": 480, "url": f"{base}?size=640"},
+        {"width": 1280, "height": 960, "url": f"{base}?size=1280"},
+    ]
+    small = client.get(base)
+    medium = client.get(f"{base}?size=640")
+    assert medium.status_code == 200
+    assert medium.headers["content-type"] == "image/webp"
+    # Each size has its own cache key, so one's 304 is never taken for another's.
+    assert medium.headers["etag"] != small.headers["etag"]
+    assert (
+        client.get(
+            f"{base}?size=640", headers={"If-None-Match": small.headers["etag"]}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"{base}?size=640", headers={"If-None-Match": medium.headers["etag"]}
+        ).status_code
+        == 304
+    )
+
+
+def test_a_size_the_photo_does_not_have_is_not_found() -> None:
+    """A small photo has no larger thumbnails; nor does an unknown size exist."""
+    small_app, _, _ = _app_with_in_memory_media()
+    small = TestClient(small_app)
+    stage = small.post(
+        "/api/v1/media",
+        files={"file": ("f.jpg", TINY_JPEG, "image/jpeg")},
+    ).json()
+    big_app, _, _ = _app_with_in_memory_media(longest_side=3000)
+    big = TestClient(big_app)
+    stage_big = big.post(
+        "/api/v1/media",
+        files={"file": ("f.jpg", TINY_JPEG, "image/jpeg")},
+    ).json()
+
+    assert stage["thumbnail_sizes"] == []
+    assert (
+        small.get(f"/api/v1/media/{stage['id']}/thumbnail?size=640").status_code == 404
+    )
+    assert (
+        big.get(f"/api/v1/media/{stage_big['id']}/thumbnail?size=999").status_code
+        == 404
+    )
 
 
 def test_stream_thumbnail_returns_404_when_no_thumbnail() -> None:

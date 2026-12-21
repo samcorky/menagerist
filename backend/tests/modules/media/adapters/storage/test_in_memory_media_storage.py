@@ -88,3 +88,27 @@ async def test_copy_without_a_thumbnail_copies_just_the_bytes() -> None:
 
     assert storage._files[(target, "attached")] == b"photo"
     assert (target, "attached") not in storage._thumbnails
+
+
+async def test_larger_thumbnails_move_copy_and_go_with_their_asset() -> None:
+    """Each larger thumbnail follows the file between buckets, copies and deletes."""
+    storage = InMemoryMediaStorage()
+    source, target = _asset(), _asset()
+    await storage.store(source.id, MediaStatus.STAGED, _stream(b"photo"))
+    await storage.store_thumbnail(source.id, MediaStatus.STAGED, b"small")
+    await storage.store_thumbnail(source.id, MediaStatus.STAGED, b"medium", size=640)
+
+    await storage.move(source.id, MediaStatus.STAGED, MediaStatus.ATTACHED)
+    await storage.copy(source.id, target.id, MediaStatus.ATTACHED)
+
+    async def read(asset: MediaAsset, size: int | None) -> bytes:
+        stream = storage.retrieve_thumbnail(asset.id, MediaStatus.ATTACHED, size=size)
+        return b"".join([c async for c in stream])
+
+    assert [await read(a, s) for a in (source, target) for s in (None, 640)] == [
+        b"small",
+        b"medium",
+    ] * 2
+    await storage.delete(source.id, MediaStatus.ATTACHED)
+    assert await read(source, 640) == b""
+    assert await read(target, 640) == b"medium"

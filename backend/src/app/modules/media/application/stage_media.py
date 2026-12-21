@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.store_thumbnail_sizes import store_thumbnail_sizes
 from app.modules.media.application.stored_location import strip_stored_location
 from app.modules.media.domain.content_type_safety import (
     guessed_type_matches,
@@ -146,6 +147,13 @@ class StageMedia(CommandHandler[MediaUnitOfWork, StageMediaCommand, MediaAsset])
                     sha256=hashlib.sha256(result.data).hexdigest(),
                     width=result.width,
                     height=result.height,
+                    sizes=await store_thumbnail_sizes(
+                        self._image_processor,
+                        self._storage,
+                        asset_id,
+                        MediaStatus.STAGED,
+                        thumbnail_data,
+                    ),
                 )
 
         async with self._uow as repos:

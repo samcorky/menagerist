@@ -11,6 +11,7 @@ import structlog
 
 from app.modules.media.domain.errors import MediaFileTooLargeError
 from app.modules.media.domain.media_asset import MediaStatus
+from app.modules.media.domain.thumbnail_sizes import THUMBNAIL_SIZES
 from app.modules.media.ports.media_storage import StoredFile
 
 if TYPE_CHECKING:
@@ -21,6 +22,8 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 _CHUNK_SIZE = 64 * 1024
+# The small thumbnail, then each larger one: every thumbnail an asset can have.
+_THUMBNAILS: tuple[int | None, ...] = (None, *THUMBNAIL_SIZES)
 
 
 # Windows refuses to replace a file another request is still reading; wait for it.
@@ -55,9 +58,14 @@ class LocalFilesystemMediaStorage:
         """Return sharded path for asset_id in bucket status."""
         return self._base / status.value / self._shard(asset_id) / str(asset_id)
 
-    def _thumb_path(self, asset_id: uuid.UUID, status: MediaStatus) -> Path:
-        """Return thumbnail sibling path for asset_id."""
-        return self._path(asset_id, status).with_suffix(".thumb")
+    def _thumb_path(
+        self, asset_id: uuid.UUID, status: MediaStatus, size: int | None = None
+    ) -> Path:
+        """Return thumbnail sibling path; a larger one has its size in the name."""
+        path = self._path(asset_id, status)
+        if size is None:
+            return path.with_suffix(".thumb")
+        return path.with_name(f"{path.name}.{size}.thumb")
 
     async def store(
         self,
@@ -115,10 +123,11 @@ class LocalFilesystemMediaStorage:
         dst = self._path(asset_id, to_status)
         await asyncio.to_thread(dst.parent.mkdir, parents=True, exist_ok=True)
         await asyncio.to_thread(os.replace, str(src), str(dst))
-        src_thumb = self._thumb_path(asset_id, from_status)
-        dst_thumb = self._thumb_path(asset_id, to_status)
-        with suppress(FileNotFoundError):
-            await asyncio.to_thread(os.replace, str(src_thumb), str(dst_thumb))
+        for size in _THUMBNAILS:
+            src_thumb = self._thumb_path(asset_id, from_status, size)
+            dst_thumb = self._thumb_path(asset_id, to_status, size)
+            with suppress(FileNotFoundError):
+                await asyncio.to_thread(os.replace, str(src_thumb), str(dst_thumb))
 
     async def copy(
         self, source_id: uuid.UUID, target_id: uuid.UUID, status: MediaStatus
@@ -133,11 +142,12 @@ class LocalFilesystemMediaStorage:
         await self._copy_file(
             self._path(source_id, status), self._path(target_id, status)
         )
-        with suppress(FileNotFoundError):
-            await self._copy_file(
-                self._thumb_path(source_id, status),
-                self._thumb_path(target_id, status),
-            )
+        for size in _THUMBNAILS:
+            with suppress(FileNotFoundError):
+                await self._copy_file(
+                    self._thumb_path(source_id, status, size),
+                    self._thumb_path(target_id, status, size),
+                )
 
     @staticmethod
     async def _copy_file(src: Path, dst: Path) -> None:
@@ -163,7 +173,7 @@ class LocalFilesystemMediaStorage:
         path = self._path(asset_id, status)
         for file in (
             path,
-            self._thumb_path(asset_id, status),
+            *(self._thumb_path(asset_id, status, size) for size in _THUMBNAILS),
             # An interrupted upload leaves its half-written file behind.
             path.with_suffix(".tmp"),
         ):
@@ -182,6 +192,8 @@ class LocalFilesystemMediaStorage:
         asset_id: uuid.UUID,
         status: MediaStatus,
         data: bytes,
+        *,
+        size: int | None = None,
     ) -> None:
         """Write thumbnail bytes atomically alongside the original file."""
         logger.debug(
@@ -190,7 +202,7 @@ class LocalFilesystemMediaStorage:
             status=status.value,
             size_bytes=len(data),
         )
-        path = self._thumb_path(asset_id, status)
+        path = self._thumb_path(asset_id, status, size)
         await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
         tmp = path.parent / (path.name + ".tmp")
         try:
@@ -203,11 +215,11 @@ class LocalFilesystemMediaStorage:
             raise
 
     def retrieve_thumbnail(
-        self, asset_id: uuid.UUID, status: MediaStatus
+        self, asset_id: uuid.UUID, status: MediaStatus, *, size: int | None = None
     ) -> AsyncGenerator[bytes]:
         """Return an async generator that streams the thumbnail bytes."""
         logger.debug("retrieving thumbnail", asset_id=asset_id, status=status.value)
-        return self._stream_file_at(self._thumb_path(asset_id, status))
+        return self._stream_file_at(self._thumb_path(asset_id, status, size))
 
     async def _stream_file_at(self, path: Path) -> AsyncGenerator[bytes]:
         async with aiofiles.open(path, "rb") as f:
