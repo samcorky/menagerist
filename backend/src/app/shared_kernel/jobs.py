@@ -66,8 +66,9 @@ class JobResult:
         )
 
 
-# The kinds a run's inputs can be, from the field types an item's attributes use.
-INPUT_TYPES = frozenset({"string", "number", "integer", "boolean"})
+# The kinds a run's inputs can be, from the field types an item's attributes use (the
+# form draws them with the same inputs; a whole number is a number with `multipleOf`).
+INPUT_TYPES = frozenset({"string", "number", "boolean"})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)

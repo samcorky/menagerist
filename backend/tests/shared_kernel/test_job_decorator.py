@@ -97,7 +97,7 @@ def test_arguments_take_the_declared_defaults_unless_given() -> None:
         job_key="x",
         inputs=_inputs(
             dry_run={"type": "boolean", "default": False},
-            days={"type": "integer", "default": 30},
+            days={"type": "number", "default": 30},
         ),
     )
     assert job.arguments_with_defaults({}) == {"dry_run": False, "days": 30}

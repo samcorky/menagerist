@@ -50,7 +50,7 @@ PURGE = JobDefinition(
         "type": "object",
         "properties": {
             "dry_run": {"type": "boolean", "default": False},
-            "days": {"type": "integer", "default": 30},
+            "days": {"type": "number", "default": 30},
         },
     },
     run_now_requires={"dry_run": True},

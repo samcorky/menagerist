@@ -14,7 +14,7 @@ SCHEMA = {
     "type": "object",
     "properties": {
         "dry_run": {"type": "boolean", "default": False},
-        "days": {"type": "integer", "minimum": 0, "default": 0},
+        "days": {"type": "number", "multipleOf": 1, "minimum": 0, "default": 0},
         "label": {"type": "string", "default": ""},
         "ratio": {"type": "number", "default": 1.5},
     },
@@ -43,7 +43,7 @@ def test_values_that_fit_are_accepted(
 
 @pytest.mark.parametrize(
     "values",
-    [{"dry_run": "yes"}, {"days": "7"}, {"days": 1.5}, {"label": 3}, {"dry_run": 1}],
+    [{"dry_run": "yes"}, {"days": "7"}, {"label": 3}, {"dry_run": 1}],
 )
 def test_values_of_the_wrong_type_are_refused(
     validator: GraphJobInputValidator | InMemoryJobInputValidator,
@@ -54,10 +54,13 @@ def test_values_of_the_wrong_type_are_refused(
         validator.validate(SCHEMA, values)
 
 
-def test_the_item_validator_also_checks_ranges() -> None:
-    """The shared validation brings bounds with it, such as a minimum age."""
+@pytest.mark.parametrize("days", [-1, 1.5])
+def test_the_item_validator_also_checks_ranges_and_whole_numbers(
+    days: float,
+) -> None:
+    """The shared validation brings bounds, such as a whole, non-negative age."""
     with pytest.raises(ValidationError):
-        GraphJobInputValidator().validate(SCHEMA, {"days": -1})
+        GraphJobInputValidator().validate(SCHEMA, {"days": days})
 
 
 def test_an_input_the_job_does_not_declare_is_refused(

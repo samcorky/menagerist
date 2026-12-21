@@ -337,7 +337,7 @@ def _purge_registry() -> JobRegistry:
                     "type": "object",
                     "properties": {
                         "dry_run": {"type": "boolean", "default": False},
-                        "days": {"type": "integer", "default": 30},
+                        "days": {"type": "number", "default": 30},
                     },
                 },
                 run_now_requires={"dry_run": True},
@@ -347,7 +347,7 @@ def _purge_registry() -> JobRegistry:
                 job_key="options",
                 inputs={
                     "type": "object",
-                    "properties": {"days": {"type": "integer", "default": 30}},
+                    "properties": {"days": {"type": "number", "default": 30}},
                 },
             ),
         ]

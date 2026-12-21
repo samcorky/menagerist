@@ -34,7 +34,8 @@ if TYPE_CHECKING:
                     "default": False,
                 },
                 "older_than_days": {
-                    "type": "integer",
+                    "type": "number",
+                    "multipleOf": 1,
                     "title": "Older than (days)",
                     "description": (
                         "Count what was deleted more than this many days ago. "
@@ -65,7 +66,8 @@ async def purge_deleted_content(
     """
     arguments = arguments or {}
     dry_run = bool(arguments.get("dry_run", False))
-    days = arguments.get("older_than_days") or get_retention_settings().deleted_days
+    days = int(arguments.get("older_than_days") or 0)
+    days = days or get_retention_settings().deleted_days
     cutoff = datetime.now(UTC) - timedelta(days=days)
     result = await build_purge_deleted_content().handle(
         PurgeDeletedContentCommand(older_than=cutoff, dry_run=dry_run), actor

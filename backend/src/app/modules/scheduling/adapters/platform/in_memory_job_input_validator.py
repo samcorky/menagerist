@@ -10,7 +10,6 @@ if TYPE_CHECKING:
 _TYPES: dict[str, tuple[type, ...]] = {
     "string": (str,),
     "boolean": (bool,),
-    "integer": (int,),
     "number": (int, float),
 }
 

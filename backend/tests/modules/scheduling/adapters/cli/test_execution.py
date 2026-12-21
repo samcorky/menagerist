@@ -463,7 +463,7 @@ async def test_a_handler_that_declares_arguments_gets_defaults_and_choices() -> 
             "type": "object",
             "properties": {
                 "dry_run": {"type": "boolean", "default": False},
-                "days": {"type": "integer", "default": 30},
+                "days": {"type": "number", "default": 30},
             },
         },
     )
