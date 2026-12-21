@@ -98,7 +98,15 @@ def check_content_not_modified(request: Request, asset: MediaAsset) -> Response 
     )
 
 
-def thumbnail_cache_headers(asset: MediaAsset) -> dict[str, str]:
+def _thumbnail_etag_hash(asset: MediaAsset, size: int | None) -> str:
+    """The key a thumbnail is cached under: its own hash, and which size it is."""
+    own = asset.thumbnail_sha256 or asset.sha256
+    return own if size is None else f"{own}-{size}"
+
+
+def thumbnail_cache_headers(
+    asset: MediaAsset, size: int | None = None
+) -> dict[str, str]:
     """Revalidating cache headers for a generated thumbnail, keyed on its own hash.
 
     A thumbnail's bytes can change independently of the original file it was
@@ -112,16 +120,17 @@ def thumbnail_cache_headers(asset: MediaAsset) -> dict[str, str]:
 
     Falls back to `asset.sha256` for thumbnails generated before
     `thumbnail_sha256` existed (nullable, unbackfilled); they get their own
-    key the next time they're regenerated.
+    key the next time they're regenerated. A larger thumbnail (`size`) is cached
+    under the same hash and its size, so each size has its own key.
     """
     return _cache_headers(
-        etag_hash=asset.thumbnail_sha256 or asset.sha256,
+        etag_hash=_thumbnail_etag_hash(asset, size),
         last_modified=asset.created_at,
     )
 
 
 def check_thumbnail_not_modified(
-    request: Request, asset: MediaAsset
+    request: Request, asset: MediaAsset, size: int | None = None
 ) -> Response | None:
     """Return a bare 304 if the client's cached thumbnail is still current.
 
@@ -130,6 +139,6 @@ def check_thumbnail_not_modified(
     """
     return _check_not_modified(
         request,
-        etag_hash=asset.thumbnail_sha256 or asset.sha256,
+        etag_hash=_thumbnail_etag_hash(asset, size),
         last_modified=asset.created_at,
     )

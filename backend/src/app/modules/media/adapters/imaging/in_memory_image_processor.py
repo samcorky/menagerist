@@ -11,7 +11,10 @@ class InMemoryImageProcessor:
         generate_result: bool = True,
         fake_thumbnail_bytes: bytes = b"fake-webp-thumbnail",
         too_large: bool = False,
+        longest_side: int = 320,
     ) -> None:
+        # The picture's own longest side: a thumbnail is never bigger than it.
+        self._longest_side = longest_side
         self._generate_result = generate_result
         self._too_large = too_large
         self._fake_thumbnail_bytes = fake_thumbnail_bytes
@@ -34,7 +37,7 @@ class InMemoryImageProcessor:
             raise ImageTooLargeError("That image has too many pixels.")
         if not self._generate_result or not data:
             return None
-        width = min(max_dimension, 320)
+        width = min(max_dimension, self._longest_side)
         return ThumbnailResult(
             data=self._fake_thumbnail_bytes, width=width, height=width * 3 // 4
         )

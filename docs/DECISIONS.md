@@ -3149,3 +3149,13 @@ After six hours or more away, Home shows a dismissable "Since you were last here
 The server does it, before the search ranks and cuts: `ListNodesQuery.exclude_ids` goes to the search engine as `exclude_ids` on `search` and `search_count`. Doing it in the browser would leave fewer rows than the cap and could hide real matches that ranked below the examples. The filter is answered by the engine, so it is refused with `ids` or a sort the engine lacks, rather than ignored.
 
 Only the popup follows it. The Items page keeps its own Examples filter as the way to include or exclude examples there, and "See all results in Items" opens that page. Someone who may not read example packs has none to hide, so the setting changes nothing for them. The Example packs group in the popup lists packs that can be installed, not their items, so it stays.
+
+## A photo is kept at several thumbnail sizes (2026-12-21)
+
+A photo is kept as its original, the small thumbnail every photo has (320 pixels on the longest side), and, where the photo is big enough, a 640 and a 1280 one (#541). The asset response lists the larger ones in `thumbnail_sizes`, each with its width, height and address (`/thumbnail?size=640`), and the browser chooses between them with `srcset` and `sizes`.
+
+They are made when a photo is staged and by the thumbnail regeneration run, which gives an older photo its sizes; until then it has none and keeps working from its one thumbnail. A thumbnail is never enlarged, so a size is kept only for a photo at least that big, and the first size a photo is too small for ends the list. Each size has its own cache key, from the thumbnail's hash and its size.
+
+WebP only: AVIF costs far more to encode on a self-hosted server. Generating the files ahead of time keeps image work off the request path, at the price of disk space: on pictures of 0.5 to 1 MB, the two larger sizes add roughly 100 to 280 KB, and a phone photo is several times bigger than that. Backups leave thumbnails out, as before, so the sizes cost nothing there; an imported photo has none until its thumbnails are regenerated.
+
+The item page's cover and the gallery's tiles use them. A photo with sizes shows its largest thumbnail where the original was shown before, and the original is left to the viewer, so a phone no longer downloads a full-size file for a cover. The covers on cards and in lists come from the list responses, which carry one thumbnail address; giving them sizes means widening those responses, which is left for later.

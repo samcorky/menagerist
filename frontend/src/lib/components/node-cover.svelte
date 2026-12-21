@@ -4,6 +4,7 @@
 	import { holdShape, rememberShape } from '$lib/cover-shape';
 	import { enrichmentProviders } from '$lib/provider-labels';
 	import { sourceLabel } from '$lib/source-pictures';
+	import { COVER_SIZES, largestThumbnail, thumbnailSrcset } from '$lib/thumbnail-sizes';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 
 	let {
@@ -55,7 +56,13 @@
 					if (!cover) return null;
 					return {
 						thumb: cover.thumbnail_url ?? cover.content_url ?? null,
-						full: cover.content_url ?? cover.thumbnail_url ?? null,
+						// Where the thumbnails of several sizes are kept, the page shows one of those and
+						// leaves the original, which can be many times larger, to the viewer.
+						full:
+							(cover.thumbnail_sizes.length > 0 ? largestThumbnail(cover) : cover.content_url) ??
+							cover.thumbnail_url ??
+							null,
+						srcset: thumbnailSrcset(cover),
 						// The thumbnail's size gives the picture's shape before any of it loads.
 						width: cover.thumbnail_width ?? undefined,
 						height: cover.thumbnail_height ?? undefined,
@@ -252,6 +259,8 @@
 					/>
 					<img
 						src={cover.full}
+						srcset={cover.srcset}
+						sizes={cover.srcset ? COVER_SIZES : undefined}
 						width={cover.width}
 						height={cover.height}
 						alt=""

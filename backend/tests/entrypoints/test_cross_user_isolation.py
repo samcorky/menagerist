@@ -595,6 +595,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
 QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
     "q": lambda _: "xenomorph",
     "since": lambda _: "2000-01-01T00:00:00Z",
+    "size": lambda _: "640",
     "type": lambda _: "film",
     "favourite": lambda _: "true",
     "connections": lambda _: "true",
@@ -1038,7 +1039,7 @@ class World:
             devices=InMemoryDeviceRepository(),
         )
         storage = InMemoryMediaStorage()
-        processor = InMemoryImageProcessor()
+        processor = InMemoryImageProcessor(longest_side=1000)
 
         def graph_target(
             actor: Annotated[Actor, Depends(get_current_actor)],

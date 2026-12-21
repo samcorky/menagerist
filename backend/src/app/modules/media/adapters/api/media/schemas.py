@@ -156,6 +156,7 @@ class UpdateMediaRequest(RequestModel):
         return UpdateMediaCommand(asset_id=asset_id, filename=self.filename)
 
 
+_THUMB = "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail"
 _EXAMPLE: dict[str, Any] = {
     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
     "filename": "cover.jpg",
@@ -167,6 +168,13 @@ _EXAMPLE: dict[str, Any] = {
     "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
     "thumbnail_width": 320,
     "thumbnail_height": 240,
+    "thumbnail_sizes": [
+        {
+            "width": 640,
+            "height": 480,
+            "url": _THUMB + "?size=640",
+        }
+    ],
     "source_provider": "tmdb",
     "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
     "created_at": "2026-09-07T10:00:00Z",
@@ -202,6 +210,46 @@ class MediaLocationResponse(BaseModel):
         return cls(location=PhotoPoint(lat=point[0], lon=point[1]) if point else None)
 
 
+class ThumbnailSizeResponse(BaseModel):
+    """One of the larger thumbnails kept beside a photo's small one."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "width": 640,
+                    "height": 480,
+                    "url": _THUMB + "?size=640",
+                }
+            ]
+        }
+    )
+
+    width: int = Field(description="Its width in pixels, upright.")
+    height: int = Field(description="Its height in pixels, upright.")
+    url: str = Field(description="Where to fetch it.")
+
+
+def _thumbnail_sizes(asset: MediaAsset) -> list[ThumbnailSizeResponse]:
+    """The larger thumbnails, each with the shape the small one has.
+
+    A thumbnail is scaled until its longest side is `size`, so its other side follows
+    from the small thumbnail's shape, to the pixel.
+    """
+    width, height = asset.thumbnail_width, asset.thumbnail_height
+    if not width or not height:
+        return []
+    longest = max(width, height)
+    return [
+        ThumbnailSizeResponse(
+            width=round(width * size / longest),
+            height=round(height * size / longest),
+            url=f"/api/v1/media/{asset.id}/thumbnail?size={size}",
+        )
+        for size in asset.thumbnail_sizes
+    ]
+
+
 class MediaAssetResponse(BaseModel):
     """A media asset as returned by the API."""
 
@@ -222,6 +270,11 @@ class MediaAssetResponse(BaseModel):
     )
     thumbnail_height: int | None = Field(
         description="The thumbnail's height in pixels, upright; null if not known."
+    )
+    thumbnail_sizes: list[ThumbnailSizeResponse] = Field(
+        description="Larger thumbnails of the same picture, smallest first, for a "
+        + "screen to choose between (`srcset`). Empty for a small picture, and for "
+        + "one whose thumbnails have not been regenerated since these were added."
     )
     source_provider: str | None = Field(
         description="The key of the source it was kept from, such as `tmdb`; null for "
@@ -261,6 +314,7 @@ class MediaAssetResponse(BaseModel):
             ),
             thumbnail_width=asset.thumbnail_width,
             thumbnail_height=asset.thumbnail_height,
+            thumbnail_sizes=_thumbnail_sizes(asset),
             source_provider=asset.source_provider,
             source_ref=asset.source_ref,
             created_at=asset.created_at,
@@ -294,6 +348,11 @@ class NodeMediaItemResponse(BaseModel):
     )
     thumbnail_height: int | None = Field(
         description="The thumbnail's height in pixels, upright; null if not known."
+    )
+    thumbnail_sizes: list[ThumbnailSizeResponse] = Field(
+        description="Larger thumbnails of the same picture, smallest first, for a "
+        + "screen to choose between (`srcset`). Empty for a small picture, and for "
+        + "one whose thumbnails have not been regenerated since these were added."
     )
     source_provider: str | None = Field(
         description="The key of the source it was kept from, such as `tmdb`; null for "

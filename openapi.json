@@ -17108,6 +17108,13 @@
                   "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
+                  "thumbnail_sizes": [
+                    {
+                      "height": 480,
+                      "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                      "width": 640
+                    }
+                  ],
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                   "thumbnail_width": 320,
                   "updated_at": "2026-09-07T10:00:00Z"
@@ -17763,6 +17770,13 @@
                   "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
+                  "thumbnail_sizes": [
+                    {
+                      "height": 480,
+                      "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                      "width": 640
+                    }
+                  ],
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                   "thumbnail_width": 320,
                   "updated_at": "2026-09-07T10:00:00Z"
@@ -18105,6 +18119,13 @@
                   "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
+                  "thumbnail_sizes": [
+                    {
+                      "height": 480,
+                      "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                      "width": 640
+                    }
+                  ],
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                   "thumbnail_width": 320,
                   "updated_at": "2026-09-07T10:00:00Z"
@@ -19157,7 +19178,7 @@
           "Media"
         ],
         "summary": "Stream Media Thumbnail",
-        "description": "Stream the WEBP thumbnail for a media asset.\n\nReturns 404 via ``ThumbnailNotAvailableError`` if the asset was not\neligible for thumbnail generation (e.g. non-image, SVG, or oversized).\n\n**Requires permission:** `media:item:read`",
+        "description": "Stream the WEBP thumbnail for a media asset.\n\nReturns 404 via ``ThumbnailNotAvailableError`` if the asset was not\neligible for thumbnail generation (e.g. non-image, SVG, or oversized), or has\nno thumbnail of the `size` asked for.\n\n**Requires permission:** `media:item:read`",
         "operationId": "stream_media_thumbnail",
         "security": [
           {
@@ -19179,6 +19200,24 @@
               "title": "Asset Id"
             },
             "description": "The media asset's id."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which thumbnail: the longest side of one of the larger ones listed in the asset's `thumbnail_sizes`. Without it, the small one every picture has.",
+              "title": "Size"
+            },
+            "description": "Which thumbnail: the longest side of one of the larger ones listed in the asset's `thumbnail_sizes`. Without it, the small one every picture has."
           }
         ],
         "responses": {
@@ -20540,6 +20579,13 @@
                   "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
+                  "thumbnail_sizes": [
+                    {
+                      "height": 480,
+                      "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                      "width": 640
+                    }
+                  ],
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                   "thumbnail_width": 320,
                   "updated_at": "2026-09-07T10:00:00Z"
@@ -20768,6 +20814,13 @@
                   "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                   "status": "attached",
                   "thumbnail_height": 240,
+                  "thumbnail_sizes": [
+                    {
+                      "height": 480,
+                      "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                      "width": 640
+                    }
+                  ],
                   "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                   "thumbnail_width": 320,
                   "updated_at": "2026-09-07T10:00:00Z"
@@ -21004,6 +21057,13 @@
                     "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                     "status": "attached",
                     "thumbnail_height": 240,
+                    "thumbnail_sizes": [
+                      {
+                        "height": 480,
+                        "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                        "width": 640
+                      }
+                    ],
                     "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                     "thumbnail_width": 320,
                     "updated_at": "2026-09-07T10:00:00Z"
@@ -21197,6 +21257,13 @@
                     "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
                     "status": "attached",
                     "thumbnail_height": 240,
+                    "thumbnail_sizes": [
+                      {
+                        "height": 480,
+                        "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                        "width": 640
+                      }
+                    ],
                     "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
                     "thumbnail_width": 320,
                     "updated_at": "2026-09-07T10:00:00Z"
@@ -58281,6 +58348,14 @@
             "title": "Thumbnail Height",
             "description": "The thumbnail's height in pixels, upright; null if not known."
           },
+          "thumbnail_sizes": {
+            "items": {
+              "$ref": "#/components/schemas/ThumbnailSizeResponse"
+            },
+            "type": "array",
+            "title": "Thumbnail Sizes",
+            "description": "Larger thumbnails of the same picture, smallest first, for a screen to choose between (`srcset`). Empty for a small picture, and for one whose thumbnails have not been regenerated since these were added."
+          },
           "source_provider": {
             "anyOf": [
               {
@@ -58341,6 +58416,7 @@
           "thumbnail_url",
           "thumbnail_width",
           "thumbnail_height",
+          "thumbnail_sizes",
           "source_provider",
           "source_ref",
           "created_at",
@@ -58361,6 +58437,13 @@
             "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
             "status": "attached",
             "thumbnail_height": 240,
+            "thumbnail_sizes": [
+              {
+                "height": 480,
+                "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                "width": 640
+              }
+            ],
             "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
             "thumbnail_width": 320,
             "updated_at": "2026-09-07T10:00:00Z"
@@ -59675,6 +59758,14 @@
             "title": "Thumbnail Height",
             "description": "The thumbnail's height in pixels, upright; null if not known."
           },
+          "thumbnail_sizes": {
+            "items": {
+              "$ref": "#/components/schemas/ThumbnailSizeResponse"
+            },
+            "type": "array",
+            "title": "Thumbnail Sizes",
+            "description": "Larger thumbnails of the same picture, smallest first, for a screen to choose between (`srcset`). Empty for a small picture, and for one whose thumbnails have not been regenerated since these were added."
+          },
           "source_provider": {
             "anyOf": [
               {
@@ -59758,6 +59849,7 @@
           "thumbnail_url",
           "thumbnail_width",
           "thumbnail_height",
+          "thumbnail_sizes",
           "source_provider",
           "source_ref",
           "created_at",
@@ -59782,6 +59874,13 @@
             "source_ref": "pXo5T1zUjwFSBVlbJGV9ZmFMYmZ.jpg",
             "status": "attached",
             "thumbnail_height": 240,
+            "thumbnail_sizes": [
+              {
+                "height": 480,
+                "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+                "width": 640
+              }
+            ],
             "thumbnail_url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail",
             "thumbnail_width": 320,
             "updated_at": "2026-09-07T10:00:00Z"
@@ -65149,6 +65248,40 @@
           {
             "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
             "version": "2026-11-30T12:00:09Z"
+          }
+        ]
+      },
+      "ThumbnailSizeResponse": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width",
+            "description": "Its width in pixels, upright."
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height",
+            "description": "Its height in pixels, upright."
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where to fetch it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "url"
+        ],
+        "title": "ThumbnailSizeResponse",
+        "description": "One of the larger thumbnails kept beside a photo's small one.",
+        "examples": [
+          {
+            "height": 480,
+            "url": "/api/v1/media/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20/thumbnail?size=640",
+            "width": 640
           }
         ]
       },

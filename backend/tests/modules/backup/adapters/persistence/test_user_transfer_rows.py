@@ -163,6 +163,7 @@ def test_import_stamps_ownership_and_regenerates_derived_fields() -> None:
             "thumbnail_sha256": "old",
             "thumbnail_width": 320,
             "thumbnail_height": 240,
+            "thumbnail_sizes": [640],
         },
         actor,
     )
@@ -171,6 +172,7 @@ def test_import_stamps_ownership_and_regenerates_derived_fields() -> None:
         "thumbnail_sha256": None,
         "thumbnail_width": None,
         "thumbnail_height": None,
+        "thumbnail_sizes": [],
         "owner_id": actor,
     }
 

@@ -36,6 +36,7 @@ def asset_to_domain(model: MediaAssetModel) -> MediaAsset:
         source_ref=model.source_ref,
         thumbnail_width=model.thumbnail_width,
         thumbnail_height=model.thumbnail_height,
+        thumbnail_sizes=tuple(model.thumbnail_sizes),
         position=(
             (model.position_lat, model.position_lon)
             if model.position_lat is not None and model.position_lon is not None
@@ -62,6 +63,7 @@ def _to_model(asset: MediaAsset) -> MediaAssetModel:
         source_ref=asset.source_ref,
         thumbnail_width=asset.thumbnail_width,
         thumbnail_height=asset.thumbnail_height,
+        thumbnail_sizes=list(asset.thumbnail_sizes),
         position_lat=asset.position[0] if asset.position else None,
         position_lon=asset.position[1] if asset.position else None,
         created_at=asset.created_at,

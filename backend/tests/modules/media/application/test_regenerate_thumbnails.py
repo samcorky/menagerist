@@ -180,3 +180,19 @@ async def test_skips_an_image_that_is_too_large_to_decode() -> None:
 
     assert count == 0
     assert (asset.id, "attached") not in storage._thumbnails
+
+
+async def test_regenerating_gives_an_older_photo_its_larger_thumbnails() -> None:
+    """A photo made before the larger sizes existed gets them on a regeneration run."""
+    use_case, repo, storage = _make_use_case(
+        image_processor=InMemoryImageProcessor(longest_side=2000)
+    )
+    asset = await _add_attached(repo, storage)
+    assert asset.thumbnail_sizes == ()
+
+    await use_case.handle(RegenerateThumbnailsCommand(), SYSTEM_ACTOR)
+
+    updated = await repo.get(asset.id, scope=ContentFilter.everyone())
+    assert updated is not None
+    assert updated.thumbnail_sizes == (640, 1280)
+    assert (asset.id, "attached", 1280) in storage._larger

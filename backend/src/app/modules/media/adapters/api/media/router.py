@@ -458,25 +458,36 @@ async def stream_media_thumbnail(
     get_use_case: Annotated[GetMedia, Depends(get_get_media_use_case)],
     storage: Annotated[MediaStoragePort, Depends(get_media_storage)],
     actor: Annotated[Actor, Depends(get_current_actor)],
+    size: Annotated[
+        int | None,
+        Query(
+            description="Which thumbnail: the longest side of one of the larger ones "
+            + "listed in the asset's `thumbnail_sizes`. Without it, the small one "
+            + "every picture has."
+        ),
+    ] = None,
 ) -> StreamingResponse | Response:
     """Stream the WEBP thumbnail for a media asset.
 
     Returns 404 via ``ThumbnailNotAvailableError`` if the asset was not
-    eligible for thumbnail generation (e.g. non-image, SVG, or oversized).
+    eligible for thumbnail generation (e.g. non-image, SVG, or oversized), or has
+    no thumbnail of the `size` asked for.
     """
     asset = await get_use_case.handle(GetMediaQuery(asset_id=asset_id), actor)
-    if not asset.has_thumbnail:
+    if not asset.has_thumbnail or (
+        size is not None and size not in asset.thumbnail_sizes
+    ):
         raise ThumbnailNotAvailableError(f"No thumbnail available for asset {asset_id}")
-    if not_modified := check_thumbnail_not_modified(request, asset):
+    if not_modified := check_thumbnail_not_modified(request, asset, size):
         return not_modified
     return StreamingResponse(
-        storage.retrieve_thumbnail(asset.id, asset.status),
+        storage.retrieve_thumbnail(asset.id, asset.status, size=size),
         media_type="image/webp",
         headers={
             "Content-Disposition": content_disposition(
                 "inline", f"{asset.filename}.webp"
             ),
-            **thumbnail_cache_headers(asset),
+            **thumbnail_cache_headers(asset, size),
         },
     )
 

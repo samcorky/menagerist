@@ -248,3 +248,21 @@ async def test_existing_ids_is_unscoped_and_ignores_unknown_ids(repos: Repos) ->
 
     assert found == {mine.id, theirs.id}
     assert await repos.assets.existing_ids(set()) == set()
+
+
+async def test_thumbnail_sizes_round_trip(repos: Repos) -> None:
+    """The larger thumbnails an asset has are kept, and an older asset has none."""
+    plain, sized = _asset(ALICE), _asset(ALICE)
+    sized.mark_thumbnail_generated(sha256="t", width=320, height=240, sizes=(640, 1280))
+    await repos.assets.add(plain)
+    await repos.assets.add(sized)
+
+    stored_plain = await repos.assets.get(plain.id, scope=A)
+    stored_sized = await repos.assets.get(sized.id, scope=A)
+
+    assert stored_plain is not None
+    assert stored_sized is not None
+    assert (stored_plain.thumbnail_sizes, stored_sized.thumbnail_sizes) == (
+        (),
+        (640, 1280),
+    )

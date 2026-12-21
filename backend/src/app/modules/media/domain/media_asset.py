@@ -44,6 +44,10 @@ class MediaAsset(Identifiable, Owned, Timestamped):
     # picture's. None for an asset with no thumbnail, or one made before it was kept.
     thumbnail_width: int | None = None
     thumbnail_height: int | None = None
+    # The longest sides of the larger thumbnails kept beside it (`THUMBNAIL_SIZES`),
+    # smallest first; only those the picture is big enough for. Empty for an asset
+    # made before they existed, until its thumbnails are regenerated.
+    thumbnail_sizes: tuple[int, ...] = ()
     # Where the file came from when a person kept a source's picture (the source's key
     # and its reference to the picture), so it can be credited. None for own uploads.
     source_provider: str | None = None
@@ -108,6 +112,7 @@ class MediaAsset(Identifiable, Owned, Timestamped):
             thumbnail_sha256=self.thumbnail_sha256,
             thumbnail_width=self.thumbnail_width,
             thumbnail_height=self.thumbnail_height,
+            thumbnail_sizes=self.thumbnail_sizes,
             source_provider=self.source_provider,
             source_ref=self.source_ref,
             position=self.position,
@@ -164,7 +169,14 @@ class MediaAsset(Identifiable, Owned, Timestamped):
         self.status = MediaStatus.ATTACHED
         self.touch()
 
-    def mark_thumbnail_generated(self, *, sha256: str, width: int, height: int) -> None:
+    def mark_thumbnail_generated(
+        self,
+        *,
+        sha256: str,
+        width: int,
+        height: int,
+        sizes: tuple[int, ...] = (),
+    ) -> None:
         """Record that a thumbnail has been generated for this asset.
 
         `sha256` is the hash of the thumbnail's own bytes, not the
@@ -172,9 +184,11 @@ class MediaAsset(Identifiable, Owned, Timestamped):
         that regenerating one (e.g. a thumbnailing bug fix) changes its
         cache key even though the original file's `sha256` never does.
         `width` and `height` are the thumbnail's, so a page can reserve the
-        picture's shape before any of it has loaded.
+        picture's shape before any of it has loaded. `sizes` are the larger
+        thumbnails stored with it.
         """
         self.has_thumbnail = True
+        self.thumbnail_sizes = sizes
         self.thumbnail_sha256 = sha256
         self.thumbnail_width = width
         self.thumbnail_height = height
