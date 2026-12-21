@@ -23029,6 +23029,7 @@
                 "example": [
                   {
                     "active_run": {
+                      "arguments": {},
                       "created_at": "2026-10-28T03:00:00Z",
                       "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",
                       "job_key": "backup.create",
@@ -23041,6 +23042,7 @@
                     "job_key": "backup.create",
                     "lane": "heavy",
                     "last_run": {
+                      "arguments": {},
                       "created_at": "2026-10-28T03:00:00Z",
                       "finished_at": "2026-10-28T03:01:10Z",
                       "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",
@@ -23281,6 +23283,7 @@
                 },
                 "example": [
                   {
+                    "arguments": {},
                     "created_at": "2026-10-28T03:00:00Z",
                     "finished_at": "2026-10-28T03:01:10Z",
                     "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",
@@ -23432,7 +23435,7 @@
           "Scheduling"
         ],
         "summary": "Run Job Now",
-        "description": "Queue a run for the worker to pick up.\n\nA run already waiting or in progress is returned instead of stacking another.\n\n**Requires permission:** `scheduling:job:run`",
+        "description": "Queue a run for the worker to pick up.\n\nA run already waiting or in progress with the same options is returned instead\nof stacking another. A different set of options is a different run. Options are\nchecked against the job's `inputs`; a job that is only safe to start by hand\nwith certain values (a dry run) refuses any others with 409.\n\n**Requires permission:** `scheduling:job:run`",
         "operationId": "run_job_now",
         "security": [
           {
@@ -23452,6 +23455,18 @@
             "description": "The job's key, such as `backup`."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRunRequest",
+                "default": {
+                  "arguments": {}
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -23461,6 +23476,7 @@
                   "$ref": "#/components/schemas/JobRunResponse"
                 },
                 "example": {
+                  "arguments": {},
                   "created_at": "2026-10-28T03:00:00Z",
                   "finished_at": "2026-10-28T03:01:10Z",
                   "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",
@@ -23468,6 +23484,23 @@
                   "scheduled_for": "2026-10-28T03:00:00Z",
                   "started_at": "2026-10-28T03:00:02Z",
                   "status": "succeeded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value is not acceptable; the detail says which.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ValidationError",
+                  "status": 400,
+                  "detail": "days must be an integer",
+                  "instance": "https://menagerist.example/api/v1/scheduling/jobs/job_key/run"
                 }
               }
             }
@@ -57311,6 +57344,25 @@
             "title": "Confirm Required",
             "description": "Whether the interface should ask before running it by hand."
           },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs",
+            "description": "The options a manual run can be given, as an attributes schema with a default for each; null when the job has none."
+          },
+          "run_now_requires": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Run Now Requires",
+            "description": "Input values a manual run must have, for a job that is only safe to start by hand with them, such as a dry run. Empty when none."
+          },
           "schedule": {
             "anyOf": [
               {
@@ -57392,6 +57444,7 @@
         "examples": [
           {
             "active_run": {
+              "arguments": {},
               "created_at": "2026-10-28T03:00:00Z",
               "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",
               "job_key": "backup.create",
@@ -57404,6 +57457,7 @@
             "job_key": "backup.create",
             "lane": "heavy",
             "last_run": {
+              "arguments": {},
               "created_at": "2026-10-28T03:00:00Z",
               "finished_at": "2026-10-28T03:01:10Z",
               "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",
@@ -57419,6 +57473,60 @@
             "schedule": "0 3 * * *",
             "schedule_key": "backup.schedule",
             "title": "Back up everything"
+          }
+        ]
+      },
+      "JobResultResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What the run did, in a sentence."
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "Labelled counts behind the sentence, such as items removed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "message",
+          "counts"
+        ],
+        "title": "JobResultResponse",
+        "description": "What a run did: a sentence and a few labelled counts.",
+        "examples": [
+          {
+            "counts": {
+              "connections": 3,
+              "items": 12
+            },
+            "message": "Would remove 12 items and 3 connections."
+          }
+        ]
+      },
+      "JobRunRequest": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments",
+            "description": "Values for the job's `inputs`, by name. Anything left out takes its default. A job with no inputs takes none."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "JobRunRequest",
+        "description": "The options chosen for one manual run.",
+        "examples": [
+          {
+            "arguments": {
+              "dry_run": true
+            }
           }
         ]
       },
@@ -57511,6 +57619,23 @@
               }
             ],
             "description": "How far a running job has got, or where a failed one stopped. Empty once a run has succeeded."
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments",
+            "description": "The options this run was started with; empty when it had none."
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the run did, when the job reports it; null otherwise."
           }
         },
         "type": "object",
@@ -57525,6 +57650,7 @@
         "description": "One execution of a job.",
         "examples": [
           {
+            "arguments": {},
             "created_at": "2026-10-28T03:00:00Z",
             "finished_at": "2026-10-28T03:01:10Z",
             "id": "0198f3a2-7c1e-7a4b-9d2e-5b6c8f1a2b3c",

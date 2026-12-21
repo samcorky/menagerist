@@ -13,6 +13,9 @@ from uuid import uuid7
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.entrypoints.api.shared.bridges.job_input_validator import (
+    GraphJobInputValidator,
+)
 from app.modules.scheduling.adapters.cli.execution import JobExecutor
 from app.modules.scheduling.adapters.cli.worker import (
     DEFAULT_ABANDON_AFTER,
@@ -348,7 +351,10 @@ async def run_registered_job(
     """Submit and target only the requested run, then use the shared executor."""
     job = catalogue.registry.get(job_key)
     submitted = await RunJobNow(
-        create_scheduling_uow(factory), guard, catalogue.registry
+        create_scheduling_uow(factory),
+        guard,
+        catalogue.registry,
+        GraphJobInputValidator(),
     ).handle(RunJobNowCommand(job_key=job_key, now=datetime.now(UTC)), SYSTEM_ACTOR)
     worker_id = f"cli-{uuid7()}"
     with worker_log_context(worker_id):

@@ -1,9 +1,11 @@
 """Invoke registered handlers with guards and independent execution recording."""
 
 import asyncio
+import inspect
 import time
+from annotationlib import Format
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -33,11 +35,18 @@ if TYPE_CHECKING:
     )
     from app.modules.scheduling.domain.job_run import JobRun
     from app.modules.scheduling.ports.restore_guard import RestoreGuard
-    from app.shared_kernel.jobs import JobDefinition, JobHandler
+    from app.shared_kernel.jobs import JobDefinition, JobHandler, JobResult
     from app.shared_kernel.progress import ProgressReporter
 
 
 logger = structlog.get_logger(__name__)
+
+
+def accepts_arguments(handler: JobHandler) -> bool:
+    """Whether the handler declares an `arguments` parameter to receive its inputs."""
+    # Annotations stay strings: a handler may import its types only for type checking.
+    signature = inspect.signature(handler, annotation_format=Format.STRING)
+    return "arguments" in signature.parameters
 
 
 def _utc_now() -> datetime:
@@ -90,7 +99,7 @@ class JobExecutor:
             started = time.monotonic()
             logger.info("job started")
             try:
-                status, error = await self._record(run.id, worker_id, job, handler)
+                status, error = await self._record(run, worker_id, job, handler)
             except asyncio.CancelledError:
                 logger.warning("job cancelled", duration_seconds=_elapsed(started))
                 raise
@@ -131,8 +140,9 @@ class JobExecutor:
         return upcoming.isoformat() if upcoming else None
 
     async def _record(
-        self, run_id: UUID, worker_id: str, job: JobDefinition, handler: JobHandler
+        self, run: JobRun, worker_id: str, job: JobDefinition, handler: JobHandler
     ) -> tuple[RunStatus, str | None]:
+        run_id = run.id
         await self._heartbeat(run_id, worker_id)
         async with self._restore.try_hold() as acquired:
             reason = await self._eligibility.handle(
@@ -142,8 +152,11 @@ class JobExecutor:
             if reason is not None:
                 await self._finish(run_id, worker_id, RunStatus.SKIPPED, reason)
                 return RunStatus.SKIPPED, reason
-            status, error = await self._run_with_heartbeats(run_id, worker_id, handler)
-            await self._finish(run_id, worker_id, status, error)
+            arguments = job.arguments_with_defaults(run.arguments)
+            status, error, result = await self._run_with_heartbeats(
+                run_id, worker_id, handler, arguments
+            )
+            await self._finish(run_id, worker_id, status, error, result)
             return status, error
 
     async def _heartbeat(self, run_id: UUID, worker_id: str) -> None:
@@ -153,7 +166,12 @@ class JobExecutor:
         )
 
     async def _finish(
-        self, run_id: UUID, worker_id: str, status: RunStatus, error: str | None
+        self,
+        run_id: UUID,
+        worker_id: str,
+        status: RunStatus,
+        error: str | None,
+        result: JobResult | None = None,
     ) -> None:
         await self._finish_factory().handle(
             FinishJobRunCommand(
@@ -162,6 +180,7 @@ class JobExecutor:
                 status=status,
                 now=self._now(),
                 error=error,
+                result=result,
             ),
             SYSTEM_ACTOR,
         )
@@ -175,17 +194,26 @@ class JobExecutor:
         )
 
     async def _invoke(
-        self, run_id: UUID, worker_id: str, handler: JobHandler
-    ) -> tuple[RunStatus, str | None]:
+        self,
+        run_id: UUID,
+        worker_id: str,
+        handler: JobHandler,
+        arguments: dict[str, Any],
+    ) -> tuple[RunStatus, str | None, JobResult | None]:
         reporter = self._reporter(run_id, worker_id)
         try:
-            await handler(SYSTEM_ACTOR, reporter)
+            # Only a handler that declares `arguments` is given them.
+            result = await (
+                handler(SYSTEM_ACTOR, reporter, arguments=arguments)
+                if accepts_arguments(handler)
+                else handler(SYSTEM_ACTOR, reporter)
+            )
         except Exception as exc:
             logger.exception("scheduled job failed", run_id=run_id)
             # The row keeps where the job stopped; the reporter owner records it.
             await reporter.fail(failure_reason(exc))
-            return RunStatus.FAILED, repr(exc)
-        return RunStatus.SUCCEEDED, None
+            return RunStatus.FAILED, repr(exc), None
+        return RunStatus.SUCCEEDED, None, result
 
     async def _heartbeat_loop(self, run_id: UUID, worker_id: str) -> None:
         while True:
@@ -193,9 +221,15 @@ class JobExecutor:
             await self._heartbeat(run_id, worker_id)
 
     async def _run_with_heartbeats(
-        self, run_id: UUID, worker_id: str, handler: JobHandler
-    ) -> tuple[RunStatus, str | None]:
-        execution = asyncio.create_task(self._invoke(run_id, worker_id, handler))
+        self,
+        run_id: UUID,
+        worker_id: str,
+        handler: JobHandler,
+        arguments: dict[str, Any],
+    ) -> tuple[RunStatus, str | None, JobResult | None]:
+        execution = asyncio.create_task(
+            self._invoke(run_id, worker_id, handler, arguments)
+        )
         heartbeat = asyncio.create_task(self._heartbeat_loop(run_id, worker_id))
         try:
             done, _ = await asyncio.wait(

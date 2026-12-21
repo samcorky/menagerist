@@ -6,6 +6,9 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.job_input_validator import (
+    GraphJobInputValidator,
+)
 from app.entrypoints.api.shared.job_catalogue import (
     get_job_catalogue,
     get_schedule_source,
@@ -74,4 +77,6 @@ def get_run_job_now_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     registry: Annotated[JobRegistry, Depends(get_job_registry)],
 ) -> RunJobNow:
-    return RunJobNow(create_scheduling_uow(factory), guard, registry)
+    return RunJobNow(
+        create_scheduling_uow(factory), guard, registry, GraphJobInputValidator()
+    )

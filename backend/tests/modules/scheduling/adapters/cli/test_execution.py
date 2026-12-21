@@ -38,7 +38,7 @@ from app.modules.scheduling.domain.errors import LostClaimError, UnknownRunError
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.domain.registry import JobRegistry
 from app.shared_kernel.actor import SYSTEM_ACTOR
-from app.shared_kernel.jobs import JobDefinition, Lane
+from app.shared_kernel.jobs import JobDefinition, JobResult, Lane
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -438,3 +438,52 @@ async def test_next_scheduled_time_is_absent_without_a_lookup() -> None:
     with capture_logs(processors=[structlog.contextvars.merge_contextvars]) as logs:
         await harness.executor().execute(run, JobDefinition(job_key="x"), handler)
     assert logs[-1]["next_run_at"] is None
+
+
+async def test_a_handler_that_declares_arguments_gets_defaults_and_choices() -> None:
+    """A handler that declares `arguments` gets the defaults and the run's choices."""
+    harness = Harness()
+    repos = build_in_memory_scheduling_repos(harness.store)
+    await repos.queue.enqueue(
+        JobRun.create(job_key="x", scheduled_for=NOW, arguments={"days": 7})
+    )
+    run = await repos.queue.claim([Lane.DEFAULT], "worker", NOW)
+    assert run is not None
+    seen: list[dict[str, object]] = []
+
+    async def handler(
+        actor: Actor, progress: ProgressReporter, arguments: dict[str, object]
+    ) -> JobResult:
+        seen.append(arguments)
+        return JobResult(message="Done.", counts={"days": 7})
+
+    job = JobDefinition(
+        job_key="x",
+        inputs={
+            "type": "object",
+            "properties": {
+                "dry_run": {"type": "boolean", "default": False},
+                "days": {"type": "number", "default": 30},
+            },
+        },
+    )
+    await harness.executor().execute(run, job, handler)
+
+    assert seen == [{"dry_run": False, "days": 7}]
+    stored = harness.store.get(run.id)
+    assert stored.status is RunStatus.SUCCEEDED
+    assert stored.result == JobResult(message="Done.", counts={"days": 7})
+
+
+async def test_a_handler_without_arguments_is_called_as_before() -> None:
+    """A handler that declares nothing extra is called as before, with no result."""
+    harness = Harness()
+    run = await harness.claimed()
+
+    async def handler(actor: Actor, progress: ProgressReporter) -> None:
+        return None
+
+    await harness.executor().execute(run, JobDefinition(job_key="x"), handler)
+    stored = harness.store.get(run.id)
+    assert stored.status is RunStatus.SUCCEEDED
+    assert stored.result is None

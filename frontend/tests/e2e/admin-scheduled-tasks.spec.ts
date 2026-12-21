@@ -143,19 +143,6 @@ test('a heavy task asks before it runs and is never scheduled', async ({ page })
 	await expect(row.getByText('Finished', { exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
-test('a task that is only ever scheduled has no Run now', async ({ page }) => {
-	await page.goto('/admin/scheduled-tasks');
-	const row = page
-		.getByRole('table', { name: 'Scheduled tasks' })
-		.getByRole('row')
-		.filter({
-			has: page.getByRole('rowheader', { name: 'Permanently remove old deleted items' })
-		});
-	await expect(row).toBeVisible();
-	await expect(row.getByText('Not scheduled', { exact: true })).toBeVisible();
-	await expect(row.getByRole('button', { name: /Run .* now/ })).toHaveCount(0);
-});
-
 test('a column header sorts the tasks, and a task with nothing to compare stays last', async ({
 	page
 }) => {

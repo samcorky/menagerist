@@ -4,10 +4,9 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import StrEnum
+from typing import Any
 
-from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ValidationError
-from app.shared_kernel.progress import ProgressReporter
 
 
 class Lane(StrEnum):
@@ -30,6 +29,46 @@ class MissedRun(StrEnum):
 
     SKIP = "skip"
     RUN_ONCE = "run_once"
+
+
+MAX_RESULT_MESSAGE = 500
+MAX_RESULT_COUNTS = 20
+
+
+@dataclass(frozen=True, kw_only=True)
+class JobResult:
+    """What a run did, in a bounded shape a person can read in the run's history.
+
+    A message and a few labelled counts, never free-form data, so a handler cannot
+    store an unbounded blob.
+    """
+
+    message: str
+    counts: Mapping[str, int] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Keep the stored summary small."""
+        if len(self.message) > MAX_RESULT_MESSAGE:
+            raise ValidationError("A job result message is too long")
+        if len(self.counts) > MAX_RESULT_COUNTS:
+            raise ValidationError("A job result has too many counts")
+
+    def to_dict(self) -> dict[str, Any]:
+        """The stored form."""
+        return {"message": self.message, "counts": dict(self.counts)}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> JobResult:
+        """Rebuild from the stored form."""
+        return cls(
+            message=str(data["message"]),
+            counts={str(k): int(v) for k, v in data.get("counts", {}).items()},
+        )
+
+
+# The kinds a run's inputs can be, from the field types an item's attributes use (the
+# form draws them with the same inputs; a whole number is a number with `multipleOf`).
+INPUT_TYPES = frozenset({"string", "number", "boolean"})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
@@ -57,6 +96,22 @@ class JobDefinition:
     # Plain-language copy for administrators; the job key is for developers.
     title: str = ""
     description: str = ""
+    # Options an administrator can choose for one manual run, as an attributes schema
+    # (field-type shape). Every property has a default, so a scheduled run and a plain
+    # "Run now" need no values.
+    inputs: Mapping[str, Any] | None = None
+    # Input values a manual run must have, for a job that is only safe to start by
+    # hand with them (a dry run). Scheduled runs are not affected.
+    run_now_requires: Mapping[str, Any] = field(default_factory=dict)
+
+    def input_properties(self) -> Mapping[str, Any]:
+        """The declared inputs by key, or none."""
+        return {} if self.inputs is None else self.inputs.get("properties", {})
+
+    def arguments_with_defaults(self, given: Mapping[str, Any]) -> dict[str, Any]:
+        """The declared defaults, overridden by the values given."""
+        merged = {key: spec["default"] for key, spec in self.input_properties().items()}
+        return {**merged, **given}
 
     def __post_init__(self) -> None:
         """Reject unusable keys and catch-up windows."""
@@ -70,9 +125,21 @@ class JobDefinition:
             raise ValidationError("Stuck threshold must be positive")
         if self.failure_streak < 1:
             raise ValidationError("Failure streak must be at least one")
+        self._check_inputs()
+
+    def _check_inputs(self) -> None:
+        """Every input has a default and a supported type; requirements name inputs."""
+        for key, spec in self.input_properties().items():
+            if "default" not in spec:
+                raise ValidationError(f"Input {key} needs a default")
+            if spec.get("type") not in INPUT_TYPES:
+                raise ValidationError(f"Input {key} has an unsupported type")
+        unknown = set(self.run_now_requires) - set(self.input_properties())
+        if unknown:
+            raise ValidationError("A manual-run requirement names an unknown input")
 
 
-type JobHandler = Callable[[Actor, ProgressReporter], Awaitable[None]]
+type JobHandler = Callable[..., Awaitable[JobResult | None]]
 
 
 @dataclass(frozen=True, kw_only=True)

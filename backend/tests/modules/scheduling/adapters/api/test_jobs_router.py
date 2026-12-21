@@ -25,6 +25,9 @@ from app.modules.scheduling.adapters.persistence.unit_of_work import (
 from app.modules.scheduling.adapters.platform.cron_evaluator import (
     CronScheduleEvaluator,
 )
+from app.modules.scheduling.adapters.platform.in_memory_job_input_validator import (
+    InMemoryJobInputValidator,
+)
 from app.modules.scheduling.adapters.platform.in_memory_schedule_source import (
     InMemoryScheduleSource,
 )
@@ -33,19 +36,39 @@ from app.modules.scheduling.application.list_jobs import JobSort, ListJobs
 from app.modules.scheduling.application.run_job_now import RunJobNow
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.domain.registry import JobRegistry
-from app.shared_kernel.jobs import JobDefinition
+from app.shared_kernel.jobs import JobDefinition, JobResult
 
 BASE = "/api/v1/scheduling/jobs"
 
 type AsUser = Callable[..., None]
 
 
+PURGE = JobDefinition(
+    job_key="purge",
+    title="Purge",
+    inputs={
+        "type": "object",
+        "properties": {
+            "dry_run": {"type": "boolean", "default": False},
+            "days": {"type": "number", "default": 30},
+        },
+    },
+    run_now_requires={"dry_run": True},
+)
+NOW = datetime(2026, 10, 26, 3, tzinfo=UTC)
+
+
 def build(
-    as_user: AsUser, role: str = "admin", *, manual_title: str = ""
+    as_user: AsUser,
+    role: str = "admin",
+    *,
+    manual_title: str = "",
+    with_purge: bool = False,
 ) -> tuple[TestClient, InMemorySchedulingStore]:
     """The app signed in with the given role, over an in-memory scheduler."""
     registry = JobRegistry(
         [
+            *([PURGE] if with_purge else []),
             JobDefinition(
                 job_key="backup.create",
                 schedule_key="backup.schedule",
@@ -73,7 +96,10 @@ def build(
         reader, guard, registry
     )
     app.dependency_overrides[get_run_job_now_use_case] = lambda: RunJobNow(
-        create_in_memory_scheduling_uow(store), guard, registry
+        create_in_memory_scheduling_uow(store),
+        guard,
+        registry,
+        InMemoryJobInputValidator(),
     )
     return TestClient(app), store
 
@@ -247,6 +273,69 @@ def test_run_now_refuses_jobs_that_forbid_it(as_user: AsUser) -> None:
     """A job that cannot be run by hand answers 409."""
     client, _ = build(as_user)
     assert client.post(f"{BASE}/manual.only/run").status_code == 409
+
+
+def test_a_job_lists_its_inputs_and_what_a_manual_run_requires(
+    as_user: AsUser,
+) -> None:
+    """The page needs the inputs to draw a form and the rule to explain a refusal."""
+    client, _ = build(as_user, with_purge=True)
+    jobs = {job["job_key"]: job for job in client.get(BASE).json()}
+    assert jobs["purge"]["inputs"]["properties"]["dry_run"]["default"] is False
+    assert jobs["purge"]["run_now_requires"] == {"dry_run": True}
+    assert jobs["backup.create"]["inputs"] is None
+    assert jobs["backup.create"]["run_now_requires"] == {}
+
+
+def test_run_now_with_options_stores_them_and_a_different_set_is_its_own_run(
+    as_user: AsUser,
+) -> None:
+    """Options merge with the defaults, are kept on the run and are part of it."""
+    client, store = build(as_user, with_purge=True)
+    first = client.post(f"{BASE}/purge/run", json={"arguments": {"dry_run": True}})
+    assert first.status_code == 202
+    assert first.json()["arguments"] == {"dry_run": True, "days": 30}
+    same = client.post(f"{BASE}/purge/run", json={"arguments": {"dry_run": True}})
+    other = client.post(
+        f"{BASE}/purge/run", json={"arguments": {"dry_run": True, "days": 7}}
+    )
+    assert same.json()["id"] == first.json()["id"]
+    assert other.json()["id"] != first.json()["id"]
+    assert len(store.runs) == 2
+
+
+def test_a_job_only_safe_as_a_dry_run_refuses_a_real_run_by_hand(
+    as_user: AsUser,
+) -> None:
+    """Without the required values the answer is 409 and nothing is queued."""
+    client, store = build(as_user, with_purge=True)
+    assert client.post(f"{BASE}/purge/run").status_code == 409
+    real = client.post(f"{BASE}/purge/run", json={"arguments": {"dry_run": False}})
+    assert real.status_code == 409
+    assert store.runs == {}
+
+
+def test_run_now_refuses_options_that_do_not_fit(as_user: AsUser) -> None:
+    """A value of the wrong type, or options for a job with none, is a 400."""
+    client, _ = build(as_user, with_purge=True)
+    wrong = client.post(f"{BASE}/purge/run", json={"arguments": {"dry_run": "yes"}})
+    assert wrong.status_code == 400
+    none = client.post(f"{BASE}/backup.create/run", json={"arguments": {"a": 1}})
+    assert none.status_code == 400
+
+
+def test_a_finished_run_shows_what_it_did(as_user: AsUser) -> None:
+    """The result comes back on the run's history."""
+    client, store = build(as_user, with_purge=True)
+    run = JobRun.create(job_key="purge", scheduled_for=NOW, arguments={"dry_run": True})
+    run.result = JobResult(message="Would remove 2 items.", counts={"items": 2})
+    store.save(run)
+    [shown] = client.get(f"{BASE}/purge/runs").json()
+    assert shown["result"] == {
+        "message": "Would remove 2 items.",
+        "counts": {"items": 2},
+    }
+    assert shown["arguments"] == {"dry_run": True}
 
 
 def test_run_now_of_an_unknown_job_is_not_found(as_user: AsUser) -> None:

@@ -20,9 +20,14 @@ def select_submission(
     *,
     deduplicate_active: bool,
 ) -> JobRun:
-    """Reuse accepted work and apply skip, coalesce or queue policy."""
+    """Reuse accepted work and apply skip, coalesce or queue policy.
+
+    Only active work asked to do the same thing counts: a run with different
+    arguments is a different request and is never merged into another.
+    """
     if previous is not None:
         return previous
+    active = [item for item in active if item.arguments == run.arguments]
     if active and (deduplicate_active or run.overlap is Overlap.SKIP):
         return next(
             (item for item in active if item.status is RunStatus.RUNNING), active[0]

@@ -2,7 +2,7 @@
 
 from app.modules.scheduling.adapters.persistence.models import JobRunModel
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
-from app.shared_kernel.jobs import Lane, Overlap
+from app.shared_kernel.jobs import JobResult, Lane, Overlap
 from app.shared_kernel.progress import ProgressSnapshot
 
 
@@ -28,6 +28,8 @@ def to_domain(model: JobRunModel) -> JobRun:
             if model.progress is None
             else ProgressSnapshot.from_dict(model.progress)
         ),
+        arguments=dict(model.arguments),
+        result=None if model.result is None else JobResult.from_dict(model.result),
     )
 
 
@@ -49,6 +51,8 @@ def to_model(run: JobRun) -> JobRunModel:
         finished_at=run.finished_at,
         error=run.error,
         progress=None if run.progress is None else run.progress.to_dict(),
+        arguments=dict(run.arguments),
+        result=None if run.result is None else run.result.to_dict(),
     )
 
 
@@ -61,3 +65,4 @@ def apply_transition(model: JobRunModel, run: JobRun) -> None:
     model.finished_at = run.finished_at
     model.error = run.error
     model.progress = None if run.progress is None else run.progress.to_dict()
+    model.result = None if run.result is None else run.result.to_dict()
