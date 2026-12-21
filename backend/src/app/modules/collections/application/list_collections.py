@@ -44,11 +44,13 @@ class ListCollectionsQuery(SearchedPagedQuery[CollectionSort]):
     Collections come by id unless `sort` says otherwise; `order` sets the
     direction. A `kind` keeps one kind only; the other kind is not loaded or
     counted. `item_id` keeps the collections that item is in: manual ones holding
-    it and smart ones whose definition matches it.
+    it and smart ones whose definition matches it. A `favourite` keeps only the
+    caller's favourites (true) or only the rest (false).
     """
 
     item_id: uuid.UUID | None = None
     kind: CollectionKind | None = None
+    favourite: bool | None = None
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -108,7 +110,11 @@ class ListCollections(
         request = query.page_request()
         if query.item_id is None:
             return await self._repos.collections.list(
-                scope=scope, page=request, q=query.q, kind=query.kind
+                scope=scope,
+                page=request,
+                q=query.q,
+                kind=query.kind,
+                favourite=query.favourite,
             )
         item_id = query.item_id
         holding = (
@@ -125,6 +131,7 @@ class ListCollections(
                 page=replace(request, limit=query.limit - len(found)),
                 q=query.q,
                 kind=query.kind,
+                favourite=query.favourite,
             )
             found.extend(await self._holding(batch.items, item_id, holding, scope))
             if batch.next is None:
@@ -146,7 +153,11 @@ class ListCollections(
         request = replace(request, limit=query.limit)
         while True:
             batch = await self._repos.collections.list(
-                scope=scope, page=request, q=query.q, kind=query.kind
+                scope=scope,
+                page=request,
+                q=query.q,
+                kind=query.kind,
+                favourite=query.favourite,
             )
             if await self._holding(batch.items, item_id, holding, scope):
                 return True

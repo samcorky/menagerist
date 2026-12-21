@@ -38887,6 +38887,7 @@
                 "example": {
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Things to watch soon.",
+                  "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "item_count": 3,
                   "item_count_capped": false,
@@ -39250,6 +39251,24 @@
             "description": "Keep one kind only. `manual` never loads or counts smart collections, so use it where they cannot be used."
           },
           {
+            "name": "favourite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep only your favourites, or only the rest.",
+              "title": "Favourite"
+            },
+            "description": "Keep only your favourites, or only the rest."
+          },
+          {
             "name": "Time-Zone",
             "in": "header",
             "required": false,
@@ -39285,6 +39304,7 @@
                   {
                     "created_at": "2026-08-23T10:14:44.465954Z",
                     "description": "Things to watch soon.",
+                    "favourite": false,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "item_count": 3,
                     "item_count_capped": false,
@@ -39845,6 +39865,7 @@
                 "example": {
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Things to watch soon.",
+                  "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "item_count": 3,
                   "item_count_capped": false,
@@ -40149,6 +40170,7 @@
                 "example": {
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Things to watch soon.",
+                  "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "item_count": 3,
                   "item_count_capped": false,
@@ -41570,6 +41592,7 @@
                 "example": {
                   "created_at": "2026-08-23T10:14:44.465954Z",
                   "description": "Things to watch soon.",
+                  "favourite": false,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "item_count": 3,
                   "item_count_capped": false,
@@ -52685,6 +52708,12 @@
             "title": "Summary",
             "description": "The totals the person chose to show, as measures for `POST /nodes/aggregate`; null means the automatic ones."
           },
+          "favourite": {
+            "type": "boolean",
+            "title": "Favourite",
+            "description": "Whether you have marked it as a favourite.",
+            "default": false
+          },
           "item_count": {
             "type": "integer",
             "title": "Item Count",
@@ -52735,6 +52764,7 @@
           {
             "created_at": "2026-08-23T10:14:44.465954Z",
             "description": "Things to watch soon.",
+            "favourite": false,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "item_count": 3,
             "item_count_capped": false,
@@ -65808,6 +65838,18 @@
             "description": "Go back to the automatic totals. Cannot be combined with `summary`.",
             "default": false
           },
+          "favourite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourite",
+            "description": "Mark it as a favourite of yours, or take the mark off. Only yours changes; the collection and its last-changed time are left alone."
+          },
           "slug": {
             "anyOf": [
               {
@@ -65839,6 +65881,9 @@
           },
           {
             "slug": "watchlist"
+          },
+          {
+            "favourite": true
           },
           {
             "name": "Weekend films",

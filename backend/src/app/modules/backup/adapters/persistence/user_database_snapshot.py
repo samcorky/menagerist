@@ -133,6 +133,12 @@ class SqlAlchemyUserDatabaseSnapshot(SqlAlchemyDatabaseSnapshot):
             tables["node_favourites"].c.user_id == owner_id,
             tables["node_favourites"].c.node_id.in_(nodes),
         )
+        predicates["collection_favourites"] = and_(
+            tables["collection_favourites"].c.user_id == owner_id,
+            tables["collection_favourites"].c.collection_id.in_(
+                select(tables["collections"].c.id).where(predicates["collections"])
+            ),
+        )
         return predicates
 
     @staticmethod

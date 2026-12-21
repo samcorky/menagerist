@@ -39,6 +39,22 @@ class CollectionModel(IdentifiableMixin, SoftDeletableMixin, Base):
     summary: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
 
 
+class CollectionFavouriteModel(Base):
+    """ORM row recording that one user has favourited one collection.
+
+    `user_id` has no foreign key: accounts belong to another module, as `owner_id`
+    does on the content tables.
+    """
+
+    __tablename__ = "collection_favourites"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    collection_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class CollectionMemberModel(Base):
     """ORM row placing an item on a collection.
 

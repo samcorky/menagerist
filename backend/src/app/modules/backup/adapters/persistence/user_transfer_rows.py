@@ -42,6 +42,7 @@ USER_TABLES = (
     "collection_members",
     "media_attachments",
     "node_favourites",
+    "collection_favourites",
     "source_links",
     "enrichment_links",
     "enrichment_rejected_matches",
@@ -51,6 +52,7 @@ USER_TABLES = (
 # Tables an archive made before they existed may lack; importing it adds no rows.
 OPTIONAL_TABLES = frozenset(
     {
+        "collection_favourites",
         "source_links",
         "enrichment_links",
         "enrichment_rejected_matches",
@@ -65,6 +67,7 @@ _PARENTS = {
     "edges": (("source_id", "nodes"), ("target_id", "nodes")),
     "collection_members": (("collection_id", "collections"), ("item_id", "nodes")),
     "node_favourites": (("node_id", "nodes"),),
+    "collection_favourites": (("collection_id", "collections"),),
     "enrichment_links": (("item_id", "nodes"),),
     "enrichment_rejected_matches": (("item_id", "nodes"),),
     "enrichment_type_sources": (("type_id", "node_types"),),
@@ -136,7 +139,7 @@ def prepare_row(name: str, row: dict[str, object], owner_id: UUID) -> dict[str, 
     row = dict(row)
     if name in OWNED_TABLES:
         row["owner_id"] = owner_id
-    if name == "node_favourites":
+    if name in ("node_favourites", "collection_favourites"):
         row["user_id"] = owner_id
     if name == "media_assets":
         row["has_thumbnail"] = False

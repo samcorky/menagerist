@@ -154,14 +154,16 @@ def _is_smart(collection: Collection) -> bool:
 def _etag_extra(summary: CollectionSummary) -> str:
     """The state the body shows that does not move `updated_at`.
 
-    A manual collection shows only its count. A smart one also shows whether
-    the count is capped and its warnings, which change as items and fields do.
+    A manual collection shows its count and whether it is the viewer's favourite. A
+    smart one also shows whether the count is capped and its warnings, which change
+    as items and fields do.
     """
+    favourite = int(summary.collection.favourite)
     if not _is_smart(summary.collection):
-        return str(summary.item_count)
+        return f"{summary.item_count}:{favourite}"
     warnings = sorted([w.path, w.message] for w in summary.warnings)
     digest = hashlib.sha256(json.dumps(warnings).encode()).hexdigest()[:16]
-    return f"{summary.item_count}:{int(summary.item_count_capped)}:{digest}"
+    return f"{summary.item_count}:{int(summary.item_count_capped)}:{digest}:{favourite}"
 
 
 @router.post(
@@ -231,6 +233,10 @@ async def list_collections(
             )
         ),
     ] = None,
+    favourite: Annotated[
+        bool | None,
+        Query(description="Keep only your favourites, or only the rest."),
+    ] = None,
 ) -> list[CollectionResponse]:
     """List collections with item counts, optionally only those an item is in."""
     result = await use_case.handle(
@@ -243,6 +249,7 @@ async def list_collections(
             item_id=item_id,
             q=page.q,
             kind=kind,
+            favourite=favourite,
         ),
         actor,
     )

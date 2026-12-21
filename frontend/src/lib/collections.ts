@@ -3,6 +3,11 @@ import { readPages } from '$lib/paging';
 
 export const MAX_COLLECTION_NAME_LENGTH = 120;
 
+/** Whether the address asks for favourite collections only (`?favourites=1`). */
+export function favouritesOnly(value: string | null): boolean {
+	return value === '1';
+}
+
 /** "No items", "1 item", "12 items". */
 export function describeItemCount(count: number): string {
 	if (count === 0) return 'No items';

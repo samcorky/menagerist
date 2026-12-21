@@ -49,6 +49,7 @@ _COLLECTION_EXAMPLE: dict[str, Any] = {
     "kind": "manual",
     "visibility": "private",
     "definition": None,
+    "favourite": False,
     "item_count": 3,
     "item_count_capped": False,
     "warnings": [],
@@ -111,6 +112,7 @@ class UpdateCollectionRequest(RequestModel):
             "examples": [
                 {"name": "Watchlist", "description": ""},
                 {"slug": "watchlist"},
+                {"favourite": True},
                 {"name": "Weekend films", "regenerate_slug": True},
             ]
         }
@@ -136,6 +138,13 @@ class UpdateCollectionRequest(RequestModel):
         default=False,
         description=(
             "Go back to the automatic totals. Cannot be combined with `summary`."
+        ),
+    )
+    favourite: bool | None = Field(
+        default=None,
+        description=(
+            "Mark it as a favourite of yours, or take the mark off. Only yours "
+            + "changes; the collection and its last-changed time are left alone."
         ),
     )
     slug: str | None = Field(
@@ -165,6 +174,7 @@ class UpdateCollectionRequest(RequestModel):
             regenerate_slug=self.regenerate_slug,
             summary=self.summary,
             reset_summary=self.reset_summary,
+            favourite=self.favourite,
         )
 
 
@@ -253,6 +263,9 @@ class CollectionResponse(BaseModel):
             + "`POST /nodes/aggregate`; null means the automatic ones."
         ),
     )
+    favourite: bool = Field(
+        default=False, description="Whether you have marked it as a favourite."
+    )
     item_count: int = Field(
         description="Live items on it; for a smart collection, capped at 1000."
     )
@@ -297,6 +310,7 @@ class CollectionResponse(BaseModel):
             visibility=str(collection.visibility),
             definition=definition,
             summary=collection.summary,
+            favourite=collection.favourite,
             item_count=summary.item_count,
             item_count_capped=summary.item_count_capped,
             warnings=warnings,

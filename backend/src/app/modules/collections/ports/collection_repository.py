@@ -27,7 +27,24 @@ class CollectionRepository(Protocol):
     async def get(
         self, collection_id: uuid.UUID, *, scope: ContentFilter
     ) -> Collection | None:
-        """Return the live collection with `collection_id` in `scope`, or `None`."""
+        """Return the live collection with `collection_id` in `scope`, or `None`.
+
+        `Collection.favourite` is the favourite of the person `scope` names; under
+        `everyone()` it is always false.
+        """
+        ...
+
+    async def set_favourite(
+        self, collection_id: uuid.UUID, favourite: bool, *, scope: ContentFilter
+    ) -> None:
+        """Favourite or unfavourite a live collection for the person `scope` names.
+
+        Only that person's favourite changes; the collection is untouched. An id
+        not in `scope` is ignored.
+
+        Raises:
+            ValueError: `scope` names no person (it is `everyone()`).
+        """
         ...
 
     async def get_by_slug(
@@ -43,13 +60,15 @@ class CollectionRepository(Protocol):
         page: PageRequest,
         q: str | None = None,
         kind: CollectionKind | None = None,
+        favourite: bool | None = None,
     ) -> Page[Collection]:
         """Return one page of live collections in `scope`, in the order `page` asks.
 
         The sort keys are `name` (ignoring case), `created_at` and `updated_at`;
         with none, the order is by id. A non-blank `q` keeps collections whose name
         or description contains it, ignoring case and accents. A `kind` keeps only
-        collections of that kind.
+        collections of that kind. A `favourite` keeps only the scope's person's
+        favourites (true) or only the rest (false).
 
         Raises:
             InvalidCursorError: `page.after` is from a different sort or order.

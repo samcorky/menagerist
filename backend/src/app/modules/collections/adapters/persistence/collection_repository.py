@@ -1,10 +1,15 @@
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import ARRAY, UUID, any_, cast, delete, func, not_, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
-from app.modules.collections.adapters.persistence.models import CollectionModel
+from app.modules.collections.adapters.persistence.models import (
+    CollectionFavouriteModel,
+    CollectionModel,
+)
 from app.modules.collections.domain.collection import (
     Collection,
     CollectionKind,
@@ -19,7 +24,6 @@ from app.shared_kernel.slug import Slug
 if TYPE_CHECKING:
     import builtins
     import uuid
-    from datetime import datetime
 
     from sqlalchemy import ColumnElement
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,6 +53,16 @@ def _in_scope(scope: ContentFilter) -> ColumnElement[bool]:
     return CollectionModel.deleted_at.is_(None) & owned_by(
         CollectionModel, scope.user_id
     )
+
+
+def _favourite_clause(scope: ContentFilter, favourite: bool) -> ColumnElement[bool]:
+    """Collections the scope's person has favourited, or those they have not."""
+    favourited = CollectionModel.id.in_(
+        select(CollectionFavouriteModel.collection_id).where(
+            CollectionFavouriteModel.user_id == scope.user_id
+        )
+    )
+    return favourited if favourite else not_(favourited)
 
 
 def _to_domain(model: CollectionModel) -> Collection:
@@ -137,7 +151,60 @@ class SqlAlchemyCollectionRepository:
             .execution_options(populate_existing=True)
         )
         model = (await self._session.execute(stmt)).scalar_one_or_none()
-        return None if model is None else _to_domain(model)
+        if model is None:
+            return None
+        return (await self._viewed([_to_domain(model)], scope))[0]
+
+    async def _viewed(
+        self, collections: builtins.list[Collection], scope: ContentFilter
+    ) -> builtins.list[Collection]:
+        """Mark each collection with whether the scope's person has favourited it."""
+        if scope.user_id is None or not collections:
+            return collections
+        found = await self._session.execute(
+            select(CollectionFavouriteModel.collection_id).where(
+                CollectionFavouriteModel.user_id == scope.user_id,
+                CollectionFavouriteModel.collection_id
+                == any_(cast([c.id for c in collections], ARRAY(UUID))),
+            )
+        )
+        favourited = set(found.scalars())
+        for collection in collections:
+            collection.favourite = collection.id in favourited
+        return collections
+
+    async def set_favourite(
+        self, collection_id: uuid.UUID, favourite: bool, *, scope: ContentFilter
+    ) -> None:
+        """Favourite or unfavourite a live collection for the scope's person."""
+        if scope.user_id is None:
+            msg = "A favourite belongs to one person; the scope names none."
+            raise ValueError(msg)
+        visible = await self._session.execute(
+            select(CollectionModel.id).where(
+                _in_scope(scope), CollectionModel.id == collection_id
+            )
+        )
+        if visible.scalar_one_or_none() is None:
+            return
+        if favourite:
+            await self._session.execute(
+                insert(CollectionFavouriteModel)
+                .values(
+                    user_id=scope.user_id,
+                    collection_id=collection_id,
+                    created_at=datetime.now(UTC),
+                )
+                .on_conflict_do_nothing()
+            )
+        else:
+            await self._session.execute(
+                delete(CollectionFavouriteModel).where(
+                    CollectionFavouriteModel.user_id == scope.user_id,
+                    CollectionFavouriteModel.collection_id == collection_id,
+                )
+            )
+        await self._session.flush()
 
     async def get_by_slug(
         self, slug: str, *, scope: ContentFilter
@@ -153,7 +220,9 @@ class SqlAlchemyCollectionRepository:
             .limit(1)
         )
         model = (await self._session.execute(stmt)).scalar_one_or_none()
-        return None if model is None else _to_domain(model)
+        if model is None:
+            return None
+        return (await self._viewed([_to_domain(model)], scope))[0]
 
     async def list(
         self,
@@ -162,15 +231,19 @@ class SqlAlchemyCollectionRepository:
         page: PageRequest,
         q: str | None = None,
         kind: CollectionKind | None = None,
+        favourite: bool | None = None,
     ) -> Page[Collection]:
         """Return one page of live collections in `scope`, in the order `page` asks.
 
         A non-blank `q` keeps collections whose name or description contains it,
-        ignoring case and accents. A `kind` keeps only collections of that kind.
+        ignoring case and accents. A `kind` keeps only collections of that kind. A
+        `favourite` keeps only the scope's person's favourites (true) or the rest.
         """
         stmt = select(CollectionModel).where(_in_scope(scope))
         if kind is not None:
             stmt = stmt.where(CollectionModel.kind == kind.value)
+        if favourite is not None:
+            stmt = stmt.where(_favourite_clause(scope, favourite))
         needle = (q or "").strip()
         if needle:
             pattern = contains_pattern(needle)
@@ -178,7 +251,7 @@ class SqlAlchemyCollectionRepository:
                 unaccent_ilike(CollectionModel.name, pattern)
                 | unaccent_ilike(CollectionModel.description, pattern)
             )
-        return await keyset_page(
+        found = await keyset_page(
             self._session,
             stmt,
             id_column=CollectionModel.id,
@@ -187,6 +260,8 @@ class SqlAlchemyCollectionRepository:
             to_domain=_to_domain,
             with_total=True,
         )
+        await self._viewed(found.items, scope)
+        return found
 
     @staticmethod
     def _deleted(scope: ContentFilter) -> ColumnElement[bool]:

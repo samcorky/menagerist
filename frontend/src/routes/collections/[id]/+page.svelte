@@ -21,6 +21,7 @@
 		Pencil,
 		Plus,
 		SlidersHorizontal,
+		Star,
 		TriangleAlert,
 		SearchX,
 		Trash2,
@@ -559,6 +560,26 @@
 	function adopt(saved: CollectionResponse) {
 		collectionSeq += 1;
 		collection = saved;
+	}
+
+	// The star shows at once and goes back if the change is refused. Only the person's own flag
+	// changes, so it never moves the collection's last-changed time.
+	async function toggleFavourite() {
+		if (!collection) return;
+		const id = collection.id;
+		const next = !collection.favourite;
+		collection = { ...collection, favourite: next };
+		const result = await updateCollection({
+			path: { collection_id: id },
+			body: { favourite: next }
+		});
+		if (result.error || !result.data) {
+			if (collection?.id === id) collection = { ...collection, favourite: !next };
+			const { title, description } = networkAwareError(result);
+			toast.error(title, { description });
+			return;
+		}
+		adopt(result.data);
 	}
 
 	// `id` is the address segment on the first load, then always the canonical id, so the ETag
@@ -1250,6 +1271,14 @@
 						</IconButton>
 					{/if}
 					<SurpriseButton collection={collection.id} />
+					<IconButton
+						label="Favourite"
+						variant={collection.favourite ? 'secondary' : 'outline'}
+						aria-pressed={collection.favourite}
+						onclick={toggleFavourite}
+					>
+						<Star class={collection.favourite ? 'fill-current' : ''} />
+					</IconButton>
 					<IconButton
 						label="Show on Home"
 						variant={onHome ? 'secondary' : 'outline'}

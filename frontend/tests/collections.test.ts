@@ -9,6 +9,7 @@ import {
 	slugSaveErrorMessage,
 	describeAddResult,
 	describeItemCount,
+	favouritesOnly,
 	validateCollectionName,
 	collectionAddress
 } from '$lib/collections';
@@ -155,5 +156,18 @@ describe('collectionAddress', () => {
 		expect(collectionAddress({ slug: 'a b/c' }, { search: '?q=x', hash: '' })).toBe(
 			'/collections/a%20b%2Fc?q=x'
 		);
+	});
+});
+
+describe('favouritesOnly', () => {
+	it('is on only for ?favourites=1', () => {
+		expect(favouritesOnly('1')).toBe(true);
+	});
+
+	it('is off when the address does not ask for it', () => {
+		expect(favouritesOnly(null)).toBe(false);
+		expect(favouritesOnly('')).toBe(false);
+		expect(favouritesOnly('0')).toBe(false);
+		expect(favouritesOnly('true')).toBe(false);
 	});
 });

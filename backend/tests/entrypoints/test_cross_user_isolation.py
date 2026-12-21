@@ -1234,6 +1234,10 @@ class World:
         collection = _created(
             a.post("/api/v1/collections", json={"name": "Alpha Collection"})
         )
+        favoured = a.patch(
+            f"/api/v1/collections/{collection['id']}", json={"favourite": True}
+        )
+        assert favoured.status_code == 200, favoured.text
         assert (
             a.put(
                 f"/api/v1/collections/{collection['id']}/items",

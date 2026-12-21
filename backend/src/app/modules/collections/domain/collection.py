@@ -55,6 +55,10 @@ class Collection(Identifiable, SoftDeletable):
     # The totals shown on the collection: null means "automatic", a list is the
     # person's own choice (possibly none). Opaque to this module beyond its shape.
     summary: list[dict[str, Any]] | None = None
+    # The viewer's own favourite, filled in by the repository on a read. It is not
+    # stored on the collection, so changing it here does nothing: use
+    # `set_favourite`.
+    favourite: bool = False
 
     @classmethod
     def create(
