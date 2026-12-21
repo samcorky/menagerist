@@ -294,6 +294,7 @@ def test_readiness_reports_warn_status_without_503(storage: str) -> None:
                     status=CheckStatus.WARN,
                     time=datetime.now(UTC),
                     output="Use chown 1000:1000 <host directory>.",
+                    links={"related": "https://menagerist.example.com/status"},
                 )
             ],
             f"storage:{storage}FreeSpace": [
@@ -330,6 +331,10 @@ def test_readiness_reports_warn_status_without_503(storage: str) -> None:
     assert data["checks"][f"storage:{storage}Writable"][0]["status"] == "warn"
     assert "chown" in data["checks"][f"storage:{storage}Writable"][0]["output"]
     assert data["checks"][f"storage:{storage}FreeSpace"][0]["observedValue"] == 41.7
+    assert data["checks"][f"storage:{storage}Writable"][0]["links"] == {
+        "related": "https://menagerist.example.com/status"
+    }
+    assert "links" not in data["checks"][f"storage:{storage}FreeSpace"][0]
 
 
 @pytest.mark.parametrize("state", ["writable", "missing", "not-writable"])

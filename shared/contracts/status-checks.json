@@ -1,5 +1,5 @@
 {
-  "description": "Every readiness check key the backend can report, with its unit and a sample value. `*` stands for a part the backend fills in (a storage area name). `plain_units` are shown as the raw value on purpose. `states` are the words sent with the `state` unit. `source_states` are the words sent with the `source` unit, one line per enrichment source.",
+  "description": "Every readiness check key the backend can report, with its unit and a sample value. `link_destinations` are the paths a check's `related` link can point at; the status page words each one. `*` stands for a part the backend fills in (a storage area name). `plain_units` are shown as the raw value on purpose. `states` are the words sent with the `state` unit. `source_states` are the words sent with the `source` unit, one line per enrichment source.",
   "plain_units": [
     "version",
     "revision"
@@ -170,6 +170,9 @@
       "unit": "source",
       "sample": "unknown"
     }
+  ],
+  "link_destinations": [
+    "/admin/scheduled-tasks"
   ],
   "states": [
     "writable",

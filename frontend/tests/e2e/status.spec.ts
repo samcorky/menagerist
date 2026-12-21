@@ -225,3 +225,73 @@ test('the Status page links to the build details on the About page', async ({ pa
 	await expect(page).toHaveURL(/\/settings\/about$/);
 	await expect(page.getByTestId('about-build')).toContainText('Migration');
 });
+
+test('a warning row links to the page that explains it, and only safe addresses are links', async ({
+	page,
+	workerBaseURL
+}) => {
+	const row = (output: string, links: Record<string, string>, status = 'warn') => [
+		{
+			componentType: 'component',
+			observedValue: 1,
+			observedUnit: 'jobs',
+			status,
+			time: new Date().toISOString(),
+			output,
+			links
+		}
+	];
+	await page.route('**/api/v1/system/health/ready/detail', async (route) => {
+		const response = await route.fetch();
+		const body = await response.json();
+		await route.fulfill({
+			response,
+			json: {
+				...body,
+				status: 'warn',
+				checks: {
+					...body.checks,
+					'scheduler:overdueJobs': row('Backup did not start at the scheduled time.', {
+						related: `${workerBaseURL}/admin/scheduled-tasks`
+					}),
+					'scheduler:stuckJobs': row('Sync running for longer than expected.', {
+						related: 'javascript:alert(1)'
+					}),
+					'scheduler:failingJobs': row('Purge failed on recent runs.', {
+						related: 'https://docs.example.org/fix'
+					})
+				}
+			}
+		});
+	});
+
+	await page.goto('/status');
+	// A group with a warning opens by itself.
+	await expect(page.getByRole('button', { name: /Hide details for Scheduler/ })).toBeVisible();
+
+	const inApp = page.getByRole('link', { name: 'View scheduled tasks' });
+	await expect(inApp).toHaveAttribute('href', '/admin/scheduled-tasks');
+	await expect(inApp).not.toHaveAttribute('target', '_blank');
+
+	const external = page.getByRole('link', { name: /More information/ });
+	await expect(external).toHaveAttribute('href', 'https://docs.example.org/fix');
+	await expect(external).toHaveAttribute('target', '_blank');
+	await expect(external).toHaveAttribute('rel', 'noopener');
+
+	// The unsafe address is dropped, so that row has no link at all.
+	await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: /More information/ })).toHaveCount(1);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await inApp.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/status-links-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await inApp.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/status-links-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+
+	await inApp.click();
+	await expect(page).toHaveURL(/\/admin\/scheduled-tasks$/);
+});

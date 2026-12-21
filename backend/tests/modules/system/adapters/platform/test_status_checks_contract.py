@@ -22,6 +22,7 @@ from app.entrypoints.api.shared.bridges.enrichment_sources_check import (
 )
 from app.entrypoints.api.shared.bridges.scheduler_jobs_check import (
     ALL_KEYS,
+    SCHEDULED_TASKS_PATH,
     SchedulerJobsCheck,
 )
 from app.entrypoints.api.shared.bridges.sign_in_protection_check import (
@@ -209,6 +210,29 @@ async def test_live_scheduler_jobs_check_reports_listed_keys_and_units() -> None
     assert tuple(result) == ALL_KEYS
     for key, observed in result.items():
         assert listed.get(key) == observed.observed_unit, key
+
+
+async def test_scheduler_links_point_at_listed_destinations() -> None:
+    """A link the check sends is a destination the status page has words for."""
+    health = JobHealth(overdue=("Backup",))
+    check = SchedulerJobsCheck(
+        MagicMock(),
+        registry=MagicMock(),
+        schedules=MagicMock(),
+        evaluator=MagicMock(),
+        public_origin="https://menagerist.example.com",
+    )
+
+    with patch.object(AssessJobHealth, "handle", AsyncMock(return_value=health)):
+        result = await check.run()
+
+    sent = {
+        link.removeprefix("https://menagerist.example.com")
+        for row in result.values()
+        for link in row.links.values()
+    }
+    assert sent == {SCHEDULED_TASKS_PATH}
+    assert sent <= set(_contract()["link_destinations"])
 
 
 async def test_live_sign_in_protection_check_reports_listed_keys_and_units() -> None:
