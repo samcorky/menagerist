@@ -1,4 +1,4 @@
-FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS backend-builder
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS backend-builder
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -137,7 +137,7 @@ RUN for lib in libgcc_s.so.1 libstdc++.so.6; do \
 RUN mkdir -p /data/media /data/backups && chown 1000:1000 /data/media /data/backups
 
 
-FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747 AS node-runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS node-runtime
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
