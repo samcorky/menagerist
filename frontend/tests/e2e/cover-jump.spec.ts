@@ -68,7 +68,7 @@ test('opening an item from its card does not change the height of its cover', as
 		await new Promise((resolve) => setTimeout(resolve, 1200));
 		await route.continue();
 	});
-	await page.route(/\/api\/v1\/media\/[^/]+\/content$/, async (route) => {
+	await page.route(/\/api\/v1\/media\/[^/]+\/(content|thumbnail\?size=\d+)$/, async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, 800));
 		await route.continue();
 	});

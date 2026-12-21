@@ -83,7 +83,11 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
 			expect(uploaded.ok()).toBe(true);
 
 			const releaseThumb = await hold(page, /\/api\/v1\/media\/[^/]+\/thumbnail$/);
-			const releaseFull = await hold(page, /\/api\/v1\/media\/[^/]+\/content$/);
+			// The full picture is the original, or the largest thumbnail where a photo has sizes.
+			const releaseFull = await hold(
+				page,
+				/\/api\/v1\/media\/[^/]+\/(content|thumbnail\?size=\d+)$/
+			);
 			const coverBoxes = await recordCoverBoxes(page);
 
 			await page.goto(`/items/${item.id}`);
