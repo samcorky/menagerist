@@ -7,6 +7,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from app.modules.scheduling.domain.job_run import RunStatus
+    from app.shared_kernel.jobs import JobResult
     from app.shared_kernel.progress import ProgressSnapshot
 
 
@@ -39,6 +40,7 @@ class JobRunRecorder(Protocol):
         now: datetime,
         *,
         error: str | None = None,
+        result: JobResult | None = None,
     ) -> None:
         """Record a claimant's success, failure or skip."""
         ...

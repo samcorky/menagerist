@@ -27,7 +27,7 @@ from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.ports.job_run_queue import JobRunQueue
 from app.modules.scheduling.ports.job_run_reader import JobRunReader
 from app.modules.scheduling.ports.job_run_recorder import JobRunRecorder
-from app.shared_kernel.jobs import JobDefinition, Lane, Overlap
+from app.shared_kernel.jobs import JobDefinition, JobResult, Lane, Overlap
 from app.shared_kernel.progress import PhaseState, ProgressSnapshot
 
 
@@ -540,3 +540,47 @@ async def test_targeted_claim_cannot_take_another_run_or_overlap(
         await harness.queue.claim([Lane.DEFAULT], "other", NOW, run_id=uuid7()) is None
     )
     assert (await harness.reader.get(first.id)).status is RunStatus.QUEUED
+
+
+async def test_run_now_with_other_arguments_is_a_different_request(
+    harness: QueueHarness,
+) -> None:
+    """Active work is reused only when it was asked to do the same thing."""
+    dry = {"dry_run": True}
+    first = await harness.queue.enqueue(
+        JobRun.create(job_key="x", scheduled_for=NOW, arguments=dry),
+        deduplicate_active=True,
+    )
+    same = await harness.queue.enqueue(
+        JobRun.create(job_key="x", scheduled_for=NOW, arguments=dry),
+        deduplicate_active=True,
+    )
+    other = await harness.queue.enqueue(
+        JobRun.create(job_key="x", scheduled_for=NOW, arguments={"dry_run": False}),
+        deduplicate_active=True,
+    )
+    assert same.id == first.id
+    assert other.id != first.id
+    assert (await harness.reader.get(other.id)).arguments == {"dry_run": False}
+
+
+async def test_arguments_and_result_round_trip(harness: QueueHarness) -> None:
+    """What a run was asked to do and what it did survive storage."""
+    accepted = await harness.queue.enqueue(
+        JobRun.create(job_key="x", scheduled_for=NOW, arguments={"older_than_days": 7})
+    )
+    claimed = await harness.queue.claim([Lane.DEFAULT], "worker", NOW)
+    assert claimed is not None
+    assert claimed.arguments == {"older_than_days": 7}
+    await harness.recorder.finish(
+        accepted.id,
+        "worker",
+        RunStatus.SUCCEEDED,
+        NOW + timedelta(seconds=1),
+        result=JobResult(message="Would remove 2 items.", counts={"items": 2}),
+    )
+    stored = await harness.reader.get(accepted.id)
+    assert stored.arguments == {"older_than_days": 7}
+    assert stored.result == JobResult(
+        message="Would remove 2 items.", counts={"items": 2}
+    )

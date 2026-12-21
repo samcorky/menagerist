@@ -1,6 +1,7 @@
 """Administrative run-now and read-only job queries."""
 
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import uuid7
 
 import pytest
@@ -15,6 +16,9 @@ from app.modules.scheduling.adapters.persistence.unit_of_work import (
 )
 from app.modules.scheduling.adapters.platform.cron_evaluator import (
     CronScheduleEvaluator,
+)
+from app.modules.scheduling.adapters.platform.in_memory_job_input_validator import (
+    InMemoryJobInputValidator,
 )
 from app.modules.scheduling.adapters.platform.in_memory_schedule_source import (
     InMemoryScheduleSource,
@@ -31,13 +35,21 @@ from app.modules.scheduling.application.list_jobs import (
 )
 from app.modules.scheduling.application.permissions import SchedulingPermission
 from app.modules.scheduling.application.run_job_now import RunJobNow, RunJobNowCommand
-from app.modules.scheduling.domain.errors import RunNowNotAllowedError, UnknownJobError
+from app.modules.scheduling.domain.errors import (
+    RunNowNotAllowedError,
+    RunNowRequirementError,
+    UnknownJobError,
+)
 from app.modules.scheduling.domain.registry import JobRegistry
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError, ValidationError
 from app.shared_kernel.jobs import JobDefinition, Lane, Overlap
 from app.shared_kernel.paging import SortOrder
 
+if TYPE_CHECKING:
+    from app.modules.scheduling.domain.job_run import JobRun
+
+VALIDATOR = InMemoryJobInputValidator()
 NOW = datetime(2026, 10, 26, 3, tzinfo=UTC)
 ADMIN = Actor(id=uuid7(), roles=frozenset({"admin"}))
 MEMBER = Actor(id=uuid7(), roles=frozenset({"member"}))
@@ -51,9 +63,14 @@ async def test_run_now_is_idempotent_and_commits_requester_and_policy() -> None:
     )
     uow = create_in_memory_scheduling_uow(store)
     command = RunJobNowCommand(job_key="backup.create", now=NOW)
-    first = await RunJobNow(uow, get_access_guard(), registry).handle(command, ADMIN)
+    first = await RunJobNow(uow, get_access_guard(), registry, VALIDATOR).handle(
+        command, ADMIN
+    )
     second = await RunJobNow(
-        create_in_memory_scheduling_uow(store), get_access_guard(), registry
+        create_in_memory_scheduling_uow(store),
+        get_access_guard(),
+        registry,
+        VALIDATOR,
     ).handle(command, ADMIN)
     assert first.id == second.id
     assert first.requested_by == ADMIN.id
@@ -70,6 +87,7 @@ async def test_system_run_now_has_no_human_requester() -> None:
         create_in_memory_scheduling_uow(store),
         get_access_guard(),
         JobRegistry([JobDefinition(job_key="x")]),
+        VALIDATOR,
     ).handle(RunJobNowCommand(job_key="x", now=NOW), SYSTEM_ACTOR)
     assert run.requested_by is None
 
@@ -87,6 +105,7 @@ async def test_unknown_and_disallowed_jobs_do_not_commit(
         uow,
         get_access_guard(),
         JobRegistry([JobDefinition(job_key="blocked", run_now_allowed=False)]),
+        VALIDATOR,
     )
     with pytest.raises(error):
         await case.handle(RunJobNowCommand(job_key=key, now=NOW), ADMIN)
@@ -100,7 +119,7 @@ async def test_members_cannot_submit_jobs_or_read_history() -> None:
     registry = JobRegistry([JobDefinition(job_key="x")])
     uow = create_in_memory_scheduling_uow(store)
     with pytest.raises(ForbiddenError):
-        await RunJobNow(uow, get_access_guard(), registry).handle(
+        await RunJobNow(uow, get_access_guard(), registry, VALIDATOR).handle(
             RunJobNowCommand(job_key="x", now=NOW), MEMBER
         )
     reader = build_in_memory_scheduling_repos(store).reader
@@ -144,7 +163,10 @@ async def test_status_lists_enabled_disabled_and_manual_jobs_without_writes() ->
     assert not store.cursors
     assert not store.runs
     await RunJobNow(
-        create_in_memory_scheduling_uow(store), get_access_guard(), registry
+        create_in_memory_scheduling_uow(store),
+        get_access_guard(),
+        registry,
+        VALIDATOR,
     ).handle(RunJobNowCommand(job_key="enabled", now=NOW), ADMIN)
     statuses = (await case.handle(_query(), ADMIN)).items
     assert statuses[0].active_run is not None
@@ -212,7 +234,10 @@ async def test_jobs_sort_by_when_they_last_ran_never_run_last() -> None:
     )
     for key, moment in (("second", NOW), ("first", NOW - timedelta(days=1))):
         await RunJobNow(
-            create_in_memory_scheduling_uow(store), get_access_guard(), registry
+            create_in_memory_scheduling_uow(store),
+            get_access_guard(),
+            registry,
+            VALIDATOR,
         ).handle(RunJobNowCommand(job_key=key, now=moment), ADMIN)
     case = ListJobs(
         build_in_memory_scheduling_repos(store).reader,
@@ -262,7 +287,10 @@ async def test_history_is_scoped_to_registered_job_and_limit() -> None:
     store = InMemorySchedulingStore()
     registry = JobRegistry([JobDefinition(job_key="x")])
     await RunJobNow(
-        create_in_memory_scheduling_uow(store), get_access_guard(), registry
+        create_in_memory_scheduling_uow(store),
+        get_access_guard(),
+        registry,
+        VALIDATOR,
     ).handle(RunJobNowCommand(job_key="x", now=NOW), ADMIN)
     query = GetJobHistory(
         build_in_memory_scheduling_repos(store).reader, get_access_guard(), registry
@@ -282,7 +310,10 @@ async def test_history_sorts_by_every_key(sort: JobRunSort, order: SortOrder) ->
     store = InMemorySchedulingStore()
     registry = JobRegistry([JobDefinition(job_key="x")])
     await RunJobNow(
-        create_in_memory_scheduling_uow(store), get_access_guard(), registry
+        create_in_memory_scheduling_uow(store),
+        get_access_guard(),
+        registry,
+        VALIDATOR,
     ).handle(RunJobNowCommand(job_key="x", now=NOW), ADMIN)
     query = GetJobHistory(
         build_in_memory_scheduling_repos(store).reader, get_access_guard(), registry
@@ -295,3 +326,95 @@ async def test_history_sorts_by_every_key(sort: JobRunSort, order: SortOrder) ->
     assert len(page.items) == 1
     assert page.total == 1
     assert page.next is None
+
+
+def _purge_registry() -> JobRegistry:
+    return JobRegistry(
+        [
+            JobDefinition(
+                job_key="purge",
+                inputs={
+                    "type": "object",
+                    "properties": {
+                        "dry_run": {"type": "boolean", "default": False},
+                        "days": {"type": "integer", "default": 30},
+                    },
+                },
+                run_now_requires={"dry_run": True},
+            ),
+            JobDefinition(job_key="plain"),
+            JobDefinition(
+                job_key="options",
+                inputs={
+                    "type": "object",
+                    "properties": {"days": {"type": "integer", "default": 30}},
+                },
+            ),
+        ]
+    )
+
+
+async def _run(key: str, arguments: dict[str, object] | None = None) -> JobRun:
+    store = InMemorySchedulingStore()
+    return await RunJobNow(
+        create_in_memory_scheduling_uow(store),
+        get_access_guard(),
+        _purge_registry(),
+        VALIDATOR,
+    ).handle(RunJobNowCommand(job_key=key, now=NOW, arguments=arguments or {}), ADMIN)
+
+
+async def test_a_manual_run_stores_the_defaults_with_the_chosen_values() -> None:
+    """A run keeps the defaults beside the values chosen for it."""
+    run = await _run("options", {"days": 7})
+    assert run.arguments == {"days": 7}
+    assert (await _run("options")).arguments == {"days": 30}
+
+
+async def test_a_job_with_no_inputs_takes_none() -> None:
+    """A job with no inputs refuses any."""
+    assert (await _run("plain")).arguments == {}
+    with pytest.raises(ValidationError, match="has no inputs"):
+        await _run("plain", {"days": 1})
+
+
+async def test_values_that_do_not_fit_are_refused() -> None:
+    """Values of the wrong type or for an unknown input are refused."""
+    with pytest.raises(ValidationError):
+        await _run("options", {"days": "seven"})
+    with pytest.raises(ValidationError):
+        await _run("options", {"other": 1})
+
+
+async def test_a_job_only_safe_as_a_dry_run_refuses_a_real_one_by_hand() -> None:
+    """A job only safe by hand with certain values refuses any others."""
+    assert (await _run("purge", {"dry_run": True})).arguments == {
+        "dry_run": True,
+        "days": 30,
+    }
+    with pytest.raises(RunNowRequirementError):
+        await _run("purge")
+    with pytest.raises(RunNowRequirementError):
+        await _run("purge", {"dry_run": False})
+
+
+async def test_runs_with_different_options_are_not_merged() -> None:
+    """A repeat request is reused; one with other options is its own run."""
+    store = InMemorySchedulingStore()
+    case = RunJobNow(
+        create_in_memory_scheduling_uow(store),
+        get_access_guard(),
+        _purge_registry(),
+        VALIDATOR,
+    )
+    seven = await case.handle(
+        RunJobNowCommand(job_key="options", now=NOW, arguments={"days": 7}), ADMIN
+    )
+    again = await case.handle(
+        RunJobNowCommand(job_key="options", now=NOW, arguments={"days": 7}), ADMIN
+    )
+    other = await case.handle(
+        RunJobNowCommand(job_key="options", now=NOW, arguments={"days": 8}), ADMIN
+    )
+    assert again.id == seven.id
+    assert other.id != seven.id

@@ -1,8 +1,9 @@
 """Job-run entities, lifecycle transitions and execution ownership."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5, uuid7
 
 from app.modules.scheduling.domain.errors import (
@@ -10,7 +11,7 @@ from app.modules.scheduling.domain.errors import (
     LostClaimError,
 )
 from app.shared_kernel.errors import ValidationError
-from app.shared_kernel.jobs import JobDefinition, Lane, Overlap
+from app.shared_kernel.jobs import JobDefinition, JobResult, Lane, Overlap
 from app.shared_kernel.mixins import Identifiable
 from app.shared_kernel.progress import ProgressSnapshot
 
@@ -51,6 +52,9 @@ class JobRun(Identifiable):
     finished_at: datetime | None = None
     error: str | None = None
     progress: ProgressSnapshot | None = None
+    # What this run was asked to do (a manual run's chosen inputs), and what it did.
+    arguments: dict[str, Any] = field(default_factory=dict)
+    result: JobResult | None = None
 
     def __post_init__(self) -> None:
         """Store schedule instants in UTC so DST folds compare correctly."""
@@ -66,6 +70,7 @@ class JobRun(Identifiable):
         overlap: Overlap = Overlap.COALESCE,
         deduplication_key: UUID | None = None,
         requested_by: UUID | None = None,
+        arguments: dict[str, Any] | None = None,
     ) -> JobRun:
         """Create a queued run with domain-generated identity and creation time."""
         return cls(
@@ -77,6 +82,7 @@ class JobRun(Identifiable):
             overlap=overlap,
             deduplication_key=deduplication_key,
             requested_by=requested_by,
+            arguments=arguments or {},
         )
 
     @classmethod
@@ -125,8 +131,11 @@ class JobRun(Identifiable):
         now: datetime,
         *,
         error: str | None = None,
+        result: JobResult | None = None,
     ) -> None:
         """Record the claimant's execution result.
+
+        A handler's `result` is kept with the outcome, so the history can show it.
 
         A success drops the progress, which is ephemeral. A failure keeps it, so
         the run shows where it stopped.
@@ -140,6 +149,7 @@ class JobRun(Identifiable):
         self.status = status
         self.finished_at = now
         self.error = error
+        self.result = result
         if status is RunStatus.SUCCEEDED:
             self.progress = None
 

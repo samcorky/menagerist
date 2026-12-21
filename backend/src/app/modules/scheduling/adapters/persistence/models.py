@@ -45,6 +45,10 @@ class JobRunModel(IdentifiableMixin, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None]
     progress: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    arguments: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class ScheduleCursorModel(Base):

@@ -27,5 +27,9 @@ class RunNowNotAllowedError(ConflictError):
     """The registered job cannot be requested manually."""
 
 
+class RunNowRequirementError(ConflictError):
+    """A manual run of this job is allowed only with certain input values."""
+
+
 class OnDemandNotAllowedError(ConflictError):
     """The registered job cannot be queued for work someone started."""

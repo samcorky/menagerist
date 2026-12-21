@@ -1,7 +1,7 @@
 """Response bodies for the scheduling API."""
 
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,6 +10,7 @@ from app.entrypoints.api.shared.progress_schemas import ProgressSnapshotResponse
 from app.modules.scheduling.application.list_jobs import JobStatus  # noqa: TC001
 from app.modules.scheduling.application.preview_schedule import SchedulePreview  # noqa: TC001
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
+from app.platform.request_model import RequestModel
 from app.shared_kernel.jobs import Lane, MissedRun, Overlap
 
 if TYPE_CHECKING:
@@ -57,6 +58,8 @@ RUN_EXAMPLE: JsonDict = {
     "finished_at": "2026-10-28T03:01:10Z",
     "error": None,
     "requested_by": None,
+    "arguments": {},
+    "result": None,
 }
 
 
@@ -64,6 +67,42 @@ def _humanise(job_key: str) -> str:
     """A readable fallback for a job whose module supplied no title."""
     words = job_key.rsplit(".", 1)[-1].replace("_", " ").replace("-", " ").strip()
     return words[:1].upper() + words[1:]
+
+
+class JobResultResponse(BaseModel):
+    """What a run did: a sentence and a few labelled counts."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "message": "Would remove 12 items and 3 connections.",
+                    "counts": {"items": 12, "connections": 3},
+                }
+            ]
+        }
+    )
+
+    message: str = Field(description="What the run did, in a sentence.")
+    counts: dict[str, int] = Field(
+        description="Labelled counts behind the sentence, such as items removed."
+    )
+
+
+class JobRunRequest(RequestModel):
+    """The options chosen for one manual run."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"arguments": {"dry_run": True}}]}
+    )
+
+    arguments: dict[str, Any] = Field(
+        default_factory=dict,
+        description=(
+            "Values for the job's `inputs`, by name. Anything left out takes its "
+            + "default. A job with no inputs takes none."
+        ),
+    )
 
 
 class JobRunResponse(BaseModel):
@@ -97,6 +136,14 @@ class JobRunResponse(BaseModel):
             + "Empty once a run has succeeded."
         ),
     )
+    arguments: dict[str, Any] = Field(
+        default_factory=dict,
+        description="The options this run was started with; empty when it had none.",
+    )
+    result: JobResultResponse | None = Field(
+        default=None,
+        description="What the run did, when the job reports it; null otherwise.",
+    )
 
     @classmethod
     def from_domain(cls, run: JobRun) -> JobRunResponse:
@@ -115,6 +162,14 @@ class JobRunResponse(BaseModel):
                 None
                 if run.progress is None
                 else ProgressSnapshotResponse.model_validate(run.progress)
+            ),
+            arguments=run.arguments,
+            result=(
+                None
+                if run.result is None
+                else JobResultResponse(
+                    message=run.result.message, counts=dict(run.result.counts)
+                )
             ),
         )
 
@@ -160,6 +215,20 @@ class JobResponse(BaseModel):
     confirm_required: bool = Field(
         description="Whether the interface should ask before running it by hand."
     )
+    inputs: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "The options a manual run can be given, as an attributes schema with a "
+            + "default for each; null when the job has none."
+        ),
+    )
+    run_now_requires: dict[str, Any] = Field(
+        default_factory=dict,
+        description=(
+            "Input values a manual run must have, for a job that is only safe to "
+            + "start by hand with them, such as a dry run. Empty when none."
+        ),
+    )
     schedule: str | None = Field(
         description="The effective cron expression, or null when off or unscheduled."
     )
@@ -189,6 +258,8 @@ class JobResponse(BaseModel):
             missed_run=job.missed_run,
             run_now_allowed=job.run_now_allowed,
             confirm_required=job.confirm_required,
+            inputs=None if job.inputs is None else dict(job.inputs),
+            run_now_requires=dict(job.run_now_requires),
             schedule=status.expression,
             schedule_key=job.schedule_key,
             next_run_at=status.next_run_at,

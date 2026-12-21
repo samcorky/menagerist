@@ -9,6 +9,7 @@ from app.modules.scheduling.domain.job_run import RunStatus
 from app.modules.scheduling.ports.unit_of_work import SchedulingUnitOfWork
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.cqrs import CommandHandler
+from app.shared_kernel.jobs import JobResult
 
 if TYPE_CHECKING:
     from app.shared_kernel.actor import Actor
@@ -23,6 +24,7 @@ class FinishJobRunCommand:
     status: RunStatus
     now: datetime
     error: str | None = None
+    result: JobResult | None = None
 
 
 class FinishJobRun(CommandHandler[SchedulingUnitOfWork, FinishJobRunCommand, None]):
@@ -38,5 +40,6 @@ class FinishJobRun(CommandHandler[SchedulingUnitOfWork, FinishJobRunCommand, Non
                 request.status,
                 request.now,
                 error=request.error,
+                result=request.result,
             )
             await self._uow.commit()

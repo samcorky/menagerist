@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.modules.scheduling.adapters.persistence.in_memory_store import (
         InMemorySchedulingStore,
     )
+    from app.shared_kernel.jobs import JobResult
     from app.shared_kernel.progress import ProgressSnapshot
 
 
@@ -67,10 +68,11 @@ class InMemoryJobRunRecorder:
         now: datetime,
         *,
         error: str | None = None,
+        result: JobResult | None = None,
     ) -> None:
         """Persist an owned terminal result."""
         run = self._store.get(run_id)
-        run.finish(worker_id, status, now, error=error)
+        run.finish(worker_id, status, now, error=error, result=result)
         self._store.save(run)
 
     async def reap_abandoned(self, older_than: datetime, now: datetime) -> int:

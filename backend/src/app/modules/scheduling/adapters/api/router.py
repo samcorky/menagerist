@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Request, Response, status
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.http_headers import (
@@ -22,6 +22,7 @@ from app.modules.scheduling.adapters.api.dependencies import (
 )
 from app.modules.scheduling.adapters.api.schemas import (
     JobResponse,
+    JobRunRequest,
     JobRunResponse,
     SchedulePreviewResponse,
 )
@@ -54,10 +55,12 @@ _FORBIDDEN = error_response(
     ForbiddenError, detail="You do not have permission to view scheduled tasks."
 )
 _UNKNOWN_JOB = error_response(UnknownJobError, detail="No job is registered as 'x'.")
+_NO_OPTIONS = JobRunRequest()
 _NOT_RUNNABLE = error_response(
     RunNowNotAllowedError, detail="'x' cannot be run by hand."
 )
 _INVALID = error_response(ValidationError, detail="Invalid cron schedule: 61 * * * *")
+_INVALID_OPTIONS = error_response(ValidationError, detail="days must be an integer")
 
 
 @router.get(
@@ -179,18 +182,32 @@ async def list_job_runs(
     response_model=JobRunResponse,
     status_code=status.HTTP_202_ACCEPTED,
     operation_id="run_job_now",
-    responses={**_FORBIDDEN, **_UNKNOWN_JOB, **_NOT_RUNNABLE},
+    responses={
+        **_FORBIDDEN,
+        **_UNKNOWN_JOB,
+        **_NOT_RUNNABLE,
+        **_INVALID_OPTIONS,
+    },
 )
 async def run_job_now(
     job_key: Annotated[str, Path(description="The job's key, such as `backup`.")],
     use_case: Annotated[RunJobNow, Depends(get_run_job_now_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
+    body: Annotated[JobRunRequest, Body()] = _NO_OPTIONS,
 ) -> JobRunResponse:
     """Queue a run for the worker to pick up.
 
-    A run already waiting or in progress is returned instead of stacking another.
+    A run already waiting or in progress with the same options is returned instead
+    of stacking another. A different set of options is a different run. Options are
+    checked against the job's `inputs`; a job that is only safe to start by hand
+    with certain values (a dry run) refuses any others with 409.
     """
     run = await use_case.handle(
-        RunJobNowCommand(job_key=job_key, now=datetime.now(UTC)), actor
+        RunJobNowCommand(
+            job_key=job_key,
+            now=datetime.now(UTC),
+            arguments=body.arguments,
+        ),
+        actor,
     )
     return JobRunResponse.from_domain(run)

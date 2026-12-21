@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from app.shared_kernel.jobs import JobResult
     from app.shared_kernel.progress import ProgressSnapshot
 
 
@@ -105,11 +106,12 @@ class SqlAlchemyJobRunRecorder:
         now: datetime,
         *,
         error: str | None = None,
+        result: JobResult | None = None,
     ) -> None:
         """Record a terminal outcome only while this worker still owns the run."""
         model = await self._locked(run_id)
         run = to_domain(model)
-        run.finish(worker_id, status, now, error=error)
+        run.finish(worker_id, status, now, error=error, result=result)
         apply_transition(model, run)
         await self._session.flush()
 
