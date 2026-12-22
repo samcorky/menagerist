@@ -563,7 +563,8 @@
 </svelte:head>
 
 <Page width="fluid">
-	<div class="flex items-center justify-between gap-4">
+	<!-- Wraps on the narrowest phones, where the title and three buttons do not fit on a line. -->
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 		<h1 class="font-heading text-3xl font-semibold tracking-tight">My items</h1>
 		<div class="flex items-center gap-1">
 			<IconButton label="Share" labelOnTouch={false} onclick={handleShare}>
