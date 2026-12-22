@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
 
 /**
- * Share on an item and on a collection: the device's share sheet where the browser has one,
+ * Share on an item, a collection and the items list: the device's share sheet where the browser has one,
  * otherwise the link is copied. Headless Chromium on Linux has no share sheet, so the copy path
  * is the default here and the native one is stood in for.
  */
@@ -48,6 +48,41 @@ test.describe('without a share sheet', () => {
 
 		await expect(page.getByText('Link copied')).toBeVisible();
 		const copied = await page.evaluate(() => navigator.clipboard.readText());
+		expect(copied).toBe(page.url());
+	});
+});
+
+test.describe('a narrowed view', () => {
+	test.beforeEach(({ context }) => context.grantPermissions(['clipboard-read', 'clipboard-write']));
+
+	test('Share on the items list copies the search as it stands', async ({ page, request }) => {
+		const item = await makeItem(request, uniqueName('Share list'));
+		await page.goto(`/items?q=${encodeURIComponent(item.name)}`);
+		await expect(page.getByText(item.name).first()).toBeVisible();
+		const shots = process.env.SHOTS_DIR;
+		if (shots) {
+			await page.screenshot({ path: `${shots}/share-list-desktop.png` });
+			await page.setViewportSize({ width: 390, height: 800 });
+			await page.screenshot({ path: `${shots}/share-list-phone.png` });
+			await page.setViewportSize({ width: 1280, height: 720 });
+		}
+		await page.getByRole('button', { name: 'Share' }).click();
+
+		await expect(page.getByText('Link copied')).toBeVisible();
+		const copied = await page.evaluate(() => navigator.clipboard.readText());
+		expect(copied).toBe(page.url());
+		expect(new URL(copied).searchParams.get('q')).toBe(item.name);
+	});
+
+	test('Share on a collection keeps the search on screen', async ({ page, request }) => {
+		const collection = await makeCollection(request, uniqueName('Share narrowed'));
+		await page.goto(`/collections/${collection.id}?q=zebra`);
+		await expect(page.getByRole('heading', { name: collection.name })).toBeVisible();
+		await page.getByRole('button', { name: 'Share' }).click();
+
+		await expect(page.getByText('Link copied')).toBeVisible();
+		const copied = await page.evaluate(() => navigator.clipboard.readText());
+		expect(new URL(copied).searchParams.get('q')).toBe('zebra');
 		expect(copied).toBe(page.url());
 	});
 });
