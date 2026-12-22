@@ -27,6 +27,7 @@ from app.modules.media.application.list_node_covers import (
 from app.modules.media.ports.unit_of_work import MediaRepos  # noqa: TC001
 from app.platform.database import get_session_factory
 from app.shared_kernel.access_guard import AccessGuard  # noqa: TC001
+from app.shared_kernel.errors import ForbiddenError
 
 if TYPE_CHECKING:
     import uuid
@@ -55,11 +56,15 @@ class MediaItemCovers:
         """Return where each item's cover thumbnail, and its larger ones, are served.
 
         The addresses and shapes come from the media API's own response, so they are
-        built in one place.
+        built in one place. A cover is only decoration on a list, so an actor who may
+        read items but not media gets the list without covers, not a refusal.
         """
-        covers = await self._covers.handle(
-            ListNodeCoversQuery(node_ids=list(item_ids)), actor
-        )
+        try:
+            covers = await self._covers.handle(
+                ListNodeCoversQuery(node_ids=list(item_ids)), actor
+            )
+        except ForbiddenError:
+            return {}
         found: dict[uuid.UUID, CoverThumbnail] = {}
         for item_id, asset in covers.items():
             response = MediaAssetResponse.from_domain(asset)
@@ -77,10 +82,16 @@ class MediaItemCovers:
     async def source_pictures(
         self, item_ids: Sequence[uuid.UUID], actor: Actor
     ) -> dict[uuid.UUID, SourcePicture]:
-        """Return the picture a turned-on source offers for each item that has one."""
-        found = await self._pictures.handle(
-            ListSourcePicturesQuery(item_ids=item_ids), actor
-        )
+        """Return the picture a turned-on source offers for each item that has one.
+
+        Left out, not refused, for an actor who may not read sources (see `thumbnails`).
+        """
+        try:
+            found = await self._pictures.handle(
+                ListSourcePicturesQuery(item_ids=item_ids), actor
+            )
+        except ForbiddenError:
+            return {}
         return {
             item_id: SourcePicture(
                 provider=picture.provider,

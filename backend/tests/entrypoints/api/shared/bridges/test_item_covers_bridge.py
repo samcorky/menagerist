@@ -47,7 +47,9 @@ from app.shared_kernel.actor import SYSTEM_ACTOR
 
 
 async def _pictures(
-    links: list[EnrichmentLink] | None = None, enabled: list[str] | None = None
+    links: list[EnrichmentLink] | None = None,
+    enabled: list[str] | None = None,
+    guard: InMemoryAccessGuard | None = None,
 ) -> ListSourcePictures:
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
@@ -66,7 +68,7 @@ async def _pictures(
         await repos.links.add(link)
     return ListSourcePictures(
         repos,
-        InMemoryAccessGuard(),
+        guard or InMemoryAccessGuard(),
         ProviderRegistry([films]),
         InMemoryProviderSettings(enabled or []),
         InMemoryItemTypes(),
@@ -112,6 +114,34 @@ async def test_gives_the_thumbnail_url_of_each_cover() -> None:
     found = await covers.thumbnails([node_id, uuid.uuid4()], SYSTEM_ACTOR)
 
     assert found == {node_id: CoverThumbnail(url=f"/api/v1/media/{asset.id}/thumbnail")}
+
+
+async def test_leaves_covers_out_for_an_actor_who_may_not_read_media() -> None:
+    """A list still comes back, without covers, rather than being refused."""
+    assets = InMemoryMediaAssetRepository()
+    attachments = InMemoryMediaAttachmentRepository(assets)
+    covers = MediaItemCovers(
+        make_in_memory_repos(assets=assets, attachments=attachments),
+        InMemoryAccessGuard(deny=True),
+        await _pictures(),
+    )
+    node_id = uuid.uuid4()
+    await _cover(assets, attachments, node_id, thumbnail=True)
+
+    assert await covers.thumbnails([node_id], SYSTEM_ACTOR) == {}
+
+
+async def test_leaves_source_pictures_out_for_an_actor_who_may_not_read_sources() -> (
+    None
+):
+    """The same for pictures a source offers: left out, not refused."""
+    covers = MediaItemCovers(
+        make_in_memory_repos(),
+        InMemoryAccessGuard(),
+        await _pictures(guard=InMemoryAccessGuard(deny=True)),
+    )
+
+    assert await covers.source_pictures([uuid.uuid4()], SYSTEM_ACTOR) == {}
 
 
 async def test_gives_the_larger_thumbnails_with_their_shape() -> None:

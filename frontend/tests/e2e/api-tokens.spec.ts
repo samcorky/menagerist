@@ -420,6 +420,10 @@ test.describe('API tokens card', () => {
 		baseURL
 	}) => {
 		const name = unique('Advanced check');
+		// An item must exist: listing then looks up covers, which this token may not read.
+		const made = await request.post('/api/v1/nodes', { data: { name } });
+		expect(made.status()).toBe(201);
+		const itemId = ((await made.json()) as { id: string }).id;
 		try {
 			const dialog = await openNewToken(page);
 			await dialog.getByRole('button', { name: 'Advanced' }).click();
@@ -455,6 +459,7 @@ test.describe('API tokens card', () => {
 				await api.dispose();
 			}
 		} finally {
+			await request.delete(`/api/v1/nodes/${itemId}`);
 			await cleanUp(request, name);
 		}
 	});
