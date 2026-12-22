@@ -5,7 +5,7 @@ import { chooseItemType, openQuickCapture, ownedData, uniqueName } from './helpe
  * Adding an item says so when you already have one of that type with the same name. It warns and
  * never blocks, and it looks only within the chosen type.
  */
-const { makeItemType, makeItem, cleanUp } = ownedData();
+const { makeItemType, makeItem, trackItemFromUrl, cleanUp } = ownedData();
 
 test.afterEach(({ request }) => cleanUp(request));
 
@@ -49,6 +49,8 @@ test('the New item form warns of a namesake of the chosen type, and still saves'
 	await expect(warning).toBeVisible();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	// Left behind, an item changes what later specs see (the database is shared).
+	trackItemFromUrl(page);
 	await expect(page.getByText(name).first()).toBeVisible();
 });
 

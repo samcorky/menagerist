@@ -270,6 +270,12 @@ export function ownedData() {
 		trackCollection(id: string) {
 			collectionIds.push(id);
 		},
+		/** Tracks the item whose page the browser is on, made through the interface. */
+		trackItemFromUrl(page: Page): string {
+			const id = new URL(page.url()).pathname.split('/').pop()!;
+			itemIds.push(id);
+			return id;
+		},
 		/** Tracks the collection whose page the browser is on and returns its id. */
 		trackCollectionFromUrl(page: Page): string {
 			const id = new URL(page.url()).pathname.split('/').pop()!;
