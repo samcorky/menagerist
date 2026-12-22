@@ -81,10 +81,19 @@ test('Add another copy makes a copy of the item you have and opens it', async ({
 	await page.goto('/items/new');
 	await page.getByLabel('Name').fill(name);
 	await chooseItemType(page, type.label);
+	await expect(page.getByRole('button', { name: 'Add another copy' })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/copy-warning-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.screenshot({ path: `${shots}/copy-warning-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
 	await page.getByRole('button', { name: 'Add another copy' }).click();
 
 	const dialog = page.getByRole('dialog', { name: 'Duplicate item' });
 	await expect(dialog).toBeVisible();
+	if (shots) await page.screenshot({ path: `${shots}/copy-dialog-desktop.png` });
 	await dialog.getByRole('button', { name: 'Duplicate' }).click();
 
 	await expect(page.getByText('Copy added')).toBeVisible();
