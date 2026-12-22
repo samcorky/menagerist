@@ -10,7 +10,7 @@ from app.modules.graph.domain.expression import RELATED_PLACES
 from app.modules.graph.domain.expression_eval import read_value
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from app.modules.graph.adapters.persistence.query_env import Links
     from app.modules.graph.domain.edge import Edge
@@ -29,15 +29,18 @@ def related_values(
     *,
     relationships: Mapping[str, RelationshipInfo],
     connected: Sequence[tuple[Edge, Node]] | None,
+    filters: Mapping[Related, Callable[[Node], bool]] | None = None,
 ) -> dict[Related, Value | None]:
     """What each step gives for `node`, given its live connections to visible items.
 
-    With no `connected` (nobody to count for) every step is missing.
+    With no `connected` (nobody to count for) every step is missing. So is a step with
+    a `where` that `filters` (whether a far item satisfies it) lacks.
     """
     found: dict[Related, Value | None] = {}
     for step in steps:
         info = relationships.get(step.relationship)
-        if connected is None:
+        narrowed = None if filters is None else filters.get(step)
+        if connected is None or (step.where is not None and narrowed is None):
             found[step] = None
             continue
         counted = (
@@ -52,6 +55,7 @@ def related_values(
                     at_source=edge.source_id == node.id,
                     at_target=edge.target_id == node.id,
                 )
+                and (narrowed is None or narrowed(far))
             ]
         )
         found[step] = _gather(step, counted)

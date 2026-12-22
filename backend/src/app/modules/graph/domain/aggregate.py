@@ -10,8 +10,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, cast
 
-from app.modules.graph.domain.expression import ComputedFields
-from app.modules.graph.domain.query import InvalidQueryError, RelationshipInfo
+from app.modules.graph.domain.expression import ComputedFields, Related
+from app.modules.graph.domain.query import (
+    InvalidQueryError,
+    RelationshipInfo,
+    ResolvedQuery,
+)
 from app.shared_kernel.measure_shape import (
     CONNECTIONS,
     field_problem,
@@ -109,7 +113,8 @@ class ResolvedMeasure:
     `sources` is empty for a count of items. `kind` is the one kind every source
     holds, or None with no field. `computed` holds, by type slug, the computed fields
     of each type whose source is one, whose values are worked out rather than read,
-    and `relationships` the connection types those count.
+    and `relationships` the connection types those count. `related_wheres` holds what
+    the filter of each counting step that has one resolved to.
     """
 
     measure: Measure
@@ -117,6 +122,7 @@ class ResolvedMeasure:
     sources: tuple[MeasureSource, ...]
     computed: Mapping[str, ComputedFields] = field(default_factory=dict)
     relationships: Mapping[str, RelationshipInfo] = field(default_factory=dict)
+    related_wheres: Mapping[Related, ResolvedQuery] = field(default_factory=dict)
 
     @property
     def per_currency(self) -> bool:

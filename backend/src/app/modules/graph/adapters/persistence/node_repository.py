@@ -52,6 +52,7 @@ from app.modules.graph.adapters.persistence.query_sql import (
     compile_where,
     favourite_clause,
     order_by,
+    related_filters,
     sort_expressions,
 )
 from app.modules.graph.adapters.persistence.reach_sql import execute_walk, walk
@@ -709,12 +710,13 @@ class SqlAlchemyNodeRepository:
         *,
         scope: ContentFilter,
         relationships: collections.abc.Mapping[str, RelationshipInfo],
+        wheres: collections.abc.Mapping[Related, ResolvedQuery] | None = None,
     ) -> builtins.dict[Related, Value | None]:
         """What each related step gives for `node`, counted in one query."""
         ordered = list(steps)
         if not ordered:
             return {}
-        count = related_sql(relationships, scope)
+        count = related_sql(relationships, scope, related_filters(wheres or {}, scope))
         row = (
             await self._session.execute(
                 select(*(count(step) for step in ordered)).where(

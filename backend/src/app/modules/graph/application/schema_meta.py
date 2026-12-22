@@ -19,8 +19,10 @@ from app.modules.graph.domain.expression import (
     field_value_type,
     find_cycle,
     parse_expression,
+    related_steps,
 )
 from app.modules.graph.domain.expression_functions import SIGNATURES
+from app.modules.graph.domain.query import InvalidQueryError, parse_related_where
 from app.shared_kernel.field_shapes import PARTIAL_DATE_PATTERN
 
 NAMESPACE = "x-menagerist"
@@ -461,8 +463,13 @@ def _check_computed_field(
     try:
         expression = parse_expression(meta.get("expression"))
         given = check_types(expression, fields=fields, functions=SIGNATURES)
+        for step in related_steps(expression):
+            if step.where is not None:
+                parse_related_where(step)
     except InvalidExpressionError as exc:
         raise InvalidSchemaError(f"{where}/expression: {exc}") from exc
+    except InvalidQueryError as exc:
+        raise InvalidSchemaError(f"{where}/expression: where: {exc}") from exc
     if meta.get("result") != given.value:
         raise InvalidSchemaError(
             f"{where}/result must be {given.value!r}, the type the expression gives"

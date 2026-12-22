@@ -337,6 +337,66 @@ def test_a_malformed_related_step_is_refused(
     assert refused.value.path == path
 
 
+_WHERE = {
+    "op": "and",
+    "children": [
+        {
+            "kind": "field",
+            "field_kind": "choice",
+            "key": "status",
+            "op": "!=",
+            "value": "Wanted",
+        }
+    ],
+}
+
+
+def test_a_related_step_with_a_filter_round_trips_and_is_equal_by_content() -> None:
+    """The filter is kept as written; its keys in another order are the same step."""
+    raw = {"v": 1, "expr": {**_SIGNED, "where": _WHERE}}
+    backwards = dict(reversed(_WHERE.items()))
+    shuffled = {"v": 1, "expr": {**_SIGNED, "where": backwards}}
+
+    expression = parse_expression(raw)
+
+    assert to_json(expression) == raw
+    assert related_steps(expression) == related_steps(parse_expression(shuffled))
+    assert related_steps(expression) != {
+        Related(function="count", relationship="signed", direction="in")
+    }
+
+
+def test_a_filter_may_narrow_a_sum_of_the_items() -> None:
+    """A step that reads a field of the items takes a filter too."""
+    raw = {"v": 1, "expr": {**_RATED, "on": "item", "where": _WHERE}}
+
+    assert to_json(parse_expression(raw)) == raw
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"where": "everything"},
+        {"where": ["a"]},
+        {"where": {"op": "and", "children": [{"x": 1}] * 600}},
+        {"where": {"op": "and", "children": [object()]}},
+        {"where": {1: 2}},
+    ],
+)
+def test_a_malformed_filter_is_refused(change: dict[str, object]) -> None:
+    """A filter is an object, and not a very long one."""
+    with pytest.raises(InvalidExpressionError) as refused:
+        parse_expression({"v": 1, "expr": {**_SIGNED, **change}})
+
+    assert refused.value.path == "expr"
+
+
+def test_a_filter_on_the_connections_is_refused() -> None:
+    """A filter is about the items, so it cannot go with `on` connections."""
+    with pytest.raises(InvalidExpressionError, match="items"):
+        parse_expression({"v": 1, "expr": {**_RATED, "where": _WHERE}})
+
+
 _RATED = {
     "op": "related",
     "fn": "avg",

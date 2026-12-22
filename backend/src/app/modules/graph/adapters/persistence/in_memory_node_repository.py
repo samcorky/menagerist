@@ -13,6 +13,7 @@ from app.modules.graph.adapters.persistence.query_eval import (
     is_after,
     matches,
     order_hits,
+    related_matchers,
     sort_values,
 )
 from app.modules.graph.adapters.persistence.related_eval import related_values
@@ -471,6 +472,7 @@ class InMemoryNodeRepository:
         *,
         scope: ContentFilter,
         relationships: collections.abc.Mapping[str, RelationshipInfo],
+        wheres: collections.abc.Mapping[Related, ResolvedQuery] | None = None,
     ) -> builtins.dict[Related, Value | None]:
         """What each related step gives for `node`, from its live connections."""
         return related_values(
@@ -478,6 +480,7 @@ class InMemoryNodeRepository:
             steps,
             relationships=relationships,
             connected=self.connected(node.id, scope),
+            filters=related_matchers(wheres or {}, QueryEnv(scope=scope, links=self)),
         )
 
     async def aggregate_connections(

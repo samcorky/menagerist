@@ -220,11 +220,14 @@ class NodeRepository(Protocol):
         *,
         scope: ContentFilter,
         relationships: Mapping[str, RelationshipInfo],
+        wheres: Mapping[Related, ResolvedQuery] | None = None,
     ) -> builtins.dict[Related, Value | None]:
         """What each related step gives for `node`: the live connections it counts.
 
         A connection counts once when it is of the step's relationship (or a subtype)
-        in its direction and its far item is live and in `scope`.
+        in its direction and its far item is live, in `scope` and, when the step has a
+        `where`, one that `wheres` holds the resolved form of. A step whose `where` is
+        not in `wheres` could not be resolved and is missing.
         """
         ...
 
