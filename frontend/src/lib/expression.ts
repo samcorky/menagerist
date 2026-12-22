@@ -16,7 +16,8 @@ export type RelatedFn = 'count' | 'sum' | 'avg' | 'min' | 'max';
 /**
  * A value worked out from the items connected to this one: how many, or a total, average, lowest
  * or highest of a field of them (or of the connections themselves). `key` and `result` are only
- * for the ones that read a field.
+ * for the ones that read a field. `where` is a filter on the items the builder does not edit yet;
+ * it is kept as it was read, so changing a formula does not lose it.
  */
 export type Related = {
 	fn: RelatedFn;
@@ -25,6 +26,7 @@ export type Related = {
 	on?: 'item' | 'connection';
 	key?: string;
 	result?: ValueType;
+	where?: Record<string, unknown>;
 };
 
 export type Draft =
@@ -235,7 +237,8 @@ function toNode(node: Node): unknown {
 			fn: node.fn,
 			relationship: node.relationship,
 			direction: node.direction,
-			...(node.fn === 'count' ? {} : { on: node.on ?? 'item', key: node.key, result: node.result })
+			...(node.fn === 'count' ? {} : { on: node.on ?? 'item', key: node.key, result: node.result }),
+			...(node.where ? { where: node.where } : {})
 		};
 	}
 	return { op: 'call', fn: node.fn, args: node.args.map((a) => toNode(a as Node)) };
@@ -251,9 +254,13 @@ const RELATED_FNS: RelatedFn[] = ['count', 'sum', 'avg', 'min', 'max'];
 
 function relatedFromNode(node: Record<string, unknown>): Draft {
 	const { fn, relationship, direction, on, key, result } = node;
+	const where =
+		node.where && typeof node.where === 'object' && !Array.isArray(node.where)
+			? { where: node.where as Record<string, unknown> }
+			: {};
 	if (!RELATED_FNS.includes(fn as RelatedFn) || typeof relationship !== 'string') return null;
 	if (direction !== 'out' && direction !== 'in' && direction !== 'any') return null;
-	if (fn === 'count') return { op: 'related', fn: 'count', relationship, direction };
+	if (fn === 'count') return { op: 'related', fn: 'count', relationship, direction, ...where };
 	if (typeof key !== 'string' || typeof result !== 'string' || !(result in TYPE_WORDS)) return null;
 	return {
 		op: 'related',
@@ -262,7 +269,8 @@ function relatedFromNode(node: Record<string, unknown>): Draft {
 		direction,
 		on: on === 'connection' ? 'connection' : 'item',
 		key,
-		result: result as ValueType
+		result: result as ValueType,
+		...where
 	};
 }
 

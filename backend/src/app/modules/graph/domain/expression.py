@@ -32,14 +32,24 @@ VERSION: Final = 1
 MAX_DEPTH: Final = 10
 MAX_NODES: Final = 100
 MAX_KEY_LENGTH: Final = 200
+# The most parts (objects, lists and values) a related step's `where` may have.
+MAX_WHERE_PARTS: Final = 500
 DIRECTIONS: Final = ("out", "in", "any")
 _PARTIAL_DATE: Final = re.compile(PARTIAL_DATE_PATTERN)
 # A date written to the day has two dashes; a year or a year and month fewer.
 _DAY_DASHES: Final = 2
 
 type LiteralValue = str | int | float | bool
+type Frozen = FrozenObject | tuple[Frozen, ...] | str | int | float | bool | None
 type Direction = typing.Literal["out", "in", "any"]
 type On = typing.Literal["item", "connection"]
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenObject:
+    """A JSON object kept hashable: its pairs, in key order."""
+
+    pairs: tuple[tuple[str, Frozen], ...]
 
 
 class InvalidExpressionError(ValidationError):
@@ -151,6 +161,12 @@ class Related:
     with `on` the `connection`, of each connection) as a value of type `result`, and
     leave out any that has none or holds another shape. With nothing left the result is
     missing, never zero.
+
+    `where` narrows the far items to those a search condition holds for (the JSON of a
+    smart collection's condition group, kept frozen with its keys sorted so that the
+    step is hashable and equal steps are equal; `where_json` gives the JSON back). It is
+    read only on the item, never the connection, and parsed with the query language
+    (`parse_related_where` in `query`), which this module cannot import.
     """
 
     function: str
@@ -159,6 +175,7 @@ class Related:
     on: On = "item"
     key: str | None = None
     result: ValueType | None = None
+    where: Frozen | None = None
 
     @property
     def type(self) -> ValueType:
@@ -418,7 +435,11 @@ def _parse_field(body: Mapping[str, object], path: str) -> FieldRef:
 
 
 def _parse_related(body: Mapping[str, object], path: str) -> Related:
-    _only(body, {"op", "fn", "relationship", "direction", "on", "key", "result"}, path)
+    _only(
+        body,
+        {"op", "fn", "relationship", "direction", "on", "key", "result", "where"},
+        path,
+    )
     function = body.get("fn")
     if function not in RELATED_FUNCTIONS:
         raise InvalidExpressionError(
@@ -437,6 +458,7 @@ def _parse_related(body: Mapping[str, object], path: str) -> Related:
     direction = body.get("direction")
     if direction not in DIRECTIONS:
         raise InvalidExpressionError("`direction` is out, in or any", path=path)
+    where = _related_where(body, path)
     if not reads:
         if {"on", "key", "result"} & set(body):
             raise InvalidExpressionError("a count reads no field", path=path)
@@ -444,15 +466,65 @@ def _parse_related(body: Mapping[str, object], path: str) -> Related:
             function=cast("str", function),
             relationship=relationship,
             direction=direction,
+            where=where,
         )
-    return Related(
+    step = Related(
         function=cast("str", function),
         relationship=relationship,
         direction=direction,
         on=_related_on(body, path),
         key=_related_key(body, path),
         result=_related_result(body, reads, path),
+        where=where,
     )
+    if where is not None and step.on != "item":
+        raise InvalidExpressionError(
+            "`where` is about the items, not their connections", path=path
+        )
+    return step
+
+
+def _related_where(body: Mapping[str, object], path: str) -> Frozen | None:
+    if "where" not in body:
+        return None
+    given = body["where"]
+    if not isinstance(given, Mapping):
+        raise InvalidExpressionError("`where` is a group of conditions", path=path)
+    parts = [0]
+    try:
+        return _freeze(given, parts)
+    except ValueError as exc:
+        raise InvalidExpressionError(f"`where` {exc}", path=path) from exc
+
+
+def _freeze(value: object, parts: list[int]) -> Frozen:
+    parts[0] += 1
+    if parts[0] > MAX_WHERE_PARTS:
+        raise ValueError(f"has more than {MAX_WHERE_PARTS} parts")
+    if isinstance(value, Mapping):
+        if not all(isinstance(key, str) for key in value):
+            raise ValueError("has a key that is not text")
+        return FrozenObject(
+            pairs=tuple((key, _freeze(value[key], parts)) for key in sorted(value))
+        )
+    if isinstance(value, list | tuple):
+        return tuple(_freeze(item, parts) for item in value)
+    if value is None or isinstance(value, str | int | float | bool):
+        return value
+    raise ValueError("holds something that is not JSON")
+
+
+def where_json(step: Related) -> dict[str, object] | None:
+    """Return the JSON of the step's `where`, or None if it has none."""
+    return None if step.where is None else cast("dict[str, object]", _thaw(step.where))
+
+
+def _thaw(value: Frozen) -> object:
+    if isinstance(value, FrozenObject):
+        return {key: _thaw(item) for key, item in value.pairs}
+    if isinstance(value, tuple):
+        return [_thaw(item) for item in value]
+    return value
 
 
 def _related_on(body: Mapping[str, object], path: str) -> On:
@@ -515,6 +587,8 @@ def _node_json(node: Node) -> dict[str, object]:
         }
         if node.result is not None:
             step |= {"on": node.on, "key": node.key, "result": node.result.value}
+        if node.where is not None:
+            step["where"] = where_json(node)
         return step
     return {
         "op": "call",

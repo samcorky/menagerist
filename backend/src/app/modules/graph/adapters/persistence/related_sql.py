@@ -1,13 +1,15 @@
 """What a related step gives, as SQL correlated to the item (`NodeModel`).
 
 The twin of `related_eval`. A count is the live connections of the relationship (and
-its subtypes) the item has in the direction asked, to live items the viewer can see;
-a connection counts once, whichever end the item is at.
+its subtypes) the item has in the direction asked, to live items the viewer can see
+that satisfy the step's `where`, if it has one; a connection counts once, whichever end
+the item is at.
 """
 
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import Numeric, and_, case, cast, func, literal, or_, select, true
+from sqlalchemy.sql.util import ClauseAdapter
 
 from app.modules.graph.adapters.persistence.expression_sql import typed_field
 from app.modules.graph.adapters.persistence.models import EdgeModel, NodeModel
@@ -27,15 +29,19 @@ type _Expr = ColumnElement[Any]
 
 
 def related_sql(
-    relationships: Mapping[str, RelationshipInfo], scope: ContentFilter | None
+    relationships: Mapping[str, RelationshipInfo],
+    scope: ContentFilter | None,
+    filters: Mapping[Related, _Expr] | None = None,
 ) -> Callable[[Related], _Expr]:
     """The SQL of each related step for items the viewer in `scope` can see.
 
-    With no `scope` there is no viewer to count for, so a step is missing (NULL).
+    With no `scope` there is no viewer to count for, so a step is missing (NULL). So is
+    a step with a `where` that `filters` (each as a condition on `NodeModel`) lacks.
     """
 
     def step(related: Related) -> _Expr:
-        if scope is None:
+        narrowed = None if filters is None else filters.get(related)
+        if scope is None or (related.where is not None and narrowed is None):
             return cast(literal(None), Numeric)
         info = relationships.get(related.relationship)
         sides = (
@@ -73,6 +79,7 @@ def related_sql(
                 owned_by(EdgeModel, scope.user_id),
                 far.c.deleted_at.is_(None),
                 true() if scope.user_id is None else far.c.owner_id == scope.user_id,
+                true() if narrowed is None else ClauseAdapter(far).traverse(narrowed),
             )
             .scalar_subquery()
         )

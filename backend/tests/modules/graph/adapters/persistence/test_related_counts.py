@@ -73,6 +73,27 @@ def _reads(
     }
 
 
+_KEEN = {
+    "op": "and",
+    "children": [
+        {
+            "kind": "field",
+            "field_kind": "number",
+            "key": "rating",
+            "op": ">=",
+            "value": 3,
+        }
+    ],
+}
+
+
+def _filtered(function: str, where: dict[str, Any], **extra: str) -> dict[str, Any]:
+    step = (
+        _reads(function, "rating") if function != "count" else _related("signed", "in")
+    )
+    return {**step, **extra, "where": where}
+
+
 def _computed(
     title: str, expression: dict[str, Any], result: str = "number"
 ) -> dict[str, Any]:
@@ -93,6 +114,33 @@ _POSTER = {
         "signatures": _computed("Signatures", _related("signed", "in")),
         "contacts": _computed("Contacts", _related("neighbour", "any")),
         "ghosts": _computed("Ghosts", _related("gone", "any")),
+        # Only the signers rated 3 or more.
+        "keen": _computed("Keen", _filtered("count", _KEEN)),
+        "keen_total": _computed("Keen total", _filtered("sum", _KEEN)),
+        # A field that is not there matches nothing; a filter that does not parse
+        # leaves its step missing.
+        "nobody": _computed(
+            "Nobody",
+            _filtered(
+                "count",
+                {
+                    "op": "and",
+                    "children": [
+                        {
+                            "kind": "field",
+                            "type": "person",
+                            "key": "no",
+                            "op": "=",
+                            "value": 1,
+                        }
+                    ],
+                },
+            ),
+        ),
+        "broken": _computed(
+            "Broken",
+            _filtered("count", {"op": "and", "children": [{"kind": "nonsense"}]}),
+        ),
         "rated": _computed("Rated", _reads("sum", "rating")),
         "mean": _computed("Mean", _reads("avg", "rating")),
         "best": _computed("Best", _reads("max", "rating")),
@@ -115,7 +163,10 @@ _POSTER = {
 }
 _PERSON = {
     "type": "object",
-    "properties": {"signed": _computed("Signed", _related("signed", "out"))},
+    "properties": {
+        "rating": {"title": "Rating", "type": "number"},
+        "signed": _computed("Signed", _related("signed", "out")),
+    },
 }
 
 
@@ -236,6 +287,14 @@ async def _names(
         ("poster", "contacts", "=", 1, ["B", "C"]),
         # A relationship that no longer exists counts none.
         ("poster", "ghosts", "=", 0, ["A", "B", "C"]),
+        # Ann only: Bob is under 3, Dee's text is not a number, Cy is deleted and Eve
+        # is someone else's. The same filter totals only what it lets through.
+        ("poster", "keen", "=", 1, ["A", "B"]),
+        ("poster", "keen", "=", 0, ["C"]),
+        ("poster", "keen_total", "=", 5, ["A", "B"]),
+        ("poster", "keen_total", "empty", None, ["C"]),
+        ("poster", "nobody", "=", 0, ["A", "B", "C"]),
+        ("poster", "broken", "empty", None, ["A", "B", "C"]),
         # Out, from the signer's end.
         ("person", "signed", ">=", 2, ["Ann"]),
         # Ann's 5 and Bob's 2.5; Dee's text and the deleted and unseen are left out.
@@ -305,6 +364,21 @@ async def test_a_count_is_totalled(
     assert result.values == [MeasureValue(value=expected)]
 
 
+async def test_a_filtered_count_is_totalled(
+    world: Callable[[], Awaitable[tuple[GraphRepos, dict[str, Node]]]],
+) -> None:
+    """A total reads the filtered count a search does: one each for A and B."""
+    repos, _ = await world()
+    use_case = AggregateNodes(repos, InMemoryAccessGuard(), today=lambda: TODAY)
+
+    result = await use_case.handle(
+        AggregateNodesQuery(measures=[{"fn": "sum", "type": "poster", "key": "keen"}]),
+        ACTOR,
+    )
+
+    assert result.values == [MeasureValue(value=2)]
+
+
 async def test_the_item_page_gives_the_same_counts(
     world: Callable[[], Awaitable[tuple[GraphRepos, dict[str, Node]]]],
 ) -> None:
@@ -318,6 +392,10 @@ async def test_the_item_page_gives_the_same_counts(
         "signatures": Decimal(3),
         "contacts": Decimal(2),
         "ghosts": Decimal(0),
+        "keen": Decimal(1),
+        "keen_total": Decimal(5),
+        "nobody": Decimal(0),
+        "broken": None,
         "rated": Decimal("7.5"),
         "mean": Decimal("3.75"),
         "best": Decimal(5),

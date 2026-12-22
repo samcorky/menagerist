@@ -12,7 +12,12 @@ from datetime import date  # noqa: TC003
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from app.modules.graph.adapters.persistence.query_eval import _number, json_value
+from app.modules.graph.adapters.persistence.query_env import QueryEnv
+from app.modules.graph.adapters.persistence.query_eval import (
+    _number,
+    json_value,
+    related_matchers,
+)
 from app.modules.graph.adapters.persistence.related_eval import (
     connections_of,
     related_values,
@@ -85,6 +90,14 @@ def with_computed(
     """
     computed = {slug: f for m in measures for slug, f in m.computed.items()}
     relationships = {slug: i for m in measures for slug, i in m.relationships.items()}
+    filters = (
+        None
+        if scope is None
+        else related_matchers(
+            {s: q for m in measures for s, q in m.related_wheres.items()},
+            QueryEnv(scope=scope, links=links),
+        )
+    )
     shown: list[Node] = []
     for node in nodes:
         fields = computed.get(node.type or "")
@@ -102,6 +115,7 @@ def with_computed(
                 steps,
                 relationships=relationships,
                 connected=connections_of(node, links, scope),
+                filters=filters,
             )
             if steps
             else None

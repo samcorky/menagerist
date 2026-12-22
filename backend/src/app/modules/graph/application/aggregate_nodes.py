@@ -16,6 +16,7 @@ from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import (
     prepare_query,
     related_relationships,
+    related_wheres,
     utc_today,
 )
 from app.modules.graph.application.type_catalogue import (
@@ -167,6 +168,9 @@ class AggregateNodes(
                 m,
                 relationships=await related_relationships(
                     self._repos, m.computed.values(), scope
+                ),
+                related_wheres=await related_wheres(
+                    self._repos, m.computed.values(), resolved.today, scope
                 ),
             )
             for m in ready

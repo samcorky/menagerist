@@ -24,9 +24,10 @@ from app.modules.graph.application.type_families import (
     relationship_infos,
     type_views,
 )
-from app.modules.graph.domain.expression import related_steps
+from app.modules.graph.domain.expression import Related, related_steps, where_json
 from app.modules.graph.domain.location import AreaRef
 from app.modules.graph.domain.query import (
+    QUERY_VERSION,
     CollectionCondition,
     ConnectionCondition,
     EveryManualTarget,
@@ -98,6 +99,37 @@ async def related_relationships(
         return {}
     found = relationship_infos(await load_edge_types(repos, scope))
     return {slug: info for slug, info in found.items() if slug in slugs}
+
+
+async def related_wheres(
+    repos: GraphRepos,
+    computed: Iterable[ComputedFields],
+    today: date,
+    scope: ContentFilter,
+) -> dict[Related, ResolvedQuery]:
+    """What the filter of each related step that has one resolves to.
+
+    A filter is resolved as a search of its own, on the far items. One that no longer
+    parses is left out, so its step reads as missing. A filter holds no computed field
+    that counts with a filter, so one is never resolved inside another.
+    """
+    found: dict[Related, ResolvedQuery] = {}
+    for fields in computed:
+        for expression in fields.expressions.values():
+            for step in related_steps(expression):
+                if step.where is None or step in found:
+                    continue
+                try:
+                    found[step], _ = await prepare_query(
+                        repos,
+                        {"v": QUERY_VERSION, "where": where_json(step)},
+                        today,
+                        scope=scope,
+                        nested=True,
+                    )
+                except InvalidQueryError:
+                    continue
+    return found
 
 
 async def _relationship_schemas(
@@ -203,11 +235,13 @@ async def prepare_query(
     *,
     scope: ContentFilter,
     self_id: uuid.UUID | None = None,
+    nested: bool = False,
 ) -> tuple[ResolvedQuery, list[QueryWarning]]:
     """Return the query ready to run, and the conditions that no longer apply.
 
     `scope` decides which collections the query may name. `self_id` is the smart
-    collection being saved, so a reference back to it can be refused.
+    collection being saved, so a reference back to it can be refused. `nested` is a
+    filter of a related step: it resolves no filters of its own.
 
     Raises:
         InvalidQueryError: For a malformed query, an operator or value that does
@@ -301,6 +335,9 @@ async def prepare_query(
         source_providers=source_providers,
         required_sources=required_sources,
         areas=areas,
+        related_wheres={}
+        if nested
+        else await related_wheres(repos, computed.values(), today, scope),
     )
     return resolved, warnings
 

@@ -301,6 +301,45 @@ describe('counting connected items', () => {
 	});
 });
 
+describe('a filter on connected items', () => {
+	const where = {
+		op: 'and',
+		children: [{ kind: 'field', field_kind: 'choice', key: 'status', op: '!=', value: 'Wanted' }]
+	};
+
+	it('is kept when a formula is read and written back, for a count and for a total', () => {
+		const count = { op: 'related', fn: 'count', relationship: 'part-of', direction: 'in', where };
+		const total = {
+			op: 'related',
+			fn: 'sum',
+			relationship: 'part-of',
+			direction: 'in',
+			on: 'item',
+			key: 'price',
+			result: 'number',
+			where
+		};
+
+		for (const step of [count, total]) {
+			const stored = { v: 1, expr: step };
+			expect(toExpression(fromExpression(stored), [])).toEqual(stored);
+		}
+	});
+
+	it('is left out when there is none, or it is not an object', () => {
+		const step = { op: 'related', fn: 'count', relationship: 'part-of', direction: 'in' };
+
+		expect(toExpression(fromExpression({ v: 1, expr: { ...step, where: 'x' } }), [])).toEqual({
+			v: 1,
+			expr: step
+		});
+		expect(toExpression(fromExpression({ v: 1, expr: { ...step, where: [1] } }), [])).toEqual({
+			v: 1,
+			expr: step
+		});
+	});
+});
+
 describe('reading a field of connected items', () => {
 	const average = {
 		op: 'related',

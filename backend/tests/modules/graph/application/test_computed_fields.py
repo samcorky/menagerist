@@ -119,6 +119,65 @@ def test_a_computed_field_that_does_not_fit_is_refused(
         check_computed_fields(properties)
 
 
+def _filtered(where: dict[str, Any]) -> dict[str, Any]:
+    step = {
+        "op": "related",
+        "fn": "count",
+        "relationship": "part-of",
+        "direction": "in",
+    }
+    return _computed({**step, "where": where})
+
+
+def test_a_filter_on_a_related_step_is_accepted() -> None:
+    """The filter is a group of the conditions a search takes."""
+    leaf = {
+        "kind": "field",
+        "field_kind": "choice",
+        "key": "status",
+        "op": "=",
+        "value": "Owned",
+    }
+
+    check_computed_fields({"owned": _filtered({"op": "and", "children": [leaf]})})
+
+
+def test_a_related_step_needs_no_filter() -> None:
+    """A count of every connected item has none to check."""
+    step = {
+        "op": "related",
+        "fn": "count",
+        "relationship": "part-of",
+        "direction": "in",
+    }
+
+    check_computed_fields({"members": _computed(step)})
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        {"op": "and", "children": [{"kind": "nonsense"}]},
+        # Another item's connections are not the far item's own to filter on.
+        {
+            "op": "and",
+            "children": [
+                {
+                    "kind": "connection",
+                    "mode": "exists",
+                    "relationship": "x",
+                    "direction": "any",
+                }
+            ],
+        },
+    ],
+)
+def test_a_filter_that_is_not_a_search_is_refused(where: dict[str, Any]) -> None:
+    """It is checked when the field is saved, not left to read as missing."""
+    with pytest.raises(InvalidSchemaError, match="where"):
+        check_computed_fields({"owned": _filtered(where)})
+
+
 def test_computed_fields_that_read_each_other_are_refused() -> None:
     """A loop, however it goes round, is refused with the way round."""
     properties = {

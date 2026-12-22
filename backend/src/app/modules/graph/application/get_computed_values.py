@@ -7,7 +7,11 @@ import structlog
 from app.modules.graph.application.computed_fields import computed_fields
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.prepare_query import related_relationships, utc_today
+from app.modules.graph.application.prepare_query import (
+    related_relationships,
+    related_wheres,
+    utc_today,
+)
 from app.modules.graph.domain.errors import NodeNotFoundError
 from app.modules.graph.domain.expression import (
     ComputedFields,
@@ -153,5 +157,8 @@ class GetComputedValues(
                 steps,
                 scope=scope,
                 relationships=await related_relationships(self._repos, [fields], scope),
+                wheres=await related_wheres(
+                    self._repos, [fields], self._today(), scope
+                ),
             )
         return compute_for(fields, node.attributes, self._today(), related)

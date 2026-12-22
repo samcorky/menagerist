@@ -51,6 +51,7 @@ from app.modules.graph.adapters.persistence.models import (
     NodeModel,
     NodePointModel,
 )
+from app.modules.graph.adapters.persistence.query_env import QueryEnv
 from app.modules.graph.adapters.persistence.reach_sql import walk
 from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.adapters.persistence.search_sql import (
@@ -107,9 +108,10 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import InstrumentedAttribute
     from sqlalchemy.sql.selectable import FromClause, TableValuedAlias
 
-    from app.modules.graph.adapters.persistence.query_env import QueryEnv
+    from app.modules.graph.domain.expression import Related
     from app.modules.graph.domain.location import NearPoint
     from app.modules.graph.domain.reach import ReachDirection
+    from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.outline import Outline, Ring
 
 type _Expr = ColumnElement[Any]
@@ -514,7 +516,11 @@ def _computed_value(
         fields,
         key,
         today=ctx.today,
-        related=related_sql(ctx.relationships, ctx.scope),
+        related=related_sql(
+            ctx.relationships,
+            ctx.scope,
+            related_filters(ctx.related_wheres, ctx.scope),
+        ),
     )
 
 
@@ -1008,6 +1014,22 @@ def _group(group: Group, ctx: ResolvedQuery, env: QueryEnv) -> _Bool:
     if group.op == "or":
         return or_(*parts)
     return not_(parts[0])
+
+
+def related_filters(
+    wheres: Mapping[Related, ResolvedQuery], scope: ContentFilter | None
+) -> dict[Related, _Bool]:
+    """The filter of each related step, as a condition on an item (`NodeModel`).
+
+    With no `scope` there is no viewer, so there is nothing to filter for.
+    """
+    if scope is None:
+        return {}
+    env = QueryEnv(scope=scope)
+    return {
+        step: true() if ctx.query.where is None else _group(ctx.query.where, ctx, env)
+        for step, ctx in wheres.items()
+    }
 
 
 def compile_where(ctx: ResolvedQuery, env: QueryEnv) -> _Bool | None:

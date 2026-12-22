@@ -71,8 +71,11 @@ from app.modules.graph.domain.query import (
 from app.shared_kernel.dates import DateParts
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from app.modules.graph.adapters.persistence.query_env import QueryEnv
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.expression import Related
     from app.modules.graph.domain.location import Box, NearPoint
     from app.modules.graph.domain.node import Node
     from app.modules.graph.domain.reach import ReachDirection
@@ -156,6 +159,18 @@ def json_value(value: Value | None) -> object:
     raise AssertionError(value)  # pragma: no cover
 
 
+def related_matchers(
+    wheres: Mapping[Related, ResolvedQuery], env: QueryEnv
+) -> dict[Related, Callable[[Node], bool]]:
+    """Whether an item satisfies the filter of each related step that has one."""
+
+    def matcher(ctx: ResolvedQuery) -> Callable[[Node], bool]:
+        where = ctx.query.where
+        return lambda far: where is None or matches(far, where, ctx, env)
+
+    return {step: matcher(ctx) for step, ctx in wheres.items()}
+
+
 def _with_computed(
     node: Node,
     type_slug: str | None,
@@ -179,6 +194,7 @@ def _with_computed(
             connected=connections_of(
                 node, None if env is None else env.links, ctx.scope
             ),
+            filters=None if env is None else related_matchers(ctx.related_wheres, env),
         )
         if steps
         else None

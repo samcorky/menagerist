@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from typing import Any, Final, Literal, cast
 
 from app.modules.graph.domain.edge import Edge
-from app.modules.graph.domain.expression import ComputedFields
+from app.modules.graph.domain.expression import ComputedFields, Related, where_json
 from app.modules.graph.domain.location import MAX_RADIUS_M, AreaRef, Box, NearPoint
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.reach import InvalidReachDepthError, check_depth
@@ -574,6 +574,9 @@ class ResolvedQuery:
     required_sources: Mapping[str, frozenset[str]] = field(default_factory=dict)
     # The outlines of the saved areas conditions name; one that is not here is stale.
     areas: Mapping[uuid.UUID, Outline] = field(default_factory=dict)
+    # By related step, the resolved `where` of each that has one. A step with a `where`
+    # that is not here could not be resolved, so it reads as missing.
+    related_wheres: Mapping[Related, ResolvedQuery] = field(default_factory=dict)
 
 
 def walk_conditions(
@@ -1332,6 +1335,20 @@ def parse_query(data: object) -> Query:
     raw_where = data.get("where")
     where = None if raw_where is None else parser.group(raw_where, "where", 1)
     return Query(where=where, sort=_sort(data.get("sort", [])))
+
+
+def parse_related_where(step: Related) -> Group:
+    """Return the condition group of a related step's `where`.
+
+    It holds the conditions of one item, so, as for a filter on a connection's far
+    item, none of them may be about that item's own connections.
+
+    Raises:
+        InvalidQueryError: If the step has no `where`, or it is not a valid group.
+    """
+    parser = _Parser()
+    parser._far_end = True
+    return parser.group(where_json(step), "where", 1)
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -40,6 +40,7 @@ from app.modules.graph.adapters.persistence.query_sql import (
     _NUMERIC,
     _str,
     _typed,
+    related_filters,
 )
 from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.domain.aggregate import (
@@ -99,7 +100,11 @@ def _worked_out(
             fields,
             source.key,
             today=today,
-            related=related_sql(measure.relationships, scope),
+            related=related_sql(
+                measure.relationships,
+                scope,
+                related_filters(measure.related_wheres, scope),
+            ),
         )
 
     return read
