@@ -352,19 +352,25 @@ export function renameFields(draft: Draft, renamed: ReadonlyMap<string, string>)
 }
 
 /**
- * A computed field with the fields its formula reads renamed. A new field's key is only settled
- * when the schema is saved, so the formula is written with the keys they end up with.
+ * A field with the fields it reads renamed: a computed field's formula, and the total a number is
+ * shown against. A new field's key is only settled when the schema is saved, so they are written
+ * with the keys the fields end up with.
  */
-export function renameFormulaFields<T extends { kind: string; config?: Record<string, unknown> }>(
-	field: T,
-	renamed: ReadonlyMap<string, string>
-): T {
-	if (field.kind !== 'computed' || renamed.size === 0 || !field.config) return field;
-	const draft = renameFields((field.config.draft ?? null) as Draft, renamed);
-	const expression = field.config.expression
+export function renameFormulaFields<
+	T extends { kind: string; config?: Record<string, unknown>; meta?: { against?: unknown } }
+>(field: T, renamed: ReadonlyMap<string, string>): T {
+	if (renamed.size === 0) return field;
+	const against = field.meta?.against;
+	const moved =
+		typeof against === 'string' && renamed.has(against)
+			? { ...field, meta: { ...field.meta, against: renamed.get(against) } }
+			: field;
+	if (moved.kind !== 'computed' || !moved.config) return moved;
+	const draft = renameFields((moved.config.draft ?? null) as Draft, renamed);
+	const expression = moved.config.expression
 		? toExpressionUnchecked(draft)
-		: (field.config.expression ?? null);
-	return { ...field, config: { ...field.config, draft, expression } };
+		: (moved.config.expression ?? null);
+	return { ...moved, config: { ...moved.config, draft, expression } };
 }
 
 // The tree of a draft that was already checked complete: its parts are renamed, not changed.

@@ -301,6 +301,17 @@ describe('counting connected items', () => {
 	});
 });
 
+describe('a total a number is shown against', () => {
+	it('follows the total when a new field is given its key on save', () => {
+		const renamed = new Map([['field-1', 'planned']]);
+		const done = { kind: 'number', meta: { against: 'field-1', display: 'x' } };
+
+		expect(renameFormulaFields(done, renamed).meta).toEqual({ against: 'planned', display: 'x' });
+		expect(renameFormulaFields(done, new Map([['other', 'x']]))).toBe(done);
+		expect(renameFormulaFields({ kind: 'number' }, renamed)).toEqual({ kind: 'number' });
+	});
+});
+
 describe('a filter on connected items', () => {
 	const where = {
 		op: 'and',

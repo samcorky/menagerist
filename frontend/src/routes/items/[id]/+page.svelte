@@ -40,6 +40,8 @@
 	import { toast } from 'svelte-sonner';
 	import { attributesToRows, rowsToAttributes, type AttributeRow } from '$lib/attribute-rows';
 	import AttributesEditor from '$lib/components/attributes-editor.svelte';
+	import FieldProgress from '$lib/components/field-progress.svelte';
+	import { fieldProgress } from '$lib/field-progress';
 	import EditConnectionDialog from '$lib/components/edit-connection-dialog.svelte';
 	import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 	import { effectiveSchema, fetchAllNodeTypes } from '$lib/node-types';
@@ -228,6 +230,11 @@
 	let attributeRows = $state<AttributeRow[]>([]);
 	// What the item's type works out for it, by field key (see `NodeResponse.computed`).
 	let computedByKey = $derived(new Map((node?.computed ?? []).map((c) => [c.key, c])));
+	// Another field of this item, stored or worked out, for a number shown against a total.
+	function fieldValueOf(key: string): unknown {
+		const worked = computedByKey.get(key);
+		return worked ? worked.value : attributeRows.find((row) => row.key === key)?.value;
+	}
 	let extraSchema = $state<AttributesSchema | null>(null);
 
 	// Names in this item's text and list fields that are exactly one of the person's items of a
@@ -1149,6 +1156,7 @@
 		{#if rawValue !== undefined}
 			{@const desc = coreForProp(prop)}
 			{@const ViewWidget = desc?.ViewWidget}
+			{@const progress = fieldProgress(prop, computed ? computed.value : rawValue, fieldValueOf)}
 			<!-- A location carries a map, which on a phone needs the whole width. -->
 			<div
 				class="flex gap-2 {desc?.kind === 'location'
@@ -1161,7 +1169,9 @@
 					{prop.title || key}
 				</span>
 				<div class="flex-1 text-sm">
-					{#if ViewWidget}
+					{#if progress}
+						<FieldProgress {progress} label={prop.title || key} />
+					{:else if ViewWidget}
 						<ViewWidget value={rawValue} {prop} roomy />
 					{:else if desc?.kind === 'text'}
 						<LinkedName name={String(rawValue)} />

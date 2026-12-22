@@ -35,7 +35,7 @@ _PROPERTY_BOOL_MEMBERS = (
     "capture",
     "barcode",
 )
-_PROPERTY_STR_MEMBERS = ("kind", "display")
+_PROPERTY_STR_MEMBERS = ("kind", "display", "against")
 MAX_CARD_HIGHLIGHTS = 3
 MAX_CONNECTION_HIGHLIGHTS = 2
 _HIGHLIGHT_LIMITS = {

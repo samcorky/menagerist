@@ -22,6 +22,8 @@ export type PropertyMeta = {
 	multiline?: boolean;
 	/** How each option of a fixed choice reads, by stored value (settings declare these). */
 	labels?: Record<string, string>;
+	/** A number (or worked-out number) shown as progress against the number field with this key. */
+	against?: string;
 	/** A choice field linked to a saved list (its id). The options come from that list. */
 	list?: string;
 	/** The field is shown in quick capture for its item type. See `field-flags.ts`. */

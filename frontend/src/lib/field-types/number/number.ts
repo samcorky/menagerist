@@ -1,5 +1,6 @@
 import { register } from '../registry';
 import ScalarInput from '../ScalarInput.svelte';
+import NumberExtras from './NumberExtras.svelte';
 
 register({
 	kind: 'number',
@@ -11,5 +12,6 @@ register({
 		prop.type === 'number'
 			? { key, label: prop.title, kind: 'number', required, options: [], subFields: [] }
 			: null,
-	InputWidget: ScalarInput
+	InputWidget: ScalarInput,
+	EditorExtras: NumberExtras
 });
