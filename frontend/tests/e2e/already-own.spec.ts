@@ -98,6 +98,7 @@ test('Add another copy makes a copy of the item you have and opens it', async ({
 
 	await expect(page.getByText('Copy added')).toBeVisible();
 	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	trackItemFromUrl(page);
 	await expect(page.getByText(name).first()).toBeVisible();
 });
 
@@ -118,5 +119,6 @@ test('quick capture offers the copy too, and closes behind it', async ({ page, r
 
 	await expect(page.getByText('Copy added')).toBeVisible();
 	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	trackItemFromUrl(page);
 	await expect(capture).toBeHidden();
 });
