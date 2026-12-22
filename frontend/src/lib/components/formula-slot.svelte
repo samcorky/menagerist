@@ -1,5 +1,7 @@
 <script lang="ts">
 	import FormulaSlot from './formula-slot.svelte';
+	import FormulaFilter from './formula-filter.svelte';
+	import type { Catalogue } from '$lib/query/fields';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import {
 		NativeSelect,
@@ -36,6 +38,7 @@
 		fields,
 		relationships = [],
 		readable = [],
+		catalogue = null,
 		label,
 		onChange
 	}: {
@@ -44,6 +47,8 @@
 		fields: FieldOption[];
 		relationships?: RelationshipOption[];
 		readable?: ReadableField[];
+		/** What a filter on the connected items can name; without it no filter is offered. */
+		catalogue?: Catalogue | null;
 		label: string;
 		onChange: (draft: Draft) => void;
 	} = $props();
@@ -268,6 +273,19 @@
 					{/each}
 				</NativeSelect>
 			{/if}
+			{#if catalogue && (draft.on ?? 'item') === 'item'}
+				<div class="basis-full">
+					<FormulaFilter
+						where={draft.where}
+						{catalogue}
+						label="Which items"
+						onChange={(where) => {
+							const { where: _dropped, ...rest } = draft;
+							onChange(where ? { ...rest, where } : rest);
+						}}
+					/>
+				</div>
+			{/if}
 		</div>
 	{:else if draft?.op === 'call' && fn}
 		<div class="ml-3 space-y-2 border-l border-input pl-3">
@@ -278,6 +296,7 @@
 					{fields}
 					{relationships}
 					{readable}
+					{catalogue}
 					label={param.label}
 					onChange={(arg) => setArg(i, arg)}
 				/>

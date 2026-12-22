@@ -87,6 +87,14 @@ _KEEN = {
 }
 
 
+_KEEN_TYPED = {
+    "op": "and",
+    "children": [
+        {"kind": "field", "type": "person", "key": "rating", "op": ">=", "value": 3}
+    ],
+}
+
+
 def _filtered(function: str, where: dict[str, Any], **extra: str) -> dict[str, Any]:
     step = (
         _reads(function, "rating") if function != "count" else _related("signed", "in")
@@ -117,6 +125,8 @@ _POSTER = {
         # Only the signers rated 3 or more.
         "keen": _computed("Keen", _filtered("count", _KEEN)),
         "keen_total": _computed("Keen total", _filtered("sum", _KEEN)),
+        # The same filter, naming the item type the field belongs to.
+        "keen_typed": _computed("Keen typed", _filtered("count", _KEEN_TYPED)),
         # A field that is not there matches nothing; a filter that does not parse
         # leaves its step missing.
         "nobody": _computed(
@@ -291,6 +301,7 @@ async def _names(
         # is someone else's. The same filter totals only what it lets through.
         ("poster", "keen", "=", 1, ["A", "B"]),
         ("poster", "keen", "=", 0, ["C"]),
+        ("poster", "keen_typed", "=", 1, ["A", "B"]),
         ("poster", "keen_total", "=", 5, ["A", "B"]),
         ("poster", "keen_total", "empty", None, ["C"]),
         ("poster", "nobody", "=", 0, ["A", "B", "C"]),
@@ -394,6 +405,7 @@ async def test_the_item_page_gives_the_same_counts(
         "ghosts": Decimal(0),
         "keen": Decimal(1),
         "keen_total": Decimal(5),
+        "keen_typed": Decimal(1),
         "nobody": Decimal(0),
         "broken": None,
         "rated": Decimal("7.5"),

@@ -92,8 +92,11 @@
 		inline?: boolean;
 		/** Whether to offer an order; not where nothing is listed. */
 		sortable?: boolean;
-		/** What the conditions are about: items, or connections (their text, type and fields). */
-		scope?: 'items' | 'connections';
+		/**
+		 * What the conditions are about: items, connections (their text, type and fields), or
+		 * linked items (an item's own conditions, none about its connections).
+		 */
+		scope?: 'items' | 'connections' | 'linked';
 		/** When `oncancel` is set, keep the draft until Save. */
 		onsave?: () => void;
 		oncancel?: () => void;
@@ -190,7 +193,7 @@
 		searchItems: (text: string) => connections.searchItems(text),
 		itemName: connections.itemName,
 		rememberItem: (item) => connections.rememberItem(item),
-		canNestConnection,
+		canNestConnection: scope === 'linked' ? () => false : canNestConnection,
 		error: errorKey && error ? { key: errorKey, message: error.message } : null,
 		canAddCondition: canAddCondition(shown),
 		canAddGroup: (groupPath: Path) => canAddGroup(shown, groupPath),

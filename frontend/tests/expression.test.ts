@@ -326,6 +326,22 @@ describe('a filter on connected items', () => {
 		}
 	});
 
+	it('is mentioned in the words for what the formula works out', () => {
+		const step = {
+			op: 'related',
+			fn: 'count',
+			relationship: 'part-of',
+			direction: 'in',
+			where
+		} as const;
+		const relationships = [{ slug: 'part-of', label: 'Part of', directional: true }];
+
+		expect(describeDraft(step, [], relationships)).toBe(
+			'the number of Part of connections of this item, coming in to this item, only some of them'
+		);
+		expect(describeDraft({ ...step, where: undefined }, [], relationships)).not.toContain('only');
+	});
+
 	it('is left out when there is none, or it is not an object', () => {
 		const step = { op: 'related', fn: 'count', relationship: 'part-of', direction: 'in' };
 
