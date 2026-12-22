@@ -189,7 +189,7 @@ async def work_enrichment_queue(
 async def check_linked_items(
     actor: Actor, progress: ProgressReporter = NULL_PROGRESS
 ) -> None:
-    """Queue a fill run for each person with items due a check."""
+    """Queue a fill run and a scan for each person with items due a check."""
     factory = get_session_factory()
     await ScheduleFillRuns(
         create_enrichment_uow(factory),

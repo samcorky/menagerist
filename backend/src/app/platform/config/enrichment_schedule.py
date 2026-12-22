@@ -24,6 +24,9 @@ class EnrichmentScheduleSettings(
                 + "items against their sources. A check links an item wherever a "
                 + "shared id leaves no doubt, then reads what the sources would put "
                 + "in it and lists that on the Sources page; it fills in nothing. "
+                + "It also looks for gaps in what you have of a collection, director "
+                + "or author, and for people you have that an item is not connected "
+                + "to, and lists those apart. "
                 + "Items checked in the last six days are left for a later check. "
                 + "Empty turns it off."
             ),
@@ -35,9 +38,9 @@ class EnrichmentScheduleSettings(
         Field(
             title="Check my items",
             description=(
-                "Let the scheduled check link your items and look at them against "
-                + "their sources. Turn it off to be left out of it; checking by hand "
-                + "still works."
+                "Let the scheduled check link your items, look at them against "
+                + "their sources and look for gaps and connections. Turn it off to "
+                + "be left out of it; checking by hand still works."
             ),
         ),
         Tunable(scope=Scope.USER),

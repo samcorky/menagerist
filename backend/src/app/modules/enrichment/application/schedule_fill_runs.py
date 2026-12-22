@@ -1,4 +1,4 @@
-"""Queue a fill run for each person whose linked items are due a check."""
+"""Queue a fill run and a scan for each person whose items are due a check."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -44,7 +44,7 @@ class ScheduleFillRunsCommand:
 class ScheduleFillRuns(
     CommandHandler[EnrichmentUnitOfWork, ScheduleFillRunsCommand, int]
 ):
-    """Queue one fill run per person over their items not checked lately.
+    """Queue one fill run and one scan per person over their items not checked lately.
 
     A scheduled run is the same fill run a person starts. Each item is first linked
     wherever a shared id leaves no doubt, so an item not yet linked is linked when an
@@ -53,7 +53,12 @@ class ScheduleFillRuns(
     are until the person ticks them. Linked items come first, then items of types that
     have sources but no link yet. Each person gets at most `MAX_RUN_ITEMS` items a
     pass, the rest waiting for the next. A person who has turned the check off in
-    their preferences is left out. Returns how many runs were queued.
+    their preferences is left out.
+
+    The same pass queues a scan over each person's linked items (the gaps and missing
+    connections it finds are listed apart from what waits for them), skipping items a
+    scan covered lately, so a collection larger than a run is covered across several
+    passes. Returns how many runs were queued.
     """
 
     access: ClassVar[Access] = System()
@@ -73,31 +78,42 @@ class ScheduleFillRuns(
 
     async def _handle(self, command: ScheduleFillRunsCommand, actor: Actor) -> int:
         """Store a run for each person with items due, then ask for the queue's job."""
+        queued = 0
         async with self._uow as repos:
-            due = await self._due(repos)
-            for owner_id, items in due.items():
-                run = EnrichmentRun.create(
-                    owner_id, RunKind.FILL, items[:MAX_RUN_ITEMS], grants=None
-                )
-                await repos.runs.add(run)
+            linked = await repos.links.list_linked_items(scope=ContentFilter.everyone())
+            # The ones with a source to ask but no link yet, behind the linked ones.
+            fills = [*linked, *await self._unlinked(repos, linked)]
+            for kind, candidates in ((RunKind.FILL, fills), (RunKind.SCAN, linked)):
+                due = await self._due(repos, kind, candidates)
+                for owner_id, items in due.items():
+                    run = EnrichmentRun.create(
+                        owner_id, kind, items[:MAX_RUN_ITEMS], grants=None
+                    )
+                    await repos.runs.add(run)
+                queued += len(due)
             await self._uow.commit()
-        if due:
+        if queued:
             # After the commit, so the job finds them.
             await self._jobs.request(ENRICHMENT_QUEUE_JOB, requested_by=actor.id)
-        return len(due)
+        return queued
 
-    async def _due(self, repos: EnrichmentRepos) -> dict[uuid.UUID, list[uuid.UUID]]:
-        """Each person's items to check, leaving out people who opted out."""
-        everyone = ContentFilter.everyone()
+    async def _due(
+        self,
+        repos: EnrichmentRepos,
+        kind: RunKind,
+        candidates: list[tuple[uuid.UUID, uuid.UUID]],
+    ) -> dict[uuid.UUID, list[uuid.UUID]]:
+        """Each person's items a run of `kind` has not covered lately.
+
+        People who have opted out are left out.
+        """
         since = datetime.now(UTC) - CHECKED_WITHIN
         checked: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for run in await repos.runs.list_for_owner(scope=everyone):
-            if run.kind is RunKind.FILL and run.owner_id and run.created_at >= since:
+        for run in await repos.runs.list_for_owner(scope=ContentFilter.everyone()):
+            if run.kind is kind and run.owner_id and run.created_at >= since:
                 checked.setdefault(run.owner_id, set()).update(run.item_ids)
         due: dict[uuid.UUID, list[uuid.UUID]] = {}
-        linked = await repos.links.list_linked_items(scope=everyone)
-        # The ones with a source to ask but no link yet, behind the linked ones.
-        for owner_id, item_id in [*linked, *await self._unlinked(repos, linked)]:
+        for owner_id, item_id in candidates:
             if item_id not in checked.get(owner_id, ()):
                 due.setdefault(owner_id, []).append(item_id)
         wanted = {
