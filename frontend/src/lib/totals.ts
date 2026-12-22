@@ -6,6 +6,7 @@ import type {
 	NodeMeasureValueResponse
 } from '$lib/api/client';
 import { readPropMeta } from '$lib/prop-meta';
+import { progressFields } from '$lib/field-progress';
 import { formatFieldValue, type Catalogue, type FieldInfo } from '$lib/query/fields';
 import type { Query } from '$lib/query/types';
 
@@ -40,10 +41,17 @@ export const ITEMS_KIND = 'items';
 /** The "field" that counts connections, as `ITEMS_KIND` counts items. */
 export const CONNECTIONS_KIND = 'connections';
 
+/**
+ * A progress field's total: "62 of 80", the sum of its done field over the sum of its total
+ * field. The server sums number fields, so the strip asks for those two and words the pair.
+ */
+export const PROGRESS_KIND = 'progress';
+
 const DATE_KINDS = new Set(['date', 'partialdate']);
 
 /** The functions a total of this kind of field can take; none when it cannot be totalled. */
 export function functionsFor(kind: string): readonly TotalFunction[] {
+	if (kind === PROGRESS_KIND) return ['sum'];
 	return kind === ITEMS_KIND || kind === CONNECTIONS_KIND
 		? ['count']
 		: (FUNCTIONS_BY_KIND[kind] ?? []);
@@ -323,9 +331,38 @@ function fieldFor(catalogue: Catalogue, total: Total): FieldInfo | undefined {
 	);
 }
 
+/** The two sums a total of a progress field is made of, or null for any other total. */
+export function progressParts(
+	total: Total,
+	catalogue: Catalogue
+): { done: Total; total: Total } | null {
+	if (total.fn !== 'sum' || total.on === 'connections' || !total.type) return null;
+	const field = fieldFor(catalogue, total);
+	const parts = field?.kind === PROGRESS_KIND ? progressFields(field.prop) : null;
+	if (!parts) return null;
+	return {
+		done: { fn: 'sum', type: total.type, key: parts.done },
+		total: { fn: 'sum', type: total.type, key: parts.total }
+	};
+}
+
+/** The totals to ask the server for: a progress total is asked for as its two sums. */
+export function measuredTotals(totals: readonly Total[], catalogue: Catalogue): Total[] {
+	return uniqueTotals(
+		totals.flatMap((total) => {
+			const parts = progressParts(total, catalogue);
+			return parts ? [parts.done, parts.total] : [total];
+		})
+	);
+}
+
 /** "Total price", "Average rating", or "Items"; the key when the field has gone. */
 export function describeTotal(total: Total, catalogue: Catalogue): string {
 	const what = total.on === 'connections' ? 'connections' : 'items';
+	if (progressParts(total, catalogue)) {
+		const name = fieldFor(catalogue, total)?.label ?? total.key ?? 'progress';
+		return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+	}
 	if (total.fn === 'count' && !total.key && !total.origin)
 		return what === 'connections' ? 'Connections' : 'Items';
 	const field = fieldFor(catalogue, total);

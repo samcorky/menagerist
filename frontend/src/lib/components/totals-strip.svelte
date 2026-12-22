@@ -8,6 +8,7 @@
 	} from '$lib/api/client';
 	import type { PreferenceOutcome } from '$lib/preferences.svelte';
 	import type { Query } from '$lib/query/types';
+	import ProgressBar from '$lib/components/progress-bar.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -28,6 +29,9 @@
 		ITEMS_KIND,
 		functionsFor,
 		measureOf,
+		measuredTotals,
+		PROGRESS_KIND,
+		progressParts,
 		shownTotals,
 		splitLabel,
 		splitName,
@@ -128,7 +132,7 @@
 			failed = false;
 			return;
 		}
-		void read(measures);
+		void read(measuredTotals(measures, catalogue));
 	});
 
 	/** What each split total came to for each group, by the total's key. */
@@ -278,7 +282,9 @@
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
 		if (!chosenField || alreadyShown || full) return;
-		const added: Total = { fn, ...chosenField.field, ...splitPart() };
+		// A progress total is one figure out of another, so it is not split.
+		const split = chosenField.kind === PROGRESS_KIND ? {} : splitPart();
+		const added: Total = { fn, ...chosenField.field, ...split };
 		if (await save([...totals, added], 'Total added')) addOpen = false;
 	}
 
@@ -292,7 +298,22 @@
 			const place = isPlacePart(total.by) ? ` by ${splitLabel(total.by).toLowerCase()}` : '';
 			// A group where nothing has (or lacks) a place says nothing.
 			const counted = (total.fn === 'count' && total.key) || total.fn === 'missing';
+			// A progress total is its two sums, worded as one figure.
+			const parts = progressParts(total, catalogue);
+			const done = parts ? results[totalKey(parts.done)] : undefined;
+			const outOf = parts ? results[totalKey(parts.total)] : undefined;
+			const figures =
+				done && outOf && done !== 'unavailable' && outOf !== 'unavailable'
+					? { done: Number(done.value ?? 0), total: Number(outOf.value ?? 0) }
+					: null;
 			return {
+				progress:
+					figures && figures.total > 0
+						? {
+								...figures,
+								percent: Math.round(Math.min(Math.max(figures.done / figures.total, 0), 1) * 100)
+							}
+						: null,
 				total,
 				label: `${name}${place}`,
 				splitName: `${name} by ${splitName(total, catalogue)}`,
@@ -317,8 +338,17 @@
 										}
 									: null
 							},
-				values:
-					result === undefined
+				values: parts
+					? done === undefined || outOf === undefined
+						? null
+						: done === 'unavailable' || outOf === 'unavailable'
+							? ('unavailable' as const)
+							: [
+									{
+										text: figures && figures.total > 0 ? `${figures.done} of ${figures.total}` : '–'
+									}
+								]
+					: result === undefined
 						? null
 						: result === 'unavailable'
 							? ('unavailable' as const)
@@ -351,6 +381,15 @@
 							<p class="text-lg text-muted-foreground">–</p>
 						{:else}
 							<p class="h-7 w-16 animate-pulse rounded bg-muted" aria-hidden="true"></p>
+						{/if}
+						{#if row.progress}
+							<ProgressBar
+								percent={row.progress.percent}
+								label="{row.label}: {row.progress.done} of {row.progress.total}"
+								showPercent={false}
+								compact
+								class="mt-1 w-32"
+							/>
 						{/if}
 						{#if row.split && row.split.rows.length > 0}
 							<div role="group" aria-label={row.splitName}>
@@ -464,26 +503,28 @@
 						{/each}
 					</NativeSelect.Root>
 				</div>
-				<div class="space-y-1.5">
-					<Label for="{addId}-by">Split by</Label>
-					<NativeSelect.Root
-						id="{addId}-by"
-						value={by}
-						onchange={(e) => (by = e.currentTarget.value)}
-					>
-						<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
-						<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
-						<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
-						{#if chosenField?.field.on === 'connections'}
-							<NativeSelect.Option value="connection">
-								{splitLabel('connection')}
-							</NativeSelect.Option>
-						{/if}
-						{#each placeSplits as option (option.value)}
-							<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-				</div>
+				{#if chosenField?.kind !== PROGRESS_KIND}
+					<div class="space-y-1.5">
+						<Label for="{addId}-by">Split by</Label>
+						<NativeSelect.Root
+							id="{addId}-by"
+							value={by}
+							onchange={(e) => (by = e.currentTarget.value)}
+						>
+							<NativeSelect.Option value="">Nothing: one figure</NativeSelect.Option>
+							<NativeSelect.Option value="type">{splitLabel('type')}</NativeSelect.Option>
+							<NativeSelect.Option value="tag">{splitLabel('tag')}</NativeSelect.Option>
+							{#if chosenField?.field.on === 'connections'}
+								<NativeSelect.Option value="connection">
+									{splitLabel('connection')}
+								</NativeSelect.Option>
+							{/if}
+							{#each placeSplits as option (option.value)}
+								<NativeSelect.Option value={option.value}>{option.label}</NativeSelect.Option>
+							{/each}
+						</NativeSelect.Root>
+					</div>
+				{/if}
 				{#if alreadyShown}
 					<p class="text-sm text-muted-foreground">That total is already shown.</p>
 				{/if}

@@ -10,6 +10,8 @@ import {
 	ITEMS_KIND,
 	functionsFor,
 	measureOf,
+	measuredTotals,
+	progressParts,
 	shownTotals,
 	splitsOf,
 	totalChoices,
@@ -295,5 +297,57 @@ describe('collectionTotalsQuery and totalKey', () => {
 		});
 		expect(breakdownOf({ ...response, groups: null }, 0)).toBeNull();
 		expect(breakdownOf({ ...response, other: null }, 0)?.other).toBeNull();
+	});
+});
+
+describe('a total of a progress field', () => {
+	const sets = buildCatalogue([
+		{
+			slug: 'set',
+			label: 'Set',
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					owned: num('Owned'),
+					members: num('Members'),
+					have: {
+						title: 'Have',
+						type: 'null',
+						'x-menagerist': { kind: 'progress', done: 'owned', total: 'members' }
+					}
+				}
+			}
+		}
+	]);
+	const have: Total = { fn: 'sum', type: 'set', key: 'have' };
+
+	it('can be added as a total, and sums only', () => {
+		expect(functionsFor('progress')).toEqual(['sum']);
+		expect(totalChoices(sets).some((c) => c.value === 'set/have')).toBe(true);
+	});
+
+	it('is asked for as the sum of its two fields', () => {
+		const average: Total = { fn: 'avg', type: 'set', key: 'owned' };
+		expect(progressParts(have, sets)).toEqual({
+			done: { fn: 'sum', type: 'set', key: 'owned' },
+			total: { fn: 'sum', type: 'set', key: 'members' }
+		});
+		expect(measuredTotals([have, average], sets)).toEqual([
+			{ fn: 'sum', type: 'set', key: 'owned' },
+			{ fn: 'sum', type: 'set', key: 'members' },
+			average
+		]);
+		// A sum of the same field is not asked for twice.
+		expect(measuredTotals([have, { fn: 'sum', type: 'set', key: 'owned' }], sets)).toHaveLength(2);
+	});
+
+	it('is nothing special for any other total, or a field that is not progress', () => {
+		expect(progressParts({ fn: 'sum', type: 'set', key: 'owned' }, sets)).toBeNull();
+		expect(progressParts({ fn: 'sum', type: 'set', key: 'gone' }, sets)).toBeNull();
+		expect(progressParts({ ...have, on: 'connections' }, sets)).toBeNull();
+	});
+
+	it('is named for the field', () => {
+		expect(describeTotal(have, sets)).toBe('Have');
 	});
 });

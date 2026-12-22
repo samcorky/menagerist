@@ -419,7 +419,7 @@
     {
       "ref": "all-sets",
       "name": "Sets",
-      "description": "Each set with how many of it you have.",
+      "description": "Each set with how many of it you have, and the total across every set.",
       "definition": {
         "v": 1,
         "where": {
@@ -438,12 +438,7 @@
         {
           "fn": "sum",
           "type": "sets-set",
-          "key": "owned"
-        },
-        {
-          "fn": "sum",
-          "type": "sets-set",
-          "key": "members"
+          "key": "progress"
         }
       ]
     }

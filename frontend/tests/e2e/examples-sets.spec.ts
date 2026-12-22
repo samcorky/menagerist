@@ -45,15 +45,15 @@ test('a set reads how many you own of how many, and a collection lists what is m
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}
 
-	// The collection of sets totals what is owned and what the sets hold: 4 + 4 + 3 of 6 + 4 + 4.
+	// The collection of sets totals what is owned out of what the sets hold: 11 of 14.
 	await page.goto('/collections');
 	await page
 		.getByRole('link', { name: /^Sets\b/ })
 		.first()
 		.click();
 	const totals = page.getByRole('region', { name: /totals/i }).first();
-	await expect(totals).toContainText('11');
-	await expect(totals).toContainText('14');
+	await expect(totals).toContainText('11 of 14');
+	await expect(totals.getByRole('progressbar', { name: /11 of 14/ })).toBeVisible();
 	if (shots) {
 		await page.screenshot({ path: `${shots}/sets-desktop.png` });
 		await page.setViewportSize({ width: 390, height: 800 });
