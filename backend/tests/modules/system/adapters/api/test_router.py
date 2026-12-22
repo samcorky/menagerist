@@ -24,6 +24,7 @@ from app.modules.system.adapters.api.dependencies import (
     get_get_health_ready_use_case,
     get_get_version_detail_use_case,
     get_map_tiles,
+    get_readiness_session_factory,
     get_release_channel,
     get_update_checks_enabled,
 )
@@ -128,6 +129,9 @@ def as_user(app: FastAPI, user_id: uuid.UUID, role: str) -> None:
 def _app_with_failing_db(role: str = "admin") -> FastAPI:
     app = create_app()
     app.dependency_overrides[get_session_factory] = lambda: _FailingSessionFactory()
+    app.dependency_overrides[get_readiness_session_factory] = lambda: (
+        _FailingSessionFactory()
+    )
     as_user(app, uuid.UUID(int=7), role)
     return app
 
@@ -227,8 +231,8 @@ def test_readiness_output_absent_on_passing_checks() -> None:
     assert "output" not in pool_check
 
 
-def test_pool_saturated_reports_fail_with_output() -> None:
-    """database:poolUtilization is fail with output when every connection is out."""
+def test_pool_saturated_reports_warn_with_output() -> None:
+    """database:poolUtilization is warn with output when every connection is out."""
     engine = _make_mock_engine(checkedout=15)
     with patch(_PATCH_GET_ENGINE, return_value=engine):
         client = TestClient(_app_with_failing_db())
@@ -236,7 +240,7 @@ def test_pool_saturated_reports_fail_with_output() -> None:
 
     data = response.json()
     pool_check = data["checks"]["database:poolUtilization"][0]
-    assert pool_check["status"] == "fail"
+    assert pool_check["status"] == "warn"
     assert "output" in pool_check
     assert "15/15" in pool_check["output"]
 

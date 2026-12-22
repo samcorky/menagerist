@@ -3240,3 +3240,10 @@ The background check for missing things across a whole collection (#1515) starts
 - **Not yet:** a book and the film adapted from it, which none of the current sources state.
 - **It runs on the schedule that already checks items.** `enrichment.check_linked` queues a scan beside each person's fill run, over their linked items, up to the run limit, skipping items a scan covered in the last six days, so a collection larger than a run is covered across passes. It follows the same instance schedule and the person's own "Check my items" switch, as it only reads sources as the fill check does. Findings arrive quietly: they are not counted as waiting, and "Since you were last here" says what is new.
 - **"Since you were last here"** counts findings first found after the person's last visit (not ones a later scan merely refreshed), and links to the page. Findings are not counted as waiting, as nothing in them needs an answer.
+
+## A busy database is "try again", and the probes do not wait in the queue (2026-12-22)
+
+- **A request that cannot get a connection answers 503 with `Retry-After`,** like a lost database. The pool timing out is an overload, not a fault, so it is in `DATABASE_OUTAGE_ERRORS` and logs one warning, not a traceback. Before this it was a bare 500, which the page showed as a crash.
+- **A full pool is a `warn` in readiness, never a `fail`.** A proxy that probes readiness would otherwise take an instance out of rotation when it is busiest and put its load on the others.
+- **The readiness checks have a connection of their own** (`get_probe_engine`: one connection, no overflow, a 5 second wait), so they report on the database and not on the queue of requests. It costs one connection per process beyond `connections_per_process`. `/api/health` (liveness) still touches no database, and is the path a proxy or container should probe.
+- **A lookup asks four sources at a time** (`MAX_ASKED_TOGETHER`). Each source reads and writes the database as it answers, so asking every source and kind at once could fill the pool and hold up every other request.

@@ -26,7 +26,12 @@ from app.modules.settings.adapters.persistence.unit_of_work import (
 from app.platform import alembic_runner, database
 from app.platform.config import get_database_settings
 from app.platform.config.rate_limit import get_rate_limit_settings
-from app.platform.database import get_engine, get_session_factory
+from app.platform.database import (
+    get_engine,
+    get_probe_engine,
+    get_probe_session_factory,
+    get_session_factory,
+)
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
@@ -100,14 +105,19 @@ def _own_process_engine(
     """
     if get_engine.cache_info().currsize:
         get_engine().sync_engine.dispose(close=False)
+    if get_probe_engine.cache_info().currsize:
+        get_probe_engine().sync_engine.dispose(close=False)
     get_engine.cache_clear()
     get_session_factory.cache_clear()
+    get_probe_engine.cache_clear()
+    get_probe_session_factory.cache_clear()
     if request.node.get_closest_marker("docker") is None:
         return
 
     def create_unpooled(url: str, **options: Any) -> AsyncEngine:  # noqa: ANN401
         options.pop("pool_size", None)
         options.pop("max_overflow", None)
+        options.pop("pool_timeout", None)
         return create_async_engine(url, poolclass=NullPool, **options)
 
     monkeypatch.setattr(database, "create_async_engine", create_unpooled)

@@ -32,6 +32,9 @@ MAX_TEXT_LENGTH: Final = 200
 MAX_KINDS: Final = 40
 # A few of the best records of each kind; the rest of a kind is a list of its own.
 RESULTS_PER_KIND: Final = 5
+# How many sources a lookup asks at once. Each uses the database as it goes, so asking
+# them all together could fill the connection pool and hold up everything else.
+MAX_ASKED_TOGETHER: Final = 4
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -133,8 +136,12 @@ class LookUpRecords(
             msg = f"Look in at most {MAX_KINDS} kinds of record at a time."
             raise ValidationError(msg)
         targets = await self._targets(scope, query.kinds)
-        # The sources are asked together; the database is read one thing at a time.
-        asked = await asyncio.gather(*(_ask(target, text) for target in targets))
+        # The sources are asked together, a few at a time (`MAX_ASKED_TOGETHER`): each
+        # one reads and writes the database as it goes, and a lookup that asked every
+        # source and kind at once could take every pooled connection. The database
+        # is read one thing at a time.
+        room = asyncio.Semaphore(MAX_ASKED_TOGETHER)
+        asked = await asyncio.gather(*(_ask(target, text, room) for target in targets))
         return [
             await self._group(target, outcome, scope)
             for target, outcome in zip(targets, asked, strict=True)
@@ -272,11 +279,14 @@ async def looked_up(
     return found
 
 
-async def _ask(target: _Target, text: str) -> list[Candidate] | str:
+async def _ask(
+    target: _Target, text: str, room: asyncio.Semaphore
+) -> list[Candidate] | str:
     """The records a source offers, one past those shown, or why it was not asked."""
-    try:
-        return await target.provider.search(
-            target.kind, text, limit=RESULTS_PER_KIND + 1
-        )
-    except (ProviderUnavailableError, ProviderBusyError) as exc:
-        return str(exc)
+    async with room:
+        try:
+            return await target.provider.search(
+                target.kind, text, limit=RESULTS_PER_KIND + 1
+            )
+        except (ProviderUnavailableError, ProviderBusyError) as exc:
+            return str(exc)

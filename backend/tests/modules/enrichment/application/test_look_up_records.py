@@ -1,5 +1,6 @@
 """Looking for records across the sources a person's item types use."""
 
+import asyncio
 import uuid
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.look_up_records import (
+    MAX_ASKED_TOGETHER,
     MAX_KINDS,
     MAX_TEXT_LENGTH,
     RESULTS_PER_KIND,
@@ -429,3 +431,46 @@ async def test_too_many_kinds_are_refused_before_any_source_is_asked(
     with pytest.raises(ValidationError):
         await world.ask("matrix", kinds=many)
     assert films.calls == 0
+
+
+class _Counting(InMemoryEnrichmentProvider):
+    """A source with many kinds that notes how many are being asked at once."""
+
+    def __init__(self, kinds: int) -> None:
+        super().__init__(
+            ProviderInfo(
+                key="many",
+                label="Many",
+                kinds=tuple(
+                    RecordKind(key=f"k{i}", label=f"K{i}") for i in range(kinds)
+                ),
+            ),
+            {},
+        )
+        self.asking = 0
+        self.most = 0
+
+    async def search(
+        self, kind: str, text: str, *, limit: int = 10, offset: int = 0
+    ) -> list[Candidate]:
+        """Stay a moment, so overlapping asks can be seen."""
+        self.asking += 1
+        self.most = max(self.most, self.asking)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        self.asking -= 1
+        return []
+
+
+async def test_a_lookup_asks_only_a_few_sources_at_once() -> None:
+    """Every kind is asked, never more than the limit together, to spare the pool."""
+    many = _Counting(MAX_ASKED_TOGETHER * 3)
+    world = _World([many], enabled=["many"])
+    # A type has one source for each source, so each kind is a type of its own.
+    for i in range(MAX_ASKED_TOGETHER * 3):
+        await world.use(uuid.uuid4(), ("many", f"k{i}"))
+
+    groups = await world.ask("matrix")
+
+    assert len(groups) == MAX_ASKED_TOGETHER * 3
+    assert many.most == MAX_ASKED_TOGETHER
