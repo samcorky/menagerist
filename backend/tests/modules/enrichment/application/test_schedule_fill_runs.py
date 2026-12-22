@@ -81,6 +81,7 @@ class _World:
         self.jobs = InMemoryJobQueue()
         self.preferences = _Preferences()
         self.item_types = InMemoryItemTypes()
+        self.queued = 0
 
     async def link(self, owner: uuid.UUID, count: int = 1) -> list[uuid.UUID]:
         items = [uuid.uuid7() for _ in range(count)]
@@ -124,16 +125,23 @@ class _World:
         return items
 
     async def schedule(self) -> int:
-        return await ScheduleFillRuns(
+        """Run the pass; how many fill runs it queued (scans are counted apart)."""
+        before = len(await self.runs())
+        self.queued = await ScheduleFillRuns(
             create_in_memory_enrichment_uow(self.repos),
             InMemoryAccessGuard(),
             self.jobs,
             self.preferences,  # type: ignore[arg-type]
             self.item_types,
         ).handle(ScheduleFillRunsCommand(), SYSTEM_ACTOR)
+        return len(await self.runs()) - before
 
-    async def runs(self) -> list[EnrichmentRun]:
-        return await self.repos.runs.list_for_owner(scope=ContentFilter.everyone())
+    async def runs(self, kind: RunKind = RunKind.FILL) -> list[EnrichmentRun]:
+        everyone = await self.repos.runs.list_for_owner(scope=ContentFilter.everyone())
+        return [run for run in everyone if run.kind is kind]
+
+    async def scans(self) -> list[EnrichmentRun]:
+        return await self.runs(RunKind.SCAN)
 
 
 @pytest.fixture
@@ -193,8 +201,10 @@ async def test_a_person_whose_items_were_all_checked_lately_gets_no_run(
     """A schedule that comes round often does not check them again."""
     items = await world.link(ALICE, 2)
     await world.checked(ALICE, items)
+    await world.checked(ALICE, items, RunKind.SCAN)
 
     assert await world.schedule() == 0
+    assert world.queued == 0
     assert len(await world.runs()) == 1
     assert world.jobs.requests == []
 
@@ -317,3 +327,77 @@ async def test_a_person_who_left_the_check_has_no_unlinked_items_checked(
     world.preferences.off.add(ALICE)
 
     assert await world.schedule() == 0
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_each_person_with_linked_items_also_gets_a_scan_over_them(
+    world: _World,
+) -> None:
+    """The same pass queues the scan for gaps and missing connections."""
+    mine = await world.link(ALICE, 2)
+    yours = await world.link(BOB)
+
+    await world.schedule()
+
+    scans = {run.owner_id: run for run in await world.scans()}
+    assert set(scans[ALICE].item_ids) == set(mine)
+    assert scans[BOB].item_ids == tuple(yours)
+    assert world.queued == 4
+    assert world.jobs.requests == [(ENRICHMENT_QUEUE_JOB, SYSTEM_ACTOR.id)]
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_scan_covers_only_linked_items_not_ones_waiting_to_be_linked(
+    world: _World,
+) -> None:
+    """A scan reads a matched record's page, so an item with no link has none."""
+    await world.typed(ALICE, 2)
+
+    await world.schedule()
+
+    assert await world.scans() == []
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_items_a_scan_covered_lately_are_left_for_the_next_one(
+    world: _World,
+) -> None:
+    """A big collection is covered across passes, a scan at a time."""
+    scanned, due = await world.link(ALICE), await world.link(ALICE)
+    await world.checked(ALICE, scanned, RunKind.SCAN)
+
+    await world.schedule()
+
+    (new,) = [run for run in await world.scans() if set(run.item_ids) == set(due)]
+    assert new.item_ids == tuple(due)
+    assert len(await world.scans()) == 2
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_fill_run_does_not_cover_a_scan_nor_the_other_way_round(
+    world: _World,
+) -> None:
+    """Each kind of run keeps its own record of what it has covered."""
+    items = await world.link(ALICE)
+    await world.checked(ALICE, items)
+
+    await world.schedule()
+
+    assert [run.item_ids for run in await world.scans()] == [tuple(items)]
+    assert len(await world.runs()) == 1
+
+
+@time_machine.travel(NOW, tick=False)
+async def test_a_scan_holds_at_most_a_runs_items_and_skips_the_ones_who_opted_out(
+    world: _World,
+) -> None:
+    """The cap and the person's switch apply as they do to the fill run."""
+    items = await world.link(ALICE, MAX_RUN_ITEMS + 5)
+    await world.link(BOB)
+    world.preferences.off.add(BOB)
+
+    await world.schedule()
+
+    (scan,) = await world.scans()
+    assert scan.owner_id == ALICE
+    assert scan.item_ids == tuple(sorted(items))[:MAX_RUN_ITEMS]
