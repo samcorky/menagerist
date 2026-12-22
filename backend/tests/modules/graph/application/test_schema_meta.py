@@ -6,6 +6,7 @@ import pytest
 from app.modules.graph.application.schema_meta import (
     archived_keys,
     check_meta_shape,
+    check_progress_fields,
     check_schema_definition,
     merge_attribute_schemas,
     required_keys,
@@ -101,7 +102,9 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
     check_meta_shape(
         {"properties": {"a": {"x-menagerist": {"capture": True, "barcode": True}}}}
     )
-    check_meta_shape({"properties": {"a": {"x-menagerist": {"against": "total"}}}})
+    check_meta_shape(
+        {"properties": {"a": {"x-menagerist": {"done": "x", "total": "y"}}}}
+    )
     check_meta_shape({"type": "object"})
     check_meta_shape({"properties": {"a": {"items": {"type": "string"}}}})
     check_meta_shape({"properties": {"a": "not-a-dict"}})
@@ -122,7 +125,8 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
         {"properties": {"a": {"x-menagerist": {"multiline": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"capture": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"barcode": "yes"}}}},
-        {"properties": {"a": {"x-menagerist": {"against": 3}}}},
+        {"properties": {"a": {"x-menagerist": {"done": 3}}}},
+        {"properties": {"a": {"x-menagerist": {"total": 3}}}},
         {"properties": {"a": {"x-menagerist": {"config": []}}}},
         {"properties": {"a": {"x-menagerist": {"columns": "not-a-list"}}}},
         {"properties": {"a": {"x-menagerist": {"columns": [1, 2]}}}},
@@ -425,3 +429,71 @@ def test_check_meta_shape_rejects_bad_detail_fields(chosen: object) -> None:
     """Anything but an object of names to keys is rejected."""
     with pytest.raises(InvalidSchemaError):
         check_meta_shape(_with_detail_fields(chosen))
+
+
+def _progress(**meta: str | int) -> dict[str, Any]:
+    """A type with a progress field reading `owned` and, by `meta`, a total."""
+    return {
+        "type": "object",
+        "properties": {
+            "owned": {"type": "number"},
+            "members": {"type": "number"},
+            "title": {"type": "string"},
+            "gain": {
+                "x-menagerist": {
+                    "kind": "computed",
+                    "result": "number",
+                    "expression": {"v": 1, "expr": {"op": "field", "key": "owned"}},
+                }
+            },
+            "how_far": {
+                "title": "How far",
+                "x-menagerist": {"kind": "progress", "done": "owned", **meta},
+            },
+        },
+    }
+
+
+def test_a_progress_field_reads_two_number_fields() -> None:
+    """Stored and worked-out numbers can both be read."""
+    check_schema_definition(_progress(total="members"))
+    # A worked-out number counts as a number.
+    check_schema_definition(_progress(total="gain"))
+
+
+@pytest.mark.parametrize(
+    "meta",
+    [
+        {},
+        {"total": ""},
+        {"total": 4},
+        {"total": "gone"},
+        {"total": "how_far"},
+        {"total": "title"},
+        {"total": "how_far", "done": "how_far"},
+    ],
+)
+def test_a_progress_field_must_name_two_number_fields(meta: dict[str, Any]) -> None:
+    """Both halves must be there, be numbers and not be the field itself."""
+    with pytest.raises(InvalidSchemaError):
+        check_schema_definition(_progress(**meta))
+
+
+def test_a_progress_field_may_read_a_parents_fields() -> None:
+    """A subtype's progress field reads its parent's numbers."""
+    parent = {"owned": {"type": "number"}, "members": {"type": "number"}}
+    own = {
+        "how_far": {
+            "x-menagerist": {"kind": "progress", "done": "owned", "total": "members"}
+        }
+    }
+    check_progress_fields(own, parent)
+    with pytest.raises(InvalidSchemaError):
+        check_progress_fields(own)
+
+
+def test_a_progress_field_holds_no_value() -> None:
+    """Validation refuses any value, as for a worked-out field."""
+    schema = _progress(total="members")
+
+    assert validation_schema(schema)["properties"]["how_far"] == {"not": {}}

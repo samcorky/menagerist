@@ -7,7 +7,6 @@
 	import type { NodeTypeResponse } from '$lib/api/client';
 	import { connectionFields, itemFields } from '$lib/related-fields';
 	import FormulaBuilder from '$lib/components/formula-builder.svelte';
-	import ProgressAgainstField from '$lib/components/progress-against-field.svelte';
 	import { SCHEMA_TYPE_CONTEXT, type SchemaTypeContext } from '$lib/schema-type-context';
 	import type { EditorField } from '$lib/schema-types';
 	import {
@@ -66,7 +65,4 @@
 
 <div class="mt-2">
 	<FormulaBuilder {draft} {fields} {relationships} {readable} {catalogue} onChange={change} />
-	{#if field.config?.result === 'number'}
-		<ProgressAgainstField {field} {onChange} />
-	{/if}
 </div>

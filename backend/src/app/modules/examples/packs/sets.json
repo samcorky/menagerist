@@ -41,12 +41,20 @@
               }
             }
           },
+          "progress": {
+            "title": "Have",
+            "type": "null",
+            "x-menagerist": {
+              "kind": "progress",
+              "done": "owned",
+              "total": "members"
+            }
+          },
           "owned": {
             "title": "Owned",
             "x-menagerist": {
               "kind": "computed",
               "result": "number",
-              "against": "members",
               "expression": {
                 "v": 1,
                 "expr": {
@@ -78,6 +86,9 @@
         "x-menagerist": {
           "version": 1,
           "layout": [
+            {
+              "key": "progress"
+            },
             {
               "key": "owned"
             },

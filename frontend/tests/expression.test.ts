@@ -301,13 +301,16 @@ describe('counting connected items', () => {
 	});
 });
 
-describe('a total a number is shown against', () => {
-	it('follows the total when a new field is given its key on save', () => {
+describe('the figures a progress field reads', () => {
+	it('follow the fields when a new field is given its key on save', () => {
 		const renamed = new Map([['field-1', 'planned']]);
-		const done = { kind: 'number', meta: { against: 'field-1', display: 'x' } };
+		const bar = { kind: 'progress', config: { done: 'field-1', total: 'members' } };
 
-		expect(renameFormulaFields(done, renamed).meta).toEqual({ against: 'planned', display: 'x' });
-		expect(renameFormulaFields(done, new Map([['other', 'x']]))).toBe(done);
+		expect(renameFormulaFields(bar, renamed).config).toEqual({
+			done: 'planned',
+			total: 'members'
+		});
+		expect(renameFormulaFields(bar, new Map([['other', 'x']]))).toEqual(bar);
 		expect(renameFormulaFields({ kind: 'number' }, renamed)).toEqual({ kind: 'number' });
 	});
 });

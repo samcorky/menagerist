@@ -35,7 +35,7 @@ _PROPERTY_BOOL_MEMBERS = (
     "capture",
     "barcode",
 )
-_PROPERTY_STR_MEMBERS = ("kind", "display", "against")
+_PROPERTY_STR_MEMBERS = ("kind", "display", "done", "total")
 MAX_CARD_HIGHLIGHTS = 3
 MAX_CONNECTION_HIGHLIGHTS = 2
 _HIGHLIGHT_LIMITS = {
@@ -43,9 +43,10 @@ _HIGHLIGHT_LIMITS = {
     "connection": MAX_CONNECTION_HIGHLIGHTS,
 }
 # Kinds whose values are not free text (frontend descriptors: `searchable: false`).
-NON_SEARCHABLE_KINDS = frozenset({"rating", "computed"})
+NON_SEARCHABLE_KINDS = frozenset({"rating", "computed", "progress"})
 # A field worked out from others: it holds no value of its own, so none may be saved.
 COMPUTED = "computed"
+PROGRESS = "progress"
 
 
 def _meta(node: object) -> dict[str, Any]:
@@ -230,7 +231,7 @@ def validation_schema(schema: dict[str, Any]) -> dict[str, Any]:
 
     Drops the root `required` array and archived properties, so neither can
     reject a value, and makes a computed field refuse any value. The stored schema is
-    not modified.
+    not modified. A progress field is refused too: it is read from two other fields.
     """
     archived = archived_keys(schema)
     stripped = {key: value for key, value in schema.items() if key != "required"}
@@ -239,7 +240,9 @@ def validation_schema(schema: dict[str, Any]) -> dict[str, Any]:
         stripped["properties"] = {
             # `not {}` allows no value, so a computed field is never saved, only
             # worked out.
-            key: {"not": {}} if _meta(prop).get("kind") == COMPUTED else prop
+            key: {"not": {}}
+            if _meta(prop).get("kind") in (COMPUTED, PROGRESS)
+            else prop
             for key, prop in properties.items()
             if key not in archived
         }
@@ -406,6 +409,7 @@ def check_meta_shape(
     properties = schema.get("properties")
     own = properties if isinstance(properties, dict) else {}
     check_computed_fields(own, inherited)
+    check_progress_fields(own, inherited)
     _check_highlights(
         schema.get(NAMESPACE), {**(inherited or {}), **own} if inherited else properties
     )
@@ -507,3 +511,30 @@ def check_computed_fields(
         raise InvalidSchemaError(
             "computed fields read each other in a loop: " + " > ".join(loop)
         )
+
+
+def check_progress_fields(
+    properties: dict[str, Any], inherited: dict[str, Any] | None = None
+) -> None:
+    """Check that each progress field names two other number fields of its type.
+
+    `inherited` is a parent type's properties, which a progress field may read too. A
+    progress field holds no value, so it cannot itself be one of the two.
+
+    :raises InvalidSchemaError: `done` or `total` is missing, names a field that is
+        not there, is the field itself, or does not give a number.
+    """
+    every = {**(inherited or {}), **properties}
+    for key, prop in properties.items():
+        meta = _meta(prop)
+        if meta.get("kind") != PROGRESS:
+            continue
+        for member in ("done", "total"):
+            where = f"/properties/{key}/{NAMESPACE}/{member}"
+            name = meta.get(member)
+            if not isinstance(name, str) or name == "":
+                raise InvalidSchemaError(f"{where} must name a number field")
+            if name == key or name not in every:
+                raise InvalidSchemaError(f"{where}: there is no field {name!r} to read")
+            if property_value_type(every[name]) is not ValueType.NUMBER:
+                raise InvalidSchemaError(f"{where}: {name!r} does not give a number")

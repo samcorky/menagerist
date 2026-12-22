@@ -15,15 +15,16 @@ test('a set reads how many you own of how many, and a collection lists what is m
 
 	await page.goto('/items?q=Marrowby');
 	await page.getByRole('link', { name: 'The Marrowby Mysteries' }).first().click();
-	const owned = page.getByText('Owned', { exact: true }).locator('xpath=..');
-	await expect(owned).toContainText('4 of 6');
-	await expect(owned.getByRole('progressbar', { name: 'Owned: 4 of 6' })).toBeVisible();
+	const have = page.getByText('Have', { exact: true }).locator('xpath=..');
+	await expect(have).toContainText('4 of 6');
+	await expect(have.getByRole('progressbar', { name: 'Have: 4 of 6' })).toBeVisible();
 	await expect(page.getByText('Members', { exact: true }).locator('xpath=..')).toContainText('6');
 
 	const shots = process.env.SHOTS_DIR;
 	if (shots) {
 		await page.screenshot({ path: `${shots}/set-desktop.png` });
 		await page.setViewportSize({ width: 390, height: 800 });
+		await have.scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `${shots}/set-phone.png` });
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}

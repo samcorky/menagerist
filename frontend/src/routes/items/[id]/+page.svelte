@@ -230,7 +230,7 @@
 	let attributeRows = $state<AttributeRow[]>([]);
 	// What the item's type works out for it, by field key (see `NodeResponse.computed`).
 	let computedByKey = $derived(new Map((node?.computed ?? []).map((c) => [c.key, c])));
-	// Another field of this item, stored or worked out, for a number shown against a total.
+	// Another field of this item, stored or worked out, for a progress field to read.
 	function fieldValueOf(key: string): unknown {
 		const worked = computedByKey.get(key);
 		return worked ? worked.value : attributeRows.find((row) => row.key === key)?.value;
@@ -1148,15 +1148,15 @@
 	{#snippet attrField(key: string, prop: JsonSchemaProperty)}
 		{@const computed = computedByKey.get(key)}
 		<!-- A computed field has no stored value: the server works it out, and says when it cannot. -->
+		{@const progress = fieldProgress(prop, fieldValueOf)}
 		{@const rawValue = computed
 			? computed.value === null
 				? undefined
 				: computed
 			: attributeRows.find((r) => r.key === key)?.value}
-		{#if rawValue !== undefined}
+		{#if rawValue !== undefined || progress}
 			{@const desc = coreForProp(prop)}
 			{@const ViewWidget = desc?.ViewWidget}
-			{@const progress = fieldProgress(prop, computed ? computed.value : rawValue, fieldValueOf)}
 			<!-- A location carries a map, which on a phone needs the whole width. -->
 			<div
 				class="flex gap-2 {desc?.kind === 'location'
