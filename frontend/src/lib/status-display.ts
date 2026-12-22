@@ -12,6 +12,7 @@ import {
 	GitBranch,
 	HardDrive,
 	HeartPulse,
+	History,
 	Hourglass,
 	ListOrdered,
 	Lock,
@@ -45,6 +46,7 @@ export type StatusIconName =
 	| 'queue'
 	| 'stuck'
 	| 'failing'
+	| 'stale'
 	| 'locked'
 	| 'music'
 	| 'guessed'
@@ -71,6 +73,7 @@ const ICONS: Record<StatusIconName, Component> = {
 	queue: ListOrdered,
 	stuck: Hourglass,
 	failing: TriangleAlert,
+	stale: History,
 	locked: Lock,
 	music: Music,
 	game: Gamepad2,
@@ -151,6 +154,7 @@ export function metricIconName(label: string): StatusIconName {
 	if (lower.includes('queue')) return 'queue';
 	if (lower.includes('stuck')) return 'stuck';
 	if (lower.includes('failing')) return 'failing';
+	if (lower.includes('stale')) return 'stale';
 	if (lower.includes('guessed')) return 'guessed';
 	if (lower.includes('address')) return 'network';
 	if (lower.includes('locked')) return 'locked';

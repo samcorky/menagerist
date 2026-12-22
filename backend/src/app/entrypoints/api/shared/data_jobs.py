@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     JobDefinition(
         job_key="data.purge_deleted",
         schedule_key="retention.purge_schedule",
+        stale_after_intervals=3,
         # A permanent deletion runs only on a schedule an administrator has set; by
         # hand it can only be a dry run, which counts and changes nothing.
         run_now_requires={"dry_run": True},

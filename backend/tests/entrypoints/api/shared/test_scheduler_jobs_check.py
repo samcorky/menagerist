@@ -1,6 +1,7 @@
 """Job-health diagnostics warn with one row per condition and never fail readiness."""
 
 from datetime import UTC, datetime, timedelta
+from typing import get_args
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -11,6 +12,7 @@ from app.entrypoints.api.shared.bridges.scheduler_jobs_check import (
     FAILING_KEY,
     OVERDUE_KEY,
     QUEUE_KEYS,
+    STALE_KEY,
     STUCK_KEY,
     SchedulerJobsCheck,
 )
@@ -19,10 +21,12 @@ from app.modules.scheduling.application.assess_job_health import (
     JobHealth,
     LaneBacklog,
 )
+from app.modules.scheduling.domain.job_health import HealthRule
 from app.modules.system.adapters.platform.readiness_check_registry import (
     ReadinessCheckRegistry,
 )
 from app.modules.system.domain.readiness import CheckStatus
+from app.platform.config.scheduler import SchedulerSettings, get_scheduler_settings
 from app.shared_kernel.jobs import Lane
 
 NOW = datetime(2026, 11, 16, 12, tzinfo=UTC)
@@ -56,6 +60,7 @@ async def test_each_condition_warns_on_its_own_row(
         overdue=("Backup", "Purge"),
         stuck=("Sync",),
         failing=("A", "B", "C"),
+        stale=("Backup",),
         backlogs=(
             LaneBacklog(
                 lane=Lane.HEAVY,
@@ -72,6 +77,9 @@ async def test_each_condition_warns_on_its_own_row(
     )
     assert rows[STUCK_KEY].output == "Sync running for longer than expected."
     assert rows[FAILING_KEY].output == "A, B and C failed on recent runs."
+    assert (
+        rows[STALE_KEY].output == "Backup has not succeeded for longer than expected."
+    )
     heavy = rows[QUEUE_KEYS[Lane.HEAVY]]
     assert heavy.status is CheckStatus.WARN
     assert heavy.output == "Thumbnails waiting 2 h 5 min, behind Backup."
@@ -169,3 +177,40 @@ async def test_warnings_keep_readiness_healthy(monkeypatch: pytest.MonkeyPatch) 
     health = JobHealth(failing=("A",))
     report = await ReadinessCheckRegistry([_check(monkeypatch, health)]).check()
     assert report.status is CheckStatus.WARN
+
+
+async def test_several_stale_jobs_are_named_in_the_plural(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sentence agrees with the number of jobs."""
+    rows = await _check(monkeypatch, JobHealth(stale=("A", "B"))).run()
+    assert (
+        rows[STALE_KEY].output == "A and B have not succeeded for longer than expected."
+    )
+
+
+async def test_switched_off_rules_reach_the_assessment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The setting's names become the rules the assessment skips."""
+    monkeypatch.setenv("MENAGERIST_SCHEDULER_DISABLED_HEALTH_RULES", "stuck, stale")
+    get_scheduler_settings.cache_clear()
+    handle = AsyncMock(return_value=JobHealth())
+    monkeypatch.setattr(AssessJobHealth, "handle", handle)
+    check = SchedulerJobsCheck(
+        MagicMock(), registry=MagicMock(), schedules=MagicMock(), evaluator=MagicMock()
+    )
+    try:
+        await check.run()
+    finally:
+        get_scheduler_settings.cache_clear()
+    query = handle.call_args.args[0]
+    assert query.disabled == {HealthRule.STUCK, HealthRule.STALE}
+
+
+def test_the_setting_accepts_exactly_the_rule_names() -> None:
+    """A rule added to one list and not the other is caught here."""
+    allowed = get_args(
+        get_args(SchedulerSettings.model_fields["disabled_health_rules"].annotation)[0]
+    )
+    assert set(allowed) == {rule.value for rule in HealthRule}

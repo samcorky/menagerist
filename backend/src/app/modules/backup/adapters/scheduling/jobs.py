@@ -91,6 +91,7 @@ async def prune_expired_exports(
         lane=Lane.HEAVY,
         missed_run=MissedRun.RUN_ONCE,
         max_lateness=timedelta(hours=12),
+        stale_after_intervals=2,
         schedule_key="backup.schedule",
         title="Back up everything",
         description="Saves a full copy of your collection, keeping the newest.",

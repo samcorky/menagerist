@@ -28,6 +28,14 @@ class JobRunReader(Protocol):
         """Return the latest accepted scheduled occurrence, excluding manual runs."""
         ...
 
+    async def last_success(self, job_key: str) -> datetime | None:
+        """Return when the job last finished successfully, by schedule or by hand."""
+        ...
+
+    async def first_run(self, job_key: str) -> datetime | None:
+        """Return when the oldest run still kept was created."""
+        ...
+
     async def worker_alive(
         self, since: datetime, *, worker_id: str | None = None
     ) -> bool:

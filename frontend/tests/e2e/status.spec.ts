@@ -295,3 +295,53 @@ test('a warning row links to the page that explains it, and only safe addresses 
 	await inApp.click();
 	await expect(page).toHaveURL(/\/admin\/scheduled-tasks$/);
 });
+
+test('a job that has not succeeded for too long is a warning of its own', async ({
+	page,
+	workerBaseURL
+}) => {
+	await page.route('**/api/v1/system/health/ready/detail', async (route) => {
+		const response = await route.fetch();
+		const body = await response.json();
+		await route.fulfill({
+			response,
+			json: {
+				...body,
+				status: 'warn',
+				checks: {
+					...body.checks,
+					'scheduler:staleJobs': [
+						{
+							componentType: 'component',
+							observedValue: 1,
+							observedUnit: 'jobs',
+							status: 'warn',
+							time: new Date().toISOString(),
+							output: 'Back up everything has not succeeded for longer than expected.',
+							links: { related: `${workerBaseURL}/admin/scheduled-tasks` }
+						}
+					]
+				}
+			}
+		});
+	});
+
+	await page.goto('/status');
+	await expect(
+		page.getByText('Back up everything has not succeeded for longer than expected.')
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'View scheduled tasks' })).toHaveAttribute(
+		'href',
+		'/admin/scheduled-tasks'
+	);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		const link = page.getByRole('link', { name: 'View scheduled tasks' });
+		await link.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/stale-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await link.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/stale-phone.png` });
+	}
+});

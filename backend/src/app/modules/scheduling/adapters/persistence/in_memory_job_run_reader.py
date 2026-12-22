@@ -3,6 +3,8 @@
 from copy import copy
 from typing import TYPE_CHECKING
 
+from app.modules.scheduling.domain.job_run import RunStatus
+
 if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
@@ -43,6 +45,30 @@ class InMemoryJobRunReader:
                 run.scheduled_for
                 for run in self._store.runs.values()
                 if run.job_key == job_key and run.deduplication_key is not None
+            ),
+            default=None,
+        )
+
+    async def last_success(self, job_key: str) -> datetime | None:
+        """Return the latest finish of a successful run."""
+        return max(
+            (
+                run.finished_at
+                for run in self._store.runs.values()
+                if run.job_key == job_key
+                and run.status is RunStatus.SUCCEEDED
+                and run.finished_at is not None
+            ),
+            default=None,
+        )
+
+    async def first_run(self, job_key: str) -> datetime | None:
+        """Return the creation time of the oldest run kept."""
+        return min(
+            (
+                run.created_at
+                for run in self._store.runs.values()
+                if run.job_key == job_key
             ),
             default=None,
         )

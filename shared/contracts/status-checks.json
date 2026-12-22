@@ -111,6 +111,11 @@
       "sample": 2
     },
     {
+      "key": "scheduler:staleJobs",
+      "unit": "jobs",
+      "sample": 2
+    },
+    {
       "key": "identity:lockedAccounts",
       "unit": "locked",
       "sample": 2

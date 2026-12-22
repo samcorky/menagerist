@@ -584,3 +584,30 @@ async def test_arguments_and_result_round_trip(harness: QueueHarness) -> None:
     assert stored.result == JobResult(
         message="Would remove 2 items.", counts={"items": 2}
     )
+
+
+async def test_last_success_and_first_run_are_found(harness: QueueHarness) -> None:
+    """Only a success counts, whoever started it; the first run is the oldest kept."""
+    assert await harness.reader.last_success("x") is None
+    assert await harness.reader.first_run("x") is None
+    outcomes = [RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.SUCCEEDED]
+    for index, status in enumerate(outcomes):
+        moment = NOW + timedelta(hours=index)
+        run = await harness.queue.enqueue(
+            JobRun.create(job_key="x", scheduled_for=moment)
+        )
+        await harness.queue.claim([Lane.DEFAULT], "worker", moment)
+        await harness.recorder.finish(
+            run.id, "worker", status, moment + timedelta(minutes=1)
+        )
+    other = await harness.queue.enqueue(
+        JobRun.create(job_key="y", scheduled_for=NOW + timedelta(days=1))
+    )
+    await harness.queue.claim([Lane.DEFAULT], "worker", NOW + timedelta(days=1))
+    await harness.recorder.finish(
+        other.id, "worker", RunStatus.SUCCEEDED, NOW + timedelta(days=1)
+    )
+    assert await harness.reader.last_success("x") == NOW + timedelta(hours=2, minutes=1)
+    assert await harness.reader.first_run("x") is not None
+    assert await harness.reader.first_run("never-ran") is None
+    assert await harness.reader.last_success("y") == NOW + timedelta(days=1)

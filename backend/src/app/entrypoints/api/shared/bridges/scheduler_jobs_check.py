@@ -22,7 +22,9 @@ from app.modules.scheduling.application.assess_job_health import (
     JobHealth,
     LaneBacklog,
 )
+from app.modules.scheduling.domain.job_health import HealthRule
 from app.modules.system.domain.readiness import CheckObservation, CheckStatus
+from app.platform.config import get_scheduler_settings
 from app.platform.config.server import get_server_settings
 from app.platform.database import DATABASE_OUTAGE_ERRORS
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -42,11 +44,12 @@ logger = structlog.get_logger(__name__)
 OVERDUE_KEY = "scheduler:overdueJobs"
 STUCK_KEY = "scheduler:stuckJobs"
 FAILING_KEY = "scheduler:failingJobs"
+STALE_KEY = "scheduler:staleJobs"
 QUEUE_KEYS = {
     Lane.DEFAULT: "scheduler:defaultQueue",
     Lane.HEAVY: "scheduler:heavyQueue",
 }
-ALL_KEYS = (OVERDUE_KEY, *QUEUE_KEYS.values(), STUCK_KEY, FAILING_KEY)
+ALL_KEYS = (OVERDUE_KEY, *QUEUE_KEYS.values(), STUCK_KEY, FAILING_KEY, STALE_KEY)
 # Where the rows point: the one page that lists the jobs (there is no per-job view yet).
 SCHEDULED_TASKS_PATH = "/admin/scheduled-tasks"
 
@@ -112,7 +115,12 @@ class SchedulerJobsCheck:
                     self._evaluator or CronScheduleEvaluator(),
                 ).handle(
                     AssessJobHealthQuery(
-                        now=now, timezone=get_server_settings().time_zone.key
+                        now=now,
+                        timezone=get_server_settings().time_zone.key,
+                        disabled=frozenset(
+                            HealthRule(rule)
+                            for rule in get_scheduler_settings().disabled_health_rules
+                        ),
                     ),
                     SYSTEM_ACTOR,
                 )
@@ -167,6 +175,11 @@ class SchedulerJobsCheck:
             FAILING_KEY: row(
                 len(health.failing),
                 f"{_names(health.failing)} failed on recent runs.",
+            ),
+            STALE_KEY: row(
+                len(health.stale),
+                f"{_names(health.stale)} {'has' if len(health.stale) == 1 else 'have'}"
+                + " not succeeded for longer than expected.",
             ),
         }
         backlogs = {backlog.lane: backlog for backlog in health.backlogs}

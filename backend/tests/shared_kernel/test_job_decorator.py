@@ -103,3 +103,12 @@ def test_arguments_take_the_declared_defaults_unless_given() -> None:
     assert job.arguments_with_defaults({}) == {"dry_run": False, "days": 30}
     assert job.arguments_with_defaults({"days": 7}) == {"dry_run": False, "days": 7}
     assert JobDefinition(job_key="y").arguments_with_defaults({}) == {}
+
+
+def test_a_stale_threshold_must_be_at_least_one_interval() -> None:
+    """Zero intervals would flag a job the moment it finishes."""
+    assert (
+        JobDefinition(job_key="x", stale_after_intervals=1).stale_after_intervals == 1
+    )
+    with pytest.raises(ValidationError, match="at least one interval"):
+        JobDefinition(job_key="x", stale_after_intervals=0)
