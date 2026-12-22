@@ -220,6 +220,36 @@
       }
     },
     {
+      "name": "sort by relevance",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "relevance",
+            "q": "hobbit"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by relevance, worst first, then by name",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "relevance",
+            "q": "hobbit",
+            "dir": "asc"
+          },
+          {
+            "by": "name"
+          }
+        ]
+      }
+    },
+    {
       "name": "sort with three keys",
       "query": {
         "v": 1,
@@ -2972,6 +3002,62 @@
             "type": "gig",
             "key": "where",
             "lon": -5.05
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by relevance with no text",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "relevance"
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by relevance with empty text",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "relevance",
+            "q": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "sort by relevance naming a field",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "relevance",
+            "q": "hobbit",
+            "type": "film"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a text key on a sort that is not by relevance",
+      "path": "sort[0]",
+      "query": {
+        "v": 1,
+        "where": null,
+        "sort": [
+          {
+            "by": "name",
+            "q": "hobbit"
           }
         ]
       }

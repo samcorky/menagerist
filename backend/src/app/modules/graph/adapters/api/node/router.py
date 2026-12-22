@@ -332,6 +332,11 @@ async def search_nodes(
     that refers to a removed field matches nothing (so under
     `not` it matches everything) and is reported in `warnings`. A malformed
     query is a 400 whose `detail` names the JSON path.
+
+    A sort key `{"by": "relevance", "q": "hobbit"}` puts the best match for `q` first
+    (`"dir": "asc"` reverses it): a name that is `q`, then one that starts with it,
+    one with a word that does, one that contains it, a description that does, and
+    last anything that matched some other way. Items that tie keep id order.
     """
     result = await use_case.handle(
         SearchNodesQuery(query=body.query, limit=body.limit, cursor=body.cursor),

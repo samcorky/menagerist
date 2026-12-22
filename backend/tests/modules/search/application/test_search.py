@@ -8,10 +8,11 @@ from app.modules.search.adapters.persistence.in_memory_search_source import (
     InMemorySearchSource,
 )
 from app.modules.search.application.search import MAX_CANDIDATES, Search, SearchQuery
-from app.modules.search.domain.search_hit import ELSEWHERE, SearchHit, SearchKind
+from app.modules.search.domain.search_hit import SearchHit, SearchKind
 from app.shared_kernel.access_guard import DenyAllAccessGuard, InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ForbiddenError, NotFoundError
+from app.shared_kernel.text import ELSEWHERE
 
 MEMBER = Actor(id=uuid7(), roles=frozenset({"member"}))
 

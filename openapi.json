@@ -2969,7 +2969,7 @@
           "Nodes"
         ],
         "summary": "Search Nodes",
-        "description": "Search items with a condition tree, paged by cursor.\n\n`query` is `{\"v\": 1, \"where\": <group>, \"sort\": [...]}`. A group is\n`{\"op\": \"and\" | \"or\" | \"not\", \"children\": [...]}` of conditions and groups.\nA field condition's `!=` and `not_in` (a list, like `in`) match only items\nof its `type`, including those where the field is missing. A condition\nthat refers to a removed field matches nothing (so under\n`not` it matches everything) and is reported in `warnings`. A malformed\nquery is a 400 whose `detail` names the JSON path.\n\n**Requires permission:** `graph:item:read`",
+        "description": "Search items with a condition tree, paged by cursor.\n\n`query` is `{\"v\": 1, \"where\": <group>, \"sort\": [...]}`. A group is\n`{\"op\": \"and\" | \"or\" | \"not\", \"children\": [...]}` of conditions and groups.\nA field condition's `!=` and `not_in` (a list, like `in`) match only items\nof its `type`, including those where the field is missing. A condition\nthat refers to a removed field matches nothing (so under\n`not` it matches everything) and is reported in `warnings`. A malformed\nquery is a 400 whose `detail` names the JSON path.\n\nA sort key `{\"by\": \"relevance\", \"q\": \"hobbit\"}` puts the best match for `q` first\n(`\"dir\": \"asc\"` reverses it): a name that is `q`, then one that starts with it,\none with a word that does, one that contains it, a description that does, and\nlast anything that matched some other way. Items that tie keep id order.\n\n**Requires permission:** `graph:item:read`",
         "operationId": "search_nodes",
         "security": [
           {

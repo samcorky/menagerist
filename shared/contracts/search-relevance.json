@@ -1,0 +1,166 @@
+{
+  "elsewhere": 10,
+  "cases": [
+    {
+      "name": "exact",
+      "query": "film",
+      "title": "Film",
+      "description": null,
+      "score": 100
+    },
+    {
+      "name": "exact ignoring case and spaces round the query",
+      "query": " FILM ",
+      "title": "film",
+      "description": null,
+      "score": 100
+    },
+    {
+      "name": "exact ignoring accents",
+      "query": "cafe",
+      "title": "Caf\u00e9",
+      "description": null,
+      "score": 100
+    },
+    {
+      "name": "exact with accents in the query",
+      "query": "\u00e9clair",
+      "title": "Eclair",
+      "description": null,
+      "score": 100
+    },
+    {
+      "name": "title starts with it",
+      "query": "film",
+      "title": "Filmography",
+      "description": null,
+      "score": 80
+    },
+    {
+      "name": "title starts with a phrase",
+      "query": "star wars",
+      "title": "Star Wars: A New Hope",
+      "description": null,
+      "score": 80
+    },
+    {
+      "name": "title starts with a symbol",
+      "query": "c++",
+      "title": "C++ Primer",
+      "description": null,
+      "score": 80
+    },
+    {
+      "name": "a word of the title starts with it",
+      "query": "film",
+      "title": "Short film",
+      "description": null,
+      "score": 60
+    },
+    {
+      "name": "a later word starts with it",
+      "query": "wars",
+      "title": "Star Wars",
+      "description": null,
+      "score": 60
+    },
+    {
+      "name": "a word after punctuation starts with it",
+      "query": "hope",
+      "title": "Star Wars: A New-Hope",
+      "description": null,
+      "score": 60
+    },
+    {
+      "name": "title contains it inside a word",
+      "query": "film",
+      "title": "Telefilm",
+      "description": null,
+      "score": 40
+    },
+    {
+      "name": "title contains a phrase",
+      "query": "star wars",
+      "title": "The Star Wars Saga",
+      "description": null,
+      "score": 40
+    },
+    {
+      "name": "a phrase is never a word start",
+      "query": "wars saga",
+      "title": "The Star Wars Saga",
+      "description": null,
+      "score": 40
+    },
+    {
+      "name": "title contains a symbol query",
+      "query": "c++",
+      "title": "Learning C++",
+      "description": null,
+      "score": 40
+    },
+    {
+      "name": "a percent sign is not a wildcard",
+      "query": "50%",
+      "title": "Top 50% Picks",
+      "description": null,
+      "score": 40
+    },
+    {
+      "name": "an underscore is not a wildcard",
+      "query": "a_b",
+      "title": "a_b",
+      "description": null,
+      "score": 100
+    },
+    {
+      "name": "an underscore does not match another letter",
+      "query": "a_b",
+      "title": "axb",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "a percent sign does not match anything",
+      "query": "a%b",
+      "title": "axxb",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "only the description has it",
+      "query": "film",
+      "title": "Notes",
+      "description": "A film about things",
+      "score": 20
+    },
+    {
+      "name": "the title beats the description",
+      "query": "film",
+      "title": "Telefilm",
+      "description": "A film",
+      "score": 40
+    },
+    {
+      "name": "description ignoring accents",
+      "query": "cafe",
+      "title": "Notes",
+      "description": "At the Caf\u00e9",
+      "score": 20
+    },
+    {
+      "name": "no match in the title or description",
+      "query": "zebra",
+      "title": "Notes",
+      "description": "Nothing here",
+      "score": 0
+    },
+    {
+      "name": "no description",
+      "query": "zebra",
+      "title": "Notes",
+      "description": null,
+      "score": 0
+    }
+  ]
+}

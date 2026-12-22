@@ -105,7 +105,7 @@
 		type ExampleFilter
 	} from '$lib/examples';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
-	import { CUSTOM_SORT, SORT_CHOICES, sortChoiceOf, withSortChoice } from '$lib/query/sort-choices';
+	import { CUSTOM_SORT, choicesFor, sortChoiceOf, withSortChoice } from '$lib/query/sort-choices';
 	import { inFamilyOrder, typeNames } from '$lib/type-names';
 	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
 	import { connectionMatchOf, matchContext } from '$lib/search-context';
@@ -287,7 +287,7 @@
 	});
 
 	// The order is the sort the Filters dialog edits, so the two never disagree.
-	const sortChoice = $derived(sortChoiceOf(filter.sort));
+	const sortChoice = $derived(sortChoiceOf(filter.sort, q));
 
 	function setSort(value: string) {
 		writer.startSession();
@@ -409,6 +409,7 @@
 		// A newer read has started: the list drops this one, and so must what it would set here.
 		const current = seq === fetchSeq;
 		if (result.status === 'ok') {
+			// A ranked search is still the plain list's search (no conditions), so it counts as one.
 			const plainList = !usesSearch(params.filter);
 			if (current) {
 				// A further list page repeats the capped figure; keep the exact one already shown.
@@ -620,7 +621,7 @@
 					value={sortChoice}
 					onchange={(e) => setSort(e.currentTarget.value)}
 				>
-					{#each SORT_CHOICES as choice (choice.value)}
+					{#each choicesFor(q) as choice (choice.value)}
 						<NativeSelect.Option value={choice.value}>{choice.label}</NativeSelect.Option>
 					{/each}
 					{#if sortChoice === CUSTOM_SORT}

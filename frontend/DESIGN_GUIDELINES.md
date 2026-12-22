@@ -277,6 +277,8 @@ Surface useful groups automatically rather than requiring manual configuration: 
 
 Load large collections incrementally. Returning from an item in the same tab/session restores scroll position, filters, sort, search and grid/list mode exactly.
 
+**Best match.** A search of three or more characters on the Items page lists the best match first: a name that is what was typed, then one that starts with it, one with a word that does, one that holds it, a description that mentions it, and last anything found some other way (a field value or a connection). The Sort by control then reads "Best match" in place of "Oldest first", since an unsorted search is ranked; choosing any other order is honoured, and clearing the search brings "Oldest first" back. Shorter text is not ranked, because it matches nearly everything. The ranking is the search popup's scale, so the two agree on what a good match is.
+
 **Sharing a view.** The items list and a collection keep search, type, filters and sort in the address, and their Share button (the device's share sheet, else the link copied) sends that address, so the link opens what is on screen. An item's Share sends its own address.
 
 A list always says what it is doing at its foot, through the shared `list-foot` component: the next page loading, the end of the list with its count, or that a page failed with a way to try again. A list never simply stops without a word. The next page starts loading about two and a half screens ahead of the foot, so a steady scroller rarely waits for it, and the foot's state is announced in a polite live region without moving focus (§20a). The end message may carry one of the page's own flavour lines beside the count, in the spirit of §11's first-use lines; failures stay plain.

@@ -388,7 +388,11 @@ function condition(data: Rec): Condition | null {
 function sortKey(data: unknown): SortKey | null {
 	if (!isRec(data)) return null;
 	const by = data.by;
-	if (!['name', 'created', 'updated', 'edited', 'field', 'distance'].includes(by as string))
+	if (
+		!['name', 'created', 'updated', 'edited', 'field', 'distance', 'relevance'].includes(
+			by as string
+		)
+	)
 		return null;
 	const out: SortKey = { by: by as SortKey['by'] };
 	if (data.dir !== undefined) {
@@ -401,6 +405,13 @@ function sortKey(data: unknown): SortKey | null {
 		out.lat = origin.lat;
 		out.lon = origin.lon;
 	} else if ('lat' in data || 'lon' in data) {
+		return null;
+	}
+	if (by === 'relevance') {
+		const q = str(data.q);
+		if (q === null || 'type' in data || 'key' in data) return null;
+		out.q = q;
+	} else if ('q' in data) {
 		return null;
 	}
 	if (by === 'field' || by === 'distance') {

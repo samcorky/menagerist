@@ -4,6 +4,7 @@ import { nextCursor } from '$lib/paging';
 import { decodeQuery, encodeQuery } from './codec';
 import { fitsLimits } from './limits';
 import { runSearch, SearchError, type SearchWarning } from './search';
+import { ranksBy } from './sort-choices';
 import {
 	addCondition,
 	combine,
@@ -50,6 +51,15 @@ export function withFilter(params: URLSearchParams, query: Query): URLSearchPara
  */
 export function usesSearch(query: Query): boolean {
 	return countConditions(query) > 0 || query.sort.length > 0;
+}
+
+/**
+ * `filter` as the list reads it for the search text `q`: with no sort of its own, a search
+ * of enough text is ranked, best match first, which `GET /node` cannot do.
+ */
+export function rankedBySearch(filter: Query, q: string): Query {
+	if (filter.sort.length > 0 || !ranksBy(q) || searchTextTooLong(q)) return filter;
+	return { ...filter, sort: [{ by: 'relevance', dir: 'desc', q: q.trim() }] };
 }
 
 const NUMBER = new Intl.NumberFormat('en-GB');
@@ -143,7 +153,8 @@ export async function loadItemsPage(args: {
 }): Promise<ItemsPage> {
 	const limit = args.limit ?? ITEMS_PAGE_SIZE;
 	const { type, q } = args.basics;
-	if (!usesSearch(args.filter)) {
+	const filter = rankedBySearch(args.filter, q);
+	if (!usesSearch(filter)) {
 		const result = await listNodes({
 			query: {
 				after: args.cursor ?? undefined,
@@ -168,7 +179,7 @@ export async function loadItemsPage(args: {
 			prefix: []
 		};
 	}
-	const query = combine(args.filter, { type, q });
+	const query = combine(filter, { type, q });
 	if (!fitsLimits(query)) return { status: 'too-many' };
 	try {
 		const page = await runSearch({ query, limit, cursor: args.cursor ?? null });

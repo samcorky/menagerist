@@ -62,7 +62,7 @@ _PLACE_OPERANDS: Final[Mapping[str, type]] = {
 }
 _GROUP_OPS: Final = ("and", "or", "not")
 _SORT_BYS: Final = frozenset(
-    {"name", "created", "updated", "edited", "field", "distance"}
+    {"name", "created", "updated", "edited", "field", "distance", "relevance"}
 )
 _MEDIA_TYPES: Final = frozenset({"image", "document"})
 # A set of an item's media is named by a media field's key, as the media module checks.
@@ -400,19 +400,27 @@ class Group:
     children: tuple[Group | Condition, ...]
 
 
+type _SortBy = Literal[
+    "name", "created", "updated", "edited", "field", "distance", "relevance"
+]
+
+
 @dataclass(frozen=True, kw_only=True)
 class SortKey:
     """One ordering key; nulls always sort last.
 
     `distance` orders by how far a location field is from `lat` and `lon`.
+    `relevance` orders by how well an item's name and description match `q`, best
+    first when descending (the direction it is given with unless said otherwise).
     """
 
-    by: Literal["name", "created", "updated", "edited", "field", "distance"]
+    by: _SortBy
     dir: Literal["asc", "desc"] = "asc"
     type: str | None = None
     key: str | None = None
     lat: float | None = None
     lon: float | None = None
+    q: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1178,7 +1186,12 @@ _QUERY_KEYS: Final = frozenset({"v", "where", "sort"})
 _SORT_KEYS: Final = frozenset({"by", "dir"})
 _FIELD_SORT_KEYS: Final = _SORT_KEYS | {"type", "key"}
 _DISTANCE_SORT_KEYS: Final = _FIELD_SORT_KEYS | {"lat", "lon"}
-_SORT_KEYS_BY: Final = {"field": _FIELD_SORT_KEYS, "distance": _DISTANCE_SORT_KEYS}
+_RELEVANCE_SORT_KEYS: Final = _SORT_KEYS | {"q"}
+_SORT_KEYS_BY: Final = {
+    "field": _FIELD_SORT_KEYS,
+    "distance": _DISTANCE_SORT_KEYS,
+    "relevance": _RELEVANCE_SORT_KEYS,
+}
 
 
 def _only_known(data: Mapping[str, object], allowed: frozenset[str], path: str) -> None:
@@ -1212,18 +1225,18 @@ _CONDITION_PARSERS: Final[
 def _sort_key(item: object, path: str) -> SortKey:
     by = item.get("by") if isinstance(item, Mapping) else None
     if not isinstance(item, Mapping) or not isinstance(by, str) or by not in _SORT_BYS:
-        msg = "Sort by name, created, updated, field or distance."
+        msg = "Sort by name, created, updated, field, distance or relevance."
         raise InvalidQueryError(msg, path=path)
-    direction = item.get("dir", "asc")
+    # What matches best comes first unless asked otherwise.
+    direction = item.get("dir", "desc" if by == "relevance" else "asc")
     if not isinstance(direction, str) or direction not in {"asc", "desc"}:
         msg = "'dir' must be asc or desc."
         raise InvalidQueryError(msg, path=path)
     _only_known(item, _SORT_KEYS_BY.get(by, _SORT_KEYS), path)
-    by = cast(
-        "Literal['name', 'created', 'updated', 'edited', 'field', 'distance']",
-        item["by"],
-    )
+    by = cast("_SortBy", item["by"])
     direction = cast("Literal['asc', 'desc']", direction)
+    if by == "relevance":
+        return SortKey(by=by, dir=direction, q=_string(item.get("q"), path, name="q"))
     if by not in _SORT_KEYS_BY:
         return SortKey(by=by, dir=direction)
     field = SortKey(
