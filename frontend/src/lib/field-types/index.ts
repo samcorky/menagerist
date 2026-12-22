@@ -36,5 +36,6 @@ export {
 	fieldFromProperty,
 	propertyFromField
 } from './registry';
+export { fieldText } from './field-text';
 export { registerCore, getCore, allCores, coreForProp } from './core';
 export type { FieldCore } from './core';

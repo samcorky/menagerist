@@ -1,4 +1,4 @@
-import { coreForProp, getDescriptor, propertyFromField } from '$lib/field-types';
+import { coreForProp, fieldText, getDescriptor, propertyFromField } from '$lib/field-types';
 import { readPropMeta, withPropMeta } from '$lib/schema-meta';
 import type { JsonSchemaProperty } from '$lib/schema-types';
 import type { ItemField } from '$lib/item-fields';
@@ -442,11 +442,7 @@ export function groupByType(
 
 /** A plain value as the cards show it ("45:00", "£3.50", "1984", "4 stars"); null when unknown. */
 export function formatFieldValue(field: FieldInfo, value: unknown): string | null {
-	if (field.kind === 'rating' && typeof value === 'number')
-		return `${value} ${value === 1 ? 'star' : 'stars'}`;
-	if (field.kind === 'boolean' && typeof value === 'boolean') return value ? 'yes' : 'no';
-	const text = coreForProp(field.prop)?.formatSummary?.(value, field.prop);
-	return typeof text === 'string' && text !== '' ? text : null;
+	return fieldText(field.prop, value);
 }
 
 /** Labels and value formatting for `describeCondition`, read from the item types. */

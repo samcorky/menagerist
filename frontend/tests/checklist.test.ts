@@ -43,14 +43,14 @@ describe('checklist descriptor', () => {
 		const desc = getDescriptor('checklist')!;
 		expect(desc.highlightable).toBe(true);
 		expect(
-			desc.formatSummary?.([{ text: 'Passport', done: true }, { text: 'Charger' }], checklistProp)
+			desc.formatText?.([{ text: 'Passport', done: true }, { text: 'Charger' }], checklistProp)
 		).toBe('1/2');
 	});
 
-	it('formatSummary returns null for an empty or non-array value', () => {
+	it('formatText returns null for an empty or non-array value', () => {
 		const desc = getDescriptor('checklist')!;
-		expect(desc.formatSummary?.([], checklistProp)).toBeNull();
-		expect(desc.formatSummary?.(undefined, checklistProp)).toBeNull();
+		expect(desc.formatText?.([], checklistProp)).toBeNull();
+		expect(desc.formatText?.(undefined, checklistProp)).toBeNull();
 	});
 });
 

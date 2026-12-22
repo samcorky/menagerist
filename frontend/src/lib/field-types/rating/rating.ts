@@ -13,6 +13,8 @@ register({
 	canBeSubField: true,
 	highlightable: true,
 	searchable: false,
+	formatText: (value) =>
+		typeof value === 'number' ? `${value} ${value === 1 ? 'star' : 'stars'}` : null,
 	displayOptions: [
 		{
 			key: 'stars',

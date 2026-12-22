@@ -1,4 +1,4 @@
-import { descriptorForProp } from '$lib/field-types';
+import { descriptorForProp, fieldText } from '$lib/field-types';
 import { orderedColumns } from '$lib/field-types/group/columns';
 import {
 	archivedKeys,
@@ -202,8 +202,8 @@ export function summaryItems(
 			value = last[column];
 		}
 		if (isEmpty(value, prop)) continue;
-		const text = descriptorForProp(prop)?.formatSummary?.(value, prop) ?? String(value);
-		if (text === '') continue;
+		const text = fieldText(prop, value);
+		if (text === null) continue;
 		items.push({ key, label, prop, value, text });
 	}
 	return items;

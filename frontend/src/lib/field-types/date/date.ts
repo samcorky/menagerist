@@ -14,6 +14,6 @@ register({
 			? { key, label: prop.title, kind: 'date', required, options: [], subFields: [] }
 			: null,
 	InputWidget: DateInput,
-	formatSummary: (value) => (typeof value === 'string' ? formatIsoDate(value, 'short') : null),
+	formatText: (value) => (typeof value === 'string' ? formatIsoDate(value, 'short') : null),
 	ViewWidget: DateView
 });

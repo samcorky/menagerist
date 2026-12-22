@@ -11,7 +11,7 @@ register({
 	label: 'Quantity',
 	canBeSubField: true,
 	highlightable: true,
-	formatSummary: (value) => {
+	formatText: (value) => {
 		const text = quantityText(value);
 		return text === '' ? null : text;
 	},

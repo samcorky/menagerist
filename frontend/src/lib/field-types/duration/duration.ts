@@ -31,7 +31,7 @@ register({
 		keyword === 'type' || keyword === 'minimum' || keyword === 'multipleOf'
 			? 'Enter a duration such as 3:45, 1:02:03 or 1h 2m 3s.'
 			: null,
-	formatSummary: (value, prop) => {
+	formatText: (value, prop) => {
 		const seconds = durationSeconds(value);
 		return seconds === null
 			? null

@@ -27,8 +27,8 @@ export type FieldCore = {
 	 */
 	formatError?: (keyword: string, value: unknown) => string | null;
 	/** Plain text for a highlighted value; null skips it. Defaults to `String(value)`. */
-	formatSummary?: (value: unknown, prop: JsonSchemaProperty) => string | null;
-	/** Compact rendering of a highlighted value on a card. Falls back to `formatSummary`. */
+	formatText?: (value: unknown, prop: JsonSchemaProperty) => string | null;
+	/** Compact rendering of a highlighted value on a card. Falls back to the value's text. */
 	SummaryWidget?: Component<{ value: unknown; prop: JsonSchemaProperty; size: 'sm' | 'md' }>;
 	/** Widget rendered for data entry. */
 	InputWidget: Component<{

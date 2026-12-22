@@ -102,12 +102,12 @@ describe('duration descriptor', () => {
 
 	it('summarises in the chosen style', () => {
 		const d = getDescriptor('duration')!;
-		expect(d.formatSummary?.(3723, prop)).toBe('1:02:03');
+		expect(d.formatText?.(3723, prop)).toBe('1:02:03');
 		expect(
-			d.formatSummary?.(3723, { ...prop, 'x-menagerist': { kind: 'duration', display: 'words' } })
+			d.formatText?.(3723, { ...prop, 'x-menagerist': { kind: 'duration', display: 'words' } })
 		).toBe('1h 2m 3s');
-		expect(d.formatSummary?.('225', prop)).toBe('3:45');
-		expect(d.formatSummary?.('x', prop)).toBeNull();
+		expect(d.formatText?.('225', prop)).toBe('3:45');
+		expect(d.formatText?.('x', prop)).toBeNull();
 	});
 
 	it('rejects negative, fractional and non-numeric values', () => {

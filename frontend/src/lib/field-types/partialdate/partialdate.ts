@@ -33,7 +33,7 @@ register({
 		keyword === 'pattern'
 			? 'Enter a year, a year and month, or a full date: 1973, 1973-03 or 1973-03-14.'
 			: null,
-	formatSummary: (value) => (typeof value === 'string' ? formatPartialDate(value, 'short') : null),
+	formatText: (value) => (typeof value === 'string' ? formatPartialDate(value, 'short') : null),
 	InputWidget: PartialDateInput,
 	ViewWidget: PartialDateView
 });

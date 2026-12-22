@@ -11,7 +11,7 @@ register({
 	label: 'Money',
 	canBeSubField: true,
 	highlightable: true,
-	formatSummary: (value) => {
+	formatText: (value) => {
 		const text = moneyText(value);
 		return text === '' ? null : text;
 	},
