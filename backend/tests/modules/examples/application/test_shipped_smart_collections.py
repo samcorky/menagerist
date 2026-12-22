@@ -27,6 +27,10 @@ from app.modules.examples.application.uninstall_example_pack import (
     UninstallExamplePack,
     UninstallExamplePackCommand,
 )
+from app.modules.graph.application.get_computed_values import (
+    GetComputedValues,
+    GetComputedValuesQuery,
+)
 from app.modules.graph.application.prepare_query import prepare_query
 from app.modules.transfer.domain.bundle import BundleConnection
 from app.shared_kernel.access_guard import InMemoryAccessGuard
@@ -49,6 +53,7 @@ _SMART = [
     ("royal-family", "Crowned since 1950"),
     ("places", "Meet in Bristol"),
     ("games", "Quick plays"),
+    ("sets", "Still missing"),
 ]
 
 # Smart collections that read a connection's own fields, count connections or both.
@@ -64,6 +69,7 @@ _CONNECTIONS = [
     ("royal-family", "Married more than once", 2),
     ("places", "On foot", 2),
     ("games", "Played on two nights", 1),
+    ("sets", "Still missing", 3),
 ]
 
 
@@ -370,4 +376,47 @@ async def test_everything_anywhere_in_the_living_room(make_world: MakeWorld) -> 
         "Tea Clipper Race",
         "Tin box",
         "Top shelf",
+    ]
+
+
+async def test_each_set_counts_what_you_own_against_what_it_has(
+    make_world: MakeWorld,
+) -> None:
+    """Members counts every volume; Owned leaves out the ones marked Wanted."""
+    rig = await _rig(make_world, "sets")
+    await rig.install("sets")
+    items = {
+        n.name: n.id
+        for n in await rig.world.graph_repos.nodes.list(
+            scope=_EVERYONE, after=None, limit=100
+        )
+    }
+    read = GetComputedValues(
+        rig.world.graph_repos,
+        InMemoryAccessGuard(),
+        today=lambda: datetime.now(UTC).date(),
+    )
+
+    async def counts(name: str) -> dict[str, object]:
+        values = await read.handle(
+            GetComputedValuesQuery(node_id=items[name]), rig.world.actor
+        )
+        return {v.key: v.value for v in values}
+
+    assert await counts("The Marrowby Mysteries") == {"members": 6, "owned": 4}
+    assert await counts("Tin Soldiers of the Line") == {"members": 4, "owned": 4}
+    assert await counts("Orchard Fruit Cards") == {"members": 4, "owned": 3}
+
+
+async def test_still_missing_lists_the_wanted_volumes_of_every_set(
+    make_world: MakeWorld,
+) -> None:
+    """Wanted, and part of a set: a rule over the data, not a list."""
+    rig = await _rig(make_world, "sets")
+    await rig.install("sets")
+
+    assert await rig.matches("Still missing") == [
+        "Bramley",
+        "The Last Garden Party",
+        "The Tuesday Poisoning",
     ]

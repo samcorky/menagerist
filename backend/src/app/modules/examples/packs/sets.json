@@ -1,0 +1,440 @@
+{
+  "format": "menagerist-example-pack",
+  "version": 11,
+  "id": "sets",
+  "relationship_types": [
+    {
+      "ref": "part-of",
+      "slug": "sets-part-of",
+      "label": "Part of",
+      "reverse_label": "Includes",
+      "description": "Which set a volume, figure or card belongs to.",
+      "directional": true,
+      "holder": "target"
+    }
+  ],
+  "item_types": [
+    {
+      "ref": "set",
+      "slug": "sets-set",
+      "icon": "library",
+      "colour": "violet",
+      "label": "Set",
+      "description": "A series, boxed set or run. It counts what you have against what is in it, from the volumes that are part of it.",
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "members": {
+            "title": "Members",
+            "x-menagerist": {
+              "kind": "computed",
+              "result": "number",
+              "expression": {
+                "v": 1,
+                "expr": {
+                  "op": "related",
+                  "fn": "count",
+                  "relationship": "sets-part-of",
+                  "direction": "in"
+                }
+              }
+            }
+          },
+          "owned": {
+            "title": "Owned",
+            "x-menagerist": {
+              "kind": "computed",
+              "result": "number",
+              "against": "members",
+              "expression": {
+                "v": 1,
+                "expr": {
+                  "op": "related",
+                  "fn": "count",
+                  "relationship": "sets-part-of",
+                  "direction": "in",
+                  "where": {
+                    "op": "and",
+                    "children": [
+                      {
+                        "kind": "field",
+                        "field_kind": "choice",
+                        "key": "status",
+                        "op": "!=",
+                        "value": "Wanted"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "expected": {
+            "title": "Expected in all",
+            "type": "number"
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "owned"
+            },
+            {
+              "key": "members"
+            },
+            {
+              "key": "expected"
+            }
+          ],
+          "required": []
+        }
+      }
+    },
+    {
+      "ref": "volume",
+      "slug": "sets-volume",
+      "icon": "book-open",
+      "colour": "blue",
+      "label": "Volume",
+      "description": "One book, figure or card in a set. Mark the ones you do not have yet as Wanted.",
+      "attributes_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string",
+            "enum": [
+              "Owned",
+              "Wanted"
+            ],
+            "x-menagerist": {
+              "kind": "choice"
+            }
+          }
+        },
+        "x-menagerist": {
+          "version": 1,
+          "layout": [
+            {
+              "key": "number"
+            },
+            {
+              "key": "status"
+            }
+          ],
+          "required": [],
+          "highlights": {
+            "card": [
+              {
+                "key": "number"
+              },
+              {
+                "key": "status"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "ref": "marrowby",
+      "type": "set",
+      "name": "The Marrowby Mysteries",
+      "description": "Six village detective novels, in paperback.",
+      "attributes": {
+        "expected": 6
+      }
+    },
+    {
+      "ref": "tin-soldiers",
+      "type": "set",
+      "name": "Tin Soldiers of the Line",
+      "description": "A boxed regiment, one figure at a time.",
+      "attributes": {
+        "expected": 4
+      }
+    },
+    {
+      "ref": "orchard-cards",
+      "type": "set",
+      "name": "Orchard Fruit Cards",
+      "description": "Cigarette-card style apples. The full set has twelve, and only four are entered so far.",
+      "attributes": {
+        "expected": 12
+      }
+    },
+    {
+      "ref": "marrowby-a-body-at-marrowby-hall",
+      "type": "volume",
+      "name": "A Body at Marrowby Hall",
+      "attributes": {
+        "number": 1,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "marrowby-the-vicar-vanishes",
+      "type": "volume",
+      "name": "The Vicar Vanishes",
+      "attributes": {
+        "number": 2,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "marrowby-death-in-the-dovecote",
+      "type": "volume",
+      "name": "Death in the Dovecote",
+      "attributes": {
+        "number": 3,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "marrowby-the-tuesday-poisoning",
+      "type": "volume",
+      "name": "The Tuesday Poisoning",
+      "attributes": {
+        "number": 4,
+        "status": "Wanted"
+      }
+    },
+    {
+      "ref": "marrowby-murder-by-marmalade",
+      "type": "volume",
+      "name": "Murder by Marmalade",
+      "attributes": {
+        "number": 5,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "marrowby-the-last-garden-party",
+      "type": "volume",
+      "name": "The Last Garden Party",
+      "attributes": {
+        "number": 6,
+        "status": "Wanted"
+      }
+    },
+    {
+      "ref": "tin-soldiers-drummer-boy",
+      "type": "volume",
+      "name": "Drummer Boy",
+      "attributes": {
+        "number": 1,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "tin-soldiers-colour-sergeant",
+      "type": "volume",
+      "name": "Colour Sergeant",
+      "attributes": {
+        "number": 2,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "tin-soldiers-standard-bearer",
+      "type": "volume",
+      "name": "Standard Bearer",
+      "attributes": {
+        "number": 3,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "tin-soldiers-trumpeter",
+      "type": "volume",
+      "name": "Trumpeter",
+      "attributes": {
+        "number": 4,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "orchard-cards-cox-s-orange-pippin",
+      "type": "volume",
+      "name": "Cox's Orange Pippin",
+      "attributes": {
+        "number": 1,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "orchard-cards-blenheim-orange",
+      "type": "volume",
+      "name": "Blenheim Orange",
+      "attributes": {
+        "number": 2,
+        "status": "Owned"
+      }
+    },
+    {
+      "ref": "orchard-cards-bramley",
+      "type": "volume",
+      "name": "Bramley",
+      "attributes": {
+        "number": 3,
+        "status": "Wanted"
+      }
+    },
+    {
+      "ref": "orchard-cards-egremont-russet",
+      "type": "volume",
+      "name": "Egremont Russet",
+      "attributes": {
+        "number": 4,
+        "status": "Owned"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "marrowby-a-body-at-marrowby-hall",
+      "to": "marrowby",
+      "type": "part-of"
+    },
+    {
+      "from": "marrowby-the-vicar-vanishes",
+      "to": "marrowby",
+      "type": "part-of"
+    },
+    {
+      "from": "marrowby-death-in-the-dovecote",
+      "to": "marrowby",
+      "type": "part-of"
+    },
+    {
+      "from": "marrowby-the-tuesday-poisoning",
+      "to": "marrowby",
+      "type": "part-of"
+    },
+    {
+      "from": "marrowby-murder-by-marmalade",
+      "to": "marrowby",
+      "type": "part-of"
+    },
+    {
+      "from": "marrowby-the-last-garden-party",
+      "to": "marrowby",
+      "type": "part-of"
+    },
+    {
+      "from": "tin-soldiers-drummer-boy",
+      "to": "tin-soldiers",
+      "type": "part-of"
+    },
+    {
+      "from": "tin-soldiers-colour-sergeant",
+      "to": "tin-soldiers",
+      "type": "part-of"
+    },
+    {
+      "from": "tin-soldiers-standard-bearer",
+      "to": "tin-soldiers",
+      "type": "part-of"
+    },
+    {
+      "from": "tin-soldiers-trumpeter",
+      "to": "tin-soldiers",
+      "type": "part-of"
+    },
+    {
+      "from": "orchard-cards-cox-s-orange-pippin",
+      "to": "orchard-cards",
+      "type": "part-of"
+    },
+    {
+      "from": "orchard-cards-blenheim-orange",
+      "to": "orchard-cards",
+      "type": "part-of"
+    },
+    {
+      "from": "orchard-cards-bramley",
+      "to": "orchard-cards",
+      "type": "part-of"
+    },
+    {
+      "from": "orchard-cards-egremont-russet",
+      "to": "orchard-cards",
+      "type": "part-of"
+    }
+  ],
+  "collections": [
+    {
+      "ref": "still-missing",
+      "name": "Still missing",
+      "description": "Every volume marked Wanted that belongs to a set.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "type",
+              "in": [
+                "sets-volume"
+              ]
+            },
+            {
+              "kind": "field",
+              "field_kind": "choice",
+              "key": "status",
+              "op": "=",
+              "value": "Wanted"
+            },
+            {
+              "kind": "connection",
+              "mode": "exists",
+              "relationship": "sets-part-of",
+              "direction": "out"
+            }
+          ]
+        }
+      },
+      "summary": []
+    },
+    {
+      "ref": "all-sets",
+      "name": "Sets",
+      "description": "Each set with how many of it you have.",
+      "definition": {
+        "v": 1,
+        "where": {
+          "op": "and",
+          "children": [
+            {
+              "kind": "type",
+              "in": [
+                "sets-set"
+              ]
+            }
+          ]
+        }
+      },
+      "summary": [
+        {
+          "fn": "sum",
+          "type": "sets-set",
+          "key": "owned"
+        },
+        {
+          "fn": "sum",
+          "type": "sets-set",
+          "key": "members"
+        }
+      ]
+    }
+  ]
+}
