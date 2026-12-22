@@ -161,6 +161,90 @@
       "title": "Notes",
       "description": null,
       "score": 0
+    },
+    {
+      "name": "a typo of the title",
+      "query": "hobit",
+      "title": "The Hobbit",
+      "description": null,
+      "score": 30
+    },
+    {
+      "name": "a typo of a later word",
+      "query": "futyre",
+      "title": "Back to the Future",
+      "description": null,
+      "score": 30
+    },
+    {
+      "name": "a typo, one letter swapped",
+      "query": "mathrix",
+      "title": "The Matrix",
+      "description": null,
+      "score": 30
+    },
+    {
+      "name": "a typo in a phrase",
+      "query": "star wrs",
+      "title": "Star Wars",
+      "description": null,
+      "score": 30
+    },
+    {
+      "name": "a typo with accents in the title",
+      "query": "cafee",
+      "title": "Caf\u00e9",
+      "description": null,
+      "score": 30
+    },
+    {
+      "name": "a typo of the title beats the description",
+      "query": "hobit",
+      "title": "The Hobbit",
+      "description": "hobit",
+      "score": 30
+    },
+    {
+      "name": "the description alone is below a typo",
+      "query": "hobit",
+      "title": "Notes",
+      "description": "hobit",
+      "score": 20
+    },
+    {
+      "name": "too short to be a typo",
+      "query": "hbt",
+      "title": "Hobbit",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "not close enough",
+      "query": "xyzzy",
+      "title": "The Hobbit",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "a different word",
+      "query": "dune",
+      "title": "Notes",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "a short query shares only a start with a name",
+      "query": "cafe",
+      "title": "Casablanca",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "a five-letter query sharing a start is not a typo",
+      "query": "alien",
+      "title": "Alibi",
+      "description": null,
+      "score": 0
     }
   ]
 }

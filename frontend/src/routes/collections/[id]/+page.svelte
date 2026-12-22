@@ -171,7 +171,7 @@
 	import { effectiveSchema } from '$lib/node-types';
 	import { groupByFamily, typeNames } from '$lib/type-names';
 	import { appearanceOf, cardLookOf, showsSourcePicture } from '$lib/type-inheritance';
-	import { connectionMatchOf, matchContext } from '$lib/search-context';
+	import { closeMatch, connectionMatchOf, matchContext } from '$lib/search-context';
 
 	const EMPTY_LINES = [
 		'This collection is quiet... too quiet.',
@@ -1557,7 +1557,8 @@
 								typeColour={appearanceOf(item.type, itemTypes).colour}
 								match={q
 									? (matchContext(item, schemaOf(item.type), q) ??
-										connectionMatchOf(item.matched_connection))
+										connectionMatchOf(item.matched_connection) ??
+										closeMatch(item, q))
 									: null}
 								isExample={exampleItemIds.has(item.id)}
 							/>
@@ -1597,7 +1598,8 @@
 									typeColour={appearanceOf(item.type, itemTypes).colour}
 									match={q
 										? (matchContext(item, schemaOf(item.type), q) ??
-											connectionMatchOf(item.matched_connection))
+											connectionMatchOf(item.matched_connection) ??
+											closeMatch(item, q))
 										: null}
 									isExample={exampleItemIds.has(item.id)}
 								/>

@@ -3,6 +3,8 @@
 import unicodedata
 from typing import TYPE_CHECKING, Any
 
+from app.shared_kernel.text import is_fuzzy_match
+
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
 
@@ -54,6 +56,8 @@ def text_matches(
 ) -> bool:
     """Whether `needle` (already folded) is found in the node's searchable text."""
     if needle in fold(node.name) or needle in fold(node.description or ""):
+        return True
+    if is_fuzzy_match(needle, node.name):
         return True
     skipped = (exclusions or {}).get(node.type, ()) if node.type else ()
     attributes = {k: v for k, v in node.attributes.items() if k not in skipped}

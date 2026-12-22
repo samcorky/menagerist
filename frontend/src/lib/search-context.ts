@@ -3,7 +3,15 @@ import { descriptorForProp } from '$lib/field-types';
 import { readPropMeta } from '$lib/schema-meta';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 
-export type MatchContext = { label: string; text: string };
+export type MatchContext = {
+	label: string;
+	text: string;
+	/** The whole line to show, when it is not "Matched in label: text". */
+	line?: string;
+};
+
+/** The fewest characters of search text the server matches loosely (a typo of a name). */
+const MIN_CLOSE_LENGTH = 4;
 
 /** Every string and number inside a value (never keys, booleans or nulls), in order. */
 function scalars(value: unknown): string[] {
@@ -47,6 +55,23 @@ export function matchContext(
 		if (text !== undefined) return { label: prop?.title || key, text };
 	}
 	return null;
+}
+
+/**
+ * Why an item came up for `q` when nothing in it holds the text, but a name is close to it, as
+ * in "hobit" for "The Hobbit". The server found it, so by elimination (no name, description, field
+ * value or connection holds the text) that is why.
+ */
+export function closeMatch(
+	item: { name: string; description?: string | null },
+	q: string
+): MatchContext | null {
+	const text = q.trim();
+	const needle = foldText(text);
+	if (text.length < MIN_CLOSE_LENGTH) return null;
+	if (foldText(item.name).includes(needle)) return null;
+	if (foldText(item.description ?? '').includes(needle)) return null;
+	return { label: 'Close match', text, line: `Close match for “${text}”` };
 }
 
 /** Why an item was found by text on a connection: the item at its other end, and the text. */

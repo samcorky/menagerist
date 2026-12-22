@@ -630,7 +630,10 @@ async def test_search_ignores_accents_both_ways() -> None:
     assert await ids("creme brulee") == {by_description.id}
     assert await ids("zoe") == {by_value.id}
     assert await ids("zoë") == {by_value.id}
-    assert await ids("50% cafe") == {percent.id}
+    # The % is read literally, so it is "50% café" that holds the text; the other two
+    # cafés are only close to it, which a search of this length also finds.
+    assert await ids("50% cafe") == {percent.id, plain.id, by_name.id}
+    assert await ids("50% café") == {percent.id, plain.id, by_name.id}
     assert await repository.count(scope=ContentFilter.everyone(), q="cafe") == 3
 
 

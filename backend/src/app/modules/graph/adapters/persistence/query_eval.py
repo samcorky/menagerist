@@ -801,7 +801,9 @@ def sort_values(
             )
         elif key.by == "relevance":
             # A match in neither name nor description (a field value) is `ELSEWHERE`.
-            values.append(score(key.q or "", node.name, node.description) or ELSEWHERE)
+            values.append(
+                score(key.q or "", node.name, node.description, fuzzy=True) or ELSEWHERE
+            )
         else:
             values.append(_field_sort_value(node, key, ctx, env=env))
     return tuple(values)

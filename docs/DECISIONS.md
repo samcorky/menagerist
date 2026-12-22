@@ -3239,6 +3239,9 @@ The background check for missing things across a whole collection (#1515) starts
 - **Connections follow in the same scan.** For each person group of a matched record (a film's cast, directors, writers) the scan looks up which of the people are items the person has. When at least two are, and the item is not connected to all of them, it keeps a _connection_ finding: the item, and the owned people it lacks a connection to. It is the same table and the same dismiss and restore as a gap, keyed by the record and the group, with `item_id` naming the item. Connected is read from the graph in either direction, whatever the connection type. The scan only suggests; making the connection is the ordinary add-connection dialog on the item, because the type of connection (cast, director, friend) is the person's to choose, and a one-click Connect waits on #368, which captures roles.
 - **Not yet:** a book and the film adapted from it, which none of the current sources state.
 
+- **It runs on the schedule that already checks items.** `enrichment.check_linked` queues a scan beside each person's fill run, over their linked items, up to the run limit, skipping items a scan covered in the last six days, so a collection larger than a run is covered across passes. It follows the same instance schedule and the person's own "Check my items" switch, as it only reads sources as the fill check does. Findings arrive quietly: they are not counted as waiting, and "Since you were last here" says what is new.
+- **"Since you were last here"** counts findings first found after the person's last visit (not ones a later scan merely refreshed), and links to the page. Findings are not counted as waiting, as nothing in them needs an answer.
+
 ## A search lists the best match first (2026-12-22)
 
 A text search on the Items page used to come back in id order, so "film" showed _Telefilm_ before _Film_ (#1606). It is now ranked, and fuzzy matching (typos) follows as a lower tier.
@@ -3258,3 +3261,16 @@ A text search on the Items page used to come back in id order, so "film" showed 
 - **A full pool is a `warn` in readiness, never a `fail`.** A proxy that probes readiness would otherwise take an instance out of rotation when it is busiest and put its load on the others.
 - **The readiness checks have a connection of their own** (`get_probe_engine`: one connection, no overflow, a 5 second wait), so they report on the database and not on the queue of requests. It costs one connection per process beyond `connections_per_process`. `/api/health` (liveness) still touches no database, and is the path a proxy or container should probe.
 - **A lookup asks four sources at a time** (`MAX_ASKED_TOGETHER`). Each source reads and writes the database as it answers, so asking every source and kind at once could fill the pool and hold up every other request.
+
+
+## A text search finds a name despite a typo (2026-12-22)
+
+"hobit" finds _The Hobbit_ (#1606). A name that is close to the text, without holding it, matches, and ranks below every name that does (tier 30, above a description's 20).
+
+- **Names only, from four characters.** A description or field value is long text, where closeness means little, and under four characters there are too few trigrams to tell a typo from another word. Anything found by the exact rules is unchanged.
+- **Postgres's own measure.** `word_similarity` of `pg_trgm`: the query's trigrams against the best run of the name's. The `<%` operator is served by the existing trigram index on the name, so the cost is one more branch of the same bitmap OR (about 60 ms at 100,000 items, against 11 ms for the exact match alone). A text search sets `pg_trgm.word_similarity_threshold` for its transaction, as it already turns JIT off, and the function then holds what the index finds to the bar for the query's length.
+- **Two bars.** A short query shares its padded first trigrams with any name that starts alike ("cafe" and "Casablanca" reach 0.4), so under six characters a name must reach 0.6; from six, 0.4 ("futyre" and _Back to the Future_ are 0.43).
+- **The same in memory.** `is_fuzzy_match` in `shared_kernel/text.py` ports the measure (trigrams as `pg_trgm` makes them, then the best run of consecutive trigrams) and compares as whole fractions, so no float rounding disagrees with the database at a boundary. The relevance contract holds both to the same answers, and an integration test checks the port against `<%` over a list of pairs.
+- **Everywhere `q` is searched,** not only the ranked list: the plain list, its count and the search endpoint share one clause, so the numbers agree. The popup's `score` leaves it off (`fuzzy=False`), as popup sources match by substring.
+- **A marker on the card.** A row no name, description, field value or connection holds the text of reads "Close match for “hobit”".
+- **Not yet:** a typo in a description or a field value, the popup, and connections (#1607).

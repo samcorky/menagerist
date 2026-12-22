@@ -140,9 +140,9 @@
 			{#if match}
 				<p
 					class="truncate text-xs text-muted-foreground"
-					title="Matched in {match.label}: {match.text}"
+					title={match.line ?? `Matched in ${match.label}: ${match.text}`}
 				>
-					Matched in {match.label}: {match.text}
+					{match.line ?? `Matched in ${match.label}: ${match.text}`}
 				</p>
 			{/if}
 		</Item.Content>
