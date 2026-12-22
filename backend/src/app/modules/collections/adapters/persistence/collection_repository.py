@@ -17,7 +17,7 @@ from app.modules.collections.domain.collection import (
 )
 from app.platform.keyset import keyset_page, text_column, timestamp_column
 from app.platform.orm_mixins import claim_rows, owned_by
-from app.platform.text_search import contains_any, contains_pattern, unaccent_ilike
+from app.platform.text_search import contains_any
 from app.shared_kernel.errors import ConflictError
 from app.shared_kernel.slug import Slug
 
@@ -244,13 +244,11 @@ class SqlAlchemyCollectionRepository:
             stmt = stmt.where(CollectionModel.kind == kind.value)
         if favourite is not None:
             stmt = stmt.where(_favourite_clause(scope, favourite))
-        needle = (q or "").strip()
-        if needle:
-            pattern = contains_pattern(needle)
-            stmt = stmt.where(
-                unaccent_ilike(CollectionModel.name, pattern)
-                | unaccent_ilike(CollectionModel.description, pattern)
-            )
+        match = contains_any(
+            q, CollectionModel.description, close=(CollectionModel.name,)
+        )
+        if match is not None:
+            stmt = stmt.where(match)
         found = await keyset_page(
             self._session,
             stmt,
@@ -304,7 +302,7 @@ class SqlAlchemyCollectionRepository:
     ) -> Page[Collection]:
         """List soft-deleted collections in `scope`, one page as `page` asks."""
         stmt = select(CollectionModel).where(self._deleted(scope))
-        match = contains_any(q, CollectionModel.name)
+        match = contains_any(q, close=(CollectionModel.name,))
         if match is not None:
             stmt = stmt.where(match)
         return await keyset_page(

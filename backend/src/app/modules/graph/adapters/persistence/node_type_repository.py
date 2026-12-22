@@ -170,7 +170,10 @@ class SqlAlchemyNodeTypeRepository:
         self, stmt: Select[NodeTypeModel], page: PageRequest, q: str | None
     ) -> Page[NodeType]:
         match = contains_any(
-            q, NodeTypeModel.label, NodeTypeModel.slug, NodeTypeModel.description
+            q,
+            NodeTypeModel.slug,
+            NodeTypeModel.description,
+            close=(NodeTypeModel.label,),
         )
         if match is not None:
             stmt = stmt.where(match)

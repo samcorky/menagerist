@@ -12,7 +12,7 @@ from app.modules.search.domain.search_hit import SearchHit, SearchKind
 from app.shared_kernel.access_guard import DenyAllAccessGuard, InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ForbiddenError, NotFoundError
-from app.shared_kernel.text import ELSEWHERE
+from app.shared_kernel.text import ELSEWHERE, FUZZY
 
 MEMBER = Actor(id=uuid7(), roles=frozenset({"member"}))
 
@@ -208,3 +208,14 @@ async def test_an_unknown_collection_fails_the_search_instead_of_one_kind() -> N
     items = InMemorySearchSource(SearchKind.ITEM, unknown_collection=True)
     with pytest.raises(NotFoundError):
         await search(items).handle(SearchQuery(q="film", collection="nope"), MEMBER)
+
+
+async def test_a_title_with_a_typo_ranks_as_a_close_match() -> None:
+    """A title a typo away scores above a source's match on something unseen."""
+    items = InMemorySearchSource(SearchKind.ITEM, [hit(SearchKind.ITEM, "The Hobbit")])
+    unseen = InMemorySearchSource(SearchKind.SETTING, [hit(SearchKind.SETTING, "x")])
+    outcome = await search(items, unseen).handle(SearchQuery(q="hobit"), MEMBER)
+    assert [(h.title, h.score) for h in outcome.hits] == [
+        ("The Hobbit", FUZZY),
+        ("x", ELSEWHERE),
+    ]

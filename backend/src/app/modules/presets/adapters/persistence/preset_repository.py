@@ -108,7 +108,7 @@ class SqlAlchemyPresetRepository:
         )
         if kind is not None:
             stmt = stmt.where(PresetModel.kind == kind)
-        match = contains_any(q, PresetModel.label, PresetModel.description)
+        match = contains_any(q, PresetModel.description, close=(PresetModel.label,))
         if match is not None:
             stmt = stmt.where(match)
         return await keyset_page(

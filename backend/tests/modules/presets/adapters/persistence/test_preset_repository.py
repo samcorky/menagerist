@@ -322,3 +322,27 @@ async def test_list_q_matches_the_description_as_well_as_the_label(
     page = await repository.list(scope=EVERYONE, page=PageRequest(), q="CAFE")
 
     assert [p.label for p in page.items] == ["Grade"]
+
+
+async def test_list_q_finds_a_label_despite_a_typo_but_not_the_description(
+    db_session: AsyncSession,
+) -> None:
+    """A close label matches; the description must hold the text exactly."""
+    repository = SqlAlchemyPresetRepository(db_session)
+    close = _preset("Condition grade")
+    other = Preset.create(
+        owner_id=OWNER,
+        kind="field",
+        label="Format",
+        description="Notes on conditon",
+        definition={"property": {"type": "string"}},
+    )
+    await repository.add(close)
+    await repository.add(other)
+
+    async def ids(q: str) -> set[uuid.UUID]:
+        page = await repository.list(scope=EVERYONE, page=PageRequest(), q=q)
+        return {p.id for p in page.items}
+
+    assert await ids("conditon") == {close.id, other.id}
+    assert await ids("conditoin") == {close.id}

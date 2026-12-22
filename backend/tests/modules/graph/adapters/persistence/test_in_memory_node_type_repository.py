@@ -168,3 +168,25 @@ async def test_get_by_slug_returns_none_for_soft_deleted() -> None:
     await repo.save(nt)
 
     assert await repo.get_by_slug("film", scope=ContentFilter.everyone()) is None
+
+
+async def test_list_q_finds_a_label_despite_a_typo_but_not_the_description() -> None:
+    """A close label matches; the slug and description must hold the text exactly."""
+    repository = InMemoryNodeTypeRepository()
+    owner = uuid.uuid7()
+    close = NodeType.create(owner_id=owner, slug="film", label="Documentary")
+    other = NodeType.create(
+        owner_id=owner, slug="clip", label="Clip", description="A documentry short"
+    )
+    for node_type in (close, other):
+        await repository.add(node_type)
+
+    page = await repository.list(
+        scope=ContentFilter.everyone(), page=PageRequest(limit=100), q="documentery"
+    )
+    missed = await repository.list(
+        scope=ContentFilter.everyone(), page=PageRequest(limit=100), q="documentry"
+    )
+
+    assert {t.id for t in page.items} == {close.id}
+    assert {t.id for t in missed.items} == {close.id, other.id}

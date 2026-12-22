@@ -813,7 +813,11 @@ class InMemoryNodeRepository:
     ) -> Page[Node]:
         """List soft-deleted nodes in `scope`, one page in the order `page` asks."""
         return page_rows(
-            [n for n in self._deleted_rows(scope) if matches_text(q, n.name, n.type)],
+            [
+                n
+                for n in self._deleted_rows(scope)
+                if matches_text(q, n.type, close=(n.name,))
+            ],
             page,
             id_of=lambda n: n.id,
             values={

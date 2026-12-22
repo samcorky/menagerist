@@ -350,3 +350,25 @@ async def test_list_counts_the_filtered_list_in_scope_on_every_page(
     assert (first.total, second.total) == (5, 5)
     assert searched.total == 1
     assert nothing.total == 0
+
+
+async def test_list_q_finds_a_label_despite_a_typo_but_not_the_description(
+    db_session: AsyncSession,
+) -> None:
+    """A close label matches; the slug and description must hold the text exactly."""
+    repository = SqlAlchemyNodeTypeRepository(db_session)
+    owner = uuid.uuid7()
+    close = NodeType.create(owner_id=owner, slug="film", label="Documentary")
+    other = NodeType.create(
+        owner_id=owner, slug="clip", label="Clip", description="A documentry short"
+    )
+    for node_type in (close, other):
+        await repository.add(node_type)
+    scope = ContentFilter.everyone()
+    request = PageRequest(limit=100)
+
+    typo = await repository.list(scope=scope, page=request, q="documentery")
+    exact = await repository.list(scope=scope, page=request, q="documentry")
+
+    assert {t.id for t in typo.items} == {close.id}
+    assert {t.id for t in exact.items} == {close.id, other.id}

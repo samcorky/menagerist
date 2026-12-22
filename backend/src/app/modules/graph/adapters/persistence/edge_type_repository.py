@@ -130,10 +130,9 @@ class SqlAlchemyEdgeTypeRepository:
         )
         match = contains_any(
             q,
-            EdgeTypeModel.label,
-            EdgeTypeModel.reverse_label,
             EdgeTypeModel.slug,
             EdgeTypeModel.description,
+            close=(EdgeTypeModel.label, EdgeTypeModel.reverse_label),
         )
         if match is not None:
             stmt = stmt.where(match)

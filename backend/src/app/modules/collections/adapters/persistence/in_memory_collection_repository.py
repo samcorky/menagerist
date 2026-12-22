@@ -121,18 +121,13 @@ class InMemoryCollectionRepository:
         ignoring case and accents. A `kind` keeps only collections of that kind. A
         `favourite` keeps only the scope's person's favourites (true) or the rest.
         """
-        needle = _fold((q or "").strip())
         live = [
             c
             for c in self._collections.values()
             if self._visible(self._viewed(c, scope), scope)
             and (kind is None or c.kind is kind)
             and (favourite is None or c.favourite is favourite)
-            and (
-                not needle
-                or needle in _fold(c.name)
-                or needle in _fold(c.description or "")
-            )
+            and matches_text(q, c.description, close=(c.name,))
         ]
         return page_rows(
             live,
@@ -181,7 +176,7 @@ class InMemoryCollectionRepository:
     ) -> Page[Collection]:
         """List soft-deleted collections in `scope`, one page as `page` asks."""
         return page_rows(
-            [c for c in self._deleted_rows(scope) if matches_text(q, c.name)],
+            [c for c in self._deleted_rows(scope) if matches_text(q, close=(c.name,))],
             page,
             id_of=lambda c: c.id,
             values={

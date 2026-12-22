@@ -120,6 +120,29 @@ async def test_list_q_matches_name_or_description_ignoring_case(
     assert {c.id for c in found} == {by_name.id, by_description.id}
 
 
+async def test_list_q_finds_a_name_despite_a_typo_but_not_a_description(
+    make_collection: MakeCollection,
+) -> None:
+    """A close name matches; a description must still hold the text exactly."""
+    repo = InMemoryCollectionRepository()
+    close = make_collection("Cassette tapes")
+    numbered = make_collection("Episode 3")
+    in_description = make_collection("Other")
+    in_description.description = "Old cassete reels"
+    for collection in (close, numbered, in_description):
+        await repo.add(collection)
+
+    async def ids(q: str) -> set[object]:
+        page = await repo.list(
+            scope=ContentFilter.everyone(), q=q, page=PageRequest(limit=10)
+        )
+        return {c.id for c in page.items}
+
+    assert await ids("casette") == {close.id}
+    assert await ids("episode 2") == set()
+    assert await ids("episod 3") == {numbered.id}
+
+
 async def test_list_q_treats_percent_and_underscore_literally(
     make_collection: MakeCollection,
 ) -> None:
