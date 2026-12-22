@@ -170,3 +170,43 @@ test('a worked-out count reads against a total, and past it fills the bar', asyn
 	await expect(members).toContainText('4 of 3');
 	await expect(members.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 });
+
+test('a progress field can be a card highlight when its figures are stored', async ({
+	page,
+	request
+}) => {
+	const label = uniqueName('Collection');
+	const created = await request.post('/api/v1/node-types', {
+		data: {
+			slug: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+			label,
+			attributes_schema: {
+				type: 'object',
+				properties: {
+					owned: { title: 'Owned', type: 'number' },
+					members: { title: 'Members', type: 'number' },
+					have: {
+						title: 'Have',
+						type: 'null',
+						'x-menagerist': { kind: 'progress', done: 'owned', total: 'members' }
+					}
+				},
+				'x-menagerist': { version: 1, highlights: { card: [{ key: 'have' }] } }
+			}
+		}
+	});
+	expect(created.status(), await created.text()).toBe(201);
+	const slug = ((await created.json()) as { slug: string }).slug;
+	const name = uniqueName('Stamps');
+	await makeItem(request, name, slug, { owned: 14, members: 20 });
+
+	await page.goto(`/items?q=${encodeURIComponent(name)}`);
+	await expect(page.getByText('14 of 20')).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/card-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.screenshot({ path: `${shots}/card-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+});
