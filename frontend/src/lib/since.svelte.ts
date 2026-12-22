@@ -1,4 +1,9 @@
-import { getVersion, summariseItemChanges, type ChangeCountResponse } from '$lib/api/client';
+import {
+	getVersion,
+	listCollectionFindings,
+	summariseItemChanges,
+	type ChangeCountResponse
+} from '$lib/api/client';
 import { memory } from '$lib/memory.svelte';
 import { preferences } from '$lib/preferences.svelte';
 import { sourcesWaiting } from '$lib/sources-waiting.svelte';
@@ -34,6 +39,16 @@ async function changesSince(since: number): Promise<ChangeCountResponse[]> {
 	}
 }
 
+/** How many findings a scan made after `since`: gaps and connections not yet seen. */
+async function findingsSince(since: number): Promise<number> {
+	try {
+		const result = await listCollectionFindings();
+		return (result.data ?? []).filter((f) => Date.parse(f.created_at) > since).length;
+	} catch {
+		return 0;
+	}
+}
+
 /**
  * "Since you were last here": what changed while the person was away. The time they were last
  * here is kept in the memory store, so it holds across devices, and stands still while a summary
@@ -61,12 +76,17 @@ class SinceSummary {
 		const away = anchor !== null && Date.now() - anchor >= AWAY_MS;
 		let counts: ChangeCountResponse[] = [];
 		let waiting = 0;
+		let gaps = 0;
 		if (on && away && anchor !== null) {
-			[counts] = await Promise.all([changesSince(anchor), sourcesWaiting.load()]);
+			[counts, gaps] = await Promise.all([
+				changesSince(anchor),
+				findingsSince(anchor),
+				sourcesWaiting.load()
+			]);
 			waiting = sourcesWaiting.count;
 		}
 		if (!this.#started) return;
-		this.lines = on ? summaryLines(counts, waiting, update) : [];
+		this.lines = on ? summaryLines(counts, waiting, gaps, update) : [];
 		if (this.lines.length === 0) this.#settle();
 		document.addEventListener('visibilitychange', this.#onVisibility);
 		this.#timer = setInterval(() => this.#touch(), TOUCH_MS);

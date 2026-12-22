@@ -439,18 +439,20 @@
 		<SourceCredits {providers} class="border-t pt-3" />
 	{/if}
 	{#if providers.length > 0 && !q}
-		{#if sourcesWaiting.count > 0}
-			<a
-				href={resolve('/sources/findings')}
-				class="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 hover:bg-accent focus-visible:bg-accent"
-			>
-				<span class="min-w-0 flex-1 text-sm font-medium">
+		<a
+			href={resolve('/sources/findings')}
+			class="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 hover:bg-accent focus-visible:bg-accent"
+		>
+			<span class="min-w-0 flex-1 text-sm font-medium">
+				{#if sourcesWaiting.count > 0}
 					{sourcesWaiting.count}
 					{sourcesWaiting.count === 1 ? 'item is' : 'items are'} waiting for you
-				</span>
-				<ArrowRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-			</a>
-		{/if}
+				{:else}
+					Gaps and connections in your collection
+				{/if}
+			</span>
+			<ArrowRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+		</a>
 		<RecentRuns />
 	{/if}
 </Page>

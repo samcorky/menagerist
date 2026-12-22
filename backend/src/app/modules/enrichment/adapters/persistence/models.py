@@ -111,6 +111,7 @@ class CollectionFindingModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Ba
     missing: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     owned_item_ids: Mapped[list[str]] = mapped_column(JSONB)
     dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    item_id: Mapped[uuid.UUID | None]
 
 
 class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):

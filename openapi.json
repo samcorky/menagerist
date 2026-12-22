@@ -36143,6 +36143,7 @@
                     "owned_item_ids": [
                       "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
                     ],
+                    "created_at": "2026-12-20T12:00:00Z",
                     "updated_at": "2026-12-22T12:00:00Z"
                   }
                 ]
@@ -36538,6 +36539,7 @@
                   "owned_item_ids": [
                     "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
                   ],
+                  "created_at": "2026-12-20T12:00:00Z",
                   "updated_at": "2026-12-22T12:00:00Z"
                 }
               }
@@ -36760,6 +36762,7 @@
                   "owned_item_ids": [
                     "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
                   ],
+                  "created_at": "2026-12-20T12:00:00Z",
                   "updated_at": "2026-12-22T12:00:00Z"
                 }
               }
@@ -53550,7 +53553,8 @@
       "CollectionFindingKind": {
         "type": "string",
         "enum": [
-          "gap"
+          "gap",
+          "connection"
         ],
         "title": "CollectionFindingKind",
         "description": "What a finding says."
@@ -53565,7 +53569,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/CollectionFindingKind",
-            "description": "What it says; a gap so far."
+            "description": "What it says: a gap in a hub's works, or people the person has who appear in one of their items without a connection to it."
           },
           "provider": {
             "type": "string",
@@ -53642,6 +53646,25 @@
             "title": "Dismissed At",
             "description": "When it was set aside, or null."
           },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id",
+            "description": "For a connection, the item the people appear in; otherwise null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When a scan first found it."
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -53664,6 +53687,7 @@
           "at_least",
           "missing",
           "owned_item_ids",
+          "created_at",
           "updated_at"
         ],
         "title": "CollectionFindingResponse",
@@ -53671,6 +53695,7 @@
         "examples": [
           {
             "at_least": false,
+            "created_at": "2026-12-20T12:00:00Z",
             "group_label": "Books",
             "have": 2,
             "hub_id": "OL79034A",

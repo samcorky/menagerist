@@ -13,6 +13,7 @@ from app.modules.enrichment.adapters.persistence.collection_finding_repository i
 )
 from app.modules.enrichment.domain.collection_finding import (
     CollectionFinding,
+    CollectionFindingKind,
     MissingRecord,
 )
 from app.shared_kernel.content_filter import ContentFilter
@@ -90,6 +91,22 @@ async def test_a_finding_is_read_back_whole(
     assert by_id.missing == finding.missing
     assert by_id.owned_item_ids == finding.owned_item_ids
     assert by_id.dismissed_at is None
+
+
+async def test_a_connection_finding_keeps_its_item(
+    repository: CollectionFindingRepository,
+) -> None:
+    """The item and kind of a connection survive storage."""
+    item = uuid.uuid4()
+    finding = _finding()
+    finding.kind = CollectionFindingKind.CONNECTION
+    finding.item_id = item
+    await repository.add(finding)
+
+    saved = await repository.get(finding.id, scope=MINE)
+
+    assert saved is not None
+    assert (saved.kind, saved.item_id) == (CollectionFindingKind.CONNECTION, item)
 
 
 async def test_a_change_is_saved_and_a_finding_can_be_removed(

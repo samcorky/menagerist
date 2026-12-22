@@ -28,11 +28,29 @@ const finding = (id: string, over: Record<string, unknown>) => ({
 	],
 	owned_item_ids: [],
 	dismissed_at: null,
+	item_id: null,
+	created_at: '2026-12-22T09:00:00Z',
 	updated_at: '2026-12-22T09:00:00Z',
 	...over
 });
 
+const FILM_ID = '01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e50';
 const OPEN = [
+	finding('01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e34', {
+		kind: 'connection',
+		hub_kind: 'movie',
+		hub_id: '603',
+		hub_title: 'The Matrix',
+		group_label: 'Cast',
+		work_kind: 'cast',
+		have: 2,
+		total: 2,
+		item_id: FILM_ID,
+		missing: [
+			{ external_id: '6384', title: 'Keanu Reeves', details: [], image: null, url: null },
+			{ external_id: '530', title: 'Carrie-Anne Moss', details: [], image: null, url: null }
+		]
+	}),
 	finding('01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31', {}),
 	finding('01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e32', {
 		provider: 'open_library',
@@ -176,4 +194,20 @@ test('with no gaps it says to scan', async ({ page }) => {
 
 	await expect(page.getByText('No gaps found yet.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Scan my collection' })).toBeEnabled();
+});
+
+test('a film whose cast you own several of offers the connections to make', async ({ page }) => {
+	await answer(page);
+	await page.goto('/sources/findings');
+
+	const list = page.getByRole('list', { name: 'Connections' });
+	await expect(page.getByRole('heading', { name: 'Connections you could make' })).toBeVisible();
+	await expect(list.getByText('The Matrix')).toBeVisible();
+	await expect(list.getByText('2 people you have in cast not connected')).toBeVisible();
+	await expect(list.getByText('Keanu Reeves, Carrie-Anne Moss')).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	await shot(page, 'connections-desktop');
+
+	await list.getByRole('link', { name: /The Matrix/ }).click();
+	await expect(page).toHaveURL(new RegExp(`/items/${FILM_ID}$`));
 });

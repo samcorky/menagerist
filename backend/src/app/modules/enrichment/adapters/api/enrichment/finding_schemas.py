@@ -35,6 +35,8 @@ FINDING_EXAMPLE: dict[str, Any] = {
     "missing": [_MISSING_EXAMPLE],
     "owned_item_ids": [_ID],
     "dismissed_at": None,
+    "item_id": None,
+    "created_at": "2026-12-20T12:00:00Z",
     "updated_at": "2026-12-22T12:00:00Z",
 }
 
@@ -72,7 +74,10 @@ class CollectionFindingResponse(BaseModel):
     model_config = ConfigDict(json_schema_extra={"examples": [FINDING_EXAMPLE]})
 
     id: uuid.UUID = Field(description="The finding's id.")
-    kind: CollectionFindingKind = Field(description="What it says; a gap so far.")
+    kind: CollectionFindingKind = Field(
+        description="What it says: a gap in a hub's works, or people the person has "
+        + "who appear in one of their items without a connection to it."
+    )
     provider: str = Field(description="Key of the source.")
     hub_kind: str = Field(
         description="Kind of the record the works belong to, such as a collection "
@@ -97,6 +102,11 @@ class CollectionFindingResponse(BaseModel):
     dismissed_at: datetime | None = Field(
         default=None, description="When it was set aside, or null."
     )
+    item_id: uuid.UUID | None = Field(
+        default=None,
+        description="For a connection, the item the people appear in; otherwise null.",
+    )
+    created_at: datetime = Field(description="When a scan first found it.")
     updated_at: datetime = Field(description="When a scan last refreshed it.")
 
     @classmethod
@@ -117,5 +127,7 @@ class CollectionFindingResponse(BaseModel):
             missing=[MissingRecordResponse.from_domain(m) for m in finding.missing],
             owned_item_ids=list(finding.owned_item_ids),
             dismissed_at=finding.dismissed_at,
+            item_id=finding.item_id,
+            created_at=finding.created_at,
             updated_at=finding.updated_at,
         )

@@ -43,6 +43,7 @@ def _values(finding: CollectionFinding) -> dict[str, Any]:
         "missing": [_missing(record) for record in finding.missing],
         "owned_item_ids": [str(item) for item in finding.owned_item_ids],
         "dismissed_at": finding.dismissed_at,
+        "item_id": finding.item_id,
         "created_at": finding.created_at,
         "updated_at": finding.updated_at,
     }
@@ -76,6 +77,7 @@ def _to_domain(model: CollectionFindingModel) -> CollectionFinding:
         ),
         owned_item_ids=tuple(uuid.UUID(item) for item in model.owned_item_ids),
         dismissed_at=model.dismissed_at,
+        item_id=model.item_id,
     )
 
 
@@ -148,6 +150,7 @@ class SqlAlchemyCollectionFindingRepository:
             )
             .order_by(
                 (CollectionFindingModel.total - CollectionFindingModel.have).desc(),
+                CollectionFindingModel.have.desc(),
                 CollectionFindingModel.id,
             )
         )

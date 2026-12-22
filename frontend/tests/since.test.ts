@@ -1,19 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getVersion, summariseItemChanges, store, prefs, waiting } = vi.hoisted(() => ({
-	getVersion: vi.fn(),
-	summariseItemChanges: vi.fn(),
-	store: {
-		lists: {} as Record<string, { at: string; value: Record<string, string> }[]>,
-		remember: vi.fn(),
-		entries(list: string) {
-			return this.lists[list] ?? [];
-		}
-	},
-	prefs: { on: true },
-	waiting: { count: 0, load: vi.fn(() => Promise.resolve()) }
-}));
-vi.mock('$lib/api/client', () => ({ getVersion, summariseItemChanges }));
+const { getVersion, summariseItemChanges, listCollectionFindings, store, prefs, waiting } =
+	vi.hoisted(() => ({
+		getVersion: vi.fn(),
+		summariseItemChanges: vi.fn(),
+		listCollectionFindings: vi.fn(),
+		store: {
+			lists: {} as Record<string, { at: string; value: Record<string, string> }[]>,
+			remember: vi.fn(),
+			entries(list: string) {
+				return this.lists[list] ?? [];
+			}
+		},
+		prefs: { on: true },
+		waiting: { count: 0, load: vi.fn(() => Promise.resolve()) }
+	}));
+vi.mock('$lib/api/client', () => ({ getVersion, summariseItemChanges, listCollectionFindings }));
 vi.mock('$lib/memory.svelte', () => ({ memory: store }));
 vi.mock('$lib/preferences.svelte', () => ({
 	preferences: { value: () => prefs.on }
@@ -41,6 +43,7 @@ beforeEach(() => {
 	waiting.count = 0;
 	getVersion.mockResolvedValue({ data: { current_version: '1.1.0' } });
 	summariseItemChanges.mockResolvedValue({ data: [] });
+	listCollectionFindings.mockResolvedValue({ data: [] });
 	store.lists['home.version_seen'] = [{ at: hoursAgo(50), value: { version: '1.1.0' } }];
 });
 afterEach(() => {
@@ -76,13 +79,21 @@ describe('since you were last here', () => {
 			data: [{ action: 'updated', cause: 'enrichment', via_token: false, items: 12 }]
 		});
 		waiting.count = 3;
+		// One found while away, one found before and merely refreshed since.
+		listCollectionFindings.mockResolvedValue({
+			data: [
+				{ created_at: hoursAgo(2), updated_at: hoursAgo(2) },
+				{ created_at: hoursAgo(20), updated_at: hoursAgo(1) }
+			]
+		});
 
 		await sinceSummary.begin(Promise.resolve());
 
 		expect(summariseItemChanges).toHaveBeenCalledWith({ query: { since: hoursAgo(9) } });
 		expect(sinceSummary.lines.map((l) => l.text)).toEqual([
 			'12 items enriched',
-			'3 items waiting for you to look at'
+			'3 items waiting for you to look at',
+			'1 new finding in your collection'
 		]);
 		expect(remembered('home.last_here')).toHaveLength(0);
 	});

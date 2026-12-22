@@ -22,6 +22,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_type_source_repositor
 from app.modules.enrichment.adapters.persistence.unit_of_work import (
     create_in_memory_enrichment_uow,
 )
+from app.modules.enrichment.adapters.platform.in_memory_item_connections import (
+    InMemoryItemConnections,
+)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -41,6 +44,7 @@ from app.modules.enrichment.application.scan_item_for_gaps import (
 from app.modules.enrichment.domain.collection_finding import (
     GROUP_CAP,
     CollectionFinding,
+    CollectionFindingKind,
 )
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
@@ -110,7 +114,11 @@ class _World:
             {
                 "movie": {i: (t, {}) for i, t in MATRIX},
                 "collection": {"c1": ("The Matrix Collection", {})},
-                "person": {"p1": ("Lana Wachowski", {})},
+                "person": {
+                    "p1": ("Lana Wachowski", {}),
+                    "p2": ("Keanu Reeves", {}),
+                    "p3": ("Carrie-Anne Moss", {}),
+                },
             }
         )
         self.tmdb.related["m1"] = (
@@ -124,7 +132,11 @@ class _World:
                 key="cast",
                 label="Cast",
                 kind="person",
-                records=(Candidate(external_id="p1", title="Lana Wachowski"),),
+                records=(
+                    Candidate(external_id="p1", title="Lana Wachowski"),
+                    Candidate(external_id="p2", title="Keanu Reeves"),
+                    Candidate(external_id="p3", title="Carrie-Anne Moss"),
+                ),
             ),
         )
         self.tmdb.related["c1"] = (_films(*MATRIX),)
@@ -137,6 +149,7 @@ class _World:
         )
         self.items: dict[str, uuid.UUID] = {}
         self.types = InMemoryItemTypes()
+        self.connections = InMemoryItemConnections()
         self.types.add_type(ALICE.id, FILM)
         self.use_case = ScanItemForGaps(
             create_in_memory_enrichment_uow(self.repos),
@@ -144,6 +157,7 @@ class _World:
             ProviderRegistry([self.tmdb]),
             InMemoryProviderSettings(["tmdb"]),
             self.types,
+            self.connections,
         )
 
     async def own(self, record: str, *, owner: Actor = ALICE) -> uuid.UUID:
@@ -154,6 +168,15 @@ class _World:
             EnrichmentLink.create(owner.id, item, "tmdb", "movie", record, {})
         )
         self.items[record] = item
+        return item
+
+    async def person(self, record: str, *, owner: Actor = ALICE) -> uuid.UUID:
+        """The person has an item matched to a person of the source."""
+        item = uuid.uuid4()
+        self.types.add_item(owner.id, item, ItemType(type=FILM))
+        await self.repos.links.add(
+            EnrichmentLink.create(owner.id, item, "tmdb", "person", record, {})
+        )
         return item
 
     async def scan(self, item: uuid.UUID, actor: Actor = ALICE) -> ItemScanOutcome:
@@ -388,3 +411,94 @@ async def test_a_scan_counts_only_the_scanning_persons_own_items() -> None:
 
     assert (await world.scan(first)).found == 0
     assert await world.findings(scope=BOB) == []
+
+
+async def _connection_findings(world: _World, *, dismissed: bool = False) -> list:  # type: ignore[type-arg]
+    return [
+        f
+        for f in await world.findings(dismissed=dismissed)
+        if f.kind is CollectionFindingKind.CONNECTION
+    ]
+
+
+async def test_several_owned_people_in_a_film_are_a_connection_to_make() -> None:
+    """Two of the cast are the person's own and neither is connected to the film."""
+    world = _World()
+    film = await world.own("m1")
+    keanu = await world.person("p2")
+    carrie = await world.person("p3")
+
+    outcome = await world.scan(film)
+
+    assert outcome.found == 1
+    [finding] = await _connection_findings(world)
+    assert (finding.item_id, finding.hub_kind, finding.hub_id) == (film, "movie", "m1")
+    assert (finding.hub_title, finding.group_label, finding.work_kind) == (
+        "The Matrix",
+        "Cast",
+        "cast",
+    )
+    assert (finding.have, finding.total) == (2, 2)
+    assert set(finding.owned_item_ids) == {keanu, carrie}
+    assert sorted(m.title for m in finding.missing) == [
+        "Carrie-Anne Moss",
+        "Keanu Reeves",
+    ]
+
+
+async def test_one_owned_person_in_a_film_is_not_worth_a_finding() -> None:
+    """A single actor says nothing; it takes several to suggest a pattern."""
+    world = _World()
+    film = await world.own("m1")
+    await world.person("p2")
+
+    assert (await world.scan(film)).found == 0
+    assert await _connection_findings(world) == []
+
+
+async def test_people_already_connected_are_left_out_and_all_closes_it() -> None:
+    """Only the unconnected are named; connecting every one removes the finding."""
+    world = _World()
+    film = await world.own("m1")
+    keanu = await world.person("p2")
+    carrie = await world.person("p3")
+    lana = await world.person("p1")
+    world.connections.connect(film, keanu)
+
+    await world.scan(film)
+    [finding] = await _connection_findings(world)
+    assert (finding.have, finding.total) == (2, 3)
+    assert set(finding.owned_item_ids) == {carrie, lana}
+
+    world.connections.connect(carrie, film)
+    world.connections.connect(film, lana)
+    assert (await world.scan(film)).found == 0
+    assert await _connection_findings(world) == []
+
+
+async def test_a_connection_finding_is_refreshed_and_keeps_a_dismissal() -> None:
+    """A later scan updates the people, not the person's decision."""
+    world = _World()
+    film = await world.own("m1")
+    await world.person("p2")
+    await world.person("p3")
+    await world.scan(film)
+    [finding] = await _connection_findings(world)
+    finding.dismiss(finding.created_at)
+    await world.repos.findings.save(finding)
+
+    await world.person("p1")
+    await world.scan(film)
+
+    [kept] = await _connection_findings(world, dismissed=True)
+    assert (kept.id, kept.have, kept.is_dismissed) == (finding.id, 3, True)
+
+
+async def test_another_persons_people_are_not_counted() -> None:
+    """Only the people the scanned person has are named."""
+    world = _World()
+    film = await world.own("m1")
+    await world.person("p2")
+    await world.person("p3", owner=BOB)
+
+    assert (await world.scan(film)).found == 0
