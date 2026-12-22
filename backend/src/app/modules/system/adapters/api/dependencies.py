@@ -85,7 +85,7 @@ from app.platform.config.backup import get_backup_settings
 from app.platform.config.media import get_media_settings
 from app.platform.config.outbound_http import get_outbound_http_settings
 from app.platform.config.release import get_release_settings
-from app.platform.database import get_session_factory
+from app.platform.database import get_probe_session_factory, get_session_factory
 from app.platform.storage_probe import storage_directories
 
 if TYPE_CHECKING:
@@ -136,9 +136,14 @@ def _readiness_registry(
     )
 
 
+def get_readiness_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Return the sessions the readiness checks use: a connection of their own."""
+    return get_probe_session_factory()
+
+
 def get_get_health_ready_use_case(
     session_factory: Annotated[
-        async_sessionmaker[AsyncSession], Depends(get_session_factory)
+        async_sessionmaker[AsyncSession], Depends(get_readiness_session_factory)
     ],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetHealthReady:
@@ -147,7 +152,7 @@ def get_get_health_ready_use_case(
 
 def get_get_health_ready_detail_use_case(
     session_factory: Annotated[
-        async_sessionmaker[AsyncSession], Depends(get_session_factory)
+        async_sessionmaker[AsyncSession], Depends(get_readiness_session_factory)
     ],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetHealthReadyDetail:

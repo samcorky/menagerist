@@ -5,7 +5,11 @@ import socket
 import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import (
+    InterfaceError,
+    OperationalError,
+    TimeoutError as PoolTimeoutError,
+)
 from starlette.testclient import TestClient
 from structlog.testing import capture_logs
 
@@ -251,6 +255,8 @@ def test_non_api_paths_keep_the_framework_default() -> None:
         OperationalError("SELECT 1", None, Exception("server closed")),
         ConnectionRefusedError("refused"),
         socket.gaierror(-2, "Name or service not known"),
+        # A request that waited for a pooled connection and gave up: the server is busy.
+        PoolTimeoutError("QueuePool limit of size 5 overflow 10 reached"),
     ],
 )
 def test_database_outage_is_a_503_without_a_traceback(error: Exception) -> None:

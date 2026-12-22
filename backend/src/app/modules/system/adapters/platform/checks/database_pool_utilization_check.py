@@ -15,8 +15,11 @@ if TYPE_CHECKING:
 class DatabasePoolUtilizationCheck:
     """Reports how much of the connection pool is currently checked out.
 
-    Measured against the pooled and overflow connections together, so `fail` means a
-    request would have to wait for one. Pure in-process introspection, no I/O.
+    Measured against the pooled and overflow connections together, so a full pool
+    means a request would have to wait for one. That is load, not a fault, so it is a
+    `warn` at most: failing readiness for it would take an instance out of rotation
+    just when it is busiest, and put the whole load on the others. Pure in-process
+    introspection, no I/O.
     """
 
     async def run(self) -> Mapping[str, CheckObservation]:
@@ -34,7 +37,7 @@ class DatabasePoolUtilizationCheck:
         status = CheckStatus.PASS
         output: str | None = None
         if checkedout >= capacity:
-            status = CheckStatus.FAIL
+            status = CheckStatus.WARN
             output = f"{checkedout}/{capacity} connections checked out, 0 available"
         elif checkedout >= warn_at:
             status = CheckStatus.WARN
