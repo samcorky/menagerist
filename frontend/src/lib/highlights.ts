@@ -1,4 +1,5 @@
 import { descriptorForProp, fieldText } from '$lib/field-types';
+import { fieldProgress, progressFields } from '$lib/field-progress';
 import { orderedColumns } from '$lib/field-types/group/columns';
 import {
 	archivedKeys,
@@ -200,6 +201,21 @@ export function summaryItems(
 			label = `${label} · ${columnProp.title || column}`;
 			prop = columnProp;
 			value = last[column];
+		}
+		if (progressFields(prop)) {
+			// A progress field has no value: a card reads its two figures, which it holds when
+			// they are stored (a worked-out figure is not on the card).
+			const figures = fieldProgress(prop, (figure) => attributes[figure]);
+			if (figures) {
+				items.push({
+					key,
+					label,
+					prop,
+					value: figures,
+					text: `${figures.done} of ${figures.total}`
+				});
+			}
+			continue;
 		}
 		if (isEmpty(value, prop)) continue;
 		const text = fieldText(prop, value);

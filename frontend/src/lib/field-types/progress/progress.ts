@@ -13,6 +13,7 @@ register({
 	canBeSubField: false,
 	valueless: true,
 	searchable: false,
+	highlightable: true,
 	toSchema: (f) =>
 		withPropMeta(
 			{ title: f.label, type: 'null' as const },

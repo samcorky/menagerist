@@ -429,3 +429,35 @@ describe('summaryItems with a fallback', () => {
 		expect(shown(true)).toEqual(['price']);
 	});
 });
+
+describe('a progress field on a card', () => {
+	const bar = {
+		title: 'Have',
+		type: 'null',
+		'x-menagerist': { kind: 'progress', done: 'owned', total: 'members' }
+	} as unknown as JsonSchemaProperty;
+	const schema = {
+		$schema: 'https://json-schema.org/draft/2020-12/schema',
+		type: 'object',
+		properties: {
+			owned: { type: 'number', title: 'Owned' },
+			members: { type: 'number' },
+			have: bar
+		},
+		'x-menagerist': { version: 1, highlights: { card: [{ key: 'have' }] } }
+	} as unknown as AttributesSchema;
+
+	it('can be highlighted', () => {
+		expect(isHighlightable(bar)).toBe(true);
+	});
+
+	it('reads "14 of 20" from the two stored figures', () => {
+		const items = summaryItems({ owned: 14, members: 20 }, schema, 'list');
+		expect(items.map((i) => [i.key, i.text])).toEqual([['have', '14 of 20']]);
+	});
+
+	it('is left off when a figure is missing, or not stored on the item', () => {
+		expect(summaryItems({ owned: 14 }, schema, 'list')).toEqual([]);
+		expect(summaryItems({ owned: 3, members: 0 }, schema, 'list')).toEqual([]);
+	});
+});
