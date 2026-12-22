@@ -8,6 +8,9 @@ from typing import cast
 import pytest
 import time_machine
 
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -129,6 +132,7 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         item_types = InMemoryItemTypes()
         for type_ref in (PARENT, FILM):

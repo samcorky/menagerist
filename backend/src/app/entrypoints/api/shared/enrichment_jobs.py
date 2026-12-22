@@ -40,6 +40,11 @@ from app.modules.enrichment.application.run_enrichment_queue import (
     RunEnrichmentQueue,
     RunEnrichmentQueueCommand,
 )
+from app.modules.enrichment.application.scan_item_for_gaps import (
+    ItemScanOutcome,
+    ScanItemForGaps,
+    ScanItemForGapsCommand,
+)
 from app.modules.enrichment.application.schedule_fill_runs import (
     ScheduleFillRuns,
     ScheduleFillRunsCommand,
@@ -143,6 +148,15 @@ async def work_enrichment_queue(
             item_values,
         ).handle(AutoLinkItemCommand(item_id=item_id), owner)
 
+    async def scan(item_id: uuid.UUID, owner: Actor) -> ItemScanOutcome:
+        return await ScanItemForGaps(
+            create_enrichment_uow(factory),
+            guard,
+            get_provider_registry(),
+            get_provider_settings(),
+            item_types,
+        ).handle(ScanItemForGapsCommand(item_id=item_id), owner)
+
     await RunEnrichmentQueue(
         lambda: create_enrichment_uow(factory),
         guard,
@@ -158,6 +172,7 @@ async def work_enrichment_queue(
             # A fill run keeps no pictures, so nothing is ever held or saved here.
             InMemoryItemPictures(),
         ),
+        scan,
         # It only ever asks for itself again.
         SchedulingJobQueue(
             lambda: create_scheduling_uow(factory), JobRegistry([_DEFINITION])

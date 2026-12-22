@@ -4,6 +4,9 @@ import uuid
 
 import pytest
 
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -68,6 +71,7 @@ async def _use_case(
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     for link in links:
         await repos.links.add(link)

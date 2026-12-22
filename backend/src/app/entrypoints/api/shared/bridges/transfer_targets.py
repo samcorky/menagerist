@@ -69,6 +69,9 @@ from app.modules.collections.ports.unit_of_work import (
     CollectionsRepos,
     CollectionsUnitOfWork,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -295,6 +298,7 @@ def in_memory_graph_stores(
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
 
     @asynccontextmanager

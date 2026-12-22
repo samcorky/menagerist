@@ -52,6 +52,8 @@ TABLE_RULES = {
     "item_imports": TableRule.SKIP,
     # Queued enrichment work: the links it made are kept with the content.
     "enrichment_runs": TableRule.SKIP,
+    # What a scan found: another scan finds it again.
+    "enrichment_findings": TableRule.SKIP,
     "schedule_cursors": TableRule.SKIP,
     # Cached replies and counters: rebuilt on use, and unlogged.
     "short_lived_entries": TableRule.SKIP,

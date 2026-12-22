@@ -3,6 +3,9 @@
 import uuid
 
 from app.entrypoints.api.shared.bridges.item_covers import MediaItemCovers
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -51,6 +54,7 @@ async def _pictures(
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     films = InMemoryEnrichmentProvider(
         ProviderInfo(

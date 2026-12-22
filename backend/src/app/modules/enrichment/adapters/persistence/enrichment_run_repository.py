@@ -122,6 +122,7 @@ def _result(result: ItemResult) -> dict[str, Any]:
         "fill": list(result.fill),
         "written": list(result.written),
         "reviewed": result.reviewed,
+        "found": result.found,
     }
 
 
@@ -158,6 +159,8 @@ def _to_domain(model: EnrichmentRunModel) -> EnrichmentRun:
                 fill=tuple(r.get("fill", ())),
                 written=tuple(r.get("written", ())),
                 reviewed=r["reviewed"],
+                # A run kept before scans has none.
+                found=r.get("found", 0),
             )
             for r in model.results
         ),

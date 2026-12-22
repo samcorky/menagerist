@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from app.modules.enrichment.application.auto_link_item import ItemLinkOutcome
+    from app.modules.enrichment.application.scan_item_for_gaps import ItemScanOutcome
     from app.modules.enrichment.ports.run_actors import RunActors
     from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
     from app.shared_kernel.access_guard import AccessGuard
@@ -67,6 +68,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         actors: RunActors,
         link: Callable[[uuid.UUID, Actor], Awaitable[ItemLinkOutcome]],
         plan_fill: Callable[[uuid.UUID, Actor], Awaitable[tuple[str, ...]]],
+        scan: Callable[[uuid.UUID, Actor], Awaitable[ItemScanOutcome]],
         jobs: JobQueue,
         *,
         pause: Callable[[float], Awaitable[None]],
@@ -81,6 +83,7 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         self._actors = actors
         self._link = link
         self._plan_fill = plan_fill
+        self._scan = scan
         self._jobs = jobs
         self._pause = pause
 
@@ -160,6 +163,8 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
         A fill run then reads what its sources would put in the item, as the review
         does, and keeps only the names of those fields: nothing is written.
         """
+        if kind is RunKind.SCAN:
+            return await self._scan_item(item_id, owner)
         linked: list[MadeLink] = []
         attempt = 0
         while True:
@@ -208,6 +213,29 @@ class RunEnrichmentQueue(UseCase[RunEnrichmentQueueCommand, int]):
             failed=failed,
             fill=fill,
         )
+
+    async def _scan_item(self, item_id: uuid.UUID, owner: Actor) -> ItemResult:
+        """Look for gaps around one item, waiting briefly for a busy source."""
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                outcome = await self._scan(item_id, owner)
+            except ItemNotFoundError:
+                return _unworked(item_id, [], _ITEM_GONE)
+            except Exception as error:
+                logger.warning(
+                    "collection scan failed",
+                    item_id=item_id,
+                    error=type(error).__name__,
+                )
+                return _unworked(item_id, [], failure_reason(error))
+            wait = outcome.wait
+            if wait is None or wait > MAX_ITEM_WAIT or attempt == _TRIES:
+                return ItemResult(
+                    item_id=item_id, failed=outcome.failed, found=outcome.found
+                )
+            await self._pause(wait)
 
 
 def _unworked(item_id: uuid.UUID, linked: list[MadeLink], reason: str) -> ItemResult:

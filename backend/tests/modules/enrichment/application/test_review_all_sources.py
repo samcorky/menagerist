@@ -5,6 +5,9 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -110,6 +113,7 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         keys = tuple(p.info.key for p in providers)
         self.used = keys if used is None else used

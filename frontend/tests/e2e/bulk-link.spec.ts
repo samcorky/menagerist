@@ -33,6 +33,7 @@ function run(over: Record<string, unknown>, results: object[] = []) {
 		to_fill: 0,
 		filled: 0,
 		found_nothing: 0,
+		found: 0,
 		failed: 0,
 		created_at: '2026-12-04T19:00:00Z',
 		started_at: null,

@@ -5,6 +5,9 @@ import time
 import uuid
 from typing import TYPE_CHECKING
 
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -77,6 +80,7 @@ async def _world(provider: _Slow, people: list[Actor]) -> LookUpRecords:
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     for person in people:
         for number in range(TYPES_EACH):

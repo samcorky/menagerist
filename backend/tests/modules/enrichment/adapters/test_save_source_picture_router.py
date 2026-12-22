@@ -206,6 +206,9 @@ def test_a_source_that_is_off_is_listed_for_credit_while_files_kept_from_it_exis
 def test_refreshing_an_items_pictures_fills_in_a_match_that_has_none() -> None:
     """The route answers quietly, and the link now names the record's picture."""
     from app.modules.enrichment.adapters.api.dependencies import get_enrichment_uow
+    from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+        InMemoryCollectionFindingRepository,
+    )
     from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
         InMemoryEnrichmentLinkRepository,
     )
@@ -232,6 +235,7 @@ def test_refreshing_an_items_pictures_fills_in_a_match_that_has_none() -> None:
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     link = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
     import asyncio

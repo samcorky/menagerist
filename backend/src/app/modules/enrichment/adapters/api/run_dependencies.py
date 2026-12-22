@@ -14,6 +14,12 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_repos,
     get_enrichment_uow,
 )
+from app.modules.enrichment.application.collection_findings import (
+    DismissCollectionFinding,
+    ListCollectionFindings,
+    RestoreCollectionFinding,
+    StartCollectionScan,
+)
 from app.modules.enrichment.application.enrichment_runs import (
     CancelEnrichmentRun,
     DismissRunItem,
@@ -79,3 +85,25 @@ def get_dismiss_run_item_use_case(uow: _Uow, guard: _Guard) -> DismissRunItem:
 def get_undo_run_use_case(uow: _Uow, guard: _Guard) -> UndoEnrichmentRun:
     """Build the undo run use case."""
     return UndoEnrichmentRun(uow, guard)
+
+
+def get_start_scan_use_case(
+    uow: _Uow, guard: _Guard, jobs: _Jobs
+) -> StartCollectionScan:
+    """Build the start scan use case."""
+    return StartCollectionScan(uow, guard, jobs)
+
+
+def get_list_findings_use_case(repos: _Repos, guard: _Guard) -> ListCollectionFindings:
+    """Build the list findings use case."""
+    return ListCollectionFindings(repos, guard)
+
+
+def get_dismiss_finding_use_case(uow: _Uow, guard: _Guard) -> DismissCollectionFinding:
+    """Build the dismiss finding use case."""
+    return DismissCollectionFinding(uow, guard)
+
+
+def get_restore_finding_use_case(uow: _Uow, guard: _Guard) -> RestoreCollectionFinding:
+    """Build the restore finding use case."""
+    return RestoreCollectionFinding(uow, guard)

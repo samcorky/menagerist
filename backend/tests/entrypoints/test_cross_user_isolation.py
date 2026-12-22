@@ -93,6 +93,9 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_provider_settings,
     get_undo_store,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -115,6 +118,10 @@ from app.modules.enrichment.adapters.providers.in_memory_provider import (
     InMemoryEnrichmentProvider,
 )
 from app.modules.enrichment.application.registry import ProviderRegistry
+from app.modules.enrichment.domain.collection_finding import (
+    CollectionFinding,
+    MissingRecord,
+)
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
     ItemResult,
@@ -340,6 +347,10 @@ ALLOWED: dict[Route, str] = {
         "creates a run of the caller's own; every item in it is worked in the "
         + "caller's scope, so another person's is reported as not there (use case "
         + "and router tests)"
+    ),
+    ("POST", "/api/v1/enrichment/findings/scan"): (
+        "creates a run of the caller's own over the caller's own matched items "
+        + "(use case and router tests)"
     ),
     ("GET", "/api/v1/system/about"): (
         "the same for everyone who is signed in: version and where the source "
@@ -570,11 +581,13 @@ class Seed:
     paused_run: str
     ended_run: str
     fill_run: str
+    finding: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "node_id": lambda s: s.item,
     "run_id": lambda s: s.run,
+    "finding_id": lambda s: s.finding,
     "item_id": lambda s: s.item,
     "edge_id": lambda s: s.edge,
     "node_type_id": lambda s: s.film,
@@ -600,6 +613,7 @@ QUERY_PARAMS: dict[str, Callable[[Seed], str]] = {
     "favourite": lambda _: "true",
     "connections": lambda _: "true",
     "kind": lambda _: "manual",
+    "dismissed": lambda _: "true",
     "collection": lambda s: s.collection,
     "node_id": lambda s: s.item,
     "item_id": lambda s: s.item,
@@ -1082,6 +1096,7 @@ class World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         self.enrichment = enrichment
         o = self.app.dependency_overrides
@@ -1306,6 +1321,7 @@ class World:
             paused_run=runs[1],
             ended_run=runs[2],
             fill_run=runs[3],
+            finding=self._seed_finding(ALICE),
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],
@@ -1323,6 +1339,26 @@ class World:
             user=str(user.id),
             token=str(token),
         )
+
+    def _seed_finding(self, owner: uuid.UUID) -> str:
+        """A gap that a scan found for the person."""
+        assert self.client.portal is not None
+        finding = CollectionFinding.create(
+            owner,
+            provider="tmdb",
+            hub_kind="collection",
+            hub_id="c1",
+            hub_title="Alpha collection",
+            group_label="Films",
+            work_kind="movie",
+            have=2,
+            total=3,
+            at_least=False,
+            missing=(MissingRecord(external_id="m3", title="Alpha three"),),
+            owned_item_ids=(),
+        )
+        self.client.portal.call(self.enrichment.findings.add, finding)
+        return str(finding.id)
 
     def _seed_runs(
         self, owner: uuid.UUID, item: uuid.UUID, item2: uuid.UUID
@@ -1787,6 +1823,9 @@ EMPTY_FOR_A: dict[tuple[str, str], str] = {
     },
     ("/api/v1/enrichment/items/{item_id}/rejections", "bare"): (
         "nothing is ruled out for an item until someone does"
+    ),
+    ("/api/v1/enrichment/findings", "query:dismissed"): (
+        "nothing is set aside until someone does"
     ),
     ("/api/v1/nodes/{node_id}/contents", "query:after"): (
         "the cursor is the holder itself, which is not in its own contents"

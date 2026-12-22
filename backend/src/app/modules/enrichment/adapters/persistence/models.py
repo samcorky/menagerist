@@ -81,6 +81,38 @@ class RejectedMatchModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     detail: Mapped[str | None] = mapped_column(String)
 
 
+class CollectionFindingModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
+    """ORM row for something a scan of a person's collection found."""
+
+    __tablename__ = "enrichment_findings"
+    __table_args__ = (
+        # One finding for each hub and kind of work, so a scan refreshes it.
+        Index(
+            "uq_enrichment_findings_owner_hub",
+            "owner_id",
+            "provider",
+            "hub_kind",
+            "hub_id",
+            "work_kind",
+            unique=True,
+        ),
+    )
+
+    kind: Mapped[str]
+    provider: Mapped[str]
+    hub_kind: Mapped[str]
+    hub_id: Mapped[str]
+    hub_title: Mapped[str]
+    group_label: Mapped[str]
+    work_kind: Mapped[str]
+    have: Mapped[int]
+    total: Mapped[int]
+    at_least: Mapped[bool]
+    missing: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    owned_item_ids: Mapped[list[str]] = mapped_column(JSONB)
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class TypeSourceModel(IdentifiableMixin, OwnedMixin, TimestampedMixin, Base):
     """ORM row for a source an item type is enriched from."""
 

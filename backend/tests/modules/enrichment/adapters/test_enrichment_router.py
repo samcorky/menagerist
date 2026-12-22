@@ -25,6 +25,9 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_provider_settings,
     get_undo_store,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -178,6 +181,7 @@ def _sources_client(
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     item_types = InMemoryItemTypes()
     item_types.add_type(ALICE.id, FILM)
@@ -1023,6 +1027,7 @@ def test_a_record_names_the_items_holding_another_edition_of_it(
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     other = EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {})
     other.know(["olwork:OL1W"])

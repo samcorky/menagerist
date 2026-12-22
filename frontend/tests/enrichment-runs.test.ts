@@ -25,6 +25,7 @@ const run = (over: Partial<RunSummaryResponse> = {}) =>
 		to_fill: 0,
 		filled: 0,
 		found_nothing: 9,
+		found: 0,
 		failed: 0,
 		created_at: '2026-12-04T19:00:00Z',
 		...over
@@ -179,6 +180,7 @@ describe('a fill run', () => {
 			failed: [],
 			fill,
 			written,
+			found: 0,
 			needs_review: false
 		});
 		const waiting = waitingToFill({
