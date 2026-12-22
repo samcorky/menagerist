@@ -34,7 +34,9 @@ test('searching item types matches on the server and shows each match with its f
 		const row = (label: string) => page.getByLabel(`Select ${base} ${label}`, { exact: true });
 
 		// A subtype brings its parent, and not the parent's other subtypes.
-		await search.fill(`${base} Alpha`);
+		// The distinguishing word alone: names sharing a long start are close to each other, and
+		// a close name is found too.
+		await search.fill('Alpha');
 		await expect(row('Alpha')).toHaveCount(1);
 		await expect(row('Parent')).toHaveCount(1);
 		await expect(row('Beta')).toHaveCount(0);
@@ -42,13 +44,13 @@ test('searching item types matches on the server and shows each match with its f
 		await expect(search).toBeVisible();
 
 		// A parent brings every subtype.
-		await search.fill(`${base} Parent`);
+		await search.fill('Parent');
 		await expect(row('Alpha')).toHaveCount(1);
 		await expect(row('Beta')).toHaveCount(1);
 		await expect(row('Parent')).toHaveCount(1);
 
 		// The server ignores accents.
-		await search.fill(`${base} cafe`);
+		await search.fill('cafe');
 		await expect(row('Café')).toHaveCount(1);
 		await expect(row('Fill 1')).toHaveCount(0);
 
