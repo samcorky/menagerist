@@ -87,6 +87,9 @@ class JobDefinition:
     stuck_after: timedelta = timedelta(hours=1)
     # This many consecutive failed runs are reported as failing.
     failure_streak: int = 3
+    # Reported as stale when it has not succeeded for this many of its own schedule
+    # intervals (so it follows the schedule an administrator chooses); none to never.
+    stale_after_intervals: int | None = None
     schedule_key: str | None = None
     run_now_allowed: bool = True
     needs_setup_complete: bool = True
@@ -125,6 +128,8 @@ class JobDefinition:
             raise ValidationError("Stuck threshold must be positive")
         if self.failure_streak < 1:
             raise ValidationError("Failure streak must be at least one")
+        if self.stale_after_intervals is not None and self.stale_after_intervals < 1:
+            raise ValidationError("Stale threshold must be at least one interval")
         self._check_inputs()
 
     def _check_inputs(self) -> None:

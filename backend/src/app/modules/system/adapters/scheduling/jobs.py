@@ -48,6 +48,7 @@ def image_provider() -> GhcrPublishedImageProvider:
         job_key="system.update_check",
         schedule_key="release.check_schedule",
         overlap=Overlap.SKIP,
+        stale_after_intervals=7,
         title="Check for updates",
         description="Looks for a newer Menagerist release on GitHub.",
     )

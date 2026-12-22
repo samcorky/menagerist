@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     JobDefinition(
         job_key="identity.purge_expired",
         schedule_key="identity.purge_expired_schedule",
+        stale_after_intervals=3,
         title="Clear expired sign-ins",
         description="Removes expired sessions, access tokens and remembered devices.",
     )

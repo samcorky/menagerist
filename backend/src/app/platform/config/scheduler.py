@@ -1,13 +1,14 @@
 """Deployment settings for recurring background jobs."""
 
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
+from app.platform.config._types import CSV  # noqa: TC001 - pydantic resolves it at runtime
 
 
 class SchedulerSettings(
@@ -35,6 +36,16 @@ class SchedulerSettings(
         default=60,
         gt=0,
         description="Seconds between the worker's liveness heartbeats.",
+    )
+
+    disabled_health_rules: CSV[
+        Literal["overdue", "backlog", "stuck", "failing", "stale"]
+    ] = Field(
+        default=[],
+        description=(
+            "Job checks to switch off on the status page (CSV of overdue, backlog, "
+            + "stuck, failing, stale); a switched-off check always shows as passing."
+        ),
     )
 
     @model_validator(mode="after")

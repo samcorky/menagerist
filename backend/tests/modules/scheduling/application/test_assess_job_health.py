@@ -1,5 +1,6 @@
 """Overdue, stuck and repeatedly failing jobs are found from run history."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
@@ -23,6 +24,7 @@ from app.modules.scheduling.application.assess_job_health import (
     AssessJobHealthQuery,
     JobHealth,
 )
+from app.modules.scheduling.domain.job_health import HealthRule
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.domain.registry import JobRegistry
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
@@ -36,6 +38,14 @@ FIRE = datetime(2026, 10, 27, 3, tzinfo=UTC)
 
 BACKUP = JobDefinition(job_key="backup", schedule_key="backup.cron", title="Backup")
 PURGE = JobDefinition(job_key="purge", schedule_key="purge.cron")
+# Daily at 03:00, so two intervals is 48 hours.
+DAILY_BACKUP = JobDefinition(
+    job_key="backup",
+    schedule_key="backup.cron",
+    title="Backup",
+    stale_after_intervals=2,
+)
+FIRES = [FIRE - timedelta(days=1), FIRE]
 MANUAL = JobDefinition(job_key="manual")
 
 
@@ -65,6 +75,7 @@ class Fixture:
         age: timedelta = timedelta(hours=1),
         scheduled: bool = True,
         started_at: datetime | None = None,
+        finished_at: datetime | None = None,
     ) -> JobRun:
         """Store a run created `age` before NOW."""
         run = JobRun.create(
@@ -75,13 +86,15 @@ class Fixture:
         run.created_at = NOW - age
         run.status = status
         run.started_at = started_at
+        run.finished_at = finished_at
         self.store.save(run)
         return run
 
-    async def assess(self) -> JobHealth:
-        """Assess every registered job at NOW."""
+    async def assess(self, *disabled: HealthRule) -> JobHealth:
+        """Assess every registered job at NOW, with some rules switched off."""
         return await self.use_case.handle(
-            AssessJobHealthQuery(now=NOW, timezone="UTC"), SYSTEM_ACTOR
+            AssessJobHealthQuery(now=NOW, timezone="UTC", disabled=frozenset(disabled)),
+            SYSTEM_ACTOR,
         )
 
 
@@ -261,3 +274,107 @@ async def test_only_the_system_actor_may_ask() -> None:
         await Fixture().use_case.handle(
             AssessJobHealthQuery(now=NOW, timezone="UTC"), Actor(id=uuid7())
         )
+
+
+async def test_no_success_within_the_window_is_stale() -> None:
+    """Two daily intervals pass without a success."""
+    fixture = Fixture(DAILY_BACKUP, fires=FIRES)
+    fixture.add(finished_at=NOW - timedelta(hours=49))
+    assert (await fixture.assess()).stale == ("Backup",)
+
+
+async def test_a_recent_success_is_not_stale() -> None:
+    """A success inside the window, even with failures since, is not stale."""
+    fixture = Fixture(DAILY_BACKUP, fires=FIRES)
+    fixture.add(finished_at=NOW - timedelta(hours=30))
+    fixture.add(status=RunStatus.FAILED, age=timedelta(hours=2))
+    assert (await fixture.assess()).stale == ()
+
+
+async def test_a_manual_success_counts() -> None:
+    """A backup started by hand is a backup."""
+    fixture = Fixture(DAILY_BACKUP, fires=FIRES)
+    fixture.add(finished_at=NOW - timedelta(days=5))
+    fixture.add(scheduled=False, finished_at=NOW - timedelta(hours=3))
+    assert (await fixture.assess()).stale == ()
+
+
+async def test_never_succeeded_counts_from_the_first_run() -> None:
+    """A job that only ever failed is stale once its first run is old enough."""
+    fixture = Fixture(DAILY_BACKUP, fires=FIRES)
+    fixture.add(status=RunStatus.FAILED, age=timedelta(hours=5))
+    assert (await fixture.assess()).stale == ()
+    fixture.add(status=RunStatus.FAILED, age=timedelta(hours=50))
+    assert (await fixture.assess()).stale == ("Backup",)
+
+
+async def test_a_job_that_never_ran_is_not_stale() -> None:
+    """Nothing to judge on a fresh install."""
+    fixture = Fixture(DAILY_BACKUP, fires=FIRES)
+    assert (await fixture.assess()).stale == ()
+
+
+async def test_a_job_with_no_stale_threshold_is_never_stale() -> None:
+    """The threshold is opt-in."""
+    fixture = Fixture(BACKUP, fires=FIRES)
+    fixture.add(finished_at=NOW - timedelta(days=30))
+    assert (await fixture.assess()).stale == ()
+
+
+@pytest.mark.parametrize("definition", [PURGE, MANUAL])
+async def test_unscheduled_or_switched_off_jobs_are_never_stale(
+    definition: JobDefinition,
+) -> None:
+    """Without a schedule in force there is no interval to measure."""
+    fixture = Fixture(replace(definition, stale_after_intervals=2), fires=FIRES)
+    month_ago = NOW - timedelta(days=30)
+    fixture.add(definition.job_key, finished_at=month_ago)
+    assert (await fixture.assess()).stale == ()
+
+
+async def test_a_schedule_with_one_fire_has_no_interval() -> None:
+    """Fewer than two fires in the lookback leaves nothing to compare."""
+    fixture = Fixture(DAILY_BACKUP, fires=[FIRE])
+    fixture.add(finished_at=NOW - timedelta(days=30))
+    assert (await fixture.assess()).stale == ()
+
+
+async def test_a_schedule_with_no_fire_in_the_lookback_is_left_alone() -> None:
+    """A schedule that has not fired for months has no latest fire to measure from."""
+    fixture = Fixture(DAILY_BACKUP, fires=[FIRE - timedelta(days=200)])
+    fixture.add(finished_at=NOW - timedelta(days=30))
+    assert (await fixture.assess()).stale == ()
+
+
+async def test_a_switched_off_rule_reports_nothing() -> None:
+    """Each rule can be disabled on its own and the others carry on."""
+    fixture = Fixture(DAILY_BACKUP, fires=FIRES)
+    fixture.add(finished_at=NOW - timedelta(days=5))
+    fixture.add(
+        status=RunStatus.RUNNING,
+        started_at=NOW - timedelta(hours=3),
+        age=timedelta(hours=3),
+    )
+    health = await fixture.assess()
+    assert health.stale == ("Backup",)
+    assert health.stuck == ("Backup",)
+    health = await fixture.assess(HealthRule.STALE)
+    assert health.stale == ()
+    assert health.stuck == ("Backup",)
+    assert (await fixture.assess(HealthRule.STUCK)).stuck == ()
+
+
+async def test_overdue_failing_and_backlog_can_be_switched_off() -> None:
+    """The remaining rules honour the same list."""
+    fixture = Fixture(BACKUP, fires=FIRES)
+    for _ in range(3):
+        fixture.add(status=RunStatus.FAILED, scheduled_for=FIRE - timedelta(days=3))
+    fixture.add(status=RunStatus.QUEUED, scheduled_for=DUE_BY, scheduled=False)
+    before = await fixture.assess()
+    assert before.failing == ("Backup",)
+    assert before.overdue == ("Backup",)
+    assert before.backlogs
+    after = await fixture.assess(
+        HealthRule.FAILING, HealthRule.OVERDUE, HealthRule.BACKLOG
+    )
+    assert after == JobHealth()

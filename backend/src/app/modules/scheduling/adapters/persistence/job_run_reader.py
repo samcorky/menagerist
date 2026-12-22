@@ -72,6 +72,23 @@ class SqlAlchemyJobRunReader:
             )
         )
 
+    async def last_success(self, job_key: str) -> datetime | None:
+        """Return the latest finish of a successful run, manual or scheduled."""
+        return await self._session.scalar(
+            select(func.max(JobRunModel.finished_at)).where(
+                JobRunModel.job_key == job_key,
+                JobRunModel.status == RunStatus.SUCCEEDED,
+            )
+        )
+
+    async def first_run(self, job_key: str) -> datetime | None:
+        """Return the creation time of the oldest run still kept."""
+        return await self._session.scalar(
+            select(func.min(JobRunModel.created_at)).where(
+                JobRunModel.job_key == job_key
+            )
+        )
+
     async def worker_alive(
         self, since: datetime, *, worker_id: str | None = None
     ) -> bool:
