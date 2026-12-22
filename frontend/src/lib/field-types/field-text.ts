@@ -1,5 +1,8 @@
+import type { ComputedValueResponse } from '$lib/api/client';
 import type { JsonSchemaProperty } from '$lib/json-schema';
+import type { EditorField } from '$lib/schema-types';
 import { coreForProp } from './core';
+import { propertyFromField } from './registry';
 
 /** A plain value as text: a word, a number, or a list of them; null for anything else. */
 function plainText(value: unknown): string | null {
@@ -23,4 +26,25 @@ export function fieldText(prop: JsonSchemaProperty, value: unknown): string | nu
 	const own = coreForProp(prop)?.formatText?.(value, prop);
 	const text = typeof own === 'string' ? own : own === null ? null : plainText(value);
 	return text === null || text === '' ? null : text;
+}
+
+/**
+ * What the server worked out for a computed field, as short plain text, or null when it gave
+ * no value. The kinds a value comes in are named as the field kinds that word them.
+ */
+export function computedText(computed: ComputedValueResponse): string | null {
+	if (computed.value === null || computed.value === undefined) return null;
+	const shown =
+		computed.type === 'money'
+			? { value: computed.value, currency: computed.currency }
+			: computed.value;
+	const prop = propertyFromField({
+		key: 'worked-out',
+		label: 'Worked out',
+		kind: computed.type as EditorField['kind'],
+		required: false,
+		options: [],
+		subFields: []
+	});
+	return fieldText(prop, shown);
 }

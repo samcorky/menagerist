@@ -461,3 +461,47 @@ describe('a progress field on a card', () => {
 		expect(summaryItems({ owned: 3, members: 0 }, schema, 'list')).toEqual([]);
 	});
 });
+
+describe('a worked-out value on a card', () => {
+	const members = {
+		title: 'Members',
+		'x-menagerist': { kind: 'computed', result: 'number' }
+	} as unknown as JsonSchemaProperty;
+	const have = {
+		title: 'Have',
+		type: 'null',
+		'x-menagerist': { kind: 'progress', done: 'owned', total: 'members' }
+	} as unknown as JsonSchemaProperty;
+	const schema = (card: string[]) =>
+		({
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			type: 'object',
+			properties: { owned: { type: 'number', title: 'Owned' }, members, have },
+			'x-menagerist': { version: 1, highlights: { card: card.map((key) => ({ key })) } }
+		}) as unknown as AttributesSchema;
+	const worked = (key: string, value: number | null) =>
+		({ key, type: 'number', value, currency: null, approximate: false }) as never;
+
+	it('can be highlighted', () => {
+		expect(isHighlightable(members)).toBe(true);
+	});
+
+	it('reads what the server worked out', () => {
+		const items = summaryItems({}, schema(['members']), 'list', false, [worked('members', 6)]);
+		expect(items.map((i) => [i.key, i.text])).toEqual([['members', '6']]);
+	});
+
+	it('is left off when the server gave no value, or none at all', () => {
+		expect(summaryItems({}, schema(['members']), 'list', false, [worked('members', null)])).toEqual(
+			[]
+		);
+		expect(summaryItems({}, schema(['members']), 'list')).toEqual([]);
+	});
+
+	it('is read by a progress field, with a stored figure beside it', () => {
+		const items = summaryItems({ owned: 4 }, schema(['have']), 'list', false, [
+			worked('members', 6)
+		]);
+		expect(items.map((i) => [i.key, i.text])).toEqual([['have', '4 of 6']]);
+	});
+});

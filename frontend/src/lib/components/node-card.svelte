@@ -130,7 +130,13 @@
 			{#if item.tags.length > 0}
 				<TagList tags={item.tags} max={4} />
 			{/if}
-			<NodeSummary attributes={item.attributes} {schema} surface="list" size="sm" />
+			<NodeSummary
+				attributes={item.attributes}
+				computed={item.computed}
+				{schema}
+				surface="list"
+				size="sm"
+			/>
 			{#if match}
 				<p
 					class="truncate text-xs text-muted-foreground"

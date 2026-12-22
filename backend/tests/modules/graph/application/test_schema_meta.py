@@ -8,6 +8,7 @@ from app.modules.graph.application.schema_meta import (
     check_meta_shape,
     check_progress_fields,
     check_schema_definition,
+    highlights_computed,
     merge_attribute_schemas,
     required_keys,
     validation_schema,
@@ -508,3 +509,54 @@ def test_a_progress_field_holds_no_value() -> None:
     schema = _progress(total="members")
 
     assert validation_schema(schema)["properties"]["how_far"] == {"not": {}}
+
+
+def _card(*keys: str, **props: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {
+        "properties": {
+            "n": {"type": "number"},
+            "w": {"x-menagerist": {"kind": "computed", "result": "number"}},
+            "gone": {"x-menagerist": {"kind": "computed", "archived": True}},
+            **props,
+        },
+        "x-menagerist": {"highlights": {"card": [{"key": k} for k in keys]}},
+    }
+
+
+def _bar(done: str, total: str) -> dict[str, Any]:
+    return {"x-menagerist": {"kind": "progress", "done": done, "total": total}}
+
+
+@pytest.mark.parametrize(
+    ("schema", "expected"),
+    [
+        (_card("w"), True),
+        (_card("n"), False),
+        (_card("gone"), False),
+        (_card("missing"), False),
+        (_card("n", "w"), True),
+        (_card("bar", bar=_bar("n", "w")), True),
+        (_card("bar", bar=_bar("w", "n")), True),
+        (_card("bar", bar=_bar("n", "n")), False),
+        (_card("bar", bar=_bar("n", "gone")), False),
+        ({"properties": {"w": {"x-menagerist": {"kind": "computed"}}}}, False),
+        ({"x-menagerist": {"highlights": {"card": "no"}}, "properties": {}}, False),
+        (
+            {"x-menagerist": {"highlights": {"card": []}}, "properties": {"n": {}}},
+            False,
+        ),
+        (
+            {
+                "x-menagerist": {"highlights": {"card": ["w", {"key": 1}]}},
+                "properties": {"w": {}},
+            },
+            False,
+        ),
+        ({"x-menagerist": "no", "properties": {}}, False),
+    ],
+)
+def test_a_card_shows_a_worked_out_value_when_it_highlights_one(
+    schema: dict[str, Any], expected: bool
+) -> None:
+    """A computed field, or a progress field that reads one, among the card's."""
+    assert highlights_computed(schema) is expected

@@ -11,6 +11,10 @@ from app.modules.graph.application.connection_matches import (
     ConnectionMatch,
     find_connection_matches,
 )
+from app.modules.graph.application.get_computed_values import (
+    ComputedValue,
+    computed_for_cards,
+)
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
 from app.modules.graph.application.schema_meta import search_excluded_keys
@@ -115,6 +119,8 @@ class ListNodesResult:
     # For a text search that reads connections: where an item's own words do not
     # explain the match, the connection that held the text.
     connection_matches: dict[uuid.UUID, ConnectionMatch] = field(default_factory=dict)
+    # For an item whose card shows a worked-out value: what its computed fields give.
+    computed: dict[uuid.UUID, list[ComputedValue]] = field(default_factory=dict)
     next: PageCursor | None = None
 
 
@@ -431,10 +437,19 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
                 exclusions[str(node_type.slug)] = keys
         return exclusions
 
-    async def _with_covers(
-        self, result: ListNodesResult, actor: Actor
+    async def _with_cards(
+        self, result: ListNodesResult, actor: Actor, scope: ContentFilter
     ) -> ListNodesResult:
-        """Add the cover thumbnail of each listed item that has one."""
+        """Add what a card shows: the cover thumbnail, and any worked-out value."""
+        result = replace(
+            result,
+            computed=await computed_for_cards(
+                self._repos,
+                result.items,
+                scope=scope,
+                today=self._today(),
+            ),
+        )
         if self._item_covers is None or not result.items:
             return result
         covers = await self._item_covers.thumbnails(
@@ -462,7 +477,7 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             smart = await self._list_smart(query, engine, scope)
             logger.debug("nodes listed", count=len(smart.items), total=smart.total)
             return await self._with_connection_matches(
-                await self._with_covers(smart, actor), query, scope
+                await self._with_cards(smart, actor, scope), query, scope
             )
         assert not isinstance(source, SmartSource)
         exclusions = (
@@ -489,11 +504,12 @@ class ListNodes(QueryHandler[GraphRepos, ListNodesQuery, ListNodesResult]):
             limit=None if cap is None else cap + 1,
         )
         total, capped = self._capped(counted, cap)
-        result = await self._with_covers(
+        result = await self._with_cards(
             ListNodesResult(
                 items=page.items, total=total, total_capped=capped, next=page.next
             ),
             actor,
+            scope,
         )
         result = await self._with_connection_matches(result, query, scope)
         logger.debug("nodes listed", count=len(result.items), total=result.total)

@@ -945,6 +945,7 @@ async def list_nodes(
             cover=result.covers.get(node.id),
             source_picture=result.source_pictures.get(node.id),
             matched_connection=result.connection_matches.get(node.id),
+            computed=result.computed.get(node.id),
         )
         for node in result.items
     ]

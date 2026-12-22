@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { coreForProp } from '$lib/field-types';
 	import { summaryItems, type Surface } from '$lib/highlights';
+	import type { ComputedValueResponse } from '$lib/api/client';
 	import type { AttributesSchema } from '$lib/schema-types';
 	import * as Tooltip from '$lib/components/ui/popover-tooltip/index.js';
 
 	let {
 		attributes,
+		computed = null,
 		schema,
 		surface,
 		size = 'sm',
@@ -13,6 +15,8 @@
 		fallback = false
 	}: {
 		attributes: Record<string, unknown> | null | undefined;
+		/** What the server worked out for the item, where a card shows a worked-out value. */
+		computed?: readonly ComputedValueResponse[] | null;
 		schema: AttributesSchema | null | undefined;
 		surface: Surface;
 		size?: 'sm' | 'md';
@@ -22,7 +26,7 @@
 		fallback?: boolean;
 	} = $props();
 
-	let items = $derived(summaryItems(attributes, schema, surface, fallback));
+	let items = $derived(summaryItems(attributes, schema, surface, fallback, computed));
 </script>
 
 {#if items.length > 0}

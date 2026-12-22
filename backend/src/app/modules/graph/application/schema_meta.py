@@ -539,3 +539,37 @@ def check_progress_fields(
                 raise InvalidSchemaError(f"{where}: there is no field {name!r} to read")
             if property_value_type(every[name]) is not ValueType.NUMBER:
                 raise InvalidSchemaError(f"{where}: {name!r} does not give a number")
+
+
+def highlights_computed(schema: dict[str, Any]) -> bool:
+    """Whether a card of this type shows a worked-out value.
+
+    That is a computed field among its card highlights, or a progress field among them
+    that reads a computed one. Archived fields are not shown, so they do not count.
+    """
+    root = schema.get(NAMESPACE)
+    highlights = root.get("highlights") if isinstance(root, dict) else None
+    entries = highlights.get("card") if isinstance(highlights, dict) else None
+    properties = schema.get("properties")
+    if not isinstance(entries, list) or not isinstance(properties, dict):
+        return False
+    archived = archived_keys(schema)
+
+    def worked_out(key: object) -> bool:
+        return (
+            isinstance(key, str)
+            and key not in archived
+            and _meta(properties.get(key)).get("kind") == COMPUTED
+        )
+
+    for entry in entries:
+        key = entry.get("key") if isinstance(entry, dict) else None
+        if key in archived or not isinstance(key, str):
+            continue
+        meta = _meta(properties.get(key))
+        if meta.get("kind") == COMPUTED or (
+            meta.get("kind") == PROGRESS
+            and (worked_out(meta.get("done")) or worked_out(meta.get("total")))
+        ):
+            return True
+    return False

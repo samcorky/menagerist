@@ -705,26 +705,30 @@ class SqlAlchemyNodeRepository:
 
     async def related_values(
         self,
-        node: Node,
+        nodes: collections.abc.Sequence[Node],
         steps: collections.abc.Collection[Related],
         *,
         scope: ContentFilter,
         relationships: collections.abc.Mapping[str, RelationshipInfo],
         wheres: collections.abc.Mapping[Related, ResolvedQuery] | None = None,
-    ) -> builtins.dict[Related, Value | None]:
-        """What each related step gives for `node`, counted in one query."""
+    ) -> builtins.dict[uuid.UUID, builtins.dict[Related, Value | None]]:
+        """What each related step gives for each of `nodes`, counted in one query."""
         ordered = list(steps)
-        if not ordered:
+        if not ordered or not nodes:
             return {}
         count = related_sql(relationships, scope, related_filters(wheres or {}, scope))
-        row = (
+        rows = (
             await self._session.execute(
-                select(*(count(step) for step in ordered)).where(
-                    NodeModel.id == node.id
+                select(NodeModel.id, *(count(step) for step in ordered)).where(
+                    NodeModel.id.in_([node.id for node in nodes])
                 )
             )
-        ).one()
-        return {step: row[index] for index, step in enumerate(ordered)}
+        ).all()
+        found: builtins.dict[uuid.UUID, builtins.dict[Related, Value | None]] = {}
+        for row in rows:
+            figures: builtins.list[Value | None] = list(row[1:])
+            found[row[0]] = dict(zip(ordered, figures, strict=True))
+        return found
 
     async def aggregate_connections(
         self,

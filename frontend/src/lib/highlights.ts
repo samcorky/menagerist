@@ -1,9 +1,11 @@
-import { descriptorForProp, fieldText } from '$lib/field-types';
+import type { ComputedValueResponse } from '$lib/api/client';
+import { computedText, descriptorForProp, fieldText } from '$lib/field-types';
 import { fieldProgress, progressFields } from '$lib/field-progress';
 import { orderedColumns } from '$lib/field-types/group/columns';
 import {
 	archivedKeys,
 	readHighlights,
+	readPropMeta,
 	type HighlightEntry,
 	type HighlightList
 } from '$lib/schema-meta';
@@ -173,7 +175,9 @@ export function summaryItems(
 	schema: AttributesSchema | null | undefined,
 	surface: Surface,
 	/** With no highlights chosen, show the first filled fields, so like things can be told apart. */
-	fallback = false
+	fallback = false,
+	/** What the server worked out for the item, where its card shows a worked-out value. */
+	computed: readonly ComputedValueResponse[] | null | undefined = undefined
 ): SummaryItem[] {
 	if (!schema || !attributes) return [];
 	const items: SummaryItem[] = [];
@@ -187,6 +191,7 @@ export function summaryItems(
 		chosen.length === 0 && fallback
 			? Object.keys(schema.properties).map((key) => ({ key, column: undefined }))
 			: chosen;
+	const worked = new Map((computed ?? []).map((c) => [c.key, c]));
 	for (const { key, column } of entries) {
 		if (items.length >= SURFACE_LIMITS[surface]) break;
 		let prop = schema.properties[key];
@@ -202,10 +207,19 @@ export function summaryItems(
 			prop = columnProp;
 			value = last[column];
 		}
+		if (readPropMeta(prop).kind === 'computed') {
+			// A worked-out field has no stored value: the server gives it with the item.
+			const given = worked.get(key);
+			const text = given ? computedText(given) : null;
+			if (given && text !== null) items.push({ key, label, prop, value: given, text });
+			continue;
+		}
 		if (progressFields(prop)) {
-			// A progress field has no value: a card reads its two figures, which it holds when
-			// they are stored (a worked-out figure is not on the card).
-			const figures = fieldProgress(prop, (figure) => attributes[figure]);
+			// A progress field has no value: a card reads its two figures, stored or, where the
+			// server has worked one out for the card, worked out.
+			const figures = fieldProgress(prop, (figure) =>
+				worked.has(figure) ? worked.get(figure)?.value : attributes[figure]
+			);
 			if (figures) {
 				items.push({
 					key,

@@ -467,21 +467,25 @@ class InMemoryNodeRepository:
 
     async def related_values(
         self,
-        node: Node,
+        nodes: collections.abc.Sequence[Node],
         steps: collections.abc.Collection[Related],
         *,
         scope: ContentFilter,
         relationships: collections.abc.Mapping[str, RelationshipInfo],
         wheres: collections.abc.Mapping[Related, ResolvedQuery] | None = None,
-    ) -> builtins.dict[Related, Value | None]:
-        """What each related step gives for `node`, from its live connections."""
-        return related_values(
-            node,
-            steps,
-            relationships=relationships,
-            connected=self.connected(node.id, scope),
-            filters=related_matchers(wheres or {}, QueryEnv(scope=scope, links=self)),
-        )
+    ) -> builtins.dict[uuid.UUID, builtins.dict[Related, Value | None]]:
+        """What each related step gives for each of `nodes`, from their connections."""
+        filters = related_matchers(wheres or {}, QueryEnv(scope=scope, links=self))
+        return {
+            node.id: related_values(
+                node,
+                steps,
+                relationships=relationships,
+                connected=self.connected(node.id, scope),
+                filters=filters,
+            )
+            for node in nodes
+        }
 
     async def aggregate_connections(
         self,

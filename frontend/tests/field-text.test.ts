@@ -8,7 +8,7 @@ vi.mock('$lib/preferences.svelte', () => ({
 }));
 
 import '$lib/field-types';
-import { fieldText } from '../src/lib/field-types';
+import { computedText, fieldText } from '../src/lib/field-types';
 import { allCores } from '../src/lib/field-types/core';
 import { propertyFromField } from '../src/lib/field-types/registry';
 import type { EditorField } from '../src/lib/schema-types';
@@ -64,5 +64,21 @@ describe('fieldText for values no kind words', () => {
 		expect(fieldText(prop({ type: 'array', items: { type: 'string' } }), [])).toBeNull();
 		expect(fieldText(prop({ type: 'object' }), { a: 1 })).toBeNull();
 		expect(fieldText(propOf('rating'), 'x')).toBeNull();
+	});
+});
+
+describe('what the server worked out, as text', () => {
+	const given = (type: string, value: unknown, currency: string | null = null) =>
+		({ key: 'k', type, value, currency, approximate: false }) as never;
+
+	it('words each kind of value the way a stored one is worded', () => {
+		expect(computedText(given('number', 12))).toBe('12');
+		expect(computedText(given('text', 'ab'))).toBe('ab');
+		expect(computedText(given('money', 3.5, 'GBP'))).toBe('£3.50');
+		expect(computedText(given('boolean', true))).toBe('yes');
+	});
+
+	it('is null when there is no value', () => {
+		expect(computedText(given('number', null))).toBeNull();
 	});
 });

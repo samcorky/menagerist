@@ -8,6 +8,10 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
 
+from app.modules.graph.application.get_computed_values import (
+    ComputedValue,
+    computed_for_cards,
+)
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.prepare_query import prepare_query, utc_today
 from app.modules.graph.application.query_cursor import decode_cursor, encode_cursor
@@ -93,6 +97,8 @@ class SearchNodesResult:
     warnings: list[QueryWarning]
     covers: dict[uuid.UUID, CoverThumbnail] = field(default_factory=dict)
     source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
+    # For an item whose card shows a worked-out value: what its computed fields give.
+    computed: dict[uuid.UUID, list[ComputedValue]] = field(default_factory=dict)
 
 
 class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult]):
@@ -162,6 +168,9 @@ class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult])
             else {}
         )
         return SearchNodesResult(
+            computed=await computed_for_cards(
+                self._repos, items, scope=scope, today=self._today()
+            ),
             covers=covers,
             source_pictures=pictures,
             items=items,
