@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { ArrowRight } from '@lucide/svelte';
 	import BackButton from '$lib/components/back-button.svelte';
+	import CollectionGaps from '$lib/components/collection-gaps.svelte';
 	import Page from '$lib/components/page.svelte';
 	import { itemCount } from '$lib/bulk-actions';
 	import { runTitle, timeRange } from '$lib/enrichment-runs';
@@ -11,6 +12,7 @@
 	// items that nothing has written yet. Each row opens its run, where they are worked through.
 
 	let ready = $state(false);
+	let gapCount = $state<number | null>(null);
 
 	$effect(() => {
 		void sourcesWaiting.refresh().then(() => {
@@ -69,11 +71,13 @@
 	<BackButton fallback={resolve('/sources')} />
 	<h1 class="text-2xl font-semibold">Waiting for you</h1>
 
-	{#if ready && matches.length === 0 && fills.length === 0}
+	{#if ready && gapCount === 0 && matches.length === 0 && fills.length === 0}
 		<p class="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
 			Nothing is waiting. Matches to confirm and details to fill in show here as linking finds them.
 		</p>
 	{/if}
+
+	<CollectionGaps bind:count={gapCount} />
 
 	{@render group(
 		'Matches to confirm',

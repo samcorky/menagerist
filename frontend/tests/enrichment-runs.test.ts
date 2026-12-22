@@ -161,6 +161,18 @@ describe('timeRange', () => {
 	});
 });
 
+describe('a scan run', () => {
+	it('is named for scanning and counts the gaps it found', () => {
+		expect(runTitle(run({ kind: 'scan', total: 3 }))).toBe('Scanning 3 items');
+		expect(runCounts(run({ linked: 0, to_review: 0, found_nothing: 2, found: 1 }))).toBe(
+			'1 gap found · 2 nothing found'
+		);
+		expect(runCounts(run({ linked: 0, to_review: 0, found_nothing: 0, found: 4 }))).toBe(
+			'4 gaps found'
+		);
+	});
+});
+
 describe('a fill run', () => {
 	it('is named for filling and counts what waits and what was written', () => {
 		expect(runTitle(run({ kind: 'fill', total: 3 }))).toBe('Filling 3 items');
