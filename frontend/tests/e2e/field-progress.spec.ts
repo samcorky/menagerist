@@ -43,6 +43,13 @@ test('a progress field over two numbers reads as "14 of 20"', async ({ page, req
 	await form.getByLabel('Field type').last().selectOption('progress');
 	await form.getByLabel('How far: done').selectOption({ label: 'Done' });
 	await form.getByLabel('How far: out of').selectOption({ label: 'Planned' });
+	// The two figures need not show beside the bar.
+	for (const index of [0, 1]) {
+		await form.getByRole('button', { name: 'More field actions' }).nth(index).click();
+		await page.getByRole('menuitemcheckbox', { name: 'Hide on the item page' }).click();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toBeHidden();
+	}
 
 	const shots = process.env.SHOTS_DIR;
 	if (shots) {
@@ -70,10 +77,9 @@ test('a progress field over two numbers reads as "14 of 20"', async ({ page, req
 	const far = page.getByText('How far', { exact: true }).locator('xpath=..');
 	await expect(far).toContainText('14 of 20');
 	await expect(far.getByRole('progressbar', { name: 'How far: 14 of 20' })).toBeVisible();
-	// The two figures stay plain numbers.
-	await expect(page.getByText('Planned', { exact: true }).locator('xpath=..')).not.toContainText(
-		'of'
-	);
+	// The two figures are left off the page, though the bar still reads them.
+	await expect(page.getByText('Planned', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Done', { exact: true })).toHaveCount(0);
 	if (shots) {
 		await page.screenshot({ path: `${shots}/item-desktop.png` });
 		await page.setViewportSize({ width: 390, height: 800 });
