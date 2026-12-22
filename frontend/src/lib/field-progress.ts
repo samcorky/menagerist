@@ -9,12 +9,6 @@ export type FieldProgress = {
 	percent: number;
 };
 
-/** The key of the number field a field is shown as progress against, if it names one. */
-export function progressAgainst(prop: JsonSchemaProperty): string | null {
-	const against = readPropMeta(prop).against;
-	return typeof against === 'string' && against !== '' ? against : null;
-}
-
 function figure(raw: unknown): number | null {
 	if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
 	if (typeof raw !== 'string' || raw.trim() === '') return null;
@@ -22,20 +16,29 @@ function figure(raw: unknown): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** The keys of the two number fields a progress field reads, or null if it names no field. */
+export function progressFields(prop: JsonSchemaProperty): { done: string; total: string } | null {
+	const meta = readPropMeta(prop);
+	if (meta.kind !== 'progress') return null;
+	const { done, total } = meta;
+	return typeof done === 'string' && done !== '' && typeof total === 'string' && total !== ''
+		? { done, total }
+		: null;
+}
+
 /**
- * What a field reads as against its total, or null to show it as a plain number: there is no
- * total chosen, either figure is missing, or the total is not above zero (so there is nothing
- * to be a share of). `valueOf` reads a field of the same item, stored or worked out.
+ * What a progress field reads as, or null to show nothing: it names no fields, either figure is
+ * missing, or the total is not above zero (so there is nothing to be a share of). `valueOf`
+ * reads a field of the same item, stored or worked out.
  */
 export function fieldProgress(
 	prop: JsonSchemaProperty,
-	value: unknown,
 	valueOf: (key: string) => unknown
 ): FieldProgress | null {
-	const against = progressAgainst(prop);
-	if (against === null) return null;
-	const done = figure(value);
-	const total = figure(valueOf(against));
+	const fields = progressFields(prop);
+	if (fields === null) return null;
+	const done = figure(valueOf(fields.done));
+	const total = figure(valueOf(fields.total));
 	if (done === null || total === null || total <= 0) return null;
 	return { done, total, percent: Math.round(Math.min(Math.max(done / total, 0), 1) * 100) };
 }

@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { uniqueName } from './helpers';
 
-/** A number shown against another number as "14 of 20" with a bar (#346). */
+/** A progress field reads two number fields as "14 of 20" with a bar (#346). */
 
 const itemIds: string[] = [];
 const edgeTypeIds: string[] = [];
@@ -24,7 +24,7 @@ async function makeItem(
 	return id;
 }
 
-test('a number chosen to show against another reads as "14 of 20"', async ({ page, request }) => {
+test('a progress field over two numbers reads as "14 of 20"', async ({ page, request }) => {
 	const label = uniqueName('Run');
 	await page.goto('/library/item-types');
 	await page.getByRole('button', { name: 'New item type', exact: true }).click();
@@ -38,14 +38,18 @@ test('a number chosen to show against another reads as "14 of 20"', async ({ pag
 	await form.getByRole('button', { name: 'Add field', exact: true }).click();
 	await form.getByLabel('Field label').last().fill('Done');
 	await form.getByLabel('Field type').last().selectOption('number');
-	await form.getByLabel('Done: show as progress against').selectOption({ label: 'Planned' });
+	await form.getByRole('button', { name: 'Add field', exact: true }).click();
+	await form.getByLabel('Field label').last().fill('How far');
+	await form.getByLabel('Field type').last().selectOption('progress');
+	await form.getByLabel('How far: done').selectOption({ label: 'Done' });
+	await form.getByLabel('How far: out of').selectOption({ label: 'Planned' });
 
 	const shots = process.env.SHOTS_DIR;
 	if (shots) {
-		await form.getByLabel('Done: show as progress against').scrollIntoViewIfNeeded();
+		await form.getByLabel('How far: out of').scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `${shots}/editor-desktop.png` });
 		await page.setViewportSize({ width: 390, height: 800 });
-		await form.getByLabel('Done: show as progress against').scrollIntoViewIfNeeded();
+		await form.getByLabel('How far: out of').scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `${shots}/editor-phone.png` });
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}
@@ -63,16 +67,17 @@ test('a number chosen to show against another reads as "14 of 20"', async ({ pag
 	});
 
 	await page.goto(`/items/${item}`);
-	const done = page.getByText('Done', { exact: true }).locator('xpath=..');
-	await expect(done).toContainText('14 of 20');
-	await expect(done.getByRole('progressbar', { name: 'Done: 14 of 20' })).toBeVisible();
-	// The total itself stays a plain number.
+	const far = page.getByText('How far', { exact: true }).locator('xpath=..');
+	await expect(far).toContainText('14 of 20');
+	await expect(far.getByRole('progressbar', { name: 'How far: 14 of 20' })).toBeVisible();
+	// The two figures stay plain numbers.
 	await expect(page.getByText('Planned', { exact: true }).locator('xpath=..')).not.toContainText(
 		'of'
 	);
 	if (shots) {
 		await page.screenshot({ path: `${shots}/item-desktop.png` });
 		await page.setViewportSize({ width: 390, height: 800 });
+		await far.scrollIntoViewIfNeeded();
 		await page.screenshot({ path: `${shots}/item-phone.png` });
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}
@@ -109,7 +114,6 @@ test('a worked-out count reads against a total, and past it fills the bar', asyn
 						'x-menagerist': {
 							kind: 'computed',
 							result: 'number',
-							against: 'expected',
 							expression: {
 								v: 1,
 								expr: {
@@ -120,6 +124,11 @@ test('a worked-out count reads against a total, and past it fills the bar', asyn
 								}
 							}
 						}
+					},
+					how_far: {
+						title: 'How far',
+						type: 'null',
+						'x-menagerist': { kind: 'progress', done: 'members', total: 'expected' }
 					}
 				}
 			}
@@ -137,7 +146,7 @@ test('a worked-out count reads against a total, and past it fills the bar', asyn
 		expect(res.status(), await res.text()).toBe(201);
 	}
 	await page.goto(`/items/${series}`);
-	await expect(page.getByText('Members', { exact: true }).locator('xpath=..')).toContainText(
+	await expect(page.getByText('How far', { exact: true }).locator('xpath=..')).toContainText(
 		'2 of 3'
 	);
 
@@ -151,7 +160,7 @@ test('a worked-out count reads against a total, and past it fills the bar', asyn
 		data: { source_id: fourth, target_id: series, type: edgeType.slug }
 	});
 	await page.reload();
-	const members = page.getByText('Members', { exact: true }).locator('xpath=..');
+	const members = page.getByText('How far', { exact: true }).locator('xpath=..');
 	await expect(members).toContainText('4 of 3');
 	await expect(members.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 });
