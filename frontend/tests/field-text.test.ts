@@ -1,4 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
+
+// A value read in a person's own way (dates in their order and zone) is worded with the
+// preferences the contract names, not whatever the machine running the test prefers.
+const prefs = vi.hoisted(() => ({ values: {} as Record<string, unknown> }));
+vi.mock('$lib/preferences.svelte', () => ({
+	preferences: { value: (key: string) => prefs.values[key] }
+}));
+
 import '$lib/field-types';
 import { fieldText } from '../src/lib/field-types';
 import { allCores } from '../src/lib/field-types/core';
@@ -18,6 +26,10 @@ const propOf = (kind: string): JsonSchemaProperty =>
 	});
 
 describe('a field value as plain text (shared/contracts/field-text.json)', () => {
+	beforeAll(() => {
+		prefs.values = contract.preferences;
+	});
+
 	it.each(contract.cases)('words a $kind value $value as $text', ({ kind, value, text }) => {
 		expect(fieldText(propOf(kind), value)).toBe(text);
 	});

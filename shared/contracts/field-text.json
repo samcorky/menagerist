@@ -1,4 +1,9 @@
 {
+  "preferences": {
+    "datetime.date_order": "dmy",
+    "datetime.time_zone": "UTC",
+    "datetime.clock": "24h"
+  },
   "cases": [
     {
       "kind": "text",
