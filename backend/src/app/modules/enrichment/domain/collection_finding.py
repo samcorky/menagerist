@@ -32,6 +32,7 @@ class CollectionFindingKind(StrEnum):
     """What a finding says."""
 
     GAP = "gap"
+    CONNECTION = "connection"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,6 +58,10 @@ class CollectionFinding(Identifiable, Owned, Timestamped):
     A finding is identified by the hub and the kind of work (`key`), so scanning again
     refreshes it rather than adding another, and a person's dismissal outlasts it.
     `owned_item_ids` are their items that are among the works.
+
+    A connection finding says that several people the person has appear in one of
+    their items (a film's cast): `item_id` is that item, `owned_item_ids` the people
+    it is not yet connected to, and `missing` names them as the source does.
     """
 
     kind: CollectionFindingKind
@@ -72,6 +77,8 @@ class CollectionFinding(Identifiable, Owned, Timestamped):
     missing: tuple[MissingRecord, ...]
     owned_item_ids: tuple[uuid.UUID, ...]
     dismissed_at: datetime | None = None
+    # For a connection: the item the people belong with.
+    item_id: uuid.UUID | None = None
 
     @property
     def key(self) -> tuple[str, str, str, str]:
@@ -99,13 +106,16 @@ class CollectionFinding(Identifiable, Owned, Timestamped):
         at_least: bool,
         missing: tuple[MissingRecord, ...],
         owned_item_ids: tuple[uuid.UUID, ...],
+        kind: CollectionFindingKind = CollectionFindingKind.GAP,
+        item_id: uuid.UUID | None = None,
     ) -> CollectionFinding:
-        """Record a gap found for `owner_id`."""
+        """Record what a scan found for `owner_id`."""
         now = datetime.now(UTC)
         return cls(
             id=uuid.uuid7(),
             owner_id=owner_id,
-            kind=CollectionFindingKind.GAP,
+            kind=kind,
+            item_id=item_id,
             provider=provider,
             hub_kind=hub_kind,
             hub_id=hub_id,
@@ -130,6 +140,7 @@ class CollectionFinding(Identifiable, Owned, Timestamped):
         at_least: bool,
         missing: tuple[MissingRecord, ...],
         owned_item_ids: tuple[uuid.UUID, ...],
+        item_id: uuid.UUID | None = None,
     ) -> None:
         """Take what a later scan found, leaving a dismissal as it was."""
         self.hub_title = hub_title
@@ -138,6 +149,8 @@ class CollectionFinding(Identifiable, Owned, Timestamped):
         self.at_least = at_least
         self.missing = missing[:MAX_MISSING]
         self.owned_item_ids = owned_item_ids
+        if item_id is not None:
+            self.item_id = item_id
         self.touch()
 
     def dismiss(self, now: datetime) -> None:

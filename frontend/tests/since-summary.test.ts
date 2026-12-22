@@ -31,14 +31,15 @@ describe('what a count says', () => {
 
 describe('the summary lines', () => {
 	it('has nothing to say when nothing happened', () => {
-		expect(summaryLines([], 0, null)).toEqual([]);
-		expect(summaryLines([count({ items: 0 })], 0, null)).toEqual([]);
+		expect(summaryLines([], 0, 0, null)).toEqual([]);
+		expect(summaryLines([count({ items: 0 })], 0, 0, null)).toEqual([]);
 	});
 
 	it('lists changes, then what is waiting, then an update', () => {
 		const lines = summaryLines(
 			[count({}), count({ action: 'created', cause: 'import', items: 3 })],
 			4,
+			2,
 			{ from: '1.0.0', to: '1.1.0' }
 		);
 
@@ -46,10 +47,12 @@ describe('the summary lines', () => {
 			'12 items enriched',
 			'3 items imported',
 			'4 items waiting for you to look at',
+			'2 new findings in your collection',
 			'Updated to version 1.1.0'
 		]);
 		expect(lines[0].href).toContain('/items?');
-		expect(lines.slice(2).map((l) => l.href)).toEqual(['/sources', '/status']);
-		expect(new Set(lines.map((l) => l.id)).size).toBe(4);
+		expect(lines.slice(2).map((l) => l.href)).toEqual(['/sources', '/sources/findings', '/status']);
+		expect(new Set(lines.map((l) => l.id)).size).toBe(5);
+		expect(summaryLines([], 0, 1, null)[0].text).toBe('1 new finding in your collection');
 	});
 });

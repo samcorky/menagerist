@@ -100,6 +100,34 @@ def test_refreshing_takes_the_new_counts_and_leaves_a_dismissal_alone() -> None:
     assert finding.dismissed_at == NOW
 
 
+def test_a_connection_finding_names_its_item_and_keeps_it_when_refreshed() -> None:
+    """The item the people appear in is kept, and a refresh may name another."""
+    film, other = uuid.uuid4(), uuid.uuid4()
+    finding = _finding(kind=CollectionFindingKind.CONNECTION, item_id=film)
+    assert (finding.kind, finding.item_id) == (CollectionFindingKind.CONNECTION, film)
+
+    finding.refresh(
+        hub_title="Matrix",
+        have=1,
+        total=2,
+        at_least=False,
+        missing=(),
+        owned_item_ids=(),
+    )
+    assert finding.item_id == film
+
+    finding.refresh(
+        hub_title="Matrix",
+        have=1,
+        total=2,
+        at_least=False,
+        missing=(),
+        owned_item_ids=(),
+        item_id=other,
+    )
+    assert finding.item_id == other
+
+
 def test_a_finding_can_be_dismissed_and_restored() -> None:
     """Setting aside is reversible."""
     finding = _finding()

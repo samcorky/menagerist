@@ -53,11 +53,12 @@ export function changeText(count: ChangeCountResponse): string {
 
 /**
  * What to tell a person who has been away: the changes they did not make, what is waiting
- * for them, and a new version of the app. Nothing at all when none of those apply.
+ * for them, what a scan found in their collection, and a new version of the app. Nothing at all when none of those apply.
  */
 export function summaryLines(
 	counts: readonly ChangeCountResponse[],
 	waiting: number,
+	gaps: number,
 	update: { from: string; to: string } | null
 ): SummaryLine[] {
 	const lines: SummaryLine[] = counts
@@ -72,6 +73,13 @@ export function summaryLines(
 			id: 'waiting',
 			text: `${items(waiting)} waiting for you to look at`,
 			href: '/sources'
+		});
+	}
+	if (gaps > 0) {
+		lines.push({
+			id: 'gaps',
+			text: `${gaps} new ${gaps === 1 ? 'finding' : 'findings'} in your collection`,
+			href: '/sources/findings'
 		});
 	}
 	if (update) {

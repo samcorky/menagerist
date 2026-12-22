@@ -62,4 +62,4 @@ class InMemoryCollectionFindingRepository:
             for f in self._findings.values()
             if f.is_dismissed is dismissed and scope.covers(f.owner_id)
         ]
-        return sorted(found, key=lambda f: (f.have - f.total, f.id))
+        return sorted(found, key=lambda f: (f.have - f.total, -f.have, f.id))

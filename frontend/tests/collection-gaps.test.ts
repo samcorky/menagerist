@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { haveOf, missingLine } from '../src/lib/collection-gaps';
+import { connectionLine, haveOf, missingLine } from '../src/lib/collection-gaps';
 
 const gap = (over = {}) => ({
 	have: 2,
@@ -22,6 +22,17 @@ describe('a gap in a collection', () => {
 		);
 		expect(missingLine(gap({ total: 3, have: 2, missing: [{ title: 'Dune Messiah' }] }))).toBe(
 			'Dune Messiah'
+		);
+	});
+});
+
+describe('a connection to make', () => {
+	it('says how many of the people you have are not connected', () => {
+		expect(connectionLine({ have: 2, total: 2, group_label: 'Cast' })).toBe(
+			'2 people you have in cast not connected'
+		);
+		expect(connectionLine({ have: 1, total: 3, group_label: 'Cast' })).toBe(
+			'1 of the 3 people you have in cast not connected'
 		);
 	});
 });

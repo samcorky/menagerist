@@ -12,6 +12,9 @@ from app.entrypoints.api.shared.bridges.enrichment_item_fields import (
     SessionItemFields,
     SessionItemValues,
 )
+from app.entrypoints.api.shared.bridges.graph_item_connections import (
+    SessionItemConnections,
+)
 from app.entrypoints.api.shared.bridges.graph_item_types import SessionItemTypes
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
 from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
@@ -155,6 +158,7 @@ async def work_enrichment_queue(
             get_provider_registry(),
             get_provider_settings(),
             item_types,
+            SessionItemConnections(factory),
         ).handle(ScanItemForGapsCommand(item_id=item_id), owner)
 
     await RunEnrichmentQueue(

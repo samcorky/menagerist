@@ -11,7 +11,9 @@ from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.domain.collection_finding import (
     GAP_HUBS,
     GROUP_CAP,
+    MIN_OWNED,
     CollectionFinding,
+    CollectionFindingKind,
     MissingRecord,
     is_gap,
 )
@@ -22,6 +24,7 @@ from app.modules.enrichment.domain.errors import (
 )
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.enrichment.ports.item_connections import ItemConnections  # noqa: TC001
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
 from app.modules.enrichment.ports.provider_settings import ProviderSettings  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
@@ -31,7 +34,12 @@ from app.shared_kernel.errors import NotFoundError
 
 if TYPE_CHECKING:
     from app.modules.enrichment.application.registry import ProviderRegistry
-    from app.modules.enrichment.domain.provider import Candidate, RelatedRecords
+    from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+    from app.modules.enrichment.domain.provider import (
+        Candidate,
+        RelatedRecords,
+        SourceRecord,
+    )
     from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -64,14 +72,18 @@ class ItemScanOutcome:
 class ScanItemForGaps(
     CommandHandler[EnrichmentUnitOfWork, ScanItemForGapsCommand, ItemScanOutcome]
 ):
-    """Find the gaps around an item's matched records, and keep what is found.
+    """Find the gaps and missing connections around an item, and keep what is found.
 
     For each source the item is matched at, it reads the record's page and then, for
     each collection, director, creator or author it names, that hub's own page, which
     lists every work of that kind. When the person has at least two of them and not
     all, the gap is kept as a finding; one that is closed is removed, and one the
-    person has set aside stays set aside. It changes nothing of the person's own, and
-    no transaction is held while a source is asked.
+    person has set aside stays set aside.
+
+    Where a record names several people the person has as items (a film's cast) and
+    the item is not connected to all of them, that is kept too, as a connection
+    finding, once at least two of them are the person's own. It changes nothing of
+    the person's own, and no transaction is held while a source is asked.
     """
 
     access: ClassVar[Access] = Content(EnrichmentPermission.SOURCE_WRITE)
@@ -83,8 +95,10 @@ class ScanItemForGaps(
         registry: ProviderRegistry,
         settings: ProviderSettings,
         item_types: ItemTypes,
+        connections: ItemConnections,
     ) -> None:
         super().__init__(uow, guard)
+        self._connections = connections
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
@@ -106,7 +120,7 @@ class ScanItemForGaps(
             if provider is None:
                 continue
             try:
-                found += await self._scan(provider, link.kind, link.external_id, actor)
+                found += await self._scan(provider, link, command.item_id, actor)
             except ProviderBusyError as error:
                 return ItemScanOutcome(
                     item_id=command.item_id,
@@ -122,16 +136,92 @@ class ScanItemForGaps(
         )
 
     async def _scan(
-        self, provider: EnrichmentProvider, kind: str, external_id: str, actor: Actor
+        self,
+        provider: EnrichmentProvider,
+        link: EnrichmentLink,
+        item_id: uuid.UUID,
+        actor: Actor,
     ) -> int:
-        """Keep the gaps around one matched record; how many were found."""
-        page = await provider.record(kind, external_id)
+        """Keep the findings around one matched record; how many were found."""
+        page = await provider.record(link.kind, link.external_id)
         found = 0
         for group in page.related:
             if (provider.info.key, group.key) in GAP_HUBS:
                 for hub in group.records:
-                    found += await self._hub(provider, kind, group, hub, actor)
+                    found += await self._hub(provider, link.kind, group, hub, actor)
+            if group.kind == "person":
+                found += await self._people(provider, link, page, group, item_id, actor)
         return found
+
+    async def _people(
+        self,
+        provider: EnrichmentProvider,
+        link: EnrichmentLink,
+        page: SourceRecord,
+        group: RelatedRecords,
+        item_id: uuid.UUID,
+        actor: Actor,
+    ) -> int:
+        """Keep a finding for the group's people the item lacks; 1 if there is one."""
+        scope = self.scope(actor)
+        key = provider.info.key
+        async with self._uow as repos:
+            records = await looked_up(repos, key, "person", list(group.records), scope)
+            existing = await repos.findings.get_by_key(
+                key, link.kind, link.external_id, group.key, scope=scope
+            )
+        # The same person can be listed twice (an actor who also directs).
+        mine = {i: r for r in records for i in r.item_ids if i != item_id}
+        apart = (
+            await self._connections.connected(item_id, list(mine), scope=scope)
+            if mine
+            else set()
+        )
+        unconnected = {i: r for i, r in mine.items() if i not in apart}
+        async with self._uow as repos:
+            if len(mine) < MIN_OWNED or not unconnected:
+                if existing is not None:
+                    await repos.findings.remove(existing)
+                    await self._uow.commit()
+                return 0
+            people = tuple(
+                MissingRecord(
+                    external_id=r.candidate.external_id, title=r.candidate.title
+                )
+                for r in unconnected.values()
+            )
+            if existing is None:
+                await repos.findings.add(
+                    CollectionFinding.create(
+                        actor.id,
+                        provider=key,
+                        hub_kind=link.kind,
+                        hub_id=link.external_id,
+                        hub_title=page.record.title,
+                        group_label=group.label,
+                        work_kind=group.key,
+                        have=len(unconnected),
+                        total=len(mine),
+                        at_least=False,
+                        missing=people,
+                        owned_item_ids=tuple(unconnected),
+                        kind=CollectionFindingKind.CONNECTION,
+                        item_id=item_id,
+                    )
+                )
+            else:
+                existing.refresh(
+                    hub_title=page.record.title,
+                    have=len(unconnected),
+                    total=len(mine),
+                    at_least=False,
+                    missing=people,
+                    owned_item_ids=tuple(unconnected),
+                    item_id=item_id,
+                )
+                await repos.findings.save(existing)
+            await self._uow.commit()
+        return 1
 
     async def _hub(
         self,

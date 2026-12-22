@@ -10,7 +10,7 @@
 		type CollectionFindingResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
-	import { haveOf, missingLine } from '$lib/collection-gaps';
+	import { connectionLine, haveOf, missingLine } from '$lib/collection-gaps';
 	import { isMoving } from '$lib/enrichment-runs';
 	import { sourcesWaiting } from '$lib/sources-waiting.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -20,11 +20,13 @@
 
 	let { count = $bindable(null) }: { count?: number | null } = $props();
 
-	let gaps = $state<CollectionFindingResponse[]>([]);
+	let findings = $state<CollectionFindingResponse[]>([]);
 	let setAside = $state<CollectionFindingResponse[]>([]);
 	let showSetAside = $state(false);
 	let busy = $state(false);
 
+	const gaps = $derived(findings.filter((f) => f.kind === 'gap'));
+	const connections = $derived(findings.filter((f) => f.kind === 'connection'));
 	const scanning = $derived(
 		sourcesWaiting.runs.some((run) => run.kind === 'scan' && isMoving(run))
 	);
@@ -34,7 +36,7 @@
 			listCollectionFindings(),
 			listCollectionFindings({ query: { dismissed: true } })
 		]);
-		if (open.data) gaps = open.data;
+		if (open.data) findings = open.data;
 		if (aside.data) setAside = aside.data;
 		if (open.data) count = open.data.length;
 	}
@@ -82,22 +84,31 @@
 {#snippet row(gap: CollectionFindingResponse, restore: boolean)}
 	<li class="flex items-center gap-2 pr-2">
 		<a
-			href={resolve('/sources/[provider]/[kind]/[id]', {
-				provider: gap.provider,
-				kind: gap.hub_kind,
-				id: gap.hub_id
-			})}
+			href={gap.item_id
+				? resolve('/items/[id]', { id: gap.item_id })
+				: resolve('/sources/[provider]/[kind]/[id]', {
+						provider: gap.provider,
+						kind: gap.hub_kind,
+						id: gap.hub_id
+					})}
 			class="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 hover:bg-accent focus-visible:bg-accent"
 		>
 			<span class="min-w-0 flex-1">
 				<span class="block text-sm font-medium">{gap.hub_title}</span>
-				<span class="block text-xs text-muted-foreground">
-					You have {haveOf(gap)}
-					{gap.group_label.toLowerCase()}
-				</span>
-				<span class="block truncate text-xs text-muted-foreground">
-					Missing: {missingLine(gap)}
-				</span>
+				{#if gap.kind === 'connection'}
+					<span class="block text-xs text-muted-foreground">{connectionLine(gap)}</span>
+					<span class="block truncate text-xs text-muted-foreground">
+						{gap.missing.map((p) => p.title).join(', ')}
+					</span>
+				{:else}
+					<span class="block text-xs text-muted-foreground">
+						You have {haveOf(gap)}
+						{gap.group_label.toLowerCase()}
+					</span>
+					<span class="block truncate text-xs text-muted-foreground">
+						Missing: {missingLine(gap)}
+					</span>
+				{/if}
 			</span>
 			<ArrowRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 		</a>
@@ -138,6 +149,18 @@
 		<p class="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
 			No gaps found yet. Scan your collection to look for them.
 		</p>
+	{/if}
+	{#if connections.length > 0}
+		<h2 class="mt-2 font-medium">Connections you could make</h2>
+		<p class="text-sm text-muted-foreground">
+			Items whose cast or crew include several people you have, but are not connected to them. Open
+			the item to connect them.
+		</p>
+		<ul class="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Connections">
+			{#each connections as connection (connection.id)}
+				{@render row(connection, false)}
+			{/each}
+		</ul>
 	{/if}
 	{#if setAside.length > 0}
 		<Button
