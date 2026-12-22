@@ -300,7 +300,12 @@
 					<Label>Item type</Label>
 					<TypePicker bind:value={selectedType} bind:creating={creatingType} />
 				</div>
-				<AlreadyOwn {name} type={selectedType} typeLabel={chosenType?.label ?? ''} />
+				<AlreadyOwn
+					{name}
+					type={selectedType}
+					typeLabel={chosenType?.label ?? ''}
+					types={nodeTypes}
+				/>
 
 				<!-- Description -->
 				<div class="space-y-2">

@@ -143,7 +143,7 @@ Search the name, description and every text/number detail, including fields abse
 
 Start with an item name and Continue, not a large form. Infer the type, suggest/enrich information, apply defaults and avoid duplicate questions. Optional information can be skipped.
 
-**Already own it.** Adding an item warns when you may have it: on the New item form and in Quick capture, once a type is chosen and the name is typed, "You may already own this: a Book called “Dune”" with an "Open it" link when an item of that type has the same name (case and accents ignored, and only within the chosen type, as a book and a film with one title are not the same thing); and under a source's record, the same line when items are already matched to it. It is only a warning: saving is never held back, as owning two of something is normal.
+**Already own it.** Adding an item warns when you may have it: on the New item form and in Quick capture, once a type is chosen and the name is typed, "You may already own this: a Book called “Dune”" with an "Open it" link when an item of that type has the same name (case and accents ignored, and only within the chosen type, as a book and a film with one title are not the same thing); and under a source's record, the same line when items are already matched to it. It is only a warning: saving is never held back, as owning two of something is normal. A namesake also offers "Add another copy", which opens the Duplicate dialog for the item you have (its choices, and a link back to the original, are the same as on the item page) and, once the copy is made, opens it and leaves the half-filled form or Quick capture sheet behind.
 
 ### 9a. Item Type Detection
 

@@ -412,6 +412,7 @@
 				{name}
 				type={selectedType}
 				typeLabel={types.find((type) => type.slug === selectedType)?.label ?? ''}
+				{types}
 				onopen={close}
 			/>
 
