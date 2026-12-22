@@ -27,6 +27,7 @@ from app.modules.graph.application.aggregate_nodes import (
 from app.modules.graph.application.get_computed_values import (
     GetComputedValues,
     GetComputedValuesQuery,
+    computed_for_cards,
 )
 from app.modules.graph.application.prepare_query import prepare_query
 from app.modules.graph.domain.aggregate import MeasureValue
@@ -415,3 +416,101 @@ async def test_the_item_page_gives_the_same_counts(
         "last": date(2020, 5, 1),
         "plus": Decimal(5),
     }
+
+
+def _shelf(**highlights: str) -> dict[str, Any]:
+    """A type with a worked-out count, a stored number and a bar over the two."""
+    keys = list(highlights.values())
+    return {
+        "type": "object",
+        "properties": {
+            "weight": {"title": "Weight", "type": "number"},
+            "signatures": _computed("Signatures", _related("signed", "in")),
+            "have": {
+                "title": "Have",
+                "type": "null",
+                "x-menagerist": {"kind": "progress", "done": "weight", "total": "x"},
+            },
+        },
+        "x-menagerist": {
+            "version": 1,
+            "highlights": {"card": [{"key": key} for key in keys]},
+        },
+    }
+
+
+async def test_a_page_of_cards_gets_its_worked_out_values_together(
+    world: Callable[[], Awaitable[tuple[GraphRepos, dict[str, Node]]]],
+) -> None:
+    """Only a type whose card shows a worked-out value is worked out, in one go."""
+    repos, nodes = await world()
+    shown = _shelf(count="signatures")
+    plain = _shelf()
+    bar = _shelf(bar="have")
+    bar["properties"]["have"]["x-menagerist"]["total"] = "signatures"
+    stored = _shelf(bar="have")
+    stored["properties"]["have"]["x-menagerist"].update(total="weight")
+    for slug, schema in (
+        ("shelf", shown),
+        ("rack", plain),
+        ("tray", bar),
+        ("crate", stored),
+    ):
+        await repos.node_types.add(
+            NodeType.create(
+                owner_id=OWNER, slug=slug, label=slug.title(), attributes_schema=schema
+            )
+        )
+    made: dict[str, Node] = {}
+    for name, slug in (("S1", "shelf"), ("S2", "shelf"), ("R", "rack"), ("T", "tray")):
+        node = Node.create(owner_id=OWNER, name=name, type=slug, attributes={})
+        await repos.nodes.add(node)
+        made[name] = node
+    stray = Node.create(owner_id=OWNER, name="Stray", type="crate", attributes={})
+    untyped = Node.create(owner_id=OWNER, name="Untyped", type=None, attributes={})
+    for extra in (stray, untyped):
+        await repos.nodes.add(extra)
+    for signer, target in (("Ann", "S1"), ("Ann", "S2"), ("Bob", "S2"), ("Ann", "T")):
+        await repos.edges.add(
+            Edge.create(
+                owner_id=OWNER,
+                source_id=nodes[signer].id,
+                target_id=made[target].id,
+                type="signed",
+                attributes={},
+            )
+        )
+
+    found = await computed_for_cards(
+        repos,
+        [
+            *made.values(),
+            stray,
+            untyped,
+            Node.create(owner_id=OWNER, name="Gone", type="gone"),
+        ],
+        scope=SCOPE,
+        today=TODAY,
+    )
+
+    # The rack shows nothing worked out, a crate's bar reads stored numbers, an untyped
+    # item or one of a type that has gone has no fields.
+    assert set(found) == {made["S1"].id, made["S2"].id, made["T"].id}
+    counts = {
+        name: {v.key: v.value for v in found[made[name].id]}["signatures"]
+        for name in ("S1", "S2", "T")
+    }
+    assert counts == {"S1": Decimal(1), "S2": Decimal(2), "T": Decimal(1)}
+    # The same as the item page gives for one item.
+    item = GetComputedValues(repos, InMemoryAccessGuard(), today=lambda: TODAY)
+    alone = await item.handle(GetComputedValuesQuery(node_id=made["S2"].id), ACTOR)
+    assert found[made["S2"].id] == alone
+
+
+async def test_no_cards_means_nothing_to_work_out(
+    world: Callable[[], Awaitable[tuple[GraphRepos, dict[str, Node]]]],
+) -> None:
+    """An empty page is not worked out."""
+    repos, _ = await world()
+
+    assert await computed_for_cards(repos, [], scope=SCOPE, today=TODAY) == {}

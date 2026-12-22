@@ -1304,6 +1304,7 @@
 				<span class="shrink-0">{candidate.name}</span>
 				<NodeSummary
 					attributes={candidate.attributes}
+					computed={candidate.computed}
 					schema={schemaOfType(candidate.type)}
 					surface="picker"
 					size="sm"

@@ -215,14 +215,14 @@ class NodeRepository(Protocol):
 
     async def related_values(
         self,
-        node: Node,
+        nodes: Sequence[Node],
         steps: Collection[Related],
         *,
         scope: ContentFilter,
         relationships: Mapping[str, RelationshipInfo],
         wheres: Mapping[Related, ResolvedQuery] | None = None,
-    ) -> builtins.dict[Related, Value | None]:
-        """What each related step gives for `node`: the live connections it counts.
+    ) -> builtins.dict[uuid.UUID, builtins.dict[Related, Value | None]]:
+        """What each related step gives for each of `nodes`, by node id, in one go.
 
         A connection counts once when it is of the step's relationship (or a subtype)
         in its direction and its far item is live, in `scope` and, when the step has a

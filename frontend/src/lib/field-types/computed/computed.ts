@@ -16,6 +16,7 @@ register({
 	canBeSubField: false,
 	valueless: true,
 	searchable: false,
+	highlightable: true,
 	// The tree and its type are set only once the formula is finished; until then the server
 	// refuses the field and says why.
 	toSchema: (f) =>

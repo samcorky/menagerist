@@ -501,9 +501,11 @@ class NodeResponse(BaseModel):
     )
     computed: list[ComputedValueResponse] | None = Field(
         description="Its type's computed fields, worked out as of today (UTC) and "
-        + "never stored, so an age is right on the day it is read. Only fetching or "
-        + "updating one item fills it in; null where the response does not say, as in "
-        + "a list, and empty for an item whose type has none.",
+        + "never stored, so an age is right on the day it is read. Fetching or "
+        + "updating one item fills it in. A list or search fills it in only for an "
+        + "item whose type shows a computed field on its cards (a card highlight, or "
+        + "a progress highlight that reads one); null where the response does not "
+        + "say, and empty for an item whose type has none.",
         default=None,
     )
     source_picture: NodeSourcePictureResponse | None = Field(
@@ -746,6 +748,7 @@ class NodeSearchResponse(BaseModel):
                     node,
                     cover=result.covers.get(node.id),
                     source_picture=result.source_pictures.get(node.id),
+                    computed=result.computed.get(node.id),
                 )
                 for node in result.items
             ],

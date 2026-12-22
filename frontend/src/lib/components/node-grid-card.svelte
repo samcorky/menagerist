@@ -173,7 +173,13 @@
 					</div>
 				{/if}
 				<div class="mt-1 empty:hidden">
-					<NodeSummary attributes={item.attributes} {schema} surface="grid" size="sm" />
+					<NodeSummary
+						attributes={item.attributes}
+						computed={item.computed}
+						{schema}
+						surface="grid"
+						size="sm"
+					/>
 				</div>
 				{#if match}
 					<p
