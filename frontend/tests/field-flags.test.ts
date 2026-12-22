@@ -22,8 +22,22 @@ describe('flagsFor', () => {
 
 	it('offers nothing on kinds that need more room', () => {
 		for (const kind of ['longtext', 'group', 'list', 'checklist', 'cron', 'opaque', 'timezone']) {
-			expect(flagsFor(kind)).toEqual([]);
+			expect(flagsFor(kind).map((f) => f.member)).not.toContain('capture');
 		}
+	});
+
+	it('offers hiding on the item page for any kind with something to show, but not settings', () => {
+		for (const kind of ['text', 'longtext', 'group', 'computed', 'progress']) {
+			expect(flagsFor(kind).map((f) => f.member)).toContain('hide_in_view');
+		}
+		for (const kind of ['media', 'cron', 'timezone', 'opaque']) {
+			expect(flagsFor(kind).map((f) => f.member)).not.toContain('hide_in_view');
+		}
+	});
+
+	it('names the hidden field on its chip', () => {
+		const hidden = setFlag(textField, 'hide_in_view', true);
+		expect(fieldChips(hidden)).toContain('Hidden on the page');
 	});
 
 	it('lists the fourteen one-line kinds, all registered', () => {
@@ -63,8 +77,9 @@ describe('fieldChips', () => {
 
 describe('the barcode flag', () => {
 	it('is offered on text fields only', () => {
-		expect(flagsFor('text').map((f) => f.member)).toEqual(['capture', 'barcode']);
-		expect(flagsFor('number').map((f) => f.member)).toEqual(['capture']);
+		const members = (kind: string) => flagsFor(kind).map((f) => f.member);
+		expect(members('text')).toContain('barcode');
+		expect(members('number')).not.toContain('barcode');
 	});
 
 	it('shows as a Barcodes chip', () => {

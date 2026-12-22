@@ -100,7 +100,17 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
     check_meta_shape({"properties": {"g": {"x-menagerist": {"columns": ["a", "b"]}}}})
     check_meta_shape({"properties": {"a": {"x-menagerist": {"multiline": True}}}})
     check_meta_shape(
-        {"properties": {"a": {"x-menagerist": {"capture": True, "barcode": True}}}}
+        {
+            "properties": {
+                "a": {
+                    "x-menagerist": {
+                        "capture": True,
+                        "barcode": True,
+                        "hide_in_view": True,
+                    }
+                }
+            }
+        }
     )
     check_meta_shape(
         {"properties": {"a": {"x-menagerist": {"done": "x", "total": "y"}}}}
@@ -125,6 +135,7 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
         {"properties": {"a": {"x-menagerist": {"multiline": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"capture": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"barcode": "yes"}}}},
+        {"properties": {"a": {"x-menagerist": {"hide_in_view": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"done": 3}}}},
         {"properties": {"a": {"x-menagerist": {"total": 3}}}},
         {"properties": {"a": {"x-menagerist": {"config": []}}}},

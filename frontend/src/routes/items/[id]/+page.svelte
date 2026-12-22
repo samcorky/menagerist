@@ -46,7 +46,7 @@
 	import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 	import { effectiveSchema, fetchAllNodeTypes } from '$lib/node-types';
 	import { fetchItemsById } from '$lib/fetch-items';
-	import { mergeAttributeSchemas, readSchemaMeta } from '$lib/schema-meta';
+	import { mergeAttributeSchemas, readPropMeta, readSchemaMeta } from '$lib/schema-meta';
 	import { normalise, isSectionItem } from '$lib/layout';
 	import { coreForProp } from '$lib/field-types';
 	import { formatDateTime, formatRelativeTime } from '$lib/format-date';
@@ -1154,7 +1154,7 @@
 				? undefined
 				: computed
 			: attributeRows.find((r) => r.key === key)?.value}
-		{#if rawValue !== undefined || progress}
+		{#if (rawValue !== undefined || progress) && readPropMeta(prop).hide_in_view !== true}
 			{@const desc = coreForProp(prop)}
 			{@const ViewWidget = desc?.ViewWidget}
 			<!-- A location carries a map, which on a phone needs the whole width. -->
