@@ -5,6 +5,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -77,6 +80,7 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, FILM)

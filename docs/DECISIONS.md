@@ -3211,3 +3211,15 @@ The status page warns when a scheduled job has not succeeded for too long (#341)
 Only a success counts, by schedule or by hand. A job that has never succeeded counts from its oldest kept run, and one with no runs, no schedule or its schedule switched off is left alone, because a fresh install looks the same as a fault. Every rule stays warn-only, so none of them can make `/health/ready` unready.
 
 An operator can switch any rule off with `MENAGERIST_SCHEDULER_DISABLED_HEALTH_RULES` (a CSV of `overdue`, `backlog`, `stuck`, `failing`, `stale`); a switched-off rule shows as passing, not missing, so the page keeps its shape. Rules contributed by other modules, and a per-job fail severity, are deliberately not built yet: nothing needs them, and a fail can pull the container out of a load balancer, which needs its own decision.
+
+## A scan finds gaps in what a person collects (2026-12-22)
+
+The background check for missing things across a whole collection (#1515) starts with gaps: a collection, director or author the person has several works of but not all. It only finds; nothing in their items changes.
+
+- **It is a third kind of run** (`scan`) in the enrichment queue, so pause, cancel, throttling, a busy source's wait and picking up where it left off are the queue's own. Starting one (`POST /enrichment/findings/scan`) covers the person's matched items, oldest first, up to the run's limit. A scan has no matches to confirm, so it adds nothing to "Waiting for you"; its results are the gaps it recorded.
+- **Hubs are named, not guessed.** For each matched record the scan reads the record's page, and for each *collection* (TMDB), *director* or *creator* (TMDB) or *author* (Open Library) it names, that hub's own page, which lists every work of the item's kind. Cast and other groups are not hubs: nobody collects every actor. Which groups count is a short list (`GAP_HUBS`) so another source is one line.
+- **A gap needs at least two owned.** One film by a director with fifty says nothing about what the person collects. A work held as another edition of the same book counts as held, as on a record's page.
+- **A finding is the hub and the kind of work**, not an item, so three films of one collection give one finding that each scan refreshes. A closed gap removes its finding. Sources show at most 20 of a group, so a full group with no stated total is shown as "of 20 or more".
+- **Dismissing outlasts a scan.** A dismissed finding is refreshed but stays dismissed, and can be restored. No transaction is held while a source is asked.
+- **Not backed up:** findings are found again by a scan, so like runs they are skipped; a restore loses what was dismissed.
+- **Not yet:** connections between things the person already has (including a film and the actors they own), which follow in the same scan, and the page for the findings.

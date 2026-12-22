@@ -26,6 +26,7 @@ const run = (id: string, over: Record<string, unknown>) => ({
 	to_fill: 0,
 	filled: 0,
 	found_nothing: 0,
+	found: 0,
 	failed: 0,
 	created_at: '2026-12-18T09:00:00Z',
 	started_at: '2026-12-18T09:00:00Z',

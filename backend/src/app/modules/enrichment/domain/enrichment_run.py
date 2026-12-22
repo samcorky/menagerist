@@ -19,6 +19,7 @@ class RunKind(StrEnum):
 
     LINK = "link"
     FILL = "fill"
+    SCAN = "scan"
 
 
 class EnrichmentRunStatus(StrEnum):
@@ -64,7 +65,8 @@ class ItemResult:
     source (empty when it was not one) with why. `fill` names the item fields a fill
     run found something to write into and nothing has yet written, and `written`
     those a person's apply then wrote, which it takes out of `fill`. `reviewed`
-    takes it off the list of items waiting for the person.
+    takes it off the list of items waiting for the person. A scan run's `found` counts
+    the gaps it recorded for the item.
     """
 
     item_id: uuid.UUID
@@ -74,6 +76,7 @@ class ItemResult:
     fill: tuple[str, ...] = ()
     written: tuple[str, ...] = ()
     reviewed: bool = False
+    found: int = 0
 
     @property
     def needs_review(self) -> bool:
@@ -157,8 +160,15 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
 
     @property
     def to_review(self) -> int:
-        """How many items wait for the person."""
+        """How many items wait for the person; a scan has no matches to confirm."""
+        if self.kind is RunKind.SCAN:
+            return 0
         return sum(result.needs_review for result in self.results)
+
+    @property
+    def found(self) -> int:
+        """How many gaps a scan recorded."""
+        return sum(result.found for result in self.results)
 
     @property
     def to_fill(self) -> int:
@@ -179,7 +189,7 @@ class EnrichmentRun(Identifiable, Owned, Timestamped):
     def found_nothing(self) -> int:
         """How many items it could do nothing for, with nothing to review."""
         return sum(
-            not (r.linked or r.choose or r.failed or r.fill or r.written)
+            not (r.linked or r.choose or r.failed or r.fill or r.written or r.found)
             for r in self.results
         )
 

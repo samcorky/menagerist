@@ -33852,6 +33852,7 @@
                   "to_fill": 0,
                   "filled": 0,
                   "found_nothing": 9,
+                  "found": 0,
                   "failed": 2,
                   "created_at": "2026-12-04T19:00:00Z",
                   "started_at": "2026-12-04T19:00:00Z",
@@ -33870,6 +33871,7 @@
                       "failed": [],
                       "fill": [],
                       "written": [],
+                      "found": 0,
                       "needs_review": false
                     }
                   ]
@@ -34156,6 +34158,7 @@
                     "done": 84,
                     "failed": 2,
                     "filled": 0,
+                    "found": 0,
                     "found_nothing": 9,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "kind": "link",
@@ -34398,6 +34401,7 @@
                   "done": 84,
                   "failed": 2,
                   "filled": 0,
+                  "found": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -34407,6 +34411,7 @@
                       "choose": [],
                       "failed": [],
                       "fill": [],
+                      "found": 0,
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -34653,6 +34658,7 @@
                   "done": 84,
                   "failed": 2,
                   "filled": 0,
+                  "found": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -34662,6 +34668,7 @@
                       "choose": [],
                       "failed": [],
                       "fill": [],
+                      "found": 0,
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -34898,6 +34905,7 @@
                   "done": 84,
                   "failed": 2,
                   "filled": 0,
+                  "found": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -34907,6 +34915,7 @@
                       "choose": [],
                       "failed": [],
                       "fill": [],
+                      "found": 0,
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -35143,6 +35152,7 @@
                   "done": 84,
                   "failed": 2,
                   "filled": 0,
+                  "found": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -35152,6 +35162,7 @@
                       "choose": [],
                       "failed": [],
                       "fill": [],
+                      "found": 0,
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -35401,6 +35412,7 @@
                     "done": 84,
                     "failed": 2,
                     "filled": 0,
+                    "found": 0,
                     "found_nothing": 9,
                     "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                     "kind": "link",
@@ -35410,6 +35422,7 @@
                         "choose": [],
                         "failed": [],
                         "fill": [],
+                        "found": 0,
                         "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                         "linked": [
                           {
@@ -35874,6 +35887,7 @@
                   "done": 84,
                   "failed": 2,
                   "filled": 0,
+                  "found": 0,
                   "found_nothing": 9,
                   "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "kind": "link",
@@ -35883,6 +35897,7 @@
                       "choose": [],
                       "failed": [],
                       "fill": [],
+                      "found": 0,
                       "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                       "linked": [
                         {
@@ -36048,6 +36063,851 @@
                       "status": 500,
                       "detail": "An unexpected error occurred.",
                       "instance": "https://menagerist.example/api/v1/enrichment/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/findings": {
+      "get": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "List Collection Findings",
+        "description": "List what scans of your collection found, the biggest gaps first.\n\n**Requires permission:** `enrichment:source:read`",
+        "operationId": "list_collection_findings",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dismissed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Whether to list those you set aside rather than the rest.",
+              "default": false,
+              "title": "Dismissed"
+            },
+            "description": "Whether to list those you set aside rather than the rest."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionFindingResponse"
+                  },
+                  "title": "Response List Collection Findings",
+                  "description": "Each entry is a `CollectionFindingResponse`."
+                },
+                "example": [
+                  {
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                    "kind": "gap",
+                    "provider": "open_library",
+                    "hub_kind": "author",
+                    "hub_id": "OL79034A",
+                    "hub_title": "Frank Herbert",
+                    "group_label": "Books",
+                    "work_kind": "book",
+                    "have": 2,
+                    "total": 6,
+                    "at_least": false,
+                    "missing": [
+                      {
+                        "external_id": "OL893415W",
+                        "title": "Children of Dune",
+                        "details": [
+                          "Frank Herbert, 1976"
+                        ],
+                        "url": "https://openlibrary.org/works/OL893415W"
+                      }
+                    ],
+                    "owned_item_ids": [
+                      "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                    ],
+                    "updated_at": "2026-12-22T12:00:00Z"
+                  }
+                ]
+              }
+            },
+            "links": {
+              "DismissCollectionFinding": {
+                "operationId": "dismiss_collection_finding",
+                "parameters": {
+                  "finding_id": "$response.body#/0/id"
+                },
+                "description": "Dismiss collection finding with the id from this response."
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:read"
+      }
+    },
+    "/api/v1/enrichment/findings/scan": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Start Collection Scan",
+        "description": "Scan the items you have matched to a source for gaps, in the background.\n\nEach item's sources are asked what is linked to its record (the collection a film\nis part of, its director, a book's author) and what you have of those. A gap is\nkept when you have at least two of a group and not all. Nothing in your items\nchanges. It is a run like any other: it can be paused, resumed and cancelled.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "start_collection_scan",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                },
+                "example": {
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "link",
+                  "status": "running",
+                  "total": 120,
+                  "done": 84,
+                  "linked": 61,
+                  "to_review": 14,
+                  "to_fill": 0,
+                  "filled": 0,
+                  "found_nothing": 9,
+                  "found": 0,
+                  "failed": 2,
+                  "created_at": "2026-12-04T19:00:00Z",
+                  "started_at": "2026-12-04T19:00:00Z",
+                  "results": [
+                    {
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                      "linked": [
+                        {
+                          "provider": "wikidata",
+                          "external_id": "Q190192",
+                          "title": "Dune",
+                          "made_at": "2026-12-05T12:00:03Z"
+                        }
+                      ],
+                      "choose": [],
+                      "failed": [],
+                      "fill": [],
+                      "written": [],
+                      "found": 0,
+                      "needs_review": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value is not acceptable; the detail says which.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ValidationError",
+                  "status": 400,
+                  "detail": "Match some items to a source first.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/scan"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/findings/{finding_id}/dismiss": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Dismiss Collection Finding",
+        "description": "Set a finding aside. A later scan refreshes it but does not bring it back.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "dismiss_collection_finding",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "finding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The finding's id.",
+              "title": "Finding Id"
+            },
+            "description": "The finding's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionFindingResponse"
+                },
+                "example": {
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "gap",
+                  "provider": "open_library",
+                  "hub_kind": "author",
+                  "hub_id": "OL79034A",
+                  "hub_title": "Frank Herbert",
+                  "group_label": "Books",
+                  "work_kind": "book",
+                  "have": 2,
+                  "total": 6,
+                  "at_least": false,
+                  "missing": [
+                    {
+                      "external_id": "OL893415W",
+                      "title": "Children of Dune",
+                      "details": [
+                        "Frank Herbert, 1976"
+                      ],
+                      "url": "https://openlibrary.org/works/OL893415W"
+                    }
+                  ],
+                  "owned_item_ids": [
+                    "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                  ],
+                  "updated_at": "2026-12-22T12:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a finding does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "FindingNotFoundError",
+                  "status": 404,
+                  "detail": "Finding not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/dismiss"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "enrichment:source:write"
+      }
+    },
+    "/api/v1/enrichment/findings/{finding_id}/restore": {
+      "post": {
+        "tags": [
+          "v1",
+          "Enrichment"
+        ],
+        "summary": "Restore Collection Finding",
+        "description": "Bring a finding you set aside back.\n\n**Requires permission:** `enrichment:source:write`",
+        "operationId": "restore_collection_finding",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "finding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The finding's id.",
+              "title": "Finding Id"
+            },
+            "description": "The finding's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionFindingResponse"
+                },
+                "example": {
+                  "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                  "kind": "gap",
+                  "provider": "open_library",
+                  "hub_kind": "author",
+                  "hub_id": "OL79034A",
+                  "hub_title": "Frank Herbert",
+                  "group_label": "Books",
+                  "work_kind": "book",
+                  "have": 2,
+                  "total": 6,
+                  "at_least": false,
+                  "missing": [
+                    {
+                      "external_id": "OL893415W",
+                      "title": "Children of Dune",
+                      "details": [
+                        "Frank Herbert, 1976"
+                      ],
+                      "url": "https://openlibrary.org/works/OL893415W"
+                    }
+                  ],
+                  "owned_item_ids": [
+                    "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+                  ],
+                  "updated_at": "2026-12-22T12:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a finding does not exist or belongs to someone else.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "FindingNotFoundError",
+                  "status": 404,
+                  "detail": "Finding not found.",
+                  "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/enrichment/findings/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/restore"
                     }
                   }
                 }
@@ -50491,6 +51351,7 @@
               "done": 84,
               "failed": 2,
               "filled": 0,
+              "found": 0,
               "found_nothing": 9,
               "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
               "kind": "link",
@@ -50500,6 +51361,7 @@
                   "choose": [],
                   "failed": [],
                   "fill": [],
+                  "found": 0,
                   "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                   "linked": [
                     {
@@ -52682,6 +53544,157 @@
         "examples": [
           {
             "count": 1234
+          }
+        ]
+      },
+      "CollectionFindingKind": {
+        "type": "string",
+        "enum": [
+          "gap"
+        ],
+        "title": "CollectionFindingKind",
+        "description": "What a finding says."
+      },
+      "CollectionFindingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The finding's id."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CollectionFindingKind",
+            "description": "What it says; a gap so far."
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "Key of the source."
+          },
+          "hub_kind": {
+            "type": "string",
+            "title": "Hub Kind",
+            "description": "Kind of the record the works belong to, such as a collection or an author."
+          },
+          "hub_id": {
+            "type": "string",
+            "title": "Hub Id",
+            "description": "The source's id for that record."
+          },
+          "hub_title": {
+            "type": "string",
+            "title": "Hub Title",
+            "description": "Its name, such as the author's."
+          },
+          "group_label": {
+            "type": "string",
+            "title": "Group Label",
+            "description": "What the works are called, such as Books."
+          },
+          "work_kind": {
+            "type": "string",
+            "title": "Work Kind",
+            "description": "Kind of the works at the source."
+          },
+          "have": {
+            "type": "integer",
+            "title": "Have",
+            "description": "How many of the works the person has."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many the source lists."
+          },
+          "at_least": {
+            "type": "boolean",
+            "title": "At Least",
+            "description": "Whether the source may have more than it lists, so the total is a lower bound."
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingRecordResponse"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "Works the person does not have, as many as are kept."
+          },
+          "owned_item_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Owned Item Ids",
+            "description": "The person's items that are among the works."
+          },
+          "dismissed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismissed At",
+            "description": "When it was set aside, or null."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "When a scan last refreshed it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "provider",
+          "hub_kind",
+          "hub_id",
+          "hub_title",
+          "group_label",
+          "work_kind",
+          "have",
+          "total",
+          "at_least",
+          "missing",
+          "owned_item_ids",
+          "updated_at"
+        ],
+        "title": "CollectionFindingResponse",
+        "description": "What a scan found: the person has some of a hub's works but not all.",
+        "examples": [
+          {
+            "at_least": false,
+            "group_label": "Books",
+            "have": 2,
+            "hub_id": "OL79034A",
+            "hub_kind": "author",
+            "hub_title": "Frank Herbert",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+            "kind": "gap",
+            "missing": [
+              {
+                "details": [
+                  "Frank Herbert, 1976"
+                ],
+                "external_id": "OL893415W",
+                "title": "Children of Dune",
+                "url": "https://openlibrary.org/works/OL893415W"
+              }
+            ],
+            "owned_item_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20"
+            ],
+            "provider": "open_library",
+            "total": 6,
+            "updated_at": "2026-12-22T12:00:00Z",
+            "work_kind": "book"
           }
         ]
       },
@@ -58902,6 +59915,70 @@
         "title": "MissedRun",
         "description": "Whether to catch up the latest missed occurrence."
       },
+      "MissingRecordResponse": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id",
+            "description": "The source's id for the record."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "The record's title."
+          },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Details",
+            "description": "Short lines under the title."
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image",
+            "description": "The source's reference to a picture, or null."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The record's page at the source, or null."
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_id",
+          "title",
+          "details"
+        ],
+        "title": "MissingRecordResponse",
+        "description": "A record of a source that the person does not have.",
+        "examples": [
+          {
+            "details": [
+              "Frank Herbert, 1976"
+            ],
+            "external_id": "OL893415W",
+            "title": "Children of Dune",
+            "url": "https://openlibrary.org/works/OL893415W"
+          }
+        ]
+      },
       "NameLookup": {
         "type": "string",
         "enum": [
@@ -63376,6 +64453,11 @@
             "title": "Written",
             "description": "Fields an apply wrote into the item from this run."
           },
+          "found": {
+            "type": "integer",
+            "title": "Found",
+            "description": "Gaps a scan recorded around the item."
+          },
           "needs_review": {
             "type": "boolean",
             "title": "Needs Review",
@@ -63390,6 +64472,7 @@
           "failed",
           "fill",
           "written",
+          "found",
           "needs_review"
         ],
         "title": "RunItemResponse",
@@ -63399,6 +64482,7 @@
             "choose": [],
             "failed": [],
             "fill": [],
+            "found": 0,
             "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "linked": [
               {
@@ -63417,7 +64501,8 @@
         "type": "string",
         "enum": [
           "link",
-          "fill"
+          "fill",
+          "scan"
         ],
         "title": "RunKind",
         "description": "The work a run does on each item."
@@ -63521,6 +64606,11 @@
             "title": "Found Nothing",
             "description": "Items nothing was found for."
           },
+          "found": {
+            "type": "integer",
+            "title": "Found",
+            "description": "Gaps a scan recorded."
+          },
           "failed": {
             "type": "integer",
             "title": "Failed",
@@ -63604,6 +64694,7 @@
           "to_fill",
           "filled",
           "found_nothing",
+          "found",
           "failed",
           "created_at",
           "results"
@@ -63616,6 +64707,7 @@
             "done": 84,
             "failed": 2,
             "filled": 0,
+            "found": 0,
             "found_nothing": 9,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "kind": "link",
@@ -63625,6 +64717,7 @@
                 "choose": [],
                 "failed": [],
                 "fill": [],
+                "found": 0,
                 "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
                 "linked": [
                   {
@@ -63710,6 +64803,11 @@
             "title": "Found Nothing",
             "description": "Items nothing was found for."
           },
+          "found": {
+            "type": "integer",
+            "title": "Found",
+            "description": "Gaps a scan recorded."
+          },
           "failed": {
             "type": "integer",
             "title": "Failed",
@@ -63785,6 +64883,7 @@
           "to_fill",
           "filled",
           "found_nothing",
+          "found",
           "failed",
           "created_at"
         ],
@@ -63796,6 +64895,7 @@
             "done": 84,
             "failed": 2,
             "filled": 0,
+            "found": 0,
             "found_nothing": 9,
             "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
             "kind": "link",

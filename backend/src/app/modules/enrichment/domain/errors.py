@@ -81,5 +81,9 @@ class RunNotFoundError(NotFoundError):
     """Raised when a run does not exist or belongs to someone else."""
 
 
+class FindingNotFoundError(NotFoundError):
+    """Raised when a finding does not exist or belongs to someone else."""
+
+
 class InvalidRunStateError(ConflictError):
     """Raised when a run is not in a state that allows what was asked."""

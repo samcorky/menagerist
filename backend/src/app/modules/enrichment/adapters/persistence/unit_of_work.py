@@ -1,5 +1,8 @@
 from typing import TYPE_CHECKING
 
+from app.modules.enrichment.adapters.persistence.collection_finding_repository import (
+    SqlAlchemyCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.enrichment_link_repository import (
     SqlAlchemyEnrichmentLinkRepository,
 )
@@ -29,6 +32,7 @@ def build_enrichment_repos(session: AsyncSession) -> EnrichmentRepos:
         type_sources=SqlAlchemyTypeSourceRepository(session),
         runs=SqlAlchemyEnrichmentRunRepository(session),
         rejections=SqlAlchemyRejectedMatchRepository(session),
+        findings=SqlAlchemyCollectionFindingRepository(session),
     )
 
 

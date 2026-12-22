@@ -34,6 +34,7 @@ _RESULT_EXAMPLE: dict[str, Any] = {
     "failed": [],
     "fill": [],
     "written": [],
+    "found": 0,
     "needs_review": False,
 }
 _SUMMARY_EXAMPLE: dict[str, Any] = {
@@ -47,6 +48,7 @@ _SUMMARY_EXAMPLE: dict[str, Any] = {
     "to_fill": 0,
     "filled": 0,
     "found_nothing": 9,
+    "found": 0,
     "failed": 2,
     "created_at": _AT,
     "started_at": _AT,
@@ -131,6 +133,7 @@ class RunItemResponse(BaseModel):
     written: list[str] = Field(
         description="Fields an apply wrote into the item from this run."
     )
+    found: int = Field(description="Gaps a scan recorded around the item.")
     needs_review: bool = Field(
         description="Whether the person has something left to do about it."
     )
@@ -156,6 +159,7 @@ class RunItemResponse(BaseModel):
             ],
             fill=list(result.fill),
             written=list(result.written),
+            found=result.found,
             needs_review=result.needs_review,
         )
 
@@ -177,6 +181,7 @@ class RunSummaryResponse(BaseModel):
     )
     filled: int = Field(description="Items an apply has written fields into.")
     found_nothing: int = Field(description="Items nothing was found for.")
+    found: int = Field(description="Gaps a scan recorded.")
     failed: int = Field(
         description="Items a source could not be read for; they are among those "
         + "waiting for the person to try again."
@@ -266,6 +271,7 @@ def _summary(run: EnrichmentRun) -> dict[str, object]:
         "to_fill": run.to_fill,
         "filled": run.filled,
         "found_nothing": run.found_nothing,
+        "found": run.found,
         "failed": run.failed,
         "created_at": run.created_at,
         "started_at": run.started_at,

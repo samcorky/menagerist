@@ -28,6 +28,9 @@ from app.modules.collections.application.purge_expired_collections import (
 )
 from app.modules.collections.domain.collection import Collection, Membership
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -107,6 +110,7 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         collections_repos = CollectionsRepos(
             collections=self.collections, memberships=self.members

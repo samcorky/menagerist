@@ -12,6 +12,9 @@ from app.entrypoints.api.shared.bridges.transfer_targets import (
     in_memory_graph_stores,
 )
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -152,6 +155,7 @@ def _rig(make_world: MakeWorld, sample_pack: SamplePack) -> Rig:
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     return Rig(
         world=world,

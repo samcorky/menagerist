@@ -9,6 +9,9 @@ import pytest
 
 from app.entrypoints.api.shared import enrichment_jobs
 from app.entrypoints.api.shared.job_catalogue import get_job_catalogue
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -114,6 +117,7 @@ async def _planner(
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     uow = create_in_memory_enrichment_uow(repos)
     item_types = InMemoryItemTypes()

@@ -16,6 +16,9 @@ from app.modules.collections.adapters.persistence.unit_of_work import (
 )
 from app.modules.collections.domain.collection import Collection, Membership
 from app.modules.collections.ports.unit_of_work import CollectionsRepos
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -92,6 +95,7 @@ async def test_purging_an_item_clears_memberships_links_and_its_own_media() -> N
         type_sources=InMemoryTypeSourceRepository(),
         runs=InMemoryEnrichmentRunRepository(),
         rejections=InMemoryRejectedMatchRepository(),
+        findings=InMemoryCollectionFindingRepository(),
     )
     for linked in (item, other_item):
         await enrichment.links.add(
@@ -176,6 +180,7 @@ async def test_purging_connections_deletes_their_own_media_only() -> None:
                 type_sources=InMemoryTypeSourceRepository(),
                 runs=InMemoryEnrichmentRunRepository(),
                 rejections=InMemoryRejectedMatchRepository(),
+                findings=InMemoryCollectionFindingRepository(),
             )
         ),
         media_read=read,

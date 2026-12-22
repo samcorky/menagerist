@@ -15,6 +15,9 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_repos,
     get_enrichment_uow,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -60,6 +63,7 @@ class _App:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         self.jobs = InMemoryJobQueue()
         self.review, self.apply = review, apply
@@ -182,6 +186,7 @@ async def test_a_run_reads_back_with_what_became_of_each_item(
         "failed": [{"provider": "open_library", "reason": "It could not be reached."}],
         "fill": [],
         "written": [],
+        "found": 0,
         "needs_review": True,
     }
 

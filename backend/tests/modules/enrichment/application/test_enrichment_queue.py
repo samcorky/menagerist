@@ -7,6 +7,9 @@ from typing import Any, NoReturn
 import pytest
 import time_machine
 
+from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
+    InMemoryCollectionFindingRepository,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repository import (  # noqa: E501
     InMemoryEnrichmentLinkRepository,
 )
@@ -44,6 +47,7 @@ from app.modules.enrichment.application.run_enrichment_queue import (
     RunEnrichmentQueue,
     RunEnrichmentQueueCommand,
 )
+from app.modules.enrichment.application.scan_item_for_gaps import ItemScanOutcome
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.enrichment_run import (
     EnrichmentRun,
@@ -121,6 +125,25 @@ class _Filler:
         return self.found.get(item_id, ())
 
 
+class _Scanner:
+    """Stands in for scanning one item for gaps: each call takes a scripted outcome."""
+
+    def __init__(self) -> None:
+        self.script: dict[uuid.UUID, list[object]] = {}
+        self.calls: list[tuple[uuid.UUID, uuid.UUID]] = []
+
+    async def __call__(self, item_id: uuid.UUID, actor: Actor) -> ItemScanOutcome:
+        """Take the next step scripted for the item; by default one gap is found."""
+        self.calls.append((actor.id, item_id))
+        queued = self.script.get(item_id)
+        step = queued.pop(0) if queued else None
+        if isinstance(step, Exception):
+            raise step
+        if isinstance(step, ItemScanOutcome):
+            return step
+        return ItemScanOutcome(item_id=item_id, found=1)
+
+
 class _Actors:
     def __init__(self) -> None:
         self.gone: set[uuid.UUID] = set()
@@ -140,10 +163,12 @@ class _World:
             type_sources=InMemoryTypeSourceRepository(),
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
+            findings=InMemoryCollectionFindingRepository(),
         )
         self.jobs = InMemoryJobQueue()
         self.linker = _Linker(self)
         self.filler = _Filler()
+        self.scanner = _Scanner()
         self.actors = _Actors()
         self.slept: list[float] = []
 
@@ -182,6 +207,7 @@ class _World:
             self.actors,
             self.linker,
             self.filler,
+            self.scanner,
             self.jobs,
             pause=pause,
         )
@@ -558,3 +584,86 @@ async def test_an_applied_fill_is_noted_and_leaves_the_review_list() -> None:
     assert (done.to_fill, done.filled) == (0, 1)
     with pytest.raises(ValidationError):
         done.mark_written(THREE, ["year"])
+
+
+async def test_a_scan_run_scans_each_item_and_counts_the_gaps() -> None:
+    """It links nothing, and a scan has no matches to confirm."""
+    world = _World()
+    world.scanner.script[TWO] = [ItemScanOutcome(item_id=TWO, found=0)]
+    run = await world.start(ONE, TWO, kind=RunKind.SCAN)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert world.scanner.calls == [(ALICE.id, ONE), (ALICE.id, TWO)]
+    assert world.linker.calls == []
+    assert (done.found, done.linked, done.to_review, done.found_nothing) == (1, 0, 0, 1)
+
+
+async def test_a_scan_that_could_not_read_a_source_says_so_quietly() -> None:
+    """A failure is on the item's result, not a match for the person to confirm."""
+    world = _World()
+    world.scanner.script[ONE] = [
+        ItemScanOutcome(item_id=ONE, failed=(("tmdb", "Down."),))
+    ]
+    run = await world.start(ONE, kind=RunKind.SCAN)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert done.failed == 1
+    assert done.to_review == 0
+
+
+async def test_a_scan_waits_for_a_busy_source_and_tries_the_item_again() -> None:
+    """The gaps found before the pause are not lost: the retry finds them again."""
+    world = _World()
+    world.scanner.script[ONE] = [
+        ItemScanOutcome(item_id=ONE, failed=(("tmdb", "Busy."),), wait=2)
+    ]
+    run = await world.start(ONE, kind=RunKind.SCAN)
+
+    await world.work()
+
+    [result] = (await world.read(run)).results
+    assert world.slept == [2]
+    assert len(world.scanner.calls) == 2
+    assert (result.found, result.failed) == (1, ())
+
+
+@pytest.mark.parametrize(("wait", "tries"), [(3600, 1), (1, 3)])
+async def test_a_scan_does_not_sit_out_a_source_that_stays_busy(
+    wait: int, tries: int
+) -> None:
+    """A long pause, or one that keeps coming, leaves the item with what it found."""
+    world = _World()
+    run = await world.start(ONE, kind=RunKind.SCAN)
+    busy = ItemScanOutcome(item_id=ONE, failed=(("tmdb", "Busy."),), wait=wait)
+    world.scanner.script[ONE] = [busy] * 5
+
+    await world.work()
+
+    assert len(world.scanner.calls) == tries
+    assert (await world.read(run)).failed == 1
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (ItemNotFoundError("gone"), "This item is no longer there."),
+        (RuntimeError("secret path"), "The operation failed unexpectedly."),
+    ],
+)
+async def test_an_item_that_cannot_be_scanned_does_not_stop_the_run(
+    error: Exception, reason: str
+) -> None:
+    """Its reason is worded for a person and the run goes on."""
+    world = _World()
+    world.scanner.script[ONE] = [error]
+    run = await world.start(ONE, TWO, kind=RunKind.SCAN)
+
+    await world.work()
+
+    done = await world.read(run)
+    assert done.results[0].failed == (("", reason),)
+    assert done.results[1].found == 1

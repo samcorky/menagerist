@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+from app.modules.enrichment.ports.collection_finding_repository import (
+    CollectionFindingRepository,
+)
 from app.modules.enrichment.ports.enrichment_link_repository import (
     EnrichmentLinkRepository,
 )
@@ -21,6 +24,7 @@ class EnrichmentRepos:
     type_sources: TypeSourceRepository
     runs: EnrichmentRunRepository
     rejections: RejectedMatchRepository
+    findings: CollectionFindingRepository
 
 
 EnrichmentUnitOfWork = UnitOfWork[EnrichmentRepos]
