@@ -45,7 +45,7 @@ register({
 			default: 'inline'
 		}
 	],
-	formatSummary: (value, prop) =>
+	formatText: (value, prop) =>
 		locationSummary(
 			blurPlace(value, precisionOf(readPropMeta(prop).precision)),
 			displayOf(readPropMeta(prop).display)

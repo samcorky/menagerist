@@ -13,7 +13,7 @@ register({
 	label: 'Checklist',
 	canBeSubField: false,
 	highlightable: true,
-	formatSummary: (value) => {
+	formatText: (value) => {
 		const count = checklistCount(value);
 		return count ? `${count.checked}/${count.total}` : null;
 	},

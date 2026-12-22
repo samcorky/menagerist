@@ -225,7 +225,7 @@ describe('summaryItems', () => {
 		);
 		expect(items.map((i) => i.key)).toEqual(['director', 'stars', 'released']);
 		expect(items[0].text).toBe('Ridley Scott');
-		expect(items[1].text).toBe('4');
+		expect(items[1].text).toBe('4 stars');
 		expect(items[2].text).not.toBe('1979-05-25');
 		expect(items[2].text).toContain('1979');
 	});

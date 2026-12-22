@@ -1,0 +1,170 @@
+{
+  "preferences": {
+    "datetime.date_order": "dmy",
+    "datetime.time_zone": "UTC",
+    "datetime.clock": "24h"
+  },
+  "cases": [
+    {
+      "kind": "text",
+      "value": "Hello",
+      "text": "Hello"
+    },
+    {
+      "kind": "longtext",
+      "value": "Line",
+      "text": "Line"
+    },
+    {
+      "kind": "number",
+      "value": 12,
+      "text": "12"
+    },
+    {
+      "kind": "date",
+      "value": "2024-03-05",
+      "text": "5 Mar 2024"
+    },
+    {
+      "kind": "partialdate",
+      "value": "2024-03",
+      "text": "Mar 2024"
+    },
+    {
+      "kind": "partialdate",
+      "value": "1984",
+      "text": "1984"
+    },
+    {
+      "kind": "duration",
+      "value": 3723,
+      "text": "1:02:03"
+    },
+    {
+      "kind": "money",
+      "value": {
+        "value": 3.5,
+        "currency": "GBP"
+      },
+      "text": "\u00a33.50"
+    },
+    {
+      "kind": "quantity",
+      "value": {
+        "value": 180,
+        "unit": "g"
+      },
+      "text": "180 g"
+    },
+    {
+      "kind": "rating",
+      "value": 4,
+      "text": "4 stars"
+    },
+    {
+      "kind": "rating",
+      "value": 1,
+      "text": "1 star"
+    },
+    {
+      "kind": "boolean",
+      "value": true,
+      "text": "yes"
+    },
+    {
+      "kind": "boolean",
+      "value": false,
+      "text": "no"
+    },
+    {
+      "kind": "choice",
+      "value": "Owned",
+      "text": "Owned"
+    },
+    {
+      "kind": "multichoice",
+      "value": [
+        "CD",
+        "Tape"
+      ],
+      "text": "CD, Tape"
+    },
+    {
+      "kind": "list",
+      "value": [
+        "a",
+        "b"
+      ],
+      "text": "a, b"
+    },
+    {
+      "kind": "checklist",
+      "value": [
+        {
+          "text": "Passport",
+          "done": true
+        },
+        {
+          "text": "Charger"
+        }
+      ],
+      "text": "1/2"
+    },
+    {
+      "kind": "location",
+      "value": {
+        "lat": 51.5,
+        "lon": -0.12,
+        "label": "London"
+      },
+      "text": "London"
+    },
+    {
+      "kind": "url",
+      "value": "https://x.org",
+      "text": "https://x.org"
+    },
+    {
+      "kind": "email",
+      "value": "a@b.c",
+      "text": "a@b.c"
+    },
+    {
+      "kind": "phone",
+      "value": "+441234",
+      "text": "+441234"
+    },
+    {
+      "kind": "timezone",
+      "value": "Europe/London",
+      "text": "Europe/London"
+    },
+    {
+      "kind": "cron",
+      "value": "0 3 * * *",
+      "text": "0 3 * * *"
+    }
+  ],
+  "no_text": [
+    {
+      "kind": "group",
+      "why": "A table has no text of its own: a card shows the latest row's value in the column chosen."
+    },
+    {
+      "kind": "media",
+      "why": "A media set holds files, not a value."
+    },
+    {
+      "kind": "computed",
+      "why": "The server works the value out, so there is nothing stored to word."
+    },
+    {
+      "kind": "progress",
+      "why": "It reads two other fields of the item, so it cannot be worded from a value."
+    },
+    {
+      "kind": "opaque",
+      "why": "Its shape is unknown, so there is no text to give."
+    }
+  ]
+}

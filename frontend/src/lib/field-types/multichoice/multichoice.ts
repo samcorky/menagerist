@@ -21,7 +21,7 @@ register({
 			default: 'chips'
 		}
 	],
-	formatSummary: (value) =>
+	formatText: (value) =>
 		Array.isArray(value) && value.length > 0 ? value.map(String).join(', ') : null,
 	toSchema: (f) => ({
 		title: f.label,

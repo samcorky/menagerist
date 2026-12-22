@@ -64,7 +64,7 @@ export function register(d: FieldTypeDescriptor): void {
 		matches: (prop) => d.fromSchema('_', prop, false) !== null,
 		rank: d.rank,
 		formatError: d.formatError,
-		formatSummary: d.formatSummary,
+		formatText: d.formatText,
 		SummaryWidget: d.SummaryWidget,
 		InputWidget: d.InputWidget,
 		ViewWidget: d.ViewWidget

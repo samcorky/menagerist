@@ -9,6 +9,7 @@ register({
 	canBeSubField: true,
 	highlightable: true,
 	searchable: false,
+	formatText: (value) => (typeof value === 'boolean' ? (value ? 'yes' : 'no') : null),
 	displayOptions: [
 		{
 			key: 'display',

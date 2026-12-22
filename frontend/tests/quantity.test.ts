@@ -61,10 +61,10 @@ describe('quantity descriptor', () => {
 		expect(getDescriptor('quantity')?.canBeSubField).toBe(true);
 	});
 
-	it('formatSummary renders "{value} {unit}" or null when empty', () => {
+	it('formatText renders "{value} {unit}" or null when empty', () => {
 		const desc = getDescriptor('quantity')!;
-		expect(desc.formatSummary?.({ value: 180, unit: 'g' }, quantityProp)).toBe('180 g');
-		expect(desc.formatSummary?.({}, quantityProp)).toBeNull();
+		expect(desc.formatText?.({ value: 180, unit: 'g' }, quantityProp)).toBe('180 g');
+		expect(desc.formatText?.({}, quantityProp)).toBeNull();
 	});
 
 	it('writes the constrained object shape for a new field', () => {

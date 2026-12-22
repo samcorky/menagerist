@@ -69,9 +69,9 @@ describe('multichoice descriptor', () => {
 
 	it('summarises as a comma-separated list, or null when empty', () => {
 		const d = getDescriptor('multichoice')!;
-		expect(d.formatSummary?.(['CD', 'Tape'], prop)).toBe('CD, Tape');
-		expect(d.formatSummary?.([], prop)).toBeNull();
-		expect(d.formatSummary?.(undefined, prop)).toBeNull();
+		expect(d.formatText?.(['CD', 'Tape'], prop)).toBe('CD, Tape');
+		expect(d.formatText?.([], prop)).toBeNull();
+		expect(d.formatText?.(undefined, prop)).toBeNull();
 	});
 
 	it('can only stay multichoice once saved', () => {

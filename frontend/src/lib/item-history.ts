@@ -118,9 +118,7 @@ export function fitsField(value: unknown, prop: JsonSchemaProperty): boolean {
 
 function worded(value: unknown, prop: JsonSchemaProperty | undefined): string {
 	const own =
-		prop && fitsField(value, prop)
-			? descriptorForProp(prop)?.formatSummary?.(value, prop)
-			: undefined;
+		prop && fitsField(value, prop) ? descriptorForProp(prop)?.formatText?.(value, prop) : undefined;
 	return own || historyValue(value);
 }
 

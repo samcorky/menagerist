@@ -97,10 +97,10 @@ describe('money descriptor', () => {
 		expect(getDescriptor('money')?.canBeSubField).toBe(true);
 	});
 
-	it('formatSummary renders the same formatted string as the view, or null when empty', () => {
+	it('formatText renders the same formatted string as the view, or null when empty', () => {
 		const desc = getDescriptor('money')!;
-		expect(desc.formatSummary?.({ value: 45, currency: 'GBP' }, moneyProp)).toBe('£45.00');
-		expect(desc.formatSummary?.({}, moneyProp)).toBeNull();
+		expect(desc.formatText?.({ value: 45, currency: 'GBP' }, moneyProp)).toBe('£45.00');
+		expect(desc.formatText?.({}, moneyProp)).toBeNull();
 	});
 
 	it('writes the constrained object shape for a new field', () => {
