@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FormulaSlot from './formula-slot.svelte';
+	import type { Catalogue } from '$lib/query/fields';
 	import {
 		TYPE_WORDS,
 		describe,
@@ -18,12 +19,14 @@
 		fields,
 		relationships = [],
 		readable = [],
+		catalogue = null,
 		onChange
 	}: {
 		draft: Draft;
 		fields: FieldOption[];
 		relationships?: RelationshipOption[];
 		readable?: ReadableField[];
+		catalogue?: Catalogue | null;
 		onChange: (draft: Draft) => void;
 	} = $props();
 
@@ -38,6 +41,7 @@
 		{fields}
 		{relationships}
 		{readable}
+		{catalogue}
 		label="Work out"
 		{onChange}
 	/>

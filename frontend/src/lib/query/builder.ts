@@ -122,8 +122,8 @@ const CONNECTION_SUBJECTS: Partial<Record<Subject, string>> = {
 };
 
 /** The general subjects a condition row offers: all of an item's, or a connection's few. */
-export function generalSubjects(scope: 'items' | 'connections' = 'items') {
-	if (scope === 'items') return GENERAL_SUBJECTS;
+export function generalSubjects(scope: 'items' | 'connections' | 'linked' = 'items') {
+	if (scope !== 'connections') return GENERAL_SUBJECTS;
 	return GENERAL_SUBJECTS.filter((s) => s.value in CONNECTION_SUBJECTS).map((s) => ({
 		...s,
 		label: CONNECTION_SUBJECTS[s.value as Subject] ?? s.label,
@@ -1078,8 +1078,11 @@ export function isDateCondition(c: Condition): c is DateCondition {
 
 /** What the builder's rows and groups need from the panel. */
 export type BuilderView = {
-	/** What the conditions are about; connections offer only their text, type and fields. */
-	scope?: 'items' | 'connections';
+	/**
+	 * What the conditions are about: items, a connection's own text, type and fields, or linked
+	 * items (an item's own conditions, none about its connections).
+	 */
+	scope?: 'items' | 'connections' | 'linked';
 	catalogue: Catalogue;
 	/** Condition numbers by draft path key. */
 	numbers: Map<string, number>;

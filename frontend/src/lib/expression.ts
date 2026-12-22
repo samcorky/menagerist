@@ -198,7 +198,8 @@ export function describe(
 	if (draft.op === 'field') return fields.find((f) => f.key === draft.key)?.label ?? '…';
 	if (draft.op === 'related') {
 		const name = relationships.find((r) => r.slug === draft.relationship)?.label ?? '…';
-		const where = `${name} connections of this item, ${DIRECTION_WORDS[draft.direction]}`;
+		const narrowed = draft.where && (draft.on ?? 'item') === 'item' ? ', only some of them' : '';
+		const where = `${name} connections of this item, ${DIRECTION_WORDS[draft.direction]}${narrowed}`;
 		if (draft.fn === 'count') return `the number of ${where}`;
 		const field =
 			readable.find((f) => f.key === draft.key && f.on === (draft.on ?? 'item'))?.label ??
