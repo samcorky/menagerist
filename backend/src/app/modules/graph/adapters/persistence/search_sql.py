@@ -23,6 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.modules.graph.adapters.persistence.models import NodeModel
+from app.platform.text_search import has_numbers
 from app.shared_kernel.text import (
     CONTAINS,
     DESCRIPTION,
@@ -95,6 +96,7 @@ def fuzzy_name_match(q: str) -> ColumnElement[bool]:
         wanted.op("<%", is_comparison=True)(name),
         func.word_similarity(wanted, name)
         >= literal(fuzzy_threshold(fuzzy_length(text_)), type_=Float(24)),
+        *has_numbers(func.lower(name), text_),
     )
 
 

@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, or_
 
+from app.shared_kernel.text import numbered_words
+
 if TYPE_CHECKING:
     from sqlalchemy import ColumnElement, SQLColumnExpression
 
@@ -18,6 +20,23 @@ def contains_pattern(q: str) -> str:
     escaped = q.replace(LIKE_ESCAPE, LIKE_ESCAPE * 2)
     escaped = escaped.replace("%", LIKE_ESCAPE + "%").replace("_", LIKE_ESCAPE + "_")
     return f"%{escaped}%"
+
+
+def has_numbers(
+    folded_column: SQLColumnExpression[str] | SQLColumnExpression[str | None],
+    q: str,
+) -> list[ColumnElement[bool]]:
+    """Conditions that every number in `q` is a whole word of `folded_column`.
+
+    `folded_column` is already lower-case and without accents. A close match must hold
+    each number exactly (`numbered_words`), as `is_fuzzy_match` requires in memory.
+    """
+    return [
+        folded_column.op("~", is_comparison=True)(
+            f"(^|[^[:alnum:]]){word}($|[^[:alnum:]])"
+        )
+        for word in numbered_words(q)
+    ]
 
 
 def contains_any(

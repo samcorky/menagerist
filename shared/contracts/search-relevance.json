@@ -245,6 +245,27 @@
       "title": "Alibi",
       "description": null,
       "score": 0
+    },
+    {
+      "name": "a number is not a typo",
+      "query": "episode 3",
+      "title": "Episode 2",
+      "description": null,
+      "score": 0
+    },
+    {
+      "name": "a number in the title is held exactly",
+      "query": "blade runer 2049",
+      "title": "Blade Runner 2049",
+      "description": null,
+      "score": 30
+    },
+    {
+      "name": "another number is not close",
+      "query": "blade runer 2049",
+      "title": "Blade Runner 2077",
+      "description": null,
+      "score": 0
     }
   ]
 }

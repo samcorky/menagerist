@@ -46,6 +46,15 @@ def fuzzy_length(query: str) -> int:
     return sum(char.isalpha() for char in query)
 
 
+def numbered_words(query: str) -> list[str]:
+    """The words of `query` that hold a digit, folded.
+
+    A number is never a typo: "Episode 3" must not find "Episode 2", so a fuzzy match
+    has every one of these in the name as a whole word.
+    """
+    return [w for w in words(fold(query)) if any(char.isdigit() for char in w)]
+
+
 def fuzzy_threshold(length: int) -> float:
     """The `word_similarity` a query of `length` characters must reach."""
     numerator, denominator = _threshold_of(length)
@@ -80,6 +89,8 @@ def is_fuzzy_match(query: str, title: str) -> bool:
     """
     length = fuzzy_length(query)
     if length < MIN_FUZZY_LENGTH:
+        return False
+    if not set(numbered_words(query)) <= set(words(fold(title))):
         return False
     numerator, denominator = _threshold_of(length)
     wanted = set(_trigrams(fold(query.strip())))
