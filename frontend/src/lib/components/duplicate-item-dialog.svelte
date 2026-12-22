@@ -5,7 +5,6 @@
 	import {
 		createEdges,
 		duplicateNode,
-		listNodes,
 		previewDuplicateNode,
 		type EdgeTypeResponse,
 		type NodeResponse,
@@ -18,7 +17,7 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import * as ResponsiveDialog from '$lib/components/ui/responsive-dialog/index.js';
-	import { isNamed } from '$lib/connect-create';
+	import { findNamesake } from '$lib/namesake';
 	import { parentsByType } from '$lib/connection-limits';
 	import {
 		DEFAULT_DUPLICATE_CHOICES,
@@ -121,8 +120,8 @@
 		if (!open || !changed || !slug || !wanted) return;
 		let current = true;
 		const timer = setTimeout(async () => {
-			const result = await listNodes({ query: { type: slug, q: wanted, limit: 50 } });
-			if (current) namesake = result.data?.find((item) => isNamed(item, wanted)) ?? null;
+			const found = await findNamesake(slug, wanted);
+			if (current) namesake = found;
 		}, 200);
 		return () => {
 			current = false;

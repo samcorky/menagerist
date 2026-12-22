@@ -37,6 +37,7 @@
 	import { untrack } from 'svelte';
 	import { textToAsk, type CaptureMatch } from '$lib/capture-matches';
 	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
+	import AlreadyOwn from '$lib/components/already-own.svelte';
 	import CaptureMatches from '$lib/components/capture-matches.svelte';
 
 	const DRAFT_KEY = 'item:new';
@@ -299,6 +300,7 @@
 					<Label>Item type</Label>
 					<TypePicker bind:value={selectedType} bind:creating={creatingType} />
 				</div>
+				<AlreadyOwn {name} type={selectedType} typeLabel={chosenType?.label ?? ''} />
 
 				<!-- Description -->
 				<div class="space-y-2">

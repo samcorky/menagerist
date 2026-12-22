@@ -7,7 +7,7 @@ import { chooseItemType, openQuickCapture, ownedData, uniqueName } from './helpe
  * nothing. The sources are answered by mocks, so the test needs no outside service.
  */
 const ISBN = '9780618968633';
-const { makeItemType, cleanUp } = ownedData();
+const { makeItemType, makeItem, cleanUp } = ownedData();
 
 test.afterEach(({ request }) => cleanUp(request));
 
@@ -123,6 +123,23 @@ test('one match fills the name in, and the saved item is matched to it', async (
 	await expect.poll(() => calls.link.length).toBe(1);
 	expect(calls.link[0]).toEqual({ external_id: 'OL1M' });
 	await expect.poll(() => calls.enrich).toBe(1);
+});
+
+test('a record already matched to an item says you may own it', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Book'));
+	const owned = await makeItem(request, uniqueName('My Hobbit'), type.slug);
+	await mock(page, [{ ...edition('OL1M', 'The Hobbit', '2012'), item_ids: [owned.id] }]);
+
+	const capture = await scan(page, type.label);
+
+	await expect(capture.getByText('Filled from Open Library')).toBeVisible();
+	await expect(capture.getByText('You may already own this.')).toBeVisible();
+	await expect(capture.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+		'href',
+		new RegExp(`/items/${owned.id}$`)
+	);
+	// A warning only: the save is still there.
+	await expect(capture.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });
 
 test('Undo takes the name back and the item is saved on its own', async ({ page, request }) => {

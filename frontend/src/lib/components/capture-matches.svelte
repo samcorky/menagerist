@@ -3,6 +3,7 @@
 	import type { CaptureMatcher } from '$lib/capture-matcher.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
+	import { resolve } from '$app/paths';
 
 	// What a scanned code or a typed name found at the sources: one record for a code in a chosen
 	// type is used straight away, with a line saying where it came from; otherwise the records are
@@ -11,12 +12,15 @@
 		matcher,
 		onuse,
 		onundo,
+		onopen,
 		typeName
 	}: {
 		matcher: CaptureMatcher;
 		/** A record was used, by the person or for them. */
 		onuse: (match: CaptureMatch) => void;
 		onundo: (match: CaptureMatch) => void;
+		/** A link to an item already owned was followed, so a dialog around this can close. */
+		onopen?: () => void;
 		/** The type choosing this record would set, while the item has none. */
 		typeName?: (match: CaptureMatch) => string | undefined;
 	} = $props();
@@ -30,6 +34,23 @@
 		onuse(match);
 	}
 </script>
+
+<!-- Items already matched to the record: a warning, never a block, as two copies are normal. -->
+{#snippet owned(match: CaptureMatch)}
+	{@const ids = match.record.item_ids}
+	{#if ids.length > 0}
+		<p class="text-xs">
+			You may already own this.
+			<a
+				href={resolve('/items/[id]', { id: ids[0] })}
+				class="font-medium underline underline-offset-4 pointer-coarse:inline-block pointer-coarse:py-2"
+				onclick={() => onopen?.()}
+			>
+				{ids.length > 1 ? `Open one of ${ids.length}` : 'Open it'}
+			</a>
+		</p>
+	{/if}
+{/snippet}
 
 {#if matcher.loading}
 	<p role="status" class="flex items-center gap-2 text-sm text-muted-foreground">
@@ -49,6 +70,7 @@
 							{#if typeName?.(match)}
 								· adds as {typeName(match)}{/if}
 						</p>
+						{@render owned(match)}
 					</div>
 					<Button
 						variant="outline"
@@ -85,6 +107,7 @@
 				{#if matchDetail(match)}
 					<p class="truncate text-xs text-muted-foreground">{matchDetail(match)}</p>
 				{/if}
+				{@render owned(match)}
 			</div>
 			<div class="flex shrink-0 items-center gap-1">
 				{#if matcher.matches.length > 1}
