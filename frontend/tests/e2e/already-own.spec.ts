@@ -122,3 +122,49 @@ test('quick capture offers the copy too, and closes behind it', async ({ page, r
 	trackItemFromUrl(page);
 	await expect(capture).toBeHidden();
 });
+
+test('a name a typo away is warned of as something like it, and still saves', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Gadget'));
+	const letters = uniqueName('x')
+		.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])
+		.replace(/\W+/g, '')
+		.toLowerCase();
+	const word = `hobbit${letters}`;
+	const name = `The ${word}`;
+	const existing = await makeItem(request, name, type.slug);
+	// One letter wrong, in the middle of the word.
+	const typo = `${word.slice(0, 5)}x${word.slice(6)}`;
+
+	await page.goto('/items/new');
+	await chooseItemType(page, type.label);
+	await page.getByLabel('Name').fill(typo);
+
+	await expect(
+		page.getByText(`You may already own something like this: a ${type.label} called “${name}”.`)
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+		'href',
+		new RegExp(`/items/${existing.id}$`)
+	);
+
+	// It is not the same thing, so there is no copy of it to add.
+	await expect(page.getByRole('button', { name: 'Add another copy' })).toHaveCount(0);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/own-close-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.screenshot({ path: `${shots}/own-close-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+
+	// A name that has nothing in common clears it, and the save is never held back.
+	await page.getByLabel('Name').fill(uniqueName('Unrelated'));
+	await expect(page.getByText('You may already own')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	trackItemFromUrl(page);
+});
