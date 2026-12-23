@@ -200,3 +200,32 @@ test('a connection added by mistake can be taken away from the history', async (
 		await card.screenshot({ path: `${shots}/phone-history-undo-connection.png` });
 	}
 });
+
+test('a photo taken off an item can be put back from the history', async ({ page, request }) => {
+	const { item, assetId } = await itemWithPhoto(request, makeItem, uniqueName('Photo undo'));
+	const detached = await request.delete(
+		`/api/v1/media/${assetId}/attachments?target_type=node&target_id=${item.id}&attribute_key=cover`
+	);
+	expect(detached.ok(), await detached.text()).toBeTruthy();
+
+	await page.goto(`/items/${item.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+	const newest = card.getByRole('listitem').first();
+	await expect(newest).toContainText('Photo removed: big.png');
+	await newest.getByRole('button', { name: 'Undo this change' }).click();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await card.screenshot({ path: `${shots}/desktop-history-undo-photo.png` });
+	await newest.getByRole('button', { name: 'Undo', exact: true }).click();
+
+	await expect(page.getByText('File put back on the item')).toBeVisible();
+	const held = await request.get(`/api/v1/nodes/${item.id}/media`);
+	expect(held.ok(), await held.text()).toBeTruthy();
+	expect(JSON.stringify(await held.json())).toContain(assetId);
+	await expect(card.getByRole('listitem').first()).toContainText('Put an earlier change back');
+	if (shots) {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: `${shots}/phone-history-undo-photo.png` });
+	}
+});

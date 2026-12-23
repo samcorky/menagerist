@@ -101,7 +101,8 @@
 	const canUndo = (entry: HistoryEntryResponse) =>
 		!undone.has(entry.id) &&
 		((entry.subject_kind === 'item' && entry.action === 'updated') ||
-			entry.subject_kind === 'connection');
+			entry.subject_kind === 'connection' ||
+			entry.subject_kind === 'media');
 
 	// A bulk action can be undone as a whole from any entry of it that has not been put back.
 	const canUndoRun = (entry: HistoryEntryResponse) =>
@@ -120,6 +121,15 @@
 		onchanged?.();
 	}
 
+	const reversal = (entry: HistoryEntryResponse) =>
+		entry.subject_kind === 'media'
+			? entry.action === 'added'
+				? 'file_taken_off'
+				: 'file_put_back'
+			: entry.action === 'added'
+				? 'taken_away'
+				: 'brought_back';
+
 	async function undo(entry: HistoryEntryResponse) {
 		const result = await undoItemChange({
 			path: { node_id: nodeId, history_entry_id: entry.id },
@@ -133,7 +143,7 @@
 			result.data.restored,
 			result.data.skipped,
 			fieldLabel,
-			result.data.reversed ? (entry.action === 'added' ? 'taken_away' : 'brought_back') : null
+			result.data.reversed ? reversal(entry) : null
 		);
 		if (result.data.restored.length > 0 || result.data.reversed)
 			toast.success(title, { description });
