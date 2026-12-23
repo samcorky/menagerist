@@ -191,8 +191,14 @@ export function fieldName(key: string, fieldLabel: (key: string) => string): str
 export function undoSummary(
 	restored: string[],
 	skipped: { field: string; reason: string }[],
-	fieldLabel: (key: string) => string
+	fieldLabel: (key: string) => string,
+	reversed: 'taken_away' | 'brought_back' | null = null
 ): { title: string; description?: string } {
+	if (reversed) {
+		return {
+			title: reversed === 'taken_away' ? 'Connection taken away' : 'Connection brought back'
+		};
+	}
 	const names = (keys: string[]) => keys.map((key) => fieldName(key, fieldLabel)).join(', ');
 	const changed = skipped.filter((item) => item.reason === 'changed_since').map((i) => i.field);
 	const refused = skipped.filter((item) => item.reason !== 'changed_since').map((i) => i.field);

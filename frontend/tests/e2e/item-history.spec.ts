@@ -168,3 +168,35 @@ test('a bulk action can be undone from any item it touched', async ({ page, requ
 		await card.screenshot({ path: `${shots}/phone-history-undo-run.png` });
 	}
 });
+
+test('a connection added by mistake can be taken away from the history', async ({
+	page,
+	request
+}) => {
+	const first = await makeItem(request, uniqueName('Connect undo'));
+	const second = await makeItem(request, uniqueName('Connect undo'));
+	const made = await request.post('/api/v1/edges', {
+		data: { source_id: first.id, target_id: second.id, type: 'owns' }
+	});
+	expect(made.ok(), await made.text()).toBeTruthy();
+	const edge = (await made.json()) as { id: string };
+
+	await page.goto(`/items/${first.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+	const newest = card.getByRole('listitem').first();
+	await newest.getByRole('button', { name: 'Undo this change' }).click();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await card.screenshot({ path: `${shots}/desktop-history-undo-connection.png` });
+	await newest.getByRole('button', { name: 'Undo', exact: true }).click();
+
+	await expect(page.getByText('Connection taken away')).toBeVisible();
+	const gone = await request.get(`/api/v1/edges/${edge.id}`);
+	expect(gone.status()).toBe(404);
+	await expect(card.getByRole('listitem').first()).toContainText('Put an earlier change back');
+	if (shots) {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: `${shots}/phone-history-undo-connection.png` });
+	}
+});

@@ -311,6 +311,15 @@ describe('an undo', () => {
 		expect(told.rows).toHaveLength(1);
 	});
 
+	it('says when a connection was taken away or brought back', () => {
+		expect(undoSummary([], [], context.fieldLabel, 'taken_away').title).toBe(
+			'Connection taken away'
+		);
+		expect(undoSummary([], [], context.fieldLabel, 'brought_back').title).toBe(
+			'Connection brought back'
+		);
+	});
+
 	it('names item fields and field keys the way the history does', () => {
 		expect(fieldName('name', context.fieldLabel)).toBe('Name');
 		expect(fieldName('attributes.year', context.fieldLabel)).toBe('Year');
