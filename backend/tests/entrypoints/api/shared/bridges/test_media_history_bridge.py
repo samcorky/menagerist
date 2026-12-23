@@ -59,6 +59,7 @@ async def test_a_file_on_an_item_is_in_the_items_history() -> None:
     assert entry.kind is HistoryKind.MEDIA_ADDED
     assert entry.owner_id == ALICE
     assert entry.item_ids == (node.id,)
+    assert entry.target_id == node.id
     assert entry.changes == change.changes
 
 

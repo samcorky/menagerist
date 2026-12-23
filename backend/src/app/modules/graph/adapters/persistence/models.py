@@ -308,3 +308,4 @@ class HistoryEntryModel(IdentifiableMixin, OwnedMixin, Base):
     changes: Mapped[dict[str, Any]] = mapped_column(JSONB)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     undoes: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    target_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)

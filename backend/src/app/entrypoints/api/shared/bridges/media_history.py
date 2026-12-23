@@ -62,6 +62,7 @@ class GraphItemHistory:
                 cause=ChangeCause(change.origin.cause),
                 run_id=change.origin.run_id,
                 undoes=change.origin.undoes,
+                target_id=change.target_id,
             )
         )
 

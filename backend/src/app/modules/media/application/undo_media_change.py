@@ -43,6 +43,7 @@ class UndoMediaChangeCommand:
     entry_id: uuid.UUID
     action: MediaAction
     asset_id: uuid.UUID
+    target_type: AttachmentTarget
     target_id: uuid.UUID
     changes: Changes
     run_id: uuid.UUID | None = None
@@ -62,8 +63,7 @@ class UndoMediaChange(
 ):
     """Undo through the ordinary file use cases, so their rules still apply.
 
-    Files on items only: an entry about a connection's file does not say which
-    connection, so it cannot be found again.
+    The file may be on an item or on a connection, as the entry says.
     """
 
     access: ClassVar[Access] = Content(MediaPermission.ITEM_WRITE)
@@ -109,7 +109,7 @@ class UndoMediaChange(
                 return []
             self._guard.assert_can_modify(actor, asset.owner_id)
             found = await repos.attachments.list_for_target(
-                AttachmentTarget.NODE, command.target_id, scope=scope
+                command.target_type, command.target_id, scope=scope
             )
         return [a for a in found if a.asset_id == command.asset_id]
 
@@ -125,7 +125,7 @@ class UndoMediaChange(
         await self._detach.handle(
             DetachMediaCommand(
                 asset_id=command.asset_id,
-                target_type=AttachmentTarget.NODE,
+                target_type=command.target_type,
                 target_id=command.target_id,
                 attribute_key=held[0].attribute_key,
                 origin=origin,
@@ -149,7 +149,7 @@ class UndoMediaChange(
         await self._attach.handle(
             AttachMediaCommand(
                 asset_id=command.asset_id,
-                target_type=AttachmentTarget.NODE,
+                target_type=command.target_type,
                 target_id=command.target_id,
                 attribute_key=AttachmentKey.COVER if was_cover else None,
                 origin=origin,
@@ -219,7 +219,7 @@ class UndoMediaChange(
             await self._set_cover.handle(
                 SetMediaCoverCommand(
                     asset_id=command.asset_id,
-                    target_type=AttachmentTarget.NODE,
+                    target_type=command.target_type,
                     target_id=command.target_id,
                     origin=origin,
                 ),
@@ -229,7 +229,7 @@ class UndoMediaChange(
             await self._clear_cover.handle(
                 ClearMediaCoverCommand(
                     asset_id=command.asset_id,
-                    target_type=AttachmentTarget.NODE,
+                    target_type=command.target_type,
                     target_id=command.target_id,
                     origin=origin,
                 ),

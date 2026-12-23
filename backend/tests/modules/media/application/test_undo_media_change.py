@@ -129,6 +129,7 @@ class World:
                 entry_id=uuid.uuid7(),
                 action=change.action,
                 asset_id=asset.id,
+                target_type=AttachmentTarget.NODE,
                 target_id=self.node_id,
                 changes=change.changes,
                 run_id=run_id,
