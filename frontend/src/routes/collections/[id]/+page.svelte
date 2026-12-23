@@ -125,6 +125,7 @@
 	import AddItemsDialog from '$lib/components/add-items-dialog.svelte';
 	import CollectionCount from '$lib/components/collection-count.svelte';
 	import CollectionTotals from '$lib/components/collection-totals.svelte';
+	import CollectionHistory from '$lib/components/collection-history.svelte';
 	import BackButton from '$lib/components/back-button.svelte';
 	import CollectionSlugField from '$lib/components/collection-slug-field.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -1315,6 +1316,10 @@
 			</div>
 		{:else if loadingDisplay.show}
 			<div class="h-16 animate-pulse rounded-xl bg-muted" aria-hidden="true"></div>
+		{/if}
+
+		{#if collection}
+			<CollectionHistory collectionId={collection.id} />
 		{/if}
 
 		{#if collection && smart}

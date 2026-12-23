@@ -1,6 +1,5 @@
-<script lang="ts">
+<script lang="ts" generics="E extends { id: string; created_at: string }">
 	import { ArrowRight, Undo2 } from '@lucide/svelte';
-	import type { HistoryEntryResponse } from '$lib/api/client';
 	import HistoryValue from '$lib/components/history-value.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { formatDateTime, formatRelativeTime } from '$lib/format-date';
@@ -18,23 +17,23 @@
 		canUndoRun,
 		onundorun
 	}: {
-		told: (ToldEntry & { entry: HistoryEntryResponse })[];
+		told: (ToldEntry & { entry: E })[];
 		hasMore: boolean;
 		loading: boolean;
 		onmore: () => void;
 		/** Whether an entry offers an undo; none do without it. */
-		canUndo?: (entry: HistoryEntryResponse) => boolean;
-		onundo?: (entry: HistoryEntryResponse) => Promise<void>;
+		canUndo?: (entry: E) => boolean;
+		onundo?: (entry: E) => Promise<void>;
 		/** Whether an entry of a bulk action offers to undo all of it. */
-		canUndoRun?: (entry: HistoryEntryResponse) => boolean;
-		onundorun?: (entry: HistoryEntryResponse) => Promise<void>;
+		canUndoRun?: (entry: E) => boolean;
+		onundorun?: (entry: E) => Promise<void>;
 	} = $props();
 
 	let confirming = $state<string | null>(null);
 	let confirmingRun = $state<string | null>(null);
 	let working = $state(false);
 
-	async function undoRun(entry: HistoryEntryResponse) {
+	async function undoRun(entry: E) {
 		working = true;
 		try {
 			await onundorun?.(entry);
@@ -44,7 +43,7 @@
 		}
 	}
 
-	async function undo(entry: HistoryEntryResponse) {
+	async function undo(entry: E) {
 		working = true;
 		try {
 			await onundo?.(entry);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryEntryResponse } from '../src/lib/api/client';
+import type { CollectionHistoryEntryResponse, HistoryEntryResponse } from '../src/lib/api/client';
 import type { JsonSchemaProperty } from '../src/lib/schema-types';
 import {
+	describeCollectionEntry,
 	describeEntry,
 	describeTypeEntry,
 	fieldName,
@@ -373,5 +374,62 @@ describe('undoing a bulk action', () => {
 		});
 		expect(undoRunSummary([item([], true)])).toEqual({ title: 'Put back 1 item' });
 		expect(undoRunSummary([item([])]).title).toBe('Nothing was put back');
+	});
+});
+
+describe('describeCollectionEntry', () => {
+	const made = (
+		action: CollectionHistoryEntryResponse['action'],
+		changes: CollectionHistoryEntryResponse['changes']
+	): CollectionHistoryEntryResponse => ({
+		id: 'c1',
+		action,
+		actor_id: ME,
+		via_token: false,
+		cause: 'edit',
+		run_id: null,
+		changes,
+		undoes: null,
+		created_at: '2026-12-23T10:00:00Z'
+	});
+	const told = (e: CollectionHistoryEntryResponse) => describeCollectionEntry(e, { me: ME });
+
+	it('words a collection made, deleted or restored by its title alone', () => {
+		expect(told(made('created', { name: { new: 'Watchlist' } }))).toMatchObject({
+			title: 'Created',
+			by: 'You',
+			rows: []
+		});
+		expect(told(made('deleted', {})).title).toBe('Deleted');
+		expect(told(made('restored', {})).title).toBe('Restored');
+	});
+
+	it('words items joining or leaving by how many', () => {
+		expect(told(made('items_added', { count: { new: 1 } })).title).toBe('Added 1 item');
+		expect(told(made('items_added', { count: { new: 3 } })).title).toBe('Added 3 items');
+		expect(told(made('items_removed', { count: { old: 2 } })).title).toBe('Removed 2 items');
+	});
+
+	it('lists a change by name, with a condition change as a note', () => {
+		const changed = told(
+			made('updated', {
+				name: { old: 'Watchlist', new: 'Weekend' },
+				definition: { old: { v: 1 }, new: { v: 2 } },
+				slug: { old: 'a', new: 'b' }
+			})
+		);
+
+		expect(changed.title).toBe('Changed');
+		expect(changed.rows).toEqual([
+			{ label: 'Name', was: 'Watchlist', now: 'Weekend' },
+			{ label: 'Conditions', was: null, now: null, notes: ['Changed'] },
+			{ label: 'Link name', was: 'a', now: 'b' }
+		]);
+	});
+
+	it('names a change made another way, and one by someone else', () => {
+		const bulk = { ...made('updated', {}), cause: 'bulk' as const, actor_id: 'other' };
+
+		expect(told(bulk).by).toBe('Someone else, in a bulk action');
 	});
 });
