@@ -202,7 +202,12 @@ function mediaTitle(entry: HistoryEntryResponse): string {
 }
 
 /** What an item's changed field is called, for saying which an undo left alone. */
-export function fieldName(key: string, fieldLabel: (key: string) => string): string {
+export function fieldName(
+	key: string,
+	fieldLabel: (key: string) => string,
+	names: Record<string, string> = {}
+): string {
+	if (key in names) return names[key];
 	if (key.startsWith('attributes.')) return fieldLabel(key.slice('attributes.'.length));
 	// A type's own field, or one of its settings, is named by its key.
 	if (key.startsWith('fields.')) return `Field ${key.slice('fields.'.length)}`;
@@ -215,7 +220,8 @@ export function undoSummary(
 	restored: string[],
 	skipped: { field: string; reason: string }[],
 	fieldLabel: (key: string) => string,
-	reversed: 'taken_away' | 'brought_back' | 'file_taken_off' | 'file_put_back' | null = null
+	reversed: 'taken_away' | 'brought_back' | 'file_taken_off' | 'file_put_back' | null = null,
+	names: Record<string, string> = {}
 ): { title: string; description?: string } {
 	if (reversed) {
 		const titles = {
@@ -226,14 +232,14 @@ export function undoSummary(
 		};
 		return { title: titles[reversed] };
 	}
-	const names = (keys: string[]) => keys.map((key) => fieldName(key, fieldLabel)).join(', ');
+	const named = (keys: string[]) => keys.map((key) => fieldName(key, fieldLabel, names)).join(', ');
 	const changed = skipped.filter((item) => item.reason === 'changed_since').map((i) => i.field);
 	const refused = skipped.filter((item) => item.reason !== 'changed_since').map((i) => i.field);
 	const left = [
-		changed.length ? `${names(changed)} changed again since, so left as it is` : null,
-		refused.length ? `${names(refused)} could not be put back` : null
+		changed.length ? `${named(changed)} changed again since, so left as it is` : null,
+		refused.length ? `${named(refused)} could not be put back` : null
 	].filter((part) => part !== null);
-	const title = restored.length ? `Put back: ${names(restored)}` : 'Nothing was put back';
+	const title = restored.length ? `Put back: ${named(restored)}` : 'Nothing was put back';
 	return left.length ? { title, description: `${left.join('; ')}.` } : { title };
 }
 
@@ -369,6 +375,13 @@ const COLLECTION_FIELDS: Record<string, string> = {
 	summary: 'Totals shown'
 };
 
+/** What an undo names, for a collection's toast. */
+export const COLLECTION_UNDO_NAMES: Record<string, string> = {
+	...COLLECTION_FIELDS,
+	definition: 'Conditions',
+	item_ids: 'Items'
+};
+
 const itemsPhrase = (count: unknown) => {
 	const n = typeof count === 'number' ? count : 0;
 	return `${n} ${n === 1 ? 'item' : 'items'}`;
@@ -388,12 +401,20 @@ export function describeCollectionEntry(
 		case 'restored':
 			return { title: 'Restored', by, rows: [] };
 		case 'items_added':
-			return { title: `Added ${itemsPhrase(entry.changes.count?.new)}`, by, rows: [] };
+			return {
+				title: `${entry.undoes ? 'Put back' : 'Added'} ${itemsPhrase(entry.changes.count?.new)}`,
+				by,
+				rows: []
+			};
 		case 'items_removed':
-			return { title: `Removed ${itemsPhrase(entry.changes.count?.old)}`, by, rows: [] };
+			return {
+				title: `${entry.undoes ? 'Took back' : 'Removed'} ${itemsPhrase(entry.changes.count?.old)}`,
+				by,
+				rows: []
+			};
 		default:
 			return {
-				title: 'Changed',
+				title: entry.undoes ? 'Put an earlier change back' : 'Changed',
 				by,
 				rows: Object.entries(entry.changes).map(([key, change]) =>
 					key === 'definition'
@@ -432,6 +453,12 @@ const PRESET_FIELDS: Record<string, string> = {
 	version: 'Version'
 };
 
+/** What an undo names, for a saved field's toast. */
+export const PRESET_UNDO_NAMES: Record<string, string> = {
+	...PRESET_FIELDS,
+	definition: 'Contents'
+};
+
 /** One entry of a saved field's, group's or list's history, in words. */
 export function describePresetEntry(
 	entry: PresetHistoryEntryResponse,
@@ -443,7 +470,7 @@ export function describePresetEntry(
 	}
 	if (entry.action === 'deleted') return { title: 'Deleted', by, rows: [] };
 	return {
-		title: 'Changed',
+		title: entry.undoes ? 'Put an earlier change back' : 'Changed',
 		by,
 		rows: Object.entries(entry.changes).map(([key, change]) =>
 			key === 'definition'
