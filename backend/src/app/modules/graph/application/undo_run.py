@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.undo_entry import EntryUndoer, EntryUndone
 from app.modules.graph.domain.errors import HistoryEntryNotFoundError
+from app.modules.graph.domain.history import HistoryKind
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -59,9 +60,12 @@ class UndoRun(CommandHandler[GraphUnitOfWork, UndoRunCommand, UndoRunOutcome]):
         if not entries:
             raise HistoryEntryNotFoundError("That bulk action was not found")
         undo_run = uuid.uuid7()
+        # Newest first, except that a deleted type comes back before the items that
+        # lost it, so they can take it again.
+        ordered = sorted(entries, key=lambda e: e.kind is not HistoryKind.TYPE_DELETED)
         done = [
             await self._undoer.undo(entry, actor, scope, run_id=undo_run)
-            for entry in reversed(entries)
+            for entry in ordered
         ]
         return UndoRunOutcome(
             run_id=command.run_id, undo_run_id=undo_run, items=tuple(done)

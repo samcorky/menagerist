@@ -56,6 +56,15 @@ class InMemoryNodeTypeRepository:
             return None
         return nt
 
+    async def get_deleted(
+        self, node_type_id: uuid.UUID, *, scope: ContentFilter
+    ) -> NodeType | None:
+        """Return the node type if it is deleted and inside `scope`, else `None`."""
+        nt = self._node_types.get(node_type_id)
+        if nt is None or not nt.is_deleted or not scope.covers(nt.owner_id):
+            return None
+        return nt
+
     async def get_for_removal(
         self, node_type_id: uuid.UUID, *, scope: ContentFilter
     ) -> NodeType | None:

@@ -8,7 +8,15 @@ import structlog
 
 from app.modules.graph.application.delete_edge import DeleteEdge, DeleteEdgeCommand
 from app.modules.graph.application.restore_edge import RestoreEdge, RestoreEdgeCommand
+from app.modules.graph.application.restore_edge_type import (
+    RestoreEdgeType,
+    RestoreEdgeTypeCommand,
+)
 from app.modules.graph.application.restore_node import RestoreNode, RestoreNodeCommand
+from app.modules.graph.application.restore_node_type import (
+    RestoreNodeType,
+    RestoreNodeTypeCommand,
+)
 from app.modules.graph.application.update_edge import UpdateEdge, UpdateEdgeCommand
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.errors import (
@@ -55,6 +63,8 @@ UNDOABLE: frozenset[tuple[SubjectKind, HistoryKind]] = frozenset(
         (SubjectKind.CONNECTION, HistoryKind.CONNECTION_ADDED),
         (SubjectKind.CONNECTION, HistoryKind.CONNECTION_UPDATED),
         (SubjectKind.CONNECTION, HistoryKind.CONNECTION_REMOVED),
+        (SubjectKind.NODE_TYPE, HistoryKind.TYPE_DELETED),
+        (SubjectKind.EDGE_TYPE, HistoryKind.TYPE_DELETED),
         (SubjectKind.MEDIA, HistoryKind.MEDIA_ADDED),
         (SubjectKind.MEDIA, HistoryKind.MEDIA_UPDATED),
         (SubjectKind.MEDIA, HistoryKind.MEDIA_REMOVED),
@@ -146,6 +156,8 @@ class EntryUndoer:
         delete_edge: DeleteEdge,
         restore_node: RestoreNode,
         restore_edge: RestoreEdge,
+        restore_node_type: RestoreNodeType,
+        restore_edge_type: RestoreEdgeType,
         files: FileUndo | None = None,
     ) -> None:
         self._uow = uow
@@ -155,6 +167,8 @@ class EntryUndoer:
         self._delete_edge = delete_edge
         self._restore_node = restore_node
         self._restore_edge = restore_edge
+        self._restore_node_type = restore_node_type
+        self._restore_edge_type = restore_edge_type
         self._files = files
 
     async def undo(
@@ -219,9 +233,31 @@ class EntryUndoer:
             return _reversed(entry)
         if kind == (SubjectKind.CONNECTION, HistoryKind.CONNECTION_ADDED):
             return await self._take_away(entry, actor, scope, run_id)
+        if entry.kind is HistoryKind.TYPE_DELETED:
+            return await self._restore_type(entry, actor, run_id)
         if entry.subject_kind is SubjectKind.MEDIA:
             return await self._file(entry, actor, run_id)
         return _left(entry, SkipReason.NOT_UNDOABLE)
+
+    async def _restore_type(
+        self, entry: HistoryEntry, actor: Actor, run_id: uuid.UUID | None
+    ) -> EntryUndone:
+        """Bring a deleted item type or connection type back."""
+        if entry.subject_kind is SubjectKind.NODE_TYPE:
+            await self._restore_node_type.handle(
+                RestoreNodeTypeCommand(
+                    node_type_id=entry.subject_id, run_id=run_id, undoes=entry.id
+                ),
+                actor,
+            )
+        else:
+            await self._restore_edge_type.handle(
+                RestoreEdgeTypeCommand(
+                    edge_type_id=entry.subject_id, run_id=run_id, undoes=entry.id
+                ),
+                actor,
+            )
+        return _reversed(entry)
 
     async def _file(
         self, entry: HistoryEntry, actor: Actor, run_id: uuid.UUID | None

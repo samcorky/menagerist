@@ -35,6 +35,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_type_history_use_case,
     get_purge_edge_type_attribute_use_case,
     get_undo_type_change_use_case,
+    get_undo_type_deletion_use_case,
     get_update_edge_type_use_case,
 )
 from app.modules.graph.adapters.api.edge_type.schemas import (
@@ -44,6 +45,7 @@ from app.modules.graph.adapters.api.edge_type.schemas import (
 )
 from app.modules.graph.adapters.api.node.schemas import (
     HistoryEntryResponse,
+    UndoBulkRunResponse,
     UndoRequest,
     UndoResponse,
 )
@@ -74,6 +76,10 @@ from app.modules.graph.application.purge_edge_type_attribute import (
 from app.modules.graph.application.undo_type_change import (
     UndoTypeChange,
     UndoTypeChangeCommand,
+)
+from app.modules.graph.application.undo_type_deletion import (
+    UndoTypeDeletion,
+    UndoTypeDeletionCommand,
 )
 from app.modules.graph.application.update_edge_type import UpdateEdgeType
 from app.modules.graph.domain.errors import (
@@ -369,3 +375,33 @@ async def undo_edge_type_change(
         actor,
     )
     return UndoResponse.from_domain(outcome)
+
+
+@router.post(
+    "/{edge_type_id}/restore",
+    response_model=UndoBulkRunResponse,
+    operation_id="restore_edge_type",
+    responses={
+        **error_response(
+            EdgeTypeNotFoundError,
+            detail="Edge type 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30 not found",
+        ),
+    },
+)
+async def restore_edge_type(
+    edge_type_id: EdgeTypeId,
+    use_case: Annotated[UndoTypeDeletion, Depends(get_undo_type_deletion_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> UndoBulkRunResponse:
+    """Bring a deleted type back, with the items that lost it when it was deleted.
+
+    The type goes first, then each item, so they can take it again. An item that
+    changed since, or cannot be put back, is listed and does not stop the rest.
+    """
+    outcome = await use_case.handle(
+        UndoTypeDeletionCommand(
+            subject_kind=SubjectKind.EDGE_TYPE, type_id=edge_type_id
+        ),
+        actor,
+    )
+    return UndoBulkRunResponse.from_domain(outcome)

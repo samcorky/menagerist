@@ -15,7 +15,9 @@ from app.modules.graph.application.create_edges import CreateEdges, CreateEdgesC
 from app.modules.graph.application.create_node import CreateNode, CreateNodeCommand
 from app.modules.graph.application.delete_edge import DeleteEdge, DeleteEdgeCommand
 from app.modules.graph.application.restore_edge import RestoreEdge
+from app.modules.graph.application.restore_edge_type import RestoreEdgeType
 from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.restore_node_type import RestoreNodeType
 from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
@@ -59,6 +61,8 @@ class World:
             delete_edge=DeleteEdge(self.uow, GUARD),
             restore_node=RestoreNode(self.uow, GUARD),
             restore_edge=RestoreEdge(self.uow, GUARD),
+            restore_node_type=RestoreNodeType(self.uow, GUARD),
+            restore_edge_type=RestoreEdgeType(self.uow, GUARD),
         )
         self.undo = UndoItemChange(self.uow, GUARD, undoer)
         self.undo_run = UndoRun(self.uow, GUARD, undoer)
@@ -324,6 +328,8 @@ async def test_a_file_entry_goes_to_the_file_undo_when_it_is_wired() -> None:
         delete_edge=DeleteEdge(world.uow, GUARD),
         restore_node=RestoreNode(world.uow, GUARD),
         restore_edge=RestoreEdge(world.uow, GUARD),
+        restore_node_type=RestoreNodeType(world.uow, GUARD),
+        restore_edge_type=RestoreEdgeType(world.uow, GUARD),
         files=_Files(),
     )
 
