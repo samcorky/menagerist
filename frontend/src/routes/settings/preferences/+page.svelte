@@ -27,6 +27,7 @@
 	} from '$lib/settings-form';
 	import SettingsSectionNav, { type Section } from '$lib/components/settings-section-nav.svelte';
 	import { desktop } from '$lib/viewport.svelte';
+	import SettingsHistory from '$lib/components/settings-history.svelte';
 	import BackButton from '$lib/components/back-button.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
@@ -268,4 +269,9 @@
 	{:else if !loading && !error}
 		<p class="rounded-xl border p-6 text-muted-foreground">There is nothing to choose yet.</p>
 	{/if}
+	<SettingsHistory
+		kind="mine"
+		refreshKey={preferences.items}
+		title={(key) => preferences.items.find((item) => item.key === key)?.title ?? key}
+	/>
 </Page>

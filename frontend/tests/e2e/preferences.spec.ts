@@ -90,3 +90,31 @@ test('a preference is found in search and opens on its section, focused', async 
 	await expect(page.getByRole('heading', { name: 'Dates and times', level: 2 })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Clock', level: 3 })).toBeFocused();
 });
+
+test('the history lists the persons own changes to their preferences', async ({
+	page,
+	request
+}) => {
+	await request.patch('/api/v1/me/settings', {
+		data: { values: { 'datetime.first_day': 'monday' } }
+	});
+	await request.delete('/api/v1/me/settings/datetime.first_day');
+
+	await page.goto('/settings/preferences');
+	const card = page.getByTestId('settings-history');
+	await card.scrollIntoViewIfNeeded();
+	await card.getByRole('button', { name: 'Show' }).click();
+
+	const entries = card.getByRole('listitem');
+	await expect(entries.first()).toContainText('Back to the default');
+	await expect(entries.first()).toContainText(FIRST_DAY);
+	await expect(entries.nth(1)).toContainText('Changed');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/desktop-preferences-history.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/phone-preferences-history.png` });
+	}
+});

@@ -47,6 +47,7 @@
 		updateBody,
 		type SettingValue
 	} from '$lib/settings-form';
+	import SettingsHistory from '$lib/components/settings-history.svelte';
 	import BackButton from '$lib/components/back-button.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -534,5 +535,12 @@
 				</section>
 			</div>
 		{/if}
+	{/if}
+	{#if canRead}
+		<SettingsHistory
+			kind="instance"
+			refreshKey={items}
+			title={(key) => items.find((item) => item.key === key)?.title ?? key}
+		/>
 	{/if}
 </Page>

@@ -1,4 +1,8 @@
-import type { CollectionHistoryEntryResponse, HistoryEntryResponse } from '$lib/api/client';
+import type {
+	CollectionHistoryEntryResponse,
+	HistoryEntryResponse,
+	SettingsHistoryEntryResponse
+} from '$lib/api/client';
 import { descriptorForProp } from '$lib/field-types';
 import type { JsonSchemaProperty } from '$lib/schema-types';
 
@@ -401,4 +405,21 @@ export function describeCollectionEntry(
 				)
 			};
 	}
+}
+
+/** One entry of the instance's or a person's settings history, in words. */
+export function describeSettingsEntry(
+	entry: SettingsHistoryEntryResponse,
+	context: { me: string | null; title: (key: string) => string }
+): ToldEntry {
+	return {
+		title: entry.action === 'reset' ? 'Back to the default' : 'Changed',
+		by: madeBy(entry, context.me),
+		rows: Object.entries(entry.changes).map(([key, change]) => ({
+			label: context.title(key),
+			was: 'old' in change ? historyValue(change.old) : 'the default',
+			// A reset has no new value: the default applies again.
+			now: 'new' in change ? historyValue(change.new) : 'the default'
+		}))
+	};
 }

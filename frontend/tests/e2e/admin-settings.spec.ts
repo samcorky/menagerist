@@ -237,3 +237,29 @@ test('an administrator turns a source on with its switch, keeps it and resets it
 	await expect(card.getByText('Default', { exact: true }).first()).toBeVisible();
 	await expect(toggle).toHaveAttribute('aria-checked', 'false');
 });
+
+test('the history lists what was saved and reset, newest first', async ({ page, request }) => {
+	await request.patch('/api/v1/settings/instance', { data: { values: { 'backup.keep_last': 4 } } });
+	await request.patch('/api/v1/settings/instance', { data: { values: { 'backup.keep_last': 6 } } });
+	await request.delete('/api/v1/settings/instance/backup.keep_last');
+
+	await page.goto('/settings/server');
+	const card = page.getByTestId('settings-history');
+	await card.scrollIntoViewIfNeeded();
+	await card.getByRole('button', { name: 'Show' }).click();
+
+	const entries = card.getByRole('listitem');
+	await expect(entries.first()).toContainText('Back to the default');
+	await expect(entries.first()).toContainText('Backups to keep');
+	await expect(entries.nth(1)).toContainText('Changed');
+	await expect(entries.nth(1)).toContainText('4');
+	await expect(entries.nth(1)).toContainText('6');
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/desktop-settings-history.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/phone-settings-history.png` });
+	}
+});
