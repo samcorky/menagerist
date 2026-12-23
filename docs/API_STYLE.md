@@ -103,6 +103,21 @@ IBM's handbook prefers an envelope (`{"nodes": [...], "limit": ..., "next": ...}
 - **Money stays per currency** inside each group, and a group where no item has an amount has no currencies.
 - **A grouping field that no longer exists** gives no groups and a warning at `group_by`; a field of any other kind (number, money, date), or a saved field of mixed kinds, is a 400 there.
 
+## Request headers
+
+### `Time-Zone`
+
+Decides what "today" means. The value is an IANA zone name such as `Europe/London`. A missing, malformed or unknown name is not an error: the request falls back to the server's zone (`MENAGERIST_TIME_ZONE`, see [settings](settings.md)). A script with an API token that sends no header therefore gets the server's today.
+
+It changes two kinds of answer:
+
+- **Relative dates** in a condition ("in the last 30 days", "this year") in item search, counts, aggregates, the map, random item, connection search, everything search, and in a smart collection's items, counts and totals.
+- **Computed fields** (`computed`) on `GET /nodes/{id}` and its update. An age or a countdown changes with the date, not with an edit, so these values are part of that response's weak `ETag`: the same item read on two dates has two ETags, and `If-Match` from a read still works on the update because it is built the same way. Lists leave `computed` null.
+
+Only the operations that depend on it declare it, so `openapi.json` and the generated client show it exactly there (for example `list_nodes`, `search_nodes`, `get_node`, `update_node`, `get_collection`). Only requests that read today use it; it does not move the scheduled tasks, which run in the server's zone.
+
+The web app sends it on every request, from the person's chosen zone or else the browser's. Browsers from another origin may send it (it is in the CORS allow list). Anyone writing an integration that acts for a person should pass that person's zone.
+
 ## Conditional requests
 
 `GET` responses carry a weak `ETag` (see [Weak ETags](DECISIONS.md#weak-etags-to-survive-a-compressing-proxy-open-question-76)), `If-None-Match` returns 304, and `PATCH` honours `If-Match` and answers 412 with a problem body and the current `ETag`. A route takes `ConditionalGetDep` or `ConditionalPatchDep`, which declare `If-None-Match` or `If-Match` as parameters so they appear in `openapi.json` and the generated client. The date forms, `If-Modified-Since` and `If-Unmodified-Since`, are honoured but not declared, so the contract steers clients to ETags as IBM recommends.
