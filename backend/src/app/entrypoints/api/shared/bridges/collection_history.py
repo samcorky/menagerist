@@ -93,6 +93,21 @@ class GraphCollectionHistory:
             next=found.next,
         )
 
+    async def get(
+        self, collection_id: uuid.UUID, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> CollectionHistoryEntry | None:
+        """The entry, when it is about the collection and in `scope`."""
+        if self._repos.history is None:
+            return None
+        found = await self._repos.history.get(entry_id, scope=scope)
+        if (
+            found is None
+            or found.subject_kind is not SubjectKind.COLLECTION
+            or found.subject_id != collection_id
+        ):
+            return None
+        return _entry(found)
+
     async def purge(self, collection_id: uuid.UUID) -> None:
         """Remove every entry of the collection."""
         if self._repos.history is not None:

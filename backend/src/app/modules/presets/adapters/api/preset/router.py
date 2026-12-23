@@ -1,6 +1,7 @@
+import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -28,12 +29,15 @@ from app.modules.presets.adapters.api.dependencies import (
     get_get_preset_use_case,
     get_list_preset_history_use_case,
     get_list_presets_use_case,
+    get_undo_preset_change_use_case,
     get_update_preset_use_case,
 )
 from app.modules.presets.adapters.api.preset.schemas import (
     CreatePresetRequest,
     PresetHistoryEntryResponse,
     PresetResponse,
+    PresetUndoRequest,
+    PresetUndoResponse,
     UpdatePresetRequest,
 )
 from app.modules.presets.application.create_preset import CreatePreset
@@ -52,9 +56,15 @@ from app.modules.presets.application.list_presets import (
     ListPresetsQuery,
     PresetSort,
 )
+from app.modules.presets.application.undo_preset_change import (
+    UndoPresetChange,
+    UndoPresetChangeCommand,
+)
 from app.modules.presets.application.update_preset import UpdatePreset
 from app.modules.presets.domain.errors import (
+    HistoryEntryNotFoundError,
     InvalidPresetDefinitionError,
+    NotUndoableError,
     PresetInUseError,
     PresetNotFoundError,
 )
@@ -106,6 +116,41 @@ async def get_preset(
     if earlier := cond.check_get(preset):
         return earlier
     return PresetResponse.from_domain(preset)
+
+
+@router.post(
+    "/{preset_id}/history/{history_entry_id}/undo",
+    response_model=PresetUndoResponse,
+    operation_id="undo_preset_change",
+    responses={
+        **error_response(HistoryEntryNotFoundError, detail="History entry not found"),
+        **error_response(
+            NotUndoableError, detail="Only a change to a saved field can be undone"
+        ),
+        **_NOT_FOUND,
+    },
+)
+async def undo_preset_change(
+    preset_id: PresetId,
+    history_entry_id: Annotated[uuid.UUID, Path(description="The history entry's id.")],
+    use_case: Annotated[UndoPresetChange, Depends(get_undo_preset_change_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    body: Annotated[PresetUndoRequest, Body()] = PresetUndoRequest(),
+) -> PresetUndoResponse:
+    """Put back what an earlier change to this saved field changed, where it stands.
+
+    The undo is a new change that names the one it undoes. A field that has changed
+    again since is left alone and listed under `skipped`.
+    """
+    outcome = await use_case.handle(
+        UndoPresetChangeCommand(
+            preset_id=preset_id,
+            entry_id=history_entry_id,
+            fields=None if body.fields is None else tuple(body.fields),
+        ),
+        actor,
+    )
+    return PresetUndoResponse.from_domain(outcome)
 
 
 @router.get(

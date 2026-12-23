@@ -3,7 +3,7 @@ import json
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -33,6 +33,8 @@ from app.modules.collections.adapters.api.collection.schemas import (
     CollectionCountResponse,
     CollectionHistoryEntryResponse,
     CollectionResponse,
+    CollectionUndoRequest,
+    CollectionUndoResponse,
     CreateCollectionRequest,
     DeletedCollectionResponse,
     RemoveItemsRequest,
@@ -52,6 +54,7 @@ from app.modules.collections.adapters.api.dependencies import (
     get_remove_item_from_collection_use_case,
     get_remove_items_from_collection_use_case,
     get_restore_collection_use_case,
+    get_undo_collection_change_use_case,
     get_update_collection_use_case,
 )
 from app.modules.collections.application.add_items_to_collection import (
@@ -103,12 +106,18 @@ from app.modules.collections.application.restore_collection import (
     RestoreCollection,
     RestoreCollectionCommand,
 )
+from app.modules.collections.application.undo_collection_change import (
+    UndoCollectionChange,
+    UndoCollectionChangeCommand,
+)
 from app.modules.collections.application.update_collection import UpdateCollection
 from app.modules.collections.domain.collection import Collection, CollectionKind
 from app.modules.collections.domain.errors import (
     CollectionKindError,
     CollectionNotFoundError,
+    HistoryEntryNotFoundError,
     InvalidCollectionError,
+    NotUndoableError,
 )
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ConflictError, ValidationError
@@ -324,6 +333,44 @@ async def get_collection(
     ):
         return earlier
     return CollectionResponse.from_domain(summary)
+
+
+@router.post(
+    "/{collection_id}/history/{history_entry_id}/undo",
+    response_model=CollectionUndoResponse,
+    operation_id="undo_collection_change",
+    responses={
+        **error_response(HistoryEntryNotFoundError, detail="History entry not found"),
+        **error_response(
+            NotUndoableError,
+            detail="Only a change to a collection's own details or items can be undone",
+        ),
+        **_NOT_FOUND,
+    },
+)
+async def undo_collection_change(
+    collection_id: CollectionIdPath,
+    history_entry_id: Annotated[uuid.UUID, Path(description="The history entry's id.")],
+    use_case: Annotated[
+        UndoCollectionChange, Depends(get_undo_collection_change_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    body: Annotated[CollectionUndoRequest, Body()] = CollectionUndoRequest(),
+) -> CollectionUndoResponse:
+    """Put back what an earlier change to this collection changed, where it stands.
+
+    The undo is a new change that names the one it undoes. A field that has changed
+    again since is left alone and listed under `skipped`.
+    """
+    outcome = await use_case.handle(
+        UndoCollectionChangeCommand(
+            collection_id=collection_id,
+            entry_id=history_entry_id,
+            fields=None if body.fields is None else tuple(body.fields),
+        ),
+        actor,
+    )
+    return CollectionUndoResponse.from_domain(outcome)
 
 
 @router.get(

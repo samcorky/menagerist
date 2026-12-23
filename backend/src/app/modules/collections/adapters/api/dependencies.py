@@ -54,6 +54,9 @@ from app.modules.collections.application.resolve_collection import (
     ResolveCollectionQuery,
 )
 from app.modules.collections.application.restore_collection import RestoreCollection
+from app.modules.collections.application.undo_collection_change import (
+    UndoCollectionChange,
+)
 from app.modules.collections.application.update_collection import UpdateCollection
 from app.modules.collections.ports.unit_of_work import (
     CollectionsRepos,
@@ -104,6 +107,20 @@ def get_list_collection_history_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListCollectionHistory:
     return ListCollectionHistory(repos, guard)
+
+
+def get_undo_collection_change_use_case(
+    uow: Annotated[CollectionsUnitOfWork, Depends(get_collections_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    update: Annotated[UpdateCollection, Depends(get_update_collection_use_case)],
+    add_items: Annotated[
+        AddItemsToCollection, Depends(get_add_items_to_collection_use_case)
+    ],
+    remove_items: Annotated[
+        RemoveItemsFromCollection, Depends(get_remove_items_from_collection_use_case)
+    ],
+) -> UndoCollectionChange:
+    return UndoCollectionChange(uow, guard, update, add_items, remove_items)
 
 
 def get_get_collection_use_case(

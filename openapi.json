@@ -24768,6 +24768,253 @@
         "x-required-permission": "presets:preset:write"
       }
     },
+    "/api/v1/presets/{preset_id}/history/{history_entry_id}/undo": {
+      "post": {
+        "tags": [
+          "v1",
+          "Presets"
+        ],
+        "summary": "Undo Preset Change",
+        "description": "Put back what an earlier change to this saved field changed, where it stands.\n\nThe undo is a new change that names the one it undoes. A field that has changed\nagain since is left alone and listed under `skipped`.\n\n**Requires permission:** `presets:preset:write`",
+        "operationId": "undo_preset_change",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The saved field's id.",
+              "title": "Preset Id"
+            },
+            "description": "The saved field's id."
+          },
+          {
+            "name": "history_entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The history entry's id.",
+              "title": "History Entry Id"
+            },
+            "description": "The history entry's id."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetUndoRequest",
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetUndoResponse"
+                },
+                "example": {
+                  "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                  "preset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+                  "restored": [
+                    "definition"
+                  ],
+                  "skipped": [
+                    {
+                      "field": "label",
+                      "reason": "changed_since"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when an entry is not a change that can be put back.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NotUndoableError",
+                  "status": 400,
+                  "detail": "Only a change to a saved field can be undone",
+                  "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a preset id does not resolve to a live preset.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "PresetNotFoundError",
+                  "status": 404,
+                  "detail": "Preset 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30 not found",
+                  "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/presets/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "presets:preset:write"
+      }
+    },
     "/api/v1/presets/{preset_id}/history": {
       "get": {
         "tags": [
@@ -44231,6 +44478,274 @@
         "x-required-permission": "collections:collection:write"
       }
     },
+    "/api/v1/collections/{collection_id}/history/{history_entry_id}/undo": {
+      "post": {
+        "tags": [
+          "v1",
+          "Collections"
+        ],
+        "summary": "Undo Collection Change",
+        "description": "Put back what an earlier change to this collection changed, where it stands.\n\nThe undo is a new change that names the one it undoes. A field that has changed\nagain since is left alone and listed under `skipped`.\n\n**Requires permission:** `collections:collection:write`",
+        "operationId": "undo_collection_change",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "history_entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The history entry's id.",
+              "title": "History Entry Id"
+            },
+            "description": "The history entry's id."
+          },
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The collection's id (a UUID) or its slug. A slug is looked up among your own collections.",
+              "examples": [
+                "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                "weekend-watchlist"
+              ],
+              "title": "Collection Id"
+            },
+            "description": "The collection's id (a UUID) or its slug. A slug is looked up among your own collections."
+          },
+          {
+            "name": "Time-Zone",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`).",
+              "title": "Time-Zone"
+            },
+            "description": "An IANA time zone, such as `Europe/London`, for relative dates like 'the last 30 days'. Missing or unknown means the server's zone (`MENAGERIST_TIME_ZONE`)."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionUndoRequest",
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionUndoResponse"
+                },
+                "example": {
+                  "collection_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                  "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                  "restored": [
+                    "description"
+                  ],
+                  "skipped": [
+                    {
+                      "field": "name",
+                      "reason": "changed_since"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when an entry is not a change that can be put back.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NotUndoableError",
+                  "status": 400,
+                  "detail": "Only a change to a collection's own details or items can be undone",
+                  "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested collection does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "CollectionNotFoundError",
+                  "status": 404,
+                  "detail": "Collection 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "collections:collection:write"
+      }
+    },
     "/api/v1/collections/{collection_id}/history": {
       "get": {
         "tags": [
@@ -57010,6 +57525,119 @@
         "title": "CollectionSort",
         "description": "What a list of collections can be sorted by: fields of the response."
       },
+      "CollectionUndoRequest": {
+        "properties": {
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "Only these changed fields (as the entry names them); every change that still stands when omitted."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CollectionUndoRequest",
+        "description": "Which of an entry's changes to put back.",
+        "examples": [
+          {
+            "fields": [
+              "name"
+            ]
+          }
+        ]
+      },
+      "CollectionUndoResponse": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "The entry that was undone."
+          },
+          "collection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Collection Id",
+            "description": "The collection it changed."
+          },
+          "restored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restored",
+            "description": "The fields put back."
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionUndoSkipped"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "The fields left alone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "collection_id",
+          "restored",
+          "skipped"
+        ],
+        "title": "CollectionUndoResponse",
+        "description": "What an undo put back and what it left alone.",
+        "examples": [
+          {
+            "collection_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+            "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+            "restored": [
+              "description"
+            ],
+            "skipped": [
+              {
+                "field": "name",
+                "reason": "changed_since"
+              }
+            ]
+          }
+        ]
+      },
+      "CollectionUndoSkipped": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "The changed field, as the entry names it."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SkipReason",
+            "description": "`changed_since`: it has changed again. `not_undoable`: it cannot be set back. `not_allowed`: putting it back was refused."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "CollectionUndoSkipped",
+        "description": "A change left alone, and why.",
+        "examples": [
+          {
+            "field": "name",
+            "reason": "changed_since"
+          }
+        ]
+      },
       "ColumnMappingEntry": {
         "properties": {
           "column": {
@@ -66191,10 +66819,11 @@
         "type": "string",
         "enum": [
           "edit",
-          "import"
+          "import",
+          "undo"
         ],
         "title": "PresetCause",
-        "description": "Why: a person's edit, or an import of presets."
+        "description": "Why: a person's edit, an import of presets, or putting a change back."
       },
       "PresetHistoryEntryResponse": {
         "properties": {
@@ -66231,6 +66860,19 @@
             "type": "object",
             "title": "Changes",
             "description": "Each changed value with what it was (`old`) and became (`new`); a missing `old` means added and a missing `new` removed."
+          },
+          "undoes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undoes",
+            "description": "The entry this one puts back, when it is an undo."
           },
           "created_at": {
             "type": "string",
@@ -66386,6 +67028,119 @@
         ],
         "title": "PresetSort",
         "description": "What a list of saved fields can be sorted by: fields of the response."
+      },
+      "PresetUndoRequest": {
+        "properties": {
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "Only these changed fields (as the entry names them); every change that still stands when omitted."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PresetUndoRequest",
+        "description": "Which of an entry's changes to put back.",
+        "examples": [
+          {
+            "fields": [
+              "label"
+            ]
+          }
+        ]
+      },
+      "PresetUndoResponse": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "The entry that was undone."
+          },
+          "preset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Preset Id",
+            "description": "The saved field it changed."
+          },
+          "restored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restored",
+            "description": "The fields put back."
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/PresetUndoSkipped"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "The fields left alone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "preset_id",
+          "restored",
+          "skipped"
+        ],
+        "title": "PresetUndoResponse",
+        "description": "What an undo put back and what it left alone.",
+        "examples": [
+          {
+            "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+            "preset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+            "restored": [
+              "definition"
+            ],
+            "skipped": [
+              {
+                "field": "label",
+                "reason": "changed_since"
+              }
+            ]
+          }
+        ]
+      },
+      "PresetUndoSkipped": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "The changed field, as the entry names it."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SkipReason",
+            "description": "`changed_since`: it has changed again. `not_undoable`: it cannot be set back. `not_allowed`: putting it back was refused."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "PresetUndoSkipped",
+        "description": "A change left alone, and why.",
+        "examples": [
+          {
+            "field": "label",
+            "reason": "changed_since"
+          }
+        ]
       },
       "ProgressSnapshotResponse": {
         "properties": {

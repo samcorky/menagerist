@@ -102,3 +102,54 @@ async def test_without_a_history_nothing_is_kept_or_read() -> None:
         preset_id, scope=ContentFilter.of(OWNER), page=PageRequest()
     )
     assert page.items == []
+
+
+async def test_one_entry_is_read_back_only_for_its_own_preset() -> None:
+    """`get` finds an entry in scope, and nothing for another subject or scope."""
+    history = GraphPresetHistory(build_in_memory_graph_repos())
+    preset_id = uuid.uuid7()
+    await history.record(_change(preset_id, PresetAction.UPDATED), ACTOR)
+    page = await history.page(
+        preset_id, scope=ContentFilter.of(OWNER), page=PageRequest()
+    )
+    entry_id = page.items[0].id
+
+    assert await history.get(preset_id, entry_id, scope=ContentFilter.of(OWNER))
+    assert (
+        await history.get(uuid.uuid7(), entry_id, scope=ContentFilter.of(OWNER))
+    ) is None
+    assert (
+        await history.get(preset_id, entry_id, scope=ContentFilter.of(uuid.UUID(int=2)))
+    ) is None
+    assert (
+        await history.get(preset_id, uuid.uuid7(), scope=ContentFilter.of(OWNER))
+    ) is None
+
+
+async def test_an_entry_of_another_kind_of_subject_is_not_found_here() -> None:
+    """The id of an entry about something else does not open."""
+    repos = build_in_memory_graph_repos()
+    history = GraphPresetHistory(repos)
+    other = uuid.uuid7()
+    await history.record(_change(other, PresetAction.UPDATED), ACTOR)
+    assert repos.history is not None
+    stored = await repos.history.page_for_subject(
+        SubjectKind.PRESET, other, scope=ContentFilter.of(OWNER), page=PageRequest()
+    )
+    entry_id = stored.items[0].id
+
+    assert (
+        await history.get(uuid.uuid7(), entry_id, scope=ContentFilter.of(OWNER)) is None
+    )
+
+
+async def test_without_a_history_no_entry_is_found() -> None:
+    """A graph with no history has nothing to get."""
+    repos = build_in_memory_graph_repos()
+    repos.history = None
+
+    assert (
+        await GraphPresetHistory(repos).get(
+            uuid.uuid7(), uuid.uuid7(), scope=ContentFilter.of(OWNER)
+        )
+    ) is None

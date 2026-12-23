@@ -45,6 +45,7 @@ def _entry(entry: HistoryEntry) -> PresetHistoryEntry:
         cause=PresetCause(entry.cause.value),
         changes=entry.changes,
         at=entry.at,
+        undoes=entry.undoes,
     )
 
 
@@ -68,6 +69,7 @@ class GraphPresetHistory:
                 change.changes,
                 change.at,
                 cause=ChangeCause(change.cause.value),
+                undoes=change.undoes,
             )
         )
 
@@ -83,6 +85,21 @@ class GraphPresetHistory:
         return Page(
             items=[_entry(e) for e in found.items], total=found.total, next=found.next
         )
+
+    async def get(
+        self, preset_id: uuid.UUID, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> PresetHistoryEntry | None:
+        """The entry, when it is about the preset and in `scope`."""
+        if self._repos.history is None:
+            return None
+        found = await self._repos.history.get(entry_id, scope=scope)
+        if (
+            found is None
+            or found.subject_kind is not SubjectKind.PRESET
+            or found.subject_id != preset_id
+        ):
+            return None
+        return _entry(found)
 
     async def purge(self, preset_id: uuid.UUID) -> None:
         """Remove every entry of the preset."""
