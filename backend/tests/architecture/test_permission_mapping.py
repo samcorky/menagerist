@@ -204,6 +204,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "presets.GetPreset": "presets:preset:read",
     "presets.ImportPresets": "presets:preset:write",
     "presets.ListPresets": "presets:preset:read",
+    "presets.ListPresetHistory": "presets:preset:read",
     "presets.MatchPresets": "presets:preset:read",
     "presets.UpdatePreset": "presets:preset:write",
     "scheduling.RunJobNow": "scheduling:job:run",

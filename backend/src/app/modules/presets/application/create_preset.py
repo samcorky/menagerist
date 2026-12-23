@@ -5,6 +5,7 @@ import structlog
 
 from app.modules.presets.application.permissions import PresetPermission
 from app.modules.presets.application.preset_definitions import check_definition
+from app.modules.presets.application.record_preset_history import record_created
 from app.modules.presets.domain.preset import Preset
 from app.modules.presets.ports.unit_of_work import PresetUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -43,6 +44,7 @@ class CreatePreset(CommandHandler[PresetUnitOfWork, CreatePresetCommand, Preset]
         )
         async with self._uow as repos:
             await repos.presets.add(preset)
+            await record_created(repos, actor, preset)
             await self._uow.commit()
         logger.info("preset created", preset_id=preset.id, kind=preset.kind)
         return preset

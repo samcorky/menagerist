@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
+from app.modules.presets.application.record_preset_history import purge_history
 from app.modules.presets.ports.preset_usage import PresetUsage  # noqa: TC001
 from app.modules.presets.ports.unit_of_work import PresetUnitOfWork
 from app.shared_kernel.access import Access, System
@@ -83,6 +84,7 @@ class PurgeExpiredPresets(
                 if not command.dry_run:
                     async with self._uow as repos:
                         await repos.presets.purge(preset.id)
+                        await purge_history(repos, preset.id)
                         await self._uow.commit()
                 swept += 1
         logger.info("expired presets purged", presets=swept, dry_run=command.dry_run)

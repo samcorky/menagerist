@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.preset_history import build_preset_history
 from app.entrypoints.api.shared.bridges.preset_usage import (
     GraphPresetUsage,
     get_preset_usage,
@@ -14,6 +15,7 @@ from app.modules.presets.adapters.persistence.unit_of_work import (
 from app.modules.presets.application.create_preset import CreatePreset
 from app.modules.presets.application.delete_preset import DeletePreset
 from app.modules.presets.application.get_preset import GetPreset
+from app.modules.presets.application.list_preset_history import ListPresetHistory
 from app.modules.presets.application.list_presets import ListPresets
 from app.modules.presets.application.update_preset import UpdatePreset
 from app.modules.presets.ports.unit_of_work import PresetRepos, PresetUnitOfWork
@@ -33,7 +35,7 @@ def get_preset_uow(
     ],
 ) -> PresetUnitOfWork:
     """Return a unit of work over the preset table, for commands."""
-    return create_preset_uow(session_factory)
+    return create_preset_uow(session_factory, build_preset_history)
 
 
 async def get_preset_repos(
@@ -43,7 +45,9 @@ async def get_preset_repos(
 ) -> AsyncIterator[PresetRepos]:
     """Return a read-only repository bundle over the preset table, for queries."""
     async with session_factory() as session:
-        yield build_preset_repos(session)
+        repos = build_preset_repos(session)
+        repos.history = build_preset_history(session)
+        yield repos
 
 
 def get_create_preset_use_case(
@@ -51,6 +55,13 @@ def get_create_preset_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> CreatePreset:
     return CreatePreset(uow, guard)
+
+
+def get_list_preset_history_use_case(
+    repos: Annotated[PresetRepos, Depends(get_preset_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> ListPresetHistory:
+    return ListPresetHistory(repos, guard)
 
 
 def get_get_preset_use_case(

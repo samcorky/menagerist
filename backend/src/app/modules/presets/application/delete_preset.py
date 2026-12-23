@@ -5,7 +5,9 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.presets.application.permissions import PresetPermission
+from app.modules.presets.application.record_preset_history import record_preset
 from app.modules.presets.domain.errors import PresetInUseError, PresetNotFoundError
+from app.modules.presets.domain.preset_history import PresetAction
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.presets.ports.preset_usage import PresetUsage  # noqa: TC001
@@ -61,5 +63,6 @@ class DeletePreset(CommandHandler[PresetUnitOfWork, DeletePresetCommand, None]):
             preset.soft_delete()
 
             await repos.presets.save(preset)
+            await record_preset(repos, actor, preset, PresetAction.DELETED, {})
             await self._uow.commit()
         logger.info("preset deleted", preset_id=command.preset_id)

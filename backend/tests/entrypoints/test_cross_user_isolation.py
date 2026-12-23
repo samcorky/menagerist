@@ -208,6 +208,9 @@ from app.modules.presets.adapters.api.dependencies import (
     get_preset_repos,
     get_preset_uow,
 )
+from app.modules.presets.adapters.persistence.in_memory_preset_history import (
+    InMemoryPresetHistory,
+)
 from app.modules.presets.adapters.persistence.in_memory_preset_repository import (
     InMemoryPresetRepository,
 )
@@ -1044,7 +1047,9 @@ class World:
     def __init__(self, as_user: Callable[..., None]) -> None:
         self._as_user = as_user
         self.app: FastAPI = create_app()
-        presets = PresetRepos(presets=InMemoryPresetRepository())
+        presets = PresetRepos(
+            presets=InMemoryPresetRepository(), history=InMemoryPresetHistory()
+        )
         collections = build_in_memory_collections_repos()
         media = make_in_memory_repos()
         external = WorldExternalConditions(collections, media)

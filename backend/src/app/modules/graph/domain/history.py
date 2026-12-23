@@ -36,6 +36,8 @@ class SubjectKind(StrEnum):
     # The instance settings an administrator saved, and one person's own settings.
     INSTANCE_SETTINGS = "instance_settings"
     USER_SETTINGS = "user_settings"
+    # A saved field, field group or saved list.
+    PRESET = "preset"
 
 
 class HistoryKind(StrEnum):
@@ -65,6 +67,9 @@ class HistoryKind(StrEnum):
     COLLECTION_ITEMS_REMOVED = "collection.items_removed"
     SETTINGS_UPDATED = "settings.updated"
     SETTINGS_RESET = "settings.reset"
+    PRESET_CREATED = "preset.created"
+    PRESET_UPDATED = "preset.updated"
+    PRESET_DELETED = "preset.deleted"
 
 
 class ChangeCause(StrEnum):

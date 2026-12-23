@@ -6,6 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.presets.application.create_preset import CreatePresetCommand
 from app.modules.presets.application.update_preset import UpdatePresetCommand
+from app.modules.presets.domain.preset_history import (
+    PresetAction,
+    PresetCause,
+    PresetHistoryEntry,
+)
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
@@ -125,4 +130,55 @@ class PresetResponse(BaseModel):
             version=preset.version,
             created_at=preset.created_at,
             updated_at=preset.updated_at,
+        )
+
+
+class PresetHistoryEntryResponse(BaseModel):
+    """One recorded change to a saved field, field group or saved list."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                    "action": "updated",
+                    "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+                    "via_token": False,
+                    "cause": "edit",
+                    "changes": {
+                        "label": {"old": "Condition", "new": "Condition grade"}
+                    },
+                    "created_at": "2026-12-23T10:00:00Z",
+                }
+            ]
+        }
+    )
+
+    id: uuid.UUID = Field(description="The entry's id.")
+    action: PresetAction = Field(
+        description="What happened: created, updated (including a new version of its "
+        + "definition) or deleted."
+    )
+    actor_id: uuid.UUID = Field(description="Who made the change.")
+    via_token: bool = Field(description="Whether it was made with an access token.")
+    cause: PresetCause = Field(
+        description="Why: an edit, or an import of saved fields."
+    )
+    changes: dict[str, dict[str, Any]] = Field(
+        description="Each changed value with what it was (`old`) and became (`new`); "
+        + "a missing `old` means added and a missing `new` removed."
+    )
+    created_at: datetime = Field(description="When it happened.")
+
+    @classmethod
+    def from_domain(cls, entry: PresetHistoryEntry) -> PresetHistoryEntryResponse:
+        """Build from a recorded entry."""
+        return cls(
+            id=entry.id,
+            action=entry.action,
+            actor_id=entry.actor_id,
+            via_token=entry.via_token,
+            cause=entry.cause,
+            changes=entry.changes,
+            created_at=entry.at,
         )
