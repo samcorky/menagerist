@@ -51,6 +51,7 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("/api/v1/scheduling/jobs/{job_key}/run", "post"): "scheduling:job:run",
     ("/api/v1/settings/instance/schema", "get"): "settings:instance:read",
     ("/api/v1/settings/instance", "get"): "settings:instance:read",
+    ("/api/v1/settings/instance/history", "get"): "settings:instance:read",
     ("/api/v1/settings/instance", "patch"): "settings:instance:write",
     ("/api/v1/settings/instance/{key}", "delete"): "settings:instance:write",
 }

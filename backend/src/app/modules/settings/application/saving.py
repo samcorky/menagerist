@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.settings.domain.errors import SettingLockedError, UnknownSettingError
 from app.modules.settings.domain.setting import StoredSetting
+from app.shared_kernel.changes import Changes, changes_between
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -55,9 +56,14 @@ async def save_values(
     owner_id: UUID | None,
     checked: Mapping[str, SettingValue],
     editor: UUID | None,
-) -> dict[str, StoredSetting]:
-    """Insert or change one row per checked key; return the owner's saved rows."""
+) -> tuple[dict[str, StoredSetting], Changes]:
+    """Insert or change one row per checked key.
+
+    Returns the owner's saved rows, and what changed: each key with its old value
+    (none for a new row) and its new one, leaving out a value that did not change.
+    """
     saved = await values.list(scope, owner_id)
+    before = {key: row.value for key, row in saved.items() if key in checked}
     for key, value in checked.items():
         row = saved.get(key)
         if row is None:
@@ -72,4 +78,17 @@ async def save_values(
             row.change(value, editor)
         await values.save(row)
         saved[key] = row
-    return saved
+    return saved, changes_between(before, dict(checked))
+
+
+async def forget_value(
+    values: SettingValueRepository,
+    scope: SettingScope,
+    owner_id: UUID | None,
+    key: str,
+) -> Changes:
+    """Remove the saved value for `key`; return what it was, or nothing if none."""
+    saved = await values.list(scope, owner_id)
+    if not await values.delete(scope, owner_id, key):
+        return {}
+    return changes_between({key: saved[key].value}, {}) if key in saved else {}

@@ -10,6 +10,7 @@ from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.settings_reader import get_settings_catalogue
 from app.modules.settings.adapters.api.dependencies import (
     get_get_settings_schema_use_case,
+    get_list_settings_history_use_case,
     get_list_settings_use_case,
     get_reset_setting_use_case,
     get_update_settings_use_case,
@@ -17,12 +18,16 @@ from app.modules.settings.adapters.api.dependencies import (
 from app.modules.settings.adapters.persistence.in_memory_setting_value_repository import (  # noqa: E501
     InMemorySettingValueRepository,
 )
+from app.modules.settings.adapters.persistence.in_memory_settings_history import (
+    InMemorySettingsHistory,
+)
 from app.modules.settings.adapters.persistence.unit_of_work import (
     create_in_memory_settings_uow,
 )
 from app.modules.settings.adapters.platform.deployment_catalogue import build_catalogue
 from app.modules.settings.application.get_settings_schema import GetSettingsSchema
 from app.modules.settings.application.list_settings import ListSettings
+from app.modules.settings.application.list_settings_history import ListSettingsHistory
 from app.modules.settings.application.reset_setting import ResetSetting
 from app.modules.settings.application.update_settings import UpdateSettings
 from app.platform.config import BackupSettings, SchedulerSettings
@@ -42,6 +47,7 @@ def make_client(as_user: AsUser, role: str = "admin") -> TestClient:
         {BackupSettings: BackupSettings(), SchedulerSettings: SchedulerSettings()},
     )
     repo = InMemorySettingValueRepository()
+    history = InMemorySettingsHistory()
     guard = get_access_guard()
     app.dependency_overrides[get_settings_catalogue] = lambda: catalogue
     app.dependency_overrides[get_list_settings_use_case] = lambda: ListSettings(
@@ -51,10 +57,13 @@ def make_client(as_user: AsUser, role: str = "admin") -> TestClient:
         GetSettingsSchema(catalogue, guard)
     )
     app.dependency_overrides[get_update_settings_use_case] = lambda: UpdateSettings(
-        create_in_memory_settings_uow(repo), guard, catalogue
+        create_in_memory_settings_uow(repo, history), guard, catalogue
     )
     app.dependency_overrides[get_reset_setting_use_case] = lambda: ResetSetting(
-        create_in_memory_settings_uow(repo), guard, catalogue
+        create_in_memory_settings_uow(repo, history), guard, catalogue
+    )
+    app.dependency_overrides[get_list_settings_history_use_case] = lambda: (
+        ListSettingsHistory(history, guard)
     )
     as_user(app, uuid7(), role)
     return TestClient(app)
@@ -220,3 +229,27 @@ def test_members_are_refused_everywhere(
     client = make_client(as_user, role="member")
     response = client.request(method, path, json=body)
     assert response.status_code == 403
+
+
+def test_history_lists_what_was_saved_and_reset_newest_first(as_user: AsUser) -> None:
+    """Old and new values, then the reset with the value it removed."""
+    client = make_client(as_user)
+    client.patch("/api/v1/settings/instance", json={"values": {"backup.keep_last": 3}})
+    client.patch("/api/v1/settings/instance", json={"values": {"backup.keep_last": 5}})
+    client.delete("/api/v1/settings/instance/backup.keep_last")
+
+    response = client.get("/api/v1/settings/instance/history")
+
+    assert response.status_code == 200
+    assert [(e["action"], e["changes"]) for e in response.json()] == [
+        ("reset", {"backup.keep_last": {"old": 5}}),
+        ("updated", {"backup.keep_last": {"old": 3, "new": 5}}),
+        ("updated", {"backup.keep_last": {"new": 3}}),
+    ]
+
+
+def test_history_is_for_administrators_only(as_user: AsUser) -> None:
+    """A member may not read it."""
+    client = make_client(as_user, role="member")
+
+    assert client.get("/api/v1/settings/instance/history").status_code == 403

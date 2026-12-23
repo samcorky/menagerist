@@ -14,6 +14,7 @@ from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.settings_reader import get_settings_catalogue
 from app.modules.settings.adapters.api.dependencies import (
     get_get_my_settings_schema_use_case,
+    get_list_my_settings_history_use_case,
     get_list_my_settings_use_case,
     get_reset_my_setting_use_case,
     get_update_my_settings_use_case,
@@ -21,12 +22,16 @@ from app.modules.settings.adapters.api.dependencies import (
 from app.modules.settings.adapters.persistence.in_memory_setting_value_repository import (  # noqa: E501
     InMemorySettingValueRepository,
 )
+from app.modules.settings.adapters.persistence.in_memory_settings_history import (
+    InMemorySettingsHistory,
+)
 from app.modules.settings.adapters.persistence.unit_of_work import (
     create_in_memory_settings_uow,
 )
 from app.modules.settings.adapters.platform.deployment_catalogue import build_catalogue
 from app.modules.settings.application.get_my_settings_schema import GetMySettingsSchema
 from app.modules.settings.application.list_my_settings import ListMySettings
+from app.modules.settings.application.list_settings_history import ListMySettingsHistory
 from app.modules.settings.application.reset_my_setting import ResetMySetting
 from app.modules.settings.application.update_my_settings import UpdateMySettings
 from app.platform.config import DateTimeSettings, MenageristBaseSettings
@@ -62,7 +67,10 @@ class Server(MenageristBaseSettings, group="server_example"):
     )
 
 
-def make_app(repo: InMemorySettingValueRepository) -> FastAPI:
+def make_app(
+    repo: InMemorySettingValueRepository,
+    history: InMemorySettingsHistory | None = None,
+) -> FastAPI:
     """The app wired to an in-memory store and the calendar, home and server groups."""
     app: FastAPI = create_app()
     groups: list[type[MenageristBaseSettings]] = [DateTimeSettings, Home, Server]
@@ -76,10 +84,13 @@ def make_app(repo: InMemorySettingValueRepository) -> FastAPI:
         GetMySettingsSchema(catalogue, guard)
     )
     app.dependency_overrides[get_update_my_settings_use_case] = lambda: (
-        UpdateMySettings(create_in_memory_settings_uow(repo), guard, catalogue)
+        UpdateMySettings(create_in_memory_settings_uow(repo, history), guard, catalogue)
     )
     app.dependency_overrides[get_reset_my_setting_use_case] = lambda: ResetMySetting(
-        create_in_memory_settings_uow(repo), guard, catalogue
+        create_in_memory_settings_uow(repo, history), guard, catalogue
+    )
+    app.dependency_overrides[get_list_my_settings_history_use_case] = lambda: (
+        ListMySettingsHistory(history or InMemorySettingsHistory(), guard)
     )
     return app
 
@@ -261,3 +272,29 @@ def test_a_hidden_setting_can_hold_an_object(
     assert reset.status_code in {200, 204}
     after = {i["key"]: i["value"] for i in client.get(BASE).json()}
     assert after["home.totals"] == {"automatic": True, "measures": []}
+
+
+def test_history_is_the_signed_in_persons_own_and_no_ones_else(
+    as_user: AsUser, repo: InMemorySettingValueRepository
+) -> None:
+    """Alice sees her changes with old and new values; Bob sees none of them."""
+    history = InMemorySettingsHistory()
+    alice_id, bob_id = uuid7(), uuid7()
+    alice_app, bob_app = make_app(repo, history), make_app(repo, history)
+    as_user(alice_app, alice_id, "member")
+    as_user(bob_app, bob_id, "member")
+    alice, bob = TestClient(alice_app), TestClient(bob_app)
+    alice.patch(BASE, json={"values": {"datetime.first_day": "monday"}})
+    alice.patch(BASE, json={"values": {"datetime.first_day": "sunday"}})
+    alice.delete(f"{BASE}/datetime.first_day")
+
+    mine = alice.get(f"{BASE}/history")
+    theirs = bob.get(f"{BASE}/history")
+
+    assert [(e["action"], e["changes"]) for e in mine.json()] == [
+        ("reset", {"datetime.first_day": {"old": "sunday"}}),
+        ("updated", {"datetime.first_day": {"old": "monday", "new": "sunday"}}),
+        ("updated", {"datetime.first_day": {"new": "monday"}}),
+    ]
+    assert theirs.status_code == 200
+    assert theirs.json() == []

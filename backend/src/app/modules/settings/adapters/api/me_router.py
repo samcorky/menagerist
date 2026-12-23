@@ -2,21 +2,31 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
+from starlette.requests import Request
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
-from app.entrypoints.api.shared.http.parameters import IfNoneMatch
+from app.entrypoints.api.shared.http.http_headers import (
+    paging_responses,
+    set_page_headers,
+)
+from app.entrypoints.api.shared.http.parameters import (
+    IfNoneMatch,
+    NewestFirstPageParams,
+)
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.settings.adapters.api.caching import REVALIDATE, etag, not_modified
 from app.modules.settings.adapters.api.dependencies import (
     get_get_my_settings_schema_use_case,
+    get_list_my_settings_history_use_case,
     get_list_my_settings_use_case,
     get_reset_my_setting_use_case,
     get_update_my_settings_use_case,
 )
 from app.modules.settings.adapters.api.schemas import (
     SettingResponse,
+    SettingsHistoryEntryResponse,
     UpdateSettingsRequest,
 )
 from app.modules.settings.application.get_my_settings_schema import (
@@ -26,6 +36,11 @@ from app.modules.settings.application.get_my_settings_schema import (
 from app.modules.settings.application.list_my_settings import (
     ListMySettings,
     ListMySettingsQuery,
+)
+from app.modules.settings.application.list_settings_history import (
+    ListMySettingsHistory,
+    ListSettingsHistoryQuery,
+    SettingsHistorySort,
 )
 from app.modules.settings.application.reset_my_setting import (
     ResetMySetting,
@@ -160,6 +175,35 @@ async def list_my_settings(
     response.headers["Cache-Control"] = _NO_STORE
     resolved = await use_case.handle(ListMySettingsQuery(), actor)
     return [SettingResponse.from_domain(item) for item in resolved]
+
+
+@router.get(
+    "/history",
+    response_model=list[SettingsHistoryEntryResponse],
+    operation_id="list_my_settings_history",
+    responses={**paging_responses("Changes"), **_TOKEN},
+)
+async def list_my_settings_history(
+    use_case: Annotated[
+        ListMySettingsHistory, Depends(get_list_my_settings_history_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[SettingsHistorySort], Query()],
+) -> list[SettingsHistoryEntryResponse]:
+    """List the changes you made to your own settings, newest first."""
+    result = await use_case.handle(
+        ListSettingsHistoryQuery(
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [SettingsHistoryEntryResponse.from_domain(e) for e in result.items]
 
 
 @router.patch(

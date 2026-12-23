@@ -1,20 +1,29 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
-from app.entrypoints.api.shared.http.parameters import IfNoneMatch
+from app.entrypoints.api.shared.http.http_headers import (
+    paging_responses,
+    set_page_headers,
+)
+from app.entrypoints.api.shared.http.parameters import (
+    IfNoneMatch,
+    NewestFirstPageParams,
+)
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.settings.adapters.api.caching import REVALIDATE, etag, not_modified
 from app.modules.settings.adapters.api.dependencies import (
     get_get_settings_schema_use_case,
+    get_list_settings_history_use_case,
     get_list_settings_use_case,
     get_reset_setting_use_case,
     get_update_settings_use_case,
 )
 from app.modules.settings.adapters.api.schemas import (
     SettingResponse,
+    SettingsHistoryEntryResponse,
     UpdateSettingsRequest,
 )
 from app.modules.settings.application.get_settings_schema import (
@@ -24,6 +33,11 @@ from app.modules.settings.application.get_settings_schema import (
 from app.modules.settings.application.list_settings import (
     ListSettings,
     ListSettingsQuery,
+)
+from app.modules.settings.application.list_settings_history import (
+    ListSettingsHistory,
+    ListSettingsHistoryQuery,
+    SettingsHistorySort,
 )
 from app.modules.settings.application.reset_setting import (
     ResetSetting,
@@ -162,6 +176,35 @@ async def list_instance_settings(
     response.headers["Cache-Control"] = "private, no-store"
     resolved = await use_case.handle(ListSettingsQuery(), actor)
     return [SettingResponse.from_domain(item) for item in resolved]
+
+
+@router.get(
+    "/instance/history",
+    response_model=list[SettingsHistoryEntryResponse],
+    operation_id="list_instance_settings_history",
+    responses={**paging_responses("Changes"), **_FORBIDDEN},
+)
+async def list_instance_settings_history(
+    use_case: Annotated[
+        ListSettingsHistory, Depends(get_list_settings_history_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[SettingsHistorySort], Query()],
+) -> list[SettingsHistoryEntryResponse]:
+    """List the changes made to the instance settings, newest first."""
+    result = await use_case.handle(
+        ListSettingsHistoryQuery(
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [SettingsHistoryEntryResponse.from_domain(e) for e in result.items]
 
 
 @router.patch(

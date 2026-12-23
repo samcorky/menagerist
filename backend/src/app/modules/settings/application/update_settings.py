@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.settings.application.permissions import SettingsPermission
+from app.modules.settings.application.record_settings_history import record_settings
 from app.modules.settings.application.resolution import resolve_setting
 from app.modules.settings.application.saving import check_values, save_values
 from app.modules.settings.domain.setting import ResolvedSetting, SettingScope
+from app.modules.settings.domain.settings_history import SettingsAction
 from app.modules.settings.ports.unit_of_work import SettingsUnitOfWork
 from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.actor import SYSTEM_ACTOR
@@ -52,8 +54,16 @@ class UpdateSettings(
         checked = check_values(self._catalogue, SettingScope.INSTANCE, request.values)
         editor = None if actor.id == SYSTEM_ACTOR.id else actor.id
         async with self._uow as repos:
-            saved = await save_values(
+            saved, changes = await save_values(
                 repos.values, SettingScope.INSTANCE, None, checked, editor
+            )
+            await record_settings(
+                repos,
+                actor,
+                SettingScope.INSTANCE,
+                None,
+                SettingsAction.UPDATED,
+                changes,
             )
             await self._uow.commit()
         if checked:
