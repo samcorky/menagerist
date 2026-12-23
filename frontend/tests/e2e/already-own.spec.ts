@@ -69,3 +69,56 @@ test('quick capture warns the same way, and the link opens the item', async ({ p
 	await expect(page).toHaveURL(new RegExp(`/items/${existing.id}$`));
 	await expect(capture).toBeHidden();
 });
+
+test('Add another copy makes a copy of the item you have and opens it', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Trinket'));
+	const name = uniqueName('Copy me');
+	await makeItem(request, name, type.slug);
+
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(name);
+	await chooseItemType(page, type.label);
+	await expect(page.getByRole('button', { name: 'Add another copy' })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/copy-warning-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.screenshot({ path: `${shots}/copy-warning-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+	await page.getByRole('button', { name: 'Add another copy' }).click();
+
+	const dialog = page.getByRole('dialog', { name: 'Duplicate item' });
+	await expect(dialog).toBeVisible();
+	if (shots) await page.screenshot({ path: `${shots}/copy-dialog-desktop.png` });
+	await dialog.getByRole('button', { name: 'Duplicate' }).click();
+
+	await expect(page.getByText('Copy added')).toBeVisible();
+	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	trackItemFromUrl(page);
+	await expect(page.getByText(name).first()).toBeVisible();
+});
+
+test('quick capture offers the copy too, and closes behind it', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Doodad'));
+	const name = uniqueName('Capture copy');
+	await makeItem(request, name, type.slug);
+
+	await page.goto('/');
+	const capture = await openQuickCapture(page);
+	await capture.getByPlaceholder('Name…').fill(name);
+	await chooseItemType(page, type.label);
+	await capture.getByRole('button', { name: 'Add another copy' }).click();
+	await page
+		.getByRole('dialog', { name: 'Duplicate item' })
+		.getByRole('button', { name: 'Duplicate' })
+		.click();
+
+	await expect(page.getByText('Copy added')).toBeVisible();
+	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	trackItemFromUrl(page);
+	await expect(capture).toBeHidden();
+});
