@@ -71,3 +71,50 @@ def test_repositories_that_keep_no_history_list_nothing() -> None:
     item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
 
     assert client.get(f"/api/v1/nodes/{item['id']}/history").json() == []
+
+
+def test_a_change_can_be_undone_and_the_undo_is_listed() -> None:
+    """The response says what was put back; the history gains an entry naming it."""
+    repos = build_in_memory_graph_repos()
+    client = _client(repos)
+    item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
+    client.patch(f"/api/v1/nodes/{item['id']}", json={"name": "Aliens"})
+    entries = client.get(f"/api/v1/nodes/{item['id']}/history").json()
+
+    undone = client.post(f"/api/v1/nodes/{item['id']}/history/{entries[0]['id']}/undo")
+
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["restored"] == ["name"]
+    assert undone.json()["skipped"] == []
+    assert client.get(f"/api/v1/nodes/{item['id']}").json()["name"] == "Alien"
+    newest = client.get(f"/api/v1/nodes/{item['id']}/history").json()[0]
+    assert (newest["cause"], newest["undoes"]) == ("undo", entries[0]["id"])
+
+
+def test_a_change_to_a_field_since_changed_is_reported_skipped() -> None:
+    """Narrowed to one field, and left where it has moved on."""
+    client = _client(build_in_memory_graph_repos())
+    item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
+    client.patch(f"/api/v1/nodes/{item['id']}", json={"name": "Aliens"})
+    entry = client.get(f"/api/v1/nodes/{item['id']}/history").json()[0]
+    client.patch(f"/api/v1/nodes/{item['id']}", json={"name": "Predator"})
+
+    undone = client.post(
+        f"/api/v1/nodes/{item['id']}/history/{entry['id']}/undo",
+        json={"fields": ["name"]},
+    )
+
+    assert undone.json()["skipped"] == [{"field": "name", "reason": "changed_since"}]
+
+
+def test_undoing_an_unknown_entry_or_a_creation_is_refused() -> None:
+    """404 for no such entry, 400 for one that is not a change to details."""
+    client = _client(build_in_memory_graph_repos())
+    item = client.post("/api/v1/nodes", json={"name": "Alien"}).json()
+    created = client.get(f"/api/v1/nodes/{item['id']}/history").json()[0]
+
+    unknown = client.post(f"/api/v1/nodes/{item['id']}/history/{uuid.uuid7()}/undo")
+    creation = client.post(f"/api/v1/nodes/{item['id']}/history/{created['id']}/undo")
+
+    assert unknown.status_code == 404
+    assert creation.status_code == 400

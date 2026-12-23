@@ -41,6 +41,7 @@ def _to_domain(model: HistoryEntryModel) -> HistoryEntry:
         run_id=model.run_id,
         changes=model.changes,
         at=model.at,
+        undoes=model.undoes,
     )
 
 
@@ -66,8 +67,21 @@ class SqlAlchemyHistoryRepository:
                 run_id=entry.run_id,
                 changes=entry.changes,
                 at=entry.at,
+                undoes=entry.undoes,
             )
         )
+
+    async def get(
+        self, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> HistoryEntry | None:
+        """One entry in `scope`, or `None`."""
+        row = await self._session.scalar(
+            select(HistoryEntryModel).where(
+                HistoryEntryModel.id == entry_id,
+                owned_by(HistoryEntryModel, scope.user_id),
+            )
+        )
+        return None if row is None else _to_domain(row)
 
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter

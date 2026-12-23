@@ -19,6 +19,12 @@ class HistoryRepository(Protocol):
         """Add one entry, in the same transaction as the change it records."""
         ...
 
+    async def get(
+        self, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> HistoryEntry | None:
+        """One entry in `scope`, or `None`."""
+        ...
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:

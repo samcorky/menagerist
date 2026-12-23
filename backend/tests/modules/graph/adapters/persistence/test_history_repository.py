@@ -238,6 +238,35 @@ async def pages_a_types_entries_and_forgets_them(repo: HistoryRepository) -> Non
     assert [e.id for e in kept.items] == [other.id]
 
 
+async def gets_one_entry_and_keeps_what_it_undoes(repo: HistoryRepository) -> None:
+    """Within the scope, with the entry an undo puts back."""
+    item = _item()
+    earlier = HistoryEntry.for_item(
+        item, HistoryKind.ITEM_UPDATED, ACTOR, {"name": {"old": "A", "new": "B"}}
+    )
+    undo = HistoryEntry.for_item(
+        item,
+        HistoryKind.ITEM_UPDATED,
+        ACTOR,
+        {"name": {"old": "B", "new": "A"}},
+        cause=ChangeCause.UNDO,
+        undoes=earlier.id,
+    )
+    await repo.add(earlier)
+    await repo.add(undo)
+
+    found = await repo.get(undo.id, scope=EVERYONE)
+    plain = await repo.get(earlier.id, scope=ContentFilter(user_id=OWNER))
+    stranger = await repo.get(earlier.id, scope=ContentFilter(user_id=uuid.UUID(int=9)))
+    missing = await repo.get(uuid.uuid7(), scope=EVERYONE)
+
+    assert found is not None
+    assert (found.undoes, found.cause) == (earlier.id, ChangeCause.UNDO)
+    assert plain is not None
+    assert plain.undoes is None
+    assert (stranger, missing) == (None, None)
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
@@ -245,6 +274,7 @@ SCENARIOS = (
     pages_an_items_entries_by_time,
     counts_what_the_person_did_not_do_themselves,
     pages_a_types_entries_and_forgets_them,
+    gets_one_entry_and_keeps_what_it_undoes,
 )
 
 

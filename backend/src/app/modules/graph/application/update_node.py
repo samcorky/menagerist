@@ -61,6 +61,9 @@ class UpdateNodeCommand:
     expected_version: datetime | None = field(default=None)
     # Why, for the history; the API leaves it as the person's own edit.
     cause: ChangeCause = ChangeCause.EDIT
+    # Set by an undo: the bulk run it belongs to and the entry it puts back.
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
 
 
 class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
@@ -107,7 +110,14 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
             # A favourite is the caller's own, so changing only that leaves the item,
             # its timestamp and everyone else's view of it alone.
             if self._edits_item(command):
-                async with recording_item(repos, node, actor, cause=command.cause):
+                async with recording_item(
+                    repos,
+                    node,
+                    actor,
+                    cause=command.cause,
+                    run_id=command.run_id,
+                    undoes=command.undoes,
+                ):
                     await self._apply_edits(repos, node, command, new_type, actor.id)
             if command.favourite is not None:
                 await repos.nodes.set_favourite(

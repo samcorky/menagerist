@@ -3316,3 +3316,13 @@ Every job check was warn-only (#1578), so a backup that had not succeeded for da
 - **The operator allows it.** `MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH` is off by default. While off, every row still warns, whatever a job asked for.
 - **Per row.** The status page keeps one row per condition. A row fails only when a job with that problem asked for it (a lane's queue row, when a job waiting in that lane did); other rows, and other jobs in the same row, are unchanged. The assessment reports which rules were asked for (`escalated`), and the bridge to readiness applies the setting.
 - **Not built.** Rules contributed by other modules and the timezone and watermark checks stay out, as before, since nothing needs them. Queue depth is covered by the backlog row, which already reports runs that have waited too long. #1578 stays open for those.
+
+## A change to an item can be undone from its history, as a new change (2026-12-23)
+
+An undo (#1328) puts an entry's old values back, and never rewrites history.
+
+- **A new entry that names the one it undoes.** It is an ordinary `item.updated` entry with cause `undo` and `undoes` set to the entry's id (a nullable column, so the screen can tell an entry has been put back). Undoing an undo is allowed; it is just another change. An undo of a creation, deletion, connection or file is not offered here.
+- **Per field, only while it still stands.** A field is put back only if the item still holds what that entry made it; a field that has changed again since is left alone and reported as `changed_since`. An added value is taken away, a removed one comes back. A value that no longer validates, or an item's own field schema that was never there, is reported and the rest is refused with it (`not_allowed`, `not_undoable`), never half applied.
+- **Through the ordinary update.** `UndoItemChange` plans against the item as it is now, then calls `UpdateNode` with the item's version, so type, schema and tag rules still apply and a concurrent edit is a conflict, not an overwrite. Two transactions, not one, so a refusal cannot poison the first.
+- **Who and what counts.** The same access as editing. A single-item undo is the person's own work (it moves "last edited" and is not news to them); an undo of a whole run is not, like any other bulk change.
+- **Instead of a new kind.** The issue called for its own history row; the entry keeps the `updated` kind so it lists and counts like any change, and `cause` and `undoes` mark it.

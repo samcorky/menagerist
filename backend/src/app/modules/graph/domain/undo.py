@@ -1,0 +1,81 @@
+"""Working out what of an earlier change can be put back, and what cannot.
+
+An undo is a new change, so it must not overwrite anything done since. A field is
+put back only while it still holds what that entry made it; anything else is left
+alone and reported.
+"""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any, Final
+
+from app.shared_kernel.changes import changes_between
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+
+    from app.shared_kernel.changes import Changes
+
+# A field that is to be removed, since an old value of `None` is a value.
+REMOVE: Final = object()
+
+# Fields an item's history holds that can be set again; `attributes.<key>` as well.
+ITEM_FIELDS: Final = frozenset({"name", "type", "description", "tags", "extra_schema"})
+
+
+class SkipReason(StrEnum):
+    """Why a field was left as it is."""
+
+    CHANGED_SINCE = "changed_since"
+    NOT_UNDOABLE = "not_undoable"
+    NOT_ALLOWED = "not_allowed"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Skipped:
+    """A field left alone, and why."""
+
+    field: str
+    reason: SkipReason
+
+
+@dataclass(frozen=True, kw_only=True)
+class UndoPlan:
+    """The fields to put back (`REMOVE` for one to take away) and those left alone."""
+
+    restore: dict[str, Any]
+    skipped: tuple[Skipped, ...]
+
+
+def can_set(field: str) -> bool:
+    """Whether an item field named in history can be put back."""
+    return field in ITEM_FIELDS or field.startswith("attributes.")
+
+
+def plan_undo(
+    changes: Changes, current: Mapping[str, Any], fields: Collection[str] | None = None
+) -> UndoPlan:
+    """Plan putting back each change in `changes` that still stands.
+
+    `current` is what the thing holds now, as a snapshot. `fields` narrows it to some
+    of the entry's fields; a name the entry did not change is ignored.
+    """
+    restore: dict[str, Any] = {}
+    skipped: list[Skipped] = []
+    for key, change in changes.items():
+        if fields is not None and key not in fields:
+            continue
+        if not can_set(key) or (key == "extra_schema" and "old" not in change):
+            skipped.append(Skipped(field=key, reason=SkipReason.NOT_UNDOABLE))
+        elif not _holds(current, key, change):
+            skipped.append(Skipped(field=key, reason=SkipReason.CHANGED_SINCE))
+        else:
+            restore[key] = change.get("old", REMOVE)
+    return UndoPlan(restore=restore, skipped=tuple(skipped))
+
+
+def _holds(current: Mapping[str, Any], key: str, change: dict[str, Any]) -> bool:
+    """Whether the field is still as the change left it."""
+    now = {key: current[key]} if key in current else {}
+    left = {key: change["new"]} if "new" in change else {}
+    return not changes_between(left, now)

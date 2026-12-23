@@ -14,6 +14,7 @@ from app.modules.graph.application.create_node import CreateNodeCommand
 from app.modules.graph.application.delete_nodes import DeleteNodesCommand
 from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.tag_nodes import TagNodesCommand
+from app.modules.graph.application.undo_item_change import UndoOutcome  # noqa: TC001
 from app.modules.graph.application.update_node import UpdateNodeCommand
 from app.modules.graph.domain.expression_functions import Money, Value
 from app.modules.graph.domain.history import (
@@ -24,6 +25,7 @@ from app.modules.graph.domain.history import (
 )
 from app.modules.graph.domain.location import Box
 from app.modules.graph.domain.query import ItemFieldUse, TypeCount  # noqa: TC001
+from app.modules.graph.domain.undo import SkipReason as UndoSkipReason
 from app.platform.request_model import RequestModel
 from app.shared_kernel.dates import DateParts
 
@@ -1638,6 +1640,10 @@ class HistoryEntryResponse(BaseModel):
         description="Each changed value with what it was (`old`) and became (`new`); "
         + "a missing `old` means added and a missing `new` removed."
     )
+    undoes: uuid.UUID | None = Field(
+        default=None,
+        description="For an undo, the entry whose changes it put back; else null.",
+    )
     created_at: datetime = Field(description="When it happened.")
 
     @classmethod
@@ -1654,5 +1660,66 @@ class HistoryEntryResponse(BaseModel):
             cause=entry.cause,
             run_id=entry.run_id,
             changes=entry.changes,
+            undoes=entry.undoes,
             created_at=entry.at,
+        )
+
+
+UNDO_REQUEST_EXAMPLE: dict[str, Any] = {"fields": ["name", "attributes.year"]}
+UNDO_RESPONSE_EXAMPLE: dict[str, Any] = {
+    "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+    "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+    "restored": ["name"],
+    "skipped": [{"field": "attributes.year", "reason": "changed_since"}],
+}
+
+
+class UndoRequest(RequestModel):
+    """Which of an entry's changes to put back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [UNDO_REQUEST_EXAMPLE]})
+
+    fields: list[str] | None = Field(
+        default=None,
+        max_length=200,
+        description="Only these changed fields (as the entry names them); every "
+        + "change that still stands when omitted.",
+    )
+
+
+class UndoSkippedResponse(BaseModel):
+    """A change left alone, and why."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [UNDO_RESPONSE_EXAMPLE["skipped"][0]]}
+    )
+
+    field: str = Field(description="The changed field, as the entry names it.")
+    reason: UndoSkipReason = Field(
+        description="`changed_since`: it has changed again. `not_undoable`: it "
+        + "cannot be set back. `not_allowed`: putting it back was refused."
+    )
+
+
+class UndoResponse(BaseModel):
+    """What an undo put back and what it left alone."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [UNDO_RESPONSE_EXAMPLE]})
+
+    entry_id: uuid.UUID = Field(description="The entry that was undone.")
+    item_id: uuid.UUID = Field(description="The item it changed.")
+    restored: list[str] = Field(description="The fields put back.")
+    skipped: list[UndoSkippedResponse] = Field(description="The fields left alone.")
+
+    @classmethod
+    def from_domain(cls, outcome: UndoOutcome) -> UndoResponse:
+        """Build from the outcome of an undo."""
+        return cls(
+            entry_id=outcome.entry_id,
+            item_id=outcome.item_id,
+            restored=list(outcome.restored),
+            skipped=[
+                UndoSkippedResponse(field=item.field, reason=item.reason)
+                for item in outcome.skipped
+            ],
         )

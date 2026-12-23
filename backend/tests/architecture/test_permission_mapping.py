@@ -160,6 +160,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.RestoreNode": "graph:item:write",
     "graph.UpdateEdge": "graph:item:write",
     "graph.UpdateEdgeType": "graph:type:write",
+    "graph.UndoItemChange": "graph:item:write",
     "graph.UpdateNode": "graph:item:write",
     "graph.UpdateNodeType": "graph:type:write",
     "graph.ValidateQuery": "graph:type:read",
