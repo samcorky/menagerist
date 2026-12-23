@@ -181,6 +181,34 @@ async def test_a_new_cover_records_both_files() -> None:
     assert [c.asset_id for c, _ in world.history.recorded] == [old.id, new.id]
 
 
+async def test_a_previous_cover_with_no_file_is_not_recorded() -> None:
+    """A cover whose asset is gone is cleared without an entry for it."""
+    world = _World()
+    new = await world.asset("new.jpg")
+    await world.attach(new)
+    await world.attachments.add(
+        MediaAttachment.for_target(
+            asset_id=uuid.uuid4(),
+            target_type=AttachmentTarget.NODE,
+            target_id=world.node_id,
+            attribute_key=AttachmentKey.COVER,
+        )
+    )
+
+    await SetMediaCover(world.uow, world.guard).handle(
+        SetMediaCoverCommand(
+            asset_id=new.id,
+            target_type=AttachmentTarget.NODE,
+            target_id=world.node_id,
+        ),
+        SYSTEM_ACTOR,
+    )
+
+    assert world.actions() == [
+        (MediaAction.UPDATED, {"cover": {"old": False, "new": True}})
+    ]
+
+
 async def test_setting_the_cover_it_already_is_records_nothing() -> None:
     """Setting the cover it already is records nothing."""
     world = _World()
