@@ -8,7 +8,7 @@ from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.record_history import record_item
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import NodeNotFoundError, NodeTypeDeletedError
-from app.modules.graph.domain.history import HistoryKind
+from app.modules.graph.domain.history import ChangeCause, HistoryKind
 from app.modules.graph.domain.node import Node
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -25,6 +25,10 @@ class RestoreNodeCommand:
     """Request to bring a deleted item back."""
 
     node_id: uuid.UUID
+    # Set by an undo of a bulk delete: why, which run and which entry it puts back.
+    cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
 
 
 class RestoreNode(CommandHandler[GraphUnitOfWork, RestoreNodeCommand, Node]):
@@ -63,7 +67,15 @@ class RestoreNode(CommandHandler[GraphUnitOfWork, RestoreNodeCommand, Node]):
                 )
             node.restore()
             await repos.nodes.save(node)
-            await record_item(repos, node, HistoryKind.ITEM_RESTORED, actor)
+            await record_item(
+                repos,
+                node,
+                HistoryKind.ITEM_RESTORED,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+                undoes=command.undoes,
+            )
             await self._uow.commit()
         logger.info("node restored", node_id=command.node_id)
         return node

@@ -65,6 +65,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_summarise_changes_use_case,
     get_tag_nodes_use_case,
     get_undo_item_change_use_case,
+    get_undo_run_use_case,
     get_update_node_use_case,
 )
 from app.modules.graph.adapters.api.node.schemas import (
@@ -92,6 +93,7 @@ from app.modules.graph.adapters.api.node.schemas import (
     PromoteExtraSchemaFieldRequest,
     TagNodesRequest,
     TagNodesResponse,
+    UndoBulkRunResponse,
     UndoRequest,
     UndoResponse,
     UpdateNodeRequest,
@@ -164,6 +166,7 @@ from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
     UndoItemChangeCommand,
 )
+from app.modules.graph.application.undo_run import UndoRun, UndoRunCommand
 from app.modules.graph.application.update_node import UpdateNode
 from app.modules.graph.domain.errors import (
     CollectionNotFoundError,
@@ -798,6 +801,34 @@ async def undo_item_change(
         actor,
     )
     return UndoResponse.from_domain(outcome)
+
+
+@router.post(
+    "/runs/{bulk_run_id}/undo",
+    response_model=UndoBulkRunResponse,
+    operation_id="undo_bulk_run",
+    responses={
+        **error_response(
+            HistoryEntryNotFoundError, detail="That bulk action was not found"
+        ),
+    },
+)
+async def undo_bulk_run(
+    bulk_run_id: Annotated[
+        uuid.UUID,
+        Path(description="The run id shared by the entries of one bulk action."),
+    ],
+    use_case: Annotated[UndoRun, Depends(get_undo_run_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> UndoBulkRunResponse:
+    """Put back what a whole bulk action (tagging or deleting many items) did.
+
+    Each item is judged on its own, as for one entry: a value that has changed since
+    is left alone, and an item that cannot be put back is listed and does not stop
+    the rest. The undo is a new run of its own, so it can be undone too.
+    """
+    outcome = await use_case.handle(UndoRunCommand(run_id=bulk_run_id), actor)
+    return UndoBulkRunResponse.from_domain(outcome)
 
 
 @router.get(
