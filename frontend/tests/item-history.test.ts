@@ -339,7 +339,7 @@ describe('an undo', () => {
 });
 
 describe('undoing a bulk action', () => {
-	const item = (restored: string[], undeleted = false) => ({ restored, undeleted, skipped: [] });
+	const item = (restored: string[], reversed = false) => ({ restored, reversed, skipped: [] });
 
 	it('counts the items put back and the ones left alone', () => {
 		expect(undoRunSummary([item(['tags']), item(['tags'])])).toEqual({ title: 'Put back 2 items' });
