@@ -11,7 +11,7 @@
 	import DuplicateItemDialog from '$lib/components/duplicate-item-dialog.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { asApplied } from '$lib/edge-types';
-	import { findNamesake } from '$lib/namesake';
+	import { findSimilar } from '$lib/namesake';
 
 	// A warning, never a block: owning two of something is normal. It looks only within the chosen
 	// type, as a book and a film with one title are not the same thing.
@@ -32,7 +32,8 @@
 		onopen?: () => void;
 	} = $props();
 
-	let found = $state<NodeResponse | null>(null);
+	let similar = $state<{ item: NodeResponse; exact: boolean } | null>(null);
+	let found = $derived(similar?.item ?? null);
 	let copying = $state(false);
 	let edgeTypes = $state<EdgeTypeResponse[]>([]);
 
@@ -52,12 +53,12 @@
 	$effect(() => {
 		const wanted = name.trim();
 		const slug = type;
-		found = null;
+		similar = null;
 		if (!slug || !wanted) return;
 		let current = true;
 		const timer = setTimeout(async () => {
-			const namesake = await findNamesake(slug, wanted);
-			if (current) found = namesake;
+			const result = await findSimilar(slug, wanted);
+			if (current) similar = result;
 		}, 300);
 		return () => {
 			current = false;
@@ -69,7 +70,7 @@
 <div aria-live="polite" class="text-sm empty:hidden">
 	{#if found}
 		<p class="break-words">
-			You may already own this: a {typeLabel} called “{found.name}”.
+			You may already own {similar?.exact ? 'this' : 'something like this'}: a {typeLabel} called “{found.name}”.
 			<a
 				href={resolve('/items/[id]', { id: found.id })}
 				class="font-medium underline underline-offset-4 pointer-coarse:inline-block pointer-coarse:py-2"
@@ -77,7 +78,7 @@
 			>
 				Open it
 			</a>
-			{#if types}
+			{#if types && similar?.exact}
 				<Button
 					variant="link"
 					size="sm"
@@ -91,7 +92,7 @@
 	{/if}
 </div>
 
-{#if found && types}
+{#if found && types && similar?.exact}
 	<DuplicateItemDialog
 		open={copying}
 		node={found}
