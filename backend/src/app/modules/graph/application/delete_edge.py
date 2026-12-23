@@ -7,6 +7,7 @@ import structlog
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.record_history import record_disconnected
 from app.modules.graph.domain.errors import EdgeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -22,6 +23,10 @@ class DeleteEdgeCommand:
     """Request to soft-delete an edge."""
 
     edge_id: uuid.UUID
+    # Set by an undo of an addition: why, which run and which entry it puts back.
+    cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
 
 
 class DeleteEdge(CommandHandler[GraphUnitOfWork, DeleteEdgeCommand, None]):
@@ -40,6 +45,13 @@ class DeleteEdge(CommandHandler[GraphUnitOfWork, DeleteEdgeCommand, None]):
             edge.soft_delete()
 
             await repos.edges.save(edge)
-            await record_disconnected(repos, edge, actor)
+            await record_disconnected(
+                repos,
+                edge,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+                undoes=command.undoes,
+            )
             await self._uow.commit()
         logger.info("edge deleted", edge_id=command.edge_id)

@@ -12,10 +12,15 @@ from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.modules.graph.adapters.persistence.models import HistoryEntryModel, NodeModel
 from app.modules.graph.adapters.persistence.unit_of_work import create_graph_uow
 from app.modules.graph.application.create_node import CreateNode, CreateNodeCommand
+from app.modules.graph.application.delete_edge import DeleteEdge
+from app.modules.graph.application.restore_edge import RestoreEdge
+from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
     UndoItemChangeCommand,
 )
+from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.history import ChangeCause
 from app.shared_kernel.actor import Actor
@@ -62,7 +67,16 @@ async def test_an_undo_is_recorded_naming_the_entry_it_puts_back(
             await repos.history.list_for_item(item.id, scope=ContentFilter.everyone())
         )[0]
 
-    outcome = await UndoItemChange(uow, guard, update).handle(
+    undoer = EntryUndoer(
+        uow,
+        guard,
+        update_node=update,
+        update_edge=UpdateEdge(uow, guard),
+        delete_edge=DeleteEdge(uow, guard),
+        restore_node=RestoreNode(uow, guard),
+        restore_edge=RestoreEdge(uow, guard),
+    )
+    outcome = await UndoItemChange(uow, guard, undoer).handle(
         UndoItemChangeCommand(item_id=item.id, entry_id=changed.id), PERSON
     )
 

@@ -206,9 +206,9 @@ export function undoSummary(
 
 /** What undoing a whole bulk action did, in a sentence for a toast. */
 export function undoRunSummary(
-	items: { restored: string[]; undeleted: boolean; skipped: unknown[] }[]
+	items: { restored: string[]; reversed: boolean; skipped: unknown[] }[]
 ): { title: string; description?: string } {
-	const done = items.filter((item) => item.restored.length > 0 || item.undeleted).length;
+	const done = items.filter((item) => item.restored.length > 0 || item.reversed).length;
 	const left = items.length - done;
 	const things = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
 	const title = done ? `Put back ${things(done)}` : 'Nothing was put back';

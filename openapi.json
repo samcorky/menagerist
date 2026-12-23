@@ -6882,6 +6882,7 @@
                   "restored": [
                     "name"
                   ],
+                  "reversed": false,
                   "skipped": [
                     {
                       "field": "attributes.year",
@@ -7109,8 +7110,8 @@
                       "restored": [
                         "tags"
                       ],
-                      "skipped": [],
-                      "undeleted": false
+                      "reversed": false,
+                      "skipped": []
                     }
                   ],
                   "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
@@ -67991,7 +67992,7 @@
             "type": "string",
             "format": "uuid",
             "title": "Item Id",
-            "description": "The item it concerned."
+            "description": "The item, connection or other thing the entry was about."
           },
           "restored": {
             "items": {
@@ -68009,10 +68010,10 @@
             "title": "Skipped",
             "description": "What was left alone. A field is named as the entry names it; an entry that could not be undone at all is named by its kind (such as `item.deleted`)."
           },
-          "undeleted": {
+          "reversed": {
             "type": "boolean",
-            "title": "Undeleted",
-            "description": "Whether a deleted item was brought back."
+            "title": "Reversed",
+            "description": "Whether a whole addition or removal was reversed: an item or connection brought back, or a new connection taken away."
           }
         },
         "type": "object",
@@ -68021,7 +68022,7 @@
           "item_id",
           "restored",
           "skipped",
-          "undeleted"
+          "reversed"
         ],
         "title": "UndoBulkRunItemResponse",
         "description": "What undoing a run did for one of its entries.",
@@ -68032,8 +68033,8 @@
             "restored": [
               "tags"
             ],
-            "skipped": [],
-            "undeleted": false
+            "reversed": false,
+            "skipped": []
           }
         ]
       },
@@ -68077,8 +68078,8 @@
                 "restored": [
                   "tags"
                 ],
-                "skipped": [],
-                "undeleted": false
+                "reversed": false,
+                "skipped": []
               }
             ],
             "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
@@ -68147,6 +68148,11 @@
             "type": "array",
             "title": "Skipped",
             "description": "The fields left alone."
+          },
+          "reversed": {
+            "type": "boolean",
+            "title": "Reversed",
+            "description": "Whether a whole addition or removal was reversed: a connection taken away or brought back."
           }
         },
         "type": "object",
@@ -68154,7 +68160,8 @@
           "entry_id",
           "item_id",
           "restored",
-          "skipped"
+          "skipped",
+          "reversed"
         ],
         "title": "UndoResponse",
         "description": "What an undo put back and what it left alone.",
@@ -68165,6 +68172,7 @@
             "restored": [
               "name"
             ],
+            "reversed": false,
             "skipped": [
               {
                 "field": "attributes.year",
