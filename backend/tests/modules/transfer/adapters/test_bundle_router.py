@@ -585,3 +585,69 @@ async def test_only_the_fields_items_use_decide_whether_a_type_fits(
     plan = _client(shared, BOB).post("/api/v1/bundles/import/plan", json=file)
 
     assert plan.json()["ready"] is True
+
+
+async def test_a_smart_collection_exports_as_a_snapshot_and_imports(
+    shared: Shared,
+) -> None:
+    """The snapshot holds the matching items, with no conditions, and imports."""
+    _, smart, tied, ids = await _alices_collections(shared)
+
+    response = _client(shared).post(
+        "/api/v1/bundles/export",
+        json={"snapshot_collection_ids": [str(smart), str(tied)]},
+    )
+
+    assert response.status_code == 200
+    file = response.json()
+    assert [c["definition"] for c in file["collections"]] == [None, None]
+    assert {i["ref"] for i in file["items"]} >= {str(i) for i in ids[:2]}
+    bob = _client(shared, BOB)
+    assert bob.post("/api/v1/bundles/import/plan", json=file).json()["ready"] is True
+
+
+async def test_a_collection_cannot_go_both_ways(shared: Shared) -> None:
+    """Asking for a collection as it is and as a snapshot is a 400."""
+    _, smart, _, _ = await _alices_collections(shared)
+
+    response = _client(shared).post(
+        "/api/v1/bundles/export",
+        json={"collection_ids": [str(smart)], "snapshot_collection_ids": [str(smart)]},
+    )
+
+    assert response.status_code == 400
+
+
+async def test_the_export_options_say_how_each_collection_can_go(
+    shared: Shared,
+) -> None:
+    """A manual collection has one way; a smart one two; a tied one only a snapshot."""
+    manual, smart, tied, _ = await _alices_collections(shared)
+    client = _client(shared)
+
+    def options(collection: uuid.UUID) -> dict[str, Any]:
+        response = client.get(
+            f"/api/v1/bundles/export/collections/{collection}/options"
+        )
+        assert response.status_code == 200
+        body: dict[str, Any] = response.json()
+        return body
+
+    assert options(manual) == {"smart": False, "definition_problem": None}
+    assert options(smart) == {"smart": True, "definition_problem": None}
+    problem = options(tied)
+    assert problem["smart"] is True
+    assert "cannot be in a bundle" in problem["definition_problem"]
+
+
+async def test_the_export_options_of_another_persons_collection_are_not_found(
+    shared: Shared,
+) -> None:
+    """Another person's collection is a 404."""
+    manual, _, _, _ = await _alices_collections(shared)
+
+    response = _client(shared, BOB).get(
+        f"/api/v1/bundles/export/collections/{manual}/options"
+    )
+
+    assert response.status_code == 404

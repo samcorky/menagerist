@@ -393,8 +393,9 @@ def build_graph_stores(
 
     @asynccontextmanager
     async def read() -> AsyncIterator[GraphRepos]:
+        # An export that finds items by a stored search may be named by a collection.
         async with session_factory() as session:
-            yield build_graph_repos(session)
+            yield build_search_graph_repos(session)
 
     @asynccontextmanager
     async def media() -> AsyncIterator[MediaRepos]:

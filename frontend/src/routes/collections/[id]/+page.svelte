@@ -38,10 +38,12 @@
 		countNodeTypes,
 		deleteCollection,
 		getCollection,
+		getCollectionExportOptions,
 		listNodes,
 		removeItemFromCollection,
 		removeItemsFromCollection,
 		updateCollection,
+		type CollectionExportOptionsResponse,
 		type CollectionResponse,
 		type NodeResponse,
 		type NodeTypeCountResponse,
@@ -55,6 +57,7 @@
 		roundsPlaces,
 		type PresetBundle
 	} from '$lib/preset-packs';
+	import CollectionExportDialog from '$lib/components/collection-export-dialog.svelte';
 	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { fetchItemFields, fetchSavedFields, type ItemField } from '$lib/item-fields';
@@ -465,14 +468,33 @@
 	}
 
 	let roundedExport = $state<{ bundle: PresetBundle; filename: string } | null>(null);
+	let exportOptions = $state<CollectionExportOptionsResponse | null>(null);
 
 	/** Save the collection, with its items when it is a manual one, as a file to import again. */
 	async function handleExport() {
 		if (!collection || exporting) return;
+		// A smart collection can go as its conditions or as what it holds now, so ask which.
+		if (smart) {
+			exporting = true;
+			const result = await getCollectionExportOptions({ path: { collection_id: collection.id } });
+			exporting = false;
+			if (result.error || !result.data) {
+				toast.error("Couldn't export", { description: errorMessage(result.error) });
+				return;
+			}
+			exportOptions = result.data;
+			return;
+		}
+		await exportAs('definition');
+	}
+
+	async function exportAs(as: 'definition' | 'snapshot') {
+		if (!collection || exporting) return;
 		exporting = true;
 		try {
 			const filename = presetFilename(collection.name);
-			const bundle = await exportCollectionBundle(collection.id);
+			const bundle = await exportCollectionBundle(collection.id, as);
+			exportOptions = null;
 			if (roundsPlaces(bundle)) roundedExport = { bundle, filename };
 			else downloadBundle(bundle, filename);
 		} catch (error) {
@@ -1866,6 +1888,13 @@
 	{/if}
 {/snippet}
 
+<CollectionExportDialog
+	open={exportOptions !== null}
+	options={exportOptions}
+	busy={exporting}
+	onChoose={exportAs}
+	onOpenChange={(open) => !open && (exportOptions = null)}
+/>
 <RoundedDownloadDialog pending={roundedExport} onClose={() => (roundedExport = null)} />
 
 <ConfirmDialog

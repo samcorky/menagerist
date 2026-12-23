@@ -23,6 +23,7 @@ from app.modules.transfer.adapters.persistence.unit_of_work import (
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
 from app.modules.transfer.application.bundle_files import (
     ExportBundle,
+    GetCollectionExportOptions,
     ImportBundle,
     PlanBundleImport,
 )
@@ -178,6 +179,18 @@ def get_import_bundle_use_case(
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> ImportBundle:
     return ImportBundle(
+        guard, codecs, presets, graph, collections, load_app_info().version
+    )
+
+
+def get_collection_export_options_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    codecs: Annotated[CodecRegistry, Depends(get_codecs)],
+    presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
+    graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
+) -> GetCollectionExportOptions:
+    return GetCollectionExportOptions(
         guard, codecs, presets, graph, collections, load_app_info().version
     )
 
