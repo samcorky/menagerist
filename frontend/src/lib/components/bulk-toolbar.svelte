@@ -8,6 +8,7 @@
 	import BulkConnectDialog from './bulk-connect-dialog.svelte';
 	import BulkLinkDialog from './bulk-link-dialog.svelte';
 	import BulkTagDialog from './bulk-tag-dialog.svelte';
+	import ExportItemsButton from './export-items-button.svelte';
 	import SelectionBar from './selection-bar.svelte';
 
 	let {
@@ -122,6 +123,7 @@
 				Link to sources
 			</Button>
 		{/if}
+		<ExportItemsButton {ids} {disabled} filename="Items" label="Export" />
 		{@render extra?.({ disabled })}
 		<Button variant="destructive" size="sm" class="pointer-coarse:h-11" {disabled} onclick={remove}>
 			<Trash2 />

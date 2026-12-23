@@ -4,6 +4,7 @@ import { generateFieldKey } from '$lib/field-key';
 import { readPages } from '$lib/paging';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 import { withPropMeta } from '$lib/schema-meta';
+import type { Query } from '$lib/query/types';
 import {
 	exportBundle,
 	listPresets,
@@ -57,6 +58,13 @@ export async function exportConnectionTypeBundle(typeId: string): Promise<Preset
 /** Export items, with their types, saved lists and the connections between them. */
 export async function exportItemsBundle(itemIds: string[]): Promise<PresetBundle> {
 	const result = await exportBundle({ body: { item_ids: itemIds } });
+	if (result.error || !result.data) throw result.error ?? new Error('Could not export the items');
+	return result.data;
+}
+
+/** Export every item a search finds, as `exportItemsBundle` does the ones given. */
+export async function exportItemsMatching(query: Query): Promise<PresetBundle> {
+	const result = await exportBundle({ body: { item_query: { ...query } } });
 	if (result.error || !result.data) throw result.error ?? new Error('Could not export the items');
 	return result.data;
 }

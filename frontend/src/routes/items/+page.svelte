@@ -88,6 +88,7 @@
 	import BulkLinkDialog from '$lib/components/bulk-link-dialog.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
 	import { listedIds } from '$lib/gather-ids';
+	import ExportItemsButton from '$lib/components/export-items-button.svelte';
 	import { Cable } from '@lucide/svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { auth } from '$lib/auth.svelte.js';
@@ -335,6 +336,13 @@
 
 	const typeName = $derived(typeNames(allCategories));
 	let selectedTypeLabel = $derived(selectedType ? typeName.path(selectedType) : selectedType);
+	const exportLabel = $derived(
+		q !== '' || conditionCount > 0
+			? 'Export these items'
+			: selectedTypeLabel
+				? `Export all ${selectedTypeLabel} items`
+				: 'Export all items'
+	);
 
 	$effect(() => writeViewMode(viewMode));
 
@@ -578,6 +586,14 @@
 			>
 				<Upload />
 			</IconButton>
+			{#if items.length > 0 && auth.can('transfer:bundle:read')}
+				<ExportItemsButton
+					icon
+					label={exportLabel}
+					query={combine(filter, { type: selectedType, q })}
+					filename={selectedTypeLabel ?? 'Items'}
+				/>
+			{/if}
 			<IconButton label="New item" variant="default" onclick={() => goto(resolve('/items/new'))}>
 				<Plus />
 			</IconButton>
