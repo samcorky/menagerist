@@ -48,6 +48,16 @@ class SchedulerSettings(
         ),
     )
 
+    fail_on_job_health: bool = Field(
+        default=False,
+        description=(
+            "Let a job whose definition asks for it make the instance unready "
+            + "(`/health/ready` answers 503) when its health check fails, instead of "
+            + "only warning on the status page. Off by default, because an unready "
+            + "container can be taken out of a load balancer."
+        ),
+    )
+
     @model_validator(mode="after")
     def _heartbeat_interval_within_timeout(self) -> SchedulerSettings:
         """Require time for a worker to check in before its heartbeat expires."""

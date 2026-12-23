@@ -311,6 +311,7 @@ Worker liveness and job history retention.
 | `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT_SECONDS` | whole number | `300` | more than 0 | Deployment only | Seconds without a worker heartbeat before liveness checks warn. |
 | `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_INTERVAL_SECONDS` | whole number | `60` | more than 0 | Deployment only | Seconds between the worker's liveness heartbeats. |
 | `MENAGERIST_SCHEDULER_DISABLED_HEALTH_RULES` | comma-separated list of text | empty | `overdue` on its own, `backlog` on its own, `stuck` on its own, `failing` on its own, `stale` on its own | Deployment only | Job checks to switch off on the status page (CSV of overdue, backlog, stuck, failing, stale); a switched-off check always shows as passing. |
+| `MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH` | true or false | `false` | any | Deployment only | Let a job whose definition asks for it make the instance unready (`/health/ready` answers 503) when its health check fails, instead of only warning on the status page. Off by default, because an unready container can be taken out of a load balancer. |
 
 ## Search
 

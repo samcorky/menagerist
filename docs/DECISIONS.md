@@ -3307,3 +3307,12 @@ A type's fields, wording and settings changed with no record of what they had be
 - **Written where a type changes:** create, update (including a parent whose fields are rewritten by a parent change), delete, delete-unused, promoting a subtype's field to its parent, and the connection-type equivalents. A save that changes nothing records nothing.
 - **Read with the type.** `GET /node-types/{id}/history` and `GET /edge-types/{id}/history` page newest first for whoever can read the type; a type nobody can see is a 404. Deleting a type for good (the expiry purge) removes its entries.
 - **Not yet:** collections (membership and smart conditions) and settings, which live in other modules and need a port like the media one (#1330 stays open for them); types written by example packs, imports and enrichment, which use their own paths; and an undo.
+
+## A job can ask for its health problem to fail readiness, if the operator allows it (2026-12-23)
+
+Every job check was warn-only (#1578), so a backup that had not succeeded for days could never turn `/health/ready` unready. A failure can pull a container out of a load balancer, so it stays opt-in twice over.
+
+- **A job names the rules.** `JobDefinition.fail_on` is a set of `HealthRule`s (now in `shared_kernel/jobs.py`, so a module can name them without importing scheduling) for which this job's problem is a failure, not a warning. None by default. The backup job asks for `stale`: a backup that has not succeeded for two of its own intervals is the one thing worth taking an instance out of rotation for.
+- **The operator allows it.** `MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH` is off by default. While off, every row still warns, whatever a job asked for.
+- **Per row.** The status page keeps one row per condition. A row fails only when a job with that problem asked for it (a lane's queue row, when a job waiting in that lane did); other rows, and other jobs in the same row, are unchanged. The assessment reports which rules were asked for (`escalated`), and the bridge to readiness applies the setting.
+- **Not built.** Rules contributed by other modules and the timezone and watermark checks stay out, as before, since nothing needs them. Queue depth is covered by the backlog row, which already reports runs that have waited too long. #1578 stays open for those.

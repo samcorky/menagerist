@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
 
-from app.modules.scheduling.domain.job_health import HealthRule, is_stale
+from app.modules.scheduling.domain.job_health import is_stale
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus, utc_instant
 from app.modules.scheduling.ports.job_run_reader import JobRunReader
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.cqrs import QueryHandler
-from app.shared_kernel.jobs import Lane
+from app.shared_kernel.jobs import HealthRule, Lane
 
 if TYPE_CHECKING:
     from app.modules.scheduling.domain.registry import JobRegistry
@@ -51,6 +51,8 @@ class LaneBacklog:
     waiting: tuple[str, ...]
     oldest_wait: timedelta
     blocker: str | None
+    # Whether a job waiting here asks for its backlog to fail readiness, not warn.
+    escalate: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -62,6 +64,14 @@ class JobHealth:
     stuck: tuple[str, ...] = ()
     failing: tuple[str, ...] = ()
     stale: tuple[str, ...] = ()
+    # The rules where a job that has the problem asked for a failure, not a warning.
+    escalated: frozenset[HealthRule] = frozenset()
+
+
+def _escalate(job: JobDefinition, rule: HealthRule, escalated: set[HealthRule]) -> None:
+    """Note that a job with this problem asked for a failure, not a warning."""
+    if rule in job.fail_on:
+        escalated.add(rule)
 
 
 class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth]):
@@ -88,9 +98,10 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
         stuck: list[str] = []
         failing: list[str] = []
         stale: list[str] = []
+        escalated: set[HealthRule] = set()
         running: dict[Lane, str] = {}
-        # (lane, name, how long the oldest late run has waited)
-        waiting: list[tuple[Lane, str, timedelta]] = []
+        # (lane, name, how long the oldest late run has waited, asks to fail)
+        waiting: list[tuple[Lane, str, timedelta, bool]] = []
         for job in self._registry.all():
             name = job.title or job.job_key
             history = await self._repos.history(
@@ -98,6 +109,7 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
             )
             if await self._is_overdue(job, now, request):
                 overdue.append(name)
+                _escalate(job, HealthRule.OVERDUE, escalated)
             late = [
                 now - run.scheduled_for
                 for run in history
@@ -105,31 +117,40 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
                 and run.scheduled_for <= now - (job.max_lateness + job.overdue_grace)
             ]
             if late and HealthRule.BACKLOG not in request.disabled:
-                waiting.append((job.lane, name, max(late)))
+                waiting.append(
+                    (job.lane, name, max(late), HealthRule.BACKLOG in job.fail_on)
+                )
             in_flight = [run for run in history if run.status is RunStatus.RUNNING]
             if in_flight:
                 running[job.lane] = name
             if self._is_stuck(job, in_flight, now, request):
                 stuck.append(name)
+                _escalate(job, HealthRule.STUCK, escalated)
             if self._is_failing(job, history, request):
                 failing.append(name)
+                _escalate(job, HealthRule.FAILING, escalated)
             if await self._is_stale(job, now, request):
                 stale.append(name)
+                _escalate(job, HealthRule.STALE, escalated)
         return JobHealth(
             overdue=tuple(overdue),
             backlogs=tuple(
                 LaneBacklog(
                     lane=lane,
-                    waiting=tuple(name for item, name, _ in waiting if item is lane),
-                    oldest_wait=max(wait for item, _, wait in waiting if item is lane),
+                    waiting=tuple(name for item, name, _, _ in waiting if item is lane),
+                    oldest_wait=max(
+                        wait for item, _, wait, _ in waiting if item is lane
+                    ),
                     blocker=running.get(lane),
+                    escalate=any(ask for item, _, _, ask in waiting if item is lane),
                 )
                 for lane in Lane
-                if any(item is lane for item, _, _ in waiting)
+                if any(item is lane for item, _, _, _ in waiting)
             ),
             stuck=tuple(dict.fromkeys(stuck)),
             failing=tuple(failing),
             stale=tuple(stale),
+            escalated=frozenset(escalated),
         )
 
     @staticmethod

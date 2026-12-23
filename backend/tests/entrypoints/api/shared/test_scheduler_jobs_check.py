@@ -21,13 +21,12 @@ from app.modules.scheduling.application.assess_job_health import (
     JobHealth,
     LaneBacklog,
 )
-from app.modules.scheduling.domain.job_health import HealthRule
 from app.modules.system.adapters.platform.readiness_check_registry import (
     ReadinessCheckRegistry,
 )
 from app.modules.system.domain.readiness import CheckStatus
 from app.platform.config.scheduler import SchedulerSettings, get_scheduler_settings
-from app.shared_kernel.jobs import Lane
+from app.shared_kernel.jobs import HealthRule, Lane
 
 NOW = datetime(2026, 11, 16, 12, tzinfo=UTC)
 
@@ -214,3 +213,56 @@ def test_the_setting_accepts_exactly_the_rule_names() -> None:
         get_args(SchedulerSettings.model_fields["disabled_health_rules"].annotation)[0]
     )
     assert set(allowed) == {rule.value for rule in HealthRule}
+
+
+_EVERY_RULE = JobHealth(
+    overdue=("A",),
+    stuck=("A",),
+    failing=("A",),
+    stale=("A",),
+    backlogs=(
+        LaneBacklog(
+            lane=Lane.DEFAULT,
+            waiting=("A",),
+            oldest_wait=timedelta(hours=1),
+            blocker=None,
+            escalate=True,
+        ),
+    ),
+    escalated=frozenset(HealthRule),
+)
+
+
+async def test_a_job_that_asked_to_fail_still_only_warns_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unless an operator allows it, no job can make the instance unready."""
+    rows = await _check(monkeypatch, _EVERY_RULE).run()
+
+    assert {row.status for row in rows.values()} == {CheckStatus.WARN, CheckStatus.PASS}
+    assert CheckStatus.FAIL not in {row.status for row in rows.values()}
+
+
+async def test_an_operator_can_let_jobs_fail_readiness(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the rows a job asked about fail; the others keep warning or passing."""
+    monkeypatch.setenv("MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH", "true")
+    get_scheduler_settings.cache_clear()
+    try:
+        everything = await _check(monkeypatch, _EVERY_RULE).run()
+        only_stale = await _check(
+            monkeypatch,
+            JobHealth(
+                stale=("A",), failing=("B",), escalated=frozenset({HealthRule.STALE})
+            ),
+        ).run()
+    finally:
+        get_scheduler_settings.cache_clear()
+
+    assert {
+        key: row.status for key, row in everything.items() if row.observed_value
+    } == {key: CheckStatus.FAIL for key in everything if everything[key].observed_value}
+    assert only_stale[STALE_KEY].status is CheckStatus.FAIL
+    assert only_stale[FAILING_KEY].status is CheckStatus.WARN
+    assert only_stale[OVERDUE_KEY].status is CheckStatus.PASS

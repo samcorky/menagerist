@@ -16,6 +16,16 @@ class Lane(StrEnum):
     HEAVY = "heavy"
 
 
+class HealthRule(StrEnum):
+    """Stable names for the job checks, so an operator or a job can refer to one."""
+
+    OVERDUE = "overdue"
+    BACKLOG = "backlog"
+    STUCK = "stuck"
+    FAILING = "failing"
+    STALE = "stale"
+
+
 class Overlap(StrEnum):
     """How enqueueing handles already queued or running work."""
 
@@ -90,6 +100,9 @@ class JobDefinition:
     # Reported as stale when it has not succeeded for this many of its own schedule
     # intervals (so it follows the schedule an administrator chooses); none to never.
     stale_after_intervals: int | None = None
+    # Checks whose problem for this job makes the instance unready instead of warning,
+    # once an operator has allowed that (`MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH`).
+    fail_on: frozenset[HealthRule] = frozenset()
     schedule_key: str | None = None
     run_now_allowed: bool = True
     needs_setup_complete: bool = True
