@@ -204,6 +204,22 @@ export function undoSummary(
 	return left.length ? { title, description: `${left.join('; ')}.` } : { title };
 }
 
+/** What undoing a whole bulk action did, in a sentence for a toast. */
+export function undoRunSummary(
+	items: { restored: string[]; undeleted: boolean; skipped: unknown[] }[]
+): { title: string; description?: string } {
+	const done = items.filter((item) => item.restored.length > 0 || item.undeleted).length;
+	const left = items.length - done;
+	const things = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
+	const title = done ? `Put back ${things(done)}` : 'Nothing was put back';
+	return left
+		? {
+				title,
+				description: `${things(left)} left as ${left === 1 ? 'it is' : 'they are'}: changed again since, or not possible to put back.`
+			}
+		: { title };
+}
+
 /** One entry as the history lists it. */
 export function describeEntry(entry: HistoryEntryResponse, context: HistoryContext): ToldEntry {
 	const connection = entry.subject_kind === 'connection';
