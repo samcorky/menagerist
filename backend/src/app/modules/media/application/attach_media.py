@@ -6,6 +6,8 @@ import structlog
 
 from app.modules.media.application.cover_guard import ensure_cover_free
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.record_media_history import record_media
+from app.modules.media.domain import media_history
 from app.modules.media.domain.errors import (
     AttachTargetNotFoundError,
     MediaAssetNotFoundError,
@@ -104,6 +106,16 @@ class AttachMedia(CommandHandler[MediaUnitOfWork, AttachMediaCommand, MediaAttac
                 field_key=command.field_key,
             )
             await repos.attachments.add(attachment)
+            await record_media(
+                repos,
+                actor,
+                media_history.added(
+                    asset,
+                    command.target_type,
+                    command.target_id,
+                    cover=command.attribute_key is AttachmentKey.COVER,
+                ),
+            )
             await self._uow.commit()
 
         logger.info(

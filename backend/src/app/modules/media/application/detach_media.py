@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.record_media_history import record_media
+from app.modules.media.domain import media_history
 from app.modules.media.domain.errors import (
     MediaAssetNotFoundError,
     MediaAttachmentNotFoundError,
@@ -75,6 +77,16 @@ class DetachMedia(CommandHandler[MediaUnitOfWork, DetachMediaCommand, None]):
                 raise MediaAttachmentNotFoundError(msg)
 
             await repos.attachments.delete(attachment.id)
+            await record_media(
+                repos,
+                actor,
+                media_history.removed(
+                    asset,
+                    command.target_type,
+                    command.target_id,
+                    cover=attachment.attribute_key is AttachmentKey.COVER,
+                ),
+            )
 
             remaining = await repos.attachments.list_for_asset(
                 command.asset_id, scope=scope

@@ -1,0 +1,121 @@
+"""The media-to-graph bridge for history: files on an item show in its history."""
+
+import uuid
+
+from app.entrypoints.api.shared.bridges.media_history import GraphItemHistory
+from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
+    InMemoryEdgeRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_edge_type_repository import (
+    InMemoryEdgeTypeRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_node_repository import (
+    InMemoryNodeRepository,
+)
+from app.modules.graph.adapters.persistence.in_memory_node_type_repository import (
+    InMemoryNodeTypeRepository,
+)
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
+)
+from app.modules.graph.domain.edge import Edge
+from app.modules.graph.domain.history import HistoryKind, SubjectKind
+from app.modules.graph.domain.node import Node
+from app.modules.graph.ports.unit_of_work import GraphRepos
+from app.modules.media.domain.media_attachment import AttachmentTarget
+from app.modules.media.domain.media_history import MediaAction, MediaChange
+from app.shared_kernel.actor import SYSTEM_ACTOR
+from app.shared_kernel.content_filter import ContentFilter
+
+ALICE = uuid.UUID(int=101)
+
+
+def _change(
+    target_type: AttachmentTarget, target_id: uuid.UUID, action: MediaAction
+) -> MediaChange:
+    return MediaChange(
+        action=action,
+        asset_id=uuid.uuid7(),
+        target_type=target_type,
+        target_id=target_id,
+        changes={"filename": {"new": "a.jpg"}},
+    )
+
+
+async def test_a_file_on_an_item_is_in_the_items_history() -> None:
+    """A file on an item is in the items history."""
+    repos = build_in_memory_graph_repos()
+    assert repos.history is not None
+    node = Node.create(owner_id=ALICE, name="Item", type=None)
+    await repos.nodes.add(node)
+    change = _change(AttachmentTarget.NODE, node.id, MediaAction.ADDED)
+
+    await GraphItemHistory(repos).record(change, SYSTEM_ACTOR)
+
+    (entry,) = await repos.history.list_for_item(node.id, scope=ContentFilter.of(ALICE))
+    assert entry.subject_kind is SubjectKind.MEDIA
+    assert entry.subject_id == change.asset_id
+    assert entry.kind is HistoryKind.MEDIA_ADDED
+    assert entry.owner_id == ALICE
+    assert entry.item_ids == (node.id,)
+    assert entry.changes == change.changes
+
+
+async def test_a_file_on_a_connection_is_in_both_items_histories() -> None:
+    """A file on a connection is in both items histories."""
+    repos = build_in_memory_graph_repos()
+    assert repos.history is not None
+    source = Node.create(owner_id=ALICE, name="A", type=None)
+    target = Node.create(owner_id=ALICE, name="B", type=None)
+    await repos.nodes.add(source)
+    await repos.nodes.add(target)
+    edge = Edge.create(
+        owner_id=ALICE, source_id=source.id, target_id=target.id, type="knows"
+    )
+    await repos.edges.add(edge)
+
+    await GraphItemHistory(repos).record(
+        _change(AttachmentTarget.EDGE, edge.id, MediaAction.REMOVED), SYSTEM_ACTOR
+    )
+
+    scope = ContentFilter.of(ALICE)
+    for item in (source, target):
+        (entry,) = await repos.history.list_for_item(item.id, scope=scope)
+        assert entry.kind is HistoryKind.MEDIA_REMOVED
+
+
+async def test_a_target_that_is_gone_is_skipped() -> None:
+    """A target that is gone is skipped."""
+    repos = build_in_memory_graph_repos()
+    assert repos.history is not None
+    bridge = GraphItemHistory(repos)
+
+    await bridge.record(
+        _change(AttachmentTarget.NODE, uuid.uuid7(), MediaAction.ADDED), SYSTEM_ACTOR
+    )
+    await bridge.record(
+        _change(AttachmentTarget.EDGE, uuid.uuid7(), MediaAction.ADDED), SYSTEM_ACTOR
+    )
+
+    assert (
+        await repos.history.list_for_item(uuid.uuid7(), scope=ContentFilter.everyone())
+        == []
+    )
+
+
+async def test_nothing_is_written_where_no_history_is_kept() -> None:
+    """Nothing is written where no history is kept."""
+    repos = GraphRepos(
+        nodes=InMemoryNodeRepository(),
+        edges=InMemoryEdgeRepository(),
+        node_types=InMemoryNodeTypeRepository(),
+        edge_types=InMemoryEdgeTypeRepository(),
+    )
+    node = Node.create(owner_id=ALICE, name="Item", type=None)
+    await repos.nodes.add(node)
+
+    await GraphItemHistory(repos).record(
+        _change(AttachmentTarget.NODE, node.id, MediaAction.ADDED), SYSTEM_ACTOR
+    )
+
+    assert repos.history is None

@@ -5,7 +5,10 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.record_media_history import record_media
+from app.modules.media.domain import media_history
 from app.modules.media.domain.errors import MediaAssetNotFoundError
+from app.modules.media.domain.media_attachment import AttachmentKey
 from app.modules.media.ports.unit_of_work import MediaUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -52,6 +55,19 @@ class DeleteMedia(CommandHandler[MediaUnitOfWork, DeleteMediaCommand, None]):
                 )
             asset: MediaAsset = maybe
             self._guard.assert_can_delete(actor, asset.owner_id)
+            for attachment in await repos.attachments.list_for_asset(
+                asset.id, scope=self.scope(actor)
+            ):
+                await record_media(
+                    repos,
+                    actor,
+                    media_history.removed(
+                        asset,
+                        attachment.target_type,
+                        attachment.target_id,
+                        cover=attachment.attribute_key is AttachmentKey.COVER,
+                    ),
+                )
             await repos.assets.delete(asset.id)
             await self._uow.commit()
         await self._storage.delete(asset.id, asset.status)
