@@ -19,6 +19,14 @@ class NodeNotFoundError(NotFoundError):
     """Raised when a requested node does not exist."""
 
 
+class HistoryEntryNotFoundError(NotFoundError):
+    """Raised when a requested history entry does not exist."""
+
+
+class NotUndoableError(ValidationError):
+    """Raised when an entry is not a change that can be put back."""
+
+
 class CollectionNotFoundError(NotFoundError):
     """Raised when a requested collection does not exist."""
 

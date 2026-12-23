@@ -40,6 +40,7 @@ async def record_item(
     *,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Add an entry about `item` as it now stands, noting the person's own work."""
     if kind is not HistoryKind.ITEM_DELETED and counts_as_own_edit(cause, run_id):
@@ -50,7 +51,9 @@ async def record_item(
     if repos.history is None:
         return
     await repos.history.add(
-        HistoryEntry.for_item(item, kind, actor, changes, cause=cause, run_id=run_id)
+        HistoryEntry.for_item(
+            item, kind, actor, changes, cause=cause, run_id=run_id, undoes=undoes
+        )
     )
 
 
@@ -80,6 +83,7 @@ async def recording_item(
     *,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> AsyncIterator[None]:
     """Record whatever the block changes on `item`; nothing if it changes nothing."""
     with tracking(lambda: item_values(item)) as tracked:
@@ -93,6 +97,7 @@ async def recording_item(
             tracked.changes,
             cause=cause,
             run_id=run_id,
+            undoes=undoes,
         )
 
 

@@ -98,6 +98,7 @@ from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
 from app.modules.graph.application.summarise_changes import SummariseChanges
 from app.modules.graph.application.tag_nodes import TagNodes
+from app.modules.graph.application.undo_item_change import UndoItemChange
 from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_edge_type import UpdateEdgeType
 from app.modules.graph.application.update_node import UpdateNode
@@ -269,6 +270,14 @@ def get_update_node_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> UpdateNode:
     return UpdateNode(uow, guard, choice_lists)
+
+
+def get_undo_item_change_use_case(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    update: Annotated[UpdateNode, Depends(get_update_node_use_case)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> UndoItemChange:
+    return UndoItemChange(uow, guard, update)
 
 
 def get_delete_node_use_case(

@@ -31,6 +31,19 @@ class InMemoryHistoryRepository:
         """Add one entry."""
         self._entries.append(entry)
 
+    async def get(
+        self, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> HistoryEntry | None:
+        """One entry in `scope`, or `None`."""
+        return next(
+            (
+                entry
+                for entry in self._entries
+                if entry.id == entry_id and scope.covers(entry.owner_id)
+            ),
+            None,
+        )
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:

@@ -61,6 +61,8 @@ class ChangeCause(StrEnum):
     IMPORT = "import"
     BULK = "bulk"
     SYSTEM = "system"
+    # Putting back what an earlier entry changed.
+    UNDO = "undo"
 
 
 @dataclass(kw_only=True, eq=False)
@@ -81,6 +83,8 @@ class HistoryEntry(Identifiable, Owned):
     run_id: uuid.UUID | None
     changes: Changes
     at: datetime
+    # The entry this one puts back, when it is an undo.
+    undoes: uuid.UUID | None = None
 
     @classmethod
     def for_item(
@@ -92,6 +96,7 @@ class HistoryEntry(Identifiable, Owned):
         *,
         cause: ChangeCause = ChangeCause.EDIT,
         run_id: uuid.UUID | None = None,
+        undoes: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about `item`."""
         return cls._about(
@@ -105,6 +110,7 @@ class HistoryEntry(Identifiable, Owned):
             changes,
             cause,
             run_id,
+            undoes,
         )
 
     @classmethod
@@ -117,6 +123,7 @@ class HistoryEntry(Identifiable, Owned):
         *,
         cause: ChangeCause = ChangeCause.EDIT,
         run_id: uuid.UUID | None = None,
+        undoes: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about a connection, which concerns the items at both ends."""
         return cls._about(
@@ -130,6 +137,7 @@ class HistoryEntry(Identifiable, Owned):
             changes,
             cause,
             run_id,
+            undoes,
         )
 
     @classmethod
@@ -196,6 +204,7 @@ class HistoryEntry(Identifiable, Owned):
         changes: Changes | None,
         cause: ChangeCause,
         run_id: uuid.UUID | None,
+        undoes: uuid.UUID | None = None,
     ) -> HistoryEntry:
         return cls(
             id=uuid.uuid7(),
@@ -210,17 +219,19 @@ class HistoryEntry(Identifiable, Owned):
             run_id=run_id,
             changes=dict(changes or {}),
             at=at,
+            undoes=undoes,
         )
 
 
 def counts_as_own_edit(cause: ChangeCause, run_id: uuid.UUID | None) -> bool:
     """Whether a change is the person working on the item.
 
-    Their own edits do, however many at once. An enrichment does when it is of one
-    item, which they reviewed; a run over many does not, nor any bulk or system change.
+    Their own edits do, however many at once. An enrichment or an undo does when it is
+    of one item, which they chose; a run over many does not, nor any bulk or system
+    change.
     """
     return cause is ChangeCause.EDIT or (
-        cause is ChangeCause.ENRICHMENT and run_id is None
+        cause in (ChangeCause.ENRICHMENT, ChangeCause.UNDO) and run_id is None
     )
 
 

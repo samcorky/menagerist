@@ -582,6 +582,7 @@ class Seed:
     ended_run: str
     fill_run: str
     finding: str
+    history_entry: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -590,6 +591,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "finding_id": lambda s: s.finding,
     "item_id": lambda s: s.item,
     "edge_id": lambda s: s.edge,
+    "history_entry_id": lambda s: s.history_entry,
     "node_type_id": lambda s: s.film,
     "edge_type_id": lambda s: s.edge_type,
     "collection_id": lambda s: s.collection,
@@ -643,6 +645,7 @@ _CSV_IMPORT: dict[str, Any] = {
 }
 BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateNodeRequest": lambda s: {"json": {"name": "Stolen"}},
+    "UndoRequest": lambda s: {"json": {"fields": ["tags"]}},
     "CreateAreaRequest": lambda s: {
         "json": {"name": "Mine", "outline": [[[[0, 0], [1, 0], [1, 1], [0, 0]]]]}
     },
@@ -1221,6 +1224,11 @@ class World:
                 },
             )
         )
+        # One change of A's, to be undone; the item's version is read after it.
+        patched = a.patch(f"/api/v1/nodes/{item['id']}", json={"tags": ["seeded"]})
+        assert patched.status_code == 200, patched.text
+        item = patched.json()
+        history_entry = a.get(f"/api/v1/nodes/{item['id']}/history").json()[0]["id"]
         item2 = _created(a.post("/api/v1/nodes", json={"name": "Ripley Beta"}))
         edge = _created(
             a.post(
@@ -1322,6 +1330,7 @@ class World:
             ended_run=runs[2],
             fill_run=runs[3],
             finding=self._seed_finding(ALICE),
+            history_entry=history_entry,
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],

@@ -260,6 +260,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.SearchEdges",
         "graph.RestoreNode",
         "graph.UpdateEdge",
+        "graph.UndoItemChange",
         "graph.UpdateNode",
         "media.AttachMedia",
         "media.CopyItemMedia",

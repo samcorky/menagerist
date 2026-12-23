@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -64,6 +64,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_search_nodes_use_case,
     get_summarise_changes_use_case,
     get_tag_nodes_use_case,
+    get_undo_item_change_use_case,
     get_update_node_use_case,
 )
 from app.modules.graph.adapters.api.node.schemas import (
@@ -91,6 +92,8 @@ from app.modules.graph.adapters.api.node.schemas import (
     PromoteExtraSchemaFieldRequest,
     TagNodesRequest,
     TagNodesResponse,
+    UndoRequest,
+    UndoResponse,
     UpdateNodeRequest,
 )
 from app.modules.graph.adapters.api.node_type.schemas import NodeTypeResponse
@@ -157,14 +160,20 @@ from app.modules.graph.application.summarise_changes import (
     SummariseChangesQuery,
 )
 from app.modules.graph.application.tag_nodes import TagNodes
+from app.modules.graph.application.undo_item_change import (
+    UndoItemChange,
+    UndoItemChangeCommand,
+)
 from app.modules.graph.application.update_node import UpdateNode
 from app.modules.graph.domain.errors import (
     CollectionNotFoundError,
     EdgeTypeNotFoundError,
+    HistoryEntryNotFoundError,
     InvalidSchemaError,
     NodeNotFoundError,
     NodeTypeDeletedError,
     NodeTypeNotFoundError,
+    NotUndoableError,
     RelationshipHoldsNothingError,
 )
 from app.modules.graph.domain.location import PointField
@@ -754,6 +763,41 @@ async def list_node_history(
     )
     set_page_headers(request, response, result)
     return [HistoryEntryResponse.from_domain(entry) for entry in result.items]
+
+
+@router.post(
+    "/{node_id}/history/{history_entry_id}/undo",
+    response_model=UndoResponse,
+    operation_id="undo_item_change",
+    responses={
+        **error_response(HistoryEntryNotFoundError, detail="History entry not found"),
+        **error_response(
+            NotUndoableError,
+            detail="Only a change to an item's details can be undone",
+        ),
+    },
+)
+async def undo_item_change(
+    node_id: NodeId,
+    history_entry_id: Annotated[uuid.UUID, Path(description="The history entry's id.")],
+    use_case: Annotated[UndoItemChange, Depends(get_undo_item_change_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    body: Annotated[UndoRequest, Body()] = UndoRequest(),
+) -> UndoResponse:
+    """Put back what an earlier change to this item changed, where it still stands.
+
+    The undo is a new change that names the one it undoes; history is not rewritten.
+    A field that has changed again since is left alone and listed under `skipped`.
+    """
+    outcome = await use_case.handle(
+        UndoItemChangeCommand(
+            item_id=node_id,
+            entry_id=history_entry_id,
+            fields=None if body.fields is None else tuple(body.fields),
+        ),
+        actor,
+    )
+    return UndoResponse.from_domain(outcome)
 
 
 @router.get(
