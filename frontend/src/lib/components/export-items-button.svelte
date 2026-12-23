@@ -2,13 +2,14 @@
 	import { Download, LoaderCircle } from '@lucide/svelte';
 	import { toast } from 'svelte-sonner';
 	import { errorMessage } from '$lib/api/errors';
-	import { gatherIds, type ReadIds } from '$lib/gather-ids';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import IconButton from '$lib/components/icon-button.svelte';
+	import type { Query } from '$lib/query/types';
 	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
 	import {
 		downloadBundle,
 		exportItemsBundle,
+		exportItemsMatching,
 		presetFilename,
 		roundsPlaces,
 		type PresetBundle
@@ -18,7 +19,7 @@
 	// between them. There is no limit on how many.
 	let {
 		ids = [],
-		gather,
+		query,
 		filename,
 		disabled = false,
 		icon = false,
@@ -27,8 +28,8 @@
 	}: {
 		/** The items to export, when the caller already knows them. */
 		ids?: string[];
-		/** Reads the items instead, a page at a time, when the button is pressed. */
-		gather?: ReadIds;
+		/** A search instead: the server finds every item it matches. */
+		query?: Query;
 		/** What the file is called, without its ending. */
 		filename: string;
 		disabled?: boolean;
@@ -45,12 +46,7 @@
 		if (busy) return;
 		busy = true;
 		try {
-			const chosen = gather ? (await gatherIds(gather, Infinity)).ids : ids;
-			if (chosen.length === 0) {
-				toast.error('There is nothing to export');
-				return;
-			}
-			const bundle = await exportItemsBundle(chosen);
+			const bundle = query ? await exportItemsMatching(query) : await exportItemsBundle(ids);
 			const name = presetFilename(filename);
 			if (roundsPlaces(bundle)) rounded = { bundle, filename: name };
 			else downloadBundle(bundle, name);

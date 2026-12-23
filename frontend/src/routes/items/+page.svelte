@@ -87,7 +87,7 @@
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
 	import BulkLinkDialog from '$lib/components/bulk-link-dialog.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
-	import { filteredIds, listedIds } from '$lib/gather-ids';
+	import { listedIds } from '$lib/gather-ids';
 	import ExportItemsButton from '$lib/components/export-items-button.svelte';
 	import { Cable } from '@lucide/svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
@@ -590,7 +590,7 @@
 				<ExportItemsButton
 					icon
 					label={exportLabel}
-					gather={filteredIds(filter, { type: selectedType, q })}
+					query={combine(filter, { type: selectedType, q })}
 					filename={selectedTypeLabel ?? 'Items'}
 				/>
 			{/if}
