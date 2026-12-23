@@ -12,6 +12,7 @@ from app.modules.graph.application.edge_type_parent import (
     with_effective,
 )
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_type
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.edge_type import EdgeType, Holder
 from app.modules.graph.domain.errors import (
@@ -91,30 +92,31 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
                 raise EdgeTypeNotFoundError(
                     f"Edge type {command.edge_type_id} not found"
                 )
-            if command.slug is not None:
-                await self._rename(repos, edge_type, command.slug)
-            parent = None if command.parent is None else slugify(command.parent)
-            await _check_family(
-                repos,
-                edge_type,
-                parent=None if command.clear_parent else parent or edge_type.parent,
-                new_schema=attributes_schema,
-                moved=parent is not None,
-                scope=self.scope(actor),
-            )
-            edge_type.update(
-                label=command.label,
-                reverse_label=command.reverse_label,
-                description=command.description,
-                directional=command.directional,
-                holder=command.holder,
-                source_types=command.source_types,
-                target_types=command.target_types,
-                attributes_schema=attributes_schema,
-                parent=parent,
-                clear_parent=command.clear_parent,
-            )
-            await repos.edge_types.save(edge_type)
+            async with recording_type(repos, edge_type, actor):
+                if command.slug is not None:
+                    await self._rename(repos, edge_type, command.slug)
+                parent = None if command.parent is None else slugify(command.parent)
+                await _check_family(
+                    repos,
+                    edge_type,
+                    parent=None if command.clear_parent else parent or edge_type.parent,
+                    new_schema=attributes_schema,
+                    moved=parent is not None,
+                    scope=self.scope(actor),
+                )
+                edge_type.update(
+                    label=command.label,
+                    reverse_label=command.reverse_label,
+                    description=command.description,
+                    directional=command.directional,
+                    holder=command.holder,
+                    source_types=command.source_types,
+                    target_types=command.target_types,
+                    attributes_schema=attributes_schema,
+                    parent=parent,
+                    clear_parent=command.clear_parent,
+                )
+                await repos.edge_types.save(edge_type)
             shown = await with_effective(repos, edge_type, scope=self.scope(actor))
             await self._uow.commit()
         logger.info("edge type updated", edge_type_id=command.edge_type_id)

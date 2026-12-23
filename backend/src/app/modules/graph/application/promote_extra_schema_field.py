@@ -124,8 +124,10 @@ class PromoteExtraSchemaField(
             )
             _check_kinds(command.key, chosen, definitions)
 
+            run_id = uuid.uuid7()
             updated_type = await UpdateNodeType(joined, self._guard).handle(
                 UpdateNodeTypeCommand(
+                    run_id=run_id,
                     node_type_id=command.node_type_id,
                     attributes_schema={
                         **type_schema,
@@ -137,7 +139,6 @@ class PromoteExtraSchemaField(
                 ),
                 actor,
             )
-            run_id = uuid.uuid7()
             for node in nodes:
                 self._guard.assert_can_modify(actor, node.owner_id)
                 async with recording_item(

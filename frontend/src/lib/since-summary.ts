@@ -20,7 +20,8 @@ const VERBS: Record<ChangeCountResponse['action'], string> = {
 	deleted: 'deleted',
 	restored: 'restored',
 	added: 'added',
-	removed: 'removed'
+	removed: 'removed',
+	purged: 'purged'
 };
 
 /** Who or what did it, as it reads after the verb. */

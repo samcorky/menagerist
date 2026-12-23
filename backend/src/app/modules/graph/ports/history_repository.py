@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     import uuid
     from datetime import datetime
 
-    from app.modules.graph.domain.history import ChangeCount, HistoryEntry
+    from app.modules.graph.domain.history import ChangeCount, HistoryEntry, SubjectKind
     from app.shared_kernel.content_filter import ContentFilter
     from app.shared_kernel.paging import Page, PageRequest
 
@@ -31,6 +31,17 @@ class HistoryRepository(Protocol):
         """One page of the entries in `scope` concerning the item, by `created_at`."""
         ...
 
+    async def page_for_subject(
+        self,
+        subject_kind: SubjectKind,
+        subject_id: uuid.UUID,
+        *,
+        scope: ContentFilter,
+        page: PageRequest,
+    ) -> Page[HistoryEntry]:
+        """One page of the entries in `scope` about one definition, by `created_at`."""
+        ...
+
     async def count_news_since(
         self, *, scope: ContentFilter, since: datetime
     ) -> builtins.list[ChangeCount]:
@@ -43,4 +54,8 @@ class HistoryRepository(Protocol):
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Remove every entry concerning an item that is deleted for good."""
+        ...
+
+    async def purge_for_subject(self, subject_id: uuid.UUID) -> None:
+        """Remove every entry about a definition that is deleted for good."""
         ...

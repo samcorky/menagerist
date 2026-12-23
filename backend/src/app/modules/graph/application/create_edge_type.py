@@ -10,6 +10,7 @@ from app.modules.graph.application.edge_type_parent import (
     with_effective,
 )
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_type_created
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.edge_type import EdgeType, Holder
 from app.modules.graph.domain.errors import (
@@ -107,6 +108,7 @@ class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, Edge
                 parent=parent,
             )
             await repos.edge_types.add(edge_type)
+            await record_type_created(repos, edge_type, actor)
             shown = await with_effective(repos, edge_type, scope=self.scope(actor))
             await self._uow.commit()
         logger.info(

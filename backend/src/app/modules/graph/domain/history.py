@@ -15,7 +15,9 @@ from app.shared_kernel.mixins import Identifiable, Owned
 
 if TYPE_CHECKING:
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.edge_type import EdgeType
     from app.modules.graph.domain.node import Node
+    from app.modules.graph.domain.node_type import NodeType
     from app.shared_kernel.actor import Actor
 
 
@@ -26,6 +28,9 @@ class SubjectKind(StrEnum):
     CONNECTION = "connection"
     # A picture or file kept on an item or connection; the subject is its asset.
     MEDIA = "media"
+    # An item type or a connection type, which concerns no item of its own.
+    NODE_TYPE = "node_type"
+    EDGE_TYPE = "edge_type"
 
 
 class HistoryKind(StrEnum):
@@ -41,6 +46,11 @@ class HistoryKind(StrEnum):
     MEDIA_ADDED = "media.added"
     MEDIA_UPDATED = "media.updated"
     MEDIA_REMOVED = "media.removed"
+    TYPE_CREATED = "type.created"
+    TYPE_UPDATED = "type.updated"
+    TYPE_DELETED = "type.deleted"
+    # The values of one field were removed from every item of the type.
+    TYPE_PURGED = "type.purged"
 
 
 class ChangeCause(StrEnum):
@@ -148,6 +158,32 @@ class HistoryEntry(Identifiable, Owned):
         )
 
     @classmethod
+    def for_type(
+        cls,
+        definition: NodeType | EdgeType,
+        subject_kind: SubjectKind,
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes,
+        *,
+        cause: ChangeCause = ChangeCause.EDIT,
+        run_id: uuid.UUID | None = None,
+    ) -> HistoryEntry:
+        """An entry about an item type or connection type, which concerns no item."""
+        return cls._about(
+            subject_kind,
+            definition.id,
+            definition.owner_id,
+            (),
+            definition.updated_at,
+            kind,
+            actor,
+            changes,
+            cause,
+            run_id,
+        )
+
+    @classmethod
     def _about(
         cls,
         subject_kind: SubjectKind,
@@ -224,3 +260,48 @@ def item_values(item: Node) -> dict[str, Any]:
 def connection_values(edge: Edge) -> dict[str, Any]:
     """A copy of what a connection holds: its type and its details."""
     return snapshot({"type": edge.type}, attributes=edge.attributes)
+
+
+def _schema_values(schema: dict[str, Any] | None) -> dict[str, Any]:
+    """Each field a schema defines as `fields.<key>`, and which are required."""
+    schema = schema or {}
+    return {
+        "required": list(schema.get("required") or []),
+        **{
+            f"fields.{key}": definition
+            for key, definition in (schema.get("properties") or {}).items()
+        },
+    }
+
+
+def node_type_values(item_type: NodeType) -> dict[str, Any]:
+    """A copy of what an item type holds: how it looks, its settings and each field."""
+    return snapshot(
+        {
+            "label": item_type.label,
+            "description": item_type.description,
+            "icon": item_type.icon,
+            "colour": item_type.colour,
+            "parent": item_type.parent,
+            **_schema_values(item_type.attributes_schema),
+        },
+        settings=item_type.settings.to_stored(),
+    )
+
+
+def edge_type_values(connection_type: EdgeType) -> dict[str, Any]:
+    """A copy of what a connection type holds: its wording, rules and each field."""
+    return snapshot(
+        {
+            "slug": str(connection_type.slug),
+            "label": connection_type.label,
+            "reverse_label": connection_type.reverse_label,
+            "description": connection_type.description,
+            "directional": connection_type.directional,
+            "holder": connection_type.holder,
+            "source_types": list(connection_type.source_types),
+            "target_types": list(connection_type.target_types),
+            "parent": connection_type.parent,
+            **_schema_values(connection_type.attributes_schema),
+        }
+    )

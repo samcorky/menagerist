@@ -18,6 +18,7 @@ from app.entrypoints.api.shared.http.http_headers import (
 from app.entrypoints.api.shared.http.parameters import (
     EdgeTypeId,
     FieldKey,
+    NewestFirstPageParams,
     SearchPageParams,
     SubFieldKey,
 )
@@ -30,6 +31,7 @@ from app.modules.graph.adapters.api.dependencies import (
     get_delete_edge_type_use_case,
     get_get_edge_type_use_case,
     get_list_edge_types_use_case,
+    get_list_type_history_use_case,
     get_purge_edge_type_attribute_use_case,
     get_update_edge_type_use_case,
 )
@@ -38,6 +40,7 @@ from app.modules.graph.adapters.api.edge_type.schemas import (
     EdgeTypeResponse,
     UpdateEdgeTypeRequest,
 )
+from app.modules.graph.adapters.api.node.schemas import HistoryEntryResponse
 from app.modules.graph.application.count_edge_type_attribute_usage import (
     CountEdgeTypeAttributeUsage,
     CountEdgeTypeAttributeUsageQuery,
@@ -53,6 +56,11 @@ from app.modules.graph.application.list_edge_types import (
     ListEdgeTypes,
     ListEdgeTypesQuery,
 )
+from app.modules.graph.application.list_node_history import HistorySort
+from app.modules.graph.application.list_type_history import (
+    ListTypeHistory,
+    ListTypeHistoryQuery,
+)
 from app.modules.graph.application.purge_edge_type_attribute import (
     PurgeEdgeTypeAttribute,
     PurgeEdgeTypeAttributeCommand,
@@ -63,6 +71,7 @@ from app.modules.graph.domain.errors import (
     EdgeTypeNotFoundError,
     EdgeTypeSlugConflictError,
 )
+from app.modules.graph.domain.history import SubjectKind
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ForbiddenError
 
@@ -276,3 +285,39 @@ async def purge_edge_type_attribute(
         ),
         actor,
     )
+
+
+@router.get(
+    "/{edge_type_id}/history",
+    response_model=list[HistoryEntryResponse],
+    operation_id="list_edge_type_history",
+    responses={
+        **paging_responses("Changes"),
+        **error_response(
+            EdgeTypeNotFoundError,
+            detail="Edge type 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30 not found",
+        ),
+    },
+)
+async def list_edge_type_history(
+    edge_type_id: EdgeTypeId,
+    use_case: Annotated[ListTypeHistory, Depends(get_list_type_history_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[HistorySort], Query()],
+) -> list[HistoryEntryResponse]:
+    """List the changes made to a connection type, newest first."""
+    result = await use_case.handle(
+        ListTypeHistoryQuery(
+            subject_kind=SubjectKind.EDGE_TYPE,
+            type_id=edge_type_id,
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [HistoryEntryResponse.from_domain(entry) for entry in result.items]

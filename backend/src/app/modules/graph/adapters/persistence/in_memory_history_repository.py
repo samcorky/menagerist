@@ -53,6 +53,33 @@ class InMemoryHistoryRepository:
             values={"created_at": lambda entry: timestamp_value(entry.at)},
         )
 
+    async def page_for_subject(
+        self,
+        subject_kind: SubjectKind,
+        subject_id: uuid.UUID,
+        *,
+        scope: ContentFilter,
+        page: PageRequest,
+    ) -> Page[HistoryEntry]:
+        """One page of the entries about one definition."""
+        found = sorted(
+            (
+                entry
+                for entry in self._entries
+                if entry.subject_kind is subject_kind
+                and entry.subject_id == subject_id
+                and scope.covers(entry.owner_id)
+            ),
+            key=lambda entry: (entry.at, entry.id),
+            reverse=True,
+        )
+        return page_rows(
+            found,
+            page,
+            id_of=lambda entry: entry.id,
+            values={"created_at": lambda entry: timestamp_value(entry.at)},
+        )
+
     async def count_news_since(
         self, *, scope: ContentFilter, since: datetime
     ) -> builtins.list[ChangeCount]:
@@ -76,6 +103,10 @@ class InMemoryHistoryRepository:
             )
             for (kind, cause, via_token), ids in sorted(groups.items())
         ]
+
+    async def purge_for_subject(self, subject_id: uuid.UUID) -> None:
+        """Remove every entry about the definition."""
+        self._entries = [e for e in self._entries if e.subject_id != subject_id]
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Remove every entry concerning the item."""

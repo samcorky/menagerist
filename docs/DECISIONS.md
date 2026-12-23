@@ -3296,3 +3296,14 @@ An item's history said nothing when a photo came or went (#1329). Pictures and f
 - **Only the API wires it.** Housekeeping (thumbnails, orphan cleanup, purging an item's files, example packs, copying an item's pictures) records nothing: the item's own entries say what happened, and a purge removes the history with the item. Pictures kept from an enrichment or an import go through other units of work and are not recorded yet.
 - **Counts ignore it.** "Since you were last here" counts item entries only, so files do not inflate it.
 - **Keeping the file for an undo is the orphan window.** Detaching the last use of a file orphans it, and cleanup deletes it after `MENAGERIST_MEDIA_ORPHANED_TTL_HOURS` (72 by default). An undo within that window can restore it; after it the entry stays without a restore. Deleting an item for good removes its entries and files.
+
+## Changes to item types and connection types are kept as history (2026-12-23)
+
+A type's fields, wording and settings changed with no record of what they had been (#1330, split from #832). Types now write entries like items do, in the same transaction.
+
+- **A subject kind of their own.** `node_type` and `edge_type`, with the type's id as the subject and no item ids, so an item's history never lists them. The kinds are `type.created`, `type.updated`, `type.deleted` and `type.purged`; stored as strings, so no migration. An entry belongs to the type's owner.
+- **Per-field changes, with each field's whole definition.** A type's snapshot holds its wording, colour, parent, settings and one `fields.<key>` entry per field, so a field added or removed is an addition or a removal and a retitled or retyped one shows its old and new definitions. The same `changes_between` and `tracking` as items use.
+- **One change that rewrites many items.** Promoting an item's own field to its type records the type's update under the run id of the item rows. Purging a field's values from every item of a type records `type.purged` (the field, as `key` or `key.sub_key`) beside the items' `system` rows under one run id.
+- **Written where a type changes:** create, update (including a parent whose fields are rewritten by a parent change), delete, delete-unused, promoting a subtype's field to its parent, and the connection-type equivalents. A save that changes nothing records nothing.
+- **Read with the type.** `GET /node-types/{id}/history` and `GET /edge-types/{id}/history` page newest first for whoever can read the type; a type nobody can see is a 404. Deleting a type for good (the expiry purge) removes its entries.
+- **Not yet:** collections (membership and smart conditions) and settings, which live in other modules and need a port like the media one (#1330 stays open for them); types written by example packs, imports and enrichment, which use their own paths; and an undo.

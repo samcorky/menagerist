@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.graph.application.record_history import forget_type
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.ports.type_dependents import TypeDependents  # noqa: TC001
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
@@ -104,6 +105,7 @@ class PurgeExpiredTypes(
                         continue
                     if not command.dry_run:
                         await self._dependents.purge_for_type(node_type.id)
+                        await forget_type(repos, node_type.id)
                         await repos.node_types.purge(node_type.id)
                         await self._uow.commit()
                 swept += 1
@@ -131,6 +133,7 @@ class PurgeExpiredTypes(
                     ):
                         continue
                     if not command.dry_run:
+                        await forget_type(repos, edge_type.id)
                         await repos.edge_types.purge(edge_type.id)
                         await self._uow.commit()
                 swept += 1

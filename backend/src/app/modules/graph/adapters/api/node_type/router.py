@@ -17,6 +17,7 @@ from app.entrypoints.api.shared.http.http_headers import (
 )
 from app.entrypoints.api.shared.http.parameters import (
     FieldKey,
+    NewestFirstPageParams,
     NodeTypeId,
     PageLimit,
     SearchPageParams,
@@ -34,11 +35,13 @@ from app.modules.graph.adapters.api.dependencies import (
     get_list_node_types_use_case,
     get_list_shared_subtype_fields_use_case,
     get_list_subtypes_use_case,
+    get_list_type_history_use_case,
     get_plan_parent_change_use_case,
     get_promote_subtype_field_use_case,
     get_purge_node_type_attribute_use_case,
     get_update_node_type_use_case,
 )
+from app.modules.graph.adapters.api.node.schemas import HistoryEntryResponse
 from app.modules.graph.adapters.api.node_type.schemas import (
     AttributeValueCountResponse,
     CreateNodeTypeRequest,
@@ -63,6 +66,7 @@ from app.modules.graph.application.list_attribute_values import (
     ListAttributeValues,
     ListAttributeValuesQuery,
 )
+from app.modules.graph.application.list_node_history import HistorySort
 from app.modules.graph.application.list_node_types import (
     ListNodeTypes,
     ListNodeTypesQuery,
@@ -73,6 +77,10 @@ from app.modules.graph.application.list_shared_subtype_fields import (
     ListSharedSubtypeFieldsQuery,
 )
 from app.modules.graph.application.list_subtypes import ListSubtypes, ListSubtypesQuery
+from app.modules.graph.application.list_type_history import (
+    ListTypeHistory,
+    ListTypeHistoryQuery,
+)
 from app.modules.graph.application.plan_parent_change import PlanParentChange
 from app.modules.graph.application.promote_subtype_field import (
     PromoteSubtypeField,
@@ -90,6 +98,7 @@ from app.modules.graph.domain.errors import (
     NodeTypeNotFoundError,
     NodeTypeSlugConflictError,
 )
+from app.modules.graph.domain.history import SubjectKind
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import ForbiddenError
 
@@ -490,3 +499,39 @@ async def purge_node_type_attribute(
         ),
         actor,
     )
+
+
+@router.get(
+    "/{node_type_id}/history",
+    response_model=list[HistoryEntryResponse],
+    operation_id="list_node_type_history",
+    responses={
+        **paging_responses("Changes"),
+        **error_response(
+            NodeTypeNotFoundError,
+            detail="NodeType 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+        ),
+    },
+)
+async def list_node_type_history(
+    node_type_id: NodeTypeId,
+    use_case: Annotated[ListTypeHistory, Depends(get_list_type_history_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[HistorySort], Query()],
+) -> list[HistoryEntryResponse]:
+    """List the changes made to a item type, newest first."""
+    result = await use_case.handle(
+        ListTypeHistoryQuery(
+            subject_kind=SubjectKind.NODE_TYPE,
+            type_id=node_type_id,
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [HistoryEntryResponse.from_domain(entry) for entry in result.items]
