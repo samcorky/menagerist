@@ -125,3 +125,40 @@ test('a section with more than ten rows pages with Previous and Next, newest fir
 		for (const id of ids) await request.delete(`/api/v1/presets/${id}`);
 	}
 });
+
+test('Edit list shows what was changed on the list, newest first', async ({ page, request }) => {
+	const list = await seedList(request);
+	try {
+		await request.patch(`/api/v1/presets/${list.id}`, {
+			data: { definition: { options: ['Mint', 'Good', 'Fair'] } }
+		});
+		await request.patch(`/api/v1/presets/${list.id}`, { data: { label: `${list.label} 2` } });
+
+		await page.goto('/library/saved-fields');
+		const row = page.getByRole('listitem').filter({ hasText: list.label });
+		await row.getByRole('button', { name: `Edit ${list.label} 2` }).click();
+		const dialog = page.getByRole('dialog', { name: 'Edit list' });
+		const card = dialog.getByTestId('preset-history');
+		await card.getByRole('button', { name: 'Show' }).click();
+
+		const entries = card.getByRole('listitem');
+		await expect(entries).toHaveCount(3);
+		await expect(entries.first()).toContainText('Label');
+		await expect(entries.nth(1)).toContainText('Contents');
+		await expect(entries.nth(2)).toContainText('Created');
+		const shots = process.env.SHOTS_DIR;
+		if (shots) {
+			await card.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${shots}/desktop-preset-history.png` });
+			await page.setViewportSize({ width: 360, height: 740 });
+			await page.reload();
+			await row.getByRole('button', { name: 'More actions' }).waitFor();
+			await row.getByRole('button', { name: `Edit ${list.label} 2` }).click();
+			await card.getByRole('button', { name: 'Show' }).click();
+			await card.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${shots}/phone-preset-history.png` });
+		}
+	} finally {
+		await request.delete(`/api/v1/presets/${list.id}`);
+	}
+});

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PresetHistory from '$lib/components/preset-history.svelte';
 	import { toast } from 'svelte-sonner';
 	import { updatePreset, type PresetResponse } from '$lib/api/client';
 	import { errorMessage } from '$lib/api/errors';
@@ -107,6 +108,7 @@
 						<p id="edit-list-options-error" class="text-sm text-destructive">{optionsError}</p>
 					{/if}
 				</div>
+				<PresetHistory presetId={preset.id} />
 			</ResponsiveDialog.Body>
 			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>
