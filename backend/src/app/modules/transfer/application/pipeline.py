@@ -133,6 +133,8 @@ async def plan_bundle(
         bundle_id=bundle.id,
         entities=tuple(planner.entities),
         blockers=(*extras.blockers, *planner.blockers),
+        made_at=bundle.exported_at,
+        made_by_version=bundle.app_version,
     )
 
 

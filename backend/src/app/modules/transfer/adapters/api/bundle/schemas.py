@@ -1,4 +1,5 @@
 import uuid  # noqa: TC003 - the request body is read at runtime
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -305,6 +306,16 @@ class BundleFile(RequestModel):
         examples=["menagerist-bundle"],
     )
     version: int = Field(description="The version of that format.", examples=[1])
+    exported_at: str | None = Field(
+        default=None,
+        description="When the file was made, as an ISO 8601 time; only ever shown.",
+        examples=["2026-12-23T09:30:00+00:00"],
+    )
+    app_version: str | None = Field(
+        default=None,
+        description="The Menagerist version that made the file; only ever shown.",
+        examples=["0.2026.12.0"],
+    )
     presets: list[BundlePresetEntry] = Field(
         default_factory=list, description="The saved lists, fields and groups."
     )
@@ -380,6 +391,12 @@ class BundleFileResponse(BaseModel):
 
     format: str = Field(description="The file format, such as `menagerist-bundle`.")
     version: int = Field(description="The version of that format.")
+    exported_at: str | None = Field(
+        default=None, description="When the file was made, as an ISO 8601 time (UTC)."
+    )
+    app_version: str | None = Field(
+        default=None, description="The Menagerist version that made the file."
+    )
     presets: list[BundlePresetEntry] = Field(
         description="The saved lists, fields and groups; each `ref` is its id."
     )
@@ -428,6 +445,22 @@ class ImportPlanResponse(BaseModel):
     entities: list[PlannedEntityResponse] = Field(
         description="Everything in the file, in the order importing makes it."
     )
+    made_at: datetime | None = Field(
+        default=None,
+        description="When the file says it was made; null for a file that does not.",
+    )
+    made_by_version: str | None = Field(
+        default=None,
+        description="The Menagerist version the file says made it, or null.",
+    )
+
+    made_by_newer_version: bool = Field(
+        default=False,
+        description=(
+            "Whether the file was made by a newer Menagerist than this one, "
+            + "which may hold things this version does not understand."
+        ),
+    )
 
     @classmethod
     def from_domain(cls, plan: Plan) -> ImportPlanResponse:
@@ -436,6 +469,9 @@ class ImportPlanResponse(BaseModel):
             ready=plan.ready,
             blockers=blockers_from_domain(plan),
             entities=entities_from_domain(plan),
+            made_at=plan.made_at,
+            made_by_version=plan.made_by_version,
+            made_by_newer_version=plan.made_by_newer_version,
         )
 
 

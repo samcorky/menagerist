@@ -116,10 +116,17 @@ export function parseBundleText(text: string): PresetBundle {
 	return data as PresetBundle;
 }
 
+/** The date as `2026-12-23`, in the browser's own zone, for a filename. */
+function localDay(now: Date): string {
+	const month = String(now.getMonth() + 1).padStart(2, '0');
+	const day = String(now.getDate()).padStart(2, '0');
+	return `${now.getFullYear()}-${month}-${day}`;
+}
+
 /** Trigger a browser download of a bundle as a JSON file. */
 export function downloadBundle(
 	bundle: PresetBundle,
-	filename = 'menagerist-saved-fields.json'
+	filename = presetFilename('menagerist-saved-fields')
 ): void {
 	const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
 	const url = URL.createObjectURL(blob);
@@ -154,13 +161,13 @@ export function kindNoun(kind: PackSectionKind, count: number): string {
 }
 
 /** A safe file name for one preset's export, e.g. "Condition grades.json". */
-export function presetFilename(label: string): string {
+export function presetFilename(label: string, now: Date = new Date()): string {
 	const safe =
 		label
 			.replace(/[/:*?"<>|]+/g, ' ')
 			.replace(/\s+/g, ' ')
 			.trim() || 'preset';
-	return `${safe}.json`;
+	return `${safe} ${localDay(now)}.json`;
 }
 
 /**

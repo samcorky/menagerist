@@ -6,8 +6,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from app.modules.system.domain.version import Version, parse_version
 from app.shared_kernel.errors import ConflictError, DomainError
+from app.shared_kernel.version import Version, parse_version
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

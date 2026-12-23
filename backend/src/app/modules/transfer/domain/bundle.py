@@ -3,6 +3,7 @@
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Final
 
@@ -355,6 +356,9 @@ class Bundle:
     items: tuple[BundleItem, ...] = ()
     connections: tuple[BundleConnection, ...] = ()
     collections: tuple[BundleCollection, ...] = ()
+    # When and by which version a file was made; only a file the app wrote says.
+    exported_at: datetime | None = None
+    app_version: str | None = None
 
     def __post_init__(self) -> None:
         """Reject two entities of one kind sharing a ref.

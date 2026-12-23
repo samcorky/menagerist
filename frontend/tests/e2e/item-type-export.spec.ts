@@ -36,7 +36,9 @@ test('exports an item type with the list its field uses', async ({ page, request
 		await row.getByRole('button', { name: 'Export item type' }).click();
 		const file = await download;
 
-		expect(file.suggestedFilename()).toBe(`${typeLabel}.json`);
+		expect(file.suggestedFilename()).toMatch(
+			new RegExp(`^${typeLabel} \\d{4}-\\d{2}-\\d{2}\\.json$`)
+		);
 		const path = await file.path();
 		const body = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8')) as {
 			version: number;
@@ -78,7 +80,7 @@ test('exports the selected item types together', async ({ page, request }) => {
 		await page.getByRole('button', { name: 'Export 2 item types' }).click();
 		const file = await download;
 
-		expect(file.suggestedFilename()).toBe('Item types.json');
+		expect(file.suggestedFilename()).toMatch(/^Item types \d{4}-\d{2}-\d{2}\.json$/);
 		const path = await file.path();
 		const body = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8')) as {
 			item_types: { ref: string }[];

@@ -1,6 +1,7 @@
 """The `menagerist-bundle` file: Menagerist's own export and import format."""
 
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 from app.modules.transfer.domain.bundle import (
@@ -24,7 +25,8 @@ from app.modules.transfer.domain.bundle import (
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
 
-_ENVELOPE = {"format", "version", "presets"}
+# Who made the file and when is optional, and only ever shown, so it is read leniently.
+_ENVELOPE = {"format", "version", "presets", "exported_at", "app_version"}
 _TYPE_SECTIONS = {"relationship_types", "item_types"}
 _CONTENT_SECTIONS = {"items", "connections", "collections"}
 _ITEM_REQUIRED = {"ref", "name"}
@@ -67,6 +69,32 @@ _RELATIONSHIP_TYPE_KEYS = _TYPE_REQUIRED | {
     "target_types",
     "parent",
 }
+
+
+def _made_at(value: object) -> datetime | None:
+    """The time a file says it was made, or nothing if it is missing or unreadable."""
+    if not isinstance(value, str):
+        return None
+    try:
+        made = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return made if made.tzinfo is not None else made.replace(tzinfo=UTC)
+
+
+def _made_by(value: object) -> str | None:
+    """The version a file says made it, or nothing if it is missing or unreasonable."""
+    return value if isinstance(value, str) and 0 < len(value) <= 64 else None
+
+
+def _made(bundle: Bundle) -> dict[str, str]:
+    """The header keys for when and by which version, left out when not known."""
+    made: dict[str, str] = {}
+    if bundle.exported_at is not None:
+        made["exported_at"] = bundle.exported_at.astimezone(UTC).isoformat()
+    if bundle.app_version is not None:
+        made["app_version"] = bundle.app_version
+    return made
 
 
 def _text(value: object, what: str) -> str:
@@ -356,6 +384,8 @@ class MenageristBundleCodec:
                 _collection(raw, n)
                 for n, raw in enumerate(_section(data, "collections"))
             ),
+            exported_at=_made_at(data.get("exported_at")),
+            app_version=_made_by(data.get("app_version")),
         )
         _check_links(bundle)
         return bundle
@@ -365,6 +395,7 @@ class MenageristBundleCodec:
         return {
             "format": BUNDLE_FORMAT,
             "version": BUNDLE_VERSION,
+            **_made(bundle),
             "presets": [
                 {
                     "ref": p.ref,

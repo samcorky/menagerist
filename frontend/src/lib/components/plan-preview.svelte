@@ -1,6 +1,12 @@
 <script lang="ts">
 	import type { PlannedEntityResponse } from '$lib/api/client';
-	import { LISTED, summarisePlan, type ImportPlan, type PlanGroup } from '$lib/import-plan';
+	import {
+		LISTED,
+		madeLine,
+		summarisePlan,
+		type ImportPlan,
+		type PlanGroup
+	} from '$lib/import-plan';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 
@@ -35,6 +41,7 @@
 	} = $props();
 
 	const summary = $derived(plan ? summarisePlan(plan) : null);
+	const made = $derived(plan ? madeLine(plan) : null);
 	const stuck = $derived(
 		summary !== null && (summary.blockers.length > 0 || summary.conflicts.length > 0)
 	);
@@ -75,6 +82,15 @@
 	{:else if error}
 		<p class="text-sm text-destructive" role="alert">{error}</p>
 	{:else if summary}
+		{#if made}
+			<p class="text-sm text-muted-foreground">{made}</p>
+		{/if}
+		{#if plan?.made_by_newer_version}
+			<p class="text-sm text-amber-700 dark:text-amber-400" role="status">
+				This file is from a newer version of Menagerist than this one, so it may hold things this
+				version does not understand.
+			</p>
+		{/if}
 		{#if stuck}
 			<section class="space-y-1" aria-label="What stops this">
 				<h3 class="text-sm font-medium">This can't go ahead</h3>

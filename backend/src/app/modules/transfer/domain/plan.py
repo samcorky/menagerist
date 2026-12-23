@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 from app.modules.transfer.domain.entity_kind import EntityKind
@@ -83,6 +84,10 @@ class Plan:
     bundle_id: str
     entities: tuple[PlannedEntity, ...]
     blockers: tuple[PlanBlocker, ...] = ()
+    # When and by which version the file was made, if it says; only shown.
+    made_at: datetime | None = None
+    made_by_version: str | None = None
+    made_by_newer_version: bool = False
 
     @property
     def ready(self) -> bool:

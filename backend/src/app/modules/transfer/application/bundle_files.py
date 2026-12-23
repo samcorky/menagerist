@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
@@ -26,6 +27,7 @@ from app.modules.transfer.domain.plan import ClashPolicy, Plan
 from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.cqrs import UseCase
 from app.shared_kernel.location_precision import reduce_places
+from app.shared_kernel.version import is_newer
 
 if TYPE_CHECKING:
     from app.modules.transfer.domain.bundle import (
@@ -78,13 +80,15 @@ class _FileUseCase:
         presets: PresetTarget,
         graph: GraphTarget,
         collections: CollectionTarget,
+        app_version: str,
     ) -> None:
-        """Initialise with the access guard, the codecs and the targets."""
+        """Initialise with the access guard, the codecs, the targets and our version."""
         self._guard = guard
         self._codecs = codecs
         self._presets = presets
         self._graph = graph
         self._collections = collections
+        self._app_version = app_version
 
     def _decode(self, request: BundleFileRequest) -> Bundle:
         return self._codecs.get(request.data.get("format")).decode(request.data)
@@ -105,12 +109,16 @@ class PlanBundleImport(_FileUseCase, UseCase[BundleFileRequest, Plan]):
     async def _handle(self, request: BundleFileRequest, actor: Actor) -> Plan:
         """Decode the file and plan it against what the person has."""
         bundle = self._decode(request)
-        return await plan_bundle(
+        plan = await plan_bundle(
             bundle,
             self._presets,
             self._graph,
             clash=ClashPolicy.SKIP,
             extras=BundleExtras(collections=self._collections),
+        )
+        return replace(
+            plan,
+            made_by_newer_version=is_newer(bundle.app_version, self._app_version),
         )
 
 
@@ -211,6 +219,8 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
                 items=tuple(items),
                 connections=tuple(connections),
                 collections=tuple(collections),
+                exported_at=datetime.now(UTC).replace(microsecond=0),
+                app_version=self._app_version,
             )
         )
 

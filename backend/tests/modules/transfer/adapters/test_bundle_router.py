@@ -87,6 +87,9 @@ def test_plan_import_and_export_round_trip(shared: Shared) -> None:
                 "deleted": False,
             }
         ],
+        "made_at": None,
+        "made_by_version": None,
+        "made_by_newer_version": False,
     }
     assert first.json() == {
         "created": 1,
@@ -101,6 +104,11 @@ def test_plan_import_and_export_round_trip(shared: Shared) -> None:
     assert (body["relationship_types"], body["item_types"]) == ([], [])
     assert [p["ref"] for p in body["presets"]] == ids
     assert [e["action"] for e in replanned.json()["entities"]] == ["unchanged"]
+    # The file says when and by which version it was made, and imports with that.
+    assert body["exported_at"].endswith("+00:00")
+    assert body["app_version"]
+    assert replanned.json()["made_at"] is not None
+    assert replanned.json()["made_by_version"] == body["app_version"]
 
 
 def test_a_bad_file_is_refused_before_anything_is_made(shared: Shared) -> None:
