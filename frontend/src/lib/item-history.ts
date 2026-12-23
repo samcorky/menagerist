@@ -1,4 +1,4 @@
-import type { HistoryEntryResponse } from '$lib/api/client';
+import type { CollectionHistoryEntryResponse, HistoryEntryResponse } from '$lib/api/client';
 import { descriptorForProp } from '$lib/field-types';
 import type { JsonSchemaProperty } from '$lib/schema-types';
 
@@ -61,9 +61,15 @@ const CAUSES: Partial<Record<HistoryEntryResponse['cause'], string>> = {
 	system: 'by the system'
 };
 
-function madeBy(entry: HistoryEntryResponse, me: string | null): string {
+function madeBy(
+	entry: { actor_id: string; via_token: boolean; cause: string },
+	me: string | null
+): string {
 	const who = entry.actor_id === me ? 'You' : 'Someone else';
-	const how = [entry.via_token ? 'with an access token' : null, CAUSES[entry.cause]];
+	const how = [
+		entry.via_token ? 'with an access token' : null,
+		CAUSES[entry.cause as HistoryEntryResponse['cause']]
+	];
 	return [who, ...how.filter(Boolean)].join(', ');
 }
 
@@ -347,6 +353,52 @@ export function describeTypeEntry(
 				title: entry.undoes ? 'Put an earlier change back' : 'Changed',
 				by,
 				rows: typeRows(entry)
+			};
+	}
+}
+
+const COLLECTION_FIELDS: Record<string, string> = {
+	name: 'Name',
+	description: 'Description',
+	slug: 'Link name',
+	summary: 'Totals shown'
+};
+
+const itemsPhrase = (count: unknown) => {
+	const n = typeof count === 'number' ? count : 0;
+	return `${n} ${n === 1 ? 'item' : 'items'}`;
+};
+
+/** One entry of a collection's history, in words. */
+export function describeCollectionEntry(
+	entry: CollectionHistoryEntryResponse,
+	context: { me: string | null }
+): ToldEntry {
+	const by = madeBy(entry, context.me);
+	switch (entry.action) {
+		case 'created':
+			return { title: 'Created', by, rows: [] };
+		case 'deleted':
+			return { title: 'Deleted', by, rows: [] };
+		case 'restored':
+			return { title: 'Restored', by, rows: [] };
+		case 'items_added':
+			return { title: `Added ${itemsPhrase(entry.changes.count?.new)}`, by, rows: [] };
+		case 'items_removed':
+			return { title: `Removed ${itemsPhrase(entry.changes.count?.old)}`, by, rows: [] };
+		default:
+			return {
+				title: 'Changed',
+				by,
+				rows: Object.entries(entry.changes).map(([key, change]) =>
+					key === 'definition'
+						? { label: 'Conditions', was: null, now: null, notes: ['Changed'] }
+						: {
+								label: COLLECTION_FIELDS[key] ?? key,
+								was: 'old' in change ? historyValue(change.old) : null,
+								now: 'new' in change ? historyValue(change.new) : null
+							}
+				)
 			};
 	}
 }
