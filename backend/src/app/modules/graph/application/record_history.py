@@ -110,13 +110,14 @@ async def record_connection(
     *,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Add an entry about a connection as it now stands."""
     if repos.history is None:
         return
     await repos.history.add(
         HistoryEntry.for_connection(
-            edge, kind, actor, changes, cause=cause, run_id=run_id
+            edge, kind, actor, changes, cause=cause, run_id=run_id, undoes=undoes
         )
     )
 
@@ -129,6 +130,7 @@ async def record_connected(
     added_from: uuid.UUID | None = None,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Record a new connection, with its type and details as new.
 
@@ -148,10 +150,19 @@ async def record_connected(
         changes_between({}, connection_values(edge)),
         cause=cause,
         run_id=run_id,
+        undoes=undoes,
     )
 
 
-async def record_disconnected(repos: GraphRepos, edge: Edge, actor: Actor) -> None:
+async def record_disconnected(
+    repos: GraphRepos,
+    edge: Edge,
+    actor: Actor,
+    *,
+    cause: ChangeCause = ChangeCause.EDIT,
+    run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
+) -> None:
     """Record a removal, keeping what the connection was so the entry still reads."""
     await record_connection(
         repos,
@@ -159,6 +170,9 @@ async def record_disconnected(repos: GraphRepos, edge: Edge, actor: Actor) -> No
         HistoryKind.CONNECTION_REMOVED,
         actor,
         changes_between(connection_values(edge), {}),
+        cause=cause,
+        run_id=run_id,
+        undoes=undoes,
     )
 
 
@@ -170,6 +184,7 @@ async def recording_connection(
     *,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> AsyncIterator[None]:
     """Record whatever the block changes on `edge`; nothing if it changes nothing."""
     with tracking(lambda: connection_values(edge)) as tracked:
@@ -183,6 +198,7 @@ async def recording_connection(
             tracked.changes,
             cause=cause,
             run_id=run_id,
+            undoes=undoes,
         )
 
 

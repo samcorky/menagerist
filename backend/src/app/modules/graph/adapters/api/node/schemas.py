@@ -1672,6 +1672,7 @@ UNDO_RESPONSE_EXAMPLE: dict[str, Any] = {
     "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
     "restored": ["name"],
     "skipped": [{"field": "attributes.year", "reason": "changed_since"}],
+    "reversed": False,
 }
 
 
@@ -1711,6 +1712,10 @@ class UndoResponse(BaseModel):
     item_id: uuid.UUID = Field(description="The item it changed.")
     restored: list[str] = Field(description="The fields put back.")
     skipped: list[UndoSkippedResponse] = Field(description="The fields left alone.")
+    reversed: bool = Field(
+        description="Whether a whole addition or removal was reversed: a connection "
+        + "taken away or brought back."
+    )
 
     @classmethod
     def from_domain(cls, outcome: UndoOutcome) -> UndoResponse:
@@ -1723,6 +1728,7 @@ class UndoResponse(BaseModel):
                 UndoSkippedResponse(field=item.field, reason=item.reason)
                 for item in outcome.skipped
             ],
+            reversed=outcome.reversed,
         )
 
 
@@ -1735,7 +1741,7 @@ UNDO_RUN_EXAMPLE: dict[str, Any] = {
             "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
             "restored": ["tags"],
             "skipped": [],
-            "undeleted": False,
+            "reversed": False,
         }
     ],
 }
@@ -1749,14 +1755,19 @@ class UndoBulkRunItemResponse(BaseModel):
     )
 
     entry_id: uuid.UUID = Field(description="The entry of the run that was undone.")
-    item_id: uuid.UUID = Field(description="The item it concerned.")
+    item_id: uuid.UUID = Field(
+        description="The item, connection or other thing the entry was about."
+    )
     restored: list[str] = Field(description="The fields put back.")
     skipped: list[UndoSkippedResponse] = Field(
         description="What was left alone. A field is named as the entry names it; an "
         + "entry that could not be undone at all is named by its kind (such as "
         + "`item.deleted`)."
     )
-    undeleted: bool = Field(description="Whether a deleted item was brought back.")
+    reversed: bool = Field(
+        description="Whether a whole addition or removal was reversed: an item or "
+        + "connection brought back, or a new connection taken away."
+    )
 
 
 class UndoBulkRunResponse(BaseModel):
@@ -1781,13 +1792,13 @@ class UndoBulkRunResponse(BaseModel):
             items=[
                 UndoBulkRunItemResponse(
                     entry_id=item.entry_id,
-                    item_id=item.item_id,
+                    item_id=item.subject_id,
                     restored=list(item.restored),
                     skipped=[
                         UndoSkippedResponse(field=s.field, reason=s.reason)
                         for s in item.skipped
                     ],
-                    undeleted=item.undeleted,
+                    reversed=item.reversed,
                 )
                 for item in outcome.items
             ],

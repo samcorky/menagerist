@@ -14,6 +14,7 @@ from app.modules.graph.domain.errors import (
     EdgeNotFoundError,
     EdgeTypeDeletedError,
 )
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -29,6 +30,10 @@ class RestoreEdgeCommand:
     """Request to bring a removed connection back."""
 
     edge_id: uuid.UUID
+    # Set by an undo of a removal: why, which run and which entry it puts back.
+    cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
 
 
 class RestoreEdge(CommandHandler[GraphUnitOfWork, RestoreEdgeCommand, Edge]):
@@ -70,7 +75,14 @@ class RestoreEdge(CommandHandler[GraphUnitOfWork, RestoreEdgeCommand, Edge]):
                 )
             edge.restore()
             await repos.edges.save(edge)
-            await record_connected(repos, edge, actor)
+            await record_connected(
+                repos,
+                edge,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+                undoes=command.undoes,
+            )
             await self._uow.commit()
         logger.info("edge restored", edge_id=command.edge_id)
         return edge

@@ -10,11 +10,16 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     create_in_memory_graph_uow,
 )
 from app.modules.graph.application.create_node import CreateNode, CreateNodeCommand
+from app.modules.graph.application.delete_edge import DeleteEdge
+from app.modules.graph.application.restore_edge import RestoreEdge
+from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
     UndoItemChangeCommand,
     UndoOutcome,
 )
+from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.errors import (
     HistoryEntryNotFoundError,
@@ -44,7 +49,19 @@ class World:
         self.repos: GraphRepos = build_in_memory_graph_repos()
         self.uow: GraphUnitOfWork = create_in_memory_graph_uow(self.repos)
         self.update_use_case = UpdateNode(self.uow, GUARD)
-        self.undo_use_case = UndoItemChange(self.uow, GUARD, self.update_use_case)
+        self.undo_use_case = UndoItemChange(
+            self.uow,
+            GUARD,
+            EntryUndoer(
+                self.uow,
+                GUARD,
+                update_node=self.update_use_case,
+                update_edge=UpdateEdge(self.uow, GUARD),
+                delete_edge=DeleteEdge(self.uow, GUARD),
+                restore_node=RestoreNode(self.uow, GUARD),
+                restore_edge=RestoreEdge(self.uow, GUARD),
+            ),
+        )
 
     async def item(self, **fields: object) -> Node:
         """Create an item as the person."""
@@ -296,7 +313,7 @@ async def test_an_items_own_fields_can_be_put_back() -> None:
     assert (await world.now(item)).extra_schema == _schema("rating")
 
 
-async def test_an_entry_whose_item_is_gone_is_not_found() -> None:
+async def test_an_entry_whose_item_is_gone_is_reported_not_allowed() -> None:
     """History can outlive nothing it is about, but the check is still there."""
     world = World()
     ghost = uuid.uuid7()
@@ -308,10 +325,12 @@ async def test_an_entry_whose_item_is_gone_is_not_found() -> None:
         {"name": {"old": "A", "new": "B"}},
     )
     orphan.subject_id = ghost
+    orphan.item_ids = (ghost,)
     assert world.repos.history is not None
     await world.repos.history.add(orphan)
 
-    with pytest.raises(NodeNotFoundError):
-        await world.undo_use_case.handle(
-            UndoItemChangeCommand(item_id=ghost, entry_id=orphan.id), PERSON
-        )
+    outcome = await world.undo_use_case.handle(
+        UndoItemChangeCommand(item_id=ghost, entry_id=orphan.id), PERSON
+    )
+
+    assert outcome.skipped[0].reason is SkipReason.NOT_ALLOWED

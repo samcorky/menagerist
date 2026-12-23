@@ -12,6 +12,7 @@ from app.modules.graph.application.record_history import recording_connection
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.errors import EdgeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
@@ -39,6 +40,10 @@ class UpdateEdgeCommand:
 
     edge_id: uuid.UUID
     attributes: dict[str, Any] | None = field(default=None)
+    # Set by an undo: why, which run and which entry it puts back.
+    cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
 
 
 class UpdateEdge(CommandHandler[GraphUnitOfWork, UpdateEdgeCommand, Edge]):
@@ -81,7 +86,14 @@ class UpdateEdge(CommandHandler[GraphUnitOfWork, UpdateEdgeCommand, Edge]):
                         previous=edge.attributes,
                     )
 
-            async with recording_connection(repos, edge, actor):
+            async with recording_connection(
+                repos,
+                edge,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+                undoes=command.undoes,
+            ):
                 edge.update(attributes=command.attributes)
                 await repos.edges.save(edge)
             await self._uow.commit()

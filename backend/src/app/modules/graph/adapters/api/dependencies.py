@@ -98,6 +98,7 @@ from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
 from app.modules.graph.application.summarise_changes import SummariseChanges
 from app.modules.graph.application.tag_nodes import TagNodes
+from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import UndoItemChange
 from app.modules.graph.application.undo_run import UndoRun
 from app.modules.graph.application.update_edge import UpdateEdge
@@ -273,20 +274,37 @@ def get_update_node_use_case(
     return UpdateNode(uow, guard, choice_lists)
 
 
+def get_entry_undoer(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    update_node: Annotated[UpdateNode, Depends(get_update_node_use_case)],
+    update_edge: Annotated[UpdateEdge, Depends(get_update_edge_use_case)],
+) -> EntryUndoer:
+    return EntryUndoer(
+        uow,
+        guard,
+        update_node=update_node,
+        update_edge=update_edge,
+        delete_edge=DeleteEdge(uow, guard),
+        restore_node=RestoreNode(uow, guard),
+        restore_edge=RestoreEdge(uow, guard),
+    )
+
+
 def get_undo_item_change_use_case(
     uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
-    update: Annotated[UpdateNode, Depends(get_update_node_use_case)],
+    undoer: Annotated[EntryUndoer, Depends(get_entry_undoer)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> UndoItemChange:
-    return UndoItemChange(uow, guard, update)
+    return UndoItemChange(uow, guard, undoer)
 
 
 def get_undo_run_use_case(
     uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
-    update: Annotated[UpdateNode, Depends(get_update_node_use_case)],
+    undoer: Annotated[EntryUndoer, Depends(get_entry_undoer)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> UndoRun:
-    return UndoRun(uow, guard, update, RestoreNode(uow, guard))
+    return UndoRun(uow, guard, undoer)
 
 
 def get_delete_node_use_case(

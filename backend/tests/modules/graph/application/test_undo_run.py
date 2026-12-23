@@ -10,10 +10,14 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     create_in_memory_graph_uow,
 )
 from app.modules.graph.application.create_node import CreateNode, CreateNodeCommand
+from app.modules.graph.application.delete_edge import DeleteEdge
 from app.modules.graph.application.delete_nodes import DeleteNodes, DeleteNodesCommand
+from app.modules.graph.application.restore_edge import RestoreEdge
 from app.modules.graph.application.restore_node import RestoreNode
 from app.modules.graph.application.tag_nodes import TagNodes, TagNodesCommand
+from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_run import UndoRun, UndoRunCommand
+from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.domain.errors import HistoryEntryNotFoundError
 from app.modules.graph.domain.history import (
@@ -43,7 +47,19 @@ class World:
         self.repos: GraphRepos = build_in_memory_graph_repos()
         self.uow: GraphUnitOfWork = create_in_memory_graph_uow(self.repos)
         self.update = UpdateNode(self.uow, GUARD)
-        self.undo = UndoRun(self.uow, GUARD, self.update, RestoreNode(self.uow, GUARD))
+        self.undo = UndoRun(
+            self.uow,
+            GUARD,
+            EntryUndoer(
+                self.uow,
+                GUARD,
+                update_node=self.update,
+                update_edge=UpdateEdge(self.uow, GUARD),
+                delete_edge=DeleteEdge(self.uow, GUARD),
+                restore_node=RestoreNode(self.uow, GUARD),
+                restore_edge=RestoreEdge(self.uow, GUARD),
+            ),
+        )
 
     async def item(self, name: str) -> Node:
         """Create an item as the person."""
@@ -83,7 +99,7 @@ async def test_undoing_a_bulk_tag_removes_the_tag_from_every_item() -> None:
     outcome = await world.undo.handle(UndoRunCommand(run_id=run), PERSON)
 
     assert outcome.run_id == run
-    assert {item.item_id for item in outcome.items} == {a.id, b.id}
+    assert {item.subject_id for item in outcome.items} == {a.id, b.id}
     assert all(item.restored == ("tags",) for item in outcome.items)
     for item in (a, b):
         stored = await world.now(item)
@@ -107,7 +123,7 @@ async def test_an_item_changed_since_keeps_its_value_and_the_rest_are_undone() -
 
     outcome = await world.undo.handle(UndoRunCommand(run_id=run), PERSON)
 
-    by_item = {item.item_id: item for item in outcome.items}
+    by_item = {item.subject_id: item for item in outcome.items}
     assert by_item[a.id].restored == ()
     assert by_item[a.id].skipped[0].reason is SkipReason.CHANGED_SINCE
     assert by_item[b.id].restored == ("tags",)
@@ -136,7 +152,7 @@ async def test_undoing_a_bulk_delete_brings_the_items_back() -> None:
 
     outcome = await world.undo.handle(UndoRunCommand(run_id=deleted.run_id), PERSON)
 
-    assert all(item.undeleted for item in outcome.items)
+    assert all(item.reversed for item in outcome.items)
     assert await world.now(a) is not None
     assert await world.now(b) is not None
     restored = [

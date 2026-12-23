@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Final
 from app.shared_kernel.changes import changes_between
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Mapping
+    from collections.abc import Callable, Collection, Mapping
 
     from app.shared_kernel.changes import Changes
 
@@ -52,8 +52,17 @@ def can_set(field: str) -> bool:
     return field in ITEM_FIELDS or field.startswith("attributes.")
 
 
+def can_set_connection(field: str) -> bool:
+    """Whether a connection field named in history can be put back."""
+    return field.startswith("attributes.")
+
+
 def plan_undo(
-    changes: Changes, current: Mapping[str, Any], fields: Collection[str] | None = None
+    changes: Changes,
+    current: Mapping[str, Any],
+    fields: Collection[str] | None = None,
+    *,
+    settable: Callable[[str], bool] = can_set,
 ) -> UndoPlan:
     """Plan putting back each change in `changes` that still stands.
 
@@ -65,7 +74,7 @@ def plan_undo(
     for key, change in changes.items():
         if fields is not None and key not in fields:
             continue
-        if not can_set(key) or (key == "extra_schema" and "old" not in change):
+        if not settable(key) or (key == "extra_schema" and "old" not in change):
             skipped.append(Skipped(field=key, reason=SkipReason.NOT_UNDOABLE))
         elif not _holds(current, key, change):
             skipped.append(Skipped(field=key, reason=SkipReason.CHANGED_SINCE))
