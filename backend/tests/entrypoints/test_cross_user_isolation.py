@@ -584,6 +584,8 @@ class Seed:
     finding: str
     history_entry: str
     bulk_run: str
+    film_entry: str
+    edge_type_entry: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -1262,6 +1264,17 @@ class World:
         edge_type = _created(
             a.post("/api/v1/edge-types", json={"slug": "spare", "label": "Spare"})
         )
+        # One change to each kind of type, to be undone.
+        for kind, ident in (
+            ("node-types", film["id"]),
+            ("edge-types", edge_type["id"]),
+        ):
+            changed = a.patch(f"/api/v1/{kind}/{ident}", json={"description": "Seeded"})
+            assert changed.status_code == 200, changed.text
+        film_entry = a.get(f"/api/v1/node-types/{film['id']}/history").json()[0]["id"]
+        edge_type_entry = a.get(f"/api/v1/edge-types/{edge_type['id']}/history").json()[
+            0
+        ]["id"]
         collection = _created(
             a.post("/api/v1/collections", json={"name": "Alpha Collection"})
         )
@@ -1340,6 +1353,8 @@ class World:
             finding=self._seed_finding(ALICE),
             history_entry=history_entry,
             bulk_run=bulk_run,
+            film_entry=film_entry,
+            edge_type_entry=edge_type_entry,
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],
@@ -1737,6 +1752,14 @@ def _aim_at_smart(case: Case, values: dict[str, str], seed: Seed) -> dict[str, A
     return {"params": {"collection": seed.smart}}
 
 
+def _aim_at_type_entry(case: Case, values: dict[str, str], seed: Seed) -> None:
+    """A type's undo needs one of that type's own entries, not an item's."""
+    if "/node-types/" in case.template and "history_entry_id" in values:
+        values["history_entry_id"] = seed.film_entry
+    elif "/edge-types/" in case.template and "history_entry_id" in values:
+        values["history_entry_id"] = seed.edge_type_entry
+
+
 def _aim_at_run(case: Case, values: dict[str, str], seed: Seed) -> None:
     """For a step a waiting run cannot take, point at A's run in the right state."""
     if run := RUN_FOR.get((case.method, case.template)):
@@ -1752,6 +1775,7 @@ def build_request(
     if case.variant == "staged" or (case.method, case.template) in STAGED_ONLY:
         values["asset_id"] = seed.staged
     _aim_at_run(case, values, seed)
+    _aim_at_type_entry(case, values, seed)
     kwargs = _aim_at_smart(case, values, seed)
     url = case.template.format(**values)
     query_names = [p["name"] for p in op.get("parameters", []) if p["in"] == "query"]

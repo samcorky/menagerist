@@ -225,6 +225,7 @@ async def record_type(
     *,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Add an entry about an item type or connection type as it now stands."""
     if repos.history is None:
@@ -238,6 +239,7 @@ async def record_type(
             changes,
             cause=cause,
             run_id=run_id,
+            undoes=undoes,
         )
     )
 
@@ -282,6 +284,7 @@ async def recording_type(
     *,
     cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> AsyncIterator[None]:
     """Record whatever the block changes on the type; nothing if it changes nothing."""
     with tracking(lambda: _type_values(definition)) as tracked:
@@ -295,4 +298,5 @@ async def recording_type(
             tracked.changes,
             cause=cause,
             run_id=run_id,
+            undoes=undoes,
         )

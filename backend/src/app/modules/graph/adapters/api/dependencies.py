@@ -102,6 +102,7 @@ from app.modules.graph.application.tag_nodes import TagNodes
 from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import UndoItemChange
 from app.modules.graph.application.undo_run import UndoRun
+from app.modules.graph.application.undo_type_change import UndoTypeChange
 from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_edge_type import UpdateEdgeType
 from app.modules.graph.application.update_node import UpdateNode
@@ -389,6 +390,16 @@ def get_list_node_history_use_case(
 ) -> ListNodeHistory:
     """Provide the item history reader."""
     return ListNodeHistory(repos, guard)
+
+
+def get_undo_type_change_use_case(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    update_node_type: Annotated[UpdateNodeType, Depends(get_update_node_type_use_case)],
+    update_edge_type: Annotated[UpdateEdgeType, Depends(get_update_edge_type_use_case)],
+) -> UndoTypeChange:
+    """Provide the undo of a change to an item type or connection type."""
+    return UndoTypeChange(uow, guard, update_node_type, update_edge_type)
 
 
 def get_list_type_history_use_case(

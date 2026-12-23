@@ -163,6 +163,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "graph.UndoItemChange": "graph:item:write",
     "graph.UndoRun": "graph:item:write",
     "graph.UpdateNode": "graph:item:write",
+    "graph.UndoTypeChange": "graph:type:write",
     "graph.UpdateNodeType": "graph:type:write",
     "graph.ValidateQuery": "graph:type:read",
     "identity.ClearUserAvatar": "identity:user:update",

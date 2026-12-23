@@ -1,6 +1,7 @@
+import uuid
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -39,9 +40,14 @@ from app.modules.graph.adapters.api.dependencies import (
     get_plan_parent_change_use_case,
     get_promote_subtype_field_use_case,
     get_purge_node_type_attribute_use_case,
+    get_undo_type_change_use_case,
     get_update_node_type_use_case,
 )
-from app.modules.graph.adapters.api.node.schemas import HistoryEntryResponse
+from app.modules.graph.adapters.api.node.schemas import (
+    HistoryEntryResponse,
+    UndoRequest,
+    UndoResponse,
+)
 from app.modules.graph.adapters.api.node_type.schemas import (
     AttributeValueCountResponse,
     CreateNodeTypeRequest,
@@ -90,13 +96,19 @@ from app.modules.graph.application.purge_node_type_attribute import (
     PurgeNodeTypeAttribute,
     PurgeNodeTypeAttributeCommand,
 )
+from app.modules.graph.application.undo_type_change import (
+    UndoTypeChange,
+    UndoTypeChangeCommand,
+)
 from app.modules.graph.application.update_node_type import UpdateNodeType
 from app.modules.graph.domain.errors import (
+    HistoryEntryNotFoundError,
     InvalidParentTypeError,
     InvalidSchemaError,
     NodeTypeHasSubtypesError,
     NodeTypeNotFoundError,
     NodeTypeSlugConflictError,
+    NotUndoableError,
 )
 from app.modules.graph.domain.history import SubjectKind
 from app.shared_kernel.actor import Actor
@@ -535,3 +547,39 @@ async def list_node_type_history(
     )
     set_page_headers(request, response, result)
     return [HistoryEntryResponse.from_domain(entry) for entry in result.items]
+
+
+@router.post(
+    "/{node_type_id}/history/{history_entry_id}/undo",
+    response_model=UndoResponse,
+    operation_id="undo_node_type_change",
+    responses={
+        **error_response(HistoryEntryNotFoundError, detail="History entry not found"),
+        **error_response(
+            NotUndoableError,
+            detail="Only a change to a type's own fields can be undone",
+        ),
+    },
+)
+async def undo_node_type_change(
+    node_type_id: NodeTypeId,
+    history_entry_id: Annotated[uuid.UUID, Path(description="The history entry's id.")],
+    use_case: Annotated[UndoTypeChange, Depends(get_undo_type_change_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    body: Annotated[UndoRequest, Body()] = UndoRequest(),
+) -> UndoResponse:
+    """Put back what an earlier change to this type changed, where it still stands.
+
+    The undo is a new change that names the one it undoes. A field that has changed
+    again since is left alone and listed under `skipped`.
+    """
+    outcome = await use_case.handle(
+        UndoTypeChangeCommand(
+            subject_kind=SubjectKind.NODE_TYPE,
+            type_id=node_type_id,
+            entry_id=history_entry_id,
+            fields=None if body.fields is None else tuple(body.fields),
+        ),
+        actor,
+    )
+    return UndoResponse.from_domain(outcome)

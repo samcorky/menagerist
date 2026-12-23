@@ -11,6 +11,7 @@ from app.modules.graph.application.parent_type import plan_type_update, with_inh
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.record_history import recording_type
 from app.modules.graph.domain.errors import InvalidSchemaError, NodeTypeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.domain.type_settings import TypeSettings
 
@@ -49,6 +50,9 @@ class UpdateNodeTypeCommand:
     on_detach: OnDetach = field(default="keep")
     # Shared with the item rows a change rewrites, so the two read together.
     run_id: uuid.UUID | None = field(default=None)
+    # Set by an undo: why, and which entry it puts back.
+    cause: ChangeCause = field(default=ChangeCause.EDIT)
+    undoes: uuid.UUID | None = field(default=None)
 
 
 class UpdateNodeType(CommandHandler[GraphUnitOfWork, UpdateNodeTypeCommand, NodeType]):
@@ -98,7 +102,14 @@ class UpdateNodeType(CommandHandler[GraphUnitOfWork, UpdateNodeTypeCommand, Node
                 ),
                 scope=self.scope(actor),
             )
-            async with recording_type(repos, node_type, actor, run_id=command.run_id):
+            async with recording_type(
+                repos,
+                node_type,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+                undoes=command.undoes,
+            ):
                 node_type.update(
                     label=command.label,
                     description=command.description,
