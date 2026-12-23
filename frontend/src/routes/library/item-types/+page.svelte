@@ -17,6 +17,7 @@
 		createNodeType,
 		updateNodeType,
 		deleteNodeType,
+		restoreNodeType,
 		planParentChange,
 		listEnrichmentProviders,
 		listTypeSources,
@@ -284,6 +285,21 @@
 	}
 
 	/** Reload the lists after a change that can reach other types: a merge edits the parent. */
+	async function undoDeletion(type: NodeTypeResponse) {
+		const result = await restoreNodeType({ path: { node_type_id: type.id } });
+		if (result.error || !result.data) {
+			toast.error("Couldn't put the item type back", { description: errorMessage(result.error) });
+			return;
+		}
+		const left = result.data.items.filter((item) => item.skipped.length > 0).length;
+		toast.success('Item type put back', {
+			description: left
+				? `${left} ${left === 1 ? 'entry' : 'entries'} could not be put back.`
+				: undefined
+		});
+		await refreshTypes();
+	}
+
 	async function refreshTypes() {
 		const all = await fetchAllNodeTypes();
 		if (all) {
@@ -484,7 +500,11 @@
 			toast.error("Couldn't delete item type", { description: errorMessage(result.error) });
 		} else {
 			dropType(cat.id);
-			toast.success('Item type deleted');
+			// Its items lost the type, so this can be put back with them, from the toast.
+			toast.success('Item type deleted', {
+				action: { label: 'Undo', onClick: () => void undoDeletion(cat) },
+				duration: 10000
+			});
 		}
 		deletingId = null;
 		confirmTarget = null;

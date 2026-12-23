@@ -2,7 +2,7 @@ import { expect, test } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
 
 /** An item type's and a connection type's History card, closed until asked (#1330). */
-const { makeItemType, cleanUp } = ownedData();
+const { makeItemType, makeItem, cleanUp } = ownedData();
 test.afterEach(({ request }) => cleanUp(request));
 
 test('an item type says which fields were added, changed and removed', async ({
@@ -130,5 +130,32 @@ test('a change to an item type can be undone from its history', async ({ page, r
 		await page.setViewportSize({ width: 360, height: 740 });
 		await again.scrollIntoViewIfNeeded();
 		await again.screenshot({ path: `${shots}/phone-type-history-undo.png` });
+	}
+});
+
+test('a deleted item type comes back with its items from the toast', async ({ page, request }) => {
+	const label = uniqueName('Gadget gone');
+	const type = await makeItemType(request, label);
+	const slug = (type as { slug: string }).slug;
+	const item = await makeItem(request, uniqueName('Gadget item'));
+	const typed = await request.patch(`/api/v1/nodes/${item.id}`, { data: { type: slug } });
+	expect(typed.ok(), await typed.text()).toBeTruthy();
+
+	await page.goto('/library/item-types');
+	const row = page.getByRole('listitem').filter({ hasText: label });
+	await row.getByRole('button', { name: 'Delete item type' }).click();
+	await page.getByRole('button', { name: 'Delete anyway' }).click();
+	const shots = process.env.SHOTS_DIR;
+	await expect(page.getByText('Item type deleted')).toBeVisible();
+	if (shots) await page.screenshot({ path: `${shots}/desktop-type-delete-undo.png` });
+	await page.getByRole('button', { name: 'Undo' }).click();
+
+	await expect(page.getByText('Item type put back')).toBeVisible();
+	await expect(page.getByRole('listitem').filter({ hasText: label })).toBeVisible();
+	const stored = await request.get(`/api/v1/nodes/${item.id}`);
+	expect(((await stored.json()) as { type: string | null }).type).toBe(slug);
+	if (shots) {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await page.screenshot({ path: `${shots}/phone-type-delete-undo.png` });
 	}
 });
