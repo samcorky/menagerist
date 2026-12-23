@@ -473,6 +473,25 @@ async def test_a_repeated_item_id_is_written_once(shared: Shared) -> None:
     assert [i["ref"] for i in file["items"]] == [str(ids[0]), str(ids[1])]
 
 
+async def test_export_by_search_writes_every_item_the_search_finds(
+    shared: Shared,
+) -> None:
+    """The query is the item search's own, and a bad one is a 400."""
+    await _alices_records(shared)
+    client = _client(shared)
+    where = {"op": "and", "children": [{"kind": "text", "q": "Blue"}]}
+
+    found = client.post(
+        "/api/v1/bundles/export",
+        json={"item_query": {"v": 1, "where": where, "sort": [{"by": "name"}]}},
+    )
+    bad = client.post("/api/v1/bundles/export", json={"item_query": {"v": 9}})
+
+    assert found.status_code == 200, found.text
+    assert [i["name"] for i in found.json()["items"]] == ["Blue"]
+    assert bad.status_code == 400
+
+
 def test_export_has_no_limit_on_how_many_items(shared: Shared) -> None:
     """More than a file used to hold is asked for; an unknown id is a 404, not a 422."""
     ids = [str(uuid.uuid7()) for _ in range(501)]

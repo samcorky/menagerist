@@ -117,9 +117,10 @@ async def export_bundle(
     `ref` is the id, so the same thing has the same ref in every file. A type
     brings the saved lists its fields use, an item brings its type and the
     connections between the items chosen, and a manual collection brings its items,
-    so the file imports on its own; the file is `version` 3. There is no limit on
-    how much can be exported, and a file imports up to 50,000 items. The ids go in
-    the body, as a long list does not fit in an address.
+    so the file imports on its own; the file is `version` 3. `item_query` exports
+    every item a search finds. There is no limit on how much can be exported, and a
+    file imports up to 50,000 items. It is a `POST` as a search or a long list of
+    ids does not fit in an address.
     """
     return await use_case.handle(
         ExportBundleQuery(
@@ -127,6 +128,7 @@ async def export_bundle(
             item_type_ids=payload.item_type_ids,
             relationship_type_ids=payload.relationship_type_ids,
             item_ids=payload.item_ids,
+            item_query=payload.item_query,
             collection_ids=payload.collection_ids,
             format=payload.format,
         ),

@@ -355,6 +355,12 @@ class ExportBundleBody(RequestModel):
         description="The items, with their types, the saved lists those use, and "
         + "the connections that join two of the items.",
     )
+    item_query: dict[str, Any] | None = Field(
+        default=None,
+        description="Every item a search finds, as `POST /nodes/search` takes it "
+        + '(`{"v": 1, "where": ..., "sort": [...]}`), however many; they come with '
+        + "what `item_ids` bring.",
+    )
     collection_ids: list[uuid.UUID] = Field(
         default_factory=list,
         description="The collections. A manual one brings its items; a smart one "

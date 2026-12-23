@@ -179,7 +179,7 @@ async def test_an_export_gives_each_place_only_as_precisely_as_its_field(
 async def test_more_items_than_a_small_bundle_hold_export_and_import_again(
     shared: Shared,
 ) -> None:
-    """A file is not held to the limit of an example pack, going out or coming in."""
+    """A search's matches are not held to an example pack's limit, out or in."""
     many = MAX_ITEMS + 1
     data = {
         "format": "menagerist-bundle",
@@ -187,14 +187,40 @@ async def test_more_items_than_a_small_bundle_hold_export_and_import_again(
         "items": [{"ref": f"i{n}", "name": f"Item {n}"} for n in range(many)],
     }
     await _import(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
-    made = await shared.graph_repos.nodes.list(
-        scope=ContentFilter.of(ALICE.id), after=None, limit=many + 1
-    )
 
     exported = await _export(shared, ALICE).handle(
-        ExportBundleQuery(item_ids=[node.id for node in made]), ALICE
+        ExportBundleQuery(item_query={"v": 1, "where": None}), ALICE
     )
     replan = await _plan(shared, BOB).handle(BundleFileRequest(data=exported), BOB)
 
     assert len(exported["items"]) == many
     assert not replan.blockers
+
+
+async def test_a_search_exports_the_items_it_finds_and_only_the_persons_own(
+    shared: Shared,
+) -> None:
+    """The matches of a query come with the ones asked for by id, and never twice."""
+    data = {
+        "format": "menagerist-bundle",
+        "version": 3,
+        "items": [{"ref": n, "name": f"{n} blue"} for n in "abc"]
+        + [{"ref": "d", "name": "d red"}],
+    }
+    await _import(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+    await _import(shared, BOB).handle(BundleFileRequest(data=data), BOB)
+    mine = await shared.graph_repos.nodes.list(
+        scope=ContentFilter.of(ALICE.id), after=None, limit=10
+    )
+    first = next(n for n in mine if n.name == "a blue")
+    blue = {"v": 1, "where": {"op": "and", "children": [{"kind": "text", "q": "blue"}]}}
+
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(item_ids=[first.id], item_query=blue), ALICE
+    )
+
+    assert sorted(i["name"] for i in exported["items"]) == [
+        "a blue",
+        "b blue",
+        "c blue",
+    ]

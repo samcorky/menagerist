@@ -214,6 +214,17 @@ class GraphTarget(Protocol):
         """
         ...
 
+    async def find_item_ids(self, query: Mapping[str, Any]) -> list[uuid.UUID]:
+        """Return the id of each of the person's live items `query` matches.
+
+        `query` is a condition tree, as the item search takes it; every match is
+        returned, however many.
+
+        Raises:
+            ValidationError: the query is malformed.
+        """
+        ...
+
     async def read_connections(
         self, item_ids: Sequence[uuid.UUID]
     ) -> list[BundleConnection]:
