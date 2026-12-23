@@ -311,6 +311,16 @@ describe('an undo', () => {
 		expect(told.rows).toHaveLength(1);
 	});
 
+	it('says when a file was taken off or put back', () => {
+		expect(undoSummary([], [], context.fieldLabel, 'file_taken_off').title).toBe(
+			'File taken off the item'
+		);
+		expect(undoSummary([], [], context.fieldLabel, 'file_put_back').title).toBe(
+			'File put back on the item'
+		);
+		expect(undoSummary(['filename'], [], context.fieldLabel).title).toContain('File name');
+	});
+
 	it('says when a connection was taken away or brought back', () => {
 		expect(undoSummary([], [], context.fieldLabel, 'taken_away').title).toBe(
 			'Connection taken away'

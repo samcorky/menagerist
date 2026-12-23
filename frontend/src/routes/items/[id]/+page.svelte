@@ -1891,7 +1891,12 @@
 
 					<ItemHistory
 						{nodeId}
-						onchanged={() => void Promise.all([refreshItem(), refreshEdges()])}
+						onchanged={() => {
+							// An undo may have put a file back or taken one off.
+							coverVersion++;
+							headerCoverVersion++;
+							void Promise.all([refreshItem(), refreshEdges()]);
+						}}
 						refreshKey={`${node?.updated_at ?? ''}|${node?.edited_at ?? ''}|${edges.length}`}
 						fieldLabel={labelOf}
 						fieldProp={(key) => mergeAttributeSchemas(nodeSchema, extraSchema)?.properties?.[key]}

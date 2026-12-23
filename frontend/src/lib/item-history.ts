@@ -72,7 +72,9 @@ const OWN_FIELDS: Record<string, string> = {
 	type: 'Item type',
 	description: 'Description',
 	tags: 'Tags',
-	extra_schema: 'Fields of its own'
+	extra_schema: 'Fields of its own',
+	filename: 'File name',
+	cover: 'Cover'
 };
 
 type Tick = { text: string; done: boolean };
@@ -192,12 +194,16 @@ export function undoSummary(
 	restored: string[],
 	skipped: { field: string; reason: string }[],
 	fieldLabel: (key: string) => string,
-	reversed: 'taken_away' | 'brought_back' | null = null
+	reversed: 'taken_away' | 'brought_back' | 'file_taken_off' | 'file_put_back' | null = null
 ): { title: string; description?: string } {
 	if (reversed) {
-		return {
-			title: reversed === 'taken_away' ? 'Connection taken away' : 'Connection brought back'
+		const titles = {
+			taken_away: 'Connection taken away',
+			brought_back: 'Connection brought back',
+			file_taken_off: 'File taken off the item',
+			file_put_back: 'File put back on the item'
 		};
+		return { title: titles[reversed] };
 	}
 	const names = (keys: string[]) => keys.map((key) => fieldName(key, fieldLabel)).join(', ');
 	const changed = skipped.filter((item) => item.reason === 'changed_since').map((i) => i.field);
@@ -230,7 +236,12 @@ export function undoRunSummary(
 export function describeEntry(entry: HistoryEntryResponse, context: HistoryContext): ToldEntry {
 	const connection = entry.subject_kind === 'connection';
 	if (entry.subject_kind === 'media') {
-		return { title: mediaTitle(entry), by: madeBy(entry, context.me), rows: [] };
+		const told = mediaTitle(entry);
+		return {
+			title: entry.undoes ? `Put an earlier change back: ${told}` : told,
+			by: madeBy(entry, context.me),
+			rows: []
+		};
 	}
 	const title = entry.undoes
 		? 'Put an earlier change back'
