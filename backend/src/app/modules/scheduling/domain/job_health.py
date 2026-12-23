@@ -1,20 +1,9 @@
 """The rules a job's health is judged by, kept free of storage and clocks."""
 
-from enum import StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from datetime import datetime, timedelta
-
-
-class HealthRule(StrEnum):
-    """Stable names for the job checks, so an operator can switch one off."""
-
-    OVERDUE = "overdue"
-    BACKLOG = "backlog"
-    STUCK = "stuck"
-    FAILING = "failing"
-    STALE = "stale"
 
 
 def is_stale(

@@ -24,12 +24,11 @@ from app.modules.scheduling.application.assess_job_health import (
     AssessJobHealthQuery,
     JobHealth,
 )
-from app.modules.scheduling.domain.job_health import HealthRule
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.domain.registry import JobRegistry
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError
-from app.shared_kernel.jobs import JobDefinition, Lane
+from app.shared_kernel.jobs import HealthRule, JobDefinition, Lane
 
 NOW = datetime(2026, 10, 27, 12, tzinfo=UTC)
 # max_lateness (10 min) plus the default grace (5 min).
@@ -378,3 +377,63 @@ async def test_overdue_failing_and_backlog_can_be_switched_off() -> None:
         HealthRule.FAILING, HealthRule.OVERDUE, HealthRule.BACKLOG
     )
     assert after == JobHealth()
+
+
+async def test_a_job_asks_to_fail_only_for_the_rules_it_names() -> None:
+    """A problem on a job that opted in is escalated; one that did not is not."""
+    strict = JobDefinition(
+        job_key="strict",
+        title="Strict",
+        fail_on=frozenset({HealthRule.STUCK, HealthRule.FAILING, HealthRule.OVERDUE}),
+    )
+    lax = JobDefinition(job_key="lax", title="Lax")
+    fixture = Fixture(strict, lax)
+    fixture.add("strict", status=RunStatus.RUNNING, started_at=NOW - timedelta(hours=2))
+    fixture.add("lax", status=RunStatus.RUNNING, started_at=NOW - timedelta(hours=2))
+
+    health = await fixture.assess()
+
+    assert health.stuck == ("Strict", "Lax")
+    assert health.escalated == {HealthRule.STUCK}
+
+
+async def test_nothing_is_escalated_when_no_job_has_the_problem() -> None:
+    """Opting in changes nothing while the job is healthy."""
+    job = JobDefinition(job_key="backup", title="Backup", fail_on=frozenset(HealthRule))
+    fixture = Fixture(job)
+    fixture.add()
+
+    assert (await fixture.assess()).escalated == frozenset()
+
+
+async def test_failing_stale_overdue_and_backlog_can_each_be_escalated() -> None:
+    """Every rule has its own way of asking."""
+    every = frozenset(HealthRule)
+    failing = Fixture(JobDefinition(job_key="backup", title="B", fail_on=every))
+    for hours in (1, 2, 3):
+        failing.add(status=RunStatus.FAILED, age=timedelta(hours=hours))
+    failing.add(status=RunStatus.QUEUED, scheduled_for=DUE_BY)
+    stale = Fixture(
+        JobDefinition(
+            job_key="backup",
+            schedule_key="backup.cron",
+            title="B",
+            stale_after_intervals=2,
+            fail_on=every,
+        ),
+        fires=FIRES,
+    )
+    stale.add(finished_at=NOW - timedelta(hours=49))
+    overdue = Fixture(
+        JobDefinition(
+            job_key="backup", schedule_key="backup.cron", title="B", fail_on=every
+        )
+    )
+    overdue.add(scheduled_for=FIRE - timedelta(days=1))
+
+    failed = await failing.assess()
+
+    assert HealthRule.FAILING in failed.escalated
+    assert [b.escalate for b in failed.backlogs] == [True]
+    assert HealthRule.STALE in (await stale.assess()).escalated
+    assert HealthRule.OVERDUE in (await overdue.assess()).escalated

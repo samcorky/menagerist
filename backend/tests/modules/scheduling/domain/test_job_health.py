@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.modules.scheduling.domain.job_health import HealthRule, is_stale
+from app.modules.scheduling.domain.job_health import is_stale
+from app.shared_kernel.jobs import HealthRule
 
 NOW = datetime(2026, 12, 22, 12, tzinfo=UTC)
 DAY = timedelta(days=1)

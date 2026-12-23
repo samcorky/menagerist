@@ -22,13 +22,12 @@ from app.modules.scheduling.application.assess_job_health import (
     JobHealth,
     LaneBacklog,
 )
-from app.modules.scheduling.domain.job_health import HealthRule
 from app.modules.system.domain.readiness import CheckObservation, CheckStatus
 from app.platform.config import get_scheduler_settings
 from app.platform.config.server import get_server_settings
 from app.platform.database import DATABASE_OUTAGE_ERRORS
 from app.shared_kernel.actor import SYSTEM_ACTOR
-from app.shared_kernel.jobs import Lane
+from app.shared_kernel.jobs import HealthRule, Lane
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -140,10 +139,12 @@ class SchedulerJobsCheck:
                 )
                 for key in ALL_KEYS
             }
-        return self._observations(health, now)
+        return self._observations(
+            health, now, fail_allowed=get_scheduler_settings().fail_on_job_health
+        )
 
     def _observations(
-        self, health: JobHealth, now: datetime
+        self, health: JobHealth, now: datetime, *, fail_allowed: bool
     ) -> dict[str, CheckObservation]:
         # The draft asks for absolute URIs, so with no public origin there is no link.
         links = (
@@ -152,12 +153,16 @@ class SchedulerJobsCheck:
             else {}
         )
 
-        def row(count: int, output: str | None) -> CheckObservation:
+        def row(
+            count: int, output: str | None, *, fails: bool = False
+        ) -> CheckObservation:
+            # A failure only where a job asked for one and the operator allows it.
+            problem = CheckStatus.FAIL if fails and fail_allowed else CheckStatus.WARN
             return CheckObservation(
                 component_type="component",
                 observed_value=count,
                 observed_unit="jobs",
-                status=CheckStatus.WARN if count else CheckStatus.PASS,
+                status=problem if count else CheckStatus.PASS,
                 time=now,
                 output=output if count else None,
                 links=links if count else {},
@@ -167,19 +172,23 @@ class SchedulerJobsCheck:
             OVERDUE_KEY: row(
                 len(health.overdue),
                 f"{_names(health.overdue)} did not start at the scheduled time.",
+                fails=HealthRule.OVERDUE in health.escalated,
             ),
             STUCK_KEY: row(
                 len(health.stuck),
                 f"{_names(health.stuck)} running for longer than expected.",
+                fails=HealthRule.STUCK in health.escalated,
             ),
             FAILING_KEY: row(
                 len(health.failing),
                 f"{_names(health.failing)} failed on recent runs.",
+                fails=HealthRule.FAILING in health.escalated,
             ),
             STALE_KEY: row(
                 len(health.stale),
                 f"{_names(health.stale)} {'has' if len(health.stale) == 1 else 'have'}"
                 + " not succeeded for longer than expected.",
+                fails=HealthRule.STALE in health.escalated,
             ),
         }
         backlogs = {backlog.lane: backlog for backlog in health.backlogs}
@@ -188,5 +197,6 @@ class SchedulerJobsCheck:
             rows[key] = row(
                 len(backlog.waiting) if backlog else 0,
                 _backlog_output(backlog) if backlog else None,
+                fails=backlog.escalate if backlog else False,
             )
         return {key: rows[key] for key in ALL_KEYS}

@@ -7,7 +7,14 @@ from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.backup.application.setting_keys import KEEP_LAST, USER_EXPORT_TTL_HOURS
 from app.platform.config.backup import get_backup_settings
 from app.platform.config.media import get_media_settings
-from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, MissedRun, job
+from app.shared_kernel.jobs import (
+    HealthRule,
+    JobContribution,
+    JobDefinition,
+    Lane,
+    MissedRun,
+    job,
+)
 from app.shared_kernel.progress import NULL_PROGRESS
 
 if TYPE_CHECKING:
@@ -92,6 +99,7 @@ async def prune_expired_exports(
         missed_run=MissedRun.RUN_ONCE,
         max_lateness=timedelta(hours=12),
         stale_after_intervals=2,
+        fail_on=frozenset({HealthRule.STALE}),
         schedule_key="backup.schedule",
         title="Back up everything",
         description="Saves a full copy of your collection, keeping the newest.",
