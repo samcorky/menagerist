@@ -12,7 +12,10 @@ from app.modules.graph.application._validate_attributes import validate_attribut
 from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.edge_type_parent import as_applied
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.record_history import record_connected
+from app.modules.graph.application.record_history import (
+    record_connected,
+    record_type_created,
+)
 from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.edge_type import EdgeType
 from app.modules.graph.domain.errors import NodeNotFoundError
@@ -177,13 +180,13 @@ class CreateEdges(
             slug = slugify(command.type)
             edge_type = await repos.edge_types.get_by_slug(slug, scope=scope)
             if edge_type is None:
-                await repos.edge_types.add(
-                    EdgeType.create(
-                        owner_id=actor.id,
-                        slug=slug,
-                        label=command.type.replace("-", " ").title(),
-                    )
+                made = EdgeType.create(
+                    owner_id=actor.id,
+                    slug=slug,
+                    label=command.type.replace("-", " ").title(),
                 )
+                await repos.edge_types.add(made)
+                await record_type_created(repos, made, actor)
             else:
                 edge_type = await as_applied(repos, edge_type, scope=scope)
                 parents = await load_type_parents(repos, edge_type, scope)

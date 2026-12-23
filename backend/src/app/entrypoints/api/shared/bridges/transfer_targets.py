@@ -792,6 +792,7 @@ class GraphPackTarget:
             source_types=spec.source_types,
             target_types=spec.target_types,
             parent=parent_slug,
+            cause=ChangeCause.IMPORT,
         )
         async with self._stores.choice_lists(self._scope) as source:
             edge_type = await CreateEdgeType(
@@ -816,6 +817,7 @@ class GraphPackTarget:
             colour=spec.colour,
             parent=parent_slug,
             settings=TypeSettings.from_stored(spec.settings),
+            cause=ChangeCause.IMPORT,
         )
         async with self._stores.choice_lists(self._scope) as source:
             node_type = await CreateNodeType(

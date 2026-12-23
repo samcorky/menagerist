@@ -272,6 +272,7 @@ class GraphItemFields:
                     UpdateNodeTypeCommand(
                         node_type_id=node_type.id,
                         attributes_schema=_widened(schema, here),
+                        cause=ChangeCause.ENRICHMENT,
                     ),
                     actor,
                 )

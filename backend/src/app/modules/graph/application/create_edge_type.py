@@ -17,6 +17,7 @@ from app.modules.graph.domain.errors import (
     EdgeTypeSlugConflictError,
     InvalidSchemaError,
 )
+from app.modules.graph.domain.history import ChangeCause
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.graph.ports.choice_list_source import ChoiceListSource  # noqa: TC001
@@ -46,6 +47,7 @@ class CreateEdgeTypeCommand:
     target_types: tuple[str, ...] = field(default=())
     attributes_schema: dict[str, Any] | None = field(default=None)
     parent: str | None = field(default=None)
+    cause: ChangeCause = field(default=ChangeCause.EDIT)
 
 
 class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, EdgeType]):
@@ -108,7 +110,7 @@ class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, Edge
                 parent=parent,
             )
             await repos.edge_types.add(edge_type)
-            await record_type_created(repos, edge_type, actor)
+            await record_type_created(repos, edge_type, actor, cause=command.cause)
             shown = await with_effective(repos, edge_type, scope=self.scope(actor))
             await self._uow.commit()
         logger.info(
