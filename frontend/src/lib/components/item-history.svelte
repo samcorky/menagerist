@@ -104,9 +104,12 @@
 			entry.subject_kind === 'connection' ||
 			entry.subject_kind === 'media');
 
-	// A bulk action can be undone as a whole from any entry of it that has not been put back.
+	// A bulk action, or an applied fill run, can be undone as a whole from any entry of it
+	// that has not been put back.
 	const canUndoRun = (entry: HistoryEntryResponse) =>
-		entry.cause === 'bulk' && entry.run_id !== null && canUndo(entry);
+		(entry.cause === 'bulk' || entry.cause === 'enrichment') &&
+		entry.run_id !== null &&
+		canUndo(entry);
 
 	async function undoRun(entry: HistoryEntryResponse) {
 		if (!entry.run_id) return;

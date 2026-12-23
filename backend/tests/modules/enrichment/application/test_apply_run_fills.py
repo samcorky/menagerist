@@ -131,6 +131,18 @@ async def test_each_waiting_item_gets_its_reviews_default_choices(
     assert (done.to_fill, done.filled, done.to_review) == (0, 2, 0)
 
 
+async def test_each_write_carries_the_runs_id(
+    world: _World, fill_row: RowFactory
+) -> None:
+    """The item's history can then undo the run together."""
+    world.review.rows[ONE] = [fill_row("year")]
+    run = await world.run(_found(ONE, "year"))
+
+    await world.fill(run)
+
+    assert [c.run_id for c in world.apply.commands] == [run.id]
+
+
 async def test_only_the_items_asked_for_are_written(
     world: _World, fill_row: RowFactory
 ) -> None:

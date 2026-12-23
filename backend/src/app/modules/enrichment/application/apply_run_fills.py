@@ -97,7 +97,7 @@ class ApplyRunFills(
         failed: list[tuple[uuid.UUID, str]] = []
         for item_id in waiting:
             try:
-                written[item_id] = await self._fill(item_id, actor)
+                written[item_id] = await self._fill(item_id, command.run_id, actor)
             except DomainError as error:
                 logger.info(
                     "run fill skipped", item_id=item_id, error=type(error).__name__
@@ -113,7 +113,9 @@ class ApplyRunFills(
             run=run, filled=sum(bool(f) for f in written.values()), failed=failed
         )
 
-    async def _fill(self, item_id: uuid.UUID, actor: Actor) -> tuple[str, ...]:
+    async def _fill(
+        self, item_id: uuid.UUID, run_id: uuid.UUID, actor: Actor
+    ) -> tuple[str, ...]:
         """Review the item and write its default choices; none to write is fine."""
         review = await self._review.handle(
             ReviewAllSourcesQuery(item_id=item_id), actor
@@ -123,7 +125,10 @@ class ApplyRunFills(
             return ()
         applied = await self._apply.handle(
             ApplyAllSourcesCommand(
-                item_id=item_id, version=review.version, fields=values
+                item_id=item_id,
+                version=review.version,
+                fields=values,
+                run_id=run_id,
             ),
             actor,
         )
