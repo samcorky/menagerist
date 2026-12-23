@@ -15,6 +15,9 @@ from app.modules.presets.adapters.api.dependencies import (
     get_preset_uow,
 )
 from app.modules.presets.adapters.api.preset.schemas import PresetResponse
+from app.modules.presets.adapters.persistence.in_memory_preset_history import (
+    InMemoryPresetHistory,
+)
 from app.modules.presets.adapters.persistence.in_memory_preset_repository import (
     InMemoryPresetRepository,
 )
@@ -46,7 +49,9 @@ class _NoUsage(GraphPresetUsage):
 def _app_with_in_memory_presets(repos: PresetRepos | None = None) -> FastAPI:
     """Build the app with the presets module wired to an in-memory repository."""
     app = create_app()
-    repos = repos or PresetRepos(presets=InMemoryPresetRepository())
+    repos = repos or PresetRepos(
+        presets=InMemoryPresetRepository(), history=InMemoryPresetHistory()
+    )
     app.dependency_overrides[get_preset_uow] = lambda: create_in_memory_preset_uow(
         repos
     )
@@ -306,3 +311,32 @@ def test_list_says_how_many_presets_match_on_every_page() -> None:
     assert everything.headers["Total-Count"] == "4"
     assert searched.headers["Total-Count"] == "2"
     assert one_kind.headers["Total-Count"] == "3"
+
+
+def test_the_history_lists_a_presets_changes_for_its_owner_only(
+    as_user: Callable[..., None],
+) -> None:
+    """Newest first for the owner; another person is told it is not found."""
+    repos = PresetRepos(
+        presets=InMemoryPresetRepository(), history=InMemoryPresetHistory()
+    )
+    alice_app, bob_app = (_app_with_in_memory_presets(repos) for _ in range(2))
+    as_user(alice_app, uuid.uuid7())
+    as_user(bob_app, uuid.uuid7())
+    alice, bob = TestClient(alice_app), TestClient(bob_app)
+    created = alice.post(
+        "/api/v1/presets",
+        json={
+            "kind": "choice_list",
+            "label": "Grades",
+            "definition": {"options": ["Mint"]},
+        },
+    ).json()
+    alice.patch(f"/api/v1/presets/{created['id']}", json={"label": "Condition"})
+    url = f"/api/v1/presets/{created['id']}/history"
+
+    entries = alice.get(url).json()
+
+    assert [e["action"] for e in entries] == ["updated", "created"]
+    assert entries[0]["changes"]["label"] == {"old": "Grades", "new": "Condition"}
+    assert bob.get(url).status_code == 404

@@ -6,7 +6,9 @@ import structlog
 
 from app.modules.presets.application.pack import check_presets
 from app.modules.presets.application.permissions import PresetPermission
+from app.modules.presets.application.record_preset_history import record_created
 from app.modules.presets.domain.preset import Preset
+from app.modules.presets.domain.preset_history import PresetCause
 from app.modules.presets.ports.unit_of_work import PresetUnitOfWork
 from app.modules.transfer.application.content_hash import preset_key
 from app.shared_kernel.access import Access, Content
@@ -80,6 +82,7 @@ class ImportPresets(
                     definition=item["definition"],
                 )
                 await repos.presets.add(preset)
+                await record_created(repos, actor, preset, cause=PresetCause.IMPORT)
                 seen[digest] = preset.id
                 items.append(ImportedPreset(id=preset.id, created=True))
             await self._uow.commit()

@@ -15,18 +15,24 @@ from app.entrypoints.api.shared.http.http_headers import (
     paging_responses,
     set_page_headers,
 )
-from app.entrypoints.api.shared.http.parameters import PresetId, SearchPageParams
+from app.entrypoints.api.shared.http.parameters import (
+    NewestFirstPageParams,
+    PresetId,
+    SearchPageParams,
+)
 from app.entrypoints.api.shared.http.problem_response import error_response
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.presets.adapters.api.dependencies import (
     get_create_preset_use_case,
     get_delete_preset_use_case,
     get_get_preset_use_case,
+    get_list_preset_history_use_case,
     get_list_presets_use_case,
     get_update_preset_use_case,
 )
 from app.modules.presets.adapters.api.preset.schemas import (
     CreatePresetRequest,
+    PresetHistoryEntryResponse,
     PresetResponse,
     UpdatePresetRequest,
 )
@@ -36,6 +42,11 @@ from app.modules.presets.application.delete_preset import (
     DeletePresetCommand,
 )
 from app.modules.presets.application.get_preset import GetPreset, GetPresetQuery
+from app.modules.presets.application.list_preset_history import (
+    ListPresetHistory,
+    ListPresetHistoryQuery,
+    PresetHistorySort,
+)
 from app.modules.presets.application.list_presets import (
     ListPresets,
     ListPresetsQuery,
@@ -95,6 +106,35 @@ async def get_preset(
     if earlier := cond.check_get(preset):
         return earlier
     return PresetResponse.from_domain(preset)
+
+
+@router.get(
+    "/{preset_id}/history",
+    response_model=list[PresetHistoryEntryResponse],
+    operation_id="list_preset_history",
+    responses={**paging_responses("Changes"), **_NOT_FOUND},
+)
+async def list_preset_history(
+    preset_id: PresetId,
+    use_case: Annotated[ListPresetHistory, Depends(get_list_preset_history_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[PresetHistorySort], Query()],
+) -> list[PresetHistoryEntryResponse]:
+    """List the changes made to a saved field, group or list, newest first."""
+    result = await use_case.handle(
+        ListPresetHistoryQuery(
+            preset_id=preset_id,
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [PresetHistoryEntryResponse.from_domain(e) for e in result.items]
 
 
 @router.get(

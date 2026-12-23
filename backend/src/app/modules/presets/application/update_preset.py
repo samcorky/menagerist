@@ -6,10 +6,13 @@ import structlog
 
 from app.modules.presets.application.permissions import PresetPermission
 from app.modules.presets.application.preset_definitions import check_definition
+from app.modules.presets.application.record_preset_history import record_preset
 from app.modules.presets.domain.errors import PresetNotFoundError
 from app.modules.presets.domain.preset import Preset
+from app.modules.presets.domain.preset_history import PresetAction, preset_values
 from app.modules.presets.ports.unit_of_work import PresetUnitOfWork
 from app.shared_kernel.access import Access, Content
+from app.shared_kernel.changes import tracking
 from app.shared_kernel.cqrs import CommandHandler
 
 if TYPE_CHECKING:
@@ -47,13 +50,18 @@ class UpdatePreset(CommandHandler[PresetUnitOfWork, UpdatePresetCommand, Preset]
             if command.definition is not None:
                 check_definition(preset.kind, command.definition)
 
-            preset.update(
-                label=command.label,
-                description=command.description,
-                definition=command.definition,
-            )
+            with tracking(lambda: preset_values(preset)) as tracked:
+                preset.update(
+                    label=command.label,
+                    description=command.description,
+                    definition=command.definition,
+                )
 
             await repos.presets.save(preset)
+            if tracked.changes:
+                await record_preset(
+                    repos, actor, preset, PresetAction.UPDATED, tracked.changes
+                )
             await self._uow.commit()
         logger.info("preset updated", preset_id=command.preset_id)
         return preset
