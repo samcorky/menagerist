@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
+import { itemWithPhoto } from './photo-helpers';
 
 /** An item's History card: closed until asked, then newest first (#1068). */
 const { makeItem, cleanUp } = ownedData();
@@ -57,4 +58,35 @@ test('a bulk change is marked as one, and does not count as your own edit', asyn
 	const card = page.getByTestId('item-history');
 	await card.getByRole('button', { name: 'Show' }).click();
 	await expect(card.getByRole('listitem').first()).toContainText('You, in a bulk action');
+});
+
+test('a photo added, made the cover and renamed shows in the history', async ({
+	page,
+	request
+}) => {
+	const { item, assetId } = await itemWithPhoto(request, makeItem, uniqueName('History photo'));
+	const renamed = await request.patch(`/api/v1/media/${assetId}`, {
+		data: { filename: 'renamed.png' }
+	});
+	expect(renamed.ok(), await renamed.text()).toBeTruthy();
+
+	await page.goto(`/items/${item.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+
+	const entries = card.getByRole('listitem');
+	await expect(entries).toHaveCount(4);
+	await expect(entries.nth(0)).toContainText('File renamed: big.png to renamed.png');
+	await expect(entries.nth(1)).toContainText('Made the cover');
+	await expect(entries.nth(2)).toContainText('Photo added: big.png');
+	await expect(entries.nth(3)).toContainText('Created');
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: `${shots}/desktop-history-photo.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: `${shots}/phone-history-photo.png` });
+	}
 });

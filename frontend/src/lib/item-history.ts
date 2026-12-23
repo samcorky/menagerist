@@ -166,9 +166,26 @@ function connectionTitle(entry: HistoryEntryResponse, context: HistoryContext): 
 	return relationship ? `${verb}: ${relationship} ${name}` : `${verb}: ${name}`;
 }
 
+/** A picture or file's entry, worded from what it kept of the file. */
+function mediaTitle(entry: HistoryEntryResponse): string {
+	const { filename, content_type: type, cover } = entry.changes;
+	const name = String(filename?.new ?? filename?.old ?? 'a file');
+	const kind = String(type?.new ?? type?.old ?? '').startsWith('image/') ? 'Photo' : 'File';
+	if (entry.action === 'added') return `${kind} added: ${name}`;
+	if (entry.action === 'removed') return `${kind} removed: ${name}`;
+	if (filename && 'old' in filename && 'new' in filename) {
+		return `File renamed: ${String(filename.old)} to ${String(filename.new)}`;
+	}
+	if (cover) return cover.new ? 'Made the cover' : 'No longer the cover';
+	return `File changed: ${name}`;
+}
+
 /** One entry as the history lists it. */
 export function describeEntry(entry: HistoryEntryResponse, context: HistoryContext): ToldEntry {
 	const connection = entry.subject_kind === 'connection';
+	if (entry.subject_kind === 'media') {
+		return { title: mediaTitle(entry), by: madeBy(entry, context.me), rows: [] };
+	}
 	return {
 		title: connection ? connectionTitle(entry, context) : (ITEM_TITLES[entry.action] ?? 'Changed'),
 		by: madeBy(entry, context.me),
