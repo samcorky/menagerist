@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryEntryResponse } from '../src/lib/api/client';
 import type { JsonSchemaProperty } from '../src/lib/schema-types';
-import { describeEntry, fitsField, historyValue, otherItem } from '../src/lib/item-history';
+import {
+	describeEntry,
+	describeTypeEntry,
+	fitsField,
+	historyValue,
+	otherItem
+} from '../src/lib/item-history';
 
 const ME = 'me';
 const ITEM = 'poster';
@@ -231,5 +237,62 @@ describe('a field whose type has changed since', () => {
 		expect(fitsField(['a'], typed('object'))).toBe(false);
 		expect(fitsField(null, typed('string'))).toBe(false);
 		expect(fitsField(3, typed('string'))).toBe(false);
+	});
+});
+
+describe('describeTypeEntry', () => {
+	const typed = (
+		action: HistoryEntryResponse['action'],
+		changes: HistoryEntryResponse['changes']
+	) => entry({ subject_kind: 'node_type', action, item_ids: [], changes });
+	const told = (e: HistoryEntryResponse, things: 'items' | 'connections' = 'items') =>
+		describeTypeEntry(e, { me: ME, things });
+
+	it('words a type made or deleted by its title alone', () => {
+		expect(told(typed('created', { label: { new: 'Film' } }))).toMatchObject({
+			title: 'Created',
+			by: 'You',
+			rows: []
+		});
+		expect(told(typed('deleted', {})).title).toBe('Deleted');
+	});
+
+	it('words a purge by the field and what it was removed from', () => {
+		const purged = typed('purged', { purged: { new: 'rows.cell' } });
+
+		expect(told(purged).title).toBe('Values of rows.cell removed from every item');
+		expect(told(purged, 'connections').title).toBe(
+			'Values of rows.cell removed from every connection'
+		);
+		expect(told(typed('purged', {})).title).toBe('Values of a field removed from every item');
+	});
+
+	it('lists what changed, naming each field by its title', () => {
+		const rows = told(
+			typed('updated', {
+				label: { old: 'Film', new: 'Movie' },
+				'settings.card_fit': { new: 'fit' },
+				required: { old: [], new: ['year'] },
+				'fields.year': {
+					old: { type: 'integer', title: 'Year' },
+					new: { type: 'integer', title: 'Released', minimum: 1900 }
+				},
+				'fields.region': { new: { type: 'string', title: 'Region' } },
+				'fields.old': { old: { type: 'string' } },
+				'fields.deep': { old: { items: { a: 1 } }, new: { items: { a: 2 } } },
+				unknown_key: { new: 1 }
+			})
+		).rows;
+
+		expect(rows).toMatchObject([
+			{ label: 'Name', was: 'Film', now: 'Movie' },
+			{ label: 'Setting card_fit', was: null, now: 'fit' },
+			{ label: 'Required fields', was: 'empty', now: 'year' },
+			{ label: 'Field Released', notes: ['title: Year to Released', 'minimum: empty to 1900'] },
+			{ label: 'Field Region', notes: ['Added'] },
+			{ label: 'Field old', notes: ['Removed'] },
+			{ label: 'Field deep', notes: ['items changed'] },
+			{ label: 'unknown_key', now: '1' }
+		]);
 	});
 });

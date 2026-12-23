@@ -39,6 +39,7 @@
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { offlineController } from '$lib/offline.svelte.js';
 	import TypeEditorDialog from '$lib/components/type-editor-dialog.svelte';
+	import TypeHistory from '$lib/components/type-history.svelte';
 	import SchemaEditor from '$lib/components/schema-editor.svelte';
 	import ItemTypeLimit from '$lib/components/item-type-limit.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
@@ -535,4 +536,7 @@
 		highlights
 		highlightList="connection"
 	/>
+	{#if editingId}
+		<TypeHistory kind="connection" typeId={editingId} />
+	{/if}
 </TypeEditorDialog>

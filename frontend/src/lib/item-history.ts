@@ -193,3 +193,84 @@ export function describeEntry(entry: HistoryEntryResponse, context: HistoryConte
 		rows: entry.action === 'updated' ? rows(entry, context) : []
 	};
 }
+
+const TYPE_FIELDS: Record<string, string> = {
+	slug: 'Slug',
+	label: 'Name',
+	reverse_label: 'Name from the other end',
+	description: 'Description',
+	icon: 'Icon',
+	colour: 'Colour',
+	parent: 'Parent type',
+	directional: 'Has a direction',
+	holder: 'Holds the other',
+	source_types: 'Starts at',
+	target_types: 'Points to',
+	required: 'Required fields'
+};
+
+type Definition = Record<string, unknown>;
+
+const isDefinition = (value: unknown): value is Definition =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** What differs between a field's two definitions, one note each. */
+function definitionNotes(was: Definition, now: Definition): string[] {
+	return [...new Set([...Object.keys(was), ...Object.keys(now)])]
+		.filter((key) => JSON.stringify(was[key]) !== JSON.stringify(now[key]))
+		.map((key) => {
+			const [before, after] = [was[key], now[key]];
+			const plain = (value: unknown) => typeof value !== 'object' || value === null;
+			return plain(before) && plain(after)
+				? `${key}: ${historyValue(before)} to ${historyValue(after)}`
+				: `${key} changed`;
+		});
+}
+
+function fieldRow(key: string, change: HistoryEntryResponse['changes'][string]): HistoryRow {
+	const was = isDefinition(change.old) ? change.old : undefined;
+	const now = isDefinition(change.new) ? change.new : undefined;
+	const name = String(now?.title ?? was?.title ?? key);
+	const label = `Field ${name}`;
+	if (!was) return { label, was: null, now: null, notes: ['Added'] };
+	if (!now) return { label, was: null, now: null, notes: ['Removed'] };
+	return { label, was: null, now: null, notes: definitionNotes(was, now) };
+}
+
+function typeRows(entry: HistoryEntryResponse): HistoryRow[] {
+	return Object.entries(entry.changes).map(([key, change]) => {
+		if (key.startsWith('fields.')) return fieldRow(key.slice('fields.'.length), change);
+		const label = key.startsWith('settings.')
+			? `Setting ${key.slice('settings.'.length)}`
+			: (TYPE_FIELDS[key] ?? key);
+		return {
+			label,
+			was: 'old' in change ? historyValue(change.old) : null,
+			now: 'new' in change ? historyValue(change.new) : null
+		};
+	});
+}
+
+/** One entry of an item type's or connection type's history, in words. */
+export function describeTypeEntry(
+	entry: HistoryEntryResponse,
+	context: { me: string | null; things: 'items' | 'connections' }
+): ToldEntry {
+	const by = madeBy(entry, context.me);
+	switch (entry.action) {
+		case 'created':
+			return { title: 'Created', by, rows: [] };
+		case 'deleted':
+			return { title: 'Deleted', by, rows: [] };
+		case 'purged': {
+			const key = String(entry.changes.purged?.new ?? 'a field');
+			return {
+				title: `Values of ${key} removed from every ${context.things.slice(0, -1)}`,
+				by,
+				rows: []
+			};
+		}
+		default:
+			return { title: 'Changed', by, rows: typeRows(entry) };
+	}
+}

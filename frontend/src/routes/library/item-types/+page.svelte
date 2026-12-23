@@ -42,6 +42,7 @@
 	import IconButton from '$lib/components/icon-button.svelte';
 	import TypeAppearanceFields from '$lib/components/type-appearance-fields.svelte';
 	import TypeEditorDialog from '$lib/components/type-editor-dialog.svelte';
+	import TypeHistory from '$lib/components/type-history.svelte';
 	import TypeIcon from '$lib/components/type-icon.svelte';
 	import SchemaEditor from '$lib/components/schema-editor.svelte';
 	import ItemTypeExtraDetails from '$lib/components/item-type-extra-details.svelte';
@@ -874,6 +875,9 @@
 			onpromoted={handleSubtypeFieldPromoted}
 		/>
 		<ItemTypeExtraDetails type={editingType} onpromoted={handlePromoted} />
+	{/if}
+	{#if editingId}
+		<TypeHistory kind="item" typeId={editingId} />
 	{/if}
 </TypeEditorDialog>
 
