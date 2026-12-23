@@ -1881,6 +1881,7 @@
 
 					<ItemHistory
 						{nodeId}
+						onchanged={() => void refreshItem()}
 						refreshKey={`${node?.updated_at ?? ''}|${node?.edited_at ?? ''}|${edges.length}`}
 						fieldLabel={labelOf}
 						fieldProp={(key) => mergeAttributeSchemas(nodeSchema, extraSchema)?.properties?.[key]}
