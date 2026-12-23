@@ -3,6 +3,8 @@
 	import {
 		listEdgeTypeHistory,
 		listNodeTypeHistory,
+		undoEdgeTypeChange,
+		undoNodeTypeChange,
 		type HistoryEntryResponse
 	} from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
@@ -10,12 +12,17 @@
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { describeTypeEntry } from '$lib/item-history';
+	import { describeTypeEntry, undoSummary } from '$lib/item-history';
+	import { toast } from 'svelte-sonner';
 	import { nextCursor } from '$lib/paging';
 
 	// What has been changed on an item type or a connection type, newest first. Nothing is read
 	// until the person opens it.
-	let { kind, typeId }: { kind: 'item' | 'connection'; typeId: string } = $props();
+	let {
+		kind,
+		typeId,
+		onchanged
+	}: { kind: 'item' | 'connection'; typeId: string; onchanged?: () => void } = $props();
 
 	const PAGE = 20;
 
@@ -50,6 +57,40 @@
 		entries = cursor ? [...entries, ...result.data] : result.data;
 		after = nextCursor(result.response?.headers.get('Link'));
 		loading = false;
+	}
+
+	// An entry that a later one has already put back offers no undo.
+	const undone = $derived(
+		new Set(entries.flatMap((entry) => (entry.undoes ? [entry.undoes] : [])))
+	);
+	const canUndo = (entry: HistoryEntryResponse) =>
+		entry.action === 'updated' && !undone.has(entry.id);
+
+	// A type's fields are named by what they hold, so a field key reads as its own name.
+	const label = (key: string) => key;
+
+	async function undo(entry: HistoryEntryResponse) {
+		const result =
+			kind === 'item'
+				? await undoNodeTypeChange({
+						path: { node_type_id: typeId, history_entry_id: entry.id },
+						body: {}
+					})
+				: await undoEdgeTypeChange({
+						path: { edge_type_id: typeId, history_entry_id: entry.id },
+						body: {}
+					});
+		if (result.error || !result.data) {
+			toast.error("Couldn't undo that change");
+			return;
+		}
+		const { title, description } = undoSummary(result.data.restored, result.data.skipped, label);
+		if (result.data.restored.length > 0) toast.success(title, { description });
+		else toast.info(title, { description });
+		await load(typeId, null);
+		// The editor holds the type as it was opened, so it is closed rather than left to be
+		// saved over what was just put back.
+		onchanged?.();
 	}
 
 	const told = $derived(
@@ -91,6 +132,8 @@
 					hasMore={after !== null}
 					{loading}
 					onmore={() => void load(typeId, after)}
+					{canUndo}
+					onundo={undo}
 				/>
 			{/if}
 		</Card.Content>

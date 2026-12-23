@@ -68,6 +68,14 @@ function madeBy(entry: HistoryEntryResponse, me: string | null): string {
 }
 
 const OWN_FIELDS: Record<string, string> = {
+	reverse_label: 'Name from the other end',
+	icon: 'Icon',
+	colour: 'Colour',
+	directional: 'Direction',
+	holder: 'Holder',
+	source_types: 'From item types',
+	target_types: 'To item types',
+	required: 'Required fields',
 	name: 'Name',
 	type: 'Item type',
 	description: 'Description',
@@ -184,9 +192,11 @@ function mediaTitle(entry: HistoryEntryResponse): string {
 
 /** What an item's changed field is called, for saying which an undo left alone. */
 export function fieldName(key: string, fieldLabel: (key: string) => string): string {
-	return key.startsWith('attributes.')
-		? fieldLabel(key.slice('attributes.'.length))
-		: (OWN_FIELDS[key] ?? key);
+	if (key.startsWith('attributes.')) return fieldLabel(key.slice('attributes.'.length));
+	// A type's own field, or one of its settings, is named by its key.
+	if (key.startsWith('fields.')) return `Field ${key.slice('fields.'.length)}`;
+	if (key.startsWith('settings.')) return `Setting ${key.slice('settings.'.length)}`;
+	return OWN_FIELDS[key] ?? key;
 }
 
 /** What an undo did, in a sentence for a toast. */
@@ -333,6 +343,10 @@ export function describeTypeEntry(
 			};
 		}
 		default:
-			return { title: 'Changed', by, rows: typeRows(entry) };
+			return {
+				title: entry.undoes ? 'Put an earlier change back' : 'Changed',
+				by,
+				rows: typeRows(entry)
+			};
 	}
 }

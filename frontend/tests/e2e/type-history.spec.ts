@@ -85,3 +85,50 @@ test('a connection type has its history too', async ({ page, request }) => {
 
 	await request.delete(`/api/v1/edge-types/${type.id}`);
 });
+
+test('a change to an item type can be undone from its history', async ({ page, request }) => {
+	const label = uniqueName('Gadget undo');
+	const type = await makeItemType(request, label);
+	const renamed = await request.patch(`/api/v1/node-types/${type.id}`, {
+		data: { label: `${label} kit`, description: 'Handy things' }
+	});
+	expect(renamed.ok(), await renamed.text()).toBeTruthy();
+
+	await page.goto('/library/item-types');
+	const row = page.getByRole('listitem').filter({ hasText: `${label} kit` });
+	await row.getByRole('button', { name: 'Edit item type' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit item type' });
+	const card = dialog.getByTestId('type-history');
+	await card.scrollIntoViewIfNeeded();
+	await card.getByRole('button', { name: 'Show' }).click();
+	const newest = card.getByRole('listitem').first();
+	await newest.getByRole('button', { name: 'Undo this change' }).click();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await card.screenshot({ path: `${shots}/desktop-type-history-undo.png` });
+	await newest.getByRole('button', { name: 'Undo', exact: true }).click();
+
+	await expect(page.getByText('Put back')).toBeVisible();
+	const stored = await request.get(`/api/v1/node-types/${type.id}`);
+	const body = (await stored.json()) as { label: string; description: string | null };
+	expect(body.label).toBe(label);
+	expect(body.description ?? '').toBe('');
+
+	// The editor closes, so it cannot be saved over what was just put back, and the
+	// type's own history shows the undo.
+	await expect(dialog).toBeHidden();
+	await page
+		.getByRole('listitem')
+		.filter({ hasText: label })
+		.first()
+		.getByRole('button', { name: 'Edit item type' })
+		.click();
+	const again = page.getByRole('dialog', { name: 'Edit item type' }).getByTestId('type-history');
+	await again.scrollIntoViewIfNeeded();
+	await again.getByRole('button', { name: 'Show' }).click();
+	await expect(again.getByRole('listitem').first()).toContainText('Put an earlier change back');
+	if (shots) {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await again.scrollIntoViewIfNeeded();
+		await again.screenshot({ path: `${shots}/phone-type-history-undo.png` });
+	}
+});

@@ -311,6 +311,11 @@ describe('an undo', () => {
 		expect(told.rows).toHaveLength(1);
 	});
 
+	it('names a type field and a setting by their keys', () => {
+		expect(fieldName('fields.year', context.fieldLabel)).toBe('Field year');
+		expect(fieldName('settings.card_fit', context.fieldLabel)).toBe('Setting card_fit');
+	});
+
 	it('says when a file was taken off or put back', () => {
 		expect(undoSummary([], [], context.fieldLabel, 'file_taken_off').title).toBe(
 			'File taken off the item'

@@ -537,6 +537,13 @@
 		highlightList="connection"
 	/>
 	{#if editingId}
-		<TypeHistory kind="connection" typeId={editingId} />
+		<TypeHistory
+			kind="connection"
+			typeId={editingId}
+			onchanged={() => {
+				editorOpen = false;
+				void readAllTypes();
+			}}
+		/>
 	{/if}
 </TypeEditorDialog>
