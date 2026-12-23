@@ -20,6 +20,7 @@ from app.entrypoints.api.shared.http.http_headers import (
     set_page_headers,
 )
 from app.entrypoints.api.shared.http.parameters import (
+    NewestFirstPageParams,
     NewestFirstSearchPageParams,
     NodeId,
     SearchPageParams,
@@ -30,6 +31,7 @@ from app.modules.collections.adapters.api.collection.schemas import (
     AddItemsRequest,
     AddItemsResponse,
     CollectionCountResponse,
+    CollectionHistoryEntryResponse,
     CollectionResponse,
     CreateCollectionRequest,
     DeletedCollectionResponse,
@@ -43,6 +45,7 @@ from app.modules.collections.adapters.api.dependencies import (
     get_create_collection_use_case,
     get_delete_collection_use_case,
     get_get_collection_use_case,
+    get_list_collection_history_use_case,
     get_list_collections_use_case,
     get_list_deleted_collections_use_case,
     get_purge_deleted_collection_use_case,
@@ -68,6 +71,11 @@ from app.modules.collections.application.get_collection import (
     CollectionSummary,
     GetCollection,
     GetCollectionQuery,
+)
+from app.modules.collections.application.list_collection_history import (
+    CollectionHistorySort,
+    ListCollectionHistory,
+    ListCollectionHistoryQuery,
 )
 from app.modules.collections.application.list_collections import (
     CollectionSort,
@@ -316,6 +324,37 @@ async def get_collection(
     ):
         return earlier
     return CollectionResponse.from_domain(summary)
+
+
+@router.get(
+    "/{collection_id}/history",
+    response_model=list[CollectionHistoryEntryResponse],
+    operation_id="list_collection_history",
+    responses={**paging_responses("Changes"), **_NOT_FOUND},
+)
+async def list_collection_history(
+    collection_id: CollectionIdPath,
+    use_case: Annotated[
+        ListCollectionHistory, Depends(get_list_collection_history_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+    request: Request,
+    response: Response,
+    page: Annotated[NewestFirstPageParams[CollectionHistorySort], Query()],
+) -> list[CollectionHistoryEntryResponse]:
+    """List the changes made to a collection, newest first."""
+    result = await use_case.handle(
+        ListCollectionHistoryQuery(
+            collection_id=collection_id,
+            after=page.cursor,
+            limit=page.limit,
+            sort=page.first_sort,
+            order=page.first_order,
+        ),
+        actor,
+    )
+    set_page_headers(request, response, result)
+    return [CollectionHistoryEntryResponse.from_domain(e) for e in result.items]
 
 
 @router.get(

@@ -41728,6 +41728,13 @@
                 },
                 "description": "Delete collection with the id from this response."
               },
+              "ListCollectionHistory": {
+                "operationId": "list_collection_history",
+                "parameters": {
+                  "collection_id": "$response.body#/id"
+                },
+                "description": "List collection history with the id from this response."
+              },
               "CountCollectionItems": {
                 "operationId": "count_collection_items",
                 "parameters": {
@@ -42159,6 +42166,13 @@
                   "collection_id": "$response.body#/0/id"
                 },
                 "description": "Delete collection with the id from this response."
+              },
+              "ListCollectionHistory": {
+                "operationId": "list_collection_history",
+                "parameters": {
+                  "collection_id": "$response.body#/0/id"
+                },
+                "description": "List collection history with the id from this response."
               },
               "CountCollectionItems": {
                 "operationId": "count_collection_items",
@@ -42718,6 +42732,13 @@
                 },
                 "description": "Delete collection with the id from this response."
               },
+              "ListCollectionHistory": {
+                "operationId": "list_collection_history",
+                "parameters": {
+                  "collection_id": "$response.body#/id"
+                },
+                "description": "List collection history with the id from this response."
+              },
               "CountCollectionItems": {
                 "operationId": "count_collection_items",
                 "parameters": {
@@ -43003,6 +43024,13 @@
                   "collection_id": "$response.body#/id"
                 },
                 "description": "Delete collection with the id from this response."
+              },
+              "ListCollectionHistory": {
+                "operationId": "list_collection_history",
+                "parameters": {
+                  "collection_id": "$response.body#/id"
+                },
+                "description": "List collection history with the id from this response."
               },
               "CountCollectionItems": {
                 "operationId": "count_collection_items",
@@ -43426,6 +43454,292 @@
           }
         },
         "x-required-permission": "collections:collection:write"
+      }
+    },
+    "/api/v1/collections/{collection_id}/history": {
+      "get": {
+        "tags": [
+          "v1",
+          "Collections"
+        ],
+        "summary": "List Collection History",
+        "description": "List the changes made to a collection, newest first.\n\n**Requires permission:** `collections:collection:read`",
+        "operationId": "list_collection_history",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The collection's id (a UUID) or its slug. A slug is looked up among your own collections.",
+              "examples": [
+                "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20",
+                "weekend-watchlist"
+              ],
+              "title": "Collection Id"
+            },
+            "description": "The collection's id (a UUID) or its slug. A slug is looked up among your own collections."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`.",
+              "title": "After"
+            },
+            "description": "Where the previous page ended. Leave it out for the first page; the `Link` header of each page carries the next one. Pass it back unchanged, with the same `sort` and `order`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most rows to return on this page.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most rows to return on this page."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CollectionHistorySort"
+              },
+              "maxItems": 3,
+              "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand.",
+              "title": "Sort"
+            },
+            "description": "What to order the rows by. Repeat it for a second and third key, which break ties in the first. Leave it out to order by id, which is creation order. Ties keep a fixed order. Write the parameter once for each key, in the address: `?sort=name&sort=created_at&order=asc&order=desc` orders by name, then newest created first. The list picker in this page sends keys in the list's own order, not the order you chose, so build a request of several keys by hand."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/SortOrder"
+              },
+              "maxItems": 3,
+              "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`.",
+              "title": "Order"
+            },
+            "description": "`desc` (the default) lists the newest first; `asc` the oldest. Repeat it to give each `sort` its own direction, in the same order; a key with none is `desc`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionHistoryEntryResponse"
+                  },
+                  "title": "Response List Collection History",
+                  "description": "Each entry is a `CollectionHistoryEntryResponse`."
+                },
+                "example": [
+                  {
+                    "action": "updated",
+                    "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+                    "cause": "edit",
+                    "changes": {
+                      "name": {
+                        "new": "Weekend watchlist",
+                        "old": "Watchlist"
+                      }
+                    },
+                    "created_at": "2026-12-23T10:00:00Z",
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
+                    "via_token": false
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 links: `next` while more follow, `first` after page one.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Total-Count": {
+                "description": "Changes in total. Always exact.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested collection does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "CollectionNotFoundError",
+                  "status": 404,
+                  "detail": "Collection 01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e20 not found",
+                  "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/collections/collection_id/history"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "collections:collection:read"
       }
     },
     "/api/v1/collections/{collection_id}/items/count": {
@@ -55430,6 +55744,32 @@
           }
         ]
       },
+      "CollectionAction": {
+        "type": "string",
+        "enum": [
+          "created",
+          "updated",
+          "deleted",
+          "restored",
+          "items_added",
+          "items_removed"
+        ],
+        "title": "CollectionAction",
+        "description": "What happened to a collection."
+      },
+      "CollectionCause": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "enrichment",
+          "import",
+          "bulk",
+          "system",
+          "undo"
+        ],
+        "title": "CollectionCause",
+        "description": "Why a change was made: who alone cannot say, as a bulk run acts as the person."
+      },
       "CollectionCountResponse": {
         "properties": {
           "count": {
@@ -55622,6 +55962,112 @@
             "work_kind": "book"
           }
         ]
+      },
+      "CollectionHistoryEntryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The entry's id."
+          },
+          "action": {
+            "$ref": "#/components/schemas/CollectionAction",
+            "description": "What happened: created, updated, deleted, restored, or items added or removed."
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actor Id",
+            "description": "Who made the change."
+          },
+          "via_token": {
+            "type": "boolean",
+            "title": "Via Token",
+            "description": "Whether it was made with an access token."
+          },
+          "cause": {
+            "$ref": "#/components/schemas/CollectionCause",
+            "description": "Why: an edit, an import, a bulk action or the system."
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "Shared by the entries of one bulk action; null otherwise."
+          },
+          "changes": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Changes",
+            "description": "Each changed value with what it was (`old`) and became (`new`); a missing `old` means added and a missing `new` removed. Items joining or leaving give a `count` and the first of their `item_ids`."
+          },
+          "undoes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undoes",
+            "description": "For an undo, the entry whose changes it put back; else null."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it happened."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "actor_id",
+          "via_token",
+          "cause",
+          "changes",
+          "created_at"
+        ],
+        "title": "CollectionHistoryEntryResponse",
+        "description": "One recorded change to a collection.",
+        "examples": [
+          {
+            "action": "updated",
+            "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+            "cause": "edit",
+            "changes": {
+              "name": {
+                "new": "Weekend watchlist",
+                "old": "Watchlist"
+              }
+            },
+            "created_at": "2026-12-23T10:00:00Z",
+            "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
+            "via_token": false
+          }
+        ]
+      },
+      "CollectionHistorySort": {
+        "type": "string",
+        "enum": [
+          "created_at"
+        ],
+        "title": "CollectionHistorySort",
+        "description": "What a collection's history can be sorted by: when each change happened."
       },
       "CollectionKind": {
         "type": "string",
@@ -68469,7 +68915,8 @@
           "connection",
           "media",
           "node_type",
-          "edge_type"
+          "edge_type",
+          "collection"
         ],
         "title": "SubjectKind",
         "description": "What a history entry is about. Open to item types and other definitions."

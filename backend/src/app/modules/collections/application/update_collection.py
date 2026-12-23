@@ -13,7 +13,14 @@ from app.modules.collections.application.definition_limits import (
     ensure_definition_within_limits,
 )
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.collections.application.record_collection_history import (
+    record_collection,
+)
 from app.modules.collections.domain.collection import Collection, CollectionKind
+from app.modules.collections.domain.collection_history import (
+    CollectionAction,
+    collection_values,
+)
 from app.modules.collections.domain.errors import (
     CollectionNotFoundError,
     InvalidCollectionError,
@@ -22,6 +29,7 @@ from app.modules.collections.ports.connection_lookup import ConnectionLookup  # 
 from app.modules.collections.ports.definition_checker import DefinitionChecker  # noqa: TC001
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, Content
+from app.shared_kernel.changes import tracking
 from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.errors import ConflictError
 
@@ -110,7 +118,9 @@ class UpdateCollection(
                 )
             self._guard.assert_can_modify(actor, collection.owner_id)
             if self._edits_collection(command):
-                await self._apply_edits(repos, collection, command, wanted, scope)
+                await self._apply_edits(
+                    repos, collection, command, wanted, scope, actor
+                )
             if command.favourite is not None:
                 await repos.collections.set_favourite(
                     collection.id, command.favourite, scope=scope
@@ -141,8 +151,9 @@ class UpdateCollection(
         command: UpdateCollectionCommand,
         wanted: Slug | None,
         scope: ContentFilter,
+        actor: Actor,
     ) -> None:
-        """Apply the collection's own changes and save them."""
+        """Apply the collection's own changes, save them and record what changed."""
         if command.definition is not None:
             collection.ensure_dynamic()
             ensure_definition_within_limits(command.definition)
@@ -152,7 +163,10 @@ class UpdateCollection(
                 await self._checker.check(
                     command.definition, scope, self_id=collection.id
                 )
-        with collection.changing():
+        with (
+            tracking(lambda: collection_values(collection)) as tracked,
+            collection.changing(),
+        ):
             if command.name is not None:
                 collection.rename(command.name)
             if command.description is not None:
@@ -164,6 +178,14 @@ class UpdateCollection(
                 repos.collections, collection, command, wanted, scope
             )
         await repos.collections.save(collection)
+        if tracked.changes:
+            await record_collection(
+                repos,
+                actor,
+                collection,
+                CollectionAction.UPDATED,
+                tracked.changes,
+            )
 
     @staticmethod
     def _apply_summary(

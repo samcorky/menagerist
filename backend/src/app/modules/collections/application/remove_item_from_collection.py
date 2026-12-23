@@ -5,6 +5,13 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.collections.application.record_collection_history import (
+    record_collection,
+)
+from app.modules.collections.domain.collection_history import (
+    CollectionAction,
+    membership_changes,
+)
 from app.modules.collections.domain.errors import CollectionNotFoundError
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -57,6 +64,14 @@ class RemoveItemFromCollection(
             if command.item_id in present:
                 collection.touch()
             await repos.collections.save(collection)
+            if command.item_id in present:
+                await record_collection(
+                    repos,
+                    actor,
+                    collection,
+                    CollectionAction.ITEMS_REMOVED,
+                    membership_changes([command.item_id], added=False),
+                )
             await self._uow.commit()
         logger.info(
             "item removed from collection",

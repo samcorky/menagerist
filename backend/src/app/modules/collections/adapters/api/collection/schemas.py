@@ -18,6 +18,11 @@ from app.modules.collections.application.update_collection import (
     UpdateCollectionCommand,
 )
 from app.modules.collections.domain.collection import MAX_NAME_LENGTH, CollectionKind
+from app.modules.collections.domain.collection_history import (
+    CollectionAction,
+    CollectionCause,
+    CollectionHistoryEntry,
+)
 from app.modules.collections.domain.errors import InvalidDefinitionError
 from app.platform.request_model import RequestModel
 
@@ -355,4 +360,67 @@ class DeletedCollectionResponse(BaseModel):
             name=collection.name,
             kind=collection.kind,
             deleted_at=cast("datetime", collection.deleted_at),
+        )
+
+
+COLLECTION_HISTORY_EXAMPLE: dict[str, Any] = {
+    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
+    "action": "updated",
+    "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+    "via_token": False,
+    "cause": "edit",
+    "run_id": None,
+    "changes": {"name": {"old": "Watchlist", "new": "Weekend watchlist"}},
+    "undoes": None,
+    "created_at": "2026-12-23T10:00:00Z",
+}
+
+
+class CollectionHistoryEntryResponse(BaseModel):
+    """One recorded change to a collection."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [COLLECTION_HISTORY_EXAMPLE]}
+    )
+
+    id: uuid.UUID = Field(description="The entry's id.")
+    action: CollectionAction = Field(
+        description="What happened: created, updated, deleted, restored, or items "
+        + "added or removed."
+    )
+    actor_id: uuid.UUID = Field(description="Who made the change.")
+    via_token: bool = Field(description="Whether it was made with an access token.")
+    cause: CollectionCause = Field(
+        description="Why: an edit, an import, a bulk action or the system."
+    )
+    run_id: uuid.UUID | None = Field(
+        default=None,
+        description="Shared by the entries of one bulk action; null otherwise.",
+    )
+    changes: dict[str, dict[str, Any]] = Field(
+        description="Each changed value with what it was (`old`) and became (`new`); "
+        + "a missing `old` means added and a missing `new` removed. Items joining or "
+        + "leaving give a `count` and the first of their `item_ids`."
+    )
+    undoes: uuid.UUID | None = Field(
+        default=None,
+        description="For an undo, the entry whose changes it put back; else null.",
+    )
+    created_at: datetime = Field(description="When it happened.")
+
+    @classmethod
+    def from_domain(
+        cls, entry: CollectionHistoryEntry
+    ) -> CollectionHistoryEntryResponse:
+        """Build from a recorded entry."""
+        return cls(
+            id=entry.id,
+            action=entry.action,
+            actor_id=entry.actor_id,
+            via_token=entry.via_token,
+            cause=entry.cause,
+            run_id=entry.run_id,
+            changes=entry.changes,
+            undoes=entry.undoes,
+            created_at=entry.at,
         )

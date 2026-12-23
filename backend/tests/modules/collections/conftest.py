@@ -6,6 +6,9 @@ from dataclasses import dataclass
 
 import pytest
 
+from app.modules.collections.adapters.persistence.in_memory_collection_history import (
+    InMemoryCollectionHistory,
+)
 from app.modules.collections.adapters.persistence.in_memory_collection_repository import (  # noqa: E501
     InMemoryCollectionRepository,
 )
@@ -36,6 +39,7 @@ class World:
     items: InMemoryItemLookup
     checker: InMemoryDefinitionChecker
     connections: InMemoryConnectionLookup
+    history: InMemoryCollectionHistory
     uow: InMemoryUnitOfWork[CollectionsRepos]
 
 
@@ -47,14 +51,18 @@ def _make_world() -> World:
     """Build a world with empty repositories and no live items."""
     collections = InMemoryCollectionRepository()
     memberships = InMemoryMembershipRepository(collections)
+    history = InMemoryCollectionHistory()
     return World(
         collections=collections,
         memberships=memberships,
         items=InMemoryItemLookup(),
         checker=InMemoryDefinitionChecker(),
         connections=InMemoryConnectionLookup(),
+        history=history,
         uow=InMemoryUnitOfWork(
-            CollectionsRepos(collections=collections, memberships=memberships)
+            CollectionsRepos(
+                collections=collections, memberships=memberships, history=history
+            )
         ),
     )
 

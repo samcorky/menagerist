@@ -6,7 +6,11 @@ import structlog
 
 from app.modules.collections.application.collection_slugs import slug_is_held
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.collections.application.record_collection_history import (
+    record_collection,
+)
 from app.modules.collections.domain.collection import Collection
+from app.modules.collections.domain.collection_history import CollectionAction
 from app.modules.collections.domain.errors import CollectionNotFoundError
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -63,6 +67,9 @@ class RestoreCollection(
                 )
             collection.restore()
             await repos.collections.save(collection)
+            await record_collection(
+                repos, actor, collection, CollectionAction.RESTORED, {}
+            )
             await self._uow.commit()
         logger.info("collection restored", collection_id=command.collection_id)
         return collection

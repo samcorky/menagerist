@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import structlog
 
+from app.modules.collections.application.record_collection_history import purge_history
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.content_filter import ContentFilter
@@ -95,5 +96,6 @@ class PurgeExpiredCollections(
                 return False
             await repos.memberships.purge_for_collection(collection.id)
             await repos.collections.purge(collection.id)
+            await purge_history(repos, collection.id)
             await self._uow.commit()
         return True

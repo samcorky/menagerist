@@ -31,6 +31,8 @@ class SubjectKind(StrEnum):
     # An item type or a connection type, which concerns no item of its own.
     NODE_TYPE = "node_type"
     EDGE_TYPE = "edge_type"
+    # A collection, which concerns no item of its own; its owner reads it.
+    COLLECTION = "collection"
 
 
 class HistoryKind(StrEnum):
@@ -51,6 +53,13 @@ class HistoryKind(StrEnum):
     TYPE_DELETED = "type.deleted"
     # The values of one field were removed from every item of the type.
     TYPE_PURGED = "type.purged"
+    COLLECTION_CREATED = "collection.created"
+    COLLECTION_UPDATED = "collection.updated"
+    COLLECTION_DELETED = "collection.deleted"
+    COLLECTION_RESTORED = "collection.restored"
+    # Items joined or left a manual collection; the entry keeps their ids and count.
+    COLLECTION_ITEMS_ADDED = "collection.items_added"
+    COLLECTION_ITEMS_REMOVED = "collection.items_removed"
 
 
 class ChangeCause(StrEnum):
@@ -195,6 +204,36 @@ class HistoryEntry(Identifiable, Owned):
             definition.owner_id,
             (),
             definition.updated_at,
+            kind,
+            actor,
+            changes,
+            cause,
+            run_id,
+            undoes,
+        )
+
+    @classmethod
+    def for_subject(
+        cls,
+        subject_kind: SubjectKind,
+        subject_id: uuid.UUID,
+        owner_id: uuid.UUID | None,
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes,
+        at: datetime,
+        *,
+        cause: ChangeCause = ChangeCause.EDIT,
+        run_id: uuid.UUID | None = None,
+        undoes: uuid.UUID | None = None,
+    ) -> HistoryEntry:
+        """An entry about something another module keeps, which concerns no item."""
+        return cls._about(
+            subject_kind,
+            subject_id,
+            owner_id,
+            (),
+            at,
             kind,
             actor,
             changes,

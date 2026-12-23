@@ -6,7 +6,14 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.collections.application.record_collection_history import (
+    record_collection,
+)
 from app.modules.collections.domain.collection import Membership
+from app.modules.collections.domain.collection_history import (
+    CollectionAction,
+    membership_changes,
+)
 from app.modules.collections.domain.errors import CollectionNotFoundError
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -88,6 +95,13 @@ class AddItemsToCollection(
             if new_ids:
                 collection.touch()
                 await repos.collections.save(collection)
+                await record_collection(
+                    repos,
+                    actor,
+                    collection,
+                    CollectionAction.ITEMS_ADDED,
+                    membership_changes(new_ids, added=True),
+                )
                 await self._uow.commit()
         logger.info(
             "items added to collection", collection_id=collection.id, count=len(new_ids)
