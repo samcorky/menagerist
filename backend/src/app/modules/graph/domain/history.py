@@ -150,6 +150,10 @@ class HistoryEntry(Identifiable, Owned):
         actor: Actor,
         changes: Changes,
         at: datetime,
+        *,
+        cause: ChangeCause = ChangeCause.EDIT,
+        run_id: uuid.UUID | None = None,
+        undoes: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about a file kept on the items `item_ids`."""
         return cls._about(
@@ -161,8 +165,9 @@ class HistoryEntry(Identifiable, Owned):
             kind,
             actor,
             changes,
-            ChangeCause.EDIT,
-            None,
+            cause,
+            run_id,
+            undoes,
         )
 
     @classmethod

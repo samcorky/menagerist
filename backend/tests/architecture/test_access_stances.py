@@ -278,6 +278,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "media.SetMediaCover",
         "media.SetMediaSet",
         "media.StageMedia",
+        "media.UndoMediaChange",
         "media.UpdateMedia",
         "media.UploadAndAttachMedia",
     }

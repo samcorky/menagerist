@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
+    from app.modules.graph.ports.file_undo import FileUndo
     from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -54,6 +55,9 @@ UNDOABLE: frozenset[tuple[SubjectKind, HistoryKind]] = frozenset(
         (SubjectKind.CONNECTION, HistoryKind.CONNECTION_ADDED),
         (SubjectKind.CONNECTION, HistoryKind.CONNECTION_UPDATED),
         (SubjectKind.CONNECTION, HistoryKind.CONNECTION_REMOVED),
+        (SubjectKind.MEDIA, HistoryKind.MEDIA_ADDED),
+        (SubjectKind.MEDIA, HistoryKind.MEDIA_UPDATED),
+        (SubjectKind.MEDIA, HistoryKind.MEDIA_REMOVED),
     }
 )
 
@@ -142,6 +146,7 @@ class EntryUndoer:
         delete_edge: DeleteEdge,
         restore_node: RestoreNode,
         restore_edge: RestoreEdge,
+        files: FileUndo | None = None,
     ) -> None:
         self._uow = uow
         self._guard = guard
@@ -150,6 +155,7 @@ class EntryUndoer:
         self._delete_edge = delete_edge
         self._restore_node = restore_node
         self._restore_edge = restore_edge
+        self._files = files
 
     async def undo(
         self,
@@ -213,7 +219,24 @@ class EntryUndoer:
             return _reversed(entry)
         if kind == (SubjectKind.CONNECTION, HistoryKind.CONNECTION_ADDED):
             return await self._take_away(entry, actor, scope, run_id)
+        if entry.subject_kind is SubjectKind.MEDIA:
+            return await self._file(entry, actor, run_id)
         return _left(entry, SkipReason.NOT_UNDOABLE)
+
+    async def _file(
+        self, entry: HistoryEntry, actor: Actor, run_id: uuid.UUID | None
+    ) -> EntryUndone:
+        """A picture or file, through the module that keeps it."""
+        if self._files is None:
+            return _left(entry, SkipReason.NOT_UNDOABLE)
+        done = await self._files.undo(entry, actor, run_id)
+        return EntryUndone(
+            entry_id=entry.id,
+            subject_id=entry.subject_id,
+            restored=done.restored,
+            skipped=done.skipped,
+            reversed=done.reversed,
+        )
 
     async def _item_fields(
         self,

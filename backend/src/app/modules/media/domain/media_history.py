@@ -25,6 +25,15 @@ class MediaAction(StrEnum):
 
 
 @dataclass(frozen=True, kw_only=True)
+class Origin:
+    """Why a change was made: set by an undo, which names the entry it puts back."""
+
+    cause: str = "edit"
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class MediaChange:
     """One change to a file attached to an item or connection."""
 
@@ -33,6 +42,7 @@ class MediaChange:
     target_type: AttachmentTarget
     target_id: uuid.UUID
     changes: Changes
+    origin: Origin = Origin()
 
 
 def media_values(asset: MediaAsset, *, cover: bool = False) -> dict[str, Any]:

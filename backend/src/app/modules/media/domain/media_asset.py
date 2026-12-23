@@ -193,6 +193,15 @@ class MediaAsset(Identifiable, Owned, Timestamped):
         self.thumbnail_width = width
         self.thumbnail_height = height
 
+    def reclaim(self) -> None:
+        """Transition from orphaned back to attached, when a file is put back."""
+        if self.status is not MediaStatus.ORPHANED:
+            raise ValidationError(
+                f"cannot reclaim a {self.status.value!r} asset; must be orphaned"
+            )
+        self.status = MediaStatus.ATTACHED
+        self.touch()
+
     def orphan(self) -> None:
         """Transition from attached to orphaned."""
         if self.status is not MediaStatus.ATTACHED:

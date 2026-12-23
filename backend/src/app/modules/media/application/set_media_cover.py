@@ -17,6 +17,7 @@ from app.modules.media.domain.media_attachment import (
     AttachmentTarget,
     MediaAttachment,
 )
+from app.modules.media.domain.media_history import Origin
 from app.modules.media.ports.unit_of_work import MediaRepos, MediaUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -34,6 +35,8 @@ class SetMediaCoverCommand:
     asset_id: uuid.UUID
     target_type: AttachmentTarget
     target_id: uuid.UUID
+    # Set by an undo: why, which run and which entry it puts back.
+    origin: Origin | None = None
 
 
 class SetMediaCover(
@@ -98,6 +101,7 @@ class SetMediaCover(
                         old={"cover": False},
                         new={"cover": True},
                     ),
+                    command.origin,
                 )
             await self._uow.commit()
 
@@ -129,4 +133,5 @@ class SetMediaCover(
                     old={"cover": True},
                     new={"cover": False},
                 ),
+                command.origin,
             )

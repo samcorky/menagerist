@@ -18,6 +18,7 @@ from app.modules.media.domain.media_attachment import (
     AttachmentTarget,
     MediaAttachment,
 )
+from app.modules.media.domain.media_history import Origin
 from app.modules.media.ports.unit_of_work import MediaUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -41,6 +42,8 @@ class AttachMediaCommand:
     target_id: uuid.UUID
     attribute_key: AttachmentKey | None = field(default=None)
     field_key: str | None = field(default=None)
+    # Set by an undo: why, which run and which entry it puts back.
+    origin: Origin | None = None
 
 
 class AttachMedia(CommandHandler[MediaUnitOfWork, AttachMediaCommand, MediaAttachment]):
@@ -98,6 +101,16 @@ class AttachMedia(CommandHandler[MediaUnitOfWork, AttachMediaCommand, MediaAttac
                     )
                 )
 
+            if asset.status is MediaStatus.ORPHANED:
+                # A file taken off its last item can be put back until it is cleaned up.
+                asset.reclaim()
+                await repos.assets.save(asset)
+                self._uow.on_commit(
+                    lambda: self._storage.move(
+                        asset.id, MediaStatus.ORPHANED, MediaStatus.ATTACHED
+                    )
+                )
+
             attachment = MediaAttachment.for_target(
                 asset_id=asset.id,
                 target_type=command.target_type,
@@ -115,6 +128,7 @@ class AttachMedia(CommandHandler[MediaUnitOfWork, AttachMediaCommand, MediaAttac
                     command.target_id,
                     cover=command.attribute_key is AttachmentKey.COVER,
                 ),
+                command.origin,
             )
             await self._uow.commit()
 
