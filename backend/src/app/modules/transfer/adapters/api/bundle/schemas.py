@@ -1,3 +1,4 @@
+import uuid  # noqa: TC003 - the request body is read at runtime
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,6 +9,7 @@ from app.modules.transfer.adapters.api.plan_schemas import (
     blockers_from_domain,
     entities_from_domain,
 )
+from app.modules.transfer.domain.bundle import BUNDLE_FORMAT
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.platform.request_model import RequestModel
 
@@ -327,6 +329,42 @@ class BundleFile(RequestModel):
     def data(self) -> dict[str, Any]:
         """Return the file as the codec reads it."""
         return self.model_dump(exclude_unset=True)
+
+
+class ExportBundleBody(RequestModel):
+    """What to write to a file: choose at least one kind. Nothing limits how many."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"item_ids": ["01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30"]}]
+        }
+    )
+
+    preset_ids: list[uuid.UUID] = Field(
+        default_factory=list, description="The saved lists, fields or groups."
+    )
+    item_type_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        description="The item types, with the saved lists they use.",
+    )
+    relationship_type_ids: list[uuid.UUID] = Field(
+        default_factory=list, description="The connection types."
+    )
+    item_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        description="The items, with their types, the saved lists those use, and "
+        + "the connections that join two of the items.",
+    )
+    collection_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        description="The collections. A manual one brings its items; a smart one "
+        + "keeps its conditions.",
+    )
+    format: str = Field(
+        default=BUNDLE_FORMAT,
+        description="The file format to write.",
+        examples=[BUNDLE_FORMAT],
+    )
 
 
 class BundleFileResponse(BaseModel):

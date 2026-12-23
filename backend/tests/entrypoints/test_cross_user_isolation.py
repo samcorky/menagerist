@@ -287,7 +287,7 @@ _IMPORT_FILES = "private owner namespace; router test checks foreign files retur
 PUBLIC = "public: no content, no session"
 OWN_SESSION = "acts on the caller's own session or account"
 VOCABULARY = "shared vocabulary: every member reads and edits item/relationship types"
-EXPORT_BY_IDS = "needs a preset_ids query; checked in the export test below"
+EXPORT_BY_IDS = "needs preset_ids in the body; checked in the export test below"
 CREATES_OWN = "references no existing content; creates content owned by the caller"
 
 RECENTLY_DELETED = "own deleted rows only, empty in the seed; two-user router tests"
@@ -545,7 +545,7 @@ ALLOWED: dict[Route, str] = {
     ("POST", "/api/v1/areas"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import/plan"): CREATES_OWN,
-    ("GET", "/api/v1/bundles/export"): EXPORT_BY_IDS,
+    ("POST", "/api/v1/bundles/export"): EXPORT_BY_IDS,
     ("POST", "/api/v1/nodes"): CREATES_OWN,
     ("POST", "/api/v1/collections"): CREATES_OWN,
     ("POST", "/api/v1/me/tokens"): CREATES_OWN,
@@ -2212,9 +2212,9 @@ def test_user_b_cannot_export_user_as_preset(world: World) -> None:
     bob = world.act_as(BOB)
 
     url = "/api/v1/bundles/export"
-    foreign = bob.get(url, params={"preset_ids": seed.preset})
-    unknown = bob.get(url, params={"preset_ids": str(uuid.uuid7())})
-    own = world.act_as(ALICE).get(url, params={"preset_ids": seed.preset})
+    foreign = bob.post(url, json={"preset_ids": [seed.preset]})
+    unknown = bob.post(url, json={"preset_ids": [str(uuid.uuid7())]})
+    own = world.act_as(ALICE).post(url, json={"preset_ids": [seed.preset]})
 
     assert foreign.status_code == 404, foreign.text
     assert _shape(foreign) == _shape(unknown)

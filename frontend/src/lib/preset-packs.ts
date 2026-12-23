@@ -8,7 +8,6 @@ import {
 	exportBundle,
 	listPresets,
 	type BundleFileResponse,
-	type BundlePresetEntry,
 	type PresetResponse
 } from '$lib/api/client';
 
@@ -18,8 +17,6 @@ export const BUNDLE_FORMAT = 'menagerist-bundle';
 /** A bundle file of presets, as exported and as read back for import. */
 export type PresetBundle = BundleFileResponse;
 
-/** The server takes at most this many ids per export request. */
-export const EXPORT_CHUNK = 200;
 const PAGE_SIZE = 50;
 
 /** Whether a preset's options can be edited here: only choice lists have options. */
@@ -36,54 +33,37 @@ export async function fetchAllPresets(): Promise<PresetResponse[]> {
 	return rows;
 }
 
-/**
- * Export the given presets as one bundle file, in chunks the server accepts. Each
- * preset's ref is its id, so chunks never clash.
- */
+/** Export the given presets as one bundle file. Each preset's ref is its id. */
 export async function exportPresetBundle(presets: PresetResponse[]): Promise<PresetBundle> {
-	const all: BundlePresetEntry[] = [];
-	for (let i = 0; i < presets.length; i += EXPORT_CHUNK) {
-		const ids = presets.slice(i, i + EXPORT_CHUNK).map((p) => p.id);
-		const result = await exportBundle({ query: { preset_ids: ids } });
-		if (result.error || !result.data) throw result.error ?? new Error('Could not export presets');
-		all.push(...result.data.presets);
-	}
-	return {
-		format: BUNDLE_FORMAT,
-		version: 3,
-		presets: all,
-		relationship_types: [],
-		item_types: [],
-		items: [],
-		connections: [],
-		collections: []
-	};
+	const result = await exportBundle({ body: { preset_ids: presets.map((p) => p.id) } });
+	if (result.error || !result.data) throw result.error ?? new Error('Could not export presets');
+	return result.data;
 }
 
 /** Export item types, with the saved lists their fields use, as one bundle file. */
 export async function exportTypeBundle(typeIds: string[]): Promise<PresetBundle> {
-	const result = await exportBundle({ query: { item_type_ids: typeIds } });
+	const result = await exportBundle({ body: { item_type_ids: typeIds } });
 	if (result.error || !result.data) throw result.error ?? new Error('Could not export the type');
 	return result.data;
 }
 
 /** Export one connection type, with the saved lists its fields use, as a bundle file. */
 export async function exportConnectionTypeBundle(typeId: string): Promise<PresetBundle> {
-	const result = await exportBundle({ query: { relationship_type_ids: [typeId] } });
+	const result = await exportBundle({ body: { relationship_type_ids: [typeId] } });
 	if (result.error || !result.data) throw result.error ?? new Error('Could not export the type');
 	return result.data;
 }
 
 /** Export items, with their types, saved lists and the connections between them. */
 export async function exportItemsBundle(itemIds: string[]): Promise<PresetBundle> {
-	const result = await exportBundle({ query: { item_ids: itemIds } });
+	const result = await exportBundle({ body: { item_ids: itemIds } });
 	if (result.error || !result.data) throw result.error ?? new Error('Could not export the items');
 	return result.data;
 }
 
 /** Export a collection: a manual one brings its items, types and connections. */
 export async function exportCollectionBundle(collectionId: string): Promise<PresetBundle> {
-	const result = await exportBundle({ query: { collection_ids: [collectionId] } });
+	const result = await exportBundle({ body: { collection_ids: [collectionId] } });
 	if (result.error || !result.data)
 		throw result.error ?? new Error('Could not export the collection');
 	return result.data;

@@ -27,6 +27,9 @@ TYPES_VERSION = 2
 MAX_ITEMS = 500
 MAX_CONNECTIONS = 2000
 MAX_COLLECTIONS = 100
+# What a file may hold: a person may export all they own, and the file must import.
+MAX_FILE_ITEMS = 50_000
+MAX_FILE_CONNECTIONS = 100_000
 # Mirrors the collections module's name limit; transfer must not import it.
 MAX_COLLECTION_NAME = 120
 MAX_SUMMARY_ENTRIES = 10

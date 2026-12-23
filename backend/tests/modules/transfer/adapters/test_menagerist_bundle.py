@@ -4,7 +4,12 @@ import pytest
 
 from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
 from app.modules.transfer.application.codecs import CodecRegistry
-from app.modules.transfer.domain.bundle import Bundle, BundleItemType, BundlePreset
+from app.modules.transfer.domain.bundle import (
+    MAX_FILE_ITEMS,
+    Bundle,
+    BundleItemType,
+    BundlePreset,
+)
 from app.modules.transfer.domain.errors import InvalidBundleError, UnknownFormatError
 
 CODEC = MenageristBundleCodec()
@@ -571,10 +576,22 @@ def test_an_item_may_have_no_type(type_ref: object) -> None:
 
 
 def test_a_file_with_too_many_items_is_refused() -> None:
-    """The limits every bundle has apply to a file too."""
-    items = [_item(ref=f"i{n}") for n in range(501)]
+    """A file holds up to 50,000 items, the most a spreadsheet import takes too."""
+    assert (
+        len(
+            CODEC.decode(
+                _v3(
+                    items=[_item(ref=f"i{n}") for n in range(501)],
+                    connections=[],
+                    collections=[],
+                )
+            ).items
+        )
+        == 501
+    )
+    items = [_item(ref=f"i{n}") for n in range(MAX_FILE_ITEMS + 1)]
 
-    with pytest.raises(InvalidBundleError, match="at most 500 items"):
+    with pytest.raises(InvalidBundleError, match="at most 50000 items"):
         CODEC.decode(_v3(items=items, connections=[], collections=[]))
 
 

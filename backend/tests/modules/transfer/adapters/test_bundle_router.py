@@ -65,7 +65,7 @@ def test_plan_import_and_export_round_trip(shared: Shared) -> None:
     first = client.post("/api/v1/bundles/import", json=FILE)
     second = client.post("/api/v1/bundles/import", json=FILE)
     ids = [p["id"] for p in client.get("/api/v1/presets").json()]
-    exported = client.get("/api/v1/bundles/export", params={"preset_ids": ids})
+    exported = client.post("/api/v1/bundles/export", json={"preset_ids": ids})
     replanned = client.post("/api/v1/bundles/import/plan", json=exported.json())
 
     assert plan.status_code == 200
@@ -130,11 +130,11 @@ def test_export_needs_something_to_export(shared: Shared) -> None:
     """An export with no ids is refused, and a missing id is a 404."""
     client = _client(shared)
 
-    nothing = client.get("/api/v1/bundles/export")
+    nothing = client.post("/api/v1/bundles/export", json={})
     assert nothing.status_code == 400
     assert nothing.json()["title"] == "InvalidBundleError"
-    missing = client.get(
-        "/api/v1/bundles/export", params={"preset_ids": str(uuid.uuid7())}
+    missing = client.post(
+        "/api/v1/bundles/export", json={"preset_ids": [str(uuid.uuid7())]}
     )
     assert missing.status_code == 404
 
@@ -183,11 +183,11 @@ async def test_an_item_type_travels_with_the_lists_it_uses(shared: Shared) -> No
     )
     list_id = str(preset[0].entity_id)
 
-    exported = _client(shared).get(
+    exported = _client(shared).post(
         "/api/v1/bundles/export",
-        params={
-            "item_type_ids": str(record.entity_id),
-            "relationship_type_ids": str(wrote.entity_id),
+        json={
+            "item_type_ids": [str(record.entity_id)],
+            "relationship_type_ids": [str(wrote.entity_id)],
         },
     )
 
@@ -287,8 +287,8 @@ async def _alices_records(shared: Shared) -> tuple[list[uuid.UUID], uuid.UUID]:
 
 
 def _export_items(shared: Shared, ids: list[uuid.UUID]) -> dict[str, Any]:
-    response = _client(shared).get(
-        "/api/v1/bundles/export", params={"item_ids": [str(i) for i in ids]}
+    response = _client(shared).post(
+        "/api/v1/bundles/export", json={"item_ids": [str(i) for i in ids]}
     )
     assert response.status_code == 200
     file: dict[str, Any] = response.json()
@@ -405,9 +405,9 @@ async def test_a_collection_travels_with_its_items_and_imports(shared: Shared) -
     """A manual collection brings its items; a smart one keeps its conditions."""
     manual, smart, _, ids = await _alices_collections(shared)
 
-    response = _client(shared).get(
+    response = _client(shared).post(
         "/api/v1/bundles/export",
-        params={"collection_ids": [str(manual), str(smart)]},
+        json={"collection_ids": [str(manual), str(smart)]},
     )
 
     assert response.status_code == 200
@@ -445,8 +445,8 @@ async def test_a_collection_that_cannot_travel_is_refused(shared: Shared) -> Non
     """A connection to one item would behave differently once imported."""
     _, _, tied, _ = await _alices_collections(shared)
 
-    response = _client(shared).get(
-        "/api/v1/bundles/export", params={"collection_ids": str(tied)}
+    response = _client(shared).post(
+        "/api/v1/bundles/export", json={"collection_ids": [str(tied)]}
     )
 
     assert response.status_code == 400
@@ -457,8 +457,8 @@ async def test_a_collection_that_is_not_yours_is_not_found(shared: Shared) -> No
     """Another person's collection cannot be exported."""
     manual, _, _, _ = await _alices_collections(shared)
 
-    response = _client(shared, BOB).get(
-        "/api/v1/bundles/export", params={"collection_ids": str(manual)}
+    response = _client(shared, BOB).post(
+        "/api/v1/bundles/export", json={"collection_ids": [str(manual)]}
     )
 
     assert response.status_code == 404
@@ -473,13 +473,13 @@ async def test_a_repeated_item_id_is_written_once(shared: Shared) -> None:
     assert [i["ref"] for i in file["items"]] == [str(ids[0]), str(ids[1])]
 
 
-def test_export_refuses_more_items_than_a_file_can_hold(shared: Shared) -> None:
-    """The cap is checked on the request, before anything is read."""
+def test_export_has_no_limit_on_how_many_items(shared: Shared) -> None:
+    """More than a file used to hold is asked for; an unknown id is a 404, not a 422."""
     ids = [str(uuid.uuid7()) for _ in range(501)]
 
-    response = _client(shared).get("/api/v1/bundles/export", params={"item_ids": ids})
+    response = _client(shared).post("/api/v1/bundles/export", json={"item_ids": ids})
 
-    assert response.status_code == 422
+    assert response.status_code == 404
 
 
 async def test_a_taken_type_without_the_items_fields_stops_the_import(

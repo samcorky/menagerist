@@ -1,7 +1,6 @@
-import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.problem_response import error_response
@@ -17,6 +16,7 @@ from app.modules.transfer.adapters.api.bundle.schemas import (
     IMPORT_RESULT_EXAMPLE,
     BundleFile,
     BundleFileResponse,
+    ExportBundleBody,
     ImportPlanResponse,
     ImportResultResponse,
 )
@@ -32,7 +32,6 @@ from app.modules.transfer.application.bundle_files import (
     ImportBundle,
     PlanBundleImport,
 )
-from app.modules.transfer.domain.bundle import BUNDLE_FORMAT, MAX_COLLECTIONS, MAX_ITEMS
 from app.modules.transfer.domain.errors import InvalidBundleError
 from app.shared_kernel.actor import Actor
 
@@ -101,51 +100,16 @@ async def import_bundle(
     return ImportResultResponse.from_domain(applied)
 
 
-@router.get(
+@router.post(
     "/export",
     response_model=BundleFileResponse,
     operation_id="export_bundle",
     responses={200: _example(BUNDLE_EXAMPLE), **_INVALID},
 )
 async def export_bundle(
+    payload: ExportBundleBody,
     use_case: Annotated[ExportBundle, Depends(get_export_bundle_use_case)],
     actor: Annotated[Actor, Depends(get_current_actor)],
-    preset_ids: Annotated[
-        list[uuid.UUID] | None,
-        Query(description="The saved lists, fields or groups to export."),
-    ] = None,
-    item_type_ids: Annotated[
-        list[uuid.UUID] | None,
-        Query(description="The item types to export, with the saved lists they use."),
-    ] = None,
-    relationship_type_ids: Annotated[
-        list[uuid.UUID] | None,
-        Query(description="The connection types to export."),
-    ] = None,
-    item_ids: Annotated[
-        list[uuid.UUID] | None,
-        Query(
-            max_length=MAX_ITEMS,
-            description="The items to export, with their types, the saved lists "
-            + "those use, and the connections that join two of the items.",
-        ),
-    ] = None,
-    collection_ids: Annotated[
-        list[uuid.UUID] | None,
-        Query(
-            max_length=MAX_COLLECTIONS,
-            description="The collections to export. A manual collection brings its "
-            + "items; a smart one keeps its conditions.",
-        ),
-    ] = None,
-    file_format: Annotated[
-        str,
-        Query(
-            alias="format",
-            description="The file format to write.",
-            examples=[BUNDLE_FORMAT],
-        ),
-    ] = BUNDLE_FORMAT,
 ) -> dict[str, Any]:
     """Export saved lists, types, items and collections as a file to import again.
 
@@ -153,17 +117,18 @@ async def export_bundle(
     `ref` is the id, so the same thing has the same ref in every file. A type
     brings the saved lists its fields use, an item brings its type and the
     connections between the items chosen, and a manual collection brings its items,
-    so the file imports on its own; the file is `version` 3. At most 500 items can
-    be exported at once.
+    so the file imports on its own; the file is `version` 3. There is no limit on
+    how much can be exported, and a file imports up to 50,000 items. The ids go in
+    the body, as a long list does not fit in an address.
     """
     return await use_case.handle(
         ExportBundleQuery(
-            preset_ids=preset_ids or [],
-            item_type_ids=item_type_ids or [],
-            relationship_type_ids=relationship_type_ids or [],
-            item_ids=item_ids or [],
-            collection_ids=collection_ids or [],
-            format=file_format,
+            preset_ids=payload.preset_ids,
+            item_type_ids=payload.item_type_ids,
+            relationship_type_ids=payload.relationship_type_ids,
+            item_ids=payload.item_ids,
+            collection_ids=payload.collection_ids,
+            format=payload.format,
         ),
         actor,
     )
