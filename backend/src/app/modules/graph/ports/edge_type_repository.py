@@ -27,6 +27,12 @@ class EdgeTypeRepository(Protocol):
         """Return the edge type, or None if missing, deleted or outside `scope`."""
         ...
 
+    async def get_deleted(
+        self, edge_type_id: uuid.UUID, *, scope: ContentFilter
+    ) -> EdgeType | None:
+        """Return the edge type if it is deleted and inside `scope`, else `None`."""
+        ...
+
     async def get_by_slug(self, slug: str, *, scope: ContentFilter) -> EdgeType | None:
         """Return the edge type with `slug` in `scope`, or None.
 

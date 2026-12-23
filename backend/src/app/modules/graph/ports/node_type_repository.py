@@ -27,6 +27,12 @@ class NodeTypeRepository(Protocol):
         """Return the node type, or `None` if missing, deleted or outside `scope`."""
         ...
 
+    async def get_deleted(
+        self, node_type_id: uuid.UUID, *, scope: ContentFilter
+    ) -> NodeType | None:
+        """Return the node type if it is deleted and inside `scope`, else `None`."""
+        ...
+
     async def get_by_slug(
         self, slug: str, *, scope: ContentFilter, guard_item_write: bool = False
     ) -> NodeType | None:

@@ -93,7 +93,9 @@ from app.modules.graph.application.purge_node_type_attribute import (
 from app.modules.graph.application.random_node import RandomNode
 from app.modules.graph.application.rename_area import RenameArea
 from app.modules.graph.application.restore_edge import RestoreEdge
+from app.modules.graph.application.restore_edge_type import RestoreEdgeType
 from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.restore_node_type import RestoreNodeType
 from app.modules.graph.application.search_edges import SearchEdges
 from app.modules.graph.application.search_node_counts import SearchNodeCounts
 from app.modules.graph.application.search_nodes import SearchNodes
@@ -103,6 +105,7 @@ from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import UndoItemChange
 from app.modules.graph.application.undo_run import UndoRun
 from app.modules.graph.application.undo_type_change import UndoTypeChange
+from app.modules.graph.application.undo_type_deletion import UndoTypeDeletion
 from app.modules.graph.application.update_edge import UpdateEdge
 from app.modules.graph.application.update_edge_type import UpdateEdgeType
 from app.modules.graph.application.update_node import UpdateNode
@@ -291,6 +294,8 @@ def get_entry_undoer(
         delete_edge=DeleteEdge(uow, guard),
         restore_node=RestoreNode(uow, guard),
         restore_edge=RestoreEdge(uow, guard),
+        restore_node_type=RestoreNodeType(uow, guard),
+        restore_edge_type=RestoreEdgeType(uow, guard),
         files=files,
     )
 
@@ -337,6 +342,15 @@ def get_list_deleted_nodes_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListDeletedNodes:
     return ListDeletedNodes(repos, guard)
+
+
+def get_undo_type_deletion_use_case(
+    uow: Annotated[GraphUnitOfWork, Depends(get_graph_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    undo: Annotated[UndoRun, Depends(get_undo_run_use_case)],
+) -> UndoTypeDeletion:
+    """Provide the undo of a type's deletion."""
+    return UndoTypeDeletion(uow, guard, undo)
 
 
 def get_restore_node_use_case(

@@ -59,6 +59,6 @@ class DeleteEdgeType(CommandHandler[GraphUnitOfWork, DeleteEdgeTypeCommand, None
             )
             edge_type.soft_delete()
             await repos.edge_types.save(edge_type)
-            await record_type_deleted(repos, edge_type, actor)
+            await record_type_deleted(repos, edge_type, actor, run_id=uuid.uuid7())
             await self._uow.commit()
         logger.info("edge type deleted", edge_type_id=command.edge_type_id)

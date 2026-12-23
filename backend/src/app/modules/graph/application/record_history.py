@@ -258,15 +258,44 @@ async def record_type_created(
 
 
 async def record_type_deleted(
-    repos: GraphRepos, definition: NodeType | EdgeType, actor: Actor
+    repos: GraphRepos,
+    definition: NodeType | EdgeType,
+    actor: Actor,
+    *,
+    run_id: uuid.UUID | None = None,
 ) -> None:
-    """Record a removal, keeping what the type was so the entry still reads."""
+    """Record a removal, keeping what the type was so the entry still reads.
+
+    The `run_id` is shared with the items that lost the type, so one undo puts all back.
+    """
     await record_type(
         repos,
         definition,
         HistoryKind.TYPE_DELETED,
         actor,
         changes_between(_type_values(definition), {}),
+        run_id=run_id,
+    )
+
+
+async def record_type_restored(
+    repos: GraphRepos,
+    definition: NodeType | EdgeType,
+    actor: Actor,
+    *,
+    run_id: uuid.UUID | None,
+    undoes: uuid.UUID | None,
+) -> None:
+    """Record a deleted type coming back, as an undo of its deletion."""
+    await record_type(
+        repos,
+        definition,
+        HistoryKind.TYPE_CREATED,
+        actor,
+        changes_between({}, _type_values(definition)),
+        cause=ChangeCause.UNDO,
+        run_id=run_id,
+        undoes=undoes,
     )
 
 

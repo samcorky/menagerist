@@ -105,6 +105,18 @@ class SqlAlchemyEdgeTypeRepository:
         model = (await self._session.execute(stmt)).scalar_one_or_none()
         return _to_domain(model) if model else None
 
+    async def get_deleted(
+        self, edge_type_id: uuid.UUID, *, scope: ContentFilter
+    ) -> EdgeType | None:
+        """Return the edge type if it is deleted and inside `scope`, else `None`."""
+        stmt = select(EdgeTypeModel).where(
+            EdgeTypeModel.id == edge_type_id,
+            EdgeTypeModel.deleted_at.is_not(None),
+            owned_by(EdgeTypeModel, scope.user_id),
+        )
+        model = (await self._session.execute(stmt)).scalar_one_or_none()
+        return _to_domain(model) if model else None
+
     async def get_by_slug(self, slug: str, *, scope: ContentFilter) -> EdgeType | None:
         """Return the edge type with `slug` in `scope`, or None if missing/deleted."""
         logger.debug("fetching edge type by slug", slug=slug)

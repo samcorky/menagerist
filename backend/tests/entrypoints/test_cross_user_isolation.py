@@ -893,6 +893,8 @@ ADMIN_PREFIXES = ("/api/v1/users", "/api/v1/sessions", "/api/v1/devices")
 POSITIVE_PREP: dict[Route, Callable[[World], None]] = {
     ("PUT", "/api/v1/examples/{pack_id}/installation"): lambda w: w.uninstall_pack(),
     ("DELETE", "/api/v1/node-types/{node_type_id}"): lambda w: w.remove_subtype(),
+    ("POST", "/api/v1/node-types/{node_type_id}/restore"): lambda w: w.delete_film(),
+    ("POST", "/api/v1/edge-types/{edge_type_id}/restore"): lambda w: w.delete_spare(),
     **{
         route: lambda w: w.turn_on_films()
         for route in (
@@ -1480,6 +1482,27 @@ class World:
         types = a.get("/api/v1/node-types").json()
         short = next(t for t in types if t["slug"] == "short")
         removed = a.delete(f"/api/v1/node-types/{short['id']}")
+        assert removed.status_code == 204, removed.text
+
+    def delete_film(self) -> None:
+        """Let A delete `film` (after its subtype), so it can be restored."""
+        self.remove_subtype()
+        a = self.act_as(ALICE)
+        film = next(
+            t for t in a.get("/api/v1/node-types").json() if t["slug"] == "film"
+        )
+        removed = a.delete(f"/api/v1/node-types/{film['id']}")
+        assert removed.status_code == 204, removed.text
+
+    def delete_spare(self) -> None:
+        """Delete A's unused connection type, as an admin, so it can be restored."""
+        admin = self.act_as(ADMIN, "admin")
+        spare = next(
+            t
+            for t in self.act_as(ALICE).get("/api/v1/edge-types").json()
+            if t["slug"] == "spare"
+        )
+        removed = admin.delete(f"/api/v1/edge-types/{spare['id']}")
         assert removed.status_code == 204, removed.text
 
     def snapshot(self, seed: Seed) -> dict[str, object]:

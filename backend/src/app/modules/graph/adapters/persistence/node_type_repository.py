@@ -102,6 +102,18 @@ class SqlAlchemyNodeTypeRepository:
         model = (await self._session.execute(stmt)).scalar_one_or_none()
         return _to_domain(model) if model else None
 
+    async def get_deleted(
+        self, node_type_id: uuid.UUID, *, scope: ContentFilter
+    ) -> NodeType | None:
+        """Return the node type if it is deleted and inside `scope`, else `None`."""
+        stmt = select(NodeTypeModel).where(
+            NodeTypeModel.id == node_type_id,
+            NodeTypeModel.deleted_at.is_not(None),
+            owned_by(NodeTypeModel, scope.user_id),
+        )
+        model = (await self._session.execute(stmt)).scalar_one_or_none()
+        return _to_domain(model) if model else None
+
     async def get_for_removal(
         self, node_type_id: uuid.UUID, *, scope: ContentFilter
     ) -> NodeType | None:

@@ -14,7 +14,9 @@ from app.modules.graph.adapters.persistence.unit_of_work import create_graph_uow
 from app.modules.graph.application.create_node import CreateNode, CreateNodeCommand
 from app.modules.graph.application.delete_edge import DeleteEdge
 from app.modules.graph.application.restore_edge import RestoreEdge
+from app.modules.graph.application.restore_edge_type import RestoreEdgeType
 from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.restore_node_type import RestoreNodeType
 from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_item_change import (
     UndoItemChange,
@@ -75,6 +77,8 @@ async def test_an_undo_is_recorded_naming_the_entry_it_puts_back(
         delete_edge=DeleteEdge(uow, guard),
         restore_node=RestoreNode(uow, guard),
         restore_edge=RestoreEdge(uow, guard),
+        restore_node_type=RestoreNodeType(uow, guard),
+        restore_edge_type=RestoreEdgeType(uow, guard),
     )
     outcome = await UndoItemChange(uow, guard, undoer).handle(
         UndoItemChangeCommand(item_id=item.id, entry_id=changed.id), PERSON

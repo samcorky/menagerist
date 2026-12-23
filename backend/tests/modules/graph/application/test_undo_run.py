@@ -13,7 +13,9 @@ from app.modules.graph.application.create_node import CreateNode, CreateNodeComm
 from app.modules.graph.application.delete_edge import DeleteEdge
 from app.modules.graph.application.delete_nodes import DeleteNodes, DeleteNodesCommand
 from app.modules.graph.application.restore_edge import RestoreEdge
+from app.modules.graph.application.restore_edge_type import RestoreEdgeType
 from app.modules.graph.application.restore_node import RestoreNode
+from app.modules.graph.application.restore_node_type import RestoreNodeType
 from app.modules.graph.application.tag_nodes import TagNodes, TagNodesCommand
 from app.modules.graph.application.undo_entry import EntryUndoer
 from app.modules.graph.application.undo_run import UndoRun, UndoRunCommand
@@ -58,6 +60,8 @@ class World:
                 delete_edge=DeleteEdge(self.uow, GUARD),
                 restore_node=RestoreNode(self.uow, GUARD),
                 restore_edge=RestoreEdge(self.uow, GUARD),
+                restore_node_type=RestoreNodeType(self.uow, GUARD),
+                restore_edge_type=RestoreEdgeType(self.uow, GUARD),
             ),
         )
 
