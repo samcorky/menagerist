@@ -20,6 +20,7 @@ from app.modules.graph.domain.errors import (
     EdgeTypeSlugConflictError,
     InvalidSchemaError,
 )
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.query import rename_connection_search, rename_relationship
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -54,6 +55,9 @@ class UpdateEdgeTypeCommand:
     parent: str | None = field(default=None)
     clear_parent: bool = field(default=False)
     slug: str | None = field(default=None)
+    # Set by an undo: why, and which entry it puts back.
+    cause: ChangeCause = field(default=ChangeCause.EDIT)
+    undoes: uuid.UUID | None = field(default=None)
 
 
 class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, EdgeType]):
@@ -92,7 +96,9 @@ class UpdateEdgeType(CommandHandler[GraphUnitOfWork, UpdateEdgeTypeCommand, Edge
                 raise EdgeTypeNotFoundError(
                     f"Edge type {command.edge_type_id} not found"
                 )
-            async with recording_type(repos, edge_type, actor):
+            async with recording_type(
+                repos, edge_type, actor, cause=command.cause, undoes=command.undoes
+            ):
                 if command.slug is not None:
                     await self._rename(repos, edge_type, command.slug)
                 parent = None if command.parent is None else slugify(command.parent)

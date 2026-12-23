@@ -181,6 +181,7 @@ class HistoryEntry(Identifiable, Owned):
         *,
         cause: ChangeCause = ChangeCause.EDIT,
         run_id: uuid.UUID | None = None,
+        undoes: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about an item type or connection type, which concerns no item."""
         return cls._about(
@@ -194,6 +195,7 @@ class HistoryEntry(Identifiable, Owned):
             changes,
             cause,
             run_id,
+            undoes,
         )
 
     @classmethod

@@ -141,6 +141,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.PurgeEdgeTypeAttribute",
         "graph.PurgeNodeTypeAttribute",
         "graph.UpdateEdgeType",
+        "graph.UndoTypeChange",
         "graph.UpdateNodeType",
         "presets.CreatePreset",
         "presets.DeletePreset",
