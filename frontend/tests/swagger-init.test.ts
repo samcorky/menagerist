@@ -36,7 +36,8 @@ type FakeDocument = { createElement(tag: string): FakeNode };
 type Init = {
 	prepareRequest(
 		req: { method: string; url: string; headers?: Record<string, string>; credentials?: string },
-		origin: string
+		origin: string,
+		spec?: object
 	): { headers?: Record<string, string>; credentials?: string };
 	isSessionChange(url: string, origin: string): boolean;
 	fetchJson(
@@ -130,6 +131,53 @@ describe('swagger-init prepareRequest', () => {
 	it('copes with a request that has no headers', () => {
 		const req = init.prepareRequest({ method: 'GET', url: '/api/v1/x' }, ORIGIN);
 		expect(req.headers).toEqual({ Origin: ORIGIN });
+	});
+});
+
+describe('swagger-init accept header', () => {
+	const spec = {
+		paths: {
+			'/api/v1/nodes/{node_id}': {
+				get: {
+					responses: {
+						'200': { content: { 'application/json': {} } },
+						'404': { content: { 'application/problem+json': {} } }
+					}
+				}
+			},
+			'/api/v1/nodes/tags': {
+				post: { responses: { '200': { content: { 'application/json': {} } } } }
+			},
+			'/api/v1/media/{asset_id}/file': {
+				get: { responses: { '200': { content: { 'image/jpeg': {} } } } }
+			}
+		}
+	};
+	const accept = (method: string, path: string, value = '*/*') =>
+		init.prepareRequest(
+			{ method, url: `${ORIGIN}${path}?a=1`, headers: { accept: value } },
+			ORIGIN,
+			spec
+		).headers?.accept;
+
+	it('asks for JSON where the success answer is JSON', () => {
+		expect(accept('GET', '/api/v1/nodes/abc')).toBe('application/json');
+		expect(accept('POST', '/api/v1/nodes/tags')).toBe('application/json');
+	});
+
+	it('leaves a wildcard for a route that returns a file, and any chosen type alone', () => {
+		expect(accept('GET', '/api/v1/media/abc/file')).toBe('*/*');
+		expect(accept('GET', '/api/v1/nodes/abc', 'text/plain')).toBe('text/plain');
+		expect(accept('GET', '/api/v1/unknown')).toBe('*/*');
+		expect(accept('DELETE', '/api/v1/nodes/abc')).toBe('*/*');
+	});
+
+	it('copes with no spec', () => {
+		const req = init.prepareRequest(
+			{ method: 'GET', url: '/api/v1/x', headers: { accept: '*/*' } },
+			ORIGIN
+		);
+		expect(req.headers?.accept).toBe('*/*');
 	});
 });
 
