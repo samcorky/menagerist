@@ -4,9 +4,11 @@ import type { JsonSchemaProperty } from '../src/lib/schema-types';
 import {
 	describeEntry,
 	describeTypeEntry,
+	fieldName,
 	fitsField,
 	historyValue,
-	otherItem
+	otherItem,
+	undoSummary
 } from '../src/lib/item-history';
 
 const ME = 'me';
@@ -294,5 +296,43 @@ describe('describeTypeEntry', () => {
 			{ label: 'Field deep', notes: ['items changed'] },
 			{ label: 'unknown_key', now: '1' }
 		]);
+	});
+});
+
+describe('an undo', () => {
+	it('is titled as putting an earlier change back', () => {
+		const told = describeEntry(
+			entry({ cause: 'undo', undoes: 'e0', changes: { name: { old: 'B', new: 'A' } } }),
+			context
+		);
+		expect(told.title).toBe('Put an earlier change back');
+		expect(told.by).toBe('You');
+		expect(told.rows).toHaveLength(1);
+	});
+
+	it('names item fields and field keys the way the history does', () => {
+		expect(fieldName('name', context.fieldLabel)).toBe('Name');
+		expect(fieldName('attributes.year', context.fieldLabel)).toBe('Year');
+		expect(fieldName('odd', context.fieldLabel)).toBe('odd');
+	});
+
+	it('says what was put back and what was left alone', () => {
+		expect(undoSummary(['name'], [], context.fieldLabel)).toEqual({ title: 'Put back: Name' });
+		expect(
+			undoSummary(
+				['name'],
+				[
+					{ field: 'attributes.year', reason: 'changed_since' },
+					{ field: 'tags', reason: 'not_allowed' }
+				],
+				context.fieldLabel
+			)
+		).toEqual({
+			title: 'Put back: Name',
+			description: 'Year changed again since, so left as it is; Tags could not be put back.'
+		});
+		expect(
+			undoSummary([], [{ field: 'name', reason: 'changed_since' }], context.fieldLabel).title
+		).toBe('Nothing was put back');
 	});
 });

@@ -180,14 +180,43 @@ function mediaTitle(entry: HistoryEntryResponse): string {
 	return `File changed: ${name}`;
 }
 
+/** What an item's changed field is called, for saying which an undo left alone. */
+export function fieldName(key: string, fieldLabel: (key: string) => string): string {
+	return key.startsWith('attributes.')
+		? fieldLabel(key.slice('attributes.'.length))
+		: (OWN_FIELDS[key] ?? key);
+}
+
+/** What an undo did, in a sentence for a toast. */
+export function undoSummary(
+	restored: string[],
+	skipped: { field: string; reason: string }[],
+	fieldLabel: (key: string) => string
+): { title: string; description?: string } {
+	const names = (keys: string[]) => keys.map((key) => fieldName(key, fieldLabel)).join(', ');
+	const changed = skipped.filter((item) => item.reason === 'changed_since').map((i) => i.field);
+	const refused = skipped.filter((item) => item.reason !== 'changed_since').map((i) => i.field);
+	const left = [
+		changed.length ? `${names(changed)} changed again since, so left as it is` : null,
+		refused.length ? `${names(refused)} could not be put back` : null
+	].filter((part) => part !== null);
+	const title = restored.length ? `Put back: ${names(restored)}` : 'Nothing was put back';
+	return left.length ? { title, description: `${left.join('; ')}.` } : { title };
+}
+
 /** One entry as the history lists it. */
 export function describeEntry(entry: HistoryEntryResponse, context: HistoryContext): ToldEntry {
 	const connection = entry.subject_kind === 'connection';
 	if (entry.subject_kind === 'media') {
 		return { title: mediaTitle(entry), by: madeBy(entry, context.me), rows: [] };
 	}
+	const title = entry.undoes
+		? 'Put an earlier change back'
+		: connection
+			? connectionTitle(entry, context)
+			: (ITEM_TITLES[entry.action] ?? 'Changed');
 	return {
-		title: connection ? connectionTitle(entry, context) : (ITEM_TITLES[entry.action] ?? 'Changed'),
+		title,
 		by: madeBy(entry, context.me),
 		// Everything is new when something is made or removed, so only a change lists values.
 		rows: entry.action === 'updated' ? rows(entry, context) : []

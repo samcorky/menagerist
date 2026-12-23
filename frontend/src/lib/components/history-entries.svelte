@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowRight } from '@lucide/svelte';
+	import { ArrowRight, Undo2 } from '@lucide/svelte';
 	import type { HistoryEntryResponse } from '$lib/api/client';
 	import HistoryValue from '$lib/components/history-value.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -12,13 +12,31 @@
 		told,
 		hasMore,
 		loading,
-		onmore
+		onmore,
+		canUndo,
+		onundo
 	}: {
 		told: (ToldEntry & { entry: HistoryEntryResponse })[];
 		hasMore: boolean;
 		loading: boolean;
 		onmore: () => void;
+		/** Whether an entry offers an undo; none do without it. */
+		canUndo?: (entry: HistoryEntryResponse) => boolean;
+		onundo?: (entry: HistoryEntryResponse) => Promise<void>;
 	} = $props();
+
+	let confirming = $state<string | null>(null);
+	let working = $state(false);
+
+	async function undo(entry: HistoryEntryResponse) {
+		working = true;
+		try {
+			await onundo?.(entry);
+		} finally {
+			working = false;
+			confirming = null;
+		}
+	}
 </script>
 
 <ol class="divide-y">
@@ -63,6 +81,36 @@
 						</div>
 					{/each}
 				</dl>
+			{/if}
+			{#if canUndo?.(entry)}
+				{#if confirming === entry.id}
+					<div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+						<span>Put these values back where they have not changed since?</span>
+						<Button type="button" size="sm" disabled={working} onclick={() => void undo(entry)}>
+							{working ? 'Undoing…' : 'Undo'}
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={working}
+							onclick={() => (confirming = null)}
+						>
+							Cancel
+						</Button>
+					</div>
+				{:else}
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						class="-ml-2 h-7 text-xs"
+						onclick={() => (confirming = entry.id)}
+					>
+						<Undo2 class="size-3.5" aria-hidden="true" />
+						Undo this change
+					</Button>
+				{/if}
 			{/if}
 		</li>
 	{/each}

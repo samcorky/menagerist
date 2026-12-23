@@ -90,3 +90,48 @@ test('a photo added, made the cover and renamed shows in the history', async ({
 		await card.screenshot({ path: `${shots}/phone-history-photo.png` });
 	}
 });
+
+test('a change can be undone from the history, and what changed since is left', async ({
+	page,
+	request
+}) => {
+	const item = await makeItem(request, uniqueName('History undo'));
+	const renamed = `${item.name} renamed`;
+	await request.patch(`/api/v1/nodes/${item.id}`, {
+		data: { name: renamed, description: 'A first description' }
+	});
+	await request.patch(`/api/v1/nodes/${item.id}`, { data: { description: 'Rewritten later' } });
+
+	await page.goto(`/items/${item.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+	const entries = card.getByRole('listitem');
+	await expect(entries).toHaveCount(3);
+
+	// The older change: the name is put back, the description has moved on.
+	const older = entries.nth(1);
+	await older.getByRole('button', { name: 'Undo this change' }).click();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await card.screenshot({ path: `${shots}/desktop-history-undo.png` });
+	await older.getByRole('button', { name: 'Undo', exact: true }).click();
+
+	await expect(page.getByText('Put back: Name')).toBeVisible();
+	await expect(page.getByText('Description changed again since')).toBeVisible();
+	await expect(entries).toHaveCount(4);
+	await expect(entries.first()).toContainText('Put an earlier change back');
+	await expect(entries.first()).toContainText(renamed);
+	// Its original no longer offers an undo; the change that is still standing does.
+	await expect(entries.nth(2).getByRole('button', { name: 'Undo this change' })).toHaveCount(0);
+	await expect(entries.nth(1).getByRole('button', { name: 'Undo this change' })).toBeVisible();
+	const stored = (await (await request.get(`/api/v1/nodes/${item.id}`)).json()) as {
+		name: string;
+		description: string;
+	};
+	expect(stored).toMatchObject({ name: item.name, description: 'Rewritten later' });
+
+	if (shots) {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: `${shots}/phone-history-undo.png` });
+	}
+});

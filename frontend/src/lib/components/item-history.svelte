@@ -1,12 +1,18 @@
 <script lang="ts">
 	import { ChevronDown } from '@lucide/svelte';
-	import { getNode, listNodeHistory, type HistoryEntryResponse } from '$lib/api/client';
+	import { toast } from 'svelte-sonner';
+	import {
+		getNode,
+		listNodeHistory,
+		undoItemChange,
+		type HistoryEntryResponse
+	} from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
 	import HistoryEntries from '$lib/components/history-entries.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { describeEntry, otherItem } from '$lib/item-history';
+	import { describeEntry, otherItem, undoSummary } from '$lib/item-history';
 	import { nextCursor } from '$lib/paging';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 
@@ -17,7 +23,8 @@
 		refreshKey,
 		fieldLabel,
 		fieldProp,
-		relationshipLabel
+		relationshipLabel,
+		onchanged
 	}: {
 		nodeId: string;
 		/** Changes whenever the item or its connections do, to read the history again. */
@@ -25,6 +32,8 @@
 		fieldLabel: (key: string) => string;
 		fieldProp: (key: string) => JsonSchemaProperty | undefined;
 		relationshipLabel: (slug: string, outgoing: boolean) => string;
+		/** Called after an undo has changed the item, so the page can read it again. */
+		onchanged?: () => void;
 	} = $props();
 
 	const PAGE = 20;
@@ -83,6 +92,34 @@
 		return new Map([...names, ...found.filter((pair) => pair !== null)]);
 	}
 
+	// An entry that a later one has already put back offers no undo; newer entries are loaded
+	// before older ones, so the undo is on the page whenever it exists.
+	const undone = $derived(
+		new Set(entries.flatMap((entry) => (entry.undoes ? [entry.undoes] : [])))
+	);
+	const canUndo = (entry: HistoryEntryResponse) =>
+		entry.subject_kind === 'item' && entry.action === 'updated' && !undone.has(entry.id);
+
+	async function undo(entry: HistoryEntryResponse) {
+		const result = await undoItemChange({
+			path: { node_id: nodeId, history_entry_id: entry.id },
+			body: {}
+		});
+		if (result.error || !result.data) {
+			toast.error("Couldn't undo that change");
+			return;
+		}
+		const { title, description } = undoSummary(
+			result.data.restored,
+			result.data.skipped,
+			fieldLabel
+		);
+		if (result.data.restored.length > 0) toast.success(title, { description });
+		else toast.info(title, { description });
+		await load(nodeId, null);
+		onchanged?.();
+	}
+
 	const told = $derived(
 		entries.map((entry) => ({
 			entry,
@@ -126,6 +163,8 @@
 					hasMore={after !== null}
 					{loading}
 					onmore={() => void load(nodeId, after)}
+					{canUndo}
+					onundo={undo}
 				/>
 			{/if}
 		</Card.Content>
