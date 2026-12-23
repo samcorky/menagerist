@@ -5,6 +5,8 @@
 	import ItemsMap from '$lib/field-types/location/ItemsMap.svelte';
 	import { mapSource } from '$lib/field-types/location/map-source';
 	import IconButton from '$lib/components/icon-button.svelte';
+	import ShareIcon from '$lib/components/share-icon.svelte';
+	import { absoluteUrl, shareLinkWithFeedback } from '$lib/share';
 	import Page from '$lib/components/page.svelte';
 	import { resolve } from '$app/paths';
 	import {
@@ -548,6 +550,12 @@
 			if (el) el.scrollTop = savedScrollTop;
 		}
 	});
+
+	/** Shares the list as it is now (search, type, filters, sort), so the link opens what is on screen. */
+	function handleShare() {
+		const url = absoluteUrl(`${resolve('/items')}${page.url.search}`);
+		void shareLinkWithFeedback({ title: 'My items', url });
+	}
 </script>
 
 <svelte:head>
@@ -555,9 +563,13 @@
 </svelte:head>
 
 <Page width="fluid">
-	<div class="flex items-center justify-between gap-4">
+	<!-- Wraps on the narrowest phones, where the title and three buttons do not fit on a line. -->
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 		<h1 class="font-heading text-3xl font-semibold tracking-tight">My items</h1>
 		<div class="flex items-center gap-1">
+			<IconButton label="Share" labelOnTouch={false} onclick={handleShare}>
+				<ShareIcon />
+			</IconButton>
 			<IconButton
 				label="Import from a CSV"
 				labelOnTouch={false}

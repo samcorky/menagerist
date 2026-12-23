@@ -458,7 +458,8 @@
 
 	function handleShare() {
 		if (!collection) return;
-		const url = absoluteUrl(resolve('/collections/[id]', collectionRouteParams(collection)));
+		// The view as it is now (search, type, filter, sort), so the link opens what is on screen.
+		const url = absoluteUrl(resolve(collectionAddress(collection, page.url)));
 		void shareLinkWithFeedback({ title: collection.name, url });
 	}
 
