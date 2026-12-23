@@ -137,3 +137,25 @@ async def test_list_q_matches_either_label_the_slug_and_the_description(
     assert await ids("CAFE") == {likes.id}
     assert await ids("100%") == {likes.id}
     assert await ids("5%") == set()
+
+
+async def test_list_q_finds_a_label_despite_a_typo_but_not_the_slug(
+    db_session: AsyncSession,
+) -> None:
+    """A close label matches; the slug and description must hold the text exactly."""
+    repository = SqlAlchemyEdgeTypeRepository(db_session)
+    owner = uuid.uuid7()
+    directed = EdgeType.create(
+        owner_id=owner, slug="made-by", label="Directed by", reverse_label="Directed"
+    )
+    other = EdgeType.create(owner_id=owner, slug="zebra-herd", label="Note")
+    for edge_type in (directed, other):
+        await repository.add(edge_type)
+    scope = ContentFilter.everyone()
+
+    async def ids(q: str) -> set[uuid.UUID]:
+        page = await repository.list(scope=scope, page=PageRequest(limit=100), q=q)
+        return {t.id for t in page.items}
+
+    assert await ids("directd") == {directed.id}
+    assert await ids("zebra-hrd") == set()

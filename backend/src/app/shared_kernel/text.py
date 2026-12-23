@@ -3,10 +3,21 @@
 import unicodedata
 
 
-def matches_text(q: str | None, *fields: str | None) -> bool:
-    """Whether `q` is blank or any field contains it, ignoring case and accents."""
+def matches_text(
+    q: str | None, *fields: str | None, close: tuple[str | None, ...] = ()
+) -> bool:
+    """Whether `q` is blank or any field contains it, ignoring case and accents.
+
+    A name or label goes in `close` rather than `fields` to be found despite a typo
+    too (`is_fuzzy_match`): "hobit" finds "The Hobbit".
+    """
     needle = fold((q or "").strip())
-    return not needle or any(needle in fold(field) for field in fields if field)
+    if not needle:
+        return True
+    names = [field for field in (*fields, *close) if field]
+    return any(needle in fold(field) for field in names) or any(
+        is_fuzzy_match(q or "", field) for field in close if field
+    )
 
 
 # How well a hit matches, best first. A description never beats a title.

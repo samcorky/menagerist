@@ -151,3 +151,24 @@ async def test_get_by_slug_returns_none_for_soft_deleted() -> None:
     await repo.save(et)
 
     assert await repo.get_by_slug("directed-by", scope=ContentFilter.everyone()) is None
+
+
+async def test_list_q_finds_a_label_despite_a_typo_but_not_the_slug() -> None:
+    """A close label matches; the slug and description must hold the text exactly."""
+    repository = InMemoryEdgeTypeRepository()
+    owner = uuid.uuid7()
+    directed = EdgeType.create(
+        owner_id=owner, slug="made-by", label="Directed by", reverse_label="Directed"
+    )
+    other = EdgeType.create(owner_id=owner, slug="zebra-herd", label="Note")
+    for edge_type in (directed, other):
+        await repository.add(edge_type)
+
+    async def ids(q: str) -> set[uuid.UUID]:
+        page = await repository.list(
+            scope=ContentFilter.everyone(), page=PageRequest(limit=100), q=q
+        )
+        return {t.id for t in page.items}
+
+    assert await ids("directd") == {directed.id}
+    assert await ids("zebra-hrd") == set()

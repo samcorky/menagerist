@@ -63,7 +63,10 @@ class InMemoryEdgeTypeRepository:
                 et
                 for et in live
                 if matches_text(
-                    q, et.label, et.reverse_label, str(et.slug), et.description
+                    q,
+                    str(et.slug),
+                    et.description,
+                    close=(et.label, et.reverse_label),
                 )
             ],
             page,

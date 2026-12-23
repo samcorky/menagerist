@@ -83,7 +83,7 @@ class Search(UseCase[SearchQuery, SearchOutcome]):
         """Score a source's candidates and keep the best `limit`."""
         rated = [
             hit.rated(
-                (score(request.q, hit.title, hit.description) or ELSEWHERE)
+                (score(request.q, hit.title, hit.description, fuzzy=True) or ELSEWHERE)
                 + (IN_COLLECTION_BONUS if hit.in_collection else 0)
                 + (FAVOURITE_BONUS if hit.favourite else 0)
             )

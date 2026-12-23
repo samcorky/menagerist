@@ -131,3 +131,23 @@ async def test_deleted_rows_filter_by_name_or_type_with_q(
     assert {n.id for n in found.items} == {by_name.id, typed.id}
     # The total follows the filter and the scope, not every deleted row.
     assert found.total == 2
+
+
+async def test_deleted_rows_find_a_name_despite_a_typo_but_not_a_type(
+    db_session: AsyncSession,
+) -> None:
+    """A close name matches a deleted row; the type must hold the text exactly."""
+    repo = SqlAlchemyNodeRepository(db_session)
+    scope = ContentFilter.of(ALICE)
+    close = await _node(repo, "Cassette player", deleted_ago=1)
+    typed = Node.create(owner_id=ALICE, name="Plain", type="turntable-deck")
+    typed.deleted_at = datetime.now(UTC) - timedelta(minutes=2)
+    await repo.add(typed)
+
+    async def ids(q: str) -> list[uuid.UUID]:
+        page = await repo.list_deleted(scope=scope, page=PageRequest(limit=10), q=q)
+        return [n.id for n in page.items]
+
+    assert await ids("casette") == [close.id]
+    assert await ids("turntable-dek") == []
+    assert await ids("turntable-deck") == [typed.id]

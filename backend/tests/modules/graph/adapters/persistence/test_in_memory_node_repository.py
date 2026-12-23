@@ -5,6 +5,7 @@ from app.modules.graph.adapters.persistence.in_memory_node_repository import (
 )
 from app.modules.graph.domain.node import Node
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.paging import PageRequest
 
 
 async def test_add_and_get_round_trips() -> None:
@@ -660,3 +661,23 @@ async def test_list_attribute_values_q_ignores_accents() -> None:
         ("Zoe", 1),
         ("Zoë", 1),
     ]
+
+
+async def test_list_deleted_q_finds_a_name_despite_a_typo_but_not_a_type() -> None:
+    """A close name matches a deleted item; the type must hold the text exactly."""
+    repo = InMemoryNodeRepository()
+    owner = uuid.uuid7()
+    close = Node.create(owner_id=owner, name="Cassette player")
+    typed = Node.create(owner_id=owner, name="Plain", type="turntable-deck")
+    for node in (close, typed):
+        node.soft_delete()
+        await repo.add(node)
+    scope = ContentFilter.of(owner)
+
+    async def ids(q: str) -> list[uuid.UUID]:
+        page = await repo.list_deleted(scope=scope, page=PageRequest(limit=10), q=q)
+        return [n.id for n in page.items]
+
+    assert await ids("casette") == [close.id]
+    assert await ids("turntable-dek") == []
+    assert await ids("turntable-deck") == [typed.id]

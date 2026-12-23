@@ -17,7 +17,11 @@ def _paged(
     types: builtins.list[NodeType], page: PageRequest, q: str | None
 ) -> Page[NodeType]:
     return page_rows(
-        [nt for nt in types if matches_text(q, nt.label, str(nt.slug), nt.description)],
+        [
+            nt
+            for nt in types
+            if matches_text(q, str(nt.slug), nt.description, close=(nt.label,))
+        ],
         page,
         id_of=lambda nt: nt.id,
         values={

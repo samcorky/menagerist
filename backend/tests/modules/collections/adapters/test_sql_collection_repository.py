@@ -150,6 +150,33 @@ async def test_list_q_matches_name_or_description_ignoring_case(
     assert {c.id for c in found} == {by_name.id, by_description.id}
 
 
+async def test_list_q_finds_a_name_despite_a_typo_but_not_a_description(
+    db_session: AsyncSession,
+) -> None:
+    """A close name matches; a description must still hold the text exactly."""
+    repo = SqlAlchemyCollectionRepository(db_session)
+    close = _collection("Cassette tapes")
+    numbered = _collection("Episode 3", slug="episode-3")
+    in_description = Collection.create(
+        name="Other",
+        slug=Slug("other"),
+        owner_id=_OWNER,
+        description="Old cassete reels",
+    )
+    for collection in (close, numbered, in_description):
+        await repo.add(collection)
+
+    async def ids(q: str) -> set[object]:
+        page = await repo.list(
+            scope=ContentFilter.everyone(), q=q, page=PageRequest(limit=10)
+        )
+        return {c.id for c in page.items}
+
+    assert await ids("casette") == {close.id}
+    assert await ids("episode 2") == set()
+    assert await ids("episod 3") == {numbered.id}
+
+
 async def test_list_q_treats_wildcards_and_backslash_literally(
     db_session: AsyncSession,
 ) -> None:
@@ -622,6 +649,25 @@ async def test_list_deleted_q_matches_the_name(db_session: AsyncSession) -> None
 
     assert [c.id for c in found.items] == [gone.id]
     assert found.total == 1
+
+
+async def test_list_deleted_q_finds_a_name_despite_a_typo(
+    db_session: AsyncSession,
+) -> None:
+    """A deleted collection is found by a close name, and a number must match."""
+    repo = SqlAlchemyCollectionRepository(db_session)
+    gone = _collection("Cassette tapes")
+    gone.deleted_at = datetime.now(UTC)
+    await repo.add(gone)
+
+    async def ids(q: str) -> list[object]:
+        page = await repo.list_deleted(
+            scope=ContentFilter.everyone(), page=PageRequest(limit=10), q=q
+        )
+        return [c.id for c in page.items]
+
+    assert await ids("casette") == [gone.id]
+    assert await ids("zebra") == []
 
 
 async def test_summary_round_trips_and_null_means_automatic(

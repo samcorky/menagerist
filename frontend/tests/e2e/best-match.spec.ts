@@ -1,5 +1,9 @@
 import { expect, test } from './fixtures';
-import { uniqueName } from './helpers';
+import { ownedData, uniqueName } from './helpers';
+
+const { makeCollection, cleanUp } = ownedData();
+
+test.afterEach(({ request }) => cleanUp(request));
 
 /**
  * A search on the Items page puts the best match first (#1606): a name that is what you typed,
@@ -109,5 +113,31 @@ test('a typo still finds the name, below the names that hold the text', async ({
 		}
 	} finally {
 		for (const id of ids) await request.delete(`/api/v1/nodes/${id}`);
+	}
+});
+
+test('a typo finds a collection by its name too', async ({ page, request }) => {
+	const letters = uniqueName('x')
+		.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])
+		.replace(/\W+/g, '')
+		.toLowerCase();
+	const word = `cassette${letters}`;
+	const typo = `${word.slice(0, 4)}x${word.slice(5)}`;
+	const made = await makeCollection(request, `${word} tapes`);
+	await makeCollection(request, 'Vinyl records');
+
+	await page.goto('/collections');
+	await page.getByPlaceholder('Search your collections…').fill(typo);
+
+	await expect(page.getByRole('link', { name: made.name })).toBeVisible();
+	await expect(page.getByText('Vinyl records')).toHaveCount(0);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/close-collection-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await expect(page.getByRole('link', { name: made.name })).toBeVisible();
+		await page.screenshot({ path: `${shots}/close-collection-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
 	}
 });

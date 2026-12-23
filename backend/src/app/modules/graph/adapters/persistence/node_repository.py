@@ -1189,7 +1189,7 @@ class SqlAlchemyNodeRepository:
     ) -> Page[Node]:
         """List soft-deleted nodes in `scope`, one page in the order `page` asks."""
         stmt = select(NodeModel).where(self._deleted(scope))
-        match = contains_any(q, NodeModel.name, NodeModel.type)
+        match = contains_any(q, NodeModel.type, close=(NodeModel.name,))
         if match is not None:
             stmt = stmt.where(match)
         return await keyset_page(

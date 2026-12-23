@@ -5,9 +5,14 @@ The in-memory twin is `app.shared_kernel.text.fold`.
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, or_
+from sqlalchemy import Float, and_, func, literal, or_
 
-from app.shared_kernel.text import numbered_words
+from app.shared_kernel.text import (
+    MIN_FUZZY_LENGTH,
+    fuzzy_length,
+    fuzzy_threshold,
+    numbered_words,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy import ColumnElement, SQLColumnExpression
@@ -40,14 +45,31 @@ def has_numbers(
 
 
 def contains_any(
-    q: str | None, *columns: SQLColumnExpression[str] | SQLColumnExpression[str | None]
+    q: str | None,
+    *columns: SQLColumnExpression[str] | SQLColumnExpression[str | None],
+    close: tuple[SQLColumnExpression[str] | SQLColumnExpression[str | None], ...] = (),
 ) -> ColumnElement[bool] | None:
-    """A filter keeping rows where any column contains `q`; None when `q` is blank."""
+    """A filter keeping rows where any column contains `q`; None when `q` is blank.
+
+    A name or label goes in `close` rather than `columns` to be found despite a typo
+    too, as `is_fuzzy_match` does in memory.
+    """
     needle = (q or "").strip()
     if not needle:
         return None
     pattern = contains_pattern(needle)
-    return or_(*(unaccent_ilike(column, pattern) for column in columns))
+    clauses = [unaccent_ilike(column, pattern) for column in (*columns, *close)]
+    if fuzzy_length(needle) >= MIN_FUZZY_LENGTH:
+        bar = literal(fuzzy_threshold(fuzzy_length(needle)), type_=Float(24))
+        clauses.extend(
+            and_(
+                func.word_similarity(func.unaccent(needle), func.unaccent(column))
+                >= bar,
+                *has_numbers(func.lower(func.unaccent(column)), needle),
+            )
+            for column in close
+        )
+    return or_(*clauses)
 
 
 def unaccent_ilike(

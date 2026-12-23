@@ -49,7 +49,7 @@ class InMemoryPresetRepository:
             if not p.is_deleted
             and scope.covers(p.owner_id)
             and (kind is None or p.kind == kind)
-            and matches_text(q, p.label, p.description)
+            and matches_text(q, p.description, close=(p.label,))
         ]
         return page_rows(
             live,

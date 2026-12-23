@@ -159,3 +159,27 @@ async def test_claim_orphaned_assigns_ownerless_and_legacy_rows() -> None:
     assert claimed == 2
     assert ownerless.owner_id == legacy.owner_id == new_owner
     assert other.owner_id != new_owner
+
+
+async def test_list_q_finds_a_label_despite_a_typo_but_not_the_description() -> None:
+    """A close label matches; the description must hold the text exactly."""
+    repository = InMemoryPresetRepository()
+    close = Preset.create(
+        owner_id=OWNER, kind="field", label="Condition grade", definition={}
+    )
+    other = Preset.create(
+        owner_id=OWNER,
+        kind="field",
+        label="Format",
+        description="Notes on conditon",
+        definition={},
+    )
+    await repository.add(close)
+    await repository.add(other)
+
+    async def ids(q: str) -> set[uuid.UUID]:
+        page = await repository.list(scope=EVERYONE, q=q, page=PageRequest(limit=10))
+        return {p.id for p in page.items}
+
+    assert await ids("conditon") == {close.id, other.id}
+    assert await ids("conditoin") == {close.id}
