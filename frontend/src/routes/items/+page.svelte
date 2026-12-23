@@ -336,6 +336,13 @@
 
 	const typeName = $derived(typeNames(allCategories));
 	let selectedTypeLabel = $derived(selectedType ? typeName.path(selectedType) : selectedType);
+	const exportLabel = $derived(
+		q !== '' || conditionCount > 0
+			? 'Export these items'
+			: selectedTypeLabel
+				? `Export all ${selectedTypeLabel} items`
+				: 'Export all items'
+	);
 
 	$effect(() => writeViewMode(viewMode));
 
@@ -579,6 +586,14 @@
 			>
 				<Upload />
 			</IconButton>
+			{#if items.length > 0 && auth.can('transfer:bundle:read')}
+				<ExportItemsButton
+					icon
+					label={exportLabel}
+					gather={filteredIds(filter, { type: selectedType, q })}
+					filename={selectedTypeLabel ?? 'Items'}
+				/>
+			{/if}
 			<IconButton label="New item" variant="default" onclick={() => goto(resolve('/items/new'))}>
 				<Plus />
 			</IconButton>
@@ -698,22 +713,6 @@
 			gather={listedIds({ type: selectedType })}
 			onOpenChange={(open) => (linkingType = open)}
 		/>
-	{/if}
-
-	{#if items.length > 0 && !selection.active && !mapMode && auth.can('transfer:bundle:read')}
-		<ExportItemsButton
-			class="self-start"
-			gather={filteredIds(filter, { type: selectedType, q })}
-			filename={selectedTypeLabel ?? 'Items'}
-		>
-			{#if q !== '' || conditionCount > 0}
-				Export these items
-			{:else if selectedTypeLabel}
-				Export all {selectedTypeLabel} items
-			{:else}
-				Export all items
-			{/if}
-		</ExportItemsButton>
 	{/if}
 
 	{#if conditionCount > 0 || searching}

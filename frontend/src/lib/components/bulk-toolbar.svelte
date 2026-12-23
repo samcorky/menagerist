@@ -123,7 +123,7 @@
 				Link to sources
 			</Button>
 		{/if}
-		<ExportItemsButton {ids} {disabled} filename="Items">Export</ExportItemsButton>
+		<ExportItemsButton {ids} {disabled} filename="Items" label="Export" />
 		{@render extra?.({ disabled })}
 		<Button variant="destructive" size="sm" class="pointer-coarse:h-11" {disabled} onclick={remove}>
 			<Trash2 />

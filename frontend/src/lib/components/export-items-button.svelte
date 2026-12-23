@@ -4,6 +4,7 @@
 	import { errorMessage } from '$lib/api/errors';
 	import { gatherIds, type ReadIds } from '$lib/gather-ids';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import IconButton from '$lib/components/icon-button.svelte';
 	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
 	import {
 		downloadBundle,
@@ -20,8 +21,9 @@
 		gather,
 		filename,
 		disabled = false,
-		class: className = '',
-		children
+		icon = false,
+		label,
+		class: className = ''
 	}: {
 		/** The items to export, when the caller already knows them. */
 		ids?: string[];
@@ -30,8 +32,10 @@
 		/** What the file is called, without its ending. */
 		filename: string;
 		disabled?: boolean;
+		/** Draw only the icon, with the label as its name, for a row of icon buttons. */
+		icon?: boolean;
+		label: string;
 		class?: string;
-		children: import('svelte').Snippet;
 	} = $props();
 
 	let busy = $state(false);
@@ -59,18 +63,34 @@
 	}
 </script>
 
-<Button
-	variant="outline"
-	size="sm"
-	class="pointer-coarse:h-11 {className}"
-	disabled={disabled || busy}
-	onclick={save}
->
+{#snippet face()}
 	{#if busy}
 		<LoaderCircle class="animate-spin" aria-hidden="true" />
 	{:else}
 		<Download aria-hidden="true" />
 	{/if}
-	{@render children()}
-</Button>
+{/snippet}
+
+{#if icon}
+	<IconButton
+		{label}
+		labelOnTouch={false}
+		class={className}
+		disabled={disabled || busy}
+		onclick={save}
+	>
+		{@render face()}
+	</IconButton>
+{:else}
+	<Button
+		variant="outline"
+		size="sm"
+		class="pointer-coarse:h-11 {className}"
+		disabled={disabled || busy}
+		onclick={save}
+	>
+		{@render face()}
+		{label}
+	</Button>
+{/if}
 <RoundedDownloadDialog pending={rounded} onClose={() => (rounded = null)} />
