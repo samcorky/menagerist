@@ -65,3 +65,49 @@ test('a search lists the best match first, and gives way to a sort the person pi
 		for (const id of ids) await request.delete(`/api/v1/nodes/${id}`);
 	}
 });
+
+test('a typo still finds the name, below the names that hold the text', async ({
+	page,
+	request
+}) => {
+	test.setTimeout(120_000);
+	const letters = uniqueName('x')
+		.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])
+		.replace(/\W+/g, '')
+		.toLowerCase();
+	const word = `hobbit${letters}`;
+	// One letter wrong, in the middle of the word.
+	const typo = `${word.slice(0, 5)}x${word.slice(6)}`;
+	const ids: string[] = [];
+	try {
+		for (const name of [`The ${word}`, `${typo} Guide`, 'Notes']) {
+			const res = await request.post('/api/v1/nodes', { data: { name } });
+			expect(res.status(), await res.text()).toBe(201);
+			ids.push(((await res.json()) as { id: string }).id);
+		}
+
+		await page.goto('/items');
+		await page.getByPlaceholder('Search your items…').fill(typo);
+
+		const rows = page.getByRole('link').filter({ hasText: /hobbi/ });
+		await expect(page.getByLabel('Sort by')).toHaveValue('best');
+		// The name holding the typed text comes first; the closer-spelt one follows.
+		await expect.poll(async () => (await rows.allInnerTexts()).length).toBe(2);
+		const texts = await rows.allInnerTexts();
+		expect(texts[0]).toContain(`${typo} Guide`);
+		expect(texts[1]).toContain(`The ${word}`);
+		await expect(page.getByText(`Close match for “${typo}”`)).toBeVisible();
+		await expect(page.getByText('Notes', { exact: true })).toHaveCount(0);
+
+		const shots = process.env.SHOTS_DIR;
+		if (shots) {
+			await page.screenshot({ path: `${shots}/close-match-desktop.png` });
+			await page.setViewportSize({ width: 390, height: 800 });
+			await expect(page.getByText(`Close match for “${typo}”`)).toBeVisible();
+			await page.screenshot({ path: `${shots}/close-match-phone.png` });
+			await page.setViewportSize({ width: 1280, height: 720 });
+		}
+	} finally {
+		for (const id of ids) await request.delete(`/api/v1/nodes/${id}`);
+	}
+});

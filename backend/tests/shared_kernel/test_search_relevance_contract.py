@@ -21,4 +21,5 @@ def test_the_contract_names_the_elsewhere_tier() -> None:
 @pytest.mark.parametrize("case", CONTRACT["cases"], ids=lambda c: c["name"])
 def test_score_agrees_with_the_contract(case: dict[str, Any]) -> None:
     """Each case rates as the contract says."""
-    assert score(case["query"], case["title"], case["description"]) == case["score"]
+    found = score(case["query"], case["title"], case["description"], fuzzy=True)
+    assert found == case["score"]

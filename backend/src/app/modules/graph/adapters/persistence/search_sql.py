@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     ARRAY,
+    Float,
     Integer,
     Text,
     and_,
@@ -22,14 +23,19 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.modules.graph.adapters.persistence.models import NodeModel
+from app.platform.text_search import has_numbers
 from app.shared_kernel.text import (
     CONTAINS,
     DESCRIPTION,
     ELSEWHERE,
     EXACT,
+    FUZZY,
+    MIN_FUZZY_LENGTH,
     PREFIX,
     WORD_PREFIX,
     fold,
+    fuzzy_length,
+    fuzzy_threshold,
 )
 
 if TYPE_CHECKING:
@@ -73,6 +79,27 @@ def _escape_like(text: str) -> str:
     return like_pattern(text)[1:-1]
 
 
+def fuzzy_name_match(q: str) -> ColumnElement[bool]:
+    """Whether the name is close to `q`, by `pg_trgm`'s `word_similarity`.
+
+    The `<%` operator, unlike the function, is served by the name's trigram index; it
+    reads `pg_trgm.word_similarity_threshold`, which a text search sets for its
+    transaction (`SqlAlchemyNodeRepository` does, as it turns JIT off) to the loosest
+    bar. The function then holds what it finds to the bar for this length of `q`. Only
+    for `q` of `MIN_FUZZY_LENGTH` or more characters; `is_fuzzy_match` is the
+    in-memory twin.
+    """
+    text_ = q.strip()
+    wanted = func.immutable_unaccent(literal(text_, type_=Text))
+    name = func.immutable_unaccent(NodeModel.name)
+    return and_(
+        wanted.op("<%", is_comparison=True)(name),
+        func.word_similarity(wanted, name)
+        >= literal(fuzzy_threshold(fuzzy_length(text_)), type_=Float(24)),
+        *has_numbers(func.lower(name), text_),
+    )
+
+
 def relevance_expression(q: str) -> ColumnElement[int]:
     """How well an item's name and description match `q`, as `shared_kernel.text.score`.
 
@@ -96,6 +123,8 @@ def relevance_expression(q: str) -> ColumnElement[int]:
         tiers.append((name.op("~", is_comparison=True)(word_start), WORD_PREFIX))
     contains = like_pattern(needle)
     tiers.append((unaccent_ilike(NodeModel.name, contains), CONTAINS))
+    if fuzzy_length(needle) >= MIN_FUZZY_LENGTH:
+        tiers.append((fuzzy_name_match(needle), FUZZY))
     tiers.append(
         (
             and_(
@@ -198,8 +227,10 @@ def search_clause(
         in_attributes = and_(
             unaccent_ilike(cast(attributes, Text), pattern), in_attributes
         )
+    close = fuzzy_name_match(q) if fuzzy_length(q) >= MIN_FUZZY_LENGTH else false()
     return (
         unaccent_ilike(NodeModel.name, pattern)
+        | close
         | and_(
             NodeModel.description.is_not(None),
             unaccent_ilike(NodeModel.description, pattern),

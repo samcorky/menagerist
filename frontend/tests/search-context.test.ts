@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import '../src/lib/field-types/index';
-import { connectionMatch, connectionMatchOf, matchContext } from '../src/lib/search-context';
+import {
+	closeMatch,
+	connectionMatch,
+	connectionMatchOf,
+	matchContext
+} from '../src/lib/search-context';
 import type { AttributesSchema } from '../src/lib/schema-types';
 
 const schema = {
@@ -135,5 +140,24 @@ describe('connectionMatchOf', () => {
 		});
 		expect(connectionMatchOf(null)).toBeNull();
 		expect(connectionMatchOf(undefined)).toBeNull();
+	});
+});
+
+describe('closeMatch', () => {
+	it('says an item is a close match when no text of it holds the search', () => {
+		expect(closeMatch({ name: 'The Hobbit' }, ' hobit ')).toEqual({
+			label: 'Close match',
+			text: 'hobit',
+			line: 'Close match for “hobit”'
+		});
+	});
+
+	it('is nothing when the name or description holds the text, ignoring case and accents', () => {
+		expect(closeMatch({ name: 'The Hobbit' }, 'HOBBIT')).toBeNull();
+		expect(closeMatch({ name: 'Notes', description: 'A Café' }, 'cafe')).toBeNull();
+	});
+
+	it('is nothing for text too short to be matched loosely', () => {
+		expect(closeMatch({ name: 'The Hobbit' }, 'hbt')).toBeNull();
 	});
 });

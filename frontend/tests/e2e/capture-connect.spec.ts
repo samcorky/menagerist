@@ -112,6 +112,7 @@ test('a failed connection keeps the item and says so', async ({ page, request })
 	await dialog.getByRole('button', { name: /^Saving…$|^Save$/ }).click();
 
 	await expect(page.getByText("Saved, but couldn't connect it")).toBeVisible();
+	// A close name (the box) may come up too, so look for the item itself.
 	const found = await (await request.get(`/api/v1/nodes?q=${prefix}%20Kept`)).json();
-	expect(found).toHaveLength(1);
+	expect(found.filter((node: { name: string }) => node.name === `${prefix} Kept`)).toHaveLength(1);
 });

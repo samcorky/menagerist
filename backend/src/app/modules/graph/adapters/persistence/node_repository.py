@@ -83,6 +83,7 @@ from app.platform.keyset import SortColumn, keyset_page, text_column, timestamp_
 from app.platform.orm_mixins import claim_rows, owned_by
 from app.platform.text_search import contains_any
 from app.shared_kernel.paging import Page, parse_text
+from app.shared_kernel.text import FUZZY_THRESHOLD
 
 if TYPE_CHECKING:
     import builtins
@@ -194,9 +195,10 @@ def _id_in(ids: collections.abc.Collection[uuid.UUID]) -> ColumnElement[bool]:
 
 
 def _has_text(resolved: ResolvedQuery) -> bool:
+    """Whether the query matches or ranks by text, which is what needs the settings."""
     return any(
         isinstance(c, TextCondition) for _, c in walk_conditions(resolved.query.where)
-    )
+    ) or any(key.by == "relevance" for key in resolved.query.sort)
 
 
 def _has_deep_connection(resolved: ResolvedQuery) -> bool:
@@ -207,13 +209,17 @@ def _has_deep_connection(resolved: ResolvedQuery) -> bool:
 
 
 async def _jit_off_for_text(session: AsyncSession, *, has_text: bool) -> None:
-    """Turn JIT off for the rest of the transaction when a text search runs.
+    """Prepare the transaction for a text search.
 
-    JIT over-compiles plans holding the `jsonb_path_query` subplan: about 0.8 s
-    extra at 100k items, while the query itself runs in 60 to 130 ms.
+    Turns JIT off: it over-compiles plans holding the `jsonb_path_query` subplan, about
+    0.8 s extra at 100k items, while the query itself runs in 60 to 130 ms. And sets how
+    close a name must be to count as a typo of the text (`fuzzy_name_match` reads it).
     """
     if has_text:
         await session.execute(text("SET LOCAL jit = off"))
+        await session.execute(
+            text(f"SET LOCAL pg_trgm.word_similarity_threshold = {FUZZY_THRESHOLD}")
+        )
 
 
 class SqlAlchemyNodeRepository:
