@@ -26,6 +26,7 @@
 	import TypePicker from '$lib/components/type-picker.svelte';
 	import BarcodeScanner from '$lib/components/barcode-scanner.svelte';
 	import { textToAsk, type CaptureMatch } from '$lib/capture-matches';
+	import AlreadyOwn from '$lib/components/already-own.svelte';
 	import CaptureMatches from '$lib/components/capture-matches.svelte';
 	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
 	import {
@@ -407,6 +408,12 @@
 					oncreate={(type) => (types = [...types, type])}
 				/>
 			</div>
+			<AlreadyOwn
+				{name}
+				type={selectedType}
+				typeLabel={types.find((type) => type.slug === selectedType)?.label ?? ''}
+				onopen={close}
+			/>
 
 			{#if captureKeys.length > 0}
 				<AttributesEditor bind:rows schema={typeSchema} only={captureKeys} />
@@ -502,6 +509,7 @@
 				{matcher}
 				onuse={useMatch}
 				onundo={takeBackName}
+				onopen={close}
 				typeName={selectedType === null ? (match) => typeOf(match)?.label : undefined}
 			/>
 		</ResponsiveDialog.Body>

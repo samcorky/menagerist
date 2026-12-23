@@ -1,0 +1,71 @@
+import { test, expect } from './fixtures';
+import { chooseItemType, openQuickCapture, ownedData, uniqueName } from './helpers';
+
+/**
+ * Adding an item says so when you already have one of that type with the same name. It warns and
+ * never blocks, and it looks only within the chosen type.
+ */
+const { makeItemType, makeItem, trackItemFromUrl, cleanUp } = ownedData();
+
+test.afterEach(({ request }) => cleanUp(request));
+
+test('the New item form warns of a namesake of the chosen type, and still saves', async ({
+	page,
+	request
+}) => {
+	const type = await makeItemType(request, uniqueName('Gadget'));
+	const other = await makeItemType(request, uniqueName('Widget'));
+	const name = uniqueName('Namesake');
+	const existing = await makeItem(request, name, type.slug);
+
+	await page.goto('/items/new');
+	await page.getByLabel('Name').fill(name);
+	await expect(page.getByText('You may already own this')).toHaveCount(0);
+
+	// Another type with the same name is not a duplicate.
+	await chooseItemType(page, other.label);
+	await expect(page.getByText('You may already own this')).toHaveCount(0);
+
+	await chooseItemType(page, type.label);
+	const warning = page.getByText(`You may already own this: a ${type.label} called “${name}”.`);
+	await expect(warning).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+		'href',
+		new RegExp(`/items/${existing.id}$`)
+	);
+
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await page.screenshot({ path: `${shots}/own-form-desktop.png` });
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.screenshot({ path: `${shots}/own-form-phone.png` });
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+
+	// A different name clears it, and the save is never held back.
+	await page.getByLabel('Name').fill(`${name} again`);
+	await expect(warning).toHaveCount(0);
+	await page.getByLabel('Name').fill(name);
+	await expect(warning).toBeVisible();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page).toHaveURL(/\/items\/[0-9a-f-]+$/);
+	// Left behind, an item changes what later specs see (the database is shared).
+	trackItemFromUrl(page);
+	await expect(page.getByText(name).first()).toBeVisible();
+});
+
+test('quick capture warns the same way, and the link opens the item', async ({ page, request }) => {
+	const type = await makeItemType(request, uniqueName('Gizmo'));
+	const name = uniqueName('Capture namesake');
+	const existing = await makeItem(request, name, type.slug);
+
+	await page.goto('/');
+	const capture = await openQuickCapture(page);
+	await capture.getByPlaceholder('Name…').fill(name);
+	await chooseItemType(page, type.label);
+	await expect(capture.getByText('You may already own this')).toBeVisible();
+
+	await capture.getByRole('link', { name: 'Open it' }).click();
+	await expect(page).toHaveURL(new RegExp(`/items/${existing.id}$`));
+	await expect(capture).toBeHidden();
+});

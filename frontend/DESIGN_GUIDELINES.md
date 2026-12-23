@@ -143,6 +143,8 @@ Search the name, description and every text/number detail, including fields abse
 
 Start with an item name and Continue, not a large form. Infer the type, suggest/enrich information, apply defaults and avoid duplicate questions. Optional information can be skipped.
 
+**Already own it.** Adding an item warns when you may have it: on the New item form and in Quick capture, once a type is chosen and the name is typed, "You may already own this: a Book called “Dune”" with an "Open it" link when an item of that type has the same name (case and accents ignored, and only within the chosen type, as a book and a film with one title are not the same thing); and under a source's record, the same line when items are already matched to it. It is only a warning: saving is never held back, as owning two of something is normal.
+
 ### 9a. Item Type Detection
 
 Choosing a type is one searchable picker everywhere (new item, Quick capture, and the item page while it has no type): the types you have items in come first under "In use" with their counts, the rest under "Other item types", and typing a name that matches nothing offers `Create "name"`, which creates and selects it in one step. Each type can have an icon and a colour (a fixed palette), set in the type editor with a search over the icons, a name shown on hover or focus, and a dice button that picks both at random. The picker opens on a curated set with hand-written search words; typing also finds any other Lucide icon by name, listed after the curated matches. Those other icons are one separate chunk, fetched the first time it is needed (a search, or a type that uses one) and kept in the service worker's precache so it works offline; until it arrives, the generic icon stands in.
