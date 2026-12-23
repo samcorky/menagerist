@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.collections.application.permissions import CollectionPermission
+from app.modules.collections.application.record_collection_history import purge_history
 from app.modules.collections.domain.errors import CollectionNotFoundError
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
 from app.shared_kernel.access import Access, Content
@@ -49,5 +50,6 @@ class PurgeDeletedCollection(
             self._guard.assert_can_delete(actor, collection.owner_id)
             await repos.memberships.purge_for_collection(collection.id)
             await repos.collections.purge(collection.id)
+            await purge_history(repos, collection.id)
             await self._uow.commit()
         logger.info("deleted collection purged", collection_id=command.collection_id)

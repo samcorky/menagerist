@@ -12,6 +12,9 @@ from app.entrypoints.api.shared.bridges.collection_definitions import (
     GraphDefinitionChecker,
     get_definition_checker,
 )
+from app.entrypoints.api.shared.bridges.collection_history import (
+    build_collection_history,
+)
 from app.entrypoints.api.shared.bridges.collection_items import (
     GraphItemLookup,
     get_item_lookup,
@@ -30,6 +33,9 @@ from app.modules.collections.application.count_collection_items import (
 from app.modules.collections.application.create_collection import CreateCollection
 from app.modules.collections.application.delete_collection import DeleteCollection
 from app.modules.collections.application.get_collection import GetCollection
+from app.modules.collections.application.list_collection_history import (
+    ListCollectionHistory,
+)
 from app.modules.collections.application.list_collections import ListCollections
 from app.modules.collections.application.list_deleted_collections import (
     ListDeletedCollections,
@@ -69,7 +75,7 @@ def get_collections_uow(
     ],
 ) -> CollectionsUnitOfWork:
     """Return a unit of work over the collections tables, for commands."""
-    return create_collections_uow(session_factory)
+    return create_collections_uow(session_factory, build_collection_history)
 
 
 async def get_collections_repos(
@@ -79,7 +85,9 @@ async def get_collections_repos(
 ) -> AsyncIterator[CollectionsRepos]:
     """Return a read-only repository bundle over the collections tables."""
     async with session_factory() as session:
-        yield build_collections_repos(session)
+        repos = build_collections_repos(session)
+        repos.history = build_collection_history(session)
+        yield repos
 
 
 def get_create_collection_use_case(
@@ -89,6 +97,13 @@ def get_create_collection_use_case(
     connections: Annotated[GraphConnectionLookup, Depends(get_connection_lookup)],
 ) -> CreateCollection:
     return CreateCollection(uow, guard, checker, connections)
+
+
+def get_list_collection_history_use_case(
+    repos: Annotated[CollectionsRepos, Depends(get_collections_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> ListCollectionHistory:
+    return ListCollectionHistory(repos, guard)
 
 
 def get_get_collection_use_case(

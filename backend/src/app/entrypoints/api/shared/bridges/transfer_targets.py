@@ -26,6 +26,9 @@ from app.entrypoints.api.shared.bridges.transfer_fields import (
     field_specs,
 )
 from app.entrypoints.api.shared.dependencies import get_current_actor
+from app.modules.collections.adapters.persistence.in_memory_collection_history import (
+    InMemoryCollectionHistory,
+)
 from app.modules.collections.adapters.persistence.in_memory_collection_repository import (  # noqa: E501
     InMemoryCollectionRepository,
 )
@@ -267,6 +270,7 @@ def build_in_memory_collections_repos() -> CollectionsRepos:
     return CollectionsRepos(
         collections=collections,
         memberships=InMemoryMembershipRepository(collections),
+        history=InMemoryCollectionHistory(),
     )
 
 

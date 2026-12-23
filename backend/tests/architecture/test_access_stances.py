@@ -166,6 +166,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "collections.CreateCollection",
         "collections.DeleteCollection",
         "collections.GetCollection",
+        "collections.ListCollectionHistory",
         "collections.ListCollections",
         "collections.ListDeletedCollections",
         "collections.PurgeDeletedCollection",
