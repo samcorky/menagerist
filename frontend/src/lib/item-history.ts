@@ -1,5 +1,6 @@
 import type {
 	CollectionHistoryEntryResponse,
+	PresetHistoryEntryResponse,
 	HistoryEntryResponse,
 	SettingsHistoryEntryResponse
 } from '$lib/api/client';
@@ -421,5 +422,37 @@ export function describeSettingsEntry(
 			// A reset has no new value: the default applies again.
 			now: 'new' in change ? historyValue(change.new) : 'the default'
 		}))
+	};
+}
+
+const PRESET_FIELDS: Record<string, string> = {
+	kind: 'Kind',
+	label: 'Label',
+	description: 'Description',
+	version: 'Version'
+};
+
+/** One entry of a saved field's, group's or list's history, in words. */
+export function describePresetEntry(
+	entry: PresetHistoryEntryResponse,
+	context: { me: string | null }
+): ToldEntry {
+	const by = madeBy(entry, context.me);
+	if (entry.action === 'created') {
+		return { title: entry.cause === 'import' ? 'Imported' : 'Created', by, rows: [] };
+	}
+	if (entry.action === 'deleted') return { title: 'Deleted', by, rows: [] };
+	return {
+		title: 'Changed',
+		by,
+		rows: Object.entries(entry.changes).map(([key, change]) =>
+			key === 'definition'
+				? { label: 'Contents', was: null, now: null, notes: ['Changed'] }
+				: {
+						label: PRESET_FIELDS[key] ?? key,
+						was: 'old' in change ? historyValue(change.old) : null,
+						now: 'new' in change ? historyValue(change.new) : null
+					}
+		)
 	};
 }

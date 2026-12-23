@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type {
 	CollectionHistoryEntryResponse,
 	HistoryEntryResponse,
+	PresetHistoryEntryResponse,
 	SettingsHistoryEntryResponse
 } from '../src/lib/api/client';
 import type { JsonSchemaProperty } from '../src/lib/schema-types';
 import {
 	describeCollectionEntry,
 	describeEntry,
+	describePresetEntry,
 	describeSettingsEntry,
 	describeTypeEntry,
 	fieldName,
@@ -477,5 +479,44 @@ describe('describeSettingsEntry', () => {
 		expect(told({ ...made('updated', {}), cause: 'system', actor_id: 'x' }).by).toBe(
 			'Someone else, by the system'
 		);
+	});
+});
+
+describe('describePresetEntry', () => {
+	const made = (
+		action: PresetHistoryEntryResponse['action'],
+		changes: PresetHistoryEntryResponse['changes'],
+		cause: PresetHistoryEntryResponse['cause'] = 'edit'
+	): PresetHistoryEntryResponse => ({
+		id: 'p1',
+		action,
+		actor_id: ME,
+		via_token: false,
+		cause,
+		changes,
+		created_at: '2026-12-23T10:00:00Z'
+	});
+	const told = (e: PresetHistoryEntryResponse) => describePresetEntry(e, { me: ME });
+
+	it('words creation, import and deletion without rows', () => {
+		expect(told(made('created', {})).title).toBe('Created');
+		expect(told(made('created', {}, 'import')).title).toBe('Imported');
+		expect(told(made('deleted', {})).title).toBe('Deleted');
+	});
+
+	it('lists a changed label and version, and says only that the contents changed', () => {
+		expect(
+			told(
+				made('updated', {
+					label: { old: 'Grades', new: 'Condition' },
+					version: { old: 1, new: 2 },
+					definition: { old: { options: ['a'] }, new: { options: ['b'] } }
+				})
+			).rows
+		).toEqual([
+			{ label: 'Label', was: 'Grades', now: 'Condition' },
+			{ label: 'Version', was: '1', now: '2' },
+			{ label: 'Contents', was: null, now: null, notes: ['Changed'] }
+		]);
 	});
 });
