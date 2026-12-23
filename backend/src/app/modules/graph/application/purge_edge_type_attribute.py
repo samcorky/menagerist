@@ -6,10 +6,13 @@ import structlog
 
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.purged_attributes import purged_attributes
-from app.modules.graph.application.record_history import recording_connection
+from app.modules.graph.application.record_history import (
+    record_type,
+    recording_connection,
+)
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import EdgeTypeNotFoundError
-from app.modules.graph.domain.history import ChangeCause
+from app.modules.graph.domain.history import ChangeCause, HistoryKind
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -85,6 +88,18 @@ class PurgeEdgeTypeAttribute(
                         await repos.edges.save(edge)
                 purged += len(page)
                 after = page[-1].id
+            await record_type(
+                repos,
+                edge_type,
+                HistoryKind.TYPE_PURGED,
+                actor,
+                {
+                    "purged": {
+                        "new": ".".join(filter(None, (command.key, command.sub_key)))
+                    }
+                },
+                run_id=run_id,
+            )
             await self._uow.commit()
         logger.info(
             "edge type attribute purged",

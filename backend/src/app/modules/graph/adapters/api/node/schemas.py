@@ -1564,6 +1564,7 @@ class HistoryAction(StrEnum):
     RESTORED = "restored"
     ADDED = "added"
     REMOVED = "removed"
+    PURGED = "purged"
 
 
 class ChangeCountResponse(BaseModel):
@@ -1611,7 +1612,8 @@ class HistoryEntryResponse(BaseModel):
     id: uuid.UUID = Field(description="The entry's id.")
     action: HistoryAction = Field(
         description="What happened to it. Items are created, updated, deleted and "
-        + "restored; connections and files added, updated and removed."
+        + "restored; connections and files added, updated and removed; types created, "
+        + "updated, deleted and purged of a field's values."
     )
     subject_kind: SubjectKind = Field(
         description="An item, a connection, or a picture or file kept on one."

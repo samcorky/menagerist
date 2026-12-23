@@ -102,6 +102,30 @@ class SqlAlchemyHistoryRepository:
             with_total=True,
         )
 
+    async def page_for_subject(
+        self,
+        subject_kind: SubjectKind,
+        subject_id: uuid.UUID,
+        *,
+        scope: ContentFilter,
+        page: PageRequest,
+    ) -> Page[HistoryEntry]:
+        """One page of the entries about one definition."""
+        statement = select(HistoryEntryModel).where(
+            HistoryEntryModel.subject_kind == subject_kind.value,
+            HistoryEntryModel.subject_id == subject_id,
+            owned_by(HistoryEntryModel, scope.user_id),
+        )
+        return await keyset_page(
+            self._session,
+            statement,
+            id_column=HistoryEntryModel.id,
+            columns={"created_at": timestamp_column(HistoryEntryModel.at)},
+            request=page,
+            to_domain=_to_domain,
+            with_total=True,
+        )
+
     async def count_news_since(
         self, *, scope: ContentFilter, since: datetime
     ) -> builtins.list[ChangeCount]:
@@ -151,6 +175,12 @@ class SqlAlchemyHistoryRepository:
             )
             for kind, cause, via_token, items in rows
         ]
+
+    async def purge_for_subject(self, subject_id: uuid.UUID) -> None:
+        """Remove every entry about the definition."""
+        await self._session.execute(
+            delete(HistoryEntryModel).where(HistoryEntryModel.subject_id == subject_id)
+        )
 
     async def purge_for_item(self, item_id: uuid.UUID) -> None:
         """Remove every entry concerning the item."""

@@ -1687,6 +1687,18 @@ QUERY_OVERRIDES: dict[tuple[str, str], Any] = {
         values=("2999-01-01T00:00:00.000000+00:00",),
         id=uuid.UUID(int=1),
     ).encode(),
+    ("/api/v1/node-types/{node_type_id}/history", "after"): Cursor(
+        sort=("created_at",),
+        order=(SortOrder.DESC,),
+        values=("2999-01-01T00:00:00.000000+00:00",),
+        id=uuid.UUID(int=1),
+    ).encode(),
+    ("/api/v1/edge-types/{edge_type_id}/history", "after"): Cursor(
+        sort=("created_at",),
+        order=(SortOrder.DESC,),
+        values=("2999-01-01T00:00:00.000000+00:00",),
+        id=uuid.UUID(int=1),
+    ).encode(),
     ("/api/v1/users", "after"): Cursor(
         sort=("username",), order=(SortOrder.ASC,), values=("",), id=uuid.UUID(int=1)
     ).encode(),

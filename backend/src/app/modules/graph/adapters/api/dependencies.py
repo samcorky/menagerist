@@ -73,6 +73,7 @@ from app.modules.graph.application.list_shared_subtype_fields import (
     ListSharedSubtypeFields,
 )
 from app.modules.graph.application.list_subtypes import ListSubtypes
+from app.modules.graph.application.list_type_history import ListTypeHistory
 from app.modules.graph.application.map_nodes import MapNodes
 from app.modules.graph.application.plan_parent_change import PlanParentChange
 from app.modules.graph.application.preview_duplicate import PreviewDuplicate
@@ -349,6 +350,14 @@ def get_list_node_history_use_case(
 ) -> ListNodeHistory:
     """Provide the item history reader."""
     return ListNodeHistory(repos, guard)
+
+
+def get_list_type_history_use_case(
+    repos: Annotated[GraphRepos, Depends(get_graph_repos)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> ListTypeHistory:
+    """Provide the item type and connection type history reader."""
+    return ListTypeHistory(repos, guard)
 
 
 def get_summarise_changes_use_case(

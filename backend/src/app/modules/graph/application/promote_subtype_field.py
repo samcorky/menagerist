@@ -11,6 +11,7 @@ from app.modules.graph.application.field_definitions import (
     with_every_option,
 )
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_type
 from app.modules.graph.application.schema_meta import (
     NAMESPACE,
     archived_keys,
@@ -111,9 +112,11 @@ class PromoteSubtypeField(
                 self._guard.assert_can_modify(actor, subtype.owner_id)
                 own = _without_field(subtype.attributes_schema or {}, key)
                 check_meta_shape(own, inherited=inherited)
-                subtype.update(attributes_schema=own)
+                async with recording_type(repos, subtype, actor):
+                    subtype.update(attributes_schema=own)
                 await repos.node_types.save(subtype)
-            parent.update(attributes_schema=new_parent)
+            async with recording_type(repos, parent, actor):
+                parent.update(attributes_schema=new_parent)
             await repos.node_types.save(parent)
             await self._uow.commit()
         logger.info(

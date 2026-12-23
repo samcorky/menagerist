@@ -9,6 +9,7 @@ from app.modules.graph.application.choice_lists import check_list_refs, strip_li
 from app.modules.graph.application.parent_change import OnClash, OnDetach, ParentChange
 from app.modules.graph.application.parent_type import plan_type_update, with_inherited
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import recording_type
 from app.modules.graph.domain.errors import InvalidSchemaError, NodeTypeNotFoundError
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.domain.type_settings import TypeSettings
@@ -46,6 +47,8 @@ class UpdateNodeTypeCommand:
     # loses the fields it inherited: see `plan_parent_change`.
     on_clash: OnClash = field(default="refuse")
     on_detach: OnDetach = field(default="keep")
+    # Shared with the item rows a change rewrites, so the two read together.
+    run_id: uuid.UUID | None = field(default=None)
 
 
 class UpdateNodeType(CommandHandler[GraphUnitOfWork, UpdateNodeTypeCommand, NodeType]):
@@ -95,24 +98,26 @@ class UpdateNodeType(CommandHandler[GraphUnitOfWork, UpdateNodeTypeCommand, Node
                 ),
                 scope=self.scope(actor),
             )
-            node_type.update(
-                label=command.label,
-                description=command.description,
-                attributes_schema=plan.schema,
-                icon=command.icon,
-                colour=command.colour,
-                parent=command.parent,
-                settings=command.settings,
-            )
-            if command.clear_icon:
-                node_type.clear_icon()
-            if command.clear_colour:
-                node_type.clear_colour()
-            if command.clear_parent and command.parent is None:
-                node_type.clear_parent()
+            async with recording_type(repos, node_type, actor, run_id=command.run_id):
+                node_type.update(
+                    label=command.label,
+                    description=command.description,
+                    attributes_schema=plan.schema,
+                    icon=command.icon,
+                    colour=command.colour,
+                    parent=command.parent,
+                    settings=command.settings,
+                )
+                if command.clear_icon:
+                    node_type.clear_icon()
+                if command.clear_colour:
+                    node_type.clear_colour()
+                if command.clear_parent and command.parent is None:
+                    node_type.clear_parent()
 
             if plan.parent_type is not None and plan.parent_schema is not None:
-                plan.parent_type.update(attributes_schema=plan.parent_schema)
+                async with recording_type(repos, plan.parent_type, actor):
+                    plan.parent_type.update(attributes_schema=plan.parent_schema)
                 await repos.node_types.save(plan.parent_type)
             await repos.node_types.save(node_type)
             await self._uow.commit()

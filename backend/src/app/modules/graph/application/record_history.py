@@ -1,17 +1,21 @@
 """Writing history from a use case, in the same unit of work as the change."""
 
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.history import (
     ChangeCause,
     HistoryEntry,
     HistoryKind,
+    SubjectKind,
     connection_values,
     counts_as_own_edit,
+    edge_type_values,
     item_values,
+    node_type_values,
 )
+from app.modules.graph.domain.node_type import NodeType
 from app.shared_kernel.changes import changes_between, tracking
 from app.shared_kernel.content_filter import ContentFilter
 
@@ -20,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.edge_type import EdgeType
     from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.actor import Actor
@@ -169,6 +174,102 @@ async def recording_connection(
             repos,
             edge,
             HistoryKind.CONNECTION_UPDATED,
+            actor,
+            tracked.changes,
+            cause=cause,
+            run_id=run_id,
+        )
+
+
+def _type_subject(definition: NodeType | EdgeType) -> SubjectKind:
+    return (
+        SubjectKind.NODE_TYPE
+        if isinstance(definition, NodeType)
+        else SubjectKind.EDGE_TYPE
+    )
+
+
+def _type_values(definition: NodeType | EdgeType) -> dict[str, Any]:
+    if isinstance(definition, NodeType):
+        return node_type_values(definition)
+    return edge_type_values(definition)
+
+
+async def record_type(
+    repos: GraphRepos,
+    definition: NodeType | EdgeType,
+    kind: HistoryKind,
+    actor: Actor,
+    changes: Changes,
+    *,
+    cause: ChangeCause = ChangeCause.EDIT,
+    run_id: uuid.UUID | None = None,
+) -> None:
+    """Add an entry about an item type or connection type as it now stands."""
+    if repos.history is None:
+        return
+    await repos.history.add(
+        HistoryEntry.for_type(
+            definition,
+            _type_subject(definition),
+            kind,
+            actor,
+            changes,
+            cause=cause,
+            run_id=run_id,
+        )
+    )
+
+
+async def record_type_created(
+    repos: GraphRepos, definition: NodeType | EdgeType, actor: Actor
+) -> None:
+    """Record a new type, with everything it holds as new."""
+    await record_type(
+        repos,
+        definition,
+        HistoryKind.TYPE_CREATED,
+        actor,
+        changes_between({}, _type_values(definition)),
+    )
+
+
+async def record_type_deleted(
+    repos: GraphRepos, definition: NodeType | EdgeType, actor: Actor
+) -> None:
+    """Record a removal, keeping what the type was so the entry still reads."""
+    await record_type(
+        repos,
+        definition,
+        HistoryKind.TYPE_DELETED,
+        actor,
+        changes_between(_type_values(definition), {}),
+    )
+
+
+async def forget_type(repos: GraphRepos, type_id: uuid.UUID) -> None:
+    """Remove a type's entries when the type is deleted for good."""
+    if repos.history is not None:
+        await repos.history.purge_for_subject(type_id)
+
+
+@asynccontextmanager
+async def recording_type(
+    repos: GraphRepos,
+    definition: NodeType | EdgeType,
+    actor: Actor,
+    *,
+    cause: ChangeCause = ChangeCause.EDIT,
+    run_id: uuid.UUID | None = None,
+) -> AsyncIterator[None]:
+    """Record whatever the block changes on the type; nothing if it changes nothing."""
+    with tracking(lambda: _type_values(definition)) as tracked:
+        yield
+    if tracked.changes:
+        await record_type(
+            repos,
+            definition,
+            HistoryKind.TYPE_UPDATED,
             actor,
             tracked.changes,
             cause=cause,

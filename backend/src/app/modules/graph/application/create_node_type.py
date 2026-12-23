@@ -11,6 +11,7 @@ from app.modules.graph.application.parent_type import (
     with_inherited,
 )
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_type_created
 from app.modules.graph.application.schema_meta import check_meta_shape
 from app.modules.graph.domain.errors import (
     InvalidSchemaError,
@@ -108,6 +109,7 @@ class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, Node
             if attributes_schema is not None:
                 check_meta_shape(attributes_schema, inherited=inherited)
             await repos.node_types.add(node_type)
+            await record_type_created(repos, node_type, actor)
             await self._uow.commit()
             created = await with_inherited(repos, node_type, scope=self.scope(actor))
         logger.info("node type created", node_type_id=node_type.id, slug=command.slug)

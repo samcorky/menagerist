@@ -19,8 +19,10 @@ from app.modules.graph.domain.history import (
     ChangeCount,
     HistoryEntry,
     HistoryKind,
+    SubjectKind,
 )
 from app.modules.graph.domain.node import Node
+from app.modules.graph.domain.node_type import NodeType
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.paging import PageRequest, SortOrder
@@ -184,12 +186,65 @@ async def counts_what_the_person_did_not_do_themselves(repo: HistoryRepository) 
     assert later == []
 
 
+async def pages_a_types_entries_and_forgets_them(repo: HistoryRepository) -> None:
+    """A type's history is its own, kept to its owner, and goes with the type."""
+    type_a = NodeType.create(owner_id=OWNER, slug="film", label="Film")
+    type_b = NodeType.create(owner_id=OWNER, slug="book", label="Book")
+    first = HistoryEntry.for_type(
+        type_a,
+        SubjectKind.NODE_TYPE,
+        HistoryKind.TYPE_CREATED,
+        ACTOR,
+        {"label": {"new": "Film"}},
+    )
+    second = HistoryEntry.for_type(
+        type_a,
+        SubjectKind.NODE_TYPE,
+        HistoryKind.TYPE_UPDATED,
+        ACTOR,
+        {"label": {"old": "Film", "new": "Movie"}},
+    )
+    second = replace(second, at=first.at + timedelta(seconds=1))
+    other = HistoryEntry.for_type(
+        type_b, SubjectKind.NODE_TYPE, HistoryKind.TYPE_CREATED, ACTOR, {}
+    )
+    for entry in (first, second, other):
+        await repo.add(entry)
+    request = PageRequest(limit=10, after=None, sort="created_at", order=SortOrder.DESC)
+
+    page = await repo.page_for_subject(
+        SubjectKind.NODE_TYPE, type_a.id, scope=EVERYONE, page=request
+    )
+    wrong_kind = await repo.page_for_subject(
+        SubjectKind.EDGE_TYPE, type_a.id, scope=EVERYONE, page=request
+    )
+    strangers = await repo.page_for_subject(
+        SubjectKind.NODE_TYPE,
+        type_a.id,
+        scope=ContentFilter(user_id=uuid.UUID(int=9)),
+        page=request,
+    )
+    await repo.purge_for_subject(type_a.id)
+    after = await repo.page_for_subject(
+        SubjectKind.NODE_TYPE, type_a.id, scope=EVERYONE, page=request
+    )
+    kept = await repo.page_for_subject(
+        SubjectKind.NODE_TYPE, type_b.id, scope=EVERYONE, page=request
+    )
+
+    assert [e.id for e in page.items] == [second.id, first.id]
+    assert page.items[0].item_ids == ()
+    assert (wrong_kind.items, strangers.items, after.items) == ([], [], [])
+    assert [e.id for e in kept.items] == [other.id]
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
     purging_an_item_removes_all_that_concerns_it,
     pages_an_items_entries_by_time,
     counts_what_the_person_did_not_do_themselves,
+    pages_a_types_entries_and_forgets_them,
 )
 
 

@@ -182,6 +182,7 @@ NO_SCOPE_NEEDED: dict[type, dict[str, str]] = {
     HistoryRepository: {
         "add": "appends the entry for a change the use case has already checked",
         "purge_for_item": _PURGE,
+        "purge_for_subject": _PURGE,
     },
     MediaAssetRepository: {
         "add": _ADD,

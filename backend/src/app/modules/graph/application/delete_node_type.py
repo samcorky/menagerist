@@ -6,6 +6,7 @@ import structlog
 
 from app.modules.graph.application.parent_type import check_has_no_subtypes
 from app.modules.graph.application.permissions import GraphPermission
+from app.modules.graph.application.record_history import record_type_deleted
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import NodeTypeNotFoundError
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
@@ -50,6 +51,7 @@ class DeleteNodeType(CommandHandler[GraphUnitOfWork, DeleteNodeTypeCommand, None
             node_type.soft_delete()
 
             await repos.node_types.save(node_type)
+            await record_type_deleted(repos, node_type, actor)
             await repos.nodes.clear_type(
                 str(node_type.slug), scope=owner_scope(node_type.owner_id)
             )
