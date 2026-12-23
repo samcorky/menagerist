@@ -198,6 +198,29 @@ describe('a field whose type has changed since', () => {
 		expect(row.was).toBe('good');
 	});
 
+	it('words a picture or file by what happened to it', () => {
+		const media = (
+			action: HistoryEntryResponse['action'],
+			changes: HistoryEntryResponse['changes']
+		) => describeEntry(entry({ subject_kind: 'media', action, changes }), context);
+		const photo = { filename: { new: 'a.jpg' }, content_type: { new: 'image/jpeg' } };
+
+		expect(media('added', photo).title).toBe('Photo added: a.jpg');
+		expect(media('added', photo).rows).toEqual([]);
+		expect(
+			media('removed', { filename: { old: 'a.pdf' }, content_type: { old: 'application/pdf' } })
+				.title
+		).toBe('File removed: a.pdf');
+		expect(media('updated', { filename: { old: 'a.jpg', new: 'b.jpg' } }).title).toBe(
+			'File renamed: a.jpg to b.jpg'
+		);
+		expect(media('updated', { cover: { old: false, new: true } }).title).toBe('Made the cover');
+		expect(media('updated', { cover: { old: true, new: false } }).title).toBe(
+			'No longer the cover'
+		);
+		expect(media('updated', {}).title).toBe('File changed: a file');
+	});
+
 	it('knows which stored shapes each type holds', () => {
 		const typed = (type: string) => ({ title: 't', type }) as unknown as JsonSchemaProperty;
 
