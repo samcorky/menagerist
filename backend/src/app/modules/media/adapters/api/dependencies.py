@@ -8,6 +8,7 @@ from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.attach_target_access import (
     get_attach_target_access,
 )
+from app.entrypoints.api.shared.bridges.media_history import build_item_history
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.media.adapters.imaging.pillow_processor import PillowImageProcessor
@@ -54,7 +55,7 @@ def get_media_uow(
         async_sessionmaker[AsyncSession], Depends(get_session_factory)
     ],
 ) -> MediaUnitOfWork:
-    return create_media_uow(session_factory)
+    return create_media_uow(session_factory, build_item_history)
 
 
 async def get_media_repos(

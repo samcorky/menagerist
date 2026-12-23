@@ -24,6 +24,8 @@ class SubjectKind(StrEnum):
 
     ITEM = "item"
     CONNECTION = "connection"
+    # A picture or file kept on an item or connection; the subject is its asset.
+    MEDIA = "media"
 
 
 class HistoryKind(StrEnum):
@@ -36,6 +38,9 @@ class HistoryKind(StrEnum):
     CONNECTION_ADDED = "connection.added"
     CONNECTION_UPDATED = "connection.updated"
     CONNECTION_REMOVED = "connection.removed"
+    MEDIA_ADDED = "media.added"
+    MEDIA_UPDATED = "media.updated"
+    MEDIA_REMOVED = "media.removed"
 
 
 class ChangeCause(StrEnum):
@@ -115,6 +120,31 @@ class HistoryEntry(Identifiable, Owned):
             changes,
             cause,
             run_id,
+        )
+
+    @classmethod
+    def for_media(
+        cls,
+        asset_id: uuid.UUID,
+        owner_id: uuid.UUID | None,
+        item_ids: tuple[uuid.UUID, ...],
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes,
+        at: datetime,
+    ) -> HistoryEntry:
+        """An entry about a file kept on the items `item_ids`."""
+        return cls._about(
+            SubjectKind.MEDIA,
+            asset_id,
+            owner_id,
+            item_ids,
+            at,
+            kind,
+            actor,
+            changes,
+            ChangeCause.EDIT,
+            None,
         )
 
     @classmethod

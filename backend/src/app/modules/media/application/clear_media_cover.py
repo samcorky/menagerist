@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.record_media_history import record_media
+from app.modules.media.domain import media_history
 from app.modules.media.domain.errors import (
     MediaAssetNotFoundError,
     MediaAttachmentNotFoundError,
@@ -61,6 +63,17 @@ class ClearMediaCover(CommandHandler[MediaUnitOfWork, ClearMediaCoverCommand, No
 
             attachment.clear_attribute_key()
             await repos.attachments.update(attachment)
+            await record_media(
+                repos,
+                actor,
+                media_history.updated(
+                    asset,
+                    command.target_type,
+                    command.target_id,
+                    old={"cover": True},
+                    new={"cover": False},
+                ),
+            )
             await self._uow.commit()
 
         logger.info(

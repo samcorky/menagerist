@@ -57092,17 +57092,17 @@
           },
           "action": {
             "$ref": "#/components/schemas/HistoryAction",
-            "description": "What happened to it. Items are created, updated, deleted and restored; connections added, updated and removed."
+            "description": "What happened to it. Items are created, updated, deleted and restored; connections and files added, updated and removed."
           },
           "subject_kind": {
             "$ref": "#/components/schemas/SubjectKind",
-            "description": "An item or a connection."
+            "description": "An item, a connection, or a picture or file kept on one."
           },
           "subject_id": {
             "type": "string",
             "format": "uuid",
             "title": "Subject Id",
-            "description": "The item or connection changed."
+            "description": "The item, connection or file (its media asset) changed."
           },
           "item_ids": {
             "items": {
@@ -57111,7 +57111,7 @@
             },
             "type": "array",
             "title": "Item Ids",
-            "description": "The items concerned: the item, or both ends of a connection."
+            "description": "The items concerned: the item, or both ends of a connection (for a file, those it is kept on)."
           },
           "actor_id": {
             "type": "string",
@@ -66433,7 +66433,8 @@
         "type": "string",
         "enum": [
           "item",
-          "connection"
+          "connection",
+          "media"
         ],
         "title": "SubjectKind",
         "description": "What a history entry is about. Open to item types and other definitions."

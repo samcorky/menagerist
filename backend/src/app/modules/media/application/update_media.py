@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.media.application.permissions import MediaPermission
+from app.modules.media.application.record_media_history import record_media
+from app.modules.media.domain import media_history
 from app.modules.media.domain.errors import MediaAssetNotFoundError
 from app.modules.media.domain.media_asset import MediaAsset
 from app.modules.media.ports.unit_of_work import MediaUnitOfWork
@@ -40,8 +42,24 @@ class UpdateMedia(CommandHandler[MediaUnitOfWork, UpdateMediaCommand, MediaAsset
                     f"Media asset {command.asset_id} not found"
                 )
             self._guard.assert_can_modify(actor, asset.owner_id)
+            was = asset.filename
             asset.rename(command.filename)
             await repos.assets.save(asset)
+            if asset.filename != was:
+                for attachment in await repos.attachments.list_for_asset(
+                    asset.id, scope=self.scope(actor)
+                ):
+                    await record_media(
+                        repos,
+                        actor,
+                        media_history.updated(
+                            asset,
+                            attachment.target_type,
+                            attachment.target_id,
+                            old={"filename": was},
+                            new={"filename": asset.filename},
+                        ),
+                    )
             await self._uow.commit()
         logger.info(
             "media updated", asset_id=asset.id, filename=loggable(command.filename)

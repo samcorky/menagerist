@@ -1611,12 +1611,17 @@ class HistoryEntryResponse(BaseModel):
     id: uuid.UUID = Field(description="The entry's id.")
     action: HistoryAction = Field(
         description="What happened to it. Items are created, updated, deleted and "
-        + "restored; connections added, updated and removed."
+        + "restored; connections and files added, updated and removed."
     )
-    subject_kind: SubjectKind = Field(description="An item or a connection.")
-    subject_id: uuid.UUID = Field(description="The item or connection changed.")
+    subject_kind: SubjectKind = Field(
+        description="An item, a connection, or a picture or file kept on one."
+    )
+    subject_id: uuid.UUID = Field(
+        description="The item, connection or file (its media asset) changed."
+    )
     item_ids: list[uuid.UUID] = Field(
-        description="The items concerned: the item, or both ends of a connection."
+        description="The items concerned: the item, or both ends of a connection "
+        + "(for a file, those it is kept on)."
     )
     actor_id: uuid.UUID = Field(description="Who made the change.")
     via_token: bool = Field(description="Whether it was made with an access token.")
