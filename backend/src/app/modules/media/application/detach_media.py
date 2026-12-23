@@ -13,6 +13,7 @@ from app.modules.media.domain.errors import (
 )
 from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.media.domain.media_attachment import AttachmentKey, AttachmentTarget
+from app.modules.media.domain.media_history import Origin
 from app.modules.media.ports.unit_of_work import MediaUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -33,6 +34,8 @@ class DetachMediaCommand:
     target_type: AttachmentTarget
     target_id: uuid.UUID
     attribute_key: AttachmentKey | None = field(default=None)
+    # Set by an undo: why, which run and which entry it puts back.
+    origin: Origin | None = None
 
 
 class DetachMedia(CommandHandler[MediaUnitOfWork, DetachMediaCommand, None]):
@@ -86,6 +89,7 @@ class DetachMedia(CommandHandler[MediaUnitOfWork, DetachMediaCommand, None]):
                     command.target_id,
                     cover=attachment.attribute_key is AttachmentKey.COVER,
                 ),
+                command.origin,
             )
 
             remaining = await repos.attachments.list_for_asset(

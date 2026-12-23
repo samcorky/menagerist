@@ -14,6 +14,7 @@ from app.entrypoints.api.shared.bridges.collection_members import (
     CollectionsMembers,
     get_collection_members,
 )
+from app.entrypoints.api.shared.bridges.file_undo import MediaFileUndo, get_file_undo
 from app.entrypoints.api.shared.bridges.item_companions import (
     ItemCompanionCopier,
     get_item_companions,
@@ -279,6 +280,7 @@ def get_entry_undoer(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     update_node: Annotated[UpdateNode, Depends(get_update_node_use_case)],
     update_edge: Annotated[UpdateEdge, Depends(get_update_edge_use_case)],
+    files: Annotated[MediaFileUndo, Depends(get_file_undo)],
 ) -> EntryUndoer:
     return EntryUndoer(
         uow,
@@ -288,6 +290,7 @@ def get_entry_undoer(
         delete_edge=DeleteEdge(uow, guard),
         restore_node=RestoreNode(uow, guard),
         restore_edge=RestoreEdge(uow, guard),
+        files=files,
     )
 
 

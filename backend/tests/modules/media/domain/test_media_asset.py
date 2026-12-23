@@ -283,3 +283,34 @@ def test_an_asset_kept_from_a_source_remembers_which_and_its_copy_does_too() -> 
 
     assert (asset.source_provider, asset.source_ref) == ("tmdb", "poster.jpg")
     assert (copy.source_provider, copy.source_ref) == ("tmdb", "poster.jpg")
+
+
+def test_reclaim_puts_an_orphaned_asset_back() -> None:
+    """reclaim() changes status from ORPHANED to ATTACHED."""
+    asset = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="f.jpg",
+        content_type="image/jpeg",
+        size=1,
+        sha256="x",
+    )
+    asset.promote()
+    asset.orphan()
+
+    asset.reclaim()
+
+    assert asset.status is MediaStatus.ATTACHED
+
+
+def test_reclaim_raises_unless_orphaned() -> None:
+    """reclaim() raises ValidationError for an asset that is not orphaned."""
+    asset = MediaAsset.create(
+        owner_id=SYSTEM_ACTOR.id,
+        filename="f.jpg",
+        content_type="image/jpeg",
+        size=1,
+        sha256="x",
+    )
+
+    with pytest.raises(ValidationError, match="cannot reclaim"):
+        asset.reclaim()

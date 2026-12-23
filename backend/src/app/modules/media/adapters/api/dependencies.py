@@ -36,6 +36,7 @@ from app.modules.media.application.set_media_cover import SetMediaCover
 from app.modules.media.application.set_media_set import SetMediaSet
 from app.modules.media.application.setting_keys import REMOVE_PHOTO_LOCATION
 from app.modules.media.application.stage_media import StageMedia
+from app.modules.media.application.undo_media_change import UndoMediaChange
 from app.modules.media.application.update_media import UpdateMedia
 from app.modules.media.application.upload_and_attach_media import UploadAndAttachMedia
 from app.modules.media.ports.attach_target_access import AttachTargetAccess
@@ -192,6 +193,26 @@ def get_clear_media_cover_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ClearMediaCover:
     return ClearMediaCover(uow, guard)
+
+
+def get_undo_media_change_use_case(
+    uow: Annotated[MediaUnitOfWork, Depends(get_media_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    attach: Annotated[AttachMedia, Depends(get_attach_media_use_case)],
+    detach: Annotated[DetachMedia, Depends(get_detach_media_use_case)],
+    update: Annotated[UpdateMedia, Depends(get_update_media_use_case)],
+    set_cover: Annotated[SetMediaCover, Depends(get_set_media_cover_use_case)],
+    clear_cover: Annotated[ClearMediaCover, Depends(get_clear_media_cover_use_case)],
+) -> UndoMediaChange:
+    return UndoMediaChange(
+        uow,
+        guard,
+        attach=attach,
+        detach=detach,
+        update=update,
+        set_cover=set_cover,
+        clear_cover=clear_cover,
+    )
 
 
 def get_upload_and_attach_use_case(

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app.modules.graph.adapters.persistence.unit_of_work import build_graph_repos
-from app.modules.graph.domain.history import HistoryEntry, HistoryKind
+from app.modules.graph.domain.history import ChangeCause, HistoryEntry, HistoryKind
 from app.modules.media.domain.media_attachment import AttachmentTarget
 from app.modules.media.domain.media_history import MediaAction
 from app.shared_kernel.content_filter import ContentFilter
@@ -59,6 +59,9 @@ class GraphItemHistory:
                 actor,
                 change.changes,
                 datetime.now(UTC),
+                cause=ChangeCause(change.origin.cause),
+                run_id=change.origin.run_id,
+                undoes=change.origin.undoes,
             )
         )
 

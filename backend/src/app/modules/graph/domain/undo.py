@@ -40,6 +40,19 @@ class Skipped:
 
 
 @dataclass(frozen=True, kw_only=True)
+class FileUndone:
+    """What undoing a change to a file did.
+
+    A whole addition or removal reversed, or named fields put back, and what was left
+    alone.
+    """
+
+    reversed: bool = False
+    restored: tuple[str, ...] = ()
+    skipped: tuple[Skipped, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class UndoPlan:
     """The fields to put back (`REMOVE` for one to take away) and those left alone."""
 

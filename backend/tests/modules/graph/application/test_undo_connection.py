@@ -1,6 +1,7 @@
 """Undoing changes to a connection, or its addition or removal (#1328)."""
 
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
@@ -30,7 +31,7 @@ from app.modules.graph.domain.history import (
     HistoryKind,
     SubjectKind,
 )
-from app.modules.graph.domain.undo import SkipReason
+from app.modules.graph.domain.undo import FileUndone, SkipReason
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
@@ -266,3 +267,68 @@ async def test_a_run_reports_a_conflict_instead_of_stopping(
     outcome = await world.undo_run.handle(UndoRunCommand(run_id=run), PERSON)
 
     assert outcome.items[0].skipped[0].reason is SkipReason.NOT_ALLOWED
+
+
+async def test_a_file_entry_is_not_undoable_without_the_media_module() -> None:
+    """Where no file undo is wired, the entry is listed rather than failing."""
+    world = World()
+    a = await world.item("A")
+    entry = HistoryEntry.for_media(
+        uuid.uuid7(),
+        a.owner_id,
+        (a.id,),
+        HistoryKind.MEDIA_ADDED,
+        PERSON,
+        {"filename": {"new": "a.jpg"}},
+        datetime.now(UTC),
+    )
+    assert world.repos.history is not None
+    await world.repos.history.add(entry)
+
+    outcome = await world.undo.handle(
+        UndoItemChangeCommand(item_id=a.id, entry_id=entry.id), PERSON
+    )
+
+    assert outcome.skipped[0].reason is SkipReason.NOT_UNDOABLE
+
+
+class _Files:
+    """A file undo that reports one file put back."""
+
+    async def undo(
+        self, entry: HistoryEntry, actor: Actor, run_id: uuid.UUID | None
+    ) -> FileUndone:
+        return FileUndone(reversed=True)
+
+
+async def test_a_file_entry_goes_to_the_file_undo_when_it_is_wired() -> None:
+    """The graph hands the entry on and reports what came back."""
+    world = World()
+    a = await world.item("A")
+    entry = HistoryEntry.for_media(
+        uuid.uuid7(),
+        a.owner_id,
+        (a.id,),
+        HistoryKind.MEDIA_REMOVED,
+        PERSON,
+        {"filename": {"old": "a.jpg"}},
+        datetime.now(UTC),
+    )
+    assert world.repos.history is not None
+    await world.repos.history.add(entry)
+    undoer = EntryUndoer(
+        world.uow,
+        GUARD,
+        update_node=UpdateNode(world.uow, GUARD),
+        update_edge=UpdateEdge(world.uow, GUARD),
+        delete_edge=DeleteEdge(world.uow, GUARD),
+        restore_node=RestoreNode(world.uow, GUARD),
+        restore_edge=RestoreEdge(world.uow, GUARD),
+        files=_Files(),
+    )
+
+    outcome = await UndoItemChange(world.uow, GUARD, undoer).handle(
+        UndoItemChangeCommand(item_id=a.id, entry_id=entry.id), PERSON
+    )
+
+    assert outcome.reversed

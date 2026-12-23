@@ -9,6 +9,7 @@ from app.modules.media.application.record_media_history import record_media
 from app.modules.media.domain import media_history
 from app.modules.media.domain.errors import MediaAssetNotFoundError
 from app.modules.media.domain.media_asset import MediaAsset
+from app.modules.media.domain.media_history import Origin
 from app.modules.media.ports.unit_of_work import MediaUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -26,6 +27,8 @@ class UpdateMediaCommand:
 
     asset_id: uuid.UUID
     filename: str
+    # Set by an undo: why, which run and which entry it puts back.
+    origin: Origin | None = None
 
 
 class UpdateMedia(CommandHandler[MediaUnitOfWork, UpdateMediaCommand, MediaAsset]):
@@ -59,6 +62,7 @@ class UpdateMedia(CommandHandler[MediaUnitOfWork, UpdateMediaCommand, MediaAsset
                             old={"filename": was},
                             new={"filename": asset.filename},
                         ),
+                        command.origin,
                     )
             await self._uow.commit()
         logger.info(

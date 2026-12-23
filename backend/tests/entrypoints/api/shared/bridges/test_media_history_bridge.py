@@ -1,6 +1,7 @@
 """The media-to-graph bridge for history: files on an item show in its history."""
 
 import uuid
+from dataclasses import replace
 
 from app.entrypoints.api.shared.bridges.media_history import GraphItemHistory
 from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
@@ -19,11 +20,11 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
 from app.modules.graph.domain.edge import Edge
-from app.modules.graph.domain.history import HistoryKind, SubjectKind
+from app.modules.graph.domain.history import ChangeCause, HistoryKind, SubjectKind
 from app.modules.graph.domain.node import Node
 from app.modules.graph.ports.unit_of_work import GraphRepos
 from app.modules.media.domain.media_attachment import AttachmentTarget
-from app.modules.media.domain.media_history import MediaAction, MediaChange
+from app.modules.media.domain.media_history import MediaAction, MediaChange, Origin
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.content_filter import ContentFilter
 
@@ -119,3 +120,21 @@ async def test_nothing_is_written_where_no_history_is_kept() -> None:
     )
 
     assert repos.history is None
+
+
+async def test_an_undo_is_recorded_with_what_it_puts_back() -> None:
+    """The origin of a change carries the cause, run and entry onto the entry."""
+    repos = build_in_memory_graph_repos()
+    assert repos.history is not None
+    node = Node.create(owner_id=ALICE, name="Item", type=None)
+    await repos.nodes.add(node)
+    run, undone = uuid.uuid7(), uuid.uuid7()
+    change = replace(
+        _change(AttachmentTarget.NODE, node.id, MediaAction.ADDED),
+        origin=Origin(cause="undo", run_id=run, undoes=undone),
+    )
+
+    await GraphItemHistory(repos).record(change, SYSTEM_ACTOR)
+
+    (entry,) = await repos.history.list_for_item(node.id, scope=ContentFilter.of(ALICE))
+    assert (entry.cause, entry.run_id, entry.undoes) == (ChangeCause.UNDO, run, undone)
