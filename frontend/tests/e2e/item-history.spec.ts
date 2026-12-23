@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { ownedData, uniqueName } from './helpers';
-import { itemWithPhoto } from './photo-helpers';
+import { itemWithPhoto, photo } from './photo-helpers';
 
 /** An item's History card: closed until asked, then newest first (#1068). */
 const { makeItem, cleanUp } = ownedData();
@@ -228,4 +228,43 @@ test('a photo taken off an item can be put back from the history', async ({ page
 		await card.scrollIntoViewIfNeeded();
 		await card.screenshot({ path: `${shots}/phone-history-undo-photo.png` });
 	}
+});
+
+test('a photo taken off a connection can be put back from the history', async ({
+	page,
+	request
+}) => {
+	const first = await makeItem(request, uniqueName('Edge photo'));
+	const second = await makeItem(request, uniqueName('Edge photo'));
+	const made = await request.post('/api/v1/edges', {
+		data: { source_id: first.id, target_id: second.id, type: 'owns' }
+	});
+	expect(made.ok(), await made.text()).toBeTruthy();
+	const edge = (await made.json()) as { id: string };
+	const attached = await request.post('/api/v1/media/attachments', {
+		multipart: {
+			file: { name: 'big.png', mimeType: 'image/png', buffer: photo(1500, 1000) },
+			target_type: 'edge',
+			target_id: edge.id
+		}
+	});
+	expect(attached.ok(), await attached.text()).toBeTruthy();
+	const assetId = ((await attached.json()) as { asset_id: string }).asset_id;
+	const detached = await request.delete(
+		`/api/v1/media/${assetId}/attachments?target_type=edge&target_id=${edge.id}`
+	);
+	expect(detached.ok(), await detached.text()).toBeTruthy();
+
+	await page.goto(`/items/${first.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+	const newest = card.getByRole('listitem').first();
+	await expect(newest).toContainText('Photo removed: big.png');
+	await newest.getByRole('button', { name: 'Undo this change' }).click();
+	await newest.getByRole('button', { name: 'Undo', exact: true }).click();
+
+	await expect(page.getByText('File put back on the item')).toBeVisible();
+	const held = await request.get(`/api/v1/edges/${edge.id}/media`);
+	expect(held.ok(), await held.text()).toBeTruthy();
+	expect(JSON.stringify(await held.json())).toContain(assetId);
 });

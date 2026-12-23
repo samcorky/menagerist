@@ -296,6 +296,28 @@ async def lists_one_runs_entries_oldest_first(repo: HistoryRepository) -> None:
     assert len(await repo.list_for_run(run, scope=EVERYONE)) == 3
 
 
+async def keeps_what_a_file_was_attached_to(repo: HistoryRepository) -> None:
+    """A file's entry says which item or connection it was on."""
+    item = _item()
+    target = uuid.uuid7()
+    entry = HistoryEntry.for_media(
+        uuid.uuid7(),
+        OWNER,
+        (item.id,),
+        HistoryKind.MEDIA_ADDED,
+        ACTOR,
+        {"filename": {"new": "a.jpg"}},
+        datetime.now(UTC),
+        target_id=target,
+    )
+    await repo.add(entry)
+
+    found = await repo.get(entry.id, scope=EVERYONE)
+
+    assert found is not None
+    assert found.target_id == target
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
@@ -305,6 +327,7 @@ SCENARIOS = (
     pages_a_types_entries_and_forgets_them,
     gets_one_entry_and_keeps_what_it_undoes,
     lists_one_runs_entries_oldest_first,
+    keeps_what_a_file_was_attached_to,
 )
 
 

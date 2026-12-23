@@ -16,6 +16,7 @@ from app.modules.media.application.undo_media_change import (
     UndoMediaChangeCommand,
     UndoMediaOutcome,
 )
+from app.modules.media.domain.media_attachment import AttachmentTarget
 from app.modules.media.domain.media_history import MediaAction
 from app.shared_kernel.actor import SYSTEM_ACTOR
 
@@ -32,8 +33,12 @@ class _Recording:
         return self.outcome
 
 
-def _entry(items: tuple[uuid.UUID, ...], kind: HistoryKind) -> HistoryEntry:
-    return HistoryEntry(
+def _entry(
+    items: tuple[uuid.UUID, ...],
+    kind: HistoryKind,
+    target: uuid.UUID | None = None,
+) -> HistoryEntry:
+    entry = HistoryEntry(
         id=uuid.uuid7(),
         owner_id=None,
         subject_kind=SubjectKind.MEDIA,
@@ -48,6 +53,10 @@ def _entry(items: tuple[uuid.UUID, ...], kind: HistoryKind) -> HistoryEntry:
         at=datetime.now(UTC),
         undoes=None,
     )
+    entry.target_id = (
+        target if target is not None else (items[0] if len(items) == 1 else None)
+    )
+    return entry
 
 
 async def test_an_entry_about_an_item_goes_to_the_media_use_case() -> None:
@@ -75,8 +84,21 @@ async def test_an_entry_about_an_item_goes_to_the_media_use_case() -> None:
     ]
 
 
-async def test_a_connections_file_is_not_undoable() -> None:
-    """The entry names both ends but not the connection, so it cannot be found."""
+async def test_a_connections_file_goes_to_the_media_use_case_as_a_connection() -> None:
+    """The entry names the connection, so it can be found again."""
+    edge = uuid.uuid7()
+    media = _Recording(UndoMediaOutcome(reversed=True))
+    entry = _entry((uuid.uuid7(), uuid.uuid7()), HistoryKind.MEDIA_ADDED, edge)
+
+    done = await MediaFileUndo(media).undo(entry, SYSTEM_ACTOR, None)  # type: ignore[arg-type]
+
+    (command,) = media.commands
+    assert (command.target_type, command.target_id) == (AttachmentTarget.EDGE, edge)
+    assert done.reversed
+
+
+async def test_an_entry_that_does_not_say_what_it_was_on_is_not_undoable() -> None:
+    """Entries from before the target was kept cannot be found again."""
     media = _Recording(UndoMediaOutcome())
     entry = _entry((uuid.uuid7(), uuid.uuid7()), HistoryKind.MEDIA_ADDED)
 

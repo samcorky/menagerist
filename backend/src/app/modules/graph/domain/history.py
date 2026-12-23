@@ -85,6 +85,8 @@ class HistoryEntry(Identifiable, Owned):
     at: datetime
     # The entry this one puts back, when it is an undo.
     undoes: uuid.UUID | None = None
+    # For a file: the item or connection it was on, which `item_ids` cannot name.
+    target_id: uuid.UUID | None = None
 
     @classmethod
     def for_item(
@@ -154,9 +156,10 @@ class HistoryEntry(Identifiable, Owned):
         cause: ChangeCause = ChangeCause.EDIT,
         run_id: uuid.UUID | None = None,
         undoes: uuid.UUID | None = None,
+        target_id: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about a file kept on the items `item_ids`."""
-        return cls._about(
+        entry = cls._about(
             SubjectKind.MEDIA,
             asset_id,
             owner_id,
@@ -169,6 +172,8 @@ class HistoryEntry(Identifiable, Owned):
             run_id,
             undoes,
         )
+        entry.target_id = target_id
+        return entry
 
     @classmethod
     def for_type(

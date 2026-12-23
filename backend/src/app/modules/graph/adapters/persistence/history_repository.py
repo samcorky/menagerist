@@ -42,6 +42,7 @@ def _to_domain(model: HistoryEntryModel) -> HistoryEntry:
         changes=model.changes,
         at=model.at,
         undoes=model.undoes,
+        target_id=model.target_id,
     )
 
 
@@ -68,6 +69,7 @@ class SqlAlchemyHistoryRepository:
                 changes=entry.changes,
                 at=entry.at,
                 undoes=entry.undoes,
+                target_id=entry.target_id,
             )
         )
 
