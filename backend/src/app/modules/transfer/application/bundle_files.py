@@ -17,7 +17,6 @@ from app.modules.transfer.application.pipeline import (
 )
 from app.modules.transfer.domain.bundle import (
     BUNDLE_FORMAT,
-    MAX_ITEMS,
     Bundle,
     preset_refs,
     unportable_condition,
@@ -65,6 +64,8 @@ class ExportBundleQuery:
     item_type_ids: list[uuid.UUID] = field(default_factory=list)
     relationship_type_ids: list[uuid.UUID] = field(default_factory=list)
     item_ids: list[uuid.UUID] = field(default_factory=list)
+    # A condition tree, as the item search takes it: every item it matches.
+    item_query: Mapping[str, Any] | None = None
     collection_ids: list[uuid.UUID] = field(default_factory=list)
     format: str = BUNDLE_FORMAT
 
@@ -162,6 +163,7 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
             or request.item_type_ids
             or request.relationship_type_ids
             or request.item_ids
+            or request.item_query is not None
             or request.collection_ids
         ):
             raise InvalidBundleError("Choose something to export.")
@@ -170,14 +172,15 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
         )
         _refuse_unportable(collections)
         # A manual collection brings its items, so the file stands alone.
-        item_ids = _with_ids(
-            request.item_ids, (ref for c in collections for ref in c.item_refs)
+        matched = (
+            []
+            if request.item_query is None
+            else await self._graph.find_item_ids(request.item_query)
         )
-        if len(item_ids) > MAX_ITEMS:
-            raise InvalidBundleError(
-                f"A file holds at most {MAX_ITEMS} items; this export has "
-                + f"{len(item_ids)}. Choose fewer items or collections."
-            )
+        item_ids = _with_ids(
+            [*request.item_ids, *matched],
+            (ref for c in collections for ref in c.item_refs),
+        )
         items = await self._graph.read_items(item_ids)
         connections = await self._graph.read_connections(item_ids)
         # Items and connections bring the types they use, so the file stands alone.
@@ -200,6 +203,8 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
         return codec.encode(
             Bundle(
                 id=codec.format,
+                item_limit=len(items),
+                connection_limit=len(connections),
                 presets=tuple(presets),
                 relationship_types=tuple(relationship_types),
                 item_types=tuple(item_types),

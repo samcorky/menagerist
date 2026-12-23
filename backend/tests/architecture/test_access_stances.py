@@ -255,6 +255,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "graph.SearchNodeCounts",
         "graph.MapNodes",
         "graph.SearchNodes",
+        "graph.ListMatchingItemIds",
         "graph.SearchEdges",
         "graph.RestoreNode",
         "graph.UpdateEdge",

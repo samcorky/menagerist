@@ -6,6 +6,8 @@ from typing import Any
 from app.modules.transfer.domain.bundle import (
     BUNDLE_FORMAT,
     BUNDLE_VERSION,
+    MAX_FILE_CONNECTIONS,
+    MAX_FILE_ITEMS,
     PRESETS_ONLY_VERSION,
     REF_PATTERN,
     REF_RULE,
@@ -333,6 +335,8 @@ class MenageristBundleCodec:
             raise InvalidBundleError(f"the file has unknown keys {sorted(unknown)}")
         bundle = Bundle(
             id=BUNDLE_FORMAT,
+            item_limit=MAX_FILE_ITEMS,
+            connection_limit=MAX_FILE_CONNECTIONS,
             presets=tuple(
                 _preset(raw, n) for n, raw in enumerate(_section(data, "presets"))
             ),

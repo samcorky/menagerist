@@ -14,9 +14,9 @@ from app.modules.transfer.application.bundle_files import (
     PlanBundleImport,
 )
 from app.modules.transfer.application.codecs import CodecRegistry
-from app.modules.transfer.domain.bundle import MAX_ITEMS, BundleCollection
+from app.modules.transfer.domain.bundle import MAX_ITEMS
 from app.modules.transfer.domain.entity_kind import EntityKind
-from app.modules.transfer.domain.errors import InvalidBundleError, UnknownFormatError
+from app.modules.transfer.domain.errors import UnknownFormatError
 from app.modules.transfer.domain.plan import PlanAction
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
@@ -176,28 +176,51 @@ async def test_an_export_gives_each_place_only_as_precisely_as_its_field(
     assert [c["attributes"] for c in exported["connections"]] == [{"spot": rounded}]
 
 
-class _BigCollection:
-    """A collection target whose one collection holds more items than a file can."""
-
-    async def read_collections(
-        self,
-        collection_ids: Any,  # noqa: ANN401
-    ) -> list[BundleCollection]:
-        return [
-            BundleCollection(
-                ref=str(collection_ids[0]),
-                name="Everything",
-                item_refs=tuple(str(uuid.uuid7()) for _ in range(MAX_ITEMS + 1)),
-            )
-        ]
-
-
-async def test_a_collection_with_too_many_items_is_refused_before_reading(
+async def test_more_items_than_a_small_bundle_hold_export_and_import_again(
     shared: Shared,
 ) -> None:
-    """The cap counts the items a collection brings, before any are read."""
-    t = shared.targets(ALICE)
-    export = ExportBundle(GUARD, CODECS, t.presets, t.graph, _BigCollection())  # type: ignore[arg-type]
+    """A search's matches are not held to an example pack's limit, out or in."""
+    many = MAX_ITEMS + 1
+    data = {
+        "format": "menagerist-bundle",
+        "version": 3,
+        "items": [{"ref": f"i{n}", "name": f"Item {n}"} for n in range(many)],
+    }
+    await _import(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
 
-    with pytest.raises(InvalidBundleError, match="at most 500 items"):
-        await export.handle(ExportBundleQuery(collection_ids=[uuid.uuid7()]), ALICE)
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(item_query={"v": 1, "where": None}), ALICE
+    )
+    replan = await _plan(shared, BOB).handle(BundleFileRequest(data=exported), BOB)
+
+    assert len(exported["items"]) == many
+    assert not replan.blockers
+
+
+async def test_a_search_exports_the_items_it_finds_and_only_the_persons_own(
+    shared: Shared,
+) -> None:
+    """The matches of a query come with the ones asked for by id, and never twice."""
+    data = {
+        "format": "menagerist-bundle",
+        "version": 3,
+        "items": [{"ref": n, "name": f"{n} blue"} for n in "abc"]
+        + [{"ref": "d", "name": "d red"}],
+    }
+    await _import(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+    await _import(shared, BOB).handle(BundleFileRequest(data=data), BOB)
+    mine = await shared.graph_repos.nodes.list(
+        scope=ContentFilter.of(ALICE.id), after=None, limit=10
+    )
+    first = next(n for n in mine if n.name == "a blue")
+    blue = {"v": 1, "where": {"op": "and", "children": [{"kind": "text", "q": "blue"}]}}
+
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(item_ids=[first.id], item_query=blue), ALICE
+    )
+
+    assert sorted(i["name"] for i in exported["items"]) == [
+        "a blue",
+        "b blue",
+        "c blue",
+    ]

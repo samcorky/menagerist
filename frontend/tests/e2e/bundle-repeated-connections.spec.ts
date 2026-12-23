@@ -38,9 +38,9 @@ test('a pair connected twice is connected twice after an export and an import', 
 		expect(made.status(), await made.text()).toBe(201);
 	}
 
-	const exported = await request.get(
-		`/api/v1/bundles/export?item_ids=${poster.id}&item_ids=${shop.id}`
-	);
+	const exported = await request.post('/api/v1/bundles/export', {
+		data: { item_ids: [poster.id, shop.id] }
+	});
 	expect(exported.status(), await exported.text()).toBe(200);
 	const file = (await exported.json()) as {
 		items: { name: string }[];

@@ -129,6 +129,10 @@ from app.modules.graph.application.get_edge_type import GetEdgeType, GetEdgeType
 from app.modules.graph.application.get_node import GetNode, GetNodeQuery
 from app.modules.graph.application.get_node_type import GetNodeType, GetNodeTypeQuery
 from app.modules.graph.application.list_edges import ListEdges, ListEdgesQuery
+from app.modules.graph.application.list_matching_item_ids import (
+    ListMatchingItemIds,
+    ListMatchingItemIdsQuery,
+)
 from app.modules.graph.application.purge_edge import PurgeEdge, PurgeEdgeCommand
 from app.modules.graph.application.purge_node import PurgeNode, PurgeNodeCommand
 from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
@@ -929,6 +933,13 @@ class GraphPackTarget:
                     )
                 )
         return found
+
+    async def find_item_ids(self, query: Mapping[str, Any]) -> list[uuid.UUID]:
+        """Return the id of each of the person's items `query` matches."""
+        async with self._stores.read() as repos:
+            return await ListMatchingItemIds(repos, self._access).handle(
+                ListMatchingItemIdsQuery(query=query), self._actor
+            )
 
     async def read_connections(
         self, item_ids: Sequence[uuid.UUID]
