@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.collections.domain.collection_history import (
     CollectionAction,
+    CollectionCause,
     CollectionChange,
     collection_values,
 )
@@ -28,6 +29,8 @@ async def record_collection(
     *,
     at: datetime | None = None,
     run_id: uuid.UUID | None = None,
+    cause: CollectionCause = CollectionCause.EDIT,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Add the entry in the same unit of work, where history is kept at all."""
     if repos.history is None:
@@ -40,6 +43,8 @@ async def record_collection(
             changes=changes,
             at=at or collection.updated_at,
             run_id=run_id,
+            cause=cause,
+            undoes=undoes,
         ),
         actor,
     )

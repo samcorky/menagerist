@@ -9,7 +9,11 @@ from app.modules.presets.application.preset_definitions import check_definition
 from app.modules.presets.application.record_preset_history import record_preset
 from app.modules.presets.domain.errors import PresetNotFoundError
 from app.modules.presets.domain.preset import Preset
-from app.modules.presets.domain.preset_history import PresetAction, preset_values
+from app.modules.presets.domain.preset_history import (
+    PresetAction,
+    PresetCause,
+    preset_values,
+)
 from app.modules.presets.ports.unit_of_work import PresetUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.changes import tracking
@@ -33,6 +37,8 @@ class UpdatePresetCommand:
     label: str | None = field(default=None)
     description: str | None = field(default=None)
     definition: dict[str, Any] | None = field(default=None)
+    cause: PresetCause = field(default=PresetCause.EDIT)
+    undoes: uuid.UUID | None = field(default=None)
 
 
 class UpdatePreset(CommandHandler[PresetUnitOfWork, UpdatePresetCommand, Preset]):
@@ -60,7 +66,13 @@ class UpdatePreset(CommandHandler[PresetUnitOfWork, UpdatePresetCommand, Preset]
             await repos.presets.save(preset)
             if tracked.changes:
                 await record_preset(
-                    repos, actor, preset, PresetAction.UPDATED, tracked.changes
+                    repos,
+                    actor,
+                    preset,
+                    PresetAction.UPDATED,
+                    tracked.changes,
+                    cause=command.cause,
+                    undoes=command.undoes,
                 )
             await self._uow.commit()
         logger.info("preset updated", preset_id=command.preset_id)

@@ -29,6 +29,12 @@ class CollectionHistory(Protocol):
         """One page of the collection's entries in `scope`, newest first."""
         ...
 
+    async def get(
+        self, collection_id: uuid.UUID, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> CollectionHistoryEntry | None:
+        """One entry about the collection in `scope`, or `None`."""
+        ...
+
     async def purge(self, collection_id: uuid.UUID) -> None:
         """Remove every entry of a collection that is deleted for good."""
         ...

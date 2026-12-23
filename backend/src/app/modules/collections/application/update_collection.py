@@ -19,6 +19,7 @@ from app.modules.collections.application.record_collection_history import (
 from app.modules.collections.domain.collection import Collection, CollectionKind
 from app.modules.collections.domain.collection_history import (
     CollectionAction,
+    CollectionCause,
     collection_values,
 )
 from app.modules.collections.domain.errors import (
@@ -64,6 +65,8 @@ class UpdateCollectionCommand:
     summary: list[dict[str, Any]] | None = None
     reset_summary: bool = False
     favourite: bool | None = None
+    cause: CollectionCause = CollectionCause.EDIT
+    undoes: uuid.UUID | None = None
 
 
 class UpdateCollection(
@@ -185,6 +188,8 @@ class UpdateCollection(
                 collection,
                 CollectionAction.UPDATED,
                 tracked.changes,
+                cause=command.cause,
+                undoes=command.undoes,
             )
 
     @staticmethod

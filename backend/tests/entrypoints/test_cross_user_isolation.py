@@ -591,6 +591,8 @@ class Seed:
     bulk_run: str
     film_entry: str
     edge_type_entry: str
+    collection_entry: str
+    preset_entry: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -655,6 +657,8 @@ _CSV_IMPORT: dict[str, Any] = {
 BODIES: dict[str, Callable[[Seed], dict[str, Any]]] = {
     "UpdateNodeRequest": lambda s: {"json": {"name": "Stolen"}},
     "UndoRequest": lambda s: {"json": {"fields": ["tags"]}},
+    "CollectionUndoRequest": lambda s: {"json": {"fields": ["description"]}},
+    "PresetUndoRequest": lambda s: {"json": {"fields": ["description"]}},
     "CreateAreaRequest": lambda s: {
         "json": {"name": "Mine", "outline": [[[[0, 0], [1, 0], [1, 1], [0, 0]]]]}
     },
@@ -1342,6 +1346,17 @@ class World:
                 },
             )
         )
+        # One change to the preset and the collection, to be undone.
+        for kind, ident in (
+            ("presets", preset["id"]),
+            ("collections", collection["id"]),
+        ):
+            changed = a.patch(f"/api/v1/{kind}/{ident}", json={"description": "Seeded"})
+            assert changed.status_code == 200, changed.text
+        preset_entry = a.get(f"/api/v1/presets/{preset['id']}/history").json()[0]["id"]
+        collection_entry = a.get(
+            f"/api/v1/collections/{collection['id']}/history"
+        ).json()[0]["id"]
         area = _created(
             a.post(
                 "/api/v1/areas",
@@ -1364,6 +1379,8 @@ class World:
             bulk_run=bulk_run,
             film_entry=film_entry,
             edge_type_entry=edge_type_entry,
+            collection_entry=collection_entry,
+            preset_entry=preset_entry,
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],
@@ -1788,6 +1805,10 @@ def _aim_at_type_entry(case: Case, values: dict[str, str], seed: Seed) -> None:
         values["history_entry_id"] = seed.film_entry
     elif "/edge-types/" in case.template and "history_entry_id" in values:
         values["history_entry_id"] = seed.edge_type_entry
+    elif "/collections/" in case.template and "history_entry_id" in values:
+        values["history_entry_id"] = seed.collection_entry
+    elif "/presets/" in case.template and "history_entry_id" in values:
+        values["history_entry_id"] = seed.preset_entry
 
 
 def _aim_at_run(case: Case, values: dict[str, str], seed: Seed) -> None:

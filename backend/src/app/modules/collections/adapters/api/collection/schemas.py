@@ -25,9 +25,13 @@ from app.modules.collections.domain.collection_history import (
 )
 from app.modules.collections.domain.errors import InvalidDefinitionError
 from app.platform.request_model import RequestModel
+from app.shared_kernel.undo import SkipReason
 
 if TYPE_CHECKING:
     from app.modules.collections.application.get_collection import CollectionSummary
+    from app.modules.collections.application.undo_collection_change import (
+        CollectionUndoOutcome,
+    )
     from app.modules.collections.domain.collection import Collection
 
 _DEFINITION_EXAMPLE: dict[str, Any] = {
@@ -423,4 +427,66 @@ class CollectionHistoryEntryResponse(BaseModel):
             changes=entry.changes,
             undoes=entry.undoes,
             created_at=entry.at,
+        )
+
+
+class CollectionUndoRequest(RequestModel):
+    """Which of an entry's changes to put back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"fields": ["name"]}]})
+
+    fields: list[str] | None = Field(
+        default=None,
+        max_length=200,
+        description="Only these changed fields (as the entry names them); every "
+        + "change that still stands when omitted.",
+    )
+
+
+class CollectionUndoSkipped(BaseModel):
+    """A change left alone, and why."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"field": "name", "reason": "changed_since"}]}
+    )
+
+    field: str = Field(description="The changed field, as the entry names it.")
+    reason: SkipReason = Field(
+        description="`changed_since`: it has changed again. `not_undoable`: it "
+        + "cannot be set back. `not_allowed`: putting it back was refused."
+    )
+
+
+class CollectionUndoResponse(BaseModel):
+    """What an undo put back and what it left alone."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                    "collection_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e40",
+                    "restored": ["description"],
+                    "skipped": [{"field": "name", "reason": "changed_since"}],
+                }
+            ]
+        }
+    )
+
+    entry_id: uuid.UUID = Field(description="The entry that was undone.")
+    collection_id: uuid.UUID = Field(description="The collection it changed.")
+    restored: list[str] = Field(description="The fields put back.")
+    skipped: list[CollectionUndoSkipped] = Field(description="The fields left alone.")
+
+    @classmethod
+    def from_domain(cls, outcome: CollectionUndoOutcome) -> CollectionUndoResponse:
+        """Build from the outcome of an undo."""
+        return cls(
+            entry_id=outcome.entry_id,
+            collection_id=outcome.collection_id,
+            restored=list(outcome.restored),
+            skipped=[
+                CollectionUndoSkipped(field=s.field, reason=s.reason)
+                for s in outcome.skipped
+            ],
         )

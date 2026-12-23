@@ -17,6 +17,7 @@ from app.modules.presets.application.delete_preset import DeletePreset
 from app.modules.presets.application.get_preset import GetPreset
 from app.modules.presets.application.list_preset_history import ListPresetHistory
 from app.modules.presets.application.list_presets import ListPresets
+from app.modules.presets.application.undo_preset_change import UndoPresetChange
 from app.modules.presets.application.update_preset import UpdatePreset
 from app.modules.presets.ports.unit_of_work import PresetRepos, PresetUnitOfWork
 from app.platform.database import get_session_factory
@@ -62,6 +63,14 @@ def get_list_preset_history_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListPresetHistory:
     return ListPresetHistory(repos, guard)
+
+
+def get_undo_preset_change_use_case(
+    uow: Annotated[PresetUnitOfWork, Depends(get_preset_uow)],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    update: Annotated[UpdatePreset, Depends(get_update_preset_use_case)],
+) -> UndoPresetChange:
+    return UndoPresetChange(uow, guard, update)
 
 
 def get_get_preset_use_case(

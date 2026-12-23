@@ -21,10 +21,11 @@ class PresetAction(StrEnum):
 
 
 class PresetCause(StrEnum):
-    """Why: a person's edit, or an import of presets."""
+    """Why: a person's edit, an import of presets, or putting a change back."""
 
     EDIT = "edit"
     IMPORT = "import"
+    UNDO = "undo"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -37,6 +38,7 @@ class PresetChange:
     changes: Changes
     at: datetime
     cause: PresetCause = PresetCause.EDIT
+    undoes: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -51,6 +53,7 @@ class PresetHistoryEntry:
     cause: PresetCause
     changes: Changes = field(default_factory=dict)
     at: datetime
+    undoes: uuid.UUID | None = None
 
 
 def preset_values(preset: Preset) -> dict[str, Any]:

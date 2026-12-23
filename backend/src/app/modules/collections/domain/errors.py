@@ -22,3 +22,11 @@ class InvalidDefinitionError(InvalidCollectionError):
     def __init__(self, message: str, *, path: str = "") -> None:
         super().__init__(f"{path}: {message}" if path else message)
         self.path = path
+
+
+class HistoryEntryNotFoundError(NotFoundError):
+    """Raised when a requested history entry does not exist for the collection."""
+
+
+class NotUndoableError(ValidationError):
+    """Raised when an entry is not a change that can be put back."""

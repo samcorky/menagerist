@@ -12,8 +12,10 @@ from app.modules.presets.domain.preset_history import (
     PresetHistoryEntry,
 )
 from app.platform.request_model import RequestModel
+from app.shared_kernel.undo import SkipReason
 
 if TYPE_CHECKING:
+    from app.modules.presets.application.undo_preset_change import PresetUndoOutcome
     from app.modules.presets.domain.preset import Preset
 
 _PRESET_EXAMPLE: dict[str, Any] = {
@@ -168,6 +170,10 @@ class PresetHistoryEntryResponse(BaseModel):
         description="Each changed value with what it was (`old`) and became (`new`); "
         + "a missing `old` means added and a missing `new` removed."
     )
+    undoes: uuid.UUID | None = Field(
+        default=None,
+        description="The entry this one puts back, when it is an undo.",
+    )
     created_at: datetime = Field(description="When it happened.")
 
     @classmethod
@@ -181,4 +187,67 @@ class PresetHistoryEntryResponse(BaseModel):
             cause=entry.cause,
             changes=entry.changes,
             created_at=entry.at,
+            undoes=entry.undoes,
+        )
+
+
+class PresetUndoRequest(RequestModel):
+    """Which of an entry's changes to put back."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"fields": ["label"]}]})
+
+    fields: list[str] | None = Field(
+        default=None,
+        max_length=200,
+        description="Only these changed fields (as the entry names them); every "
+        + "change that still stands when omitted.",
+    )
+
+
+class PresetUndoSkipped(BaseModel):
+    """A change left alone, and why."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"field": "label", "reason": "changed_since"}]}
+    )
+
+    field: str = Field(description="The changed field, as the entry names it.")
+    reason: SkipReason = Field(
+        description="`changed_since`: it has changed again. `not_undoable`: it "
+        + "cannot be set back. `not_allowed`: putting it back was refused."
+    )
+
+
+class PresetUndoResponse(BaseModel):
+    """What an undo put back and what it left alone."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                    "preset_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+                    "restored": ["definition"],
+                    "skipped": [{"field": "label", "reason": "changed_since"}],
+                }
+            ]
+        }
+    )
+
+    entry_id: uuid.UUID = Field(description="The entry that was undone.")
+    preset_id: uuid.UUID = Field(description="The saved field it changed.")
+    restored: list[str] = Field(description="The fields put back.")
+    skipped: list[PresetUndoSkipped] = Field(description="The fields left alone.")
+
+    @classmethod
+    def from_domain(cls, outcome: PresetUndoOutcome) -> PresetUndoResponse:
+        """Build from the outcome of an undo."""
+        return cls(
+            entry_id=outcome.entry_id,
+            preset_id=outcome.preset_id,
+            restored=list(outcome.restored),
+            skipped=[
+                PresetUndoSkipped(field=s.field, reason=s.reason)
+                for s in outcome.skipped
+            ],
         )

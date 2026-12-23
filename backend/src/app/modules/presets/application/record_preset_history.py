@@ -27,6 +27,7 @@ async def record_preset(
     changes: Changes,
     *,
     cause: PresetCause = PresetCause.EDIT,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Add the entry in the same unit of work, where history is kept at all."""
     if repos.history is None:
@@ -39,6 +40,7 @@ async def record_preset(
             changes=changes,
             at=preset.updated_at,
             cause=cause,
+            undoes=undoes,
         ),
         actor,
     )

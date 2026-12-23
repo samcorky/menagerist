@@ -11,3 +11,11 @@ class InvalidPresetDefinitionError(ValidationError):
 
 class PresetInUseError(ConflictError):
     """Raised when deleting a preset that item types still reference."""
+
+
+class HistoryEntryNotFoundError(NotFoundError):
+    """Raised when a requested history entry does not exist for the preset."""
+
+
+class NotUndoableError(ValidationError):
+    """Raised when an entry is not a change that can be put back."""

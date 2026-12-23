@@ -13,6 +13,7 @@ from app.modules.collections.application.record_collection_history import (
 )
 from app.modules.collections.domain.collection_history import (
     CollectionAction,
+    CollectionCause,
     membership_changes,
 )
 from app.modules.collections.domain.errors import CollectionNotFoundError
@@ -33,6 +34,8 @@ class RemoveItemsFromCollectionCommand:
 
     collection_id: uuid.UUID
     item_ids: list[uuid.UUID]
+    cause: CollectionCause = CollectionCause.EDIT
+    undoes: uuid.UUID | None = None
 
 
 class RemoveItemsFromCollection(
@@ -82,6 +85,8 @@ class RemoveItemsFromCollection(
                     collection,
                     CollectionAction.ITEMS_REMOVED,
                     membership_changes(removed, added=False),
+                    cause=command.cause,
+                    undoes=command.undoes,
                 )
             await self._uow.commit()
         logger.info(

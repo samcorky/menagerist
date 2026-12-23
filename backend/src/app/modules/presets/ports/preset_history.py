@@ -29,6 +29,12 @@ class PresetHistory(Protocol):
         """One page of the preset's entries in `scope`."""
         ...
 
+    async def get(
+        self, preset_id: uuid.UUID, entry_id: uuid.UUID, *, scope: ContentFilter
+    ) -> PresetHistoryEntry | None:
+        """One entry about the preset in `scope`, or `None`."""
+        ...
+
     async def purge(self, preset_id: uuid.UUID) -> None:
         """Remove every entry of a preset that is deleted for good."""
         ...

@@ -12,6 +12,7 @@ from app.modules.collections.application.record_collection_history import (
 from app.modules.collections.domain.collection import Membership
 from app.modules.collections.domain.collection_history import (
     CollectionAction,
+    CollectionCause,
     membership_changes,
 )
 from app.modules.collections.domain.errors import CollectionNotFoundError
@@ -38,6 +39,8 @@ class AddItemsToCollectionCommand:
 
     collection_id: uuid.UUID
     item_ids: list[uuid.UUID]
+    cause: CollectionCause = CollectionCause.EDIT
+    undoes: uuid.UUID | None = None
 
 
 class AddItemsToCollection(
@@ -101,6 +104,8 @@ class AddItemsToCollection(
                     collection,
                     CollectionAction.ITEMS_ADDED,
                     membership_changes(new_ids, added=True),
+                    cause=command.cause,
+                    undoes=command.undoes,
                 )
                 await self._uow.commit()
         logger.info(
