@@ -118,3 +118,28 @@ def test_undoing_an_unknown_entry_or_a_creation_is_refused() -> None:
 
     assert unknown.status_code == 404
     assert creation.status_code == 400
+
+
+def test_a_bulk_action_can_be_undone_by_its_run() -> None:
+    """Tagging two items in bulk, then undoing the run."""
+    client = _client(build_in_memory_graph_repos())
+    first = client.post("/api/v1/nodes", json={"name": "A"}).json()
+    second = client.post("/api/v1/nodes", json={"name": "B"}).json()
+    client.post(
+        "/api/v1/nodes/tags", json={"ids": [first["id"], second["id"]], "add": ["x"]}
+    )
+    run = client.get(f"/api/v1/nodes/{first['id']}/history").json()[0]["run_id"]
+
+    undone = client.post(f"/api/v1/nodes/runs/{run}/undo")
+
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["run_id"] == run
+    assert [item["restored"] for item in undone.json()["items"]] == [["tags"]] * 2
+    assert client.get(f"/api/v1/nodes/{first['id']}").json()["tags"] == []
+
+
+def test_undoing_an_unknown_run_is_a_404() -> None:
+    """Nothing was done under that id."""
+    client = _client(build_in_memory_graph_repos())
+
+    assert client.post(f"/api/v1/nodes/runs/{uuid.uuid7()}/undo").status_code == 404

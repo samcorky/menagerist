@@ -267,6 +267,35 @@ async def gets_one_entry_and_keeps_what_it_undoes(repo: HistoryRepository) -> No
     assert (stranger, missing) == (None, None)
 
 
+async def lists_one_runs_entries_oldest_first(repo: HistoryRepository) -> None:
+    """Only that run's, and only within the scope."""
+    run, other = uuid.uuid7(), uuid.uuid7()
+    first, second, third = _item(), _item(), _item()
+    mine = [
+        HistoryEntry.for_item(
+            item, HistoryKind.ITEM_UPDATED, ACTOR, cause=ChangeCause.BULK, run_id=run
+        )
+        for item in (first, second)
+    ]
+    elsewhere = HistoryEntry.for_item(
+        third, HistoryKind.ITEM_UPDATED, ACTOR, cause=ChangeCause.BULK, run_id=other
+    )
+    theirs = HistoryEntry.for_item(
+        _item(owner=uuid.UUID(int=9)),
+        HistoryKind.ITEM_UPDATED,
+        ACTOR,
+        cause=ChangeCause.BULK,
+        run_id=run,
+    )
+    for entry in (*mine, elsewhere, theirs):
+        await repo.add(entry)
+
+    found = await repo.list_for_run(run, scope=ContentFilter(user_id=OWNER))
+
+    assert [entry.id for entry in found] == [entry.id for entry in mine]
+    assert len(await repo.list_for_run(run, scope=EVERYONE)) == 3
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
@@ -275,6 +304,7 @@ SCENARIOS = (
     counts_what_the_person_did_not_do_themselves,
     pages_a_types_entries_and_forgets_them,
     gets_one_entry_and_keeps_what_it_undoes,
+    lists_one_runs_entries_oldest_first,
 )
 
 

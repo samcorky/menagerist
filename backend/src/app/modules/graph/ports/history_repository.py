@@ -25,6 +25,12 @@ class HistoryRepository(Protocol):
         """One entry in `scope`, or `None`."""
         ...
 
+    async def list_for_run(
+        self, run_id: uuid.UUID, *, scope: ContentFilter
+    ) -> builtins.list[HistoryEntry]:
+        """Every entry in `scope` made in one bulk run, oldest first."""
+        ...
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:

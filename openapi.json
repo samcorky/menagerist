@@ -7062,6 +7062,216 @@
         "x-required-permission": "graph:item:write"
       }
     },
+    "/api/v1/nodes/runs/{bulk_run_id}/undo": {
+      "post": {
+        "tags": [
+          "v1",
+          "Nodes"
+        ],
+        "summary": "Undo Bulk Run",
+        "description": "Put back what a whole bulk action (tagging or deleting many items) did.\n\nEach item is judged on its own, as for one entry: a value that has changed since\nis left alone, and an item that cannot be put back is listed and does not stop\nthe rest. The undo is a new run of its own, so it can be undone too.\n\n**Requires permission:** `graph:item:write`",
+        "operationId": "undo_bulk_run",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bulk_run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The run id shared by the entries of one bulk action.",
+              "title": "Bulk Run Id"
+            },
+            "description": "The run id shared by the entries of one bulk action."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoBulkRunResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+                      "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                      "restored": [
+                        "tags"
+                      ],
+                      "skipped": [],
+                      "undeleted": false
+                    }
+                  ],
+                  "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+                  "undo_run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e32"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Returned when a requested history entry does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "HistoryEntryNotFoundError",
+                  "status": 404,
+                  "detail": "That bulk action was not found",
+                  "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "graph:item:write"
+      }
+    },
     "/api/v1/nodes/{node_id}/contents": {
       "get": {
         "tags": [
@@ -67766,6 +67976,113 @@
             },
             "provider": "tmdb",
             "provider_label": "The Movie Database"
+          }
+        ]
+      },
+      "UndoBulkRunItemResponse": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "The entry of the run that was undone."
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id",
+            "description": "The item it concerned."
+          },
+          "restored": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restored",
+            "description": "The fields put back."
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/UndoSkippedResponse"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "What was left alone. A field is named as the entry names it; an entry that could not be undone at all is named by its kind (such as `item.deleted`)."
+          },
+          "undeleted": {
+            "type": "boolean",
+            "title": "Undeleted",
+            "description": "Whether a deleted item was brought back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "item_id",
+          "restored",
+          "skipped",
+          "undeleted"
+        ],
+        "title": "UndoBulkRunItemResponse",
+        "description": "What undoing a run did for one of its entries.",
+        "examples": [
+          {
+            "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+            "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+            "restored": [
+              "tags"
+            ],
+            "skipped": [],
+            "undeleted": false
+          }
+        ]
+      },
+      "UndoBulkRunResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id",
+            "description": "The run that was undone."
+          },
+          "undo_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Undo Run Id",
+            "description": "Shared by the entries the undo wrote; a run of its own."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UndoBulkRunItemResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "One per entry of the run, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "undo_run_id",
+          "items"
+        ],
+        "title": "UndoBulkRunResponse",
+        "description": "What undoing a whole bulk run did.",
+        "examples": [
+          {
+            "items": [
+              {
+                "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+                "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+                "restored": [
+                  "tags"
+                ],
+                "skipped": [],
+                "undeleted": false
+              }
+            ],
+            "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+            "undo_run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e32"
           }
         ]
       },

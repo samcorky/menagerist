@@ -44,6 +44,17 @@ class InMemoryHistoryRepository:
             None,
         )
 
+    async def list_for_run(
+        self, run_id: uuid.UUID, *, scope: ContentFilter
+    ) -> builtins.list[HistoryEntry]:
+        """Every entry in `scope` made in one bulk run, oldest first."""
+        found = [
+            entry
+            for entry in self._entries
+            if entry.run_id == run_id and scope.covers(entry.owner_id)
+        ]
+        return sorted(found, key=lambda entry: (entry.at, entry.id))
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:

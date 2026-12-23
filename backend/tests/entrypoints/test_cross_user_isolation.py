@@ -583,6 +583,7 @@ class Seed:
     fill_run: str
     finding: str
     history_entry: str
+    bulk_run: str
 
 
 PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
@@ -592,6 +593,7 @@ PATH_PARAMS: dict[str, Callable[[Seed], str]] = {
     "item_id": lambda s: s.item,
     "edge_id": lambda s: s.edge,
     "history_entry_id": lambda s: s.history_entry,
+    "bulk_run_id": lambda s: s.bulk_run,
     "node_type_id": lambda s: s.film,
     "edge_type_id": lambda s: s.edge_type,
     "collection_id": lambda s: s.collection,
@@ -1230,6 +1232,12 @@ class World:
         item = patched.json()
         history_entry = a.get(f"/api/v1/nodes/{item['id']}/history").json()[0]["id"]
         item2 = _created(a.post("/api/v1/nodes", json={"name": "Ripley Beta"}))
+        # A bulk action of A's, to be undone.
+        bulk = a.post(
+            "/api/v1/nodes/tags", json={"ids": [item2["id"]], "add": ["bulk"]}
+        )
+        assert bulk.status_code == 200, bulk.text
+        bulk_run = a.get(f"/api/v1/nodes/{item2['id']}/history").json()[0]["run_id"]
         edge = _created(
             a.post(
                 "/api/v1/edges",
@@ -1331,6 +1339,7 @@ class World:
             fill_run=runs[3],
             finding=self._seed_finding(ALICE),
             history_entry=history_entry,
+            bulk_run=bulk_run,
             item=item["id"],
             item_version=item["updated_at"],
             item2=item2["id"],

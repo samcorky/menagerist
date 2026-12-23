@@ -15,6 +15,7 @@ from app.modules.graph.application.delete_nodes import DeleteNodesCommand
 from app.modules.graph.application.duplicate_node import DuplicateNodeCommand
 from app.modules.graph.application.tag_nodes import TagNodesCommand
 from app.modules.graph.application.undo_item_change import UndoOutcome  # noqa: TC001
+from app.modules.graph.application.undo_run import UndoRunOutcome  # noqa: TC001
 from app.modules.graph.application.update_node import UpdateNodeCommand
 from app.modules.graph.domain.expression_functions import Money, Value
 from app.modules.graph.domain.history import (
@@ -1721,5 +1722,73 @@ class UndoResponse(BaseModel):
             skipped=[
                 UndoSkippedResponse(field=item.field, reason=item.reason)
                 for item in outcome.skipped
+            ],
+        )
+
+
+UNDO_RUN_EXAMPLE: dict[str, Any] = {
+    "run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e31",
+    "undo_run_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e32",
+    "items": [
+        {
+            "entry_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30",
+            "item_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10",
+            "restored": ["tags"],
+            "skipped": [],
+            "undeleted": False,
+        }
+    ],
+}
+
+
+class UndoBulkRunItemResponse(BaseModel):
+    """What undoing a run did for one of its entries."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [UNDO_RUN_EXAMPLE["items"][0]]}
+    )
+
+    entry_id: uuid.UUID = Field(description="The entry of the run that was undone.")
+    item_id: uuid.UUID = Field(description="The item it concerned.")
+    restored: list[str] = Field(description="The fields put back.")
+    skipped: list[UndoSkippedResponse] = Field(
+        description="What was left alone. A field is named as the entry names it; an "
+        + "entry that could not be undone at all is named by its kind (such as "
+        + "`item.deleted`)."
+    )
+    undeleted: bool = Field(description="Whether a deleted item was brought back.")
+
+
+class UndoBulkRunResponse(BaseModel):
+    """What undoing a whole bulk run did."""
+
+    model_config = ConfigDict(json_schema_extra={"examples": [UNDO_RUN_EXAMPLE]})
+
+    run_id: uuid.UUID = Field(description="The run that was undone.")
+    undo_run_id: uuid.UUID = Field(
+        description="Shared by the entries the undo wrote; a run of its own."
+    )
+    items: list[UndoBulkRunItemResponse] = Field(
+        description="One per entry of the run, newest first."
+    )
+
+    @classmethod
+    def from_domain(cls, outcome: UndoRunOutcome) -> UndoBulkRunResponse:
+        """Build from the outcome of undoing a run."""
+        return cls(
+            run_id=outcome.run_id,
+            undo_run_id=outcome.undo_run_id,
+            items=[
+                UndoBulkRunItemResponse(
+                    entry_id=item.entry_id,
+                    item_id=item.item_id,
+                    restored=list(item.restored),
+                    skipped=[
+                        UndoSkippedResponse(field=s.field, reason=s.reason)
+                        for s in item.skipped
+                    ],
+                    undeleted=item.undeleted,
+                )
+                for item in outcome.items
             ],
         )

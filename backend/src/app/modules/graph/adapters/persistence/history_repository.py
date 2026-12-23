@@ -83,6 +83,20 @@ class SqlAlchemyHistoryRepository:
         )
         return None if row is None else _to_domain(row)
 
+    async def list_for_run(
+        self, run_id: uuid.UUID, *, scope: ContentFilter
+    ) -> builtins.list[HistoryEntry]:
+        """Every entry in `scope` made in one bulk run, oldest first."""
+        rows = await self._session.scalars(
+            select(HistoryEntryModel)
+            .where(
+                HistoryEntryModel.run_id == run_id,
+                owned_by(HistoryEntryModel, scope.user_id),
+            )
+            .order_by(HistoryEntryModel.at, HistoryEntryModel.id)
+        )
+        return [_to_domain(row) for row in rows]
+
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:
