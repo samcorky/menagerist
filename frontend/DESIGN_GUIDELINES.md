@@ -121,6 +121,8 @@ Enter selection explicitly through Select, mobile long-press or desktop checkbox
 
 Bulk deletion follows §14 (“X items deleted → Undo”). On mobile use a bottom action bar, not a precision dropdown.
 
+**Export.** The selection bar's Export saves the items picked as a file that imports again, with their types, saved lists and the connections between them. Without a selection, a button under the filters saves every item the list shows ("Export all Vinyl items", or "Export these items" once a search or condition narrows it), however many pages that is; it reads the ids a page at a time, then sends them in one request, and spins while it works. There is no limit on how many. A file whose places were rounded asks first, as an item's own Export does. The button is hidden from people who may not export.
+
 Shipped on My items and collection pages, in list and grid views, and on the Connections list in the Library, where the bar offers Remove (search results and Home have no selection yet):
 
 - Select (or a touch hold on a card) starts selecting; Done leaves it and changes nothing. Leaving the page or switching collection also ends it.

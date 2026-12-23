@@ -1,5 +1,7 @@
 import { listNodes, type CollectionResponse } from '$lib/api/client';
 import { nextCursor } from '$lib/paging';
+import { loadItemsPage, type PageBasics } from '$lib/query/items-page';
+import type { Query } from '$lib/query/types';
 import { loadSmartCollection } from '$lib/smart-collections';
 
 // The ids of a whole set of items, read a page at a time, for work that takes a set: a linking
@@ -46,5 +48,14 @@ export function smartIds(collection: Pick<CollectionResponse, 'definition' | 'wa
 	return async (after) => {
 		const page = await loadSmartCollection(collection, { cursor: after ?? null, limit: PAGE });
 		return { ids: page.items.map((item) => item.id), cursor: page.nextCursor };
+	};
+}
+
+/** Pages of what the item list shows for a filter and its type and search box. */
+export function filteredIds(filter: Query, basics: PageBasics): ReadIds {
+	return async (after) => {
+		const page = await loadItemsPage({ filter, basics, cursor: after ?? null, limit: PAGE });
+		if (page.status !== 'ok') throw new Error('The items could not be read.');
+		return { ids: page.items.map((item) => item.id), cursor: page.cursor };
 	};
 }

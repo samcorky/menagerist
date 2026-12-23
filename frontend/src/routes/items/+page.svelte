@@ -87,7 +87,8 @@
 	import NodeGridCard from '$lib/components/node-grid-card.svelte';
 	import BulkLinkDialog from '$lib/components/bulk-link-dialog.svelte';
 	import BulkToolbar from '$lib/components/bulk-toolbar.svelte';
-	import { listedIds } from '$lib/gather-ids';
+	import { filteredIds, listedIds } from '$lib/gather-ids';
+	import ExportItemsButton from '$lib/components/export-items-button.svelte';
 	import { Cable } from '@lucide/svelte';
 	import { enrichmentSources } from '$lib/enrichment-sources.svelte';
 	import { auth } from '$lib/auth.svelte.js';
@@ -697,6 +698,22 @@
 			gather={listedIds({ type: selectedType })}
 			onOpenChange={(open) => (linkingType = open)}
 		/>
+	{/if}
+
+	{#if items.length > 0 && !selection.active && !mapMode && auth.can('transfer:bundle:read')}
+		<ExportItemsButton
+			class="self-start"
+			gather={filteredIds(filter, { type: selectedType, q })}
+			filename={selectedTypeLabel ?? 'Items'}
+		>
+			{#if q !== '' || conditionCount > 0}
+				Export these items
+			{:else if selectedTypeLabel}
+				Export all {selectedTypeLabel} items
+			{:else}
+				Export all items
+			{/if}
+		</ExportItemsButton>
 	{/if}
 
 	{#if conditionCount > 0 || searching}
