@@ -749,6 +749,7 @@ class NodeSearchResponse(BaseModel):
                     cover=result.covers.get(node.id),
                     source_picture=result.source_pictures.get(node.id),
                     computed=result.computed.get(node.id),
+                    matched_connection=result.connection_matches.get(node.id),
                 )
                 for node in result.items
             ],

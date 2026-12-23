@@ -69,6 +69,7 @@ from app.modules.graph.domain.query import (
     edge_family,
 )
 from app.shared_kernel.dates import DateParts
+from app.shared_kernel.text import ELSEWHERE, score
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -798,6 +799,9 @@ def sort_values(
             values.append(
                 None if node.edited_at is None else node.edited_at.timestamp()
             )
+        elif key.by == "relevance":
+            # A match in neither name nor description (a field value) is `ELSEWHERE`.
+            values.append(score(key.q or "", node.name, node.description) or ELSEWHERE)
         else:
             values.append(_field_sort_value(node, key, ctx, env=env))
     return tuple(values)

@@ -33,8 +33,9 @@ test('the Items list can be put in the order a person picks, and keeps it on rel
 				.toEqual(words.map((word) => names.findIndex((name) => name.endsWith(word))));
 		};
 
+		// All three match alike, so the best-match order they are searched in is creation order.
 		await expectOrder(['zebra', 'apple', 'mango']);
-		await expect(sort).toHaveValue('oldest');
+		await expect(sort).toHaveValue('best');
 
 		await sort.selectOption({ label: 'Newest first' });
 		await expectOrder(['mango', 'apple', 'zebra']);
@@ -52,7 +53,7 @@ test('the Items list can be put in the order a person picks, and keeps it on rel
 		await expect(sort).toHaveValue('name-desc');
 		await expectOrder(['zebra', 'mango', 'apple']);
 
-		await sort.selectOption({ label: 'Oldest first' });
+		await sort.selectOption({ label: 'Best match' });
 		await expectOrder(['zebra', 'apple', 'mango']);
 	} finally {
 		for (const id of ids) await request.delete(`/api/v1/nodes/${id}`);

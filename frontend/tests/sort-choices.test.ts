@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { emptyQuery } from '$lib/query/tree';
 import {
+	BEST_MATCH,
 	CUSTOM_SORT,
 	SORT_CHOICES,
+	choicesFor,
+	ranksBy,
 	nodeSortParams,
 	sortChoiceByValue,
 	sortChoiceOf,
@@ -33,6 +36,29 @@ describe('sortChoiceOf', () => {
 		expect(sortChoiceOf([{ by: 'field', type: 'film', key: 'year', dir: 'asc' }])).toBe(
 			CUSTOM_SORT
 		);
+	});
+});
+
+describe('best match', () => {
+	it('ranks from three characters of text', () => {
+		expect(ranksBy('al')).toBe(false);
+		expect(ranksBy('  al ')).toBe(false);
+		expect(ranksBy('ali')).toBe(true);
+	});
+
+	it('takes the place of oldest first while a search is ranked', () => {
+		expect(choicesFor('')).toBe(SORT_CHOICES);
+		expect(choicesFor('alien').map((c) => c.value)).toEqual([
+			BEST_MATCH.value,
+			...SORT_CHOICES.slice(1).map((c) => c.value)
+		]);
+	});
+
+	it('reads an unsorted ranked search as best match, and picking it clears the sort', () => {
+		expect(sortChoiceOf([], 'alien')).toBe(BEST_MATCH.value);
+		expect(sortChoiceOf([], 'al')).toBe('oldest');
+		const sorted = withSortChoice({ ...emptyQuery(), sort: [{ by: 'name' }] }, BEST_MATCH.value);
+		expect(sorted.sort).toEqual([]);
 	});
 });
 

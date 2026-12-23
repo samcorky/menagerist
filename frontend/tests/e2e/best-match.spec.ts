@@ -1,0 +1,67 @@
+import { expect, test } from './fixtures';
+import { uniqueName } from './helpers';
+
+/**
+ * A search on the Items page puts the best match first (#1606): a name that is what you typed,
+ * then one that starts with it, then a word that does, then one that holds it, then a description
+ * that mentions it. Choosing another order is honoured, and clearing the search brings back
+ * "Oldest first".
+ */
+test('a search lists the best match first, and gives way to a sort the person picks', async ({
+	page,
+	request
+}) => {
+	test.setTimeout(120_000);
+	const word = uniqueName('Hobbit').replace(/\W+/g, '').toLowerCase();
+	// Made worst first, so creation order is the opposite of the ranking.
+	const items = [
+		{ name: 'Notes', description: `About the ${word}` },
+		{ name: `Un${word}` },
+		{ name: `The Big ${word}` },
+		{ name: `${word} and more` },
+		{ name: word }
+	];
+	const ids: string[] = [];
+	try {
+		for (const data of items) {
+			const res = await request.post('/api/v1/nodes', { data });
+			expect(res.status(), await res.text()).toBe(201);
+			ids.push(((await res.json()) as { id: string }).id);
+		}
+
+		await page.goto('/items');
+		await expect(page.getByLabel('Sort by')).toHaveValue('oldest');
+		await page.getByPlaceholder('Search your items…').fill(word);
+
+		const sort = page.getByLabel('Sort by');
+		await expect(sort).toHaveValue('best');
+		const rows = page.getByRole('link').filter({ hasText: /Notes|hobbit/i });
+		const names = async () =>
+			(await rows.allInnerTexts()).map((text) => text.split('\n')[0].trim().toLowerCase());
+		await expect
+			.poll(names)
+			.toEqual([word, `${word} and more`, `the big ${word}`, `un${word}`, 'notes']);
+
+		const shots = process.env.SHOTS_DIR;
+		if (shots) {
+			await page.screenshot({ path: `${shots}/best-match-desktop.png` });
+			await page.setViewportSize({ width: 390, height: 800 });
+			await expect(sort).toBeVisible();
+			await page.screenshot({ path: `${shots}/best-match-phone.png` });
+			await page.setViewportSize({ width: 1280, height: 720 });
+		}
+
+		// An order the person picks wins over the ranking.
+		await sort.selectOption({ label: 'Name A to Z' });
+		await expect
+			.poll(names)
+			.toEqual(['notes', `the big ${word}`, `un${word}`, word, `${word} and more`].sort());
+
+		// Clearing the search gives the plain list, and its usual first choice, back.
+		await sort.selectOption({ label: 'Best match' });
+		await page.getByPlaceholder('Search your items…').fill('');
+		await expect(sort).toHaveValue('oldest');
+	} finally {
+		for (const id of ids) await request.delete(`/api/v1/nodes/${id}`);
+	}
+});

@@ -10,11 +10,17 @@ from app.modules.graph.adapters.persistence.in_memory_edge_repository import (
 from app.modules.graph.adapters.persistence.in_memory_edge_type_repository import (
     InMemoryEdgeTypeRepository,
 )
+from app.modules.graph.adapters.persistence.in_memory_external_conditions import (
+    InMemoryExternalConditions,
+)
 from app.modules.graph.adapters.persistence.in_memory_node_repository import (
     InMemoryNodeRepository,
 )
 from app.modules.graph.adapters.persistence.in_memory_node_type_repository import (
     InMemoryNodeTypeRepository,
+)
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
 )
 from app.modules.graph.application.query_cursor import encode_cursor
 from app.modules.graph.application.search_nodes import (
@@ -22,6 +28,7 @@ from app.modules.graph.application.search_nodes import (
     SearchNodes,
     SearchNodesQuery,
 )
+from app.modules.graph.domain.edge import Edge
 from app.modules.graph.domain.node import Node
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.domain.query import Cursor, InvalidQueryError, SortValue
@@ -318,3 +325,41 @@ async def test_total_is_capped(count: int, total: int, capped: bool) -> None:
     assert result.total == total
     assert result.total_capped is capped
     assert len(result.items) == min(count, 4)
+
+
+async def test_says_which_connection_held_text_found_on_connections() -> None:
+    """An item found only by text on a connection names the connection."""
+    provider = InMemoryExternalConditions()
+    repos = build_in_memory_graph_repos(external=provider, definitions=provider)
+    use_case = SearchNodes(
+        repos, InMemoryAccessGuard(), today=lambda: date(2026, 10, 14)
+    )
+    owner = uuid.UUID(int=1)
+    poster = Node.create(owner_id=owner, name="Poster", type="film")
+    shop = Node.create(owner_id=owner, name="Shop", type="film")
+    for node in (poster, shop):
+        await repos.nodes.add(node)
+    await repos.edges.add(
+        Edge.create(
+            owner_id=owner,
+            source_id=poster.id,
+            target_id=shop.id,
+            type="bought-from",
+            attributes={"note": "Signed copy"},
+        )
+    )
+
+    def search(connections: bool) -> SearchNodesQuery:
+        return SearchNodesQuery(
+            query=_body({"kind": "text", "q": "signed", "connections": connections})
+        )
+
+    found = await use_case.handle(search(True), SYSTEM_ACTOR)
+    assert {n.name for n in found.items} == {"Poster", "Shop"}
+    assert found.connection_matches[poster.id].item == "Shop"
+    assert found.connection_matches[shop.id].item == "Poster"
+    assert found.connection_matches[poster.id].text == "Signed copy"
+
+    own_text_only = await use_case.handle(search(False), SYSTEM_ACTOR)
+    assert own_text_only.items == []
+    assert own_text_only.connection_matches == {}

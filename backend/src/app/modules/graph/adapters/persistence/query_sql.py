@@ -57,6 +57,7 @@ from app.modules.graph.adapters.persistence.related_sql import related_sql
 from app.modules.graph.adapters.persistence.search_sql import (
     has_matching_value,
     like_pattern,
+    relevance_expression,
     search_clause,
     unaccent_ilike,
 )
@@ -1144,6 +1145,8 @@ def _sort_expression(key: SortKey, ctx: ResolvedQuery, *, edges: bool = False) -
         return _epoch(NodeModel.edited_at)
     if key.by == "distance":
         return _distance_sort_expression(key, ctx, edges=edges)
+    if key.by == "relevance":
+        return relevance_expression(key.q or "")
     return _field_sort_expression(key, ctx, edges=edges)
 
 

@@ -2,14 +2,13 @@
 
 import pytest
 
-from app.modules.search.domain.search_hit import (
+from app.modules.search.domain.search_hit import SearchHit, SearchKind
+from app.shared_kernel.text import (
     CONTAINS,
     DESCRIPTION,
     EXACT,
     PREFIX,
     WORD_PREFIX,
-    SearchHit,
-    SearchKind,
     score,
 )
 

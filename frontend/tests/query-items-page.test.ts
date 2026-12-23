@@ -15,6 +15,7 @@ import {
 	itemsUsingConnection,
 	formatTotal,
 	loadItemsPage,
+	rankedBySearch,
 	readFilter,
 	searchTextIgnored,
 	totalLine,
@@ -46,11 +47,11 @@ describe('loadItemsPage', () => {
 		});
 		const page = await loadItemsPage({
 			filter: emptyQuery(),
-			basics: { type: 'film', q: 'alien' },
+			basics: { type: 'film', q: 'al' },
 			cursor: 'z'
 		});
 		expect(listNodes).toHaveBeenCalledWith({
-			query: { after: 'z', limit: 50, type: 'film', q: 'alien', connections: true }
+			query: { after: 'z', limit: 50, type: 'film', q: 'al', connections: true }
 		});
 		expect(searchNodes).not.toHaveBeenCalled();
 		expect(page).toMatchObject({
@@ -84,7 +85,7 @@ describe('loadItemsPage', () => {
 							{ kind: 'text', q: 'alien', connections: true }
 						]
 					},
-					sort: []
+					sort: [{ by: 'relevance', dir: 'desc', q: 'alien' }]
 				},
 				limit: 50,
 				cursor: 'c1'
@@ -141,6 +142,28 @@ describe('loadItemsPage', () => {
 		expect(await loadItemsPage({ filter: favourite, basics: { type: null, q: '' } })).toMatchObject(
 			{ status: 'failed', title: 'Something went wrong' }
 		);
+	});
+});
+
+describe('ranking a search', () => {
+	it('ranks a search of enough text by relevance, best match first', async () => {
+		searchNodes.mockResolvedValue(searchResult({ items: [{ id: 'a' }] }));
+		await loadItemsPage({ filter: emptyQuery(), basics: { type: null, q: ' alien ' } });
+		expect(listNodes).not.toHaveBeenCalled();
+		const sent = searchNodes.mock.calls[0][0].body.query;
+		expect(sent.sort).toEqual([{ by: 'relevance', dir: 'desc', q: 'alien' }]);
+	});
+
+	it('keeps a sort the person chose', () => {
+		const sorted: Query = { v: 1, where: null, sort: [{ by: 'name', dir: 'asc' }] };
+		expect(rankedBySearch(sorted, 'alien')).toBe(sorted);
+	});
+
+	it('does not rank a search too short to be worth it, or too long to send', () => {
+		const plain = emptyQuery();
+		expect(rankedBySearch(plain, 'al')).toBe(plain);
+		expect(rankedBySearch(plain, '  a ')).toBe(plain);
+		expect(rankedBySearch(plain, 'x'.repeat(201))).toBe(plain);
 	});
 });
 

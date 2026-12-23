@@ -8,6 +8,10 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import structlog
 
+from app.modules.graph.application.connection_matches import (
+    ConnectionMatch,
+    find_connection_matches,
+)
 from app.modules.graph.application.get_computed_values import (
     ComputedValue,
     computed_for_cards,
@@ -20,8 +24,11 @@ from app.modules.graph.domain.query import (
     Cursor,
     FieldKey,
     InvalidQueryError,
+    Query,
     QueryWarning,
     SortKey,
+    TextCondition,
+    walk_conditions,
 )
 from app.modules.graph.ports.item_covers import (
     CoverThumbnail,
@@ -37,6 +44,7 @@ from app.shared_kernel.cqrs import QueryHandler
 
 if TYPE_CHECKING:
     from app.shared_kernel.access_guard import AccessGuard
+    from app.shared_kernel.content_filter import ContentFilter
 
 logger = structlog.get_logger()
 
@@ -55,7 +63,7 @@ def _fits_sort_key(key: SortKey, value: object, kinds: Mapping[FieldKey, str]) -
         return True
     if key.by == "name":
         return isinstance(value, str)
-    if key.by in {"created", "updated", "edited"}:
+    if key.by in {"created", "updated", "edited", "relevance"}:
         return _is_number(value)
     kind = kinds.get((key.type or "", key.key or "", None))
     if kind is None:
@@ -99,6 +107,8 @@ class SearchNodesResult:
     source_pictures: dict[uuid.UUID, SourcePicture] = field(default_factory=dict)
     # For an item whose card shows a worked-out value: what its computed fields give.
     computed: dict[uuid.UUID, list[ComputedValue]] = field(default_factory=dict)
+    # For an item found only by text on a connection: which connection held it.
+    connection_matches: dict[uuid.UUID, ConnectionMatch] = field(default_factory=dict)
 
 
 class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult]):
@@ -168,6 +178,7 @@ class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult])
             else {}
         )
         return SearchNodesResult(
+            connection_matches=await self._connection_matches(parsed, items, scope),
             computed=await computed_for_cards(
                 self._repos, items, scope=scope, today=self._today()
             ),
@@ -179,3 +190,17 @@ class SearchNodes(QueryHandler[GraphRepos, SearchNodesQuery, SearchNodesResult])
             next_cursor=next_cursor,
             warnings=warnings,
         )
+
+    async def _connection_matches(
+        self, query: Query, items: list[Node], scope: ContentFilter
+    ) -> dict[uuid.UUID, ConnectionMatch]:
+        """Which connection held the text of each item found by text on connections."""
+        found: dict[uuid.UUID, ConnectionMatch] = {}
+        for _, condition in walk_conditions(query.where):
+            if not (isinstance(condition, TextCondition) and condition.connections):
+                continue
+            rest = [node for node in items if node.id not in found]
+            found.update(
+                await find_connection_matches(self._repos, scope, rest, condition.q)
+            )
+        return found

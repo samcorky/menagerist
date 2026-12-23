@@ -6,17 +6,16 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.search.domain.search_hit import (
-    ELSEWHERE,
     FAVOURITE_BONUS,
     IN_COLLECTION_BONUS,
     SearchHit,
     SearchKind,
     SearchOutcome,
-    score,
 )
 from app.shared_kernel.access import Access, OwnAccount
 from app.shared_kernel.cqrs import UseCase
 from app.shared_kernel.errors import ForbiddenError, NotFoundError
+from app.shared_kernel.text import ELSEWHERE, score
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

@@ -4,9 +4,11 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     ARRAY,
+    Integer,
     Text,
     and_,
     bindparam,
+    case,
     cast,
     column,
     exists,
@@ -20,6 +22,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.modules.graph.adapters.persistence.models import NodeModel
+from app.shared_kernel.text import (
+    CONTAINS,
+    DESCRIPTION,
+    ELSEWHERE,
+    EXACT,
+    PREFIX,
+    WORD_PREFIX,
+    fold,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -55,6 +66,46 @@ def unaccent_ilike(
     return func.immutable_unaccent(column_).ilike(
         func.immutable_unaccent(pattern), escape=LIKE_ESCAPE
     )
+
+
+def _escape_like(text: str) -> str:
+    """`text` with LIKE wildcards escaped, to put a wildcard of our own beside it."""
+    return like_pattern(text)[1:-1]
+
+
+def relevance_expression(q: str) -> ColumnElement[int]:
+    """How well an item's name and description match `q`, as `shared_kernel.text.score`.
+
+    The tiers and what each means are in that function, and the two are held to the
+    same answers by `shared/contracts/search-relevance.json`. An item that matched
+    in neither (through a field value, or a connection) is `ELSEWHERE`. The result is
+    a whole number, so a paging cursor can carry it and compare it exactly.
+    """
+    needle = q.strip()
+    if not needle:
+        return literal(ELSEWHERE, type_=Integer)
+    name = func.lower(func.immutable_unaccent(NodeModel.name))
+    wanted = func.lower(func.immutable_unaccent(literal(needle)))
+    tiers = [
+        (name == wanted, EXACT),
+        (unaccent_ilike(NodeModel.name, f"{_escape_like(needle)}%"), PREFIX),
+    ]
+    # A word starts with it: only a single word can, as in `score`.
+    if all(c.isalnum() for c in fold(needle)):
+        word_start = func.concat("(^|[^[:alnum:]])", wanted)
+        tiers.append((name.op("~", is_comparison=True)(word_start), WORD_PREFIX))
+    contains = like_pattern(needle)
+    tiers.append((unaccent_ilike(NodeModel.name, contains), CONTAINS))
+    tiers.append(
+        (
+            and_(
+                NodeModel.description.is_not(None),
+                unaccent_ilike(NodeModel.description, contains),
+            ),
+            DESCRIPTION,
+        )
+    )
+    return case(*tiers, else_=ELSEWHERE)
 
 
 def has_matching_row(

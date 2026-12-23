@@ -4,8 +4,6 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from app.shared_kernel.text import fold
-
 
 class SearchKind(StrEnum):
     """The kinds of thing the search can find, in the order ties are shown."""
@@ -21,46 +19,13 @@ class SearchKind(StrEnum):
     SCHEDULED_TASK = "scheduled_task"
 
 
-# How well a hit matches, best first. A description never beats a title.
-EXACT = 100
-PREFIX = 80
-WORD_PREFIX = 60
-CONTAINS = 40
-DESCRIPTION = 20
-ELSEWHERE = 10
+# The tiers of how well a hit matches, and `score`, are in `shared_kernel.text`,
+# where the graph module's relevance sort reads them too.
 # Added to an item in the collection being viewed, so it beats the same match elsewhere.
 IN_COLLECTION_BONUS = 5
 # Added to a favourite, so it beats the same match that is not one. Small enough that
 # with the collection bonus it still stays under the gap between two kinds of match.
 FAVOURITE_BONUS = 3
-
-
-def _words(text: str) -> list[str]:
-    return "".join(c if c.isalnum() else " " for c in text).split()
-
-
-def score(query: str, title: str, description: str | None = None) -> int:
-    """Rate how well `title` and `description` match `query`; 0 means no match.
-
-    Matching ignores case and accents. Anything other than the title and the
-    description (an item's field values, say) is not scored here: a source that
-    matched on it reports `ELSEWHERE` itself.
-    """
-    needle = fold(query.strip())
-    if not needle:
-        return 0
-    folded = fold(title)
-    if folded == needle:
-        return EXACT
-    if folded.startswith(needle):
-        return PREFIX
-    if any(word.startswith(needle) for word in _words(folded)):
-        return WORD_PREFIX
-    if needle in folded:
-        return CONTAINS
-    if description and needle in fold(description):
-        return DESCRIPTION
-    return 0
 
 
 @dataclass(frozen=True, kw_only=True)
