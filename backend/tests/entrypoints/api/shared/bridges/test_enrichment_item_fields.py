@@ -163,6 +163,26 @@ async def test_changes_are_written_and_the_new_version_returned() -> None:
     assert "pages" in after.fields
 
 
+async def test_a_write_for_a_run_is_recorded_under_the_run() -> None:
+    """The item's history then groups it with the run's other writes."""
+    items, typed, _ = await _world()
+    before = await items.get(typed, scope=ContentFilter.of(ME))
+    assert before is not None
+    run = uuid.uuid7()
+
+    await items.write(
+        typed,
+        ItemChanges(name="Dune (1965)", description=None, tags=None, attributes=None),
+        expected_version=before.version,
+        actor=ACTOR,
+        run_id=run,
+    )
+
+    assert items._repos.history is not None
+    entries = await items._repos.history.list_for_run(run, scope=ContentFilter.of(ME))
+    assert [e.cause.value for e in entries] == ["enrichment"]
+
+
 async def test_a_write_against_an_old_version_is_refused() -> None:
     """The item moved on since it was read, so nothing is written."""
     items, typed, _ = await _world()

@@ -47,6 +47,7 @@ class InMemoryItemFields:
         *,
         expected_version: datetime,
         actor: Actor,
+        run_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes`, if the item is the one that was read, and return it."""
         found = self._items.get(item_id)

@@ -222,6 +222,7 @@ class GraphItemFields:
         *,
         expected_version: datetime,
         actor: Actor,
+        run_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes` through the item update, which checks the version.
 
@@ -245,6 +246,7 @@ class GraphItemFields:
                 extra_schema=own_schema,
                 expected_version=expected_version,
                 cause=ChangeCause.ENRICHMENT,
+                run_id=run_id,
             ),
             actor,
         )
@@ -313,12 +315,17 @@ class SessionItemFields(SessionItemValues):
         *,
         expected_version: datetime,
         actor: Actor,
+        run_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes` as `GraphItemFields` does."""
         async with self._factory() as session:
             update = UpdateNode(create_graph_uow(self._factory), get_access_guard())
             return await GraphItemFields(build_graph_repos(session), update).write(
-                item_id, changes, expected_version=expected_version, actor=actor
+                item_id,
+                changes,
+                expected_version=expected_version,
+                actor=actor,
+                run_id=run_id,
             )
 
 

@@ -101,6 +101,8 @@ class ApplyAllSourcesCommand:
     new_fields: list[NewField] = field(default_factory=list)
     new_choices: list[NewChoice] = field(default_factory=list)
     pictures: list[AcceptedPicture] = field(default_factory=list)
+    # The fill run this write belongs to, so the item's history groups it with the rest.
+    run_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -195,6 +197,7 @@ class ApplyAllSources(
                     changes,
                     expected_version=command.version,
                     actor=actor,
+                    run_id=command.run_id,
                 )
                 version = written.version
             gave = contributions(rows, values)
