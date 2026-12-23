@@ -8,7 +8,10 @@ from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.extra_schema_limits import check_extra_schema_limits
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.record_history import record_created
+from app.modules.graph.application.record_history import (
+    record_created,
+    record_type_created,
+)
 from app.modules.graph.application.schema_meta import (
     check_schema_definition,
     merge_attribute_schemas,
@@ -88,11 +91,11 @@ class CreateNode(CommandHandler[GraphUnitOfWork, CreateNodeCommand, Node]):
                     slug, scope=self.scope(actor), guard_item_write=True
                 )
                 if node_type is None:
-                    await repos.node_types.add(
-                        NodeType.create(
-                            owner_id=actor.id, slug=slug, label=command.type
-                        )
+                    made = NodeType.create(
+                        owner_id=actor.id, slug=slug, label=command.type
                     )
+                    await repos.node_types.add(made)
+                    await record_type_created(repos, made, actor, cause=command.cause)
                 else:
                     type_schema = await resolve_effective_schema(
                         repos, node_type, scope=self.scope(actor)

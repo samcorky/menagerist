@@ -245,7 +245,11 @@ async def record_type(
 
 
 async def record_type_created(
-    repos: GraphRepos, definition: NodeType | EdgeType, actor: Actor
+    repos: GraphRepos,
+    definition: NodeType | EdgeType,
+    actor: Actor,
+    *,
+    cause: ChangeCause = ChangeCause.EDIT,
 ) -> None:
     """Record a new type, with everything it holds as new."""
     await record_type(
@@ -254,6 +258,7 @@ async def record_type_created(
         HistoryKind.TYPE_CREATED,
         actor,
         changes_between({}, _type_values(definition)),
+        cause=cause,
     )
 
 

@@ -17,6 +17,7 @@ from app.modules.graph.domain.errors import (
     InvalidSchemaError,
     NodeTypeSlugConflictError,
 )
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.domain.node_type import NodeType
 from app.modules.graph.domain.type_settings import TypeSettings
 
@@ -45,6 +46,7 @@ class CreateNodeTypeCommand:
     colour: str | None = field(default=None)
     parent: str | None = field(default=None)
     settings: TypeSettings | None = field(default=None)
+    cause: ChangeCause = field(default=ChangeCause.EDIT)
 
 
 class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, NodeType]):
@@ -109,7 +111,7 @@ class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, Node
             if attributes_schema is not None:
                 check_meta_shape(attributes_schema, inherited=inherited)
             await repos.node_types.add(node_type)
-            await record_type_created(repos, node_type, actor)
+            await record_type_created(repos, node_type, actor, cause=command.cause)
             await self._uow.commit()
             created = await with_inherited(repos, node_type, scope=self.scope(actor))
         logger.info("node type created", node_type_id=node_type.id, slug=command.slug)

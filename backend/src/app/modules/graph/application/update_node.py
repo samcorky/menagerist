@@ -10,7 +10,10 @@ from app.modules.graph.application.choice_lists import resolve_choice_lists
 from app.modules.graph.application.extra_schema_limits import check_extra_schema_limits
 from app.modules.graph.application.parent_type import resolve_effective_schema
 from app.modules.graph.application.permissions import GraphPermission
-from app.modules.graph.application.record_history import recording_item
+from app.modules.graph.application.record_history import (
+    record_type_created,
+    recording_item,
+)
 from app.modules.graph.application.schema_meta import (
     check_schema_definition,
     merge_attribute_schemas,
@@ -118,7 +121,7 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
                     run_id=command.run_id,
                     undoes=command.undoes,
                 ):
-                    await self._apply_edits(repos, node, command, new_type, actor.id)
+                    await self._apply_edits(repos, node, command, new_type, actor)
             if command.favourite is not None:
                 await repos.nodes.set_favourite(
                     node.id, command.favourite, scope=self.scope(actor)
@@ -134,7 +137,7 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
         node: Node,
         command: UpdateNodeCommand,
         new_type: str | None,
-        creator_id: uuid.UUID,
+        actor: Actor,
     ) -> None:
         """Apply the item's own changes, creating a newly named type, and save."""
         if command.clear_type:
@@ -153,11 +156,11 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
                 slug, scope=owner_scope(node.owner_id), guard_item_write=True
             )
             if existing is None:
-                await repos.node_types.add(
-                    NodeType.create(
-                        owner_id=node.owner_id or creator_id, slug=slug, label=new_type
-                    )
+                made = NodeType.create(
+                    owner_id=node.owner_id or actor.id, slug=slug, label=new_type
                 )
+                await repos.node_types.add(made)
+                await record_type_created(repos, made, actor, cause=command.cause)
         await repos.nodes.save(node)
 
     @staticmethod

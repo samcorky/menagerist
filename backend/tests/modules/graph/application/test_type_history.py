@@ -21,10 +21,13 @@ from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
     create_in_memory_graph_uow,
 )
+from app.modules.graph.application.create_edge import CreateEdge, CreateEdgeCommand
 from app.modules.graph.application.create_edge_type import (
     CreateEdgeType,
     CreateEdgeTypeCommand,
 )
+from app.modules.graph.application.create_edges import CreateEdges, CreateEdgesCommand
+from app.modules.graph.application.create_node import CreateNode, CreateNodeCommand
 from app.modules.graph.application.create_node_type import (
     CreateNodeType,
     CreateNodeTypeCommand,
@@ -58,6 +61,7 @@ from app.modules.graph.application.update_edge_type import (
     UpdateEdgeType,
     UpdateEdgeTypeCommand,
 )
+from app.modules.graph.application.update_node import UpdateNode, UpdateNodeCommand
 from app.modules.graph.application.update_node_type import (
     UpdateNodeType,
     UpdateNodeTypeCommand,
@@ -374,3 +378,87 @@ async def test_forgetting_does_nothing_where_no_history_is_kept() -> None:
     await forget_type(repos, uuid.uuid4())
 
     assert repos.history is None
+
+
+async def _type_entry(repos: GraphRepos, kind: SubjectKind, slug: str) -> HistoryEntry:
+    assert repos.history is not None
+    types = repos.node_types if kind is SubjectKind.NODE_TYPE else repos.edge_types
+    made = await types.get_by_slug(slug, scope=ContentFilter.everyone())
+    assert made is not None
+    (entry,) = await _entries(repos, kind, made.id)
+    return entry
+
+
+async def test_a_type_made_by_naming_it_on_a_new_item_is_recorded_with_its_cause() -> (
+    None
+):
+    """Typing an unknown name on a new item creates the type, and says why."""
+    repos = build_in_memory_graph_repos()
+    await CreateNode(create_in_memory_graph_uow(repos), GUARD).handle(
+        CreateNodeCommand(name="Alien", type="film", cause=ChangeCause.IMPORT),
+        SYSTEM_ACTOR,
+    )
+
+    entry = await _type_entry(repos, SubjectKind.NODE_TYPE, "film")
+
+    assert entry.kind is HistoryKind.TYPE_CREATED
+    assert entry.cause is ChangeCause.IMPORT
+    assert entry.changes["label"] == {"new": "film"}
+
+
+async def test_a_type_made_by_naming_it_on_an_existing_item_is_recorded() -> None:
+    """Giving an item a type that does not exist yet creates and records it."""
+    repos = build_in_memory_graph_repos()
+    uow = create_in_memory_graph_uow(repos)
+    node = await CreateNode(uow, GUARD).handle(
+        CreateNodeCommand(name="Alien"), SYSTEM_ACTOR
+    )
+    await UpdateNode(uow, GUARD).handle(
+        UpdateNodeCommand(node_id=node.id, type="film"), SYSTEM_ACTOR
+    )
+
+    entry = await _type_entry(repos, SubjectKind.NODE_TYPE, "film")
+
+    assert entry.kind is HistoryKind.TYPE_CREATED
+
+
+async def test_a_connection_type_made_by_connecting_is_recorded() -> None:
+    """Connecting with a new name creates the connection type, one or many."""
+    repos = build_in_memory_graph_repos()
+    uow = create_in_memory_graph_uow(repos)
+    a, b, c = [
+        await CreateNode(uow, GUARD).handle(CreateNodeCommand(name=n), SYSTEM_ACTOR)
+        for n in "abc"
+    ]
+    await CreateEdge(uow, GUARD).handle(
+        CreateEdgeCommand(source_id=a.id, target_id=b.id, type="sequel-of"),
+        SYSTEM_ACTOR,
+    )
+    await CreateEdges(uow, GUARD).handle(
+        CreateEdgesCommand(source_id=a.id, target_ids=[c.id], type="remake-of"),
+        SYSTEM_ACTOR,
+    )
+
+    for slug in ("sequel-of", "remake-of"):
+        entry = await _type_entry(repos, SubjectKind.EDGE_TYPE, slug)
+        assert entry.kind is HistoryKind.TYPE_CREATED
+
+
+async def test_a_type_made_by_an_import_says_so() -> None:
+    """Both kinds of type carry the cause they were created with."""
+    repos = build_in_memory_graph_repos()
+    uow = create_in_memory_graph_uow(repos)
+    await CreateNodeType(uow, GUARD).handle(
+        CreateNodeTypeCommand(slug="film", label="Film", cause=ChangeCause.IMPORT),
+        SYSTEM_ACTOR,
+    )
+    await CreateEdgeType(uow, GUARD).handle(
+        CreateEdgeTypeCommand(slug="sequel", label="Sequel", cause=ChangeCause.IMPORT),
+        SYSTEM_ACTOR,
+    )
+
+    for kind, slug in (
+        (SubjectKind.NODE_TYPE, "film"),
+        (SubjectKind.EDGE_TYPE, "sequel"),
+    ):
+        assert (await _type_entry(repos, kind, slug)).cause is ChangeCause.IMPORT
