@@ -27,10 +27,39 @@
   ];
 
   /**
+   * Whether the spec makes the operation's success answer JSON. Swagger falls back to a wildcard for an
+   * operation that also lists `application/problem+json` errors, so the curl snippet would not
+   * show what the server really sends.
+   */
+  function answersJson(spec, method, url) {
+    var paths = spec && spec.paths;
+    if (!paths) return false;
+    var pathname = String(url).replace(/^[a-z]+:\/\/[^/]+/i, "").split("?")[0];
+    var templates = Object.keys(paths).sort(function (a, b) {
+      // A fixed path such as /nodes/tags beats /nodes/{node_id}.
+      return a.split("{").length - b.split("{").length;
+    });
+    for (var i = 0; i < templates.length; i++) {
+      var template = templates[i];
+      var pattern = new RegExp(
+        "^" + template.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{[^}]+\}/g, "[^/]+") + "$",
+      );
+      if (!pattern.test(pathname)) continue;
+      var operation = paths[template][String(method).toLowerCase()];
+      var responses = (operation && operation.responses) || {};
+      return Object.keys(responses).some(function (status) {
+        var content = responses[status].content;
+        return status.charAt(0) === "2" && content && "application/json" in content;
+      });
+    }
+    return false;
+  }
+
+  /**
    * Sends same-origin cookies and tidies what the curl snippet shows. The browser sets the
    * real Origin and Sec-Fetch-Site itself, which is what the server's same-origin check uses.
    */
-  function prepareRequest(req, origin) {
+  function prepareRequest(req, origin, spec) {
     req.credentials = "same-origin";
     var headers = req.headers || (req.headers = {});
     // Swagger adds a Cookie header for the placeholder lock authorisation. Browsers drop it
@@ -41,6 +70,15 @@
     // Origin is a forbidden header name: fetch drops this and sends the identical real
     // value, so only the generated curl snippet shows it.
     headers.Origin = origin;
+    for (var key in headers) {
+      if (
+        key.toLowerCase() === "accept" &&
+        headers[key] === "*/*" &&
+        answersJson(spec, req.method, req.url)
+      ) {
+        headers[key] = "application/json";
+      }
+    }
     return req;
   }
 
@@ -830,7 +868,8 @@
         root.SwaggerUIBundle.SwaggerUIStandalonePreset,
       ],
       requestInterceptor: function (req) {
-        return prepareRequest(req, origin);
+        var spec = ui && ui.specSelectors.specJson().toJS();
+        return prepareRequest(req, origin, spec);
       },
       responseInterceptor: function (res) {
         if (isSessionChange(res.url, origin)) setTimeout(refreshBanner, 0);
@@ -852,6 +891,7 @@
 
   root.MenageristSwaggerInit = {
     prepareRequest: prepareRequest,
+    answersJson: answersJson,
     isSessionChange: isSessionChange,
     bannerModel: bannerModel,
     checkToken: checkToken,
