@@ -99,7 +99,9 @@
 		new Set(entries.flatMap((entry) => (entry.undoes ? [entry.undoes] : [])))
 	);
 	const canUndo = (entry: HistoryEntryResponse) =>
-		entry.subject_kind === 'item' && entry.action === 'updated' && !undone.has(entry.id);
+		!undone.has(entry.id) &&
+		((entry.subject_kind === 'item' && entry.action === 'updated') ||
+			entry.subject_kind === 'connection');
 
 	// A bulk action can be undone as a whole from any entry of it that has not been put back.
 	const canUndoRun = (entry: HistoryEntryResponse) =>
@@ -130,9 +132,11 @@
 		const { title, description } = undoSummary(
 			result.data.restored,
 			result.data.skipped,
-			fieldLabel
+			fieldLabel,
+			result.data.reversed ? (entry.action === 'added' ? 'taken_away' : 'brought_back') : null
 		);
-		if (result.data.restored.length > 0) toast.success(title, { description });
+		if (result.data.restored.length > 0 || result.data.reversed)
+			toast.success(title, { description });
 		else toast.info(title, { description });
 		await load(nodeId, null);
 		onchanged?.();

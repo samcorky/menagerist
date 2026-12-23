@@ -715,6 +715,16 @@
 		editingEdge = result.data;
 	}
 
+	/** Read the connections again after an undo changed them, without the skeleton. */
+	async function refreshEdges() {
+		const result = await listEdges({ query: { node_id: nodeId, limit: 100 } });
+		if (result.error || !result.data) return;
+		edges = result.data;
+		otherNodes = (await fetchItemsById(edges.map(otherNodeId))).filter(
+			(candidate) => candidate.id !== nodeId
+		);
+	}
+
 	async function refreshItem() {
 		const [result, types] = await Promise.all([
 			getNode({ path: { node_id: nodeId } }),
@@ -1856,7 +1866,7 @@
 									keepFocus: true,
 									noScroll: true
 								})}
-							onchanged={() => void refreshItem()}
+							onchanged={() => void Promise.all([refreshItem(), refreshEdges()])}
 						/>
 					{/key}
 				{/if}
@@ -1881,7 +1891,7 @@
 
 					<ItemHistory
 						{nodeId}
-						onchanged={() => void refreshItem()}
+						onchanged={() => void Promise.all([refreshItem(), refreshEdges()])}
 						refreshKey={`${node?.updated_at ?? ''}|${node?.edited_at ?? ''}|${edges.length}`}
 						fieldLabel={labelOf}
 						fieldProp={(key) => mergeAttributeSchemas(nodeSchema, extraSchema)?.properties?.[key]}
