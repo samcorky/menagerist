@@ -877,7 +877,14 @@
 		<ItemTypeExtraDetails type={editingType} onpromoted={handlePromoted} />
 	{/if}
 	{#if editingId}
-		<TypeHistory kind="item" typeId={editingId} />
+		<TypeHistory
+			kind="item"
+			typeId={editingId}
+			onchanged={() => {
+				editorOpen = false;
+				void refreshTypes();
+			}}
+		/>
 	{/if}
 </TypeEditorDialog>
 
