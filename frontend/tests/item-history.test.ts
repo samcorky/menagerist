@@ -8,6 +8,7 @@ import {
 	fitsField,
 	historyValue,
 	otherItem,
+	undoRunSummary,
 	undoSummary
 } from '../src/lib/item-history';
 
@@ -334,5 +335,19 @@ describe('an undo', () => {
 		expect(
 			undoSummary([], [{ field: 'name', reason: 'changed_since' }], context.fieldLabel).title
 		).toBe('Nothing was put back');
+	});
+});
+
+describe('undoing a bulk action', () => {
+	const item = (restored: string[], undeleted = false) => ({ restored, undeleted, skipped: [] });
+
+	it('counts the items put back and the ones left alone', () => {
+		expect(undoRunSummary([item(['tags']), item(['tags'])])).toEqual({ title: 'Put back 2 items' });
+		expect(undoRunSummary([item(['tags']), item([]), item([])])).toEqual({
+			title: 'Put back 1 item',
+			description: '2 items left as they are: changed again since, or not possible to put back.'
+		});
+		expect(undoRunSummary([item([], true)])).toEqual({ title: 'Put back 1 item' });
+		expect(undoRunSummary([item([])]).title).toBe('Nothing was put back');
 	});
 });

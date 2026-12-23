@@ -4,6 +4,7 @@
 	import {
 		getNode,
 		listNodeHistory,
+		undoBulkRun,
 		undoItemChange,
 		type HistoryEntryResponse
 	} from '$lib/api/client';
@@ -12,7 +13,7 @@
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { describeEntry, otherItem, undoSummary } from '$lib/item-history';
+	import { describeEntry, otherItem, undoRunSummary, undoSummary } from '$lib/item-history';
 	import { nextCursor } from '$lib/paging';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 
@@ -100,6 +101,23 @@
 	const canUndo = (entry: HistoryEntryResponse) =>
 		entry.subject_kind === 'item' && entry.action === 'updated' && !undone.has(entry.id);
 
+	// A bulk action can be undone as a whole from any entry of it that has not been put back.
+	const canUndoRun = (entry: HistoryEntryResponse) =>
+		entry.cause === 'bulk' && entry.run_id !== null && canUndo(entry);
+
+	async function undoRun(entry: HistoryEntryResponse) {
+		if (!entry.run_id) return;
+		const result = await undoBulkRun({ path: { bulk_run_id: entry.run_id } });
+		if (result.error || !result.data) {
+			toast.error("Couldn't undo that bulk action");
+			return;
+		}
+		const { title, description } = undoRunSummary(result.data.items);
+		toast.success(title, { description });
+		await load(nodeId, null);
+		onchanged?.();
+	}
+
 	async function undo(entry: HistoryEntryResponse) {
 		const result = await undoItemChange({
 			path: { node_id: nodeId, history_entry_id: entry.id },
@@ -165,6 +183,8 @@
 					onmore={() => void load(nodeId, after)}
 					{canUndo}
 					onundo={undo}
+					{canUndoRun}
+					onundorun={undoRun}
 				/>
 			{/if}
 		</Card.Content>

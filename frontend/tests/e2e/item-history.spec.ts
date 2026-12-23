@@ -135,3 +135,36 @@ test('a change can be undone from the history, and what changed since is left', 
 		await card.screenshot({ path: `${shots}/phone-history-undo.png` });
 	}
 });
+
+test('a bulk action can be undone from any item it touched', async ({ page, request }) => {
+	const first = await makeItem(request, uniqueName('Bulk undo'));
+	const second = await makeItem(request, uniqueName('Bulk undo'));
+	const tagged = await request.post('/api/v1/nodes/tags', {
+		data: { ids: [first.id, second.id], add: ['bulk'] }
+	});
+	expect(tagged.ok(), await tagged.text()).toBeTruthy();
+
+	await page.goto(`/items/${first.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+	const newest = card.getByRole('listitem').first();
+	await expect(newest).toContainText('You, in a bulk action');
+	await newest.getByRole('button', { name: 'Undo the whole bulk action' }).click();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) await card.screenshot({ path: `${shots}/desktop-history-undo-run.png` });
+	await newest.getByRole('button', { name: 'Undo all' }).click();
+
+	await expect(page.getByText('Put back 2 items')).toBeVisible();
+	for (const item of [first, second]) {
+		const stored = (await (await request.get(`/api/v1/nodes/${item.id}`)).json()) as {
+			tags: string[];
+		};
+		expect(stored.tags).toEqual([]);
+	}
+	await expect(card.getByRole('listitem').first()).toContainText('Put an earlier change back');
+	if (shots) {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: `${shots}/phone-history-undo-run.png` });
+	}
+});

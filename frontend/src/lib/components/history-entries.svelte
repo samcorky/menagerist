@@ -14,7 +14,9 @@
 		loading,
 		onmore,
 		canUndo,
-		onundo
+		onundo,
+		canUndoRun,
+		onundorun
 	}: {
 		told: (ToldEntry & { entry: HistoryEntryResponse })[];
 		hasMore: boolean;
@@ -23,10 +25,24 @@
 		/** Whether an entry offers an undo; none do without it. */
 		canUndo?: (entry: HistoryEntryResponse) => boolean;
 		onundo?: (entry: HistoryEntryResponse) => Promise<void>;
+		/** Whether an entry of a bulk action offers to undo all of it. */
+		canUndoRun?: (entry: HistoryEntryResponse) => boolean;
+		onundorun?: (entry: HistoryEntryResponse) => Promise<void>;
 	} = $props();
 
 	let confirming = $state<string | null>(null);
+	let confirmingRun = $state<string | null>(null);
 	let working = $state(false);
+
+	async function undoRun(entry: HistoryEntryResponse) {
+		working = true;
+		try {
+			await onundorun?.(entry);
+		} finally {
+			working = false;
+			confirmingRun = null;
+		}
+	}
 
 	async function undo(entry: HistoryEntryResponse) {
 		working = true;
@@ -109,6 +125,38 @@
 					>
 						<Undo2 class="size-3.5" aria-hidden="true" />
 						Undo this change
+					</Button>
+				{/if}
+			{/if}
+			{#if canUndoRun?.(entry)}
+				{#if confirmingRun === entry.id}
+					<div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+						<span>
+							Put back everything this bulk action changed, where it has not changed since?
+						</span>
+						<Button type="button" size="sm" disabled={working} onclick={() => void undoRun(entry)}>
+							{working ? 'Undoing…' : 'Undo all'}
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={working}
+							onclick={() => (confirmingRun = null)}
+						>
+							Cancel
+						</Button>
+					</div>
+				{:else}
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						class="-ml-2 h-7 text-xs"
+						onclick={() => (confirmingRun = entry.id)}
+					>
+						<Undo2 class="size-3.5" aria-hidden="true" />
+						Undo the whole bulk action
 					</Button>
 				{/if}
 			{/if}
