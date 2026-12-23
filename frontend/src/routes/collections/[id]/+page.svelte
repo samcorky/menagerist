@@ -586,6 +586,12 @@
 
 	// `id` is the address segment on the first load, then always the canonical id, so the ETag
 	// cache key is `/collection/<uuid>` for every later call. `quiet` keeps the skeleton away.
+	// An undo may have changed the collection and its items, so both are read again.
+	function refreshAfterUndo(canonicalId: string) {
+		void loadCollection(canonicalId, true);
+		reloadItems();
+	}
+
 	async function loadCollection(id: string, quiet = false) {
 		const seq = ++collectionSeq;
 		if (!quiet) headerLoading = true;
@@ -1319,7 +1325,10 @@
 		{/if}
 
 		{#if collection}
-			<CollectionHistory collectionId={collection.id} />
+			<CollectionHistory
+				collectionId={collection.id}
+				onchanged={() => refreshAfterUndo(collection!.id)}
+			/>
 		{/if}
 
 		{#if collection && smart}

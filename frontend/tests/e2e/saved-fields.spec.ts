@@ -162,3 +162,29 @@ test('Edit list shows what was changed on the list, newest first', async ({ page
 		await request.delete(`/api/v1/presets/${list.id}`);
 	}
 });
+
+test('Edit list can put back an earlier change to the list', async ({ page, request }) => {
+	const list = await seedList(request);
+	try {
+		await request.patch(`/api/v1/presets/${list.id}`, {
+			data: { definition: { options: ['Mint', 'Good', 'Fair'] } }
+		});
+
+		await page.goto('/library/saved-fields');
+		const row = page.getByRole('listitem').filter({ hasText: list.label });
+		await row.getByRole('button', { name: `Edit ${list.label}` }).click();
+		const card = page.getByRole('dialog', { name: 'Edit list' }).getByTestId('preset-history');
+		await card.getByRole('button', { name: 'Show' }).click();
+		const newest = card.getByRole('listitem').first();
+		await newest.getByRole('button', { name: 'Undo this change' }).click();
+		await newest.getByRole('button', { name: 'Undo', exact: true }).click();
+
+		await expect(page.getByRole('dialog', { name: 'Edit list' })).toBeHidden();
+		const held = await request.get(`/api/v1/presets/${list.id}`);
+		expect(
+			((await held.json()) as { definition: { options: string[] } }).definition.options
+		).toEqual(['Mint', 'Good']);
+	} finally {
+		await request.delete(`/api/v1/presets/${list.id}`);
+	}
+});

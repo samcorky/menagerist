@@ -13,12 +13,15 @@
 		preset,
 		open,
 		onOpenChange,
-		onsaved
+		onsaved,
+		onundone
 	}: {
 		preset: PresetResponse;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 		onsaved: (preset: PresetResponse) => void;
+		/** Called after an undo changed the list, so the page can read it again. */
+		onundone?: () => void;
 	} = $props();
 
 	/** Reads the stored options defensively, keeping only strings. */
@@ -108,7 +111,13 @@
 						<p id="edit-list-options-error" class="text-sm text-destructive">{optionsError}</p>
 					{/if}
 				</div>
-				<PresetHistory presetId={preset.id} />
+				<PresetHistory
+					presetId={preset.id}
+					onchanged={() => {
+						onOpenChange(false);
+						onundone?.();
+					}}
+				/>
 			</ResponsiveDialog.Body>
 			<ResponsiveDialog.Footer>
 				<Button type="button" variant="outline" onclick={() => onOpenChange(false)}>Cancel</Button>

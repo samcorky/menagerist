@@ -1,16 +1,21 @@
 <script lang="ts">
 	import { ChevronDown } from '@lucide/svelte';
-	import { listPresetHistory, type PresetHistoryEntryResponse } from '$lib/api/client';
+	import {
+		listPresetHistory,
+		undoPresetChange,
+		type PresetHistoryEntryResponse
+	} from '$lib/api/client';
 	import { auth } from '$lib/auth.svelte.js';
 	import HistoryEntries from '$lib/components/history-entries.svelte';
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { describePresetEntry } from '$lib/item-history';
+	import { PRESET_UNDO_NAMES, describePresetEntry, undoSummary } from '$lib/item-history';
+	import { toast } from 'svelte-sonner';
 	import { nextCursor } from '$lib/paging';
 
 	// What has been changed on a saved field, group or list, newest first. Nothing is read until the person opens it.
-	let { presetId }: { presetId: string } = $props();
+	let { presetId, onchanged }: { presetId: string; onchanged?: () => void } = $props();
 
 	const PAGE = 20;
 
@@ -44,6 +49,37 @@
 		entries = cursor ? [...entries, ...result.data] : result.data;
 		after = nextCursor(result.response?.headers.get('Link'));
 		loading = false;
+	}
+
+	// An entry that a later one has already put back offers no undo.
+	const undone = $derived(
+		new Set(entries.flatMap((entry) => (entry.undoes ? [entry.undoes] : [])))
+	);
+	const canUndo = (entry: PresetHistoryEntryResponse) =>
+		entry.action === 'updated' && !undone.has(entry.id);
+
+	async function undo(entry: PresetHistoryEntryResponse) {
+		const result = await undoPresetChange({
+			path: { preset_id: presetId, history_entry_id: entry.id },
+			body: {}
+		});
+		if (result.error || !result.data) {
+			toast.error("Couldn't undo that change");
+			return;
+		}
+		const { title, description } = undoSummary(
+			result.data.restored,
+			result.data.skipped,
+			(key) => key,
+			null,
+			PRESET_UNDO_NAMES
+		);
+		if (result.data.restored.length > 0) toast.success(title, { description });
+		else toast.info(title, { description });
+		await load(presetId, null);
+		// The form holds the list as it was opened, so it is closed rather than left to be
+		// saved over what was just put back.
+		onchanged?.();
 	}
 
 	const told = $derived(
@@ -82,6 +118,8 @@
 					hasMore={after !== null}
 					{loading}
 					onmore={() => void load(presetId, after)}
+					{canUndo}
+					onundo={undo}
 				/>
 			{/if}
 		</Card.Content>

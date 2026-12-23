@@ -482,6 +482,17 @@ describe('describeSettingsEntry', () => {
 	});
 });
 
+describe('undoSummary with names', () => {
+	it('names a field by the map before it falls back to the key', () => {
+		expect(
+			undoSummary(['item_ids', 'definition'], [], (key) => key, null, {
+				item_ids: 'Items',
+				definition: 'Conditions'
+			}).title
+		).toBe('Put back: Items, Conditions');
+	});
+});
+
 describe('describePresetEntry', () => {
 	const made = (
 		action: PresetHistoryEntryResponse['action'],

@@ -658,6 +658,7 @@
 				open={editOpen}
 				onOpenChange={(value: boolean) => (editOpen = value)}
 				onsaved={handleListSaved}
+				onundone={() => void listsList.load(null, { keepRows: true })}
 			/>
 		{/key}
 	{/if}
