@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { CollectionHistoryEntryResponse, HistoryEntryResponse } from '../src/lib/api/client';
+import type {
+	CollectionHistoryEntryResponse,
+	HistoryEntryResponse,
+	SettingsHistoryEntryResponse
+} from '../src/lib/api/client';
 import type { JsonSchemaProperty } from '../src/lib/schema-types';
 import {
 	describeCollectionEntry,
 	describeEntry,
+	describeSettingsEntry,
 	describeTypeEntry,
 	fieldName,
 	fitsField,
@@ -431,5 +436,46 @@ describe('describeCollectionEntry', () => {
 		const bulk = { ...made('updated', {}), cause: 'bulk' as const, actor_id: 'other' };
 
 		expect(told(bulk).by).toBe('Someone else, in a bulk action');
+	});
+});
+
+describe('describeSettingsEntry', () => {
+	const made = (
+		action: SettingsHistoryEntryResponse['action'],
+		changes: SettingsHistoryEntryResponse['changes']
+	): SettingsHistoryEntryResponse => ({
+		id: 's1',
+		action,
+		actor_id: ME,
+		via_token: false,
+		cause: 'edit',
+		changes,
+		created_at: '2026-12-23T10:00:00Z'
+	});
+	const told = (e: SettingsHistoryEntryResponse) =>
+		describeSettingsEntry(e, { me: ME, title: (key) => `Title of ${key}` });
+
+	it('lists each setting by its title, with what it was and became', () => {
+		expect(told(made('updated', { 'a.b': { old: 3, new: 5 }, 'a.c': { new: 'x' } }))).toEqual({
+			title: 'Changed',
+			by: 'You',
+			rows: [
+				{ label: 'Title of a.b', was: '3', now: '5' },
+				{ label: 'Title of a.c', was: 'the default', now: 'x' }
+			]
+		});
+	});
+
+	it('words a reset as going back to the default', () => {
+		const reset = told(made('reset', { 'a.b': { old: 5 } }));
+
+		expect(reset.title).toBe('Back to the default');
+		expect(reset.rows).toEqual([{ label: 'Title of a.b', was: '5', now: 'the default' }]);
+	});
+
+	it('says when the system made the change', () => {
+		expect(told({ ...made('updated', {}), cause: 'system', actor_id: 'x' }).by).toBe(
+			'Someone else, by the system'
+		);
 	});
 });
