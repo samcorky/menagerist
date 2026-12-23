@@ -33,6 +33,9 @@ class SubjectKind(StrEnum):
     EDGE_TYPE = "edge_type"
     # A collection, which concerns no item of its own; its owner reads it.
     COLLECTION = "collection"
+    # The instance settings an administrator saved, and one person's own settings.
+    INSTANCE_SETTINGS = "instance_settings"
+    USER_SETTINGS = "user_settings"
 
 
 class HistoryKind(StrEnum):
@@ -60,6 +63,8 @@ class HistoryKind(StrEnum):
     # Items joined or left a manual collection; the entry keeps their ids and count.
     COLLECTION_ITEMS_ADDED = "collection.items_added"
     COLLECTION_ITEMS_REMOVED = "collection.items_removed"
+    SETTINGS_UPDATED = "settings.updated"
+    SETTINGS_RESET = "settings.reset"
 
 
 class ChangeCause(StrEnum):

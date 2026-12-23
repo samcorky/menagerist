@@ -212,6 +212,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "scheduling.GetJobHistory": "scheduling:job:read",
     "settings.GetSettingsSchema": "settings:instance:read",
     "settings.ListSettings": "settings:instance:read",
+    "settings.ListSettingsHistory": "settings:instance:read",
     "settings.ResetSetting": "settings:instance:write",
     "settings.UpdateSettings": "settings:instance:write",
     "system.GetHealthReadyDetail": "system:diagnostics:read",

@@ -1,5 +1,7 @@
 """Request and response bodies for the settings API."""
 
+import uuid
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -7,6 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.modules.settings.application.update_my_settings import UpdateMySettingsCommand
 from app.modules.settings.application.update_settings import UpdateSettingsCommand
 from app.modules.settings.domain.setting import ResolvedSetting  # noqa: TC001
+from app.modules.settings.domain.settings_history import (
+    SettingsAction,
+    SettingsCause,
+    SettingsHistoryEntry,
+)
 from app.platform.request_model import RequestModel
 
 type SettingJson = Annotated[
@@ -129,3 +136,52 @@ class UpdateSettingsRequest(RequestModel):
     def to_own_command(self) -> UpdateMySettingsCommand:
         """Convert to the per-person use case's command."""
         return UpdateMySettingsCommand(values=self.values)
+
+
+class SettingsHistoryEntryResponse(BaseModel):
+    """One recorded change to settings."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e21",
+                    "action": "updated",
+                    "actor_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e01",
+                    "via_token": False,
+                    "cause": "edit",
+                    "changes": {
+                        "enrichment_tmdb.lookups_per_second": {"old": 4, "new": 2}
+                    },
+                    "created_at": "2026-12-23T10:00:00Z",
+                }
+            ]
+        }
+    )
+
+    id: uuid.UUID = Field(description="The entry's id.")
+    action: SettingsAction = Field(
+        description="What happened: settings were saved, or a saved value was reset."
+    )
+    actor_id: uuid.UUID = Field(description="Who made the change.")
+    via_token: bool = Field(description="Whether it was made with an access token.")
+    cause: SettingsCause = Field(description="Why: a person's edit, or the system.")
+    changes: dict[str, dict[str, Any]] = Field(
+        description="Each setting changed, by key, with what it was (`old`) and "
+        + "became (`new`); a missing `old` means it had no saved value and a "
+        + "missing `new` that its saved value was removed."
+    )
+    created_at: datetime = Field(description="When it happened.")
+
+    @classmethod
+    def from_domain(cls, entry: SettingsHistoryEntry) -> SettingsHistoryEntryResponse:
+        """Build from a recorded entry."""
+        return cls(
+            id=entry.id,
+            action=entry.action,
+            actor_id=entry.actor_id,
+            via_token=entry.via_token,
+            cause=entry.cause,
+            changes=entry.changes,
+            created_at=entry.at,
+        )

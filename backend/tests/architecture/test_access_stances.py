@@ -119,6 +119,7 @@ EXPECTED_OWN_ACCOUNT: frozenset[str] = frozenset(
         "search.Search",
         "settings.GetMySettingsSchema",
         "settings.ListMySettings",
+        "settings.ListMySettingsHistory",
         "settings.ResetMySetting",
         "settings.UpdateMySettings",
     }
