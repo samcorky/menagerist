@@ -53,7 +53,6 @@ from app.modules.enrichment.application.match_by_name import link_by_name
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.save_source_picture import SaveSourcePicture
-from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
@@ -74,7 +73,6 @@ from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
 from app.shared_kernel.access import Content
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
-from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
@@ -160,7 +158,6 @@ class _World:
             ]
         )
         self.settings = InMemoryProviderSettings(["wiki", "films"])
-        self.store = InMemoryShortLivedStore()
         self.pictures = InMemoryItemPictures()
         self.save_picture = SaveSourcePicture(
             InMemoryAccessGuard(),
@@ -206,7 +203,6 @@ class _World:
             self.settings,
             self.item_types,
             self.items,
-            self.store,
             self.pictures,
             self.save_picture,
         ).handle(EnrichNowCommand(item_id=ITEM), actor)
@@ -237,7 +233,7 @@ async def test_a_matched_source_fills_every_empty_field() -> None:
         "length": 136,
         "aka": ["Matrix", "The One"],
     }
-    assert result.undo_id is not None
+    assert result.group_id in world.items.groups
 
 
 async def test_a_type_that_asks_keeps_a_source_picture_as_the_cover() -> None:
@@ -254,7 +250,7 @@ async def test_a_type_that_asks_keeps_a_source_picture_as_the_cover() -> None:
         "wiki-1",
         True,
     )
-    assert result.undo_id is not None
+    assert result.group_id in world.items.groups
 
 
 async def test_a_type_that_does_not_ask_keeps_no_picture() -> None:
@@ -351,7 +347,7 @@ async def test_a_value_the_item_already_has_is_not_a_difference() -> None:
 
     assert result.outcome is EnrichOutcome.NOTHING_TO_FILL
     assert result.skipped == []
-    assert result.undo_id is None
+    assert result.group_id is None
 
 
 async def test_a_source_with_no_match_is_left_to_a_review() -> None:
@@ -433,24 +429,6 @@ async def test_a_field_takes_the_value_of_the_source_ranked_for_it() -> None:
     assert attributes["length"] == 150
     # Not ranked, so the first source's year, completed by the fuller date that agrees.
     assert attributes["year"] == "1999-03-31"
-
-
-async def test_the_whole_go_is_undone_with_its_token() -> None:
-    """The item goes back to how it was."""
-    world = _World()
-    await world.set_up()
-    result = await world.enrich()
-    assert result.undo_id is not None
-
-    await UndoReview(
-        world.uow,
-        InMemoryAccessGuard(),
-        world.items,
-        world.store,
-        InMemoryItemPictures(),
-    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
-
-    assert (await world.item()).attributes == {}
 
 
 async def test_an_item_that_cannot_be_seen_is_not_found() -> None:

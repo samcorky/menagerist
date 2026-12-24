@@ -123,7 +123,7 @@ async function openReview(
 			json: {
 				version: '2026-12-05T12:00:05Z',
 				applied: ['length', 'year'],
-				undo_id: 'u1',
+				group_id: 'g1',
 				pictures: 0,
 				problems: [],
 				...result
@@ -451,7 +451,7 @@ test('a value that is not a choice yet is added only when ticked (#965)', async 
 	await page.route('**/enrichment/items/*/comparison/apply', (route) => {
 		applied.push(route.request().postDataJSON());
 		return route.fulfill({
-			json: { version: '2026-12-05T12:00:05Z', applied: ['genres'], undo_id: null }
+			json: { version: '2026-12-05T12:00:05Z', applied: ['genres'], group_id: null }
 		});
 	});
 	await page.goto(`/items/${item.id}`);
@@ -602,14 +602,22 @@ test('one field a source gave is taken back from the sources card, with an undo'
 		taken.push(route.request().url().split('/').pop() ?? '');
 		gave = ['Description'];
 		keys = ['description'];
-		return route.fulfill({ json: { version: '2026-12-05T12:00:09Z', undo_id: 'u9' } });
+		return route.fulfill({
+			json: { version: '2026-12-05T12:00:09Z', group_id: '00000000-0000-7000-8000-0000000000a9' }
+		});
 	});
 	let undone = 0;
-	await page.route('**/enrichment/items/*/undo', (route) => {
+	await page.route('**/nodes/runs/00000000-0000-7000-8000-0000000000a9/undo', (route) => {
 		undone += 1;
 		gave = ['Description', 'Year'];
 		keys = ['description', 'year'];
-		return route.fulfill({ json: { version: '2026-12-05T12:00:10Z' } });
+		return route.fulfill({
+			json: {
+				run_id: '00000000-0000-7000-8000-0000000000a9',
+				undo_run_id: '00000000-0000-7000-8000-0000000000aa',
+				items: [{ item_id: 'i', restored: ['year'], reversed: false, skipped: [] }]
+			}
+		});
 	});
 	await page.goto(`/items/${item.id}`);
 

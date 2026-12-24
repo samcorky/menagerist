@@ -13,7 +13,6 @@ from app.modules.enrichment.application.offered_choices import with_choices
 from app.modules.enrichment.application.outline_places import with_outlines
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.type_sources import source_for_item
-from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.conversion import convert
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
@@ -25,7 +24,6 @@ from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.places import ChosenPlace, with_places
 from app.modules.enrichment.domain.regions import localise
 from app.modules.enrichment.domain.review import ItemSnapshot, build_changes
-from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.area_outlines import AreaOutlines  # noqa: TC001
@@ -37,7 +35,6 @@ from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
 from app.shared_kernel.errors import StaleVersionError, ValidationError
 from app.shared_kernel.field_hash import value_hash
-from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 from app.shared_kernel.three_way import is_empty
 
 if TYPE_CHECKING:
@@ -81,11 +78,15 @@ class ApplyReviewCommand:
 
 @dataclass(frozen=True, kw_only=True)
 class ApplyResult:
-    """The item's new version, and the source fields that were applied."""
+    """The item's new version, and the source fields that were applied.
+
+    `group_id` names the changes the apply made in the item's history, which put them
+    back together.
+    """
 
     version: datetime
     applied: list[str]
-    undo_id: str | None
+    group_id: uuid.UUID
 
 
 class ApplyReview(
@@ -111,12 +112,10 @@ class ApplyReview(
         settings: ProviderSettings,
         item_types: ItemTypes,
         item_fields: ItemFields,
-        store: ShortLivedStore,
         outlines: AreaOutlines | None = None,
     ) -> None:
         super().__init__(uow, guard)
         self._outlines = outlines
-        self._store = store
         self._registry = registry
         self._settings = settings
         self._item_types = item_types
@@ -167,7 +166,7 @@ class ApplyReview(
                 for source_field, target in {**chosen, **command.mapping}.items()
                 if target not in unused
             }
-            before = await record_on_link(
+            await record_on_link(
                 repos,
                 command.item_id,
                 source,
@@ -189,21 +188,11 @@ class ApplyReview(
                 scope=scope,
             )
             await self._uow.commit()
-        undo_id = await keep(
-            self._store,
-            UndoRecord(
-                owner_id=actor.id,
-                item_id=command.item_id,
-                version=written.version,
-                changes=build_undo(item, changes),
-                links=(LinkUndo(provider=command.provider, before=before),),
-            ),
-        )
         logger.debug("review applied", item_id=command.item_id, count=len(hashes))
         return ApplyResult(
             version=written.version,
             applied=[f.source_field for f in command.fields],
-            undo_id=undo_id,
+            group_id=group,
         )
 
     @staticmethod

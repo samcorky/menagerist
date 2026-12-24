@@ -35,7 +35,7 @@ const FILLED = {
 	skipped: ['name'],
 	filled_by: { tmdb: 6 },
 	review: {},
-	undo_id: 'u1'
+	group_id: '00000000-0000-7000-8000-0000000000a1'
 };
 
 async function shot(page: Page, name: string) {
@@ -82,17 +82,23 @@ test('the filled toast offers to undo it', async ({ page, request }) => {
 	const type = await makeItemType(request, uniqueName('Film'));
 	const item = await makeItem(request, 'The Matrix', type.slug);
 	await open(page, item.id, FILLED);
-	const undone: unknown[] = [];
-	await page.route('**/enrichment/items/*/undo', (route) => {
-		undone.push(route.request().postDataJSON());
-		return route.fulfill({ json: { version: '2026-12-05T12:00:09Z', restored: ['year'] } });
+	const undone: string[] = [];
+	await page.route('**/nodes/runs/*/undo', (route) => {
+		undone.push(route.request().url().split('/').slice(-2)[0]);
+		return route.fulfill({
+			json: {
+				run_id: '00000000-0000-7000-8000-0000000000a1',
+				undo_run_id: '00000000-0000-7000-8000-0000000000a2',
+				items: [{ item_id: 'i', restored: ['year'], reversed: false, skipped: [] }]
+			}
+		});
 	});
 
 	await page.getByRole('button', { name: 'Enrich', exact: true }).click();
 	await page.locator('[data-sonner-toast]').first().getByRole('button', { name: 'Undo' }).click();
 
 	await expect(page.getByText('Put back as it was')).toBeVisible();
-	expect(undone).toEqual([{ undo_id: 'u1' }]);
+	expect(undone).toEqual(['00000000-0000-7000-8000-0000000000a1']);
 });
 
 test('nothing certain says why and offers the review', async ({ page, request }) => {
@@ -108,7 +114,7 @@ test('nothing certain says why and offers the review', async ({ page, request })
 			skipped: [],
 			filled_by: {},
 			review: { tmdb: 'No match at TMDB yet.' },
-			undo_id: null
+			group_id: null
 		},
 		false
 	);

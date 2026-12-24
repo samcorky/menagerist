@@ -35,7 +35,6 @@ from app.modules.enrichment.ports.provider_settings import ProviderSettings  # n
 from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
-from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 from app.shared_kernel.three_way import FieldStatus, is_empty
 
 if TYPE_CHECKING:
@@ -81,7 +80,7 @@ class EnrichNowResult:
     skipped: list[str] = field(default_factory=list)
     filled_by: dict[str, int] = field(default_factory=dict)
     review: dict[str, str] = field(default_factory=dict)
-    undo_id: str | None = None
+    group_id: uuid.UUID | None = None
     pictures: int = 0
 
 
@@ -95,7 +94,7 @@ class EnrichNow(
     leaves empty is written: a value a person typed is never replaced, and where a
     source disagrees with it, the field is listed to be reviewed. A source that is not
     certain, or has no saved mapping yet, is left to a review. Everything written is
-    undone by the token returned.
+    undone together from the item's history, by the group returned.
 
     A type that chooses to (`enrich_pictures`) also has the first picture a source's
     terms let be kept become the cover of an item that has none; an undo takes it away.
@@ -111,7 +110,6 @@ class EnrichNow(
         settings: ProviderSettings,
         item_types: ItemTypes,
         item_fields: ItemFields,
-        store: ShortLivedStore,
         pictures: ItemPictures,
         save_picture: SaveSourcePicture,
     ) -> None:
@@ -126,7 +124,6 @@ class EnrichNow(
             settings,
             item_types,
             item_fields,
-            store,
             pictures,
             save_picture,
         )
@@ -220,7 +217,7 @@ class EnrichNow(
             skipped=skipped,
             filled_by=_counts(fill),
             review=review,
-            undo_id=applied.undo_id,
+            group_id=applied.group_id,
             pictures=applied.pictures,
         )
 

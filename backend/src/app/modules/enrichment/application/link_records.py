@@ -13,7 +13,6 @@ if TYPE_CHECKING:
 
     from app.modules.enrichment.domain.provider import EnrichedRecord
     from app.modules.enrichment.domain.type_source import TypeSource
-    from app.modules.enrichment.domain.undo import LinkState
     from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
     from app.shared_kernel.actor import Actor
     from app.shared_kernel.content_filter import ContentFilter
@@ -33,13 +32,12 @@ async def record_on_link(
     placed: Mapping[str, str] | None = None,
     own: Collection[str] = (),
     origin: Origin = Origin(),
-) -> LinkState | None:
+) -> None:
     """Keep the digests, and any list entries given, on the item's link to a source.
 
     `previous_id` is the id the record was asked for by. `placed` is where the
     source's fields went; those that went to one of the item's `own` fields are kept
-    on the link. Returns the link as it was before, or `None` if this made it. The
-    change goes in the item's history, as from `origin`.
+    on the link. The change goes in the item's history, as from `origin`.
     """
     link = await repos.links.get_for_item(item_id, source.provider, scope=scope)
     if link is None:
@@ -58,7 +56,7 @@ async def record_on_link(
         made.attribute(placed or {})
         await repos.links.add(made)
         await record_link(repos, actor, link_history.added(made, origin))
-        return None
+        return
     before = link.state()
     link.record_apply(source.kind, record.external_id, hashes, previous_id=previous_id)
     link.know(record.identifiers)
@@ -68,7 +66,6 @@ async def record_on_link(
     link.attribute(placed or {})
     await repos.links.save(link)
     await record_link(repos, actor, link_history.updated(before, link, origin))
-    return before
 
 
 async def remember_mappings(

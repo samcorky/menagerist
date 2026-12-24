@@ -105,7 +105,7 @@ Every source is **off** until an administrator turns it on, and nothing contacts
 
 1. **Turn a source on** in the Admin settings.
 2. **Say which item types use it,** in the item type's editor.
-3. **Enrich an item:** match it to a record, then tick the details to take. You see each value before it is written, and an apply can be undone for an hour.
+3. **Enrich an item:** match it to a record, then tick the details to take. You see each value before it is written, and an apply can be undone from the item's history.
 
 The **Sources** page searches everything your sources offer and shows what you already have. A record's own page shows what the source links to it, and which of those are yours. Each item shows when a source's values were applied.
 

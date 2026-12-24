@@ -9,18 +9,15 @@ import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.record_link_history import record_link
-from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.errors import ItemNotFoundError, LinkNotFoundError
 from app.modules.enrichment.domain.link_history import Origin
-from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
 from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
-from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 
 if TYPE_CHECKING:
     from app.shared_kernel.access_guard import AccessGuard
@@ -40,10 +37,10 @@ class TakeBackFieldCommand:
 
 @dataclass(frozen=True, kw_only=True)
 class TakeBackResult:
-    """The item's new version, and the token to undo this with."""
+    """The item's new version, and the group its changes are in, to undo them by."""
 
     version: datetime
-    undo_id: str | None
+    group_id: uuid.UUID
 
 
 class TakeBackField(
@@ -65,11 +62,9 @@ class TakeBackField(
         uow: EnrichmentUnitOfWork,
         guard: AccessGuard,
         item_fields: ItemFields,
-        store: ShortLivedStore,
     ) -> None:
         super().__init__(uow, guard)
         self._item_fields = item_fields
-        self._store = store
 
     async def _handle(
         self, command: TakeBackFieldCommand, actor: Actor
@@ -88,29 +83,23 @@ class TakeBackField(
                 raise LinkNotFoundError(msg)
             changes = link.take_back(item, command.target)
             before = link.state()
+            group = uuid.uuid7()
             written = await self._item_fields.write(
                 command.item_id,
                 changes,
                 expected_version=item.version,
                 actor=actor,
+                group_id=group,
             )
             link.forget(command.target)
             await repos.links.save(link)
             await record_link(
                 repos,
                 actor,
-                link_history.updated(before, link, Origin(cause="edit")),
+                link_history.updated(
+                    before, link, Origin(cause="edit", group_id=group)
+                ),
             )
             await self._uow.commit()
-        undo_id = await keep(
-            self._store,
-            UndoRecord(
-                owner_id=actor.id,
-                item_id=command.item_id,
-                version=written.version,
-                changes=build_undo(item, changes),
-                links=(LinkUndo(provider=command.provider, before=before),),
-            ),
-        )
         logger.debug("field taken back", item_id=command.item_id, field=command.target)
-        return TakeBackResult(version=written.version, undo_id=undo_id)
+        return TakeBackResult(version=written.version, group_id=group)

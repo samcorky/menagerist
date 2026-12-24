@@ -48,7 +48,6 @@ from app.modules.enrichment.application.set_type_sources import (
     SetTypeSourcesCommand,
     SourceChoice,
 )
-from app.modules.enrichment.application.undo_review import UndoReviewCommand
 from app.modules.enrichment.domain.combined_review import Outcome
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.new_choices import ChoiceOffer, NewChoice
@@ -79,7 +78,6 @@ if TYPE_CHECKING:
     from app.modules.enrichment.application.review_item import ReviewResult
     from app.modules.enrichment.application.take_back_field import TakeBackResult
     from app.modules.enrichment.application.type_sources import TypeSourceView
-    from app.modules.enrichment.application.undo_review import UndoResult
     from app.modules.enrichment.domain.combined_review import (
         CombinedRow,
         Offer,
@@ -1652,7 +1650,7 @@ class ApplyComparisonRequest(RequestModel):
 APPLY_COMPARISON_EXAMPLE: dict[str, Any] = {
     "version": "2026-12-05T12:00:05Z",
     "applied": ["born"],
-    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+    "group_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e33",
     "pictures": 1,
     "problems": [],
 }
@@ -1667,8 +1665,9 @@ class ApplyComparisonResponse(BaseModel):
 
     version: datetime = Field(description="The item's new version.")
     applied: list[str] = Field(description="The keys of the item fields written.")
-    undo_id: str | None = Field(
-        description="A token to undo this with, or null if it cannot be undone."
+    group_id: uuid.UUID | None = Field(
+        description="The group the changes are in, in the item's history, to undo "
+        + "them together with; null if nothing was written."
     )
     pictures: int = Field(
         description="How many pictures were kept as the item's files."
@@ -1684,7 +1683,7 @@ class ApplyComparisonResponse(BaseModel):
         return cls(
             version=result.version,
             applied=result.applied,
-            undo_id=result.undo_id,
+            group_id=result.group_id,
             pictures=result.pictures,
             problems=result.problems,
         )
@@ -1697,7 +1696,7 @@ ENRICH_NOW_EXAMPLE: dict[str, Any] = {
     "skipped": ["name"],
     "filled_by": {"wikidata": 2},
     "review": {"tmdb": "No match at TMDB yet."},
-    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+    "group_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e33",
     "pictures": 0,
 }
 
@@ -1727,8 +1726,9 @@ class EnrichNowResponse(BaseModel):
         description="By source, why it was not used, such as no match or no saved "
         + "mapping yet."
     )
-    undo_id: str | None = Field(
-        description="A token to undo this with, or null if nothing was written."
+    group_id: uuid.UUID | None = Field(
+        description="The group the changes are in, in the item's history, to undo "
+        + "them together with; null if nothing was written."
     )
     pictures: int = Field(
         description="How many pictures were kept as the item's own files: one, as the "
@@ -1745,7 +1745,7 @@ class EnrichNowResponse(BaseModel):
             skipped=result.skipped,
             filled_by=result.filled_by,
             review=result.review,
-            undo_id=result.undo_id,
+            group_id=result.group_id,
             pictures=result.pictures,
         )
 
@@ -1753,7 +1753,7 @@ class EnrichNowResponse(BaseModel):
 APPLY_EXAMPLE: dict[str, Any] = {
     "version": "2026-11-30T12:00:05Z",
     "applied": ["page_count", "title"],
-    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+    "group_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e33",
 }
 
 
@@ -1844,53 +1844,22 @@ class ApplyReviewResponse(BaseModel):
 
     version: datetime = Field(description="The item's new version.")
     applied: list[str] = Field(description="The source fields that were written.")
-    undo_id: str | None = Field(
-        description="Send this to undo the apply, within an hour and while the item "
-        + "is unchanged. Null when it could not be kept."
+    group_id: uuid.UUID = Field(
+        description="The group the changes are in, in the item's history. Send it to "
+        + "`undo_bulk_run` to put them back together, where they are unchanged."
     )
 
     @classmethod
     def from_domain(cls, result: ApplyResult) -> ApplyReviewResponse:
         """Build from the result of an apply."""
         return cls(
-            version=result.version, applied=result.applied, undo_id=result.undo_id
+            version=result.version, applied=result.applied, group_id=result.group_id
         )
-
-
-UNDO_EXAMPLE: dict[str, Any] = {"version": "2026-11-30T12:00:09Z"}
-
-
-class UndoReviewRequest(RequestModel):
-    """Which apply to undo."""
-
-    model_config = ConfigDict(
-        extra="forbid",
-        json_schema_extra={"examples": [{"undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp"}]},
-    )
-
-    undo_id: str = Field(description="The `undo_id` the apply returned.")
-
-    def to_command(self, item_id: uuid.UUID) -> UndoReviewCommand:
-        """Convert to the application command."""
-        return UndoReviewCommand(item_id=item_id, undo_id=self.undo_id)
-
-
-class UndoReviewResponse(BaseModel):
-    """The item after it was put back."""
-
-    model_config = ConfigDict(json_schema_extra={"examples": [UNDO_EXAMPLE]})
-
-    version: datetime = Field(description="The item's new version.")
-
-    @classmethod
-    def from_domain(cls, result: UndoResult) -> UndoReviewResponse:
-        """Build from the result of an undo."""
-        return cls(version=result.version)
 
 
 TAKE_BACK_EXAMPLE: dict[str, Any] = {
     "version": "2026-11-30T12:00:09Z",
-    "undo_id": "q3Zx8mTn1c4VbYw0uJdE5hKp",
+    "group_id": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e33",
 }
 
 
@@ -1900,14 +1869,15 @@ class TakeBackResponse(BaseModel):
     model_config = ConfigDict(json_schema_extra={"examples": [TAKE_BACK_EXAMPLE]})
 
     version: datetime = Field(description="The item's new version.")
-    undo_id: str | None = Field(
-        description="A token to put the field and the link back with."
+    group_id: uuid.UUID = Field(
+        description="The group the changes are in, in the item's history, to put the "
+        + "field and the link back with."
     )
 
     @classmethod
     def from_domain(cls, result: TakeBackResult) -> TakeBackResponse:
         """Build from the result."""
-        return cls(version=result.version, undo_id=result.undo_id)
+        return cls(version=result.version, group_id=result.group_id)
 
 
 class SourceSearchRequest(RequestModel):

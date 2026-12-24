@@ -11,7 +11,6 @@ from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.review import ItemChanges, build_changes
-from app.modules.enrichment.domain.undo import build_undo
 from app.modules.graph.adapters.persistence.unit_of_work import (
     build_in_memory_graph_repos,
 )
@@ -257,12 +256,6 @@ async def test_a_field_can_be_added_to_an_item_and_taken_away_again() -> None:
     assert (added.fields["writers"].own, added.fields["writers"].new) == (True, False)
     assert added.own_schema is not None
     assert added.own_schema["properties"]["writers"]["items"] == {"type": "string"}
-
-    undone = await items.write(
-        node.id, build_undo(item, changes), expected_version=added.version, actor=me
-    )
-
-    assert ("writers" in undone.fields, undone.attributes) == (False, {})
 
 
 async def test_keys_the_item_uses_for_other_things_are_reserved() -> None:

@@ -328,7 +328,7 @@
 		handleChanged();
 		const words = enrichSummary(result.data, sources);
 		if (result.data.outcome === 'filled') {
-			announceApplied(id, result.data.applied.length, result.data.undo_id, handleChanged, {
+			announceApplied(id, result.data.applied.length, result.data.group_id, handleChanged, {
 				...words,
 				onReview: review
 			});
@@ -363,7 +363,7 @@
 			return;
 		}
 		handleChanged();
-		announceApplied(nodeId, 1, result.data.undo_id, handleChanged, {
+		announceApplied(nodeId, 1, result.data.group_id, handleChanged, {
 			title: `Took back ${name} from ${source.provider_label}`
 		});
 	}

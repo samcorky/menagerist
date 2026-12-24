@@ -3,10 +3,8 @@
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import cast
 
 import pytest
-import time_machine
 
 from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
     InMemoryCollectionFindingRepository,
@@ -32,9 +30,6 @@ from app.modules.enrichment.adapters.persistence.unit_of_work import (
 from app.modules.enrichment.adapters.platform.in_memory_item_fields import (
     InMemoryItemFields,
 )
-from app.modules.enrichment.adapters.platform.in_memory_item_pictures import (
-    InMemoryItemPictures,
-)
 from app.modules.enrichment.adapters.platform.in_memory_item_types import (
     InMemoryItemTypes,
 )
@@ -53,11 +48,6 @@ from app.modules.enrichment.application.apply_review import (
 from app.modules.enrichment.application.permissions import EnrichmentPermission
 from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.registry import ProviderRegistry
-from app.modules.enrichment.application.undo_review import (
-    UndoResult,
-    UndoReview,
-    UndoReviewCommand,
-)
 from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -66,7 +56,6 @@ from app.modules.enrichment.domain.errors import (
     ProviderDisabledError,
     SourceNotUsedError,
     StorageNotAllowedError,
-    UndoUnavailableError,
 )
 from app.modules.enrichment.domain.link_history import LinkAction, LinkChange, Origin
 from app.modules.enrichment.domain.new_fields import NewField
@@ -75,7 +64,7 @@ from app.modules.enrichment.domain.provider import (
     ProviderInfo,
     RecordKind,
 )
-from app.modules.enrichment.domain.review import FieldInfo, ItemChanges, ItemSnapshot
+from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
 from app.modules.enrichment.ports.unit_of_work import EnrichmentRepos
@@ -85,11 +74,6 @@ from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ForbiddenError, StaleVersionError, ValidationError
 from app.shared_kernel.field_hash import value_hash
-from app.shared_kernel.short_lived_store import (
-    InMemoryShortLivedStore,
-    ShortLivedStore,
-    ShortLivedStoreError,
-)
 
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB0), roles=frozenset({"member"}))
@@ -127,7 +111,6 @@ class _World:
         *,
         enabled: bool = True,
         guard: InMemoryAccessGuard | None = None,
-        store: object | None = None,
     ) -> None:
         self.provider = InMemoryEnrichmentProvider(
             info,
@@ -147,7 +130,6 @@ class _World:
         item_types.add_item(ALICE.id, ITEM, ItemType(type=FILM))
         item_types.add_item(ALICE.id, OTHER_ITEM, ItemType(type=FILM))
         self.items = InMemoryItemFields()
-        self.store = store or InMemoryShortLivedStore()
         self.items.add(
             ALICE.id,
             ITEM,
@@ -181,14 +163,6 @@ class _World:
             InMemoryProviderSettings(["films"] if enabled else []),
             item_types,
             self.items,
-            self.store,  # type: ignore[arg-type]
-        )
-        self.undoer = UndoReview(
-            self.uow,
-            guard,
-            self.items,
-            self.store,  # type: ignore[arg-type]
-            InMemoryItemPictures(),
         )
 
     async def set_up(
@@ -220,18 +194,6 @@ class _World:
                 new_fields=new_fields or [],
             ),
             actor,
-        )
-
-    async def undo(
-        self,
-        undo_id: str | None,
-        *,
-        item_id: uuid.UUID = ITEM,
-        actor: Actor = ALICE,
-    ) -> UndoResult:
-        assert undo_id is not None
-        return await self.undoer.handle(
-            UndoReviewCommand(item_id=item_id, undo_id=undo_id), actor
         )
 
     async def item(self) -> ItemSnapshot:
@@ -593,213 +555,15 @@ async def test_the_guard_runs_first() -> None:
         await world.apply(("title", "name"))
 
 
-class _DownStore:
-    """A store that is not there: every call fails."""
-
-    async def put(self, *args: object, **kwargs: object) -> None:
-        raise ShortLivedStoreError("down")
-
-    async def get(self, *args: object, **kwargs: object) -> None:
-        raise ShortLivedStoreError("down")
-
-    async def delete(self, *args: object, **kwargs: object) -> None:
-        raise ShortLivedStoreError("down")
-
-
-class _TooBigStore(_DownStore):
-    """A store that refuses a value as too large."""
-
-    async def put(self, *args: object, **kwargs: object) -> None:
-        raise ValueError("too large")
-
-
-def test_undoing_writes_to_the_item_so_it_needs_the_write_permission() -> None:
-    """The same permission as applying."""
-    assert UndoReview.access == Content(EnrichmentPermission.SOURCE_WRITE)
-
-
-async def test_applying_returns_a_way_to_undo_it() -> None:
-    """The token is not the values: those are kept on the server."""
+async def test_applying_returns_the_group_its_changes_are_in() -> None:
+    """The history entries of the apply share it, so they can be undone together."""
     world = _World()
     await world.set_up()
 
     result = await world.apply(("title", "name"))
 
-    assert isinstance(result.undo_id, str)
-    assert len(result.undo_id) >= 16
-    assert "Matrix" not in result.undo_id
-
-
-@pytest.mark.parametrize("store", [_DownStore(), _TooBigStore()])
-async def test_an_apply_still_succeeds_when_the_undo_cannot_be_kept(
-    store: object,
-) -> None:
-    """Undo is a convenience: its absence never blocks the apply."""
-    world = _World(store=store)
-    await world.set_up()
-
-    result = await world.apply(("title", "name"))
-
-    assert result.undo_id is None
-    assert (await world.item()).name == "The Matrix"
-
-
-async def test_undoing_puts_the_item_back_and_forgets_the_match_it_made() -> None:
-    """Name, tags and details return, and a link the apply created is removed."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("title", "name"), ("year", "year"), ("genres", "tags"))
-
-    undone = await world.undo(result.undo_id)
-
-    item = await world.item()
-    assert (item.name, item.tags, item.attributes) == ("Matrix", ["film"], {})
-    assert item.version == undone.version
-    assert await world.link() is None
-    added, removed = _recorded(world)
-    assert (added.action, removed.action) == (LinkAction.ADDED, LinkAction.REMOVED)
-    assert removed.origin == Origin(cause="undo")
-
-
-async def test_undoing_puts_a_link_back_as_it_was() -> None:
-    """An earlier match and its digests return."""
-    world = _World()
-    await world.set_up()
-    earlier = EnrichmentLink.create(
-        ALICE.id, ITEM, "films", "movie", "m1", {"title": "h-old"}
-    )
-    await world.repos.links.add(earlier)
-    result = await world.apply(("year", "year"))
-
-    await world.undo(result.undo_id)
-
-    link = await world.link()
-    assert link is not None
-    assert (link.external_id, link.fields) == ("m1", {"title": "h-old"})
-    updated, put_back = _recorded(world)
-    assert updated.changes["fields.year"] == {"new": value_hash("1999")}
-    assert put_back.action is LinkAction.UPDATED
-    assert put_back.origin == Origin(cause="undo")
-    assert put_back.changes["fields.year"] == {"old": value_hash("1999")}
-
-
-async def test_undoing_restores_a_link_the_person_removed_in_between() -> None:
-    """The match comes back as it was, and an unlinked one stays unlinked."""
-    world = _World()
-    await world.set_up()
-    await world.repos.links.add(
-        EnrichmentLink.create(ALICE.id, ITEM, "films", "movie", "m1", {"title": "h"})
-    )
-    result = await world.apply(("year", "year"))
-    link = await world.link()
-    assert link is not None
-    await world.repos.links.remove(link)
-
-    await world.undo(result.undo_id)
-
-    restored = await world.link()
-    assert restored is not None
-    assert restored.fields == {"title": "h"}
-    assert _recorded(world)[-1].action is LinkAction.ADDED
-    assert _recorded(world)[-1].origin == Origin(cause="undo")
-
-
-async def test_undoing_when_the_match_it_made_has_gone_is_quiet() -> None:
-    """Nothing to remove is not an error."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("year", "year"))
-    link = await world.link()
-    assert link is not None
-    await world.repos.links.remove(link)
-
-    await world.undo(result.undo_id)
-
-    assert await world.link() is None
-
-
-async def test_undoing_an_item_that_changed_since_is_refused() -> None:
-    """The person edited it after applying, so nothing is put back (Review Focus 2)."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("title", "name"))
-    item = await world.item()
-    await world.items.write(
-        ITEM,
-        ItemChanges(name="My edit", description=None, tags=None, attributes=None),
-        expected_version=item.version,
-        actor=ALICE,
-    )
-
-    with pytest.raises(StaleVersionError):
-        await world.undo(result.undo_id)
-
-    assert (await world.item()).name == "My edit"
-
-
-async def test_an_undo_can_be_used_once() -> None:
-    """Undoing twice is refused the second time."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("title", "name"))
-    await world.undo(result.undo_id)
-
-    with pytest.raises(UndoUnavailableError):
-        await world.undo(result.undo_id)
-
-
-async def test_an_undo_runs_out_after_an_hour() -> None:
-    """The record is kept for a short while only."""
-    world = _World()
-    await world.set_up()
-    with time_machine.travel(datetime(2026, 11, 30, 12, 0, tzinfo=UTC), tick=False):
-        result = await world.apply(("title", "name"))
-
-    with (
-        time_machine.travel(datetime(2026, 11, 30, 13, 1, tzinfo=UTC), tick=False),
-        pytest.raises(UndoUnavailableError),
-    ):
-        await world.undo(result.undo_id)
-
-    assert (await world.item()).name == "The Matrix"
-
-
-async def test_an_undo_for_another_item_or_person_or_nothing_is_unavailable() -> None:
-    """A token only works for the item and the person it was made for."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("title", "name"))
-
-    with pytest.raises(UndoUnavailableError):
-        await world.undo(result.undo_id, item_id=OTHER_ITEM)
-    with pytest.raises(UndoUnavailableError):
-        await world.undo("no-such-token")
-    with pytest.raises(ItemNotFoundError):
-        await world.undo(result.undo_id, actor=BOB)
-
-    assert (await world.item()).name == "The Matrix"
-
-
-async def test_undoing_when_the_store_is_down_is_unavailable() -> None:
-    """A store that cannot be read is no undo."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("title", "name"))
-    down = cast("ShortLivedStore", _DownStore())
-    world.undoer = UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, down, InMemoryItemPictures()
-    )
-
-    with pytest.raises(UndoUnavailableError):
-        await world.undo(result.undo_id)
-
-
-async def test_the_guard_runs_first_when_undoing() -> None:
-    """Without the permission nothing is read or written."""
-    world = _World(guard=InMemoryAccessGuard(deny=True))
-
-    with pytest.raises(ForbiddenError):
-        await world.undo("anything")
+    assert world.items.groups == [result.group_id]
+    assert [c.origin for c in _recorded(world)] == [Origin(group_id=result.group_id)]
 
 
 async def test_remembering_where_fields_went_leaves_the_types_other_sources_alone() -> (
