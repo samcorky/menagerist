@@ -3423,3 +3423,11 @@ A quantity's unit was free text, so "180 g", "180g" and "180 grams" could not be
 - **A stored unit outside the list is kept, and marked.** Changing a list never rewrites values. The item form shows the old unit as "(not in the list)", but the server refuses it on save, so the unit has to be changed the next time that item is edited. Adding a shipped list to a field adds only the units it lacks, and removing the first unit rebases the other factors so they still mean "worth in the first unit".
 - **Moved onto lists:** the recipes pack's ingredient amounts and the recipe catalogue entry (cooking), and the recipe prep time and film runtime (time).
 - **Not done here.** Converting between units in a search or a total (a quantity has no filters yet), and saving a list of your own as a reusable preset (a new preset kind through the catalogue and bundles) are follow-ups.
+
+## The upload and reply limits read sizes (2026-12-24)
+
+**Decision:** `MENAGERIST_MEDIA_MAX_UPLOAD_SIZE`, `MENAGERIST_BACKUP_MAX_UPLOAD_SIZE` and `MENAGERIST_HTTP_MAX_RESPONSE_BYTES` read `100 MiB` as written, through the `ByteLimit` type, and a plain number is still bytes, so no existing environment changes meaning.
+
+**Shape:** the settings stay whole numbers of bytes once read, so no consumer changed; only the text is converted, with the same unit list as the data-size setting kind (binary units). The minimums (more than 0, 1024 for replies) still apply to the byte count.
+
+**Not the same as the free-space limits:** those keep the size text and unit (`1 GiB`) because an administrator edits them on the settings page; these three are deployment-only, so there is nothing to show a unit select for.

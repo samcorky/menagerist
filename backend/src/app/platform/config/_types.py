@@ -18,7 +18,7 @@ from pydantic import (
 from pydantic_settings import NoDecode
 
 from app.platform.config._markers import UIMeta
-from app.platform.units import DATA_SIZE, normalise_data_size
+from app.platform.units import DATA_SIZE, data_size_bytes, normalise_data_size
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -110,3 +110,17 @@ def _data_size(value: str) -> str:
 type DataSize = Annotated[
     str, ValidateAs(str, _data_size), UIMeta(kind="units", units=DATA_SIZE)
 ]
+
+
+def _byte_limit(value: object) -> object:
+    """Read `100 MiB` as bytes; a bare number stays the byte count it always was."""
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdigit():
+            return int(text)
+        return data_size_bytes(text)
+    return value
+
+
+# A size limit kept in bytes, written as `100 MiB` or as a plain byte count.
+ByteLimit = Annotated[int, BeforeValidator(_byte_limit), UIMeta(unit="bytes")]
