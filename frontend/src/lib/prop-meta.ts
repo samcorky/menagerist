@@ -31,6 +31,8 @@ export type PropertyMeta = {
 	capture?: boolean;
 	/** The field takes scanned barcodes. See `field-flags.ts`. */
 	barcode?: boolean;
+	/** The field's value identifies the item: another item of the type with it is a likely duplicate. */
+	identifies?: boolean;
 	/** The item page does not show the field; it stays in the form, formulas, search and totals. */
 	hide_in_view?: boolean;
 	/** A computed field's formula (the tree the server stores) and the type it gives. */

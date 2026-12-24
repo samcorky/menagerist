@@ -27,6 +27,7 @@
 	import BarcodeScanner from '$lib/components/barcode-scanner.svelte';
 	import { textToAsk, type CaptureMatch } from '$lib/capture-matches';
 	import AlreadyOwn from '$lib/components/already-own.svelte';
+	import IdentifierMatch from '$lib/components/identifier-match.svelte';
 	import CaptureMatches from '$lib/components/capture-matches.svelte';
 	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
 	import {
@@ -413,6 +414,13 @@
 				type={selectedType}
 				typeLabel={types.find((type) => type.slug === selectedType)?.label ?? ''}
 				{types}
+				onopen={close}
+			/>
+			<IdentifierMatch
+				type={selectedType}
+				typeLabel={types.find((type) => type.slug === selectedType)?.label ?? ''}
+				schema={typeSchema}
+				attributes={rowsToAttributes(rows, typeSchema)}
 				onopen={close}
 			/>
 

@@ -17,6 +17,8 @@
 		X
 	} from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { setFlag } from '$lib/field-flags';
+	import { suggestIdentifier } from '$lib/identifier';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
@@ -128,6 +130,18 @@
 
 	// Visible fields in display order, sections flattened; archived and sub-fields excluded.
 	let flatFields = $derived(items.flatMap((item) => (isSection(item) ? item.fields : [item])));
+
+	// A field that takes barcodes is likely a code that tells items apart, so offer it as the
+	// identifier when the type has none.
+	const identifierSuggestion = $derived(fieldFlags ? suggestIdentifier(flatFields) : null);
+
+	function markIdentifier(key: string) {
+		const mark = (f: EditorField): EditorField =>
+			f.key === key ? setFlag(f, 'identifies', true) : f;
+		items = items.map((item) =>
+			isSection(item) ? { ...item, fields: item.fields.map(mark) } : mark(item)
+		);
+	}
 	// Highlight ranks per flattened field, renumbered so removals leave no gaps.
 	let ranks = $derived.by(() => {
 		const raw = flatFields.map((f) => f.highlight);
@@ -530,6 +544,22 @@
 
 <div class="space-y-3">
 	<Label>Fields</Label>
+
+	{#if identifierSuggestion}
+		<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+			“{identifierSuggestion.label || 'Untitled field'}” takes barcodes. Use it to spot items you
+			may already own?
+			<Button
+				type="button"
+				variant="link"
+				size="sm"
+				class="h-auto p-0 pointer-coarse:min-h-11"
+				onclick={() => markIdentifier(identifierSuggestion.key)}
+			>
+				Use it to spot duplicates
+			</Button>
+		</p>
+	{/if}
 
 	{#each items as item, i (isSection(item) ? item.id : item.key)}
 		{#if isSection(item)}
