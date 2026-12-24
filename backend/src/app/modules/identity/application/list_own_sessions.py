@@ -92,7 +92,9 @@ class ListOwnSessions(
                     e.session.user_agent,
                     e.session.client_platform,
                     e.session.client_ip,
-                    names.get(e.session.device_id) if e.session.device_id else None,
+                    close=(
+                        names.get(e.session.device_id) if e.session.device_id else None,
+                    ),
                 )
             ],
             query.page_request(OwnSessionSort.CREATED_AT),

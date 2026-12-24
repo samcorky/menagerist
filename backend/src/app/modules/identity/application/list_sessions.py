@@ -107,10 +107,10 @@ class ListSessions(
                     query.q,
                     item.username,
                     item.display_name,
-                    item.device_name,
                     item.session.user_agent,
                     item.session.client_platform,
                     item.session.client_ip,
+                    close=(item.device_name,),
                 )
             ],
             query.page_request(SessionSort.CREATED_AT),

@@ -310,9 +310,11 @@ async def test_devices_and_own_sessions_search_what_the_person_would_call_them(
     assert await session_count("work laptop") == 1
     assert await session_count("firefox") == 2
     assert await session_count("198.51") == 1
+    assert await session_count("labtop") == 1
     assert await session_count("zebra") == 0
     assert await device_ids("198.51") == [phone.id]
     assert await device_ids("firefox on mac") == [laptop.id]
+    assert await device_ids("labtop") == [laptop.id]
     assert await device_ids("zebra") == []
 
 
@@ -363,6 +365,7 @@ async def test_admin_sessions_search_the_user_the_device_and_where_from(
     assert await usernames("198.51") == ["bob"]
     assert await usernames("WORKSTATION") == ["alice"]
     assert await usernames("ios") == ["bob"]
+    assert await usernames("workstaton") == ["alice"]
     assert await usernames("zebra") == []
 
 
