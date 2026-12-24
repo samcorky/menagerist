@@ -3398,3 +3398,16 @@ The undo of an enrichment is kept in a short-lived store that forgets after an h
 - **Left out on purpose:** the status and failure text of a stored import (the list has a status filter), a collection's kind and a saved field's kind (each has its own filter), and a collection's slug (not shown).
 - **Held to one contract.** `shared/contracts/list-search.json` gives rows and queries for the four lists that have an in-memory and a Postgres repository, and a backend test runs every case against both, so the two cannot answer differently. The lists that filter in Python (jobs, backups, imports, tokens, users, sessions) share the one `matches_text`, with a test each.
 - **Descriptions and field values stay exact.** Matching them loosely is a separate question (#1615).
+
+
+---
+
+## A setting can be a number and a unit, and a storage warns against its own limit (2026-12-24)
+
+Sizes in settings were bare numbers named by their unit (`max_upload_size` in bytes, `*_hours`), and the readiness page's low-space warning used a fixed 1 GiB (#1677).
+
+- **One list of units, shared.** `shared/data/units.json` holds lists of units, each with a key, a label and a factor to the list's first unit. `shared_kernel/units.py` parses, normalises and converts; `field-types/units/units.ts` does the same on the page, and `shared/contracts/units.json` holds the cases both must pass. The list is data, so a new one (mass, duration) is a few lines. The first is `data_size` (B, KiB, MiB, GiB, TiB), binary because the status page already says GiB.
+- **A `units` setting kind.** `DataSize` is a string setting with `x-menagerist` `kind: units` and `units: data_size`. It is kept as normalised text (`2gib` and `2 GiB` both become `2 GiB`) and read in code with `data_size_bytes`. The environment variable is the same text: `MENAGERIST_MEDIA_MIN_FREE_SPACE=2GiB`. A bare number, an unknown unit, a negative or an empty value is refused at start-up, naming the units. `0 B` is a limit that is off.
+- **The page.** The settings widget is a number box and a native unit list, writing the same text. It is a core kind only (rank 0, like cron), so item types never offer it.
+- **Limits per storage.** `media.min_free_space` and `backup.min_free_space` are admin settings, default 1 GiB. Media covers the avatars folder inside it; backup covers the staging folder. `StorageCheck` takes the limits from an async reader on every run, so a change on the page applies at once, while the 60-second probe cache stays. It still only warns.
+- **Not done here.** Existing numeric settings are unchanged (#1679, #1680), and the item `quantity` field's own unit list is #1678.

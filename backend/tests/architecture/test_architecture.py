@@ -119,6 +119,8 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
         .matching("http")
         .matching("urllib*")
         .matching("dateutil*")
+        # Exact decimal arithmetic: `units.py` reads `1.5 GiB` without rounding error.
+        .matching("decimal")
     )
     assert_passes(rule)
 

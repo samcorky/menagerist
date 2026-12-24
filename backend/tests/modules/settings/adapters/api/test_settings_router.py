@@ -81,6 +81,7 @@ def test_list_returns_every_tunable_with_its_source(as_user: AsUser) -> None:
         "backup.prune_exports_schedule",
         "backup.keep_last",
         "backup.user_export_ttl_hours",
+        "backup.min_free_space",
     }
     keep = by_key["scheduler.run_history_per_job"]
     assert keep["value"] == 100

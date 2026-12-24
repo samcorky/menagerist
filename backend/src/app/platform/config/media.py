@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron  # noqa: TC001 - pydantic resolves this at runtime
+from app.platform.config._types import Cron, DataSize  # noqa: TC001 - pydantic resolves this at runtime
 
 
 class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
@@ -48,6 +48,18 @@ class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
         ge=1,
         description="Hours to keep media files that are no longer referenced.",
     )
+    min_free_space: Annotated[
+        DataSize,
+        Field(
+            title="Low media space warning",
+            description=(
+                "Warn on the status page when the disk holding uploaded media has "
+                + "less than this free, written as a size such as 2 GiB. "
+                + "0 B turns the warning off."
+            ),
+        ),
+        Tunable(),
+    ] = "1 GiB"
     max_upload_size: int = Field(
         default=100 * 1024 * 1024,
         gt=0,

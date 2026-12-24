@@ -1,6 +1,7 @@
 {
   "kinds": [
     "cron",
-    "timezone"
+    "timezone",
+    "units"
   ]
 }

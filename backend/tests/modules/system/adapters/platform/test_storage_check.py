@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import time_machine
+from sqlalchemy.exc import OperationalError
 
 from app.modules.system.adapters.platform.checks.storage_check import StorageCheck
 from app.modules.system.domain.readiness import CheckStatus
@@ -116,3 +117,19 @@ async def test_rounds_free_space_to_two_decimal_places(tmp_path: Path) -> None:
         result = await check.run()
 
     assert result["storage:mediaFreeSpace"].observed_value == 3.42
+
+
+async def test_a_limit_that_cannot_be_read_falls_back_to_the_default(
+    tmp_path: Path,
+) -> None:
+    """A database outage has its own check; this one still answers, with 1 GiB."""
+
+    async def unreadable() -> dict[str, int]:
+        raise OperationalError("select", {}, OSError("down"))
+
+    check = StorageCheck({"media": tmp_path}, limits=unreadable)
+    with patch("app.platform.storage_probe.shutil.disk_usage") as disk_usage_mock:
+        disk_usage_mock.return_value.free = _GIB // 2
+        result = await check.run()
+
+    assert result["storage:mediaFreeSpace"].status is CheckStatus.WARN

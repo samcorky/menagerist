@@ -143,6 +143,11 @@
       "kind": "cron",
       "value": "0 3 * * *",
       "text": "0 3 * * *"
+    },
+    {
+      "kind": "units",
+      "value": "2 GiB",
+      "text": "2 GiB"
     }
   ],
   "no_text": [

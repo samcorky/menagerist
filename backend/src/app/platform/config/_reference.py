@@ -35,6 +35,7 @@ from app.platform.config._fields import (
 )
 from app.platform.config._markers import Internal, Scope, Tunable
 from app.platform.config.dsn import mask_dsn
+from app.platform.units import shipped_unit_lists
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
@@ -221,6 +222,9 @@ def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
     allowed: list[str] = []
     if hints.get("kind") == "cron":
         return ["cron schedule"], ["five fields; empty turns the job off"]
+    if hints.get("kind") == "units":
+        keys = shipped_unit_lists()[hints["units"]].keys
+        return [f"size ({', '.join(keys)})"], ["a number and a unit, such as `2 GiB`"]
     label = _FORMAT_TYPES.get(
         schema.get("format", ""), _JSON_TYPES.get(schema.get("type", ""), "text")
     )

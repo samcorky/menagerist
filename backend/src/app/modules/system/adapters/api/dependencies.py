@@ -66,12 +66,14 @@ from app.modules.system.application.look_up_areas import LookUpAreas
 from app.modules.system.application.look_up_places import LookUpPlaces
 from app.modules.system.application.run_browser_check import RunBrowserCheck
 from app.modules.system.application.setting_keys import (
+    BACKUP_MIN_FREE_SPACE,
     BRANDING_DESCRIPTION,
     BRANDING_NAME,
     BRANDING_SHORT_NAME,
     MAP_TILE_ATTRIBUTION,
     MAP_TILE_MAX_ZOOM,
     MAP_TILE_URL,
+    MEDIA_MIN_FREE_SPACE,
     RELEASE_CHANNEL,
 )
 from app.modules.system.domain.branding import Branding
@@ -87,6 +89,7 @@ from app.platform.config.outbound_http import get_outbound_http_settings
 from app.platform.config.release import get_release_settings
 from app.platform.database import get_probe_session_factory, get_session_factory
 from app.platform.storage_probe import storage_directories
+from app.platform.units import data_size_bytes
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -100,11 +103,28 @@ def get_get_health_use_case(
     return GetHealth(guard)
 
 
+async def _storage_limits() -> dict[str, int]:
+    """The free space each storage area must keep, in bytes, as last saved.
+
+    Media also covers the avatars folder inside it; backups cover the staging folder.
+    """
+    reader = get_settings_reader()
+    media = data_size_bytes(await reader.get(MEDIA_MIN_FREE_SPACE))
+    backup = data_size_bytes(await reader.get(BACKUP_MIN_FREE_SPACE))
+    return {
+        "media": media,
+        "avatars": media,
+        "backup": backup,
+        "backupStaging": backup,
+    }
+
+
 @lru_cache(maxsize=1)
 def get_storage_check() -> StorageCheck:
     """Return the process-wide storage check and its cached probe results."""
     return StorageCheck(
-        storage_directories(get_media_settings(), get_backup_settings())
+        storage_directories(get_media_settings(), get_backup_settings()),
+        limits=_storage_limits,
     )
 
 

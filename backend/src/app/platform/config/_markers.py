@@ -58,6 +58,8 @@ class UIMeta:
 
     kind: str | None = None
     unit: str | None = None
+    # The shipped list a `units` setting is written in (`shared/data/units.json`).
+    units: str | None = None
     display: str | None = None
 
     def __get_pydantic_json_schema__(
@@ -69,6 +71,7 @@ class UIMeta:
             for name, value in (
                 ("kind", self.kind),
                 ("unit", self.unit),
+                ("units", self.units),
                 ("display", self.display),
             )
             if value is not None

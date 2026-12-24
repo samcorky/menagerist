@@ -1,0 +1,35 @@
+{
+  "description": "Lists of units a quantity can be written in. Each unit has a `key` (what is stored and typed), a `label` (what is shown) and a `factor`: how many of the first unit it is worth, so a value converts to the first unit by multiplying. Read by the backend (shared_kernel/units.py) and the frontend (field-types/units); shared/contracts/units.json holds the cases both must agree on.",
+  "lists": {
+    "data_size": {
+      "label": "Data size",
+      "units": [
+        {
+          "key": "B",
+          "label": "B",
+          "factor": 1
+        },
+        {
+          "key": "KiB",
+          "label": "KiB",
+          "factor": 1024
+        },
+        {
+          "key": "MiB",
+          "label": "MiB",
+          "factor": 1048576
+        },
+        {
+          "key": "GiB",
+          "label": "GiB",
+          "factor": 1073741824
+        },
+        {
+          "key": "TiB",
+          "label": "TiB",
+          "factor": 1099511627776
+        }
+      ]
+    }
+  }
+}

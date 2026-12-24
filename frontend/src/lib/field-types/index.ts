@@ -27,6 +27,7 @@ import './opaque/opaque';
 // Core-only kinds have no schema-editor half.
 import './cron/cron';
 import './timezone/timezone';
+import './units/units-core';
 
 export {
 	register,
