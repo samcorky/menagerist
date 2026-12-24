@@ -21,6 +21,7 @@ from app.modules.media.application.upload_and_attach_media import (
 )
 from app.modules.media.domain.errors import MediaAssetNotFoundError
 from app.modules.media.domain.media_attachment import AttachmentKey, AttachmentTarget
+from app.modules.media.domain.media_history import Origin
 from app.platform.config.media import MediaSettings, get_media_settings
 
 if TYPE_CHECKING:
@@ -67,8 +68,12 @@ class MediaItemPictures:
         *,
         field_key: str | None,
         as_cover: bool,
+        group_id: uuid.UUID | None = None,
     ) -> uuid.UUID:
         """Attach the picture to the item and, if asked, make it the cover."""
+        origin = (
+            None if group_id is None else Origin(cause="enrichment", group_id=group_id)
+        )
 
         async def chunks() -> AsyncGenerator[bytes]:
             yield picture.data
@@ -86,6 +91,7 @@ class MediaItemPictures:
                 max_size=self._settings.max_upload_size,
                 source_provider=picture.provider,
                 source_ref=picture.ref,
+                origin=origin,
             ),
             actor,
         )
@@ -96,6 +102,7 @@ class MediaItemPictures:
                     asset_id=attachment.asset_id,
                     target_type=AttachmentTarget.NODE,
                     target_id=item_id,
+                    origin=origin,
                 ),
                 actor,
             )

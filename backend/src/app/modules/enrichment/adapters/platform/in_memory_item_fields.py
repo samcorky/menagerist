@@ -22,6 +22,8 @@ class InMemoryItemFields:
         self._items: dict[uuid.UUID, tuple[uuid.UUID, ItemSnapshot]] = {}
         # Whether the actor may add choices to a type's fields.
         self.edits_types = True
+        # The group each write named, in order, to see what an apply passed on.
+        self.groups: list[uuid.UUID | None] = []
 
     def add(
         self, owner_id: uuid.UUID, item_id: uuid.UUID, snapshot: ItemSnapshot
@@ -48,8 +50,10 @@ class InMemoryItemFields:
         expected_version: datetime,
         actor: Actor,
         run_id: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes`, if the item is the one that was read, and return it."""
+        self.groups.append(group_id)
         found = self._items.get(item_id)
         if found is None or found[0] != actor.id:
             raise ItemNotFoundError(f"Item {item_id} not found")

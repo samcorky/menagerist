@@ -64,18 +64,22 @@ async def test_the_run_and_the_entry_an_undo_puts_back_are_kept() -> None:
     """A run groups its entries, and an undo says which entry it reverses."""
     repos = build_in_memory_graph_repos()
     assert repos.history is not None
-    run_id, undone = uuid.uuid7(), uuid.uuid7()
+    run_id, undone, group = uuid.uuid7(), uuid.uuid7(), uuid.uuid7()
 
     await GraphLinkHistory(repos).record(
-        _change(LinkAction.REMOVED, Origin(cause="undo", run_id=run_id, undoes=undone)),
+        _change(
+            LinkAction.REMOVED,
+            Origin(cause="undo", run_id=run_id, undoes=undone, group_id=group),
+        ),
         SYSTEM_ACTOR,
     )
 
     (entry,) = await repos.history.list_for_item(ITEM, scope=ContentFilter.of(ALICE))
-    assert (entry.cause, entry.run_id, entry.undoes) == (
+    assert (entry.cause, entry.run_id, entry.undoes, entry.group_id) == (
         ChangeCause.UNDO,
         run_id,
         undone,
+        group,
     )
 
 

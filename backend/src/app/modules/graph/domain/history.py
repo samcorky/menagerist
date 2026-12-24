@@ -111,6 +111,9 @@ class HistoryEntry(Identifiable, Owned):
     undoes: uuid.UUID | None = None
     # For a file: the item or connection it was on, which `item_ids` cannot name.
     target_id: uuid.UUID | None = None
+    # The changes made together by one apply of an enrichment review, which can be
+    # undone as one. Unlike `run_id` it does not make them news to the person.
+    group_id: uuid.UUID | None = None
 
     @classmethod
     def for_item(
@@ -123,9 +126,10 @@ class HistoryEntry(Identifiable, Owned):
         cause: ChangeCause = ChangeCause.EDIT,
         run_id: uuid.UUID | None = None,
         undoes: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about `item`."""
-        return cls._about(
+        entry = cls._about(
             SubjectKind.ITEM,
             item.id,
             item.owner_id,
@@ -138,6 +142,8 @@ class HistoryEntry(Identifiable, Owned):
             run_id,
             undoes,
         )
+        entry.group_id = group_id
+        return entry
 
     @classmethod
     def for_connection(
@@ -181,6 +187,7 @@ class HistoryEntry(Identifiable, Owned):
         run_id: uuid.UUID | None = None,
         undoes: uuid.UUID | None = None,
         target_id: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about a file kept on the items `item_ids`."""
         entry = cls._about(
@@ -197,6 +204,7 @@ class HistoryEntry(Identifiable, Owned):
             undoes,
         )
         entry.target_id = target_id
+        entry.group_id = group_id
         return entry
 
     @classmethod
@@ -213,9 +221,10 @@ class HistoryEntry(Identifiable, Owned):
         cause: ChangeCause = ChangeCause.EDIT,
         run_id: uuid.UUID | None = None,
         undoes: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> HistoryEntry:
         """An entry about an item's match to a record at a source."""
-        return cls._about(
+        entry = cls._about(
             SubjectKind.ENRICHMENT_LINK,
             link_id,
             owner_id,
@@ -228,6 +237,8 @@ class HistoryEntry(Identifiable, Owned):
             run_id,
             undoes,
         )
+        entry.group_id = group_id
+        return entry
 
     @classmethod
     def for_type(

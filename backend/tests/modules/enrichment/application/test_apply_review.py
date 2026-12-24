@@ -308,7 +308,9 @@ async def test_the_match_an_apply_makes_is_recorded_in_the_items_history() -> No
         ITEM,
     )
     assert change.owner_id == ALICE.id
-    assert change.origin == Origin(cause="enrichment")
+    group = world.items.groups[-1]
+    assert group is not None
+    assert change.origin == Origin(cause="enrichment", group_id=group)
     assert change.changes["external_id"] == {"new": "m1"}
     assert change.changes["fields.title"] == {"new": value_hash("The Matrix")}
 

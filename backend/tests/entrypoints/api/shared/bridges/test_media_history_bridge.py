@@ -63,6 +63,24 @@ async def test_a_file_on_an_item_is_in_the_items_history() -> None:
     assert entry.changes == change.changes
 
 
+async def test_the_group_an_applied_review_made_is_kept() -> None:
+    """The file is undone together with the rest of the review."""
+    repos = build_in_memory_graph_repos()
+    assert repos.history is not None
+    node = Node.create(owner_id=ALICE, name="Item", type=None)
+    await repos.nodes.add(node)
+    group = uuid.uuid7()
+    change = replace(
+        _change(AttachmentTarget.NODE, node.id, MediaAction.ADDED),
+        origin=Origin(cause="enrichment", group_id=group),
+    )
+
+    await GraphItemHistory(repos).record(change, SYSTEM_ACTOR)
+
+    (entry,) = await repos.history.list_for_item(node.id, scope=ContentFilter.of(ALICE))
+    assert (entry.cause, entry.group_id) == (ChangeCause.ENRICHMENT, group)
+
+
 async def test_a_file_on_a_connection_is_in_both_items_histories() -> None:
     """A file on a connection is in both items histories."""
     repos = build_in_memory_graph_repos()

@@ -14,6 +14,7 @@ from app.modules.media.domain.media_attachment import (
     AttachmentTarget,
     MediaAttachment,
 )
+from app.modules.media.domain.media_history import Origin
 from app.modules.media.ports.unit_of_work import MediaUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -48,6 +49,7 @@ class UploadAndAttachMediaCommand:
     source_provider: str | None = field(default=None)
     source_ref: str | None = field(default=None)
     remove_location: bool = field(default=False)
+    origin: Origin | None = field(default=None)
 
 
 class UploadAndAttachMedia(
@@ -125,6 +127,7 @@ class UploadAndAttachMedia(
                     target_id=command.target_id,
                     attribute_key=command.attribute_key,
                     field_key=command.field_key,
+                    origin=command.origin,
                 ),
                 actor,
             )

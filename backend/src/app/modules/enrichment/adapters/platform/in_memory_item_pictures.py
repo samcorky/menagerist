@@ -25,6 +25,7 @@ class KeptPicture:
     picture: SavedPicture
     field_key: str | None
     as_cover: bool
+    group_id: uuid.UUID | None = None
 
 
 class InMemoryItemPictures:
@@ -45,6 +46,7 @@ class InMemoryItemPictures:
         *,
         field_key: str | None,
         as_cover: bool,
+        group_id: uuid.UUID | None = None,
     ) -> uuid.UUID:
         """Keep the picture and return its new file's id."""
         file_id = uuid.uuid7()
@@ -55,6 +57,7 @@ class InMemoryItemPictures:
                 picture=picture,
                 field_key=field_key,
                 as_cover=as_cover,
+                group_id=group_id,
             )
         )
         return file_id

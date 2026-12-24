@@ -149,7 +149,7 @@ test('a bulk action can be undone from any item it touched', async ({ page, requ
 	await card.getByRole('button', { name: 'Show' }).click();
 	const newest = card.getByRole('listitem').first();
 	await expect(newest).toContainText('You, in a bulk action');
-	await newest.getByRole('button', { name: 'Undo the whole bulk action' }).click();
+	await newest.getByRole('button', { name: 'Undo everything changed together' }).click();
 	const shots = process.env.SHOTS_DIR;
 	if (shots) await card.screenshot({ path: `${shots}/desktop-history-undo-run.png` });
 	await newest.getByRole('button', { name: 'Undo all' }).click();
@@ -267,4 +267,43 @@ test('a photo taken off a connection can be put back from the history', async ({
 	const held = await request.get(`/api/v1/edges/${edge.id}/media`);
 	expect(held.ok(), await held.text()).toBeTruthy();
 	expect(JSON.stringify(await held.json())).toContain(assetId);
+});
+
+test('a review applied by hand offers one undo for all of it only when it made several', async ({
+	page,
+	request
+}) => {
+	const item = await makeItem(request, uniqueName('History group'));
+	const entry = (id: string, group: string, name: string) => ({
+		id,
+		item_ids: [item.id],
+		actor_id: '00000000-0000-7000-8000-000000000002',
+		via_token: false,
+		run_id: null,
+		undoes: null,
+		group_id: group,
+		cause: 'enrichment',
+		subject_kind: 'item',
+		subject_id: item.id,
+		action: 'updated',
+		changes: { name: { old: 'Before', new: name } },
+		created_at: '2026-12-24T09:00:00Z'
+	});
+	await page.route(`**/nodes/${item.id}/history*`, (route) =>
+		route.fulfill({
+			json: [entry('c', 'lone', 'Alone'), entry('b', 'pair', 'Second'), entry('a', 'pair', 'First')]
+		})
+	);
+
+	await page.goto(`/items/${item.id}`);
+	const card = page.getByTestId('item-history');
+	await card.getByRole('button', { name: 'Show' }).click();
+
+	const items = card.getByRole('listitem');
+	await expect(items).toHaveCount(3);
+	const together = { name: 'Undo everything changed together' };
+	await expect(items.nth(0).getByRole('button', { name: 'Undo this change' })).toBeVisible();
+	await expect(items.nth(0).getByRole('button', together)).toHaveCount(0);
+	await expect(items.nth(1).getByRole('button', together)).toBeVisible();
+	await expect(items.nth(2).getByRole('button', together)).toBeVisible();
 });

@@ -67,6 +67,8 @@ class UpdateNodeCommand:
     # Set by an undo: the bulk run it belongs to and the entry it puts back.
     run_id: uuid.UUID | None = None
     undoes: uuid.UUID | None = None
+    # The group of changes one applied review made, to be undone together.
+    group_id: uuid.UUID | None = None
 
 
 class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
@@ -120,6 +122,7 @@ class UpdateNode(CommandHandler[GraphUnitOfWork, UpdateNodeCommand, Node]):
                     cause=command.cause,
                     run_id=command.run_id,
                     undoes=command.undoes,
+                    group_id=command.group_id,
                 ):
                     await self._apply_edits(repos, node, command, new_type, actor)
             if command.favourite is not None:

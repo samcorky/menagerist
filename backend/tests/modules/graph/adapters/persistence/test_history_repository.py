@@ -318,6 +318,39 @@ async def keeps_what_a_file_was_attached_to(repo: HistoryRepository) -> None:
     assert found.target_id == target
 
 
+async def finds_a_group_as_it_finds_a_run(repo: HistoryRepository) -> None:
+    """An applied review's entries share a group, found by the same call as a run."""
+    group = uuid.uuid7()
+    item = _item()
+    entry = HistoryEntry.for_item(
+        item,
+        HistoryKind.ITEM_UPDATED,
+        ACTOR,
+        cause=ChangeCause.ENRICHMENT,
+        group_id=group,
+    )
+    link = HistoryEntry.for_link(
+        uuid.uuid7(),
+        OWNER,
+        item.id,
+        HistoryKind.LINK_ADDED,
+        ACTOR,
+        {"provider": {"new": "films"}},
+        datetime.now(UTC),
+        group_id=group,
+    )
+    plain = HistoryEntry.for_item(item, HistoryKind.ITEM_UPDATED, ACTOR)
+    for added in (entry, link, plain):
+        await repo.add(added)
+
+    found = await repo.list_for_run(group, scope=ContentFilter(user_id=OWNER))
+    kept = await repo.get(entry.id, scope=EVERYONE)
+
+    assert {found_entry.id for found_entry in found} == {entry.id, link.id}
+    assert kept is not None
+    assert (kept.group_id, kept.run_id) == (group, None)
+
+
 SCENARIOS = (
     lists_an_items_entries_newest_first,
     keeps_to_the_scope,
@@ -328,6 +361,7 @@ SCENARIOS = (
     gets_one_entry_and_keeps_what_it_undoes,
     lists_one_runs_entries_oldest_first,
     keeps_what_a_file_was_attached_to,
+    finds_a_group_as_it_finds_a_run,
 )
 
 

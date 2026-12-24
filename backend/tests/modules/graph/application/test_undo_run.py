@@ -198,6 +198,32 @@ async def test_an_item_that_cannot_be_put_back_does_not_stop_the_rest(
     assert sum(1 for item in outcome.items if item.restored) == 1
 
 
+async def test_the_changes_of_one_group_are_undone_together() -> None:
+    """A group is found as a run is, though its entries are not a bulk run's."""
+    world = World()
+    a = await world.item("A")
+    group = uuid.uuid7()
+    await world.update.handle(
+        UpdateNodeCommand(
+            node_id=a.id,
+            name="B",
+            cause=ChangeCause.ENRICHMENT,
+            group_id=group,
+        ),
+        PERSON,
+    )
+    assert world.repos.history is not None
+    (entry,) = await world.repos.history.list_for_run(
+        group, scope=ContentFilter.everyone()
+    )
+    assert (entry.run_id, entry.group_id) == (None, group)
+
+    outcome = await world.undo.handle(UndoRunCommand(run_id=group), PERSON)
+
+    assert [item.restored for item in outcome.items] == [("name",)]
+    assert (await world.now(a)).name == "A"  # type: ignore[union-attr]
+
+
 async def test_other_kinds_of_entry_in_a_run_are_reported_not_undoable() -> None:
     """Connections and the rest have their own undo; here they are listed."""
     world = World()

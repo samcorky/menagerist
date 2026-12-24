@@ -29,11 +29,15 @@ class LinkAction(StrEnum):
 
 @dataclass(frozen=True, kw_only=True)
 class Origin:
-    """Why a change was made: the run it belongs to, or the entry an undo puts back."""
+    """Why a change was made: the run it belongs to, or the entry an undo puts back.
+
+    `group_id` names the review applied by hand that it belongs to.
+    """
 
     cause: str = "enrichment"
     run_id: uuid.UUID | None = None
     undoes: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

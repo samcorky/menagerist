@@ -1645,6 +1645,11 @@ class HistoryEntryResponse(BaseModel):
         default=None,
         description="For an undo, the entry whose changes it put back; else null.",
     )
+    group_id: uuid.UUID | None = Field(
+        default=None,
+        description="Shared by the entries of one applied review, which can be undone "
+        + "together; else null.",
+    )
     created_at: datetime = Field(description="When it happened.")
 
     @classmethod
@@ -1662,6 +1667,7 @@ class HistoryEntryResponse(BaseModel):
             run_id=entry.run_id,
             changes=entry.changes,
             undoes=entry.undoes,
+            group_id=entry.group_id,
             created_at=entry.at,
         )
 

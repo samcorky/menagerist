@@ -63,6 +63,7 @@ class GraphItemHistory:
                 run_id=change.origin.run_id,
                 undoes=change.origin.undoes,
                 target_id=change.target_id,
+                group_id=change.origin.group_id,
             )
         )
 

@@ -26,11 +26,15 @@ class MediaAction(StrEnum):
 
 @dataclass(frozen=True, kw_only=True)
 class Origin:
-    """Why a change was made: set by an undo, which names the entry it puts back."""
+    """Why a change was made: set by an undo, which names the entry it puts back.
+
+    `group_id` names the applied review the change belongs to.
+    """
 
     cause: str = "edit"
     run_id: uuid.UUID | None = None
     undoes: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

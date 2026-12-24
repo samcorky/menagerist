@@ -43,6 +43,7 @@ def _to_domain(model: HistoryEntryModel) -> HistoryEntry:
         at=model.at,
         undoes=model.undoes,
         target_id=model.target_id,
+        group_id=model.group_id,
     )
 
 
@@ -70,6 +71,7 @@ class SqlAlchemyHistoryRepository:
                 at=entry.at,
                 undoes=entry.undoes,
                 target_id=entry.target_id,
+                group_id=entry.group_id,
             )
         )
 
@@ -88,11 +90,14 @@ class SqlAlchemyHistoryRepository:
     async def list_for_run(
         self, run_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:
-        """Every entry in `scope` made in one bulk run, oldest first."""
+        """Every entry in `scope` of one bulk run or one group, oldest first."""
         rows = await self._session.scalars(
             select(HistoryEntryModel)
             .where(
-                HistoryEntryModel.run_id == run_id,
+                or_(
+                    HistoryEntryModel.run_id == run_id,
+                    HistoryEntryModel.group_id == run_id,
+                ),
                 owned_by(HistoryEntryModel, scope.user_id),
             )
             .order_by(HistoryEntryModel.at, HistoryEntryModel.id)

@@ -19,6 +19,7 @@ from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     StorageNotAllowedError,
 )
+from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.places import ChosenPlace, with_places
@@ -151,11 +152,13 @@ class ApplyReview(
             converted, hashes = self._convert(command, item, record)
             converted = await with_outlines(converted, item, self._outlines)
             changes = build_changes(item, converted)
+            group = uuid.uuid7()
             written = await self._item_fields.write(
                 command.item_id,
                 changes,
                 expected_version=command.version,
                 actor=actor,
+                group_id=group,
             )
             chosen = {f.source_field: f.target for f in command.fields}
             unused = {added.key for added in command.new_fields} - set(chosen.values())
@@ -175,6 +178,7 @@ class ApplyReview(
                 scope=scope,
                 placed=placed,
                 own=item.own_fields,
+                origin=Origin(group_id=group),
             )
             await remember_mappings(
                 repos,

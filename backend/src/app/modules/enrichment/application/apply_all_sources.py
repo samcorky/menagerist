@@ -192,6 +192,9 @@ class ApplyAllSources(
             values = await with_outlines(values, item, self._outlines)
             changes = build_changes(item, values)
             version = command.version
+            # An apply by hand is one group in the history, to be undone together; a
+            # run's items are grouped by the run.
+            group = None if command.run_id is not None else uuid.uuid7()
             if values:
                 written = await self._item_fields.write(
                     command.item_id,
@@ -199,15 +202,24 @@ class ApplyAllSources(
                     expected_version=command.version,
                     actor=actor,
                     run_id=command.run_id,
+                    group_id=group,
                 )
                 version = written.version
             gave = contributions(rows, values)
             unused = {added.key for added in command.new_fields} - set(targets)
             links = await self._record(
-                repos, command, found, gave, item.own_fields, unused, actor, scope
+                repos,
+                command,
+                found,
+                gave,
+                item.own_fields,
+                unused,
+                actor,
+                scope,
+                group,
             )
             await self._uow.commit()
-        files, problems = await self._keep_pictures(command, actor)
+        files, problems = await self._keep_pictures(command, actor, group)
         if files:
             # Attaching files may move the item's version, which the undo has to match.
             current = await self._item_fields.get(command.item_id, scope=scope)
@@ -238,7 +250,10 @@ class ApplyAllSources(
         )
 
     async def _keep_pictures(
-        self, command: ApplyAllSourcesCommand, actor: Actor
+        self,
+        command: ApplyAllSourcesCommand,
+        actor: Actor,
+        group: uuid.UUID | None,
     ) -> tuple[list[uuid.UUID], list[str]]:
         """Keep each ticked picture, returning the new files and why any was not kept.
 
@@ -260,6 +275,7 @@ class ApplyAllSources(
                         ref=picture.ref,
                         field_key=None,
                         as_cover=picture.as_cover,
+                        group_id=group,
                     ),
                     actor,
                 )
@@ -308,6 +324,7 @@ class ApplyAllSources(
         unused: set[str],
         actor: Actor,
         scope: ContentFilter,
+        group: uuid.UUID | None,
     ) -> tuple[LinkUndo, ...]:
         """Keep on each match what its source gave, and remember the mappings.
 
@@ -334,7 +351,7 @@ class ApplyAllSources(
                 given=contributed.given,
                 placed=placed,
                 own=own,
-                origin=Origin(run_id=command.run_id),
+                origin=Origin(run_id=command.run_id, group_id=group),
             )
             links.append(LinkUndo(provider=provider, before=before))
             mappings.setdefault(read.source.type_id, {})[provider] = placed
