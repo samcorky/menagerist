@@ -97,7 +97,9 @@ class ListJobs(QueryHandler[JobRunReader, ListJobsQuery, Page[JobStatus]]):
         now = utc_instant(request.now)
         statuses: list[JobStatus] = []
         for job in self._registry.all():
-            if not matches_text(request.q, job.title, job.description):
+            if not matches_text(
+                request.q, job.job_key, job.description, close=(job.title,)
+            ):
                 continue
             expression = (
                 (await self._schedules.schedule_for(job.schedule_key) or None)

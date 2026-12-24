@@ -3374,3 +3374,27 @@ The undo of an enrichment is kept in a short-lived store that forgets after an h
 - **A review applied by hand is one group.** Its item write, its link entries and the pictures it kept carry a `group_id` (a new column on history entries, with an index), which `UndoRun` finds as it finds a `run_id`, so "Undo all" reverses them together. It is not the `run_id` because a run id makes a change news to the person and stops it counting as their own edit, and a review they applied themselves is neither. A fill run keeps its run id and has no group.
 - **The short-lived store is gone (#1650).** `UndoReview`, the `/items/{id}/undo` route and the one-hour `undo_id` are removed, and an apply, an enrich-now and a take-back return the `group_id` of their history entries instead. The toast that follows keeps its Undo button and sends the group to `POST /nodes/runs/{id}/undo`, so it works for as long as the changes are in the history rather than for an hour, and leaves any change made since, where the old undo refused the whole item.
 - **Kept: the link run's own undo.** `UndoEnrichmentRun` never used the store: it removes the links a finished link run made and marks the run undone, which the run's page shows. It stays until that page can undo through the history.
+
+## What each list's search reads (2026-12-24)
+
+`q` on a list kept to the one field it was first written for, so a person could see a thing and not find it (#1632). Each list was checked against what its rows show.
+
+| List | Searched, exactly | Searched, a typo away (a name or label) |
+| --- | --- | --- |
+| Own sessions, devices, all sessions | user agent, platform, address (and username, display name for all sessions) | the device's name |
+| Own API tokens | what each grants | name |
+| Scheduled jobs | job key, description | title |
+| Backups | app version | label |
+| Stored imports | | file name |
+| Users | username, role | display name |
+| Collections | description | name |
+| Item types | slug, description | label |
+| Connection types | slug, description | label, reverse label |
+| Saved fields | description | label |
+| Items | description, text values | name |
+| Connections | type, the names of the items at each end, text values | |
+
+- **A name or label is found a typo away; every other field must hold the text.** One rule, `matches_text(q, *exact, close=names)`, so "backpu" finds the Backup job but "sweap" does not find `media.sweep`: a key, a slug or a description is not a name, and a loose match on them finds things that are not there.
+- **Left out on purpose:** the status and failure text of a stored import (the list has a status filter), a collection's kind and a saved field's kind (each has its own filter), and a collection's slug (not shown).
+- **Held to one contract.** `shared/contracts/list-search.json` gives rows and queries for the four lists that have an in-memory and a Postgres repository, and a backend test runs every case against both, so the two cannot answer differently. The lists that filter in Python (jobs, backups, imports, tokens, users, sessions) share the one `matches_text`, with a test each.
+- **Descriptions and field values stay exact.** Matching them loosely is a separate question (#1615).

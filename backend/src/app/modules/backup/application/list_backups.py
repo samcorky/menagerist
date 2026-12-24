@@ -52,7 +52,7 @@ class ListBackups(UseCase[ListBackupsQuery, Page[BackupSummary]]):
             [
                 item
                 for item in await self._store.list()
-                if matches_text(request.q, item.label, item.app_version)
+                if matches_text(request.q, item.app_version, close=(item.label,))
             ],
             request.page_request(BackupSort.CREATED_AT),
             id_of=lambda item: item.id,

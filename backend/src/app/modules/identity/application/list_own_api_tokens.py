@@ -52,7 +52,7 @@ class ListOwnApiTokens(
             [
                 token
                 for token in tokens
-                if matches_text(query.q, token.name, *sorted(token.grants))
+                if matches_text(query.q, *sorted(token.grants), close=(token.name,))
             ],
             query.page_request(ApiTokenSort.CREATED_AT),
             id_of=lambda token: token.id,

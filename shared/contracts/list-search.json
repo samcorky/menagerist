@@ -1,0 +1,221 @@
+{
+  "description": "What `q` finds in the lists the repositories search, held to the same answers in memory and in Postgres. A name or label is found despite a typo (`close`); every other field must hold the text, ignoring case and accents. Each case lists the labels of the rows it finds, in label order.",
+  "lists": {
+    "collections": {
+      "rows": [
+        {
+          "label": "Caf\u00e9 au lait",
+          "slug": "cafe-au-lait",
+          "description": "Coffee with milk"
+        },
+        {
+          "label": "Tea",
+          "slug": "tea",
+          "description": "Leaves from the Caf\u00e9"
+        },
+        {
+          "label": "Jazz",
+          "slug": "jazz-records",
+          "description": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "case and accents",
+          "q": "CAFE",
+          "finds": [
+            "Caf\u00e9 au lait",
+            "Tea"
+          ]
+        },
+        {
+          "name": "a name a typo away",
+          "q": "jazzy",
+          "finds": [
+            "Jazz"
+          ]
+        },
+        {
+          "name": "a description must hold the text",
+          "q": "coffy",
+          "finds": []
+        },
+        {
+          "name": "a description holds it",
+          "q": "milk",
+          "finds": [
+            "Caf\u00e9 au lait"
+          ]
+        },
+        {
+          "name": "a slug is not searched",
+          "q": "records",
+          "finds": []
+        },
+        {
+          "name": "blank finds all",
+          "q": "  ",
+          "finds": [
+            "Caf\u00e9 au lait",
+            "Jazz",
+            "Tea"
+          ]
+        }
+      ]
+    },
+    "item_types": {
+      "rows": [
+        {
+          "label": "Film",
+          "slug": "film",
+          "description": "Moving pictures"
+        },
+        {
+          "label": "Book",
+          "slug": "novel",
+          "description": null
+        },
+        {
+          "label": "Poster",
+          "slug": "poster",
+          "description": "Often a film one"
+        }
+      ],
+      "cases": [
+        {
+          "name": "a label",
+          "q": "FILM",
+          "finds": [
+            "Film",
+            "Poster"
+          ]
+        },
+        {
+          "name": "a label a typo away",
+          "q": "postr",
+          "finds": [
+            "Poster"
+          ]
+        },
+        {
+          "name": "the slug is searched",
+          "q": "novel",
+          "finds": [
+            "Book"
+          ]
+        },
+        {
+          "name": "a description must hold the text",
+          "q": "moving pictrues",
+          "finds": []
+        },
+        {
+          "name": "blank finds all",
+          "q": "",
+          "finds": [
+            "Book",
+            "Film",
+            "Poster"
+          ]
+        }
+      ]
+    },
+    "connection_types": {
+      "rows": [
+        {
+          "label": "Directed",
+          "reverse_label": "Made by",
+          "slug": "directed",
+          "description": null
+        },
+        {
+          "label": "Owns",
+          "reverse_label": "Held by",
+          "slug": "owns",
+          "description": "What a person holds"
+        }
+      ],
+      "cases": [
+        {
+          "name": "a label",
+          "q": "directed",
+          "finds": [
+            "Directed"
+          ]
+        },
+        {
+          "name": "the reverse label",
+          "q": "held by",
+          "finds": [
+            "Owns"
+          ]
+        },
+        {
+          "name": "the reverse label a typo away",
+          "q": "heldd by",
+          "finds": [
+            "Owns"
+          ]
+        },
+        {
+          "name": "the slug is searched",
+          "q": "owns",
+          "finds": [
+            "Owns"
+          ]
+        },
+        {
+          "name": "a description holds it",
+          "q": "person",
+          "finds": [
+            "Owns"
+          ]
+        }
+      ]
+    },
+    "saved_fields": {
+      "rows": [
+        {
+          "label": "Grade",
+          "description": "How the Caf\u00e9 copy looks"
+        },
+        {
+          "label": "Format",
+          "description": null
+        },
+        {
+          "label": "50% off",
+          "description": null
+        }
+      ],
+      "cases": [
+        {
+          "name": "an accent in a description",
+          "q": "CAFE",
+          "finds": [
+            "Grade"
+          ]
+        },
+        {
+          "name": "a label a typo away",
+          "q": "formta",
+          "finds": [
+            "Format"
+          ]
+        },
+        {
+          "name": "a description must hold the text",
+          "q": "cafee",
+          "finds": []
+        },
+        {
+          "name": "wildcards are literal",
+          "q": "50%",
+          "finds": [
+            "50% off"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -244,7 +244,11 @@ class ListItemImports(
         )
         views = [ItemImportView(item=i, ahead=places.get(i.id)) for i in items]
         return page_rows(
-            [view for view in views if matches_text(request.q, view.item.filename)],
+            [
+                view
+                for view in views
+                if matches_text(request.q, close=(view.item.filename,))
+            ],
             request.page_request(ItemImportSort.CREATED_AT),
             id_of=lambda view: view.item.id,
             values={
