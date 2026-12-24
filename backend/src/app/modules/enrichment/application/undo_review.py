@@ -6,9 +6,12 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.undo_store import forget, recall
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import ItemNotFoundError, UndoUnavailableError
+from app.modules.enrichment.domain.link_history import Origin
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_fields import ItemFields  # noqa: TC001
@@ -29,6 +32,8 @@ if TYPE_CHECKING:
     from app.shared_kernel.content_filter import ContentFilter
 
 logger = structlog.get_logger()
+
+UNDO = Origin(cause="undo")
 
 
 @dataclass(kw_only=True)
@@ -99,7 +104,7 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
                 )
                 version = written.version
             for link in record.links:
-                await self._restore_link(repos, record, link, scope)
+                await self._restore_link(repos, record, link, scope, actor)
             await self._uow.commit()
         await self._pictures.remove(actor, record.files)
         await forget(self._store, command.undo_id)
@@ -112,6 +117,7 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
         record: UndoRecord,
         undo: LinkUndo,
         scope: ContentFilter,
+        actor: Actor,
     ) -> None:
         """Remove the link the apply made, or put the one it changed back."""
         link = await repos.links.get_for_item(
@@ -120,6 +126,7 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
         if undo.before is None:
             if link is not None:
                 await repos.links.remove(link)
+                await record_link(repos, actor, link_history.removed(link, UNDO))
             return
         if link is None:
             link = EnrichmentLink.create(
@@ -132,6 +139,9 @@ class UndoReview(CommandHandler[EnrichmentUnitOfWork, UndoReviewCommand, UndoRes
             )
             link.restore(undo.before)
             await repos.links.add(link)
+            await record_link(repos, actor, link_history.added(link, UNDO))
             return
+        before = link.state()
         link.restore(undo.before)
         await repos.links.save(link)
+        await record_link(repos, actor, link_history.updated(before, link, UNDO))

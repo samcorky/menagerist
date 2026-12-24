@@ -20,8 +20,11 @@ from app.platform.unit_of_work import SqlAlchemySessionUnitOfWork
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+    from app.modules.enrichment.ports.link_history import LinkHistory
     from app.modules.enrichment.ports.unit_of_work import EnrichmentUnitOfWork
 
 
@@ -38,9 +41,22 @@ def build_enrichment_repos(session: AsyncSession) -> EnrichmentRepos:
 
 def create_enrichment_uow(
     session_factory: async_sessionmaker[AsyncSession],
+    history: Callable[[AsyncSession], LinkHistory] | None = None,
 ) -> EnrichmentUnitOfWork:
-    """Wrap a session factory in a SqlAlchemySessionUnitOfWork."""
-    return SqlAlchemySessionUnitOfWork(session_factory, build_enrichment_repos)
+    """Wrap a session factory in a SqlAlchemySessionUnitOfWork.
+
+    `history` builds the recorder of changes to an item's links over the session the
+    change uses, so an entry commits with it; enrichment alone keeps none.
+    """
+    if history is None:
+        return SqlAlchemySessionUnitOfWork(session_factory, build_enrichment_repos)
+
+    def build(session: AsyncSession) -> EnrichmentRepos:
+        repos = build_enrichment_repos(session)
+        repos.history = history(session)
+        return repos
+
+    return SqlAlchemySessionUnitOfWork(session_factory, build)
 
 
 def create_in_memory_enrichment_uow(repos: EnrichmentRepos) -> EnrichmentUnitOfWork:

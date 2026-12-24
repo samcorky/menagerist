@@ -16,6 +16,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_link_history import (
+    InMemoryLinkHistory,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
     InMemoryRejectedMatchRepository,
 )
@@ -57,6 +60,7 @@ from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     ProviderUnavailableError,
 )
+from app.modules.enrichment.domain.link_history import LinkAction
 from app.modules.enrichment.domain.provider import (
     Candidate,
     ProviderImage,
@@ -121,6 +125,7 @@ class _World:
         saveable: tuple[str, ...] = (),
         enrich_pictures: bool = False,
     ) -> None:
+        self.history = InMemoryLinkHistory()
         self.uow = create_in_memory_enrichment_uow(
             EnrichmentRepos(
                 links=InMemoryEnrichmentLinkRepository(),
@@ -128,6 +133,7 @@ class _World:
                 runs=InMemoryEnrichmentRunRepository(),
                 rejections=InMemoryRejectedMatchRepository(),
                 findings=InMemoryCollectionFindingRepository(),
+                history=self.history,
             )
         )
         self.item_types = InMemoryItemTypes()
@@ -524,6 +530,8 @@ async def test_a_source_is_matched_by_name_where_an_id_vouches_for_it() -> None:
     assert result.filled_by.keys() == {"wiki", "films"}
     assert result.linked == ["films"]
     assert "films" not in result.review
+    first = next(c for c, _ in world.history.recorded if c.provider == "films")
+    assert (first.action, first.origin.cause) == (LinkAction.ADDED, "system")
 
 
 async def test_a_name_that_two_results_share_is_left_to_a_review() -> None:

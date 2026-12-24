@@ -8,8 +8,11 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.undo_store import keep
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.errors import ItemNotFoundError, LinkNotFoundError
+from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -93,6 +96,11 @@ class TakeBackField(
             )
             link.forget(command.target)
             await repos.links.save(link)
+            await record_link(
+                repos,
+                actor,
+                link_history.updated(before, link, Origin(cause="edit")),
+            )
             await self._uow.commit()
         undo_id = await keep(
             self._store,

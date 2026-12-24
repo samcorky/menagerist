@@ -17,6 +17,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_link_history import (
+    InMemoryLinkHistory,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
     InMemoryRejectedMatchRepository,
 )
@@ -48,12 +51,14 @@ from app.modules.enrichment.application.apply_review import (
     ApplyReviewCommand,
 )
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.registry import ProviderRegistry
 from app.modules.enrichment.application.undo_review import (
     UndoResult,
     UndoReview,
     UndoReviewCommand,
 )
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
@@ -63,6 +68,7 @@ from app.modules.enrichment.domain.errors import (
     StorageNotAllowedError,
     UndoUnavailableError,
 )
+from app.modules.enrichment.domain.link_history import LinkAction, LinkChange, Origin
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import (
     EnrichedRecord,
@@ -133,6 +139,7 @@ class _World:
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
             findings=InMemoryCollectionFindingRepository(),
+            history=InMemoryLinkHistory(),
         )
         item_types = InMemoryItemTypes()
         for type_ref in (PARENT, FILM):
@@ -279,6 +286,60 @@ async def test_applying_to_an_unlinked_item_links_it_with_the_digests() -> None:
         "title": value_hash("The Matrix"),
         "year": value_hash("1999"),
     }
+
+
+def _recorded(world: _World) -> list[LinkChange]:
+    history = world.repos.history
+    assert isinstance(history, InMemoryLinkHistory)
+    return [change for change, _ in history.recorded]
+
+
+async def test_the_match_an_apply_makes_is_recorded_in_the_items_history() -> None:
+    """The link is added with all it keeps, from the person's own apply."""
+    world = _World()
+    await world.set_up()
+
+    await world.apply(("title", "name"))
+
+    (change,) = _recorded(world)
+    assert (change.action, change.provider, change.item_id) == (
+        LinkAction.ADDED,
+        "films",
+        ITEM,
+    )
+    assert change.owner_id == ALICE.id
+    assert change.origin == Origin(cause="enrichment")
+    assert change.changes["external_id"] == {"new": "m1"}
+    assert change.changes["fields.title"] == {"new": value_hash("The Matrix")}
+
+
+async def test_applying_again_records_only_what_changed_on_the_link() -> None:
+    """The second apply adds a digest; the id and kind were already there."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("title", "name"))
+    item = await world.item()
+
+    await world.apply(("year", "year"), version=item.version)
+
+    _, second = _recorded(world)
+    assert second.action is LinkAction.UPDATED
+    assert second.changes["fields.year"] == {"new": value_hash("1999")}
+    assert "external_id" not in second.changes
+
+
+async def test_an_apply_that_leaves_the_link_as_it_was_records_nothing() -> None:
+    """Nothing differs, so there is nothing to put in the history."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("title", "name"))
+    link = await world.link()
+    assert link is not None
+    before = len(_recorded(world))
+
+    await record_link(world.repos, ALICE, link_history.updated(link.state(), link))
+
+    assert len(_recorded(world)) == before
 
 
 async def test_a_value_the_item_already_holds_is_recorded_as_given_without_a_tick() -> (
@@ -593,6 +654,9 @@ async def test_undoing_puts_the_item_back_and_forgets_the_match_it_made() -> Non
     assert (item.name, item.tags, item.attributes) == ("Matrix", ["film"], {})
     assert item.version == undone.version
     assert await world.link() is None
+    added, removed = _recorded(world)
+    assert (added.action, removed.action) == (LinkAction.ADDED, LinkAction.REMOVED)
+    assert removed.origin == Origin(cause="undo")
 
 
 async def test_undoing_puts_a_link_back_as_it_was() -> None:
@@ -610,6 +674,11 @@ async def test_undoing_puts_a_link_back_as_it_was() -> None:
     link = await world.link()
     assert link is not None
     assert (link.external_id, link.fields) == ("m1", {"title": "h-old"})
+    updated, put_back = _recorded(world)
+    assert updated.changes["fields.year"] == {"new": value_hash("1999")}
+    assert put_back.action is LinkAction.UPDATED
+    assert put_back.origin == Origin(cause="undo")
+    assert put_back.changes["fields.year"] == {"old": value_hash("1999")}
 
 
 async def test_undoing_restores_a_link_the_person_removed_in_between() -> None:
@@ -629,6 +698,8 @@ async def test_undoing_restores_a_link_the_person_removed_in_between() -> None:
     restored = await world.link()
     assert restored is not None
     assert restored.fields == {"title": "h"}
+    assert _recorded(world)[-1].action is LinkAction.ADDED
+    assert _recorded(world)[-1].origin == Origin(cause="undo")
 
 
 async def test_undoing_when_the_match_it_made_has_gone_is_quiet() -> None:

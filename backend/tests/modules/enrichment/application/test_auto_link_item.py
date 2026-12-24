@@ -15,6 +15,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_link_history import (
+    InMemoryLinkHistory,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
     InMemoryRejectedMatchRepository,
 )
@@ -50,6 +53,7 @@ from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
 )
+from app.modules.enrichment.domain.link_history import LinkAction, Origin
 from app.modules.enrichment.domain.provider import ProviderInfo, RecordKind
 from app.modules.enrichment.domain.review import FieldInfo, ItemSnapshot
 from app.modules.enrichment.domain.type_source import TypeSource
@@ -102,6 +106,7 @@ class _World:
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
             findings=InMemoryCollectionFindingRepository(),
+            history=InMemoryLinkHistory(),
         )
         self.values = InMemoryItemFields()
         self.values.add(ALICE.id, ITEM, snapshot())
@@ -166,6 +171,11 @@ async def test_the_one_record_a_shared_id_gives_is_linked_with_its_ids() -> None
     assert links["books"].identifiers == ("imdb:nm1", "wikidata:Q1")
     assert links["books"].fields == {}
     assert (outcome.choose, outcome.failed) == ((), ())
+    history = world.repos.history
+    assert isinstance(history, InMemoryLinkHistory)
+    [(change, _)] = history.recorded
+    assert (change.action, change.provider) == (LinkAction.ADDED, "books")
+    assert change.origin == Origin(cause="system")
 
 
 async def test_several_records_are_left_for_the_person_to_pick() -> None:

@@ -70968,7 +70968,8 @@
           "collection",
           "instance_settings",
           "user_settings",
-          "preset"
+          "preset",
+          "enrichment_link"
         ],
         "title": "SubjectKind",
         "description": "What a history entry is about. Open to item types and other definitions."

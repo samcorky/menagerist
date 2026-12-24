@@ -238,6 +238,22 @@ describe('a field whose type has changed since', () => {
 		expect(media('updated', {}).title).toBe('File changed: a file');
 	});
 
+	it('words a match to a source by the source it names', () => {
+		const link = (
+			action: HistoryEntryResponse['action'],
+			changes: HistoryEntryResponse['changes']
+		) => describeEntry(entry({ subject_kind: 'enrichment_link', action, changes }), context);
+
+		expect(link('added', { provider: { new: 'tmdb' } }).title).toBe('Matched to tmdb');
+		expect(link('added', { provider: { new: 'tmdb' } }).rows).toEqual([]);
+		expect(link('removed', { provider: { old: 'tmdb' } }).title).toBe('Unmatched from tmdb');
+		expect(link('updated', { 'fields.year': { new: 'h' } }).title).toBe(
+			'Match to a source updated'
+		);
+		expect(link('added', {}).title).toBe('Matched to a source');
+		expect(link('removed', {}).title).toBe('Unmatched');
+	});
+
 	it('knows which stored shapes each type holds', () => {
 		const typed = (type: string) => ({ title: 't', type }) as unknown as JsonSchemaProperty;
 

@@ -201,6 +201,15 @@ function mediaTitle(entry: HistoryEntryResponse): string {
 	return `File changed: ${name}`;
 }
 
+/** An item's match to a source, worded by the source it names where the entry says. */
+function linkTitle(entry: HistoryEntryResponse): string {
+	const named = entry.changes.provider;
+	const source = named ? String(named.new ?? named.old) : null;
+	if (entry.action === 'added') return source ? `Matched to ${source}` : 'Matched to a source';
+	if (entry.action === 'removed') return source ? `Unmatched from ${source}` : 'Unmatched';
+	return 'Match to a source updated';
+}
+
 /** What an item's changed field is called, for saying which an undo left alone. */
 export function fieldName(
 	key: string,
@@ -269,6 +278,9 @@ export function describeEntry(entry: HistoryEntryResponse, context: HistoryConte
 			by: madeBy(entry, context.me),
 			rows: []
 		};
+	}
+	if (entry.subject_kind === 'enrichment_link') {
+		return { title: linkTitle(entry), by: madeBy(entry, context.me), rows: [] };
 	}
 	const title = entry.undoes
 		? 'Put an earlier change back'

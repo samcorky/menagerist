@@ -2,7 +2,10 @@
 
 from typing import TYPE_CHECKING
 
+from app.modules.enrichment.application.record_link_history import record_link
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.link_history import Origin
 
 if TYPE_CHECKING:
     import uuid
@@ -29,15 +32,16 @@ async def record_on_link(
     given: Mapping[str, Sequence[str]] | None = None,
     placed: Mapping[str, str] | None = None,
     own: Collection[str] = (),
+    origin: Origin = Origin(),
 ) -> LinkState | None:
     """Keep the digests, and any list entries given, on the item's link to a source.
 
     `previous_id` is the id the record was asked for by. `placed` is where the
     source's fields went; those that went to one of the item's `own` fields are kept
-    on the link. Returns the link as it was before, or `None` if this made it.
+    on the link. Returns the link as it was before, or `None` if this made it. The
+    change goes in the item's history, as from `origin`.
     """
     link = await repos.links.get_for_item(item_id, source.provider, scope=scope)
-    before = None if link is None else link.state()
     if link is None:
         made = EnrichmentLink.create(
             actor.id,
@@ -53,16 +57,17 @@ async def record_on_link(
         made.place(placed or {}, own=own)
         made.attribute(placed or {})
         await repos.links.add(made)
-    else:
-        link.record_apply(
-            source.kind, record.external_id, hashes, previous_id=previous_id
-        )
-        link.know(record.identifiers)
-        link.see_picture(record.image)
-        link.remember(given or {})
-        link.place(placed or {}, own=own)
-        link.attribute(placed or {})
-        await repos.links.save(link)
+        await record_link(repos, actor, link_history.added(made, origin))
+        return None
+    before = link.state()
+    link.record_apply(source.kind, record.external_id, hashes, previous_id=previous_id)
+    link.know(record.identifiers)
+    link.see_picture(record.image)
+    link.remember(given or {})
+    link.place(placed or {}, own=own)
+    link.attribute(placed or {})
+    await repos.links.save(link)
+    await record_link(repos, actor, link_history.updated(before, link, origin))
     return before
 
 

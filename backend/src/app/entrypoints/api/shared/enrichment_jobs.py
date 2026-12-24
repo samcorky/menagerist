@@ -17,6 +17,7 @@ from app.entrypoints.api.shared.bridges.graph_item_connections import (
 )
 from app.entrypoints.api.shared.bridges.graph_item_types import SessionItemTypes
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
+from app.entrypoints.api.shared.bridges.link_history import build_link_history
 from app.entrypoints.api.shared.bridges.scheduling_job_queue import SchedulingJobQueue
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.enrichment.adapters.api.dependencies import (
@@ -143,7 +144,7 @@ async def work_enrichment_queue(
 
     async def link(item_id: uuid.UUID, owner: Actor) -> ItemLinkOutcome:
         return await AutoLinkItem(
-            create_enrichment_uow(factory),
+            create_enrichment_uow(factory, build_link_history),
             guard,
             get_provider_registry(),
             get_provider_settings(),
@@ -162,12 +163,12 @@ async def work_enrichment_queue(
         ).handle(ScanItemForGapsCommand(item_id=item_id), owner)
 
     await RunEnrichmentQueue(
-        lambda: create_enrichment_uow(factory),
+        lambda: create_enrichment_uow(factory, build_link_history),
         guard,
         build_import_actors(factory),
         link,
         fill_planner(
-            lambda: create_enrichment_uow(factory),
+            lambda: create_enrichment_uow(factory, build_link_history),
             guard,
             get_provider_registry(),
             get_provider_settings(),

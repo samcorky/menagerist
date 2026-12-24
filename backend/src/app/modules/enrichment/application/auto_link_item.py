@@ -8,12 +8,15 @@ import structlog
 
 from app.modules.enrichment.application.ask_by_ids import Answer, Busy, Target
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.suggest_item_matches import ask_for_item
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ProviderBusyError,
     ProviderUnavailableError,
 )
+from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.provider import EnrichedRecord
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
@@ -150,6 +153,9 @@ class AutoLinkItem(
                 )
                 link.know(entry.record.identifiers)
                 await repos.links.add(link)
+                await record_link(
+                    repos, actor, link_history.added(link, Origin(cause="system"))
+                )
                 linked.append(
                     LinkedRecord(
                         link_id=link.id,

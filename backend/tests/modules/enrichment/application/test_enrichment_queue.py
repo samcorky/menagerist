@@ -16,6 +16,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_link_history import (
+    InMemoryLinkHistory,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
     InMemoryRejectedMatchRepository,
 )
@@ -55,6 +58,7 @@ from app.modules.enrichment.domain.enrichment_run import (
     RunKind,
 )
 from app.modules.enrichment.domain.errors import ItemNotFoundError, RunNotFoundError
+from app.modules.enrichment.domain.link_history import LinkAction, Origin
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
@@ -164,6 +168,7 @@ class _World:
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
             findings=InMemoryCollectionFindingRepository(),
+            history=InMemoryLinkHistory(),
         )
         self.jobs = InMemoryJobQueue()
         self.linker = _Linker(self)
@@ -444,6 +449,12 @@ async def test_undo_removes_only_the_links_still_as_the_run_made_them() -> None:
     assert len(await world.links(TWO)) == 1
     assert len(await world.links(THREE)) == 1
     assert (await world.read(run)).undone_at is not None
+    history = world.repos.history
+    assert isinstance(history, InMemoryLinkHistory)
+    [(removal, _)] = [
+        entry for entry in history.recorded if entry[0].action is LinkAction.REMOVED
+    ]
+    assert removal.origin == Origin(cause="undo", run_id=run.id)
 
 
 async def test_an_item_can_be_dismissed_from_the_review_list() -> None:

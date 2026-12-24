@@ -24,6 +24,7 @@ from app.entrypoints.api.shared.bridges.enrichment_kept_pictures import (
     MediaKeptPictures,
     get_enrichment_kept_pictures,
 )
+from app.entrypoints.api.shared.bridges.link_history import build_link_history
 
 # Re-exported: they moved to `shared_dependencies`; callers and tests name them here.
 from app.modules.enrichment.adapters.api.shared_dependencies import (
@@ -132,7 +133,7 @@ def get_enrichment_uow(
     ],
 ) -> EnrichmentUnitOfWork:
     """Return a unit of work over the enrichment tables, for commands."""
-    return create_enrichment_uow(session_factory)
+    return create_enrichment_uow(session_factory, build_link_history)
 
 
 def get_set_type_sources_use_case(
