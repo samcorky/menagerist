@@ -18,13 +18,27 @@
 	} = $props();
 
 	const units = $derived(unitList(readPropMeta(prop).units) ?? []);
-	// A number box and a unit list, joined into the one text the setting holds.
+	const fallbackUnit = $derived(units[units.length - 2]?.key ?? units[0]?.key ?? '');
 	const parsed = $derived(typeof value === 'string' ? parseQuantity(value, units) : null);
-	let number = $derived(parsed?.number ?? '');
-	let unit = $derived(parsed?.unit.key ?? units[units.length - 2]?.key ?? units[0]?.key ?? '');
 
-	function emit(nextNumber: string, nextUnit: string) {
-		onChange(nextNumber.trim() === '' ? '' : `${nextNumber.trim()} ${nextUnit}`);
+	// The box and the list are held here, not re-read from the emitted text: an empty amount
+	// emits '', which says nothing about the unit that was chosen.
+	let number = $state('');
+	let unit = $state('');
+	let seen: unknown = undefined;
+
+	// Follow a value that changed from outside (the first one, a reset), not our own.
+	$effect.pre(() => {
+		if (value === seen) return;
+		seen = value;
+		number = parsed?.number ?? '';
+		unit = parsed?.unit.key ?? fallbackUnit;
+	});
+
+	function emit() {
+		const text = number.trim() === '' ? '' : `${number.trim()} ${unit}`;
+		seen = text;
+		onChange(text);
 	}
 </script>
 
@@ -34,13 +48,19 @@
 		min="0"
 		step="any"
 		value={number}
-		oninput={(e) => emit((e.target as HTMLInputElement).value, unit)}
+		oninput={(e) => {
+			number = (e.target as HTMLInputElement).value;
+			emit();
+		}}
 		class="flex-1"
 		aria-label="{ariaLabel} amount"
 	/>
 	<NativeSelect.Root
 		value={unit}
-		onchange={(e) => emit(number, (e.target as HTMLSelectElement).value)}
+		onchange={(e) => {
+			unit = (e.target as HTMLSelectElement).value;
+			emit();
+		}}
 		class="w-24"
 		aria-label="{ariaLabel} unit"
 	>

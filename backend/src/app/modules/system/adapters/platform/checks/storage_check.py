@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.system.adapters.platform.checks._util import observation
 from app.modules.system.domain.readiness import CheckObservation, CheckStatus
+from app.platform.database import DATABASE_OUTAGE_ERRORS
 from app.platform.storage_probe import DirectoryProbe, hint, probe_directory
 
 if TYPE_CHECKING:
@@ -37,7 +38,7 @@ class StorageCheck:
         probes = await self._get_probes()
         # Read on every run, not cached with the probes, so a change made on the
         # settings page applies at once.
-        limits = await self._limits() if self._limits else {}
+        limits = await self._read_limits()
         now = datetime.now(UTC)
         result: dict[str, CheckObservation] = {}
 
@@ -74,6 +75,18 @@ class StorageCheck:
             )
 
         return result
+
+    async def _read_limits(self) -> Mapping[str, int]:
+        """The saved limits; the fixed default when the database cannot be read.
+
+        A database outage is reported by its own check, so this one must still answer.
+        """
+        if self._limits is None:
+            return {}
+        try:
+            return await self._limits()
+        except DATABASE_OUTAGE_ERRORS:
+            return {}
 
     async def _get_probes(self) -> dict[str, DirectoryProbe]:
         async with self._lock:

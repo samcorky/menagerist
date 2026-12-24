@@ -1,4 +1,4 @@
-import data from '$shared/data/units.json';
+import data from '$shared/data/units.json' with { type: 'json' };
 
 // The reading rules match backend/src/app/shared_kernel/units.py; both run the cases in
 // shared/contracts/units.json.
@@ -25,8 +25,11 @@ export function parseQuantity(text: string, units: Unit[]): { number: string; un
 export function normaliseQuantity(text: string, units: Unit[]): string | null {
 	const parsed = parseQuantity(text, units);
 	if (!parsed) return null;
-	// Number() drops trailing zeros without the exponent form for the sizes written here.
-	return `${Number(parsed.number)} ${parsed.unit.label}`;
+	// Kept as text: Number() would turn a tiny or huge value into exponent form.
+	const [whole, fraction = ''] = parsed.number.split('.');
+	const digits = fraction.replace(/0+$/, '');
+	const number = `${whole.replace(/^0+(?=\d)/, '')}${digits ? `.${digits}` : ''}`;
+	return `${number} ${parsed.unit.label}`;
 }
 
 /** The quantity in the list's first unit, rounded down to a whole one, or null. */

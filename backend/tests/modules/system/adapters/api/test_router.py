@@ -70,8 +70,10 @@ from app.modules.system.domain.readiness import (
 )
 from app.modules.system.domain.release import CheckFailure, Release, ReleaseChannel
 from app.platform.config import get_identity_settings
+from app.platform.config.backup import BackupSettings
+from app.platform.config.media import MediaSettings
 from app.platform.database import get_session_factory
-from app.platform.storage_probe import DirectoryProbe
+from app.platform.storage_probe import DirectoryProbe, storage_directories
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import ANONYMOUS_ACTOR, Actor
 
@@ -493,6 +495,14 @@ async def test_storage_limits_come_from_the_saved_settings(
         for name in ("media", "avatars", "backup")
     }
     assert warned == {"media": media_low, "avatars": media_low, "backup": backup_low}
+    # Every directory the check probes has a limit of its own, staging included.
+    limits = await dependencies._storage_limits()
+    assert set(limits) == set(
+        storage_directories(
+            MediaSettings(storage_path=tmp_path),
+            BackupSettings(path=tmp_path, staging_path=tmp_path),
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

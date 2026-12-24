@@ -1,5 +1,5 @@
 {
-  "description": "How a quantity written with a unit, such as `2 GiB`, is read. `normalised` is the text kept, and `base` the value in the list's first unit (bytes for data_size), rounded down. `rejects` are texts that are not a number then one of the list's units. Read by backend/tests/shared_kernel/test_units.py and frontend/tests/units.test.ts.",
+  "description": "How a quantity written with a unit, such as `2 GiB`, is read. `normalised` is the text kept, and `base` (left out for values too large for a float) the value in the list's first unit (bytes for data_size), rounded down. `rejects` are texts that are not a number then one of the list's units. Read by backend/tests/shared_kernel/test_units.py and frontend/tests/units.test.ts.",
   "lists": {
     "data_size": {
       "accepts": [
@@ -42,6 +42,20 @@
           "text": "1 TiB",
           "normalised": "1 TiB",
           "base": 1099511627776
+        },
+        {
+          "text": "0.0000001 GiB",
+          "normalised": "0.0000001 GiB",
+          "base": 107
+        },
+        {
+          "text": "007 MiB",
+          "normalised": "7 MiB",
+          "base": 7340032
+        },
+        {
+          "text": "1000000000000000000000 B",
+          "normalised": "1000000000000000000000 B"
         }
       ],
       "rejects": [
@@ -52,7 +66,10 @@
         "2 parsecs",
         "-1 GiB",
         "2 GiB GiB",
-        "1e3 MiB"
+        "1e3 MiB",
+        "\uff12 GiB",
+        "1. GiB",
+        ".5 GiB"
       ]
     }
   }

@@ -14,7 +14,7 @@ describe.each(Object.entries(contract.lists))('%s units', (name, cases) => {
 
 	it.each(cases.accepts)('reads "$text"', ({ text, normalised, base }) => {
 		expect(normaliseQuantity(text, units)).toBe(normalised);
-		expect(toBase(text, units)).toBe(base);
+		if (base !== undefined) expect(toBase(text, units)).toBe(base);
 	});
 
 	it.each(cases.rejects)('refuses "%s"', (text) => {
