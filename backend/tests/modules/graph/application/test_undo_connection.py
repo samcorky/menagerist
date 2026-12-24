@@ -338,3 +338,56 @@ async def test_a_file_entry_goes_to_the_file_undo_when_it_is_wired() -> None:
     )
 
     assert outcome.reversed
+
+
+async def _link_entry(world: World, item: Node) -> HistoryEntry:
+    entry = HistoryEntry.for_link(
+        uuid.uuid7(),
+        item.owner_id,
+        item.id,
+        HistoryKind.LINK_ADDED,
+        PERSON,
+        {"provider": {"new": "films"}},
+        datetime.now(UTC),
+    )
+    assert world.repos.history is not None
+    await world.repos.history.add(entry)
+    return entry
+
+
+async def test_a_link_entry_is_not_undoable_without_the_enrichment_module() -> None:
+    """Where no link undo is wired, the entry is listed rather than failing."""
+    world = World()
+    a = await world.item("A")
+    entry = await _link_entry(world, a)
+
+    outcome = await world.undo.handle(
+        UndoItemChangeCommand(item_id=a.id, entry_id=entry.id), PERSON
+    )
+
+    assert outcome.skipped[0].reason is SkipReason.NOT_UNDOABLE
+
+
+async def test_a_link_entry_goes_to_the_link_undo_when_it_is_wired() -> None:
+    """The graph hands the entry on and reports what came back."""
+    world = World()
+    a = await world.item("A")
+    entry = await _link_entry(world, a)
+    undoer = EntryUndoer(
+        world.uow,
+        GUARD,
+        update_node=UpdateNode(world.uow, GUARD),
+        update_edge=UpdateEdge(world.uow, GUARD),
+        delete_edge=DeleteEdge(world.uow, GUARD),
+        restore_node=RestoreNode(world.uow, GUARD),
+        restore_edge=RestoreEdge(world.uow, GUARD),
+        restore_node_type=RestoreNodeType(world.uow, GUARD),
+        restore_edge_type=RestoreEdgeType(world.uow, GUARD),
+        links=_Files(),
+    )
+
+    outcome = await UndoItemChange(world.uow, GUARD, undoer).handle(
+        UndoItemChangeCommand(item_id=a.id, entry_id=entry.id), PERSON
+    )
+
+    assert outcome.reversed
