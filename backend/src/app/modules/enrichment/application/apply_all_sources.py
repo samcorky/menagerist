@@ -23,6 +23,7 @@ from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.contributions import Contribution, contributions
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.places import ChosenPlace
@@ -333,6 +334,7 @@ class ApplyAllSources(
                 given=contributed.given,
                 placed=placed,
                 own=own,
+                origin=Origin(run_id=command.run_id),
             )
             links.append(LinkUndo(provider=provider, before=before))
             mappings.setdefault(read.source.type_id, {})[provider] = placed

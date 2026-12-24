@@ -16,6 +16,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_link_history import (
+    InMemoryLinkHistory,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
     InMemoryRejectedMatchRepository,
 )
@@ -67,6 +70,7 @@ from app.modules.enrichment.domain.errors import (
     LinkNotFoundError,
     NothingToTakeBackError,
 )
+from app.modules.enrichment.domain.link_history import LinkAction, LinkChange, Origin
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.provider import (
     ProviderImage,
@@ -130,6 +134,7 @@ class _World:
     """Alice's film item, whose type uses `wiki` and then `films`."""
 
     def __init__(self, *, saveable: tuple[str, ...] = ()) -> None:
+        self.history = InMemoryLinkHistory()
         self.uow = create_in_memory_enrichment_uow(
             EnrichmentRepos(
                 links=InMemoryEnrichmentLinkRepository(),
@@ -137,6 +142,7 @@ class _World:
                 runs=InMemoryEnrichmentRunRepository(),
                 rejections=InMemoryRejectedMatchRepository(),
                 findings=InMemoryCollectionFindingRepository(),
+                history=self.history,
             )
         )
         self.item_types = InMemoryItemTypes()
@@ -193,6 +199,7 @@ class _World:
         mappings: dict[str, dict[str, str]] | None = None,
         new_fields: list[NewField] | None = None,
         pictures: list[AcceptedPicture] | None = None,
+        run_id: uuid.UUID | None = None,
     ) -> ApplyAllSourcesResult:
         return await ApplyAllSources(
             self.uow,
@@ -214,6 +221,7 @@ class _World:
                 mappings=mappings or {},
                 new_fields=new_fields or [],
                 pictures=pictures or [],
+                run_id=run_id,
                 fields=[AcceptedValue(target=t, provider=p) for t, p in fields],
             ),
             actor,
@@ -757,6 +765,39 @@ async def _take_back(
     ).handle(
         TakeBackFieldCommand(item_id=ITEM, provider=provider, target=target), actor
     )
+
+
+def _recorded(world: _World) -> list[LinkChange]:
+    return [change for change, _ in world.history.recorded]
+
+
+async def test_what_a_run_applied_is_recorded_with_the_run() -> None:
+    """The run's id is on each link entry, so the run's changes group together."""
+    world = _World()
+    await world.set_up()
+    run_id = uuid.uuid7()
+
+    await world.apply(("year", "wiki"), run_id=run_id)
+
+    changes = _recorded(world)
+    assert {change.action for change in changes} == {LinkAction.ADDED}
+    assert {change.origin for change in changes} == {Origin(run_id=run_id)}
+
+
+async def test_taking_back_a_field_records_the_link_forgetting_it() -> None:
+    """The digest the source gave leaves the link, in the history as an edit."""
+    world = _World()
+    await world.set_up()
+    await world.apply(("year", "wiki"), ("length", "wiki"))
+    before = len(_recorded(world))
+
+    await _take_back(world, "length")
+
+    change = _recorded(world)[before]
+    assert (change.action, change.provider) == (LinkAction.UPDATED, "wiki")
+    assert change.origin == Origin(cause="edit")
+    assert "fields.length" in change.changes
+    assert "new" not in change.changes["fields.length"]
 
 
 async def test_taking_back_one_field_clears_it_and_forgets_the_source_gave_it() -> None:

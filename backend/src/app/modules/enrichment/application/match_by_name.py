@@ -7,13 +7,16 @@ from typing import TYPE_CHECKING
 import structlog
 
 from app.modules.enrichment.application.candidate_identifiers import with_identifiers
+from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.type_sources import own_or_inherited
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
     ProviderBusyError,
     ProviderUnavailableError,
 )
+from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.domain.name_match import certain_by_name, year_of
 from app.modules.enrichment.ports.enrichment_provider import EnrichmentProvider
 
@@ -111,6 +114,9 @@ async def link_by_name(
             )
             link.know(hit.identifiers)
             await repos.links.add(link)
+            await record_link(
+                repos, actor, link_history.added(link, Origin(cause="system"))
+            )
             made += 1
         await uow.commit()
     logger.debug("item linked by name", item_id=item_id, links=made)

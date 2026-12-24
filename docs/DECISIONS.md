@@ -3359,3 +3359,13 @@ Two items can share a code and have different names, and a name can match someth
 - **The lookup is the item search, not a new route.** The New item form and quick capture ask the existing item list for the chosen type with the typed value, and keep an item that holds exactly that value (ignoring case and spaces) in that field. It warns on the same line as the name warning, names the field that matched, and never blocks the save. Reading the 50 best matches finds an exact code among them.
 - **A type with a barcode field and no identifier is asked about it:** the editor offers "Use it to spot duplicates" for the first barcode field. It is only an offer; nothing is switched on for the person.
 - **Number fields are left out** (leading zeros, letters in codes). A URL field is not offered yet.
+
+## An item's matches to sources are kept as history (2026-12-24)
+
+The undo of an enrichment is kept in a short-lived store that forgets after an hour and covers only the last apply. Putting links in the history is the first step to retiring it (#1650).
+
+- **A match is an entry about the item.** `link.added`, `link.updated` and `link.removed`, with subject kind `enrichment_link` and the link's id as the subject, listed in the item's own history. The entry keeps the whole link (record id, kind, the digests of what was applied, the entries given, where fields went) so a later step can put it back exactly. Added and removed entries also name the provider.
+- **Written where the link changes,** in the same transaction: an apply, a fill run, a match made by id or by name, a hand-made link, an unlink, a take-back and the existing undo. A change that leaves the link as it was records nothing. Refreshing a source's picture does not, as it changes nothing the person decided.
+- **Cause and run.** A hand-made link, unlink or take-back is an edit; a link the queue makes by itself is a system change, so it is news to the person; an apply is an enrichment, with its run's id when it is part of one; the existing undo is an undo.
+- **Same bridge as files.** Enrichment cannot import graph, so `EnrichmentRepos` has an optional `history` (a `LinkHistory` port with an in-memory twin), implemented by `entrypoints/api/shared/bridges/link_history.py` over the same session.
+- **Not undoable from the history yet.** The entries are shown, but putting a link back from them is the next step, followed by a run id for a hand-applied review and removing the store.

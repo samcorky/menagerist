@@ -14,6 +14,9 @@ from app.modules.enrichment.adapters.persistence.in_memory_enrichment_link_repos
 from app.modules.enrichment.adapters.persistence.in_memory_enrichment_run_repository import (  # noqa: E501
     InMemoryEnrichmentRunRepository,
 )
+from app.modules.enrichment.adapters.persistence.in_memory_link_history import (
+    InMemoryLinkHistory,
+)
 from app.modules.enrichment.adapters.persistence.in_memory_rejected_match_repository import (  # noqa: E501
     InMemoryRejectedMatchRepository,
 )
@@ -46,6 +49,7 @@ from app.modules.enrichment.domain.errors import (
     SourceNotUsedError,
     UnknownProviderError,
 )
+from app.modules.enrichment.domain.link_history import LinkAction, Origin
 from app.modules.enrichment.domain.provider import ProviderImage
 from app.modules.enrichment.domain.type_source import TypeSource
 from app.modules.enrichment.ports.item_types import ItemType, TypeRef
@@ -83,6 +87,7 @@ class _World:
             runs=InMemoryEnrichmentRunRepository(),
             rejections=InMemoryRejectedMatchRepository(),
             findings=InMemoryCollectionFindingRepository(),
+            history=InMemoryLinkHistory(),
         )
         item_types = InMemoryItemTypes()
         item_types.add_type(ALICE.id, FILM)
@@ -200,6 +205,15 @@ async def test_linking_stores_the_record_the_source_resolved(
     assert stored is link
     assert (link.owner_id, link.kind, link.external_id) == (ALICE.id, "movie", "m1")
     assert link.fields == {}
+    history = world.repos.history
+    assert isinstance(history, InMemoryLinkHistory)
+    [(change, actor)] = history.recorded
+    assert (change.action, change.item_id, change.link_id) == (
+        LinkAction.ADDED,
+        ITEM,
+        link.id,
+    )
+    assert (change.origin, actor) == (Origin(cause="edit"), ALICE)
 
 
 async def test_linking_keeps_the_ids_other_sources_share(
@@ -329,6 +343,12 @@ async def test_unlinking_removes_the_link_and_repeating_it_is_quiet(
 
     scope = InMemoryAccessGuard().scope_for(ALICE)
     assert await world.repos.links.list_for_item(ITEM, scope=scope) == []
+    history = world.repos.history
+    assert isinstance(history, InMemoryLinkHistory)
+    assert [change.action for change, _ in history.recorded] == [
+        LinkAction.ADDED,
+        LinkAction.REMOVED,
+    ]
 
 
 async def test_a_person_can_unlink_while_the_source_is_off(

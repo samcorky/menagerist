@@ -9,6 +9,7 @@ from app.modules.enrichment.ports.enrichment_link_repository import (
 from app.modules.enrichment.ports.enrichment_run_repository import (
     EnrichmentRunRepository,
 )
+from app.modules.enrichment.ports.link_history import LinkHistory
 from app.modules.enrichment.ports.rejected_match_repository import (
     RejectedMatchRepository,
 )
@@ -25,6 +26,8 @@ class EnrichmentRepos:
     runs: EnrichmentRunRepository
     rejections: RejectedMatchRepository
     findings: CollectionFindingRepository
+    # Records changes to an item's links in its history; none where there is no graph.
+    history: LinkHistory | None = None
 
 
 EnrichmentUnitOfWork = UnitOfWork[EnrichmentRepos]

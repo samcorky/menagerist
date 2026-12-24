@@ -5,7 +5,10 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.errors import ItemNotFoundError
+from app.modules.enrichment.domain.link_history import Origin
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
@@ -54,6 +57,9 @@ class UnlinkItem(CommandHandler[EnrichmentUnitOfWork, UnlinkItemCommand, None]):
             )
             if link is not None:
                 await repos.links.remove(link)
+                await record_link(
+                    repos, actor, link_history.removed(link, Origin(cause="edit"))
+                )
                 await self._uow.commit()
         logger.debug(
             "item unlinked", item_id=command.item_id, provider=command.provider

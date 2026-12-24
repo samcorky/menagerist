@@ -5,8 +5,11 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
 from app.modules.enrichment.application.type_sources import kind_for_item
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
+from app.modules.enrichment.domain.link_history import Origin
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.item_types import ItemTypes  # noqa: TC001
@@ -78,6 +81,9 @@ class LinkItem(CommandHandler[EnrichmentUnitOfWork, LinkItemCommand, EnrichmentL
             link.know(record.identifiers)
             link.see_picture(record.image)
             await repos.links.add(link)
+            await record_link(
+                repos, actor, link_history.added(link, Origin(cause="edit"))
+            )
             # Choosing a record after ruling it out takes the rejection back.
             ruled_out = await repos.rejections.get(
                 command.item_id, command.provider, record.external_id, scope=scope

@@ -10,8 +10,11 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, ClassVar, Final
 
 from app.modules.enrichment.application.permissions import EnrichmentPermission
+from app.modules.enrichment.application.record_link_history import record_link
+from app.modules.enrichment.domain import link_history
 from app.modules.enrichment.domain.enrichment_run import EnrichmentRun, RunKind
 from app.modules.enrichment.domain.errors import RunNotFoundError
+from app.modules.enrichment.domain.link_history import Origin
 from app.modules.enrichment.ports.unit_of_work import (
     EnrichmentRepos,
     EnrichmentUnitOfWork,
@@ -267,6 +270,13 @@ class UndoEnrichmentRun(
                         and not link.fields
                     ):
                         await repos.links.remove(link)
+                        await record_link(
+                            repos,
+                            actor,
+                            link_history.removed(
+                                link, Origin(cause="undo", run_id=command.run_id)
+                            ),
+                        )
                         removed += 1
             await repos.runs.save(run)
             await self._uow.commit()

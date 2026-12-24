@@ -38,6 +38,8 @@ class SubjectKind(StrEnum):
     USER_SETTINGS = "user_settings"
     # A saved field, field group or saved list.
     PRESET = "preset"
+    # An item's match to a record at an outside source; its item reads it.
+    ENRICHMENT_LINK = "enrichment_link"
 
 
 class HistoryKind(StrEnum):
@@ -70,6 +72,9 @@ class HistoryKind(StrEnum):
     PRESET_CREATED = "preset.created"
     PRESET_UPDATED = "preset.updated"
     PRESET_DELETED = "preset.deleted"
+    LINK_ADDED = "link.added"
+    LINK_UPDATED = "link.updated"
+    LINK_REMOVED = "link.removed"
 
 
 class ChangeCause(StrEnum):
@@ -193,6 +198,36 @@ class HistoryEntry(Identifiable, Owned):
         )
         entry.target_id = target_id
         return entry
+
+    @classmethod
+    def for_link(
+        cls,
+        link_id: uuid.UUID,
+        owner_id: uuid.UUID | None,
+        item_id: uuid.UUID,
+        kind: HistoryKind,
+        actor: Actor,
+        changes: Changes,
+        at: datetime,
+        *,
+        cause: ChangeCause = ChangeCause.EDIT,
+        run_id: uuid.UUID | None = None,
+        undoes: uuid.UUID | None = None,
+    ) -> HistoryEntry:
+        """An entry about an item's match to a record at a source."""
+        return cls._about(
+            SubjectKind.ENRICHMENT_LINK,
+            link_id,
+            owner_id,
+            (item_id,),
+            at,
+            kind,
+            actor,
+            changes,
+            cause,
+            run_id,
+            undoes,
+        )
 
     @classmethod
     def for_type(
