@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from app.modules.graph.domain.edge import Edge
     from app.modules.graph.domain.node import Node
     from app.modules.graph.ports.file_undo import FileUndo
+    from app.modules.graph.ports.link_undo import LinkUndo
     from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -68,6 +69,9 @@ UNDOABLE: frozenset[tuple[SubjectKind, HistoryKind]] = frozenset(
         (SubjectKind.MEDIA, HistoryKind.MEDIA_ADDED),
         (SubjectKind.MEDIA, HistoryKind.MEDIA_UPDATED),
         (SubjectKind.MEDIA, HistoryKind.MEDIA_REMOVED),
+        (SubjectKind.ENRICHMENT_LINK, HistoryKind.LINK_ADDED),
+        (SubjectKind.ENRICHMENT_LINK, HistoryKind.LINK_UPDATED),
+        (SubjectKind.ENRICHMENT_LINK, HistoryKind.LINK_REMOVED),
     }
 )
 
@@ -159,6 +163,7 @@ class EntryUndoer:
         restore_node_type: RestoreNodeType,
         restore_edge_type: RestoreEdgeType,
         files: FileUndo | None = None,
+        links: LinkUndo | None = None,
     ) -> None:
         self._uow = uow
         self._guard = guard
@@ -170,6 +175,7 @@ class EntryUndoer:
         self._restore_node_type = restore_node_type
         self._restore_edge_type = restore_edge_type
         self._files = files
+        self._links = links
 
     async def undo(
         self,
@@ -235,8 +241,8 @@ class EntryUndoer:
             return await self._take_away(entry, actor, scope, run_id)
         if entry.kind is HistoryKind.TYPE_DELETED:
             return await self._restore_type(entry, actor, run_id)
-        if entry.subject_kind is SubjectKind.MEDIA:
-            return await self._file(entry, actor, run_id)
+        if entry.subject_kind in (SubjectKind.MEDIA, SubjectKind.ENRICHMENT_LINK):
+            return await self._elsewhere(entry, actor, run_id)
         return _left(entry, SkipReason.NOT_UNDOABLE)
 
     async def _restore_type(
@@ -259,13 +265,14 @@ class EntryUndoer:
             )
         return _reversed(entry)
 
-    async def _file(
+    async def _elsewhere(
         self, entry: HistoryEntry, actor: Actor, run_id: uuid.UUID | None
     ) -> EntryUndone:
-        """A picture or file, through the module that keeps it."""
-        if self._files is None:
+        """A picture, file or match to a source, through the module that keeps it."""
+        port = self._files if entry.subject_kind is SubjectKind.MEDIA else self._links
+        if port is None:
             return _left(entry, SkipReason.NOT_UNDOABLE)
-        done = await self._files.undo(entry, actor, run_id)
+        done = await port.undo(entry, actor, run_id)
         return EntryUndone(
             entry_id=entry.id,
             subject_id=entry.subject_id,

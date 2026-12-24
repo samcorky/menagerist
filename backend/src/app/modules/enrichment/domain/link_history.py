@@ -10,11 +10,13 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from app.modules.enrichment.domain.undo import LinkState
 from app.shared_kernel.changes import Changes, changes_between, snapshot
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
-    from app.modules.enrichment.domain.undo import LinkState
 
 
 class LinkAction(StrEnum):
@@ -64,6 +66,58 @@ def link_values(state: LinkState) -> dict[str, Any]:
     )
     values.update({f"fields.{key}": digest for key, digest in state.fields.items()})
     return values
+
+
+def state_of(values: Mapping[str, Any]) -> LinkState:
+    """The link a flat copy from `link_values` stood for, as it stood."""
+
+    def under(prefix: str) -> dict[str, Any]:
+        return {
+            key.removeprefix(prefix): value
+            for key, value in values.items()
+            if key.startswith(prefix)
+        }
+
+    return LinkState(
+        kind=values["kind"],
+        external_id=values["external_id"],
+        fetched_at=datetime.fromisoformat(values["fetched_at"]),
+        identifiers=tuple(values.get("identifiers", ())),
+        image=values.get("image"),
+        fields=under("fields."),
+        given={key: list(entries) for key, entries in under("given.").items()},
+        own_mapping=under("own_mapping."),
+        targets=under("targets."),
+    )
+
+
+def put_back(
+    changes: Changes, held: Mapping[str, Any]
+) -> tuple[dict[str, Any], list[str], list[str]]:
+    """What a link holds once the changes are undone, where it is as they left it.
+
+    Each changed value goes back to what it was if the link still holds what the change
+    made it, and is left alone otherwise. Returns the values, then the keys put back
+    and the keys left. `provider` names the link and is not one of its values.
+    """
+    values = dict(held)
+    restored: list[str] = []
+    left: list[str] = []
+    for key, change in changes.items():
+        if key == "provider":
+            continue
+        holds = ("new" in change and key in held and held[key] == change["new"]) or (
+            "new" not in change and key not in held
+        )
+        if not holds:
+            left.append(key)
+            continue
+        if "old" in change:
+            values[key] = change["old"]
+        else:
+            values.pop(key, None)
+        restored.append(key)
+    return values, restored, left
 
 
 def added(link: EnrichmentLink, origin: Origin = Origin()) -> LinkChange:

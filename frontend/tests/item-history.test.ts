@@ -17,7 +17,8 @@ import {
 	historyValue,
 	otherItem,
 	undoRunSummary,
-	undoSummary
+	undoSummary,
+	linkUndoSummary
 } from '../src/lib/item-history';
 
 const ME = 'me';
@@ -236,6 +237,21 @@ describe('a field whose type has changed since', () => {
 			'No longer the cover'
 		);
 		expect(media('updated', {}).title).toBe('File changed: a file');
+	});
+
+	it('words the undo of a match to a source', () => {
+		expect(undoSummary([], [], context.fieldLabel, 'link_taken_off').title).toBe(
+			'Match to the source removed'
+		);
+		expect(undoSummary([], [], context.fieldLabel, 'link_put_back').title).toBe(
+			'Match to the source put back'
+		);
+		expect(linkUndoSummary(['fields.year'], []).title).toBe('Match put back');
+		expect(linkUndoSummary([], [{ field: 'link', reason: 'changed_since' }])).toEqual({
+			title: 'Nothing was put back',
+			description: 'The match has changed since, so it was left as it is.'
+		});
+		expect(linkUndoSummary([], [])).toEqual({ title: 'Nothing was put back' });
 	});
 
 	it('words a match to a source by the source it names', () => {

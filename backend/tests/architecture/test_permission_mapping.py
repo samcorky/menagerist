@@ -86,6 +86,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "enrichment.TakeBackField": "enrichment:source:write",
     "enrichment.UndoReview": "enrichment:source:write",
     "enrichment.SaveSourcePicture": "enrichment:source:write",
+    "enrichment.UndoLinkChange": "enrichment:source:write",
     "enrichment.UnlinkItem": "enrichment:source:write",
     "enrichment.RejectMatch": "enrichment:source:write",
     "enrichment.FindPossibleMatches": "enrichment:source:read",

@@ -42,7 +42,7 @@ ITEM_FIELDS: Final = frozenset({"name", "type", "description", "tags", "extra_sc
 
 @dataclass(frozen=True, kw_only=True)
 class FileUndone:
-    """What undoing a change to a file did.
+    """What undoing a change to a file, or to an item's match to a source, did.
 
     A whole addition or removal reversed, or named fields put back, and what was left
     alone.

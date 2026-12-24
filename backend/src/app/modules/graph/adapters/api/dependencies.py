@@ -27,6 +27,10 @@ from app.entrypoints.api.shared.bridges.item_dependents import (
     ItemDependentsPurger,
     get_item_dependents,
 )
+from app.entrypoints.api.shared.bridges.link_undo import (
+    EnrichmentLinkUndo,
+    get_link_undo,
+)
 from app.entrypoints.api.shared.bridges.stored_queries import build_command_graph_repos
 from app.entrypoints.api.shared.clock import Today, get_today
 from app.modules.graph.adapters.persistence.unit_of_work import create_graph_uow
@@ -285,6 +289,7 @@ def get_entry_undoer(
     update_node: Annotated[UpdateNode, Depends(get_update_node_use_case)],
     update_edge: Annotated[UpdateEdge, Depends(get_update_edge_use_case)],
     files: Annotated[MediaFileUndo, Depends(get_file_undo)],
+    links: Annotated[EnrichmentLinkUndo, Depends(get_link_undo)],
 ) -> EntryUndoer:
     return EntryUndoer(
         uow,
@@ -297,6 +302,7 @@ def get_entry_undoer(
         restore_node_type=RestoreNodeType(uow, guard),
         restore_edge_type=RestoreEdgeType(uow, guard),
         files=files,
+        links=links,
     )
 
 

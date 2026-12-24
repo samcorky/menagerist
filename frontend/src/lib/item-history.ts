@@ -224,12 +224,34 @@ export function fieldName(
 	return OWN_FIELDS[key] ?? key;
 }
 
+export type Reversal =
+	| 'taken_away'
+	| 'brought_back'
+	| 'file_taken_off'
+	| 'file_put_back'
+	| 'link_taken_off'
+	| 'link_put_back';
+
+/** What an undo of a change to a match to a source did; its values are not worth naming. */
+export function linkUndoSummary(
+	restored: string[],
+	skipped: { field: string; reason: string }[]
+): { title: string; description?: string } {
+	if (restored.length) return { title: 'Match put back' };
+	return skipped.length
+		? {
+				title: 'Nothing was put back',
+				description: 'The match has changed since, so it was left as it is.'
+			}
+		: { title: 'Nothing was put back' };
+}
+
 /** What an undo did, in a sentence for a toast. */
 export function undoSummary(
 	restored: string[],
 	skipped: { field: string; reason: string }[],
 	fieldLabel: (key: string) => string,
-	reversed: 'taken_away' | 'brought_back' | 'file_taken_off' | 'file_put_back' | null = null,
+	reversed: Reversal | null = null,
 	names: Record<string, string> = {}
 ): { title: string; description?: string } {
 	if (reversed) {
@@ -237,7 +259,9 @@ export function undoSummary(
 			taken_away: 'Connection taken away',
 			brought_back: 'Connection brought back',
 			file_taken_off: 'File taken off the item',
-			file_put_back: 'File put back on the item'
+			file_put_back: 'File put back on the item',
+			link_taken_off: 'Match to the source removed',
+			link_put_back: 'Match to the source put back'
 		};
 		return { title: titles[reversed] };
 	}

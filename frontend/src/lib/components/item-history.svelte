@@ -13,7 +13,14 @@
 	import LoadFailed from '$lib/components/load-failed.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { describeEntry, otherItem, undoRunSummary, undoSummary } from '$lib/item-history';
+	import {
+		describeEntry,
+		linkUndoSummary,
+		otherItem,
+		undoRunSummary,
+		undoSummary,
+		type Reversal
+	} from '$lib/item-history';
 	import { nextCursor } from '$lib/paging';
 	import type { JsonSchemaProperty } from '$lib/schema-types';
 
@@ -102,7 +109,8 @@
 		!undone.has(entry.id) &&
 		((entry.subject_kind === 'item' && entry.action === 'updated') ||
 			entry.subject_kind === 'connection' ||
-			entry.subject_kind === 'media');
+			entry.subject_kind === 'media' ||
+			entry.subject_kind === 'enrichment_link');
 
 	// A bulk action, or an applied fill run, can be undone as a whole from any entry of it
 	// that has not been put back.
@@ -124,14 +132,12 @@
 		onchanged?.();
 	}
 
-	const reversal = (entry: HistoryEntryResponse) =>
-		entry.subject_kind === 'media'
-			? entry.action === 'added'
-				? 'file_taken_off'
-				: 'file_put_back'
-			: entry.action === 'added'
-				? 'taken_away'
-				: 'brought_back';
+	const reversal = (entry: HistoryEntryResponse): Reversal => {
+		const added = entry.action === 'added';
+		if (entry.subject_kind === 'media') return added ? 'file_taken_off' : 'file_put_back';
+		if (entry.subject_kind === 'enrichment_link') return added ? 'link_taken_off' : 'link_put_back';
+		return added ? 'taken_away' : 'brought_back';
+	};
 
 	async function undo(entry: HistoryEntryResponse) {
 		const result = await undoItemChange({
@@ -142,12 +148,15 @@
 			toast.error("Couldn't undo that change");
 			return;
 		}
-		const { title, description } = undoSummary(
-			result.data.restored,
-			result.data.skipped,
-			fieldLabel,
-			result.data.reversed ? reversal(entry) : null
-		);
+		const { title, description } =
+			entry.subject_kind === 'enrichment_link' && !result.data.reversed
+				? linkUndoSummary(result.data.restored, result.data.skipped)
+				: undoSummary(
+						result.data.restored,
+						result.data.skipped,
+						fieldLabel,
+						result.data.reversed ? reversal(entry) : null
+					);
 		if (result.data.restored.length > 0 || result.data.reversed)
 			toast.success(title, { description });
 		else toast.info(title, { description });
