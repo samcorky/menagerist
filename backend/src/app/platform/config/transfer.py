@@ -5,7 +5,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, Duration, within
+from app.platform.config._types import Cron, Duration, DurationConstraints
 
 
 class TransferSettings(MenageristBaseSettings, group="transfer", label="Imports"):
@@ -13,7 +13,7 @@ class TransferSettings(MenageristBaseSettings, group="transfer", label="Imports"
 
     import_ttl: Annotated[
         Duration,
-        within("1 h"),
+        DurationConstraints(ge="1 h"),
         Field(
             description=(
                 "How long to keep an uploaded CSV file and its import's result, "

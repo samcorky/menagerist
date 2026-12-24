@@ -31,6 +31,7 @@ from app.platform.config._fields import (
     field_adapter,
     group_name,
     group_title,
+    time_limits,
     unwrap,
 )
 from app.platform.config._markers import Internal, Scope, Tunable
@@ -228,7 +229,10 @@ def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
         keys = shipped_unit_lists()[hints["units"]].keys
         noun, example = _UNIT_WORDS[hints["units"]]
         label = f"{noun} ({', '.join(keys)})"
-        return [label], [f"a number and a unit, such as `{example}`"]
+        return [label], [
+            f"a number and a unit, such as `{example}`",
+            *time_limits(hints, _code),
+        ]
     label = _FORMAT_TYPES.get(
         schema.get("format", ""), _JSON_TYPES.get(schema.get("type", ""), "text")
     )
@@ -252,6 +256,34 @@ def _text(value: object) -> str:
     return str(value)
 
 
+def _with_type_hints(schema: JsonObject, defs: JsonObject | None = None) -> JsonObject:
+    """Read a type's own `x-menagerist` hints together with the field's.
+
+    A time setting's limits sit beside a `$ref` to its `Duration` type, whose hints
+    say it is a time, or beside an `anyOf` when the setting may also be unset; the
+    two sets of hints are one description of the setting.
+    """
+    defs = schema.get("$defs", {}) if defs is None else defs
+    if "$ref" in schema:
+        target = defs.get(schema["$ref"].rsplit("/", 1)[-1], {})
+        if "x-menagerist" not in target:
+            return schema
+        own = {k: v for k, v in schema.items() if k not in {"$ref", "$defs"}}
+        hints = {**target["x-menagerist"], **own.get("x-menagerist", {})}
+        return {**target, **own, "x-menagerist": hints}
+    if "anyOf" in schema:
+        members = [_with_type_hints(member, defs) for member in schema["anyOf"]]
+        kept = [member for member in members if member.get("type") != "null"]
+        field_hints = schema.get("x-menagerist")
+        if field_hints and len(kept) == 1:
+            hints = {**kept[0].get("x-menagerist", {}), **field_hints}
+            kept[0] = {**kept[0], "x-menagerist": hints}
+            members = [kept[0] if m.get("type") != "null" else m for m in members]
+            schema = {k: v for k, v in schema.items() if k != "x-menagerist"}
+        return {**schema, "anyOf": members}
+    return schema
+
+
 def _entry(group_type: type[MenageristBaseSettings], name: str) -> SettingEntry:
     field = group_type.model_fields[name]
     adapter: TypeAdapter[object] = field_adapter(field)
@@ -259,7 +291,7 @@ def _entry(group_type: type[MenageristBaseSettings], name: str) -> SettingEntry:
         schema = adapter.json_schema(by_alias=False)
     except PydanticInvalidForJsonSchema:
         schema = {}
-    types, allowed = _describe(schema)
+    types, allowed = _describe(_with_type_hints(schema))
     sensitive = _is_sensitive(field, schema)
     raw = field.get_default(call_default_factory=True)
     # A path dumps with the host's separators; the reference is the same on every OS.

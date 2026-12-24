@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Annotated, Any, TypeAliasType, get_args, get_o
 from pydantic import AliasChoices, TypeAdapter
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from pydantic.fields import FieldInfo
 
     from app.platform.config._base import MenageristBaseSettings
@@ -85,5 +87,38 @@ def inline_schema(schema: JsonObject) -> JsonObject:
     definitions = schema.get("$defs", {})
     while "$ref" in schema:
         target = definitions[schema["$ref"].rsplit("/", 1)[-1]]
-        schema = {**target, **{k: v for k, v in schema.items() if k != "$ref"}}
+        own = {k: v for k, v in schema.items() if k != "$ref"}
+        # Both sides may carry hints: a type's own, and a field's added to them.
+        hints = {**target.get("x-menagerist", {}), **own.get("x-menagerist", {})}
+        schema = {**target, **own, **({"x-menagerist": hints} if hints else {})}
     return {k: v for k, v in schema.items() if k != "$defs"}
+
+
+def _said(limit: str) -> str:
+    """Write a limit as a person would: `1 days` reads as `1 day`."""
+    return re.sub(r"^1 (day|min|h|s)s?$", r"1 \1", limit)
+
+
+def time_limits(hints: JsonObject, quote: Callable[[str], str] = str) -> list[str]:
+    """Return what a time setting is held to, as phrases such as `at least 1 h`.
+
+    `hints` is the setting's `x-menagerist` data; `quote` styles each limit.
+    """
+    low, high = hints.get("ge"), hints.get("le")
+    if low and _is_zero(low):
+        low = None
+    phrases = []
+    if low and high:
+        phrases.append(f"between {quote(_said(low))} and {quote(_said(high))}")
+    elif low:
+        phrases.append(f"at least {quote(_said(low))}")
+    elif high:
+        phrases.append(f"at most {quote(_said(high))}")
+    if step := hints.get("multipleOf"):
+        phrases.append(f"a multiple of {quote(_said(step))}")
+    return phrases
+
+
+def _is_zero(limit: str) -> bool:
+    """A zero floor says nothing: a time cannot be negative."""
+    return limit.split()[0] in {"0", "0.0"}
