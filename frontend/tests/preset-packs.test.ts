@@ -75,8 +75,11 @@ describe('bundleKindMismatch', () => {
 
 describe('presetFilename', () => {
 	it('strips characters that are invalid in file names', () => {
-		expect(presetFilename('Condition: grades/new')).toBe('Condition grades new.json');
-		expect(presetFilename('   ')).toBe('preset.json');
+		const day = new Date(2026, 11, 3);
+		expect(presetFilename('Condition: grades/new', day)).toBe(
+			'Condition grades new 2026-12-03.json'
+		);
+		expect(presetFilename('   ', day)).toBe('preset 2026-12-03.json');
 	});
 });
 

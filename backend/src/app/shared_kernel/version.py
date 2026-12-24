@@ -8,7 +8,7 @@ selection skips it instead of comparing it as text.
 
 from packaging.version import InvalidVersion, Version
 
-__all__ = ["Version", "parse_version"]
+__all__ = ["Version", "is_newer", "parse_version"]
 
 
 def parse_version(text: str) -> Version | None:
@@ -17,3 +17,10 @@ def parse_version(text: str) -> Version | None:
         return Version(text)
     except InvalidVersion:
         return None
+
+
+def is_newer(version: str | None, than: str) -> bool:
+    """Whether `version` is a later release than `than`; false if either is not one."""
+    candidate = None if version is None else parse_version(version)
+    current = parse_version(than)
+    return candidate is not None and current is not None and candidate > current

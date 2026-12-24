@@ -1,10 +1,25 @@
 import type { PlanBlockerResponse, PlannedEntityResponse } from '$lib/api/client';
+import { formatDateTime } from '$lib/format-date';
 
 /** What an import or install would do, as every preview route returns it. */
 export interface ImportPlan {
 	ready: boolean;
 	blockers: PlanBlockerResponse[];
 	entities: PlannedEntityResponse[];
+	/** When the file says it was made, if it says. */
+	made_at?: string | null;
+	/** The Menagerist version the file says made it, if it says. */
+	made_by_version?: string | null;
+	/** Whether that version is newer than this one. */
+	made_by_newer_version?: boolean;
+}
+
+/** Where a file came from, as a line for the preview, or null when it does not say. */
+export function madeLine(plan: ImportPlan): string | null {
+	if (!plan.made_at && !plan.made_by_version) return null;
+	const when = plan.made_at ? ` ${formatDateTime(plan.made_at).local}` : '';
+	const by = plan.made_by_version ? ` by Menagerist ${plan.made_by_version}` : '';
+	return `This file was made${when}${by}.`;
 }
 
 /** Kinds in the order a person thinks of them, with collector-facing names (design §24). */

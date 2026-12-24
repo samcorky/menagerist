@@ -42,6 +42,7 @@ from app.modules.transfer.application.stored_imports import (
 )
 from app.modules.transfer.ports.import_file_store import ImportFileStore
 from app.modules.transfer.ports.unit_of_work import TransferRepos, TransferUnitOfWork
+from app.platform.app_info import load_app_info
 from app.platform.config.transfer import get_transfer_settings
 from app.platform.database import get_session_factory
 from app.shared_kernel.access_guard import AccessGuard
@@ -164,7 +165,9 @@ def get_plan_bundle_import_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> PlanBundleImport:
-    return PlanBundleImport(guard, codecs, presets, graph, collections)
+    return PlanBundleImport(
+        guard, codecs, presets, graph, collections, load_app_info().version
+    )
 
 
 def get_import_bundle_use_case(
@@ -174,7 +177,9 @@ def get_import_bundle_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> ImportBundle:
-    return ImportBundle(guard, codecs, presets, graph, collections)
+    return ImportBundle(
+        guard, codecs, presets, graph, collections, load_app_info().version
+    )
 
 
 def get_export_bundle_use_case(
@@ -184,4 +189,6 @@ def get_export_bundle_use_case(
     graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
     collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
 ) -> ExportBundle:
-    return ExportBundle(guard, codecs, presets, graph, collections)
+    return ExportBundle(
+        guard, codecs, presets, graph, collections, load_app_info().version
+    )

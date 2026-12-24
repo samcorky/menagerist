@@ -56,11 +56,12 @@
 
 	// Three lists share this screen, so each pages, ten at a time.
 	const PAGE_SIZE = 10;
-	const sectionFilenames: Record<PackSectionKind, string> = {
-		field: 'menagerist-fields.json',
-		choice_list: 'menagerist-lists.json',
-		field_set: 'menagerist-field-groups.json'
+	const sectionNames: Record<PackSectionKind, string> = {
+		field: 'menagerist-fields',
+		choice_list: 'menagerist-lists',
+		field_set: 'menagerist-field-groups'
 	};
+	const sectionFilenames = (kind: PackSectionKind) => presetFilename(sectionNames[kind]);
 
 	// Newest first, so a copy made here is at the top of its first page.
 	const presetList = (kind: PackSectionKind) =>
@@ -258,7 +259,7 @@
 				toast('Nothing to export');
 				return;
 			}
-			downloadBundle(await exportPresetBundle(presets), sectionFilenames[kind]);
+			downloadBundle(await exportPresetBundle(presets), sectionFilenames(kind));
 		} catch (error) {
 			toast.error("Couldn't export", { description: failureMessage(error) });
 		} finally {

@@ -2,7 +2,7 @@ from itertools import pairwise
 
 import pytest
 
-from app.modules.system.domain.version import parse_version
+from app.shared_kernel.version import is_newer, parse_version
 
 # Written lowest to highest; PEP 440 puts a development build of a release before its
 # alpha, and a post-release after the final.
@@ -102,3 +102,23 @@ def test_an_epoch_and_a_local_part_are_read_and_ordered() -> None:
 
     assert base < local < next_release
     assert epoch > older
+
+
+@pytest.mark.parametrize(
+    ("version", "than", "newer"),
+    [
+        ("0.2027.1.0", "0.2026.12.0", True),
+        ("0.2026.12.0", "0.2026.12.0", False),
+        ("0.2026.11.0", "0.2026.12.0", False),
+        ("0.2026.12.0.dev2", "0.2026.12.0", False),
+        ("0.2026.12.1.dev2", "0.2026.12.0", True),
+        ("junk", "0.2026.12.0", False),
+        ("0.2026.12.0", "junk", False),
+        (None, "0.2026.12.0", False),
+    ],
+)
+def test_is_newer_compares_releases_and_is_false_for_anything_else(
+    version: str | None, than: str, newer: bool
+) -> None:
+    """A later release is newer; an equal, earlier or unreadable one is not."""
+    assert is_newer(version, than) is newer

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countOf, kindName, summarisePlan, type ImportPlan } from '$lib/import-plan';
+import { countOf, kindName, madeLine, summarisePlan, type ImportPlan } from '$lib/import-plan';
 
 function entity(
 	kind: string,
@@ -173,5 +173,22 @@ describe('items the file no longer has', () => {
 
 		expect(summary.missing.map((e) => e.action)).toEqual(['delete', 'missing']);
 		expect(summary.canAdd).toBe(true);
+	});
+});
+
+describe('madeLine', () => {
+	const base = { ready: true, blockers: [], entities: [] };
+
+	it('says nothing for a file that does not say where it came from', () => {
+		expect(madeLine(base)).toBeNull();
+	});
+
+	it('names the version, and the time when it has one', () => {
+		expect(madeLine({ ...base, made_by_version: '0.2026.12.0' })).toBe(
+			'This file was made by Menagerist 0.2026.12.0.'
+		);
+		expect(madeLine({ ...base, made_at: '2026-12-23T09:30:00+00:00' })).toMatch(
+			/^This file was made .*2026/
+		);
 	});
 });

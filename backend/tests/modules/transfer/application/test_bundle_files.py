@@ -1,7 +1,9 @@
+import datetime as dt
 import uuid
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import time_machine
 
 from app.modules.presets.application.list_presets import ListPresets, ListPresetsQuery
 from app.modules.presets.domain.errors import PresetNotFoundError
@@ -28,6 +30,7 @@ if TYPE_CHECKING:
 ALICE = Actor(id=uuid.UUID(int=0xA1), roles=frozenset({"member"}))
 BOB = Actor(id=uuid.UUID(int=0xB2), roles=frozenset({"member"}))
 GUARD = InMemoryAccessGuard()
+VERSION = "0.2026.12.0"
 CODECS = CodecRegistry([MenageristBundleCodec()])
 FILE: dict[str, Any] = {
     "format": "menagerist-bundle",
@@ -45,17 +48,17 @@ FILE: dict[str, Any] = {
 
 def _plan(shared: Shared, actor: Actor) -> PlanBundleImport:
     t = shared.targets(actor)
-    return PlanBundleImport(GUARD, CODECS, t.presets, t.graph, t.collections)
+    return PlanBundleImport(GUARD, CODECS, t.presets, t.graph, t.collections, VERSION)
 
 
 def _import(shared: Shared, actor: Actor) -> ImportBundle:
     t = shared.targets(actor)
-    return ImportBundle(GUARD, CODECS, t.presets, t.graph, t.collections)
+    return ImportBundle(GUARD, CODECS, t.presets, t.graph, t.collections, VERSION)
 
 
 def _export(shared: Shared, actor: Actor) -> ExportBundle:
     t = shared.targets(actor)
-    return ExportBundle(GUARD, CODECS, t.presets, t.graph, t.collections)
+    return ExportBundle(GUARD, CODECS, t.presets, t.graph, t.collections, VERSION)
 
 
 async def _ids(shared: Shared, actor: Actor) -> list[uuid.UUID]:
@@ -224,3 +227,82 @@ async def test_a_search_exports_the_items_it_finds_and_only_the_persons_own(
         "b blue",
         "c blue",
     ]
+
+
+async def test_an_export_says_when_and_by_which_version_it_was_made(
+    shared: Shared,
+) -> None:
+    """The file records the time and the app version, and a plan reports them."""
+    await _import(shared, ALICE).handle(BundleFileRequest(data=FILE), ALICE)
+    ids = await _ids(shared, ALICE)
+
+    with time_machine.travel(dt.datetime(2026, 12, 23, 9, 30, tzinfo=dt.UTC)):
+        exported = await _export(shared, ALICE).handle(
+            ExportBundleQuery(preset_ids=ids), ALICE
+        )
+    plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=exported), ALICE)
+
+    assert exported["exported_at"] == "2026-12-23T09:30:00+00:00"
+    assert exported["app_version"] == VERSION
+    assert plan.made_at == dt.datetime(2026, 12, 23, 9, 30, tzinfo=dt.UTC)
+    assert plan.made_by_version == VERSION
+    assert not plan.made_by_newer_version
+
+
+async def test_a_file_without_a_date_or_version_still_plans(shared: Shared) -> None:
+    """An older file has neither, and nothing is reported or warned about."""
+    plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=FILE), ALICE)
+
+    assert plan.made_at is None
+    assert plan.made_by_version is None
+    assert not plan.made_by_newer_version
+
+
+@pytest.mark.parametrize(
+    ("made_by", "newer"),
+    [
+        ("0.2027.1.0", True),
+        ("0.2026.12.1.dev3", True),
+        ("0.2026.12.0", False),
+        ("0.2026.11.0", False),
+        ("not a version", False),
+    ],
+)
+async def test_a_file_from_a_newer_version_is_flagged(
+    shared: Shared, made_by: str, newer: bool
+) -> None:
+    """Only a file from a later release than this one gets the warning."""
+    data = {**FILE, "app_version": made_by}
+
+    plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+
+    assert plan.made_by_newer_version is newer
+
+
+@pytest.mark.parametrize("bad", ["yesterday", 12, "", None])
+async def test_an_unreadable_date_is_ignored(shared: Shared, bad: object) -> None:
+    """A date that cannot be read is dropped, since nothing depends on it."""
+    data = {**FILE, "exported_at": bad}
+
+    plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+
+    assert plan.made_at is None
+
+
+@pytest.mark.parametrize("bad", [12, "", "x" * 65, None])
+async def test_an_unusable_version_is_ignored(shared: Shared, bad: object) -> None:
+    """A version that is not short text is dropped."""
+    data = {**FILE, "app_version": bad}
+
+    plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+
+    assert plan.made_by_version is None
+
+
+async def test_a_date_with_no_zone_is_read_as_utc(shared: Shared) -> None:
+    """A naive timestamp is taken to be UTC."""
+    data = {**FILE, "exported_at": "2026-12-23T09:30:00"}
+
+    plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
+
+    assert plan.made_at == dt.datetime(2026, 12, 23, 9, 30, tzinfo=dt.UTC)

@@ -19,7 +19,9 @@ test('exports a collection with its items and their type', async ({ page, reques
 	await page.getByRole('button', { name: 'Export', exact: true }).click();
 	const file = await download;
 
-	expect(file.suggestedFilename()).toBe(`${collection.name}.json`);
+	expect(file.suggestedFilename()).toMatch(
+		new RegExp(`^${collection.name} \\d{4}-\\d{2}-\\d{2}\\.json$`)
+	);
 	const body = JSON.parse(await readFile(await file.path(), 'utf8')) as {
 		version: number;
 		collections: { name: string; description: string; item_refs: string[] }[];

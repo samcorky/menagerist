@@ -55582,6 +55582,36 @@
               1
             ]
           },
+          "exported_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exported At",
+            "description": "When the file was made, as an ISO 8601 time; only ever shown.",
+            "examples": [
+              "2026-12-23T09:30:00+00:00"
+            ]
+          },
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version",
+            "description": "The Menagerist version that made the file; only ever shown.",
+            "examples": [
+              "0.2026.12.0"
+            ]
+          },
           "presets": {
             "items": {
               "$ref": "#/components/schemas/BundlePresetEntry"
@@ -55742,6 +55772,30 @@
             "type": "integer",
             "title": "Version",
             "description": "The version of that format."
+          },
+          "exported_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exported At",
+            "description": "When the file was made, as an ISO 8601 time (UTC)."
+          },
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version",
+            "description": "The Menagerist version that made the file."
           },
           "presets": {
             "items": {
@@ -61208,6 +61262,37 @@
             "type": "array",
             "title": "Entities",
             "description": "Everything in the file, in the order importing makes it."
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At",
+            "description": "When the file says it was made; null for a file that does not."
+          },
+          "made_by_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By Version",
+            "description": "The Menagerist version the file says made it, or null."
+          },
+          "made_by_newer_version": {
+            "type": "boolean",
+            "title": "Made By Newer Version",
+            "description": "Whether the file was made by a newer Menagerist than this one, which may hold things this version does not understand.",
+            "default": false
           }
         },
         "type": "object",

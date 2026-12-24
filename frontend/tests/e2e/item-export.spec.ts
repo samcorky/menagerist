@@ -30,7 +30,9 @@ test('exports an item with its type', async ({ page, request }) => {
 		await page.getByRole('button', { name: 'Export', exact: true }).click();
 		const file = await download;
 
-		expect(file.suggestedFilename()).toBe(`${itemName}.json`);
+		expect(file.suggestedFilename()).toMatch(
+			new RegExp(`^${itemName} \\d{4}-\\d{2}-\\d{2}\\.json$`)
+		);
 		const body = JSON.parse(await readFile(await file.path(), 'utf8')) as {
 			version: number;
 			items: { ref: string; name: string; type_ref: string | null; attributes: object }[];

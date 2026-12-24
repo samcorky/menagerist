@@ -70,8 +70,6 @@ def test_domain_layer_has_no_framework_dependencies() -> None:
         .matching("abc*")
         .matching("collections*")
         .matching("mimetypes*")
-        # `packaging` is a pure value library; the release check orders versions with it
-        .matching("packaging*")
         .matching("re*")
         .matching("math")
         # Exact decimal arithmetic: computed fields add and divide with it.
@@ -91,6 +89,7 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
     address) are the same: `outbound_reply.py` reads a reply with them. `dateutil` is
     pure computation too: `dates.py` reads a date written in words with its parser.
     `copy` and `contextlib` serve `changes.py`, which snapshots a state around a block.
+    `packaging` is pure too: `version.py` reads and orders release versions with it.
     """
     rule = (
         project_files(SRC_PATH)
@@ -107,6 +106,8 @@ def test_shared_kernel_has_no_framework_dependencies() -> None:
         .matching("collections*")
         .matching("contextlib")
         .matching("copy")
+        # `packaging` is a pure value library: `version.py` orders releases with it.
+        .matching("packaging*")
         .matching("hashlib*")
         .matching("re*")
         .matching("math")
