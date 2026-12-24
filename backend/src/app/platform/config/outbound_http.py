@@ -1,6 +1,6 @@
 import re
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, ClassVar
 from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
@@ -25,6 +25,12 @@ class OutboundHttpSettings(
     MenageristBaseSettings, group="http", label="Outbound requests"
 ):
     """How Menagerist behaves when it calls out to other web services."""
+
+    retired: ClassVar[dict[str, str]] = {
+        "connect_timeout_seconds": "connect_timeout",
+        "read_timeout_seconds": "read_timeout",
+        "total_timeout_seconds": "total_timeout",
+    }
 
     contact: str = Field(
         default="",
@@ -114,8 +120,7 @@ class OutboundHttpSettings(
         Field(
             description=(
                 "How long to wait for a connection to an outbound service, written as "
-                + "a "
-                + "time such as 5 s. Up to 120 s."
+                + "a time such as 5 s. Up to 120 s."
             ),
         ),
     ] = "5 s"
@@ -125,8 +130,7 @@ class OutboundHttpSettings(
         Field(
             description=(
                 "How long to wait for each part of an outbound service's reply, "
-                + "written "
-                + "as a time such as 10 s. Up to 5 min."
+                + "written as a time such as 10 s. Up to 5 min."
             ),
         ),
     ] = "10 s"
@@ -137,8 +141,7 @@ class OutboundHttpSettings(
             description=(
                 "How long a whole outbound request may take, redirects included, so a "
                 + "reply that trickles in cannot hold it open, written as a time such "
-                + "as 30 "
-                + "s. Up to 10 min."
+                + "as 30 s. Up to 10 min."
             ),
         ),
     ] = "30 s"

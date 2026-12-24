@@ -98,22 +98,22 @@ Configuration for the identity module.
 
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `MENAGERIST_IDENTITY_SESSION_TTL` | time (s, min, h, days) | `168 h` | a number and a unit, such as `2 days` | Deployment only | Maximum lifetime of a session, even while it is active, written as a time such as 7 days. |
+| `MENAGERIST_IDENTITY_SESSION_TTL` | time (s, min, h, days) | `168 h` | a number and a unit, such as `2 days` | Deployment only | Maximum lifetime of a session, even while it is active, written as a time such as 7 days. At least 1 h. |
 | `MENAGERIST_IDENTITY_SESSION_IDLE` | time (s, min, h, days) | `0 h` | a number and a unit, such as `2 days` | Deployment only | Idle timeout, written as a time such as 12 h. 0 h disables this limit. |
 | `MENAGERIST_IDENTITY_PURGE_EXPIRED_SCHEDULE` | cron schedule | `15 4 * * *` | five fields; empty turns the job off | Admin setting | Cron expression for removing expired sessions, API tokens and devices in the instance timezone. Empty disables the job. |
 | `MENAGERIST_IDENTITY_COOKIE_NAME` | text | `menagerist-session` | matching `` ^[!#$%&'*+\-.^_`\|~0-9A-Za-z]+$ `` | Deployment only | Name of the HTTP-only session cookie. |
 | `MENAGERIST_IDENTITY_DEVICE_COOKIE_NAME` | text | `menagerist-device` | matching `` ^[!#$%&'*+\-.^_`\|~0-9A-Za-z]+$ `` | Deployment only | Name of the HTTP-only cookie that remembers a signed-in browser; it is kept on sign-out. |
-| `MENAGERIST_IDENTITY_DEVICE_TTL` | time (s, min, h, days) | `365 days` | a number and a unit, such as `2 days` | Deployment only | How long a browser stays remembered after its last sign-in, for the device sign-in limit and the devices list, written as a time such as 365 days. |
+| `MENAGERIST_IDENTITY_DEVICE_TTL` | time (s, min, h, days) | `365 days` | a number and a unit, such as `2 days` | Deployment only | How long a browser stays remembered after its last sign-in, for the device sign-in limit and the devices list, written as a time such as 365 days. At least 1 day. |
 | `MENAGERIST_IDENTITY_COOKIE_SECURE` | text | `auto` | `auto`, `origin`, `always`, `never` | Deployment only | Secure session cookies: auto detects HTTPS from each request, origin follows the scheme of api.public_origin, always and never force it. |
 | `MENAGERIST_IDENTITY_PASSWORD_HASHER` | text | `scrypt` | `scrypt` | Deployment only | Password-hashing scheme used for newly created password hashes. |
 | `MENAGERIST_IDENTITY_SIGN_IN_USERNAME_ATTEMPTS` | whole number | `5` | 1 or more | Deployment only | Failed sign-ins allowed per username in each throttle window. |
 | `MENAGERIST_IDENTITY_SIGN_IN_DEVICE_ATTEMPTS` | whole number | `20` | 1 or more | Deployment only | Failed sign-ins allowed per window from a remembered browser, counted apart from the username's limit so others cannot lock it out. |
 | `MENAGERIST_IDENTITY_SIGN_IN_IP_ATTEMPTS` | whole number | `20` | 1 or more | Deployment only | Failed sign-ins allowed per IP address in each throttle window. |
 | `MENAGERIST_IDENTITY_API_TOKEN_IP_ATTEMPTS` | whole number | `20` | 1 or more | Deployment only | Failed API-token checks allowed per IP address per window. |
-| `MENAGERIST_IDENTITY_SIGN_IN_WINDOW` | time (s, min, h, days) | `15 min` | a number and a unit, such as `2 days` | Deployment only | How long the failed sign-in throttle window lasts, written as a time such as 15 min. |
+| `MENAGERIST_IDENTITY_SIGN_IN_WINDOW` | time (s, min, h, days) | `15 min` | a number and a unit, such as `2 days` | Deployment only | How long the failed sign-in throttle window lasts, written as a time such as 15 min. At least 1 min. |
 | `MENAGERIST_IDENTITY_PASSWORD_HASH_CONCURRENCY` | whole number | `2` | 1 or more | Deployment only | Maximum number of simultaneous password-hash operations in this process. |
-| `MENAGERIST_IDENTITY_API_TOKEN_DEFAULT_TTL` | time (s, min, h, days) | `90 days` | a number and a unit, such as `2 days` | Deployment only | Lifetime offered for a new API token, written as a time such as 90 days. |
-| `MENAGERIST_IDENTITY_API_TOKEN_MAX_TTL` | time (s, min, h, days) | `365 days` | a number and a unit, such as `2 days` | Deployment only | Longest lifetime an API token may be given, written as a time such as 365 days. |
+| `MENAGERIST_IDENTITY_API_TOKEN_DEFAULT_TTL` | time (s, min, h, days) | `90 days` | a number and a unit, such as `2 days` | Deployment only | Lifetime offered for a new API token, written as a time such as 90 days. At least 1 day. |
+| `MENAGERIST_IDENTITY_API_TOKEN_MAX_TTL` | time (s, min, h, days) | `365 days` | a number and a unit, such as `2 days` | Deployment only | Longest lifetime an API token may be given, written as a time such as 365 days. At least 1 day. |
 | `MENAGERIST_IDENTITY_API_TOKENS_PER_USER` | whole number | `20` | 1 or more | Deployment only | Most active API tokens one person may hold. |
 | `MENAGERIST_IDENTITY_INITIAL_PASSWORD` | secret | none (sensitive) | any | Deployment only | Optional first-admin password; prefer its Docker secret file. Sensitive: best given as a secrets file. |
 
@@ -154,8 +154,8 @@ Configuration for the media module.
 | `MENAGERIST_MEDIA_STORAGE_PATH` | path | `/data/media` | any | Deployment only | Directory used to store uploaded media and generated assets. |
 | `MENAGERIST_MEDIA_CLEANUP_SCHEDULE` | cron schedule | `30 * * * *` | five fields; empty turns the job off | Admin setting | Cron expression for removing expired unattached and unreferenced media in the instance timezone. Empty disables the job. |
 | `MENAGERIST_MEDIA_STRAY_FILES_SCHEDULE` | cron schedule | `45 3 * * 0` | five fields; empty turns the job off | Admin setting | Cron expression for removing stored files that no upload refers to, in the instance timezone. Empty disables the job. |
-| `MENAGERIST_MEDIA_STAGED_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Deployment only | How long to keep media uploads that have not been attached, written as a time such as 24 h. |
-| `MENAGERIST_MEDIA_ORPHANED_TTL` | time (s, min, h, days) | `72 h` | a number and a unit, such as `2 days` | Deployment only | How long to keep media files that are no longer referenced, written as a time such as 72 h. |
+| `MENAGERIST_MEDIA_STAGED_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Deployment only | How long to keep media uploads that have not been attached, written as a time such as 24 h. At least 1 h. |
+| `MENAGERIST_MEDIA_ORPHANED_TTL` | time (s, min, h, days) | `72 h` | a number and a unit, such as `2 days` | Deployment only | How long to keep media files that are no longer referenced, written as a time such as 72 h. At least 1 h. |
 | `MENAGERIST_MEDIA_MIN_FREE_SPACE` | size (B, KiB, MiB, GiB, TiB) | `1 GiB` | a number and a unit, such as `2 GiB` | Admin setting | Warn on the status page when the disk holding uploaded media has less than this free, written as a size such as 2 GiB. 0 B turns the warning off. |
 | `MENAGERIST_MEDIA_MAX_UPLOAD_SIZE` | size such as 100 MiB, or whole number of bytes | `104857600` | more than 0 | Deployment only | Maximum accepted media upload size, written as a size such as 100 MiB. A plain number is bytes. |
 
@@ -300,7 +300,7 @@ How long deleted content stays recoverable before it is purged.
 
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `MENAGERIST_RETENTION_DELETED_TTL` | time (s, min, h, days) | `30 days` | a number and a unit, such as `2 days` | Deployment only | How long deleted content stays recoverable before it is purged, written as a time such as 30 days. |
+| `MENAGERIST_RETENTION_DELETED_TTL` | time (s, min, h, days) | `30 days` | a number and a unit, such as `2 days` | Deployment only | How long deleted content stays recoverable before it is purged, written as a time such as 30 days. At least 1 day. |
 | `MENAGERIST_RETENTION_PURGE_SCHEDULE` | cron schedule | empty | five fields; empty turns the job off | Admin setting | Cron expression for permanently removing content older than the retention period, in the instance timezone. Empty, the default, leaves it to the data purge-deleted command. |
 
 ## Scheduled tasks
@@ -310,8 +310,8 @@ Worker liveness and job history retention.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_SCHEDULER_RUN_HISTORY_PER_JOB` | whole number | `100` | 1 or more | Admin setting | Number of completed runs to retain for each job. |
-| `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT` | time (s, min, h, days) | `300 s` | a number and a unit, such as `2 days` | Deployment only | How long without a worker heartbeat before liveness checks warn, written as a time such as 5 min. |
-| `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_INTERVAL` | time (s, min, h, days) | `60 s` | a number and a unit, such as `2 days` | Deployment only | How long between the worker's liveness heartbeats, written as a time such as 60 s. |
+| `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT` | time (s, min, h, days) | `300 s` | a number and a unit, such as `2 days` | Deployment only | How long without a worker heartbeat before liveness checks warn, written as a time such as 5 min. At least 1 s. |
+| `MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_INTERVAL` | time (s, min, h, days) | `60 s` | a number and a unit, such as `2 days` | Deployment only | How long between the worker's liveness heartbeats, written as a time such as 60 s. At least 1 s. |
 | `MENAGERIST_SCHEDULER_DISABLED_HEALTH_RULES` | comma-separated list of text | empty | `overdue` on its own, `backlog` on its own, `stuck` on its own, `failing` on its own, `stale` on its own | Deployment only | Job checks to switch off on the status page (CSV of overdue, backlog, stuck, failing, stale); a switched-off check always shows as passing. |
 | `MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH` | true or false | `false` | any | Deployment only | Let a job whose definition asks for it make the instance unready (`/health/ready` answers 503) when its health check fails, instead of only warning on the status page. Off by default, because an unready container can be taken out of a load balancer. |
 
@@ -347,7 +347,7 @@ How long uploaded import files are kept.
 
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `MENAGERIST_TRANSFER_IMPORT_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Deployment only | How long to keep an uploaded CSV file and its import's result, written as a time such as 24 h. A file is removed as soon as its import finishes; one never imported is removed after this long. |
+| `MENAGERIST_TRANSFER_IMPORT_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Deployment only | How long to keep an uploaded CSV file and its import's result, written as a time such as 24 h. A file is removed as soon as its import finishes; one never imported is removed after this long. At least 1 h. |
 | `MENAGERIST_TRANSFER_PRUNE_IMPORTS_SCHEDULE` | cron schedule | `15 * * * *` | five fields; empty turns the job off | Admin setting | Cron expression for removing expired uploaded import files, in the instance timezone. Empty disables the job. |
 
 ## Checking sources

@@ -5,10 +5,11 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Annotated
 
 import pytest
+import structlog.testing
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings
 
-from app.platform.config import BackupSettings
+from app.platform.config import BackupSettings, IdentitySettings, RetentionSettings
 from app.platform.config._types import Duration, within
 from app.platform.units import duration_of, normalise_duration
 
@@ -90,3 +91,30 @@ def test_the_settings_import_without_the_shared_data_directory(
         check=False,
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("value", ["36 h", "1.5 days"])
+def test_a_time_applied_in_whole_days_refuses_a_part_of_a_day(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """`36 h` would be dropped to a day, so it is refused."""
+    monkeypatch.setenv("MENAGERIST_RETENTION_DELETED_TTL", value)
+    with pytest.raises(ValidationError, match="whole number of days"):
+        RetentionSettings()
+    monkeypatch.setenv("MENAGERIST_RETENTION_DELETED_TTL", "48 h")
+    assert RetentionSettings().deleted_ttl == "48 h"
+
+
+def test_an_old_variable_that_is_still_set_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A renamed setting that is still in the environment is not silently ignored."""
+    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_TTL_HOURS", "8")
+    with structlog.testing.capture_logs() as logs:
+        IdentitySettings()
+    assert {
+        "event": "retired_setting",
+        "variable": "MENAGERIST_IDENTITY_SESSION_TTL_HOURS",
+        "use_instead": "MENAGERIST_IDENTITY_SESSION_TTL",
+        "log_level": "warning",
+    } in logs

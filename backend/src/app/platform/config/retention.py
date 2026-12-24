@@ -1,11 +1,11 @@
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, Duration, within
+from app.platform.config._types import Cron, Duration, WholeDays, within
 
 
 class RetentionSettings(
@@ -13,14 +13,18 @@ class RetentionSettings(
 ):
     """How long deleted content stays recoverable before it is purged."""
 
+    retired: ClassVar[dict[str, str]] = {
+        "deleted_days": "deleted_ttl",
+    }
+
     deleted_ttl: Annotated[
         Duration,
         within("1 days"),
+        WholeDays,
         Field(
             description=(
                 "How long deleted content stays recoverable before it is purged, "
-                + "written "
-                + "as a time such as 30 days."
+                + "written as a time such as 30 days. At least 1 day."
             ),
         ),
     ] = "30 days"

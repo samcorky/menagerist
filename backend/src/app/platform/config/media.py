@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import Field
 
@@ -11,6 +11,11 @@ from app.platform.config._types import ByteLimit, Cron, DataSize, Duration, with
 
 class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
     """Configuration for the media module."""
+
+    retired: ClassVar[dict[str, str]] = {
+        "staged_ttl_hours": "staged_ttl",
+        "orphaned_ttl_hours": "orphaned_ttl",
+    }
 
     storage_path: Path = Field(
         default=Path("/data/media"),
@@ -44,8 +49,7 @@ class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
         Field(
             description=(
                 "How long to keep media uploads that have not been attached, written "
-                + "as a "
-                + "time such as 24 h."
+                + "as a time such as 24 h. At least 1 h."
             ),
         ),
     ] = "24 h"
@@ -55,8 +59,7 @@ class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
         Field(
             description=(
                 "How long to keep media files that are no longer referenced, written "
-                + "as a "
-                + "time such as 72 h."
+                + "as a time such as 72 h. At least 1 h."
             ),
         ),
     ] = "72 h"

@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import Field
 
@@ -11,15 +11,19 @@ from app.platform.config._types import Cron, Duration, within
 class TransferSettings(MenageristBaseSettings, group="transfer", label="Imports"):
     """How long uploaded import files are kept."""
 
+    retired: ClassVar[dict[str, str]] = {
+        "import_ttl_hours": "import_ttl",
+    }
+
     import_ttl: Annotated[
         Duration,
         within("1 h"),
         Field(
             description=(
                 "How long to keep an uploaded CSV file and its import's result, "
-                + "written "
-                + "as a time such as 24 h. A file is removed as soon as its import "
-                + "finishes; one never imported is removed after this long."
+                + "written as a time such as 24 h. A file is removed as soon as its "
+                + "import finishes; one never imported is removed after this long. At "
+                + "least 1 h."
             ),
         ),
     ] = "24 h"

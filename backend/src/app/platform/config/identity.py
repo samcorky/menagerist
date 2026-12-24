@@ -1,11 +1,11 @@
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, model_validator
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, Duration, within
+from app.platform.config._types import Cron, Duration, WholeDays, within
 from app.platform.config.api import get_api_settings
 from app.platform.config.public_origin import public_is_https
 from app.platform.units import duration_of
@@ -14,13 +14,22 @@ from app.platform.units import duration_of
 class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"):
     """Configuration for the identity module."""
 
+    retired: ClassVar[dict[str, str]] = {
+        "session_ttl_hours": "session_ttl",
+        "session_idle_hours": "session_idle",
+        "device_ttl_days": "device_ttl",
+        "sign_in_window_minutes": "sign_in_window",
+        "api_token_default_days": "api_token_default_ttl",
+        "api_token_max_days": "api_token_max_ttl",
+    }
+
     session_ttl: Annotated[
         Duration,
         within("1 h"),
         Field(
             description=(
                 "Maximum lifetime of a session, even while it is active, written as a "
-                + "time such as 7 days."
+                + "time such as 7 days. At least 1 h."
             ),
         ),
     ] = "168 h"
@@ -67,8 +76,7 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
             description=(
                 "How long a browser stays remembered after its last sign-in, for the "
                 + "device sign-in limit and the devices list, written as a time such "
-                + "as 365 "
-                + "days."
+                + "as 365 days. At least 1 day."
             ),
         ),
     ] = "365 days"
@@ -112,7 +120,7 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
         Field(
             description=(
                 "How long the failed sign-in throttle window lasts, written as a time "
-                + "such as 15 min."
+                + "such as 15 min. At least 1 min."
             ),
         ),
     ] = "15 min"
@@ -127,20 +135,22 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
     api_token_default_ttl: Annotated[
         Duration,
         within("1 days"),
+        WholeDays,
         Field(
             description=(
                 "Lifetime offered for a new API token, written as a time such as 90 "
-                + "days."
+                + "days. At least 1 day."
             ),
         ),
     ] = "90 days"
     api_token_max_ttl: Annotated[
         Duration,
         within("1 days"),
+        WholeDays,
         Field(
             description=(
-                "Longest lifetime an API token may be given, written as a time such as "
-                + "365 days."
+                "Longest lifetime an API token may be given, written as a time such "
+                + "as 365 days. At least 1 day."
             ),
         ),
     ] = "365 days"
