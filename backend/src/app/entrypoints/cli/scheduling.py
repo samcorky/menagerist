@@ -4,7 +4,7 @@ import asyncio
 import signal
 import socket
 from contextlib import contextmanager, suppress
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import gettempdir
 from typing import TYPE_CHECKING
@@ -62,6 +62,7 @@ from app.platform.app_info import load_app_info
 from app.platform.config.scheduler import get_scheduler_settings
 from app.platform.config.server import get_server_settings
 from app.platform.database import get_engine, get_session_factory
+from app.platform.units import duration_of
 from app.shared_kernel.actor import SYSTEM_ACTOR
 from app.shared_kernel.paging import MAX_PAGE_ROWS
 
@@ -132,9 +133,7 @@ async def check_worker_health_cli(*, identity_file: Path | None = None) -> bool:
             ).handle(
                 GetWorkerStatusQuery(
                     since=datetime.now(UTC)
-                    - timedelta(
-                        seconds=get_scheduler_settings().worker_heartbeat_timeout_seconds
-                    ),
+                    - duration_of(get_scheduler_settings().worker_heartbeat_timeout),
                     worker_id=worker_id,
                 ),
                 SYSTEM_ACTOR,
@@ -216,7 +215,9 @@ def build_worker(
         build_job_executor(factory, guard, catalogue, source),
         worker_id=worker_id if worker_id is not None else str(uuid7()),
         timezone=get_server_settings().time_zone.key,
-        heartbeat_interval=get_scheduler_settings().worker_heartbeat_interval_seconds,
+        heartbeat_interval=duration_of(
+            get_scheduler_settings().worker_heartbeat_interval
+        ).total_seconds(),
         transient_errors=(SQLAlchemyError, OSError),
     )
 

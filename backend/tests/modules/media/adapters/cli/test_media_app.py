@@ -30,7 +30,7 @@ def test_cleanup_wires_the_use_case_and_deletes_expired_assets(
     repo = InMemoryMediaAssetRepository()
     storage = InMemoryMediaStorage()
     uow = create_in_memory_media_uow(make_in_memory_repos(assets=repo))
-    settings = MediaSettings(staged_ttl_hours=24, orphaned_ttl_hours=72)
+    settings = MediaSettings(staged_ttl="24 h", orphaned_ttl="72 h")
 
     expired = MediaAsset.create(
         owner_id=SYSTEM_ACTOR.id,

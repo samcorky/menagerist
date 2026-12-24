@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import ByteLimit, Cron, DataSize  # noqa: TC001 - pydantic resolves this at runtime
+from app.platform.config._types import ByteLimit, Cron, DataSize, Duration, within
 
 
 class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
@@ -38,16 +38,26 @@ class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
         ),
         Tunable(),
     ] = "45 3 * * 0"
-    staged_ttl_hours: int = Field(
-        default=24,
-        ge=1,
-        description="Hours to keep media uploads that have not been attached.",
-    )
-    orphaned_ttl_hours: int = Field(
-        default=72,
-        ge=1,
-        description="Hours to keep media files that are no longer referenced.",
-    )
+    staged_ttl: Annotated[
+        Duration,
+        within("1 h"),
+        Field(
+            description=(
+                "How long to keep media uploads that have not been attached, written "
+                + "as a time such as 24 h. At least 1 h."
+            ),
+        ),
+    ] = "24 h"
+    orphaned_ttl: Annotated[
+        Duration,
+        within("1 h"),
+        Field(
+            description=(
+                "How long to keep media files that are no longer referenced, written "
+                + "as a time such as 72 h. At least 1 h."
+            ),
+        ),
+    ] = "72 h"
     min_free_space: Annotated[
         DataSize,
         Field(

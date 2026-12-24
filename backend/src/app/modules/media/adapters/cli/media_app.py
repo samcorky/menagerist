@@ -1,10 +1,11 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated
 
 import structlog
 from cyclopts import App, Parameter
 
 from app.platform.cli_progress import activity, confirm
+from app.platform.units import duration_of
 
 logger = structlog.get_logger(__name__)
 
@@ -37,8 +38,8 @@ def cleanup() -> dict[str, object]:
         use_case = CleanupExpiredMedia(uow, get_access_guard(), storage)
         return await use_case.handle(
             CleanupExpiredMediaCommand(
-                staged_before=now - timedelta(hours=settings.staged_ttl_hours),
-                orphaned_before=now - timedelta(hours=settings.orphaned_ttl_hours),
+                staged_before=now - duration_of(settings.staged_ttl),
+                orphaned_before=now - duration_of(settings.orphaned_ttl),
             ),
             SYSTEM_ACTOR,
         )

@@ -127,6 +127,7 @@ from app.platform.config import (
 from app.platform.database import get_session_factory
 from app.platform.outbound_http import outbound_http
 from app.platform.storage_probe import avatar_directory
+from app.platform.units import duration_of
 from app.shared_kernel.access_guard import AccessGuard
 from app.shared_kernel.actor import ANONYMOUS_ACTOR, Actor
 
@@ -182,7 +183,7 @@ def get_sign_in_throttle(
             username_limit=settings.sign_in_username_attempts,
             device_limit=settings.sign_in_device_attempts,
             ip_limit=settings.sign_in_ip_attempts,
-            window=timedelta(minutes=settings.sign_in_window_minutes),
+            window=duration_of(settings.sign_in_window),
         )
     )
 
@@ -266,14 +267,14 @@ def get_session_ttl(
     settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
 ) -> timedelta:
     """Return how long a new session lives."""
-    return timedelta(hours=settings.session_ttl_hours)
+    return duration_of(settings.session_ttl)
 
 
 def get_device_ttl(
     settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
 ) -> timedelta:
     """Return how long a browser stays remembered after its last sign-in."""
-    return timedelta(days=settings.device_ttl_days)
+    return duration_of(settings.device_ttl)
 
 
 def get_identity_uow(
@@ -372,10 +373,8 @@ def get_get_current_user_use_case(
     settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetCurrentUser:
-    idle = settings.session_idle_hours
-    return GetCurrentUser(
-        uow, guard, tokens, idle_timeout=timedelta(hours=idle) if idle else None
-    )
+    idle = duration_of(settings.session_idle)
+    return GetCurrentUser(uow, guard, tokens, idle_timeout=idle or None)
 
 
 def get_authenticate_api_token_use_case(
@@ -387,7 +386,7 @@ def get_authenticate_api_token_use_case(
     throttle = SignInThrottle(
         ThrottlePolicy(
             ip_limit=settings.api_token_ip_attempts,
-            window=timedelta(minutes=settings.sign_in_window_minutes),
+            window=duration_of(settings.sign_in_window),
         )
     )
     return AuthenticateApiToken(uow, guard, tokens, throttle)
@@ -409,8 +408,8 @@ def get_create_api_token_use_case(
         throttle,
         get_authorisation_port(),
         grantable=_grantable(),
-        default_days=settings.api_token_default_days,
-        max_days=settings.api_token_max_days,
+        default_days=duration_of(settings.api_token_default_ttl).days,
+        max_days=duration_of(settings.api_token_max_ttl).days,
         max_tokens=settings.api_tokens_per_user,
     )
 
@@ -430,8 +429,8 @@ def get_rotate_api_token_use_case(
         tokens,
         throttle,
         get_authorisation_port(),
-        default_days=settings.api_token_default_days,
-        max_days=settings.api_token_max_days,
+        default_days=duration_of(settings.api_token_default_ttl).days,
+        max_days=duration_of(settings.api_token_max_ttl).days,
     )
 
 
@@ -596,10 +595,8 @@ def get_list_own_sessions_use_case(
     settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListOwnSessions:
-    idle = settings.session_idle_hours
-    return ListOwnSessions(
-        repos, guard, idle_timeout=timedelta(hours=idle) if idle else None
-    )
+    idle = duration_of(settings.session_idle)
+    return ListOwnSessions(repos, guard, idle_timeout=idle or None)
 
 
 def get_list_own_devices_use_case(
@@ -607,10 +604,8 @@ def get_list_own_devices_use_case(
     settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> ListOwnDevices:
-    idle = settings.session_idle_hours
-    return ListOwnDevices(
-        repos, guard, idle_timeout=timedelta(hours=idle) if idle else None
-    )
+    idle = duration_of(settings.session_idle)
+    return ListOwnDevices(repos, guard, idle_timeout=idle or None)
 
 
 def get_revoke_own_device_use_case(
@@ -639,10 +634,8 @@ def get_list_sessions_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     settings: Annotated[IdentitySettings, Depends(get_identity_settings_dep)],
 ) -> ListSessions:
-    idle = settings.session_idle_hours
-    return ListSessions(
-        repos, guard, idle_timeout=timedelta(hours=idle) if idle else None
-    )
+    idle = duration_of(settings.session_idle)
+    return ListSessions(repos, guard, idle_timeout=idle or None)
 
 
 def get_revoke_session_use_case(

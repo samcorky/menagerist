@@ -163,3 +163,18 @@ def within(low: str, high: str | None = None) -> AfterValidator:
         return value
 
     return AfterValidator(check)
+
+
+def whole_days(value: str) -> str:
+    """Refuse a time that is not a whole number of days, such as `36 h`.
+
+    The settings that use it are applied in whole days, so a part of a day would be
+    dropped without a word.
+    """
+    if duration_of(value) % timedelta(days=1):
+        raise ValueError("must be a whole number of days")
+    return value
+
+
+# Add it after `within`, for a time that is applied in whole days.
+WholeDays = AfterValidator(whole_days)

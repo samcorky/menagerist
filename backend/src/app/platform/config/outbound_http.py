@@ -1,11 +1,12 @@
 import re
 from functools import lru_cache
+from typing import Annotated
 from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 
 from app.platform.config._base import MenageristBaseSettings
-from app.platform.config._types import ByteLimit  # noqa: TC001 - pydantic resolves this at runtime
+from app.platform.config._types import ByteLimit, Duration, within
 
 # Printable ASCII only, and none of the characters that would end the User-Agent
 # comment early or start another one.
@@ -107,27 +108,37 @@ class OutboundHttpSettings(
             + "nothing."
         ),
     )
-    connect_timeout_seconds: float = Field(
-        default=5.0,
-        gt=0,
-        le=120,
-        description="Seconds to wait for a connection to an outbound service.",
-    )
-    read_timeout_seconds: float = Field(
-        default=10.0,
-        gt=0,
-        le=300,
-        description="Seconds to wait for each part of an outbound service's reply.",
-    )
-    total_timeout_seconds: float = Field(
-        default=30.0,
-        gt=0,
-        le=600,
-        description=(
-            "Seconds allowed for a whole outbound request, redirects included, so a "
-            + "reply that trickles in cannot hold it open."
+    connect_timeout: Annotated[
+        Duration,
+        within("0.001 s", "120 s"),
+        Field(
+            description=(
+                "How long to wait for a connection to an outbound service, written as "
+                + "a time such as 5 s. Up to 120 s."
+            ),
         ),
-    )
+    ] = "5 s"
+    read_timeout: Annotated[
+        Duration,
+        within("0.001 s", "300 s"),
+        Field(
+            description=(
+                "How long to wait for each part of an outbound service's reply, "
+                + "written as a time such as 10 s. Up to 5 min."
+            ),
+        ),
+    ] = "10 s"
+    total_timeout: Annotated[
+        Duration,
+        within("0.001 s", "600 s"),
+        Field(
+            description=(
+                "How long a whole outbound request may take, redirects included, so a "
+                + "reply that trickles in cannot hold it open, written as a time such "
+                + "as 30 s. Up to 10 min."
+            ),
+        ),
+    ] = "30 s"
     max_response_bytes: ByteLimit = Field(
         default=2 * 1024 * 1024,
         ge=1024,

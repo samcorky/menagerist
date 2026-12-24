@@ -21,7 +21,7 @@ def client(
     transport: httpx2.AsyncBaseTransport,
     *,
     resolves: dict[str, list[str]] | None = None,
-    total_timeout_seconds: float = 30.0,
+    total_timeout: str = "30 s",
 ) -> HttpxOutboundHttp:
     """A client over `transport` with a fake name service."""
     table = resolves or {}
@@ -31,7 +31,7 @@ def client(
         return table.get(host, [PUBLIC])
 
     return HttpxOutboundHttp(
-        OutboundHttpSettings(total_timeout_seconds=total_timeout_seconds),
+        OutboundHttpSettings(total_timeout=total_timeout),
         version="1.2.3",
         resolver=resolver,
         transport=transport,
@@ -56,7 +56,7 @@ class Trickle(httpx2.AsyncByteStream):
 async def test_a_reply_that_trickles_is_cut_off_by_the_total_deadline() -> None:
     """The deadline covers the whole request, not just each read."""
     transport = httpx2.MockTransport(lambda r: httpx2.Response(200, stream=Trickle()))
-    outbound = client(transport, total_timeout_seconds=0.1)
+    outbound = client(transport, total_timeout="0.1 s")
 
     with capture_logs() as logs, pytest.raises(OutboundHttpError) as caught:
         await outbound.get("https://example.com/")
@@ -80,7 +80,7 @@ async def test_the_deadline_is_shared_by_every_redirect_hop() -> None:
         await asyncio.sleep(0.06)
         return httpx2.Response(302, headers={"location": "https://example.com/next"})
 
-    outbound = client(httpx2.MockTransport(slow), total_timeout_seconds=0.15)
+    outbound = client(httpx2.MockTransport(slow), total_timeout="0.15 s")
 
     with pytest.raises(OutboundHttpError) as caught:
         await outbound.get("https://example.com/")

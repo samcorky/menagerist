@@ -55,8 +55,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # The frontend build needs the API's OpenAPI schema to generate its typed
 # client against - dump it now while the app is fully built, no DB needed
 # (create_app().openapi() only introspects routes).
+# The settings check their defaults against the shared units list, so the schema dump
+# needs it too.
+COPY shared/ /shared/
 RUN mkdir -p /out \
-    && .venv/bin/menagerist schema dump --output /out/openapi.json
+    && MENAGERIST_SHARED_DIR=/shared \
+       .venv/bin/menagerist schema dump --output /out/openapi.json
 
 # Keep the minimal terminal database needed for readline/curses CLI usage.
 RUN PYTHON_DIR="$(find /opt/python -mindepth 1 -maxdepth 1 -type d -name 'cpython-*' -print -quit)" \

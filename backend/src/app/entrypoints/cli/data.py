@@ -7,6 +7,7 @@ from cyclopts import App, Parameter
 
 from app.platform.cli_output import Report
 from app.platform.cli_progress import activity, confirm
+from app.platform.units import duration_of
 
 logger = structlog.get_logger(__name__)
 
@@ -28,7 +29,7 @@ def purge_deleted(
 
     Args:
         older_than_days: Purge what was deleted more than this many days ago, at
-            least 1. Defaults to `MENAGERIST_RETENTION_DELETED_DAYS` (30).
+            least 1. Defaults to `MENAGERIST_RETENTION_DELETED_TTL` (30 days).
         dry_run: Report what would be deleted and change nothing.
         yes: Do not ask for confirmation.
     """
@@ -41,7 +42,7 @@ def purge_deleted(
     from app.shared_kernel.actor import SYSTEM_ACTOR
 
     if older_than_days is None:
-        older_than_days = get_retention_settings().deleted_days
+        older_than_days = duration_of(get_retention_settings().deleted_ttl).days
     elif older_than_days < 1:
         print("--older-than-days must be at least 1.", file=sys.stderr)
         raise SystemExit(1)

@@ -5,7 +5,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron  # noqa: TC001 - pydantic resolves this at runtime
+from app.platform.config._types import Cron, Duration, WholeDays, within
 
 
 class RetentionSettings(
@@ -13,11 +13,17 @@ class RetentionSettings(
 ):
     """How long deleted content stays recoverable before it is purged."""
 
-    deleted_days: int = Field(
-        default=30,
-        ge=1,
-        description="Days deleted content stays recoverable before it is purged.",
-    )
+    deleted_ttl: Annotated[
+        Duration,
+        within("1 days"),
+        WholeDays,
+        Field(
+            description=(
+                "How long deleted content stays recoverable before it is purged, "
+                + "written as a time such as 30 days. At least 1 day."
+            ),
+        ),
+    ] = "30 days"
     purge_schedule: Annotated[
         Cron,
         Field(

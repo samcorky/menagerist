@@ -49,7 +49,7 @@ def purge(monkeypatch: pytest.MonkeyPatch) -> _Purge:
     )
     monkeypatch.setattr(
         "app.platform.config.retention.get_retention_settings",
-        lambda: RetentionSettings(deleted_days=14),
+        lambda: RetentionSettings(deleted_ttl="14 days"),
     )
     return recorder
 

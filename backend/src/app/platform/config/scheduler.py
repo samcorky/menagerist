@@ -8,7 +8,8 @@ from pydantic_settings import SettingsConfigDict
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import CSV  # noqa: TC001 - pydantic resolves it at runtime
+from app.platform.config._types import CSV, Duration, within
+from app.platform.units import duration_of
 
 
 class SchedulerSettings(
@@ -27,16 +28,26 @@ class SchedulerSettings(
         ),
         Tunable(),
     ] = 100
-    worker_heartbeat_timeout_seconds: int = Field(
-        default=300,
-        gt=0,
-        description="Seconds without a worker heartbeat before liveness checks warn.",
-    )
-    worker_heartbeat_interval_seconds: int = Field(
-        default=60,
-        gt=0,
-        description="Seconds between the worker's liveness heartbeats.",
-    )
+    worker_heartbeat_timeout: Annotated[
+        Duration,
+        within("1 s"),
+        Field(
+            description=(
+                "How long without a worker heartbeat before liveness checks warn, "
+                + "written as a time such as 5 min. At least 1 s."
+            ),
+        ),
+    ] = "300 s"
+    worker_heartbeat_interval: Annotated[
+        Duration,
+        within("1 s"),
+        Field(
+            description=(
+                "How long between the worker's liveness heartbeats, written as a time "
+                + "such as 60 s. At least 1 s."
+            ),
+        ),
+    ] = "60 s"
 
     disabled_health_rules: CSV[
         Literal["overdue", "backlog", "stuck", "failing", "stale"]
@@ -61,9 +72,8 @@ class SchedulerSettings(
     @model_validator(mode="after")
     def _heartbeat_interval_within_timeout(self) -> SchedulerSettings:
         """Require time for a worker to check in before its heartbeat expires."""
-        if (
-            self.worker_heartbeat_interval_seconds
-            >= self.worker_heartbeat_timeout_seconds
+        if duration_of(self.worker_heartbeat_interval) >= duration_of(
+            self.worker_heartbeat_timeout
         ):
             msg = "Worker heartbeat interval must be shorter than its timeout"
             raise ValueError(msg)

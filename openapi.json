@@ -46776,7 +46776,7 @@
             "description": "Successful Response",
             "headers": {
               "Set-Cookie": {
-                "description": "Sets the session cookie. Its value is an opaque token, not to be parsed, and it lasts for the configured session lifetime (`Max-Age`). The name is the configured session cookie name (`menagerist-session` by default), prefixed `__Host-Http-` when the cookie is Secure. The cookie is `HttpOnly`, `SameSite=Strict` and `Path=/`, has no `Domain`, and is `Secure` over HTTPS or when `cookie_secure` is `always`. A second cookie, named by `device_cookie_name` (`menagerist-device` by default) with the same prefix and attributes, remembers the browser for `device_ttl_days`; it is kept on sign-out.",
+                "description": "Sets the session cookie. Its value is an opaque token, not to be parsed, and it lasts for the configured session lifetime (`Max-Age`). The name is the configured session cookie name (`menagerist-session` by default), prefixed `__Host-Http-` when the cookie is Secure. The cookie is `HttpOnly`, `SameSite=Strict` and `Path=/`, has no `Domain`, and is `Secure` over HTTPS or when `cookie_secure` is `always`. A second cookie, named by `device_cookie_name` (`menagerist-device` by default) with the same prefix and attributes, remembers the browser for `device_ttl`; it is kept on sign-out.",
                 "schema": {
                   "type": "string",
                   "examples": [
@@ -53391,7 +53391,7 @@
             "description": "Successful Response",
             "headers": {
               "Set-Cookie": {
-                "description": "Sets the session cookie. Its value is an opaque token, not to be parsed, and it lasts for the configured session lifetime (`Max-Age`). The name is the configured session cookie name (`menagerist-session` by default), prefixed `__Host-Http-` when the cookie is Secure. The cookie is `HttpOnly`, `SameSite=Strict` and `Path=/`, has no `Domain`, and is `Secure` over HTTPS or when `cookie_secure` is `always`. A second cookie, named by `device_cookie_name` (`menagerist-device` by default) with the same prefix and attributes, remembers the browser for `device_ttl_days`; it is kept on sign-out.",
+                "description": "Sets the session cookie. Its value is an opaque token, not to be parsed, and it lasts for the configured session lifetime (`Max-Age`). The name is the configured session cookie name (`menagerist-session` by default), prefixed `__Host-Http-` when the cookie is Secure. The cookie is `HttpOnly`, `SameSite=Strict` and `Path=/`, has no `Domain`, and is `Secure` over HTTPS or when `cookie_secure` is `always`. A second cookie, named by `device_cookie_name` (`menagerist-device` by default) with the same prefix and attributes, remembers the browser for `device_ttl`; it is kept on sign-out.",
                 "schema": {
                   "type": "string",
                   "examples": [
@@ -53552,7 +53552,7 @@
             "description": "Successful Response",
             "headers": {
               "Set-Cookie": {
-                "description": "Sets the session cookie. Its value is an opaque token, not to be parsed, and it lasts for the configured session lifetime (`Max-Age`). The name is the configured session cookie name (`menagerist-session` by default), prefixed `__Host-Http-` when the cookie is Secure. The cookie is `HttpOnly`, `SameSite=Strict` and `Path=/`, has no `Domain`, and is `Secure` over HTTPS or when `cookie_secure` is `always`. A second cookie, named by `device_cookie_name` (`menagerist-device` by default) with the same prefix and attributes, remembers the browser for `device_ttl_days`; it is kept on sign-out.",
+                "description": "Sets the session cookie. Its value is an opaque token, not to be parsed, and it lasts for the configured session lifetime (`Max-Age`). The name is the configured session cookie name (`menagerist-session` by default), prefixed `__Host-Http-` when the cookie is Secure. The cookie is `HttpOnly`, `SameSite=Strict` and `Path=/`, has no `Domain`, and is `Secure` over HTTPS or when `cookie_secure` is `always`. A second cookie, named by `device_cookie_name` (`menagerist-device` by default) with the same prefix and attributes, remembers the browser for `device_ttl`; it is kept on sign-out.",
                 "schema": {
                   "type": "string",
                   "examples": [

@@ -15,8 +15,8 @@ def test_the_defaults_send_no_contact_and_bound_every_request() -> None:
 
     assert settings.contact == ""
     assert settings.user_agent_note == ""
-    assert settings.connect_timeout_seconds == 5.0
-    assert settings.read_timeout_seconds == 10.0
+    assert settings.connect_timeout == "5 s"
+    assert settings.read_timeout == "10 s"
     assert settings.max_response_bytes == 2 * 1024 * 1024
 
 
@@ -49,12 +49,12 @@ def test_a_contact_that_could_break_the_header_is_refused(contact: str) -> None:
 @pytest.mark.parametrize(
     "limits",
     [
-        {"connect_timeout_seconds": 0},
-        {"read_timeout_seconds": 301},
+        {"connect_timeout": "0 s"},
+        {"read_timeout": "301 s"},
         {"max_response_bytes": 10},
     ],
 )
-def test_limits_outside_their_range_are_refused(limits: dict[str, float]) -> None:
+def test_limits_outside_their_range_are_refused(limits: dict[str, str | int]) -> None:
     """Limits outside their range are refused."""
     with pytest.raises(ValidationError):
         OutboundHttpSettings(**limits)  # type: ignore[arg-type]
@@ -104,14 +104,14 @@ def test_proxy_pinning_is_on_and_unresolved_names_are_refused_by_default() -> No
 
     assert settings.http_proxy_pin_addresses is True
     assert settings.http_proxy_allow_unresolved is False
-    assert settings.total_timeout_seconds == 30.0
+    assert settings.total_timeout == "30 s"
 
 
 def test_the_total_timeout_must_be_positive_and_bounded() -> None:
     """A zero or huge deadline is refused."""
-    for value in (0, 601):
+    for value in ("0 s", "601 s", "11 min"):
         with pytest.raises(ValidationError):
-            OutboundHttpSettings(total_timeout_seconds=value)
+            OutboundHttpSettings(total_timeout=value)
 
 
 def test_response_limit_reads_a_size(monkeypatch: pytest.MonkeyPatch) -> None:

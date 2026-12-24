@@ -9,6 +9,7 @@ from app.entrypoints.api.shared.purge_deleted import (
     build_purge_deleted_content,
 )
 from app.platform.config.retention import get_retention_settings
+from app.platform.units import duration_of
 from app.shared_kernel.jobs import JobContribution, JobDefinition, JobResult, job
 from app.shared_kernel.progress import NULL_PROGRESS
 
@@ -68,7 +69,7 @@ async def purge_deleted_content(
     arguments = arguments or {}
     dry_run = bool(arguments.get("dry_run", False))
     days = int(arguments.get("older_than_days") or 0)
-    days = days or get_retention_settings().deleted_days
+    days = days or duration_of(get_retention_settings().deleted_ttl).days
     cutoff = datetime.now(UTC) - timedelta(days=days)
     result = await build_purge_deleted_content().handle(
         PurgeDeletedContentCommand(older_than=cutoff, dry_run=dry_run), actor

@@ -39,6 +39,7 @@ import structlog
 
 from app.platform.app_info import load_app_info
 from app.platform.config.outbound_http import get_outbound_http_settings
+from app.platform.units import duration_of
 from app.shared_kernel.outbound_http import (
     OutboundFailure,
     OutboundHttpError,
@@ -290,7 +291,8 @@ class HttpxOutboundHttp:
         # third-party service cannot steer a request onto the trusted network.
         configured_host = target.host
         try:
-            async with asyncio.timeout(self._settings.total_timeout_seconds):
+            total = duration_of(self._settings.total_timeout).total_seconds()
+            async with asyncio.timeout(total):
                 for _ in range(MAX_REDIRECTS + 1):
                     response = await self._hop(
                         target,
@@ -376,8 +378,8 @@ class HttpxOutboundHttp:
         )
         transport = self._transport if proxy is None else self._proxy_transport(proxy)
         timeout = httpx2.Timeout(
-            self._settings.read_timeout_seconds,
-            connect=self._settings.connect_timeout_seconds,
+            duration_of(self._settings.read_timeout).total_seconds(),
+            connect=duration_of(self._settings.connect_timeout).total_seconds(),
         )
         unreachable: httpx2.HTTPError | None = None
         for address in candidates:

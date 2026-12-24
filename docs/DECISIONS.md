@@ -3452,4 +3452,4 @@ A quantity's unit was free text, so "180 g", "180g" and "180 grams" could not be
 
 **Limits:** a `within(low, high)` check on the time (a floor of 1 h for the export lifetime; 0 h to 30 days for a cache, and to 6 h for Discogs, whose terms say so). The limits appear in the setting's description, not in the reference's allowed column.
 
-**Still to do:** the 15 deployment-only settings that carry a unit in their name (sessions, devices, tokens, media, transfer, retention, outbound HTTP and the scheduler).
+The 15 deployment-only settings that carried a unit in their name (sessions, devices, tokens, media, transfer, retention, outbound HTTP and the scheduler) read the same way: `MENAGERIST_IDENTITY_SESSION_TTL=7 days` replaces `..._SESSION_TTL_HOURS=168`. The old names are not read, so a deployment that sets one must rename it; a bare number under the new name is refused rather than guessed at. This is acceptable while the project is alpha with a single user.
