@@ -255,7 +255,7 @@ async def test_tokens_search_the_name(
 async def test_devices_and_own_sessions_search_what_the_person_would_call_them(
     world: World, make_user: MakeUser
 ) -> None:
-    """Devices match their name and platform; sessions their platform."""
+    """Devices and sessions match what they show: name, platform, agent, address."""
     alice = make_user("alice")
     await world.users.add(alice)
     laptop = Device.create(
@@ -275,6 +275,8 @@ async def test_devices_and_own_sessions_search_what_the_person_would_call_them(
                 ttl=TTL,
                 device_id=device.id,
                 client_platform=device.platform,
+                user_agent=f"Firefox on {device.platform}",
+                client_ip="192.0.2.7" if device is laptop else "198.51.100.9",
             )
         )
     actor = Actor(id=alice.id, roles=frozenset({"member"}))
@@ -292,6 +294,26 @@ async def test_devices_and_own_sessions_search_what_the_person_would_call_them(
     assert [d.id for d in devices.items] == [laptop.id]
     assert [d.id for d in by_platform.items] == [phone.id]
     assert len(sessions.items) == 1
+
+    async def device_ids(q: str) -> list[object]:
+        page = await ListOwnDevices(_repos(world), get_access_guard()).handle(
+            ListOwnDevicesQuery(q=q), actor
+        )
+        return [d.id for d in page.items]
+
+    async def session_count(q: str) -> int:
+        page = await ListOwnSessions(_repos(world), get_access_guard()).handle(
+            ListOwnSessionsQuery(q=q), actor
+        )
+        return len(page.items)
+
+    assert await session_count("work laptop") == 1
+    assert await session_count("firefox") == 2
+    assert await session_count("198.51") == 1
+    assert await session_count("zebra") == 0
+    assert await device_ids("198.51") == [phone.id]
+    assert await device_ids("firefox on mac") == [laptop.id]
+    assert await device_ids("zebra") == []
 
 
 @time_machine.travel(NOW, tick=False)
@@ -325,6 +347,7 @@ async def test_admin_sessions_search_the_user_the_device_and_where_from(
             now=NOW,
             ttl=TTL,
             user_agent="Safari",
+            client_platform="iOS",
             client_ip="198.51.100.9",
         )
     )
@@ -339,6 +362,7 @@ async def test_admin_sessions_search_the_user_the_device_and_where_from(
     assert await usernames("firefox") == ["alice"]
     assert await usernames("198.51") == ["bob"]
     assert await usernames("WORKSTATION") == ["alice"]
+    assert await usernames("ios") == ["bob"]
     assert await usernames("zebra") == []
 
 

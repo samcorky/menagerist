@@ -109,6 +109,7 @@ class ListSessions(
                     item.display_name,
                     item.device_name,
                     item.session.user_agent,
+                    item.session.client_platform,
                     item.session.client_ip,
                 )
             ],

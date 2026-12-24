@@ -80,8 +80,21 @@ class ListOwnSessions(
             for s in sessions
             if not s.is_idle(now, self._idle_timeout)
         ]
+        names = {
+            d.id: d.name for d in await self._repos.devices.list_for_user(actor.id)
+        }
         return page_rows(
-            [e for e in own if matches_text(query.q, e.session.client_platform)],
+            [
+                e
+                for e in own
+                if matches_text(
+                    query.q,
+                    e.session.user_agent,
+                    e.session.client_platform,
+                    e.session.client_ip,
+                    names.get(e.session.device_id) if e.session.device_id else None,
+                )
+            ],
             query.page_request(OwnSessionSort.CREATED_AT),
             id_of=lambda entry: entry.session.id,
             values={

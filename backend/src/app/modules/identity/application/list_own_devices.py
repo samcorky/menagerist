@@ -135,6 +135,16 @@ class ListOwnDevices(QueryHandler[IdentityRepos, ListOwnDevicesQuery, Page[OwnDe
                     query.q,
                     entry.device.name if entry.device else None,
                     entry.device.platform if entry.device else None,
+                    entry.device.user_agent if entry.device else None,
+                    *(
+                        text
+                        for own in entry.sessions
+                        for text in (
+                            own.session.user_agent,
+                            own.session.client_platform,
+                            own.session.client_ip,
+                        )
+                    ),
                 )
             ],
             query.page_request(OwnDeviceSort.LAST_SEEN_AT),
