@@ -63,8 +63,8 @@ class ListUsers(QueryHandler[IdentityRepos, ListUsersQuery, Page[UserListing]]):
                 if matches_text(
                     query.q,
                     item.user.username,
-                    item.user.display_name,
                     str(item.user.role),
+                    close=(item.user.display_name,),
                 )
             ],
             query.page_request(UserSort.USERNAME),

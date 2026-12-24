@@ -268,6 +268,19 @@ async def test_q_keeps_the_jobs_whose_title_or_description_contains_it() -> None
     assert (_keys(page), page.total) == ([], 0)
 
 
+async def test_q_also_finds_a_job_by_its_key_and_a_title_despite_a_typo() -> None:
+    """The key is exact; the title is a name, so it is found a typo away."""
+    case = await _listing(
+        JobDefinition(job_key="media.sweep", title="Tidy up files", description="x"),
+        JobDefinition(job_key="b", title="Backup", description="Saves a copy"),
+        schedules={},
+    )
+
+    assert _keys(await case.handle(_query(q="media.sweep"), ADMIN)) == ["media.sweep"]
+    assert _keys(await case.handle(_query(q="backpu"), ADMIN)) == ["b"]
+    assert _keys(await case.handle(_query(q="sweap"), ADMIN)) == []
+
+
 async def test_jobs_are_paged_by_a_cursor_and_report_how_many_there_are() -> None:
     """A small page names the next one, and the total counts every match."""
     case = await _listing(

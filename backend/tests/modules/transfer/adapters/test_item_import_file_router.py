@@ -221,6 +221,20 @@ def test_an_upload_is_created_and_read_back(instance: Instance) -> None:
     assert [f["id"] for f in client.get(FILES).json()] == [body["id"]]
 
 
+def test_files_are_searched_by_name_despite_a_typo(instance: Instance) -> None:
+    """The name is found as typed or a typo away, and others are left out."""
+    client = instance.client()
+    made = _upload(client).json()
+
+    assert [f["id"] for f in client.get(FILES, params={"q": "SIGNATURES"}).json()] == [
+        made["id"]
+    ]
+    assert [f["id"] for f in client.get(FILES, params={"q": "signaturs"}).json()] == [
+        made["id"]
+    ]
+    assert client.get(FILES, params={"q": "zebra"}).json() == []
+
+
 def test_the_filename_arrives_percent_encoded(instance: Instance) -> None:
     """A header holds only Latin-1, so any other name comes encoded."""
     response = instance.client().post(

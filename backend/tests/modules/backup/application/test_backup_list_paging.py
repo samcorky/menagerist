@@ -146,4 +146,5 @@ async def test_backups_search_the_label_and_the_version() -> None:
 
     assert await ids("NIGHT") == [nightly.id]
     assert await ids("11.3") == [manual.id]
+    assert await ids("nigtly") == [nightly.id]
     assert await ids("zebra") == []

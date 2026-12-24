@@ -254,6 +254,10 @@ async def test_tokens_search_the_name(
         ListOwnApiTokensQuery(q="graph:item"), actor_for(alice)
     )
     assert len(by_grant.items) == 3
+    typo = await cases.list_own_api_tokens.handle(
+        ListOwnApiTokensQuery(q="backap"), actor_for(alice)
+    )
+    assert sorted(t.name for t in typo.items) == ["Backup 2", "Café backup"]
 
 
 @time_machine.travel(NOW, tick=False)
@@ -389,5 +393,6 @@ async def test_users_search_username_display_name_and_role(
         return sorted(item.user.username for item in page.items)
 
     assert await names("alvaro") == ["alice"]
+    assert await names("alvro diaz") == ["alice"]
     assert await names("BOB") == ["bob"]
     assert await names("admin") == ["admin"]
