@@ -302,3 +302,64 @@ def test_an_areas_rings_are_sorted_into_polygons_and_back(
         with alembic_engine.begin() as connection:
             connection.execute(sqlalchemy.text("DELETE FROM areas"))
         alembic_runner.migrate_up_to("head")
+
+
+_BEFORE_DURATIONS = "d3b6c9e2f5a8"
+
+
+def test_time_settings_become_text_with_a_unit_and_back(
+    alembic_runner: MigrationContext, alembic_engine: sqlalchemy.Engine
+) -> None:
+    """A stored number of hours becomes `<n> h` under the new key, and back."""
+    rows = {
+        "backup.user_export_ttl_hours": 48,
+        "enrichment_tmdb.cache_hours": 6,
+        "backup.keep_last": 3,
+    }
+    alembic_runner.migrate_down_to(_BEFORE_DURATIONS)
+    try:
+        with alembic_engine.begin() as connection:
+            for key, value in rows.items():
+                connection.execute(
+                    sqlalchemy.text(
+                        """
+                        INSERT INTO setting_values (id, scope, key, value, updated_at)
+                        VALUES (:id, 'instance', :key, CAST(:value AS jsonb), now())
+                        """
+                    ),
+                    {"id": uuid.uuid4(), "key": key, "value": json.dumps(value)},
+                )
+
+        alembic_runner.migrate_up_one()
+
+        def stored() -> dict[str, object]:
+            with alembic_engine.connect() as connection:
+                return {
+                    row.key: row.value
+                    for row in connection.execute(
+                        sqlalchemy.text("SELECT key, value FROM setting_values")
+                    )
+                }
+
+        assert stored() == {
+            "backup.user_export_ttl": "48 h",
+            "enrichment_tmdb.cache_ttl": "6 h",
+            "backup.keep_last": 3,
+        }
+
+        with alembic_engine.begin() as connection:
+            connection.execute(
+                sqlalchemy.text(
+                    """
+                    UPDATE setting_values SET value = '"2 days"'
+                    WHERE key = 'backup.user_export_ttl'
+                    """
+                )
+            )
+        alembic_runner.migrate_down_one()
+        assert stored() == rows
+    finally:
+        alembic_runner.migrate_down_to(_BEFORE_DURATIONS)
+        with alembic_engine.begin() as connection:
+            connection.execute(sqlalchemy.text("DELETE FROM setting_values"))
+        alembic_runner.migrate_up_to("heads")

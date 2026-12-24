@@ -60,7 +60,7 @@ def test_neither_credential_is_an_app_setting() -> None:
 
     assert keys == {
         "enrichment_igdb.enabled",
-        "enrichment_igdb.cache_hours",
+        "enrichment_igdb.cache_ttl",
         "enrichment_igdb.forget_on_upgrade",
         "enrichment_igdb.lookups_per_second",
     }

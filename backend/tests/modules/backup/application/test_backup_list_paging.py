@@ -114,7 +114,7 @@ async def test_exports_page_through_every_sort_key(
             created_at=datetime.now(UTC) - timedelta(hours=n),
             size=10 - n,
         )
-    use_case = ListUserExports(store, InMemoryAccessGuard(), ttl_hours=24)
+    use_case = ListUserExports(store, InMemoryAccessGuard(), ttl=timedelta(hours=24))
 
     seen: list[UUID] = []
     query = ListUserExportsQuery(limit=2, sort=sort, order=order)

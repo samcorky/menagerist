@@ -1,6 +1,6 @@
 """Validated setting value types; each is kept as the string the consumer needs."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Annotated, Literal
 from zoneinfo import available_timezones
@@ -10,7 +10,6 @@ from pydantic import (
     AfterValidator,
     AnyHttpUrl,
     BeforeValidator,
-    Field,
     IPvAnyAddress,
     IPvAnyNetwork,
     ValidateAs,
@@ -18,7 +17,14 @@ from pydantic import (
 from pydantic_settings import NoDecode
 
 from app.platform.config._markers import UIMeta
-from app.platform.units import DATA_SIZE, data_size_bytes, normalise_data_size
+from app.platform.units import (
+    DATA_SIZE,
+    DURATION,
+    data_size_bytes,
+    duration_of,
+    normalise_data_size,
+    normalise_duration,
+)
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -98,7 +104,6 @@ def _time_zone(value: str) -> str:
 type TimeZoneChoice = Annotated[
     str, ValidateAs(str, _time_zone), UIMeta(kind="timezone")
 ]
-type Hours = Annotated[int, Field(gt=0), UIMeta(unit="hours")]
 
 
 def _data_size(value: str) -> str:
@@ -124,3 +129,28 @@ def _byte_limit(value: object) -> object:
 
 # A size limit kept in bytes, written as `100 MiB` or as a plain byte count.
 ByteLimit = Annotated[int, BeforeValidator(_byte_limit), UIMeta(unit="bytes")]
+
+
+def _duration(value: str) -> str:
+    """Accept a number and a unit, such as `2 days` or `12 h`."""
+    return normalise_duration(value)
+
+
+# A time, kept as text with its unit: read it with `duration_of`.
+type Duration = Annotated[
+    str, ValidateAs(str, _duration), UIMeta(kind="units", units=DURATION)
+]
+
+
+def within(low: str, high: str | None = None) -> AfterValidator:
+    """Limit a `Duration` to `low` and, if given, `high`, each written as a time."""
+    floor, ceiling = duration_of(low), None if high is None else duration_of(high)
+
+    def check(value: str) -> str:
+        taken: timedelta = duration_of(value)
+        if taken < floor or (ceiling is not None and taken > ceiling):
+            span = f"at least {low}" if high is None else f"between {low} and {high}"
+            raise ValueError(f"must be {span}")
+        return value
+
+    return AfterValidator(check)

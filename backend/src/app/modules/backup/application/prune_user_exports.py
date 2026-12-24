@@ -31,11 +31,11 @@ class PruneUserExports(UseCase[PruneUserExportsCommand, list[str]]):
         store: BackupStore,
         guard: AccessGuard,
         *,
-        user_export_ttl_hours: int = 24,
+        user_export_ttl: timedelta = timedelta(hours=24),
     ) -> None:
         self._guard = guard
         self._store = store
-        self._ttl = timedelta(hours=user_export_ttl_hours)
+        self._ttl = user_export_ttl
 
     async def _handle(
         self, request: PruneUserExportsCommand, actor: Actor

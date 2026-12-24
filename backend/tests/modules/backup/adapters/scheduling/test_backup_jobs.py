@@ -1,5 +1,6 @@
 """Scheduled backups reuse the backup use cases through the composition root."""
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, Mock
 
@@ -188,7 +189,9 @@ async def test_empty_environment_value_stops_the_job_ever_being_enqueued(
     assert [run.job_key for run in store.runs.values()].count("backup.create") == runs
 
 
-async def _save(store: InMemorySettingValueRepository, key: str, value: int) -> None:
+async def _save(
+    store: InMemorySettingValueRepository, key: str, value: int | str
+) -> None:
     await store.save(
         StoredSetting.create(
             scope=SettingScope.INSTANCE,
@@ -214,16 +217,19 @@ class _SpyPrune:
 
 @pytest.mark.parametrize(
     ("saved", "keep_last", "ttl"),
-    [({}, 7, 24), ({"keep_last": 4, "user_export_ttl_hours": 48}, 4, 48)],
+    [
+        ({}, 7, timedelta(hours=24)),
+        ({"keep_last": 4, "user_export_ttl": "2 days"}, 4, timedelta(days=2)),
+    ],
     ids=["defaults", "saved-by-an-administrator"],
 )
 async def test_scheduled_retention_reads_the_current_settings(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     settings_store: InMemorySettingValueRepository,
-    saved: dict[str, int],
+    saved: dict[str, int | str],
     keep_last: int,
-    ttl: int,
+    ttl: timedelta,
 ) -> None:
     """The worker takes retention from settings, so an edit applies to its next run."""
     from app.modules.backup.application import prune_backups, prune_user_exports
@@ -240,9 +246,9 @@ async def test_scheduled_retention_reads_the_current_settings(
     assert _SpyPrune.built == {
         "keep_last": keep_last,
         "pre_migration_keep": 3,
-        "user_export_ttl_hours": ttl,
+        "user_export_ttl": ttl,
     }
 
     monkeypatch.setattr(prune_user_exports, "PruneUserExports", _SpyPrune)
     await backup_jobs.prune_expired_exports(SYSTEM_ACTOR)
-    assert _SpyPrune.built == {"user_export_ttl_hours": ttl}
+    assert _SpyPrune.built == {"user_export_ttl": ttl}

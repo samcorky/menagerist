@@ -34,7 +34,9 @@ async def test_only_expired_exports_are_removed() -> None:
     owner_store.archives[backup_id] = b""
     instance = InMemoryBackupStore()
     instance.user_stores[uuid7()] = owner_store
-    prune = PruneUserExports(instance, get_access_guard(), user_export_ttl_hours=24)
+    prune = PruneUserExports(
+        instance, get_access_guard(), user_export_ttl=timedelta(hours=24)
+    )
     assert await prune.handle(PruneUserExportsCommand(), SYSTEM_ACTOR) == []
     owner_store.summaries[backup_id] = replace(
         owner_store.summaries[backup_id],

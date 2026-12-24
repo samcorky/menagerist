@@ -1,0 +1,58 @@
+from datetime import timedelta
+from typing import Annotated
+
+import pytest
+from pydantic import Field, ValidationError
+from pydantic_settings import BaseSettings
+
+from app.platform.config import BackupSettings
+from app.platform.config._types import Duration, within
+from app.platform.units import duration_of, normalise_duration
+
+
+class _Settings(BaseSettings):
+    span: Annotated[Duration, within("1 h", "30 days")] = Field(default="24 h")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("2 days", timedelta(days=2)),
+        ("12h", timedelta(hours=12)),
+        (" 90 MIN ", timedelta(minutes=90)),
+        ("1.5 h", timedelta(minutes=90)),
+        ("0.5 s", timedelta(milliseconds=500)),
+        ("0 s", timedelta()),
+        ("0.0000001 s", timedelta()),
+    ],
+)
+def test_a_time_reads_as_a_timedelta_exact_to_the_microsecond(
+    text: str, expected: timedelta
+) -> None:
+    """Fractions are kept, not rounded to whole seconds."""
+    assert duration_of(text) == expected
+
+
+def test_a_time_is_kept_with_the_unit_it_was_written_in() -> None:
+    """`12H` is kept as `12 h`, and `2 days` is not turned into 48 hours."""
+    assert normalise_duration("12H") == "12 h"
+    assert normalise_duration("2DAYS") == "2 days"
+
+
+def test_a_time_inside_its_limits_is_kept() -> None:
+    """The kept text is the normalised one."""
+    assert _Settings(span="2DAYS").span == "2 days"
+
+
+@pytest.mark.parametrize("text", ["30 min", "31 days", "24", "2 weeks", "soon"])
+def test_a_time_outside_its_limits_or_unreadable_is_refused(text: str) -> None:
+    """Too short, too long, with no unit, or in a unit that does not exist."""
+    with pytest.raises(ValidationError):
+        _Settings(span=text)
+
+
+def test_a_floor_without_a_ceiling_only_checks_the_floor() -> None:
+    """The data export lifetime has a floor of an hour and no ceiling."""
+    assert BackupSettings(user_export_ttl="9999 days").user_export_ttl == "9999 days"
+    with pytest.raises(ValidationError, match="at least 1 h"):
+        BackupSettings(user_export_ttl="30 min")

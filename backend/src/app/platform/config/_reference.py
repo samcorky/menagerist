@@ -102,6 +102,8 @@ _FORMAT_TYPES = {
     "password": "secret",
     "multi-host-uri": "database URL",
 }
+# What a unit setting is called and an example of it, by unit list.
+_UNIT_WORDS = {"data_size": ("size", "2 GiB"), "duration": ("time", "2 days")}
 _JSON_TYPES = {"boolean": "true or false", "integer": "whole number", "string": "text"}
 
 
@@ -224,7 +226,9 @@ def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
         return ["cron schedule"], ["five fields; empty turns the job off"]
     if hints.get("kind") == "units":
         keys = shipped_unit_lists()[hints["units"]].keys
-        return [f"size ({', '.join(keys)})"], ["a number and a unit, such as `2 GiB`"]
+        noun, example = _UNIT_WORDS[hints["units"]]
+        label = f"{noun} ({', '.join(keys)})"
+        return [label], [f"a number and a unit, such as `{example}`"]
     label = _FORMAT_TYPES.get(
         schema.get("format", ""), _JSON_TYPES.get(schema.get("type", ""), "text")
     )

@@ -97,12 +97,17 @@ def normalise_quantity(text: str, units: UnitList) -> str:
     return format_quantity(number, unit)
 
 
-def to_base(text: str, units: UnitList) -> int:
-    """The quantity in base units, rounded down to a whole one."""
+def to_base_exact(text: str, units: UnitList) -> Decimal:
+    """The quantity in base units, with no rounding."""
     number, unit = parse_quantity(text, units)
     if unit.factor is None:
         raise ValueError(f"{unit.key} has no factor to convert by")
-    return int(number * unit.factor)
+    return number * unit.factor
+
+
+def to_base(text: str, units: UnitList) -> int:
+    """The quantity in base units, rounded down to a whole one."""
+    return int(to_base_exact(text, units))
 
 
 MAX_UNITS: Final = 50

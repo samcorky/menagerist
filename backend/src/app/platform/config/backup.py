@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import ByteLimit, Cron, DataSize, Hours  # noqa: TC001 - pydantic resolves these at runtime
+from app.platform.config._types import ByteLimit, Cron, DataSize, Duration, within
 
 
 class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
@@ -27,14 +27,18 @@ class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
             + "its files in a backup-staging folder inside it."
         ),
     )
-    user_export_ttl_hours: Annotated[
-        Hours,
+    user_export_ttl: Annotated[
+        Duration,
+        within("1 h"),
         Field(
             title="Data export lifetime",
-            description="Hours to retain a person's downloadable data export.",
+            description=(
+                "How long to keep a person's downloadable data export, written as a "
+                + "time such as 24 h or 2 days. At least 1 h."
+            ),
         ),
         Tunable(),
-    ] = 24
+    ] = "24 h"
     before_migrate: bool = Field(
         default=True,
         description=(

@@ -13,6 +13,7 @@ from cyclopts import App, Parameter
 from app.entrypoints.api.shared.progress import make_reporter
 from app.modules.backup.adapters.cli.progress_sink import snapshot_display
 from app.modules.backup.adapters.storage.instance_storage import instance_store
+from app.modules.backup.adapters.user_export_ttl import user_export_ttl
 from app.modules.backup.application.delete_backup import (
     DeleteBackup,
     DeleteBackupCommand,
@@ -23,7 +24,7 @@ from app.modules.backup.application.prune_backups import (
     PruneBackups,
     PruneBackupsCommand,
 )
-from app.modules.backup.application.setting_keys import KEEP_LAST, USER_EXPORT_TTL_HOURS
+from app.modules.backup.application.setting_keys import KEEP_LAST
 from app.modules.backup.application.verify_backup import VerifyBackup, VerifyBackupQuery
 from app.platform.cli_output import Report
 from app.platform.cli_progress import activity, byte_progress, confirm
@@ -209,7 +210,7 @@ def prune(
             _guard,
             keep_last=await reader.get(KEEP_LAST),
             pre_migration_keep=get_backup_settings().pre_migration_keep,
-            user_export_ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS),
+            user_export_ttl=await user_export_ttl(reader),
         ).handle(command, SYSTEM_ACTOR)
 
     report = _run(apply())

@@ -32,10 +32,14 @@ class DeleteUserExport(CommandHandler[BackupStore, DeleteUserExportCommand, None
     access: ClassVar[Access] = Content(BackupPermission.EXPORT_OWN_DATA)
 
     def __init__(
-        self, store: BackupStore, guard: AccessGuard, *, ttl_hours: int = 24
+        self,
+        store: BackupStore,
+        guard: AccessGuard,
+        *,
+        ttl: timedelta = timedelta(hours=24),
     ) -> None:
         super().__init__(store, guard)
-        self._ttl = timedelta(hours=ttl_hours)
+        self._ttl = ttl
 
     async def _handle(self, request: DeleteUserExportCommand, actor: Actor) -> None:
         """Prune expired exports, then delete the one named."""

@@ -4,6 +4,7 @@ from typing import Annotated
 from pydantic import Field, SecretStr
 
 from app.platform.config._markers import Tunable
+from app.platform.config._types import Duration, within
 from app.platform.config.enrichment import EnrichmentProviderSettings
 
 
@@ -32,20 +33,19 @@ class DiscogsSettings(
         ),
         Tunable(),
     ] = False
-    cache_hours: Annotated[
-        int,
+    cache_ttl: Annotated[
+        Duration,
+        within("0 h", "6 h"),
         Field(
-            title="Keep lookups for (hours)",
+            title="Keep lookups for",
             description=(
                 "How long a search or a fetched record is remembered, so the same "
-                + "lookup does not contact Discogs again. Its terms allow six hours "
-                + "at most. 0 turns the cache off."
+                + "lookup does not contact Discogs again, written as a time such as "
+                + "6 h. Its terms allow six hours at most. 0 h turns the cache off."
             ),
-            ge=0,
-            le=6,
         ),
         Tunable(),
-    ] = 6
+    ] = "6 h"
     lookups_per_second: Annotated[
         int,
         Field(

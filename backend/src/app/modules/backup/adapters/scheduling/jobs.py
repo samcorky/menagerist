@@ -4,7 +4,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
-from app.modules.backup.application.setting_keys import KEEP_LAST, USER_EXPORT_TTL_HOURS
+from app.modules.backup.adapters.user_export_ttl import user_export_ttl
+from app.modules.backup.application.setting_keys import KEEP_LAST
 from app.platform.config.backup import get_backup_settings
 from app.platform.config.media import get_media_settings
 from app.shared_kernel.jobs import (
@@ -62,7 +63,7 @@ async def prune_scheduled_backups(actor: Actor) -> object:
         get_access_guard(),
         keep_last=await reader.get(KEEP_LAST),
         pre_migration_keep=settings.pre_migration_keep,
-        user_export_ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS),
+        user_export_ttl=await user_export_ttl(reader),
     ).handle(PruneBackupsCommand(), actor)
 
 
@@ -88,7 +89,7 @@ async def prune_expired_exports(
     await PruneUserExports(
         instance_store(get_backup_settings()),
         get_access_guard(),
-        user_export_ttl_hours=await get_settings_reader().get(USER_EXPORT_TTL_HOURS),
+        user_export_ttl=await user_export_ttl(get_settings_reader()),
     ).handle(PruneUserExportsCommand(), actor)
 
 

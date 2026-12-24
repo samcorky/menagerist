@@ -128,6 +128,52 @@
       "rejects": [
         "8 fl oz"
       ]
+    },
+    "duration": {
+      "accepts": [
+        {
+          "text": "2 days",
+          "normalised": "2 days",
+          "base": 172800
+        },
+        {
+          "text": "12h",
+          "normalised": "12 h",
+          "base": 43200
+        },
+        {
+          "text": " 90 MIN ",
+          "normalised": "90 min",
+          "base": 5400
+        },
+        {
+          "text": "1.5 h",
+          "normalised": "1.5 h",
+          "base": 5400
+        },
+        {
+          "text": "0 s",
+          "normalised": "0 s",
+          "base": 0
+        },
+        {
+          "text": "0.5 s",
+          "normalised": "0.5 s",
+          "base": 0
+        },
+        {
+          "text": "30 s",
+          "normalised": "30 s",
+          "base": 30
+        }
+      ],
+      "rejects": [
+        "24",
+        "h",
+        "2 weeks",
+        "-1 h",
+        "1,5 h"
+      ]
     }
   }
 }

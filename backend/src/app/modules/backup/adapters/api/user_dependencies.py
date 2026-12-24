@@ -20,13 +20,13 @@ from app.modules.backup.adapters.persistence.user_database_snapshot import (
 from app.modules.backup.adapters.storage.local_backup_store import (
     LocalDirectoryBackupStore,
 )
+from app.modules.backup.adapters.user_export_ttl import user_export_ttl
 from app.modules.backup.application.delete_user_export import DeleteUserExport
 from app.modules.backup.application.export_user_data import ExportUserData
 from app.modules.backup.application.import_user_archive import ImportUserArchive
 from app.modules.backup.application.import_user_data import ImportUserData
 from app.modules.backup.application.list_user_exports import ListUserExports
 from app.modules.backup.application.open_user_export import OpenUserExport
-from app.modules.backup.application.setting_keys import USER_EXPORT_TTL_HOURS
 from app.platform.app_info import load_app_info
 from app.platform.config.backup import get_backup_settings
 from app.platform.database import get_session_factory
@@ -83,7 +83,7 @@ async def get_export_user_data(
         media,
         guard,
         app_version=load_app_info().version,
-        ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS),
+        ttl=await user_export_ttl(reader),
     )
 
 
@@ -120,9 +120,7 @@ async def get_open_user_export(
     reader: Annotated[SettingsReader, Depends(get_settings_reader)],
 ) -> OpenUserExport:
     """Compose downloads restricted to the caller's export namespace."""
-    return OpenUserExport(
-        store, guard, ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS)
-    )
+    return OpenUserExport(store, guard, ttl=await user_export_ttl(reader))
 
 
 async def get_list_user_exports(
@@ -131,9 +129,7 @@ async def get_list_user_exports(
     reader: Annotated[SettingsReader, Depends(get_settings_reader)],
 ) -> ListUserExports:
     """Compose the caller's export listing with private retention."""
-    return ListUserExports(
-        store, guard, ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS)
-    )
+    return ListUserExports(store, guard, ttl=await user_export_ttl(reader))
 
 
 async def get_delete_user_export(
@@ -142,6 +138,4 @@ async def get_delete_user_export(
     reader: Annotated[SettingsReader, Depends(get_settings_reader)],
 ) -> DeleteUserExport:
     """Compose deletion restricted to the caller's export namespace."""
-    return DeleteUserExport(
-        store, guard, ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS)
-    )
+    return DeleteUserExport(store, guard, ttl=await user_export_ttl(reader))

@@ -45,7 +45,7 @@ def test_the_token_is_not_an_app_setting() -> None:
 
     assert keys == {
         "enrichment_tmdb.enabled",
-        "enrichment_tmdb.cache_hours",
+        "enrichment_tmdb.cache_ttl",
         "enrichment_tmdb.forget_on_upgrade",
         "enrichment_tmdb.lookups_per_second",
     }

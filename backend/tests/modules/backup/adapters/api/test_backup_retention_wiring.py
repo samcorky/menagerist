@@ -24,7 +24,9 @@ if TYPE_CHECKING:
     from app.modules.settings.application.settings_reader import CachedSettingsReader
 
 
-async def _save(store: InMemorySettingValueRepository, key: str, value: int) -> None:
+async def _save(
+    store: InMemorySettingValueRepository, key: str, value: int | str
+) -> None:
     await store.save(
         StoredSetting.create(
             scope=SettingScope.INSTANCE,
@@ -61,13 +63,13 @@ async def test_saved_values_reach_every_backup_use_case(
 ) -> None:
     """The prune endpoint and all four export dependencies follow the saved values."""
     await _save(settings_store, "backup.keep_last", 12)
-    await _save(settings_store, "backup.user_export_ttl_hours", 48)
+    await _save(settings_store, "backup.user_export_ttl", "2 days")
     reader = settings_reader.get_settings_reader()
     prune = await get_prune_backups(Mock(), Mock(), reader)
     assert prune._keep_last == 12
-    assert prune._user_export_ttl == timedelta(hours=48)
+    assert prune._user_export_ttl == timedelta(days=2)
     for use_case in await _user_exports(reader):
-        assert use_case._ttl == timedelta(hours=48)  # type: ignore[attr-defined]
+        assert use_case._ttl == timedelta(days=2)  # type: ignore[attr-defined]
 
 
 async def test_a_deployment_value_wins_over_a_saved_one(

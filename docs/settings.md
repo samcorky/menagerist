@@ -40,7 +40,7 @@ Instance backup storage, retention and upload limits.
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_BACKUP_PATH` | path | `/data/backups` | any | Deployment only | Directory used to store instance backup archives. |
 | `MENAGERIST_BACKUP_STAGING_PATH` | path | unset | any | Deployment only | Directory for the temporary copies a restore or upload makes, such as the original files it can put back if the restore fails. Unset keeps them in a .staging folder inside the backup directory. Set it when the backup directory is read-only or short of space; it needs room for your media and must be writable by the app. Menagerist keeps its files in a backup-staging folder inside it. |
-| `MENAGERIST_BACKUP_USER_EXPORT_TTL_HOURS` | whole number (hours) | `24` | more than 0 | Admin setting | Hours to retain a person's downloadable data export. |
+| `MENAGERIST_BACKUP_USER_EXPORT_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long to keep a person's downloadable data export, written as a time such as 24 h or 2 days. At least 1 h. |
 | `MENAGERIST_BACKUP_BEFORE_MIGRATE` | true or false | `true` | any | Deployment only | Create a backup before applying database migrations. Enabled by default. |
 | `MENAGERIST_BACKUP_KEEP_LAST` | whole number | `7` | 1 or more | Admin setting | Minimum number of ordinary backups to retain. |
 | `MENAGERIST_BACKUP_PRE_MIGRATION_KEEP` | whole number | `3` | 1 or more | Deployment only | Minimum number of pre-migration backups to retain. |
@@ -168,7 +168,7 @@ MusicBrainz, an open music database: no key is needed, but it is rate limited.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_MUSICBRAINZ_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
-| `MENAGERIST_ENRICHMENT_MUSICBRAINZ_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_MUSICBRAINZ_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_MUSICBRAINZ_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_MUSICBRAINZ_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 1 | Admin setting | How many lookups this server makes to MusicBrainz each second, across all workers. MusicBrainz allows an application one request a second, and each lookup here is one request, so this cannot be raised. |
 
@@ -179,7 +179,7 @@ Open Library, a book source: no key is needed, so only the shared switch.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
-| `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_OPEN_LIBRARY_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 20 | Admin setting | How many lookups this server makes to the source each second, across all workers. A lookup can be up to three requests, so leave this at the source's published limit or below. |
 
@@ -190,7 +190,7 @@ Discogs, a database of records and CDs that needs a personal access token.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_DISCOGS_ENABLED` | true or false | `false` | any | Admin setting | Whether Discogs may be searched to fill in an item. It is off until turned on, and needs the access token set first. Discogs' API terms apply to what you do with what it returns. |
-| `MENAGERIST_ENRICHMENT_DISCOGS_CACHE_HOURS` | whole number | `6` | 0 to 6 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact Discogs again. Its terms allow six hours at most. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_DISCOGS_CACHE_TTL` | time (s, min, h, days) | `6 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact Discogs again, written as a time such as 6 h. Its terms allow six hours at most. 0 h turns the cache off. |
 | `MENAGERIST_ENRICHMENT_DISCOGS_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_DISCOGS_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 1 | Admin setting | How many lookups this server makes to Discogs each second, across all workers. Discogs allows 60 requests a minute with a token, so this cannot be raised. |
 | `MENAGERIST_ENRICHMENT_DISCOGS_PERSONAL_ACCESS_TOKEN` | secret | none (sensitive) | any | Deployment only | A personal access token from your own Discogs account. It is sent to Discogs with each lookup and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
@@ -202,7 +202,7 @@ IGDB, a database of video games, which needs a Twitch application.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_IGDB_ENABLED` | true or false | `false` | any | Admin setting | Whether IGDB may be searched to fill in an item. It is off until turned on, and needs the client ID and secret set first. Twitch's developer terms apply to what you do with what it returns. |
-| `MENAGERIST_ENRICHMENT_IGDB_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_IGDB_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_IGDB_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_IGDB_LOOKUPS_PER_SECOND` | whole number | `4` | 1 to 4 | Admin setting | How many lookups this server makes to IGDB each second, across all workers. IGDB allows four requests a second. |
 | `MENAGERIST_ENRICHMENT_IGDB_CLIENT_ID` | secret | none (sensitive) | any | Deployment only | The client ID of your Twitch application. It is sent only to Twitch and IGDB, and kept out of logs. Sensitive: best given as a secrets file. |
@@ -215,7 +215,7 @@ TMDB, a film, TV and people source that needs its own access token.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_TMDB_ENABLED` | true or false | `false` | any | Admin setting | Whether TMDB may be searched to fill in an item. It is off until turned on, and needs the access token set first. TMDB's terms allow personal, non-commercial use only; do not turn this on for a service that is sold or run for profit. |
-| `MENAGERIST_ENRICHMENT_TMDB_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_TMDB_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_TMDB_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_TMDB_LOOKUPS_PER_SECOND` | whole number | `4` | 1 to 20 | Admin setting | How many lookups this server makes to TMDB each second, across all workers. TMDB publishes no fixed limit but treats heavy use as a breach of its terms, so keep this low. |
 | `MENAGERIST_ENRICHMENT_TMDB_READ_TOKEN` | secret | none (sensitive) | any | Deployment only | The API Read Access Token from your own TMDB account. It is sent to TMDB with each lookup and never shown, so prefer its Docker secret file. Sensitive: best given as a secrets file. |
@@ -227,7 +227,7 @@ TVmaze, a database of television that needs no key.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_TVMAZE_ENABLED` | true or false | `false` | any | Admin setting | Whether TVmaze may be searched to fill in an item. It is off until turned on. Its data is licensed CC BY-SA 4.0, which applies to what you save from it. |
-| `MENAGERIST_ENRICHMENT_TVMAZE_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_TVMAZE_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_TVMAZE_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_TVMAZE_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 1 | Admin setting | How many lookups this server makes to TVmaze each second, across all workers. TVmaze allows 20 requests every 10 seconds and a lookup can be two, so this cannot be raised. |
 
@@ -238,7 +238,7 @@ VIAF, a name authority source: no key is needed, so only the shared switch.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_VIAF_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
-| `MENAGERIST_ENRICHMENT_VIAF_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_VIAF_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_VIAF_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_VIAF_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 20 | Admin setting | How many lookups this server makes to the source each second, across all workers. A lookup can be up to three requests, so leave this at the source's published limit or below. |
 
@@ -249,7 +249,7 @@ Wikidata, a free knowledge base: no key is needed, so only the shared switch.
 | Variable | Type | Default | Allowed values | In the app | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_ENRICHMENT_WIKIDATA_ENABLED` | true or false | `false` | any | Admin setting | Whether this source may be searched to fill in an item. It is off until turned on, and nothing contacts the source while it is off. |
-| `MENAGERIST_ENRICHMENT_WIKIDATA_CACHE_HOURS` | whole number | `24` | 0 to 720 | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again. 0 turns the cache off. |
+| `MENAGERIST_ENRICHMENT_WIKIDATA_CACHE_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long a search or a fetched record is remembered, so the same lookup does not contact the source again, written as a time such as 24 h. 0 h turns the cache off; 30 days at most. |
 | `MENAGERIST_ENRICHMENT_WIKIDATA_FORGET_ON_UPGRADE` | true or false | `true` | any | Admin setting | Ask the source again once this Menagerist has been upgraded, rather than use what an earlier version remembered, which may lack something the new one reads. |
 | `MENAGERIST_ENRICHMENT_WIKIDATA_LOOKUPS_PER_SECOND` | whole number | `1` | 1 to 20 | Admin setting | How many lookups this server makes to the source each second, across all workers. A lookup can be up to three requests, so leave this at the source's published limit or below. |
 
