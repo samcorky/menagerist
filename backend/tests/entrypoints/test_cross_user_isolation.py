@@ -91,7 +91,6 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_enrichment_uow,
     get_provider_registry,
     get_provider_settings,
-    get_undo_store,
 )
 from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
     InMemoryCollectionFindingRepository,
@@ -249,7 +248,6 @@ from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.job_queue import InMemoryJobQueue
 from app.shared_kernel.paging import Cursor, SortOrder
-from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 from app.shared_kernel.unit_of_work import InMemoryUnitOfWork
 
 if TYPE_CHECKING:
@@ -312,10 +310,6 @@ ALLOWED: dict[Route, str] = {
     ): (
         "needs a match that an apply has filled; another person is refused in the use "
         + "case and router tests"
-    ),
-    ("POST", "/api/v1/enrichment/items/{item_id}/undo"): (
-        "needs the token an apply returns; another person is refused in the use case "
-        + "and router tests"
     ),
     ("GET", "/api/v1/enrichment/sources/{provider}/images/{ref}"): (
         "holds no one's content: the picture comes from the source and is the same for "
@@ -1129,8 +1123,6 @@ class World:
         o[get_enrichment_uow] = lambda: create_in_memory_enrichment_uow(enrichment)
         o[get_enrichment_repos] = lambda: enrichment
         o[get_enrichment_item_types] = lambda: GraphItemTypes(graph)
-        undo_store = InMemoryShortLivedStore()
-        o[get_undo_store] = lambda: undo_store
         o[get_enrichment_item_fields] = lambda: GraphItemFields(
             graph, UpdateNode(create_in_memory_graph_uow(graph), get_access_guard())
         )

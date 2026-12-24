@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
 
     from app.shared_kernel.actor import Actor
 
@@ -57,8 +56,4 @@ class ItemPictures(Protocol):
 
     async def held(self, actor: Actor, item_id: uuid.UUID) -> HeldPictures:
         """What the item already holds: source pictures, and whether it has a cover."""
-        ...
-
-    async def remove(self, actor: Actor, file_ids: Sequence[uuid.UUID]) -> None:
-        """Delete files this module attached, ignoring any already gone."""
         ...

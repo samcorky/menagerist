@@ -19,7 +19,6 @@ from app.modules.enrichment.application.save_source_picture import (
     SaveSourcePicture,
     SaveSourcePictureCommand,
 )
-from app.modules.enrichment.application.undo_store import keep
 from app.modules.enrichment.domain.combined_review import CombinedRow, combine
 from app.modules.enrichment.domain.contributions import Contribution, contributions
 from app.modules.enrichment.domain.errors import ItemNotFoundError
@@ -28,7 +27,6 @@ from app.modules.enrichment.domain.new_choices import NewChoice
 from app.modules.enrichment.domain.new_fields import NewField
 from app.modules.enrichment.domain.places import ChosenPlace
 from app.modules.enrichment.domain.review import build_changes
-from app.modules.enrichment.domain.undo import LinkUndo, UndoRecord, build_undo
 
 # Needed at runtime: the CQRS signature test evaluates __init__ annotations.
 from app.modules.enrichment.ports.area_outlines import AreaOutlines  # noqa: TC001
@@ -47,7 +45,6 @@ from app.shared_kernel.errors import (
     UnavailableError,
     ValidationError,
 )
-from app.shared_kernel.short_lived_store import ShortLivedStore  # noqa: TC001
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -116,7 +113,9 @@ class ApplyAllSourcesResult:
 
     version: datetime
     applied: list[str]
-    undo_id: str | None
+    # The history group of what was written, to undo it by; none in a fill run, whose
+    # items are grouped by the run.
+    group_id: uuid.UUID | None = None
     pictures: int = 0
     problems: list[str] = field(default_factory=list)
 
@@ -145,7 +144,6 @@ class ApplyAllSources(
         settings: ProviderSettings,
         item_types: ItemTypes,
         item_fields: ItemFields,
-        store: ShortLivedStore,
         pictures: ItemPictures,
         save_picture: SaveSourcePicture,
         outlines: AreaOutlines | None = None,
@@ -154,7 +152,6 @@ class ApplyAllSources(
         self._outlines = outlines
         self._reader = SourceReader(registry, settings, item_types)
         self._item_fields = item_fields
-        self._store = store
         self._pictures = pictures
         self._save_picture = save_picture
 
@@ -207,7 +204,7 @@ class ApplyAllSources(
                 version = written.version
             gave = contributions(rows, values)
             unused = {added.key for added in command.new_fields} - set(targets)
-            links = await self._record(
+            await self._record(
                 repos,
                 command,
                 found,
@@ -221,20 +218,9 @@ class ApplyAllSources(
             await self._uow.commit()
         files, problems = await self._keep_pictures(command, actor, group)
         if files:
-            # Attaching files may move the item's version, which the undo has to match.
+            # Attaching files may move the item's version.
             current = await self._item_fields.get(command.item_id, scope=scope)
             version = current.version if current is not None else version
-        undo_id = await keep(
-            self._store,
-            UndoRecord(
-                owner_id=actor.id,
-                item_id=command.item_id,
-                version=version,
-                changes=build_undo(item, changes),
-                links=links,
-                files=tuple(files),
-            ),
-        )
         logger.debug(
             "sources applied",
             item_id=command.item_id,
@@ -244,7 +230,7 @@ class ApplyAllSources(
         return ApplyAllSourcesResult(
             version=version,
             applied=targets,
-            undo_id=undo_id,
+            group_id=group,
             pictures=len(files),
             problems=problems,
         )
@@ -325,12 +311,11 @@ class ApplyAllSources(
         actor: Actor,
         scope: ContentFilter,
         group: uuid.UUID | None,
-    ) -> tuple[LinkUndo, ...]:
+    ) -> None:
         """Keep on each match what its source gave, and remember the mappings.
 
         A source is matched if it gave something or the person chose its record.
         """
-        links: list[LinkUndo] = []
         mappings: dict[uuid.UUID, dict[str, dict[str, str]]] = {}
         for read in found.read:
             provider = read.source.provider
@@ -339,7 +324,7 @@ class ApplyAllSources(
             contributed = gave.get(provider, Contribution())
             chosen = {**contributed.mapping, **command.mappings.get(provider, {})}
             placed = {k: v for k, v in chosen.items() if v not in unused}
-            before = await record_on_link(
+            await record_on_link(
                 repos,
                 command.item_id,
                 read.source,
@@ -353,10 +338,8 @@ class ApplyAllSources(
                 own=own,
                 origin=Origin(run_id=command.run_id, group_id=group),
             )
-            links.append(LinkUndo(provider=provider, before=before))
             mappings.setdefault(read.source.type_id, {})[provider] = placed
         for type_id, by_provider in mappings.items():
             await remember_mappings(
                 repos, type_id, by_provider, own=own, actor=actor, scope=scope
             )
-        return tuple(links)

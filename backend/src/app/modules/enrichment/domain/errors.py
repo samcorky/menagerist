@@ -73,10 +73,6 @@ class LinkNotFoundError(NotFoundError):
     """Raised when an item is not matched to a source."""
 
 
-class UndoUnavailableError(NotFoundError):
-    """Raised when an undo has run out, was used, or is not for this item or person."""
-
-
 class RunNotFoundError(NotFoundError):
     """Raised when a run does not exist or belongs to someone else."""
 

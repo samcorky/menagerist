@@ -233,7 +233,6 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "enrichment.SearchCandidates",
         "enrichment.SetTypeSources",
         "enrichment.TakeBackField",
-        "enrichment.UndoReview",
         "enrichment.UndoLinkChange",
         "enrichment.UnlinkItem",
         "enrichment.RejectMatch",

@@ -13,7 +13,6 @@ from app.modules.enrichment.domain.review import (
     build_changes,
     build_rows,
 )
-from app.modules.enrichment.domain.undo import build_undo
 from app.shared_kernel.errors import ValidationError
 
 ITEM = ItemSnapshot(
@@ -91,18 +90,6 @@ def test_only_a_new_field_that_gets_a_value_is_added() -> None:
     assert changes.new_fields == (WRITERS,)
 
 
-def test_undoing_it_puts_the_items_own_fields_back_as_they_were() -> None:
-    """Even when it had none."""
-    item = ITEM.with_new_fields([WRITERS])
-    changes = build_changes(item, {"written_by": ["Herbert"]})
-
-    undo = build_undo(item, changes)
-
-    assert undo.own_schema == {"type": "object", "properties": {}}
-    assert undo.attributes == {}
-    assert build_undo(item, build_changes(item, {"pages": 3})).own_schema is None
-
-
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
@@ -127,13 +114,12 @@ def test_the_kinds_a_value_could_be_kept_as_best_first(
 
 
 def test_the_fields_the_item_already_has_of_its_own_are_kept() -> None:
-    """Adding one, and undoing that, leaves them."""
+    """Adding one leaves them."""
     own = {"type": "object", "properties": {"note": {"title": "Note"}}}
     item = replace(ITEM, own_schema=own).with_new_fields([WRITERS])
     changes = build_changes(item, {"written_by": ["Herbert"]})
 
     assert changes.own_schema == own
-    assert build_undo(item, changes).own_schema == own
 
 
 def test_a_place_can_be_kept_as_a_location_or_as_words() -> None:

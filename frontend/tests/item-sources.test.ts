@@ -204,7 +204,7 @@ describe('enrichSummary', () => {
 		skipped: [],
 		filled_by: { films: 3 },
 		review: {},
-		undo_id: 'u',
+		group_id: 'u',
 		pictures: 0,
 		...over
 	});
@@ -262,7 +262,7 @@ describe('enrichSummary', () => {
 
 	it('says when there was nothing to fill', () => {
 		expect(
-			enrichSummary(result({ outcome: 'nothing_to_fill', applied: [], undo_id: null }), sources)
+			enrichSummary(result({ outcome: 'nothing_to_fill', applied: [], group_id: null }), sources)
 		).toEqual({ title: 'Nothing new to fill in', description: undefined });
 	});
 
@@ -271,7 +271,7 @@ describe('enrichSummary', () => {
 		expect(enrichSummary(result({ review: reasons }), sources).description).toBe(reasons.wiki);
 		expect(
 			enrichSummary(
-				result({ outcome: 'nothing_to_fill', applied: [], undo_id: null, review: reasons }),
+				result({ outcome: 'nothing_to_fill', applied: [], group_id: null, review: reasons }),
 				sources
 			).description
 		).toBe(reasons.wiki);
@@ -282,7 +282,7 @@ describe('enrichSummary', () => {
 			outcome: 'nothing_to_fill',
 			linked: ['films', 'wiki', 'books'],
 			applied: [],
-			undo_id: null,
+			group_id: null,
 			skipped: ['name']
 		});
 		expect(enrichSummary(linked, sources)).toEqual({
@@ -302,7 +302,7 @@ describe('enrichSummary', () => {
 			outcome: 'needs_review',
 			applied: [],
 			filled_by: {},
-			undo_id: null,
+			group_id: null,
 			review: {
 				films: 'No match at Film database yet.',
 				wiki: 'Wikidata has no saved mapping yet.'

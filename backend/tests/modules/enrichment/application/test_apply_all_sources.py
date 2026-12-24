@@ -61,8 +61,8 @@ from app.modules.enrichment.application.save_source_picture import SaveSourcePic
 from app.modules.enrichment.application.take_back_field import (
     TakeBackField,
     TakeBackFieldCommand,
+    TakeBackResult,
 )
-from app.modules.enrichment.application.undo_review import UndoReview, UndoReviewCommand
 from app.modules.enrichment.domain.combined_review import entry_key
 from app.modules.enrichment.domain.conversion import TargetKind
 from app.modules.enrichment.domain.errors import (
@@ -86,7 +86,6 @@ from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.errors import StaleVersionError, ValidationError
 from app.shared_kernel.field_hash import value_hash
-from app.shared_kernel.short_lived_store import InMemoryShortLivedStore
 
 if TYPE_CHECKING:
     from app.modules.enrichment.domain.enrichment_link import EnrichmentLink
@@ -168,7 +167,6 @@ class _World:
             ]
         )
         self.settings = InMemoryProviderSettings(["wiki", "films"])
-        self.store = InMemoryShortLivedStore()
         self.pictures = InMemoryItemPictures()
         self.save_picture = SaveSourcePicture(
             InMemoryAccessGuard(),
@@ -208,7 +206,6 @@ class _World:
             self.settings,
             self.item_types,
             self.items,
-            self.store,
             self.pictures,
             self.save_picture,
         ).handle(
@@ -371,22 +368,6 @@ async def test_where_the_fields_went_is_remembered_for_the_type() -> None:
     assert films.mapping == {"aka": "tags"}
 
 
-async def test_one_undo_puts_the_item_and_every_match_back() -> None:
-    """The matches the apply made are removed."""
-    world = _World()
-    await world.set_up()
-    result = await world.apply(("year", "films"), ("aka", None))
-    assert result.undo_id is not None
-
-    await UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
-    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
-
-    assert (await world.item()).attributes == {}
-    assert await world.link("wiki") is None
-    assert await world.link("films") is None
-
-
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
@@ -490,22 +471,6 @@ async def test_sending_it_to_a_field_of_the_type_forgets_the_items_own_choice() 
     assert (await _types_mappings(world))[0] == {"year": "name"}
 
 
-async def test_undo_puts_the_items_own_choices_back() -> None:
-    """As they were before the apply."""
-    world = await _own_field_world()
-    await world.apply(("nick", "wiki"), mappings={"wiki": {"year": "nick"}})
-    result = await world.apply(("name", "wiki"), mappings={"wiki": {"year": "name"}})
-    assert result.undo_id is not None
-
-    await UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
-    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
-
-    wiki = await world.link("wiki")
-    assert wiki is not None
-    assert wiki.own_mapping == {"year": "nick"}
-
-
 PEOPLE = NewField(key="people", label="People", kind=TargetKind.ORDERED_LIST)
 
 
@@ -590,20 +555,6 @@ async def test_a_new_field_left_unticked_is_neither_added_nor_remembered() -> No
     wiki = await world.link("wiki")
     assert wiki is not None
     assert wiki.own_mapping == {"crew": "people"}
-
-
-async def test_undo_removes_the_field_it_added() -> None:
-    """With its value."""
-    world = await _crew_world()
-    result = await world.apply(("people", None), new_fields=[PEOPLE])
-    assert result.undo_id is not None
-
-    await UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
-    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
-
-    item = await world.item()
-    assert ("people" in item.fields, item.attributes) == (False, {})
 
 
 WIKI_PICTURE = AcceptedPicture(provider="wiki", ref="wiki-1")
@@ -750,36 +701,6 @@ async def test_a_picture_that_cannot_be_kept_is_told_without_stopping_the_rest()
     assert (await world.item()).attributes == {"year": "1999"}
 
 
-async def test_undoing_deletes_the_pictures_the_apply_kept() -> None:
-    """The item is put back and the new files are removed."""
-    world = _World(saveable=("wiki",))
-    await world.set_up()
-    result = await world.apply(("year", "wiki"), pictures=[WIKI_PICTURE])
-    assert result.undo_id is not None
-
-    await UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
-    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
-
-    assert world.pictures.removed == [world.pictures.saved[0].file_id]
-    assert (await world.item()).attributes == {}
-
-
-async def test_undoing_an_apply_of_only_pictures_leaves_the_values_alone() -> None:
-    """There are no values to put back, so only the files go."""
-    world = _World(saveable=("wiki",))
-    await world.set_up()
-    result = await world.apply(pictures=[WIKI_PICTURE])
-    assert result.undo_id is not None
-
-    undone = await UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
-    ).handle(UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id), ALICE)
-
-    assert world.pictures.removed == [world.pictures.saved[0].file_id]
-    assert undone.version == result.version
-
-
 async def test_the_review_says_whether_the_item_has_a_cover() -> None:
     """So a picture kept as the cover is known to replace one."""
     world = _World(saveable=("wiki",))
@@ -792,10 +713,8 @@ async def test_the_review_says_whether_the_item_has_a_cover() -> None:
 
 async def _take_back(
     world: _World, target: str, provider: str = "wiki", actor: Actor = ALICE
-) -> object:
-    return await TakeBackField(
-        world.uow, InMemoryAccessGuard(), world.items, world.store
-    ).handle(
+) -> TakeBackResult:
+    return await TakeBackField(world.uow, InMemoryAccessGuard(), world.items).handle(
         TakeBackFieldCommand(item_id=ITEM, provider=provider, target=target), actor
     )
 
@@ -824,11 +743,12 @@ async def test_taking_back_a_field_records_the_link_forgetting_it() -> None:
     await world.apply(("year", "wiki"), ("length", "wiki"))
     before = len(_recorded(world))
 
-    await _take_back(world, "length")
+    result = await _take_back(world, "length")
 
     change = _recorded(world)[before]
     assert (change.action, change.provider) == (LinkAction.UPDATED, "wiki")
-    assert change.origin == Origin(cause="edit")
+    assert change.origin == Origin(cause="edit", group_id=result.group_id)
+    assert world.items.groups[-1] == result.group_id
     assert "fields.length" in change.changes
     assert "new" not in change.changes["fields.length"]
 
@@ -846,7 +766,7 @@ async def test_taking_back_one_field_clears_it_and_forgets_the_source_gave_it() 
     assert link is not None
     assert set(link.fields) == {"year"}
     assert link.external_id == "wiki-1"
-    assert result.undo_id is not None  # type: ignore[attr-defined]
+    assert result.group_id in world.items.groups
 
 
 async def test_a_list_loses_only_the_entries_the_source_gave() -> None:
@@ -864,26 +784,6 @@ async def test_a_list_loses_only_the_entries_the_source_gave() -> None:
     await _take_back(world, "aka")
 
     assert (await world.item()).attributes == {"aka": ["MTRX", "Mine"]}
-
-
-async def test_the_undo_of_a_take_back_puts_the_field_and_the_link_back() -> None:
-    """One undo, as for an apply."""
-    world = _World()
-    await world.set_up()
-    await world.apply(("year", "wiki"), ("length", "wiki"))
-    result = await _take_back(world, "length")
-
-    await UndoReview(
-        world.uow, InMemoryAccessGuard(), world.items, world.store, world.pictures
-    ).handle(
-        UndoReviewCommand(item_id=ITEM, undo_id=result.undo_id),  # type: ignore[attr-defined]
-        ALICE,
-    )
-
-    assert (await world.item()).attributes == {"year": "1999", "length": 136}
-    link = await world.link("wiki")
-    assert link is not None
-    assert set(link.fields) == {"year", "length"}
 
 
 async def test_a_value_the_person_changed_since_is_not_taken_back() -> None:

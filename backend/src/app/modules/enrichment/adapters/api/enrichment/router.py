@@ -39,7 +39,6 @@ from app.modules.enrichment.adapters.api.dependencies import (
     get_set_type_sources_use_case,
     get_suggest_item_matches_use_case,
     get_take_back_field_use_case,
-    get_undo_review_use_case,
     get_unlink_item_use_case,
 )
 from app.modules.enrichment.adapters.api.enrichment.schemas import (
@@ -56,7 +55,6 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     REVIEW_EXAMPLE,
     TAKE_BACK_EXAMPLE,
     TYPE_SOURCE_EXAMPLE,
-    UNDO_EXAMPLE,
     ApplyComparisonRequest,
     ApplyComparisonResponse,
     ApplyReviewRequest,
@@ -87,8 +85,6 @@ from app.modules.enrichment.adapters.api.enrichment.schemas import (
     SourceSearchRequest,
     TakeBackResponse,
     TypeSourceResponse,
-    UndoReviewRequest,
-    UndoReviewResponse,
     link_response,
 )
 from app.modules.enrichment.application.apply_all_sources import ApplyAllSources
@@ -156,7 +152,6 @@ from app.modules.enrichment.application.take_back_field import (
     TakeBackField,
     TakeBackFieldCommand,
 )
-from app.modules.enrichment.application.undo_review import UndoReview
 from app.modules.enrichment.application.unlink_item import UnlinkItem, UnlinkItemCommand
 from app.modules.enrichment.domain.errors import (
     ItemNotFoundError,
@@ -168,7 +163,6 @@ from app.modules.enrichment.domain.errors import (
     SourceNotUsedError,
     StorageNotAllowedError,
     TypeNotFoundError,
-    UndoUnavailableError,
     UnknownProviderError,
     UnknownRecordKindError,
 )
@@ -967,7 +961,7 @@ async def apply_item_comparison(
     The sources are read again, and the item is written once, checked against the
     version from the review: if it has changed since, nothing is written and the
     answer is 409. Each source matched keeps what it gave, and the whole apply can be
-    undone with the token returned.
+    undone from the item's history, together, by the group returned.
     """
     result = await use_case.handle(payload.to_command(item_id), actor)
     return ApplyComparisonResponse.from_domain(result)
@@ -999,7 +993,7 @@ async def enrich_item(
     one record, and its type has a saved mapping. Only fields the item leaves empty are
     written; where a source differs from a value already there, the field is listed in
     `skipped`. Sources that are not certain are listed in `review`. The whole go can be
-    undone with the token returned.
+    undone from the item's history, together, by the group returned.
     """
     result = await use_case.handle(EnrichNowCommand(item_id=item_id), actor)
     return EnrichNowResponse.from_domain(result)
@@ -1085,44 +1079,10 @@ async def take_back_source_field(
     Only while the field still holds what the source gave: a value the person has
     changed since is theirs, and the answer is 409. A list loses only the entries the
     source gave. The match forgets that the source gave the field, so the next review
-    sees it as new. The `undo_id` returned puts the field and the match back, as an
+    sees it as new. The `group_id` returned puts the field and the match back, as an
     apply's does. A name cannot be taken back.
     """
     result = await use_case.handle(
         TakeBackFieldCommand(item_id=item_id, provider=provider, target=target), actor
     )
     return TakeBackResponse.from_domain(result)
-
-
-@router.post(
-    "/items/{item_id}/undo",
-    response_model=UndoReviewResponse,
-    operation_id="undo_review",
-    responses={
-        200: {"content": {"application/json": {"example": UNDO_EXAMPLE}}},
-        **error_response(
-            ItemNotFoundError, detail=f"Item {_TYPE_ID_EXAMPLE} not found"
-        ),
-        **error_response(UndoUnavailableError, detail="This can no longer be undone."),
-        **error_response(
-            StaleVersionError,
-            detail="This item has changed since, so it was left alone.",
-        ),
-    },
-)
-async def undo_review(
-    item_id: NodeId,
-    payload: UndoReviewRequest,
-    use_case: Annotated[UndoReview, Depends(get_undo_review_use_case)],
-    actor: Annotated[Actor, Depends(get_current_actor)],
-) -> UndoReviewResponse:
-    """Put an item back as it was before an apply.
-
-    The `undo_id` the apply returned works once, within an hour, for the person and
-    the item it was made for, and only while the item is still as the apply left it:
-    if it has changed since, nothing is touched and the answer is 409. A match the
-    apply made is removed, one it changed is put back. Where fields were remembered
-    for the item's type is left as it is.
-    """
-    result = await use_case.handle(payload.to_command(item_id), actor)
-    return UndoReviewResponse.from_domain(result)

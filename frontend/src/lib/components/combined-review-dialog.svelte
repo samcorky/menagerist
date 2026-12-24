@@ -239,7 +239,7 @@
 		}
 		onOpenChange(false);
 		onChanged();
-		announceApplied(itemId, count, result.data.undo_id, onChanged, {
+		announceApplied(itemId, count, result.data.group_id, onChanged, {
 			title: appliedWords(count, result.data.pictures)
 		});
 		for (const problem of result.data.problems) {

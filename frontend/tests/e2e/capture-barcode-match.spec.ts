@@ -78,7 +78,7 @@ async function mock(page: Page, records: ReturnType<typeof edition>[]) {
 				skipped: [],
 				filled_by: {},
 				review: {},
-				undo_id: null,
+				group_id: null,
 				pictures: 0
 			}
 		});

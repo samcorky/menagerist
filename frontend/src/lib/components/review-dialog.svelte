@@ -203,7 +203,7 @@
 		}
 		onOpenChange(false);
 		onChanged();
-		announceApplied(itemId, count, result.data.undo_id, onChanged);
+		announceApplied(itemId, count, result.data.group_id, onChanged);
 	}
 
 	const hasEmpty = $derived(!!review?.rows.some((r) => r.target !== null && r.status === 'new'));
