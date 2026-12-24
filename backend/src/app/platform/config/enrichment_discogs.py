@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import Field, SecretStr
 
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Duration, within
+from app.platform.config._types import Duration, DurationConstraints
 from app.platform.config.enrichment import EnrichmentProviderSettings
 
 
@@ -35,7 +35,7 @@ class DiscogsSettings(
     ] = False
     cache_ttl: Annotated[
         Duration,
-        within("0 h", "6 h"),
+        DurationConstraints(ge="0 h", le="6 h"),
         Field(
             title="Keep lookups for",
             description=(

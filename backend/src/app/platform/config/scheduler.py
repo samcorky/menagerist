@@ -8,7 +8,7 @@ from pydantic_settings import SettingsConfigDict
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import CSV, Duration, within
+from app.platform.config._types import CSV, Duration, DurationConstraints
 from app.platform.units import duration_of
 
 
@@ -30,21 +30,21 @@ class SchedulerSettings(
     ] = 100
     worker_heartbeat_timeout: Annotated[
         Duration,
-        within("1 s"),
+        DurationConstraints(ge="1 s"),
         Field(
             description=(
                 "How long without a worker heartbeat before liveness checks warn, "
-                + "written as a time such as 5 min. At least 1 s."
+                + "written as a time such as 5 min."
             ),
         ),
     ] = "300 s"
     worker_heartbeat_interval: Annotated[
         Duration,
-        within("1 s"),
+        DurationConstraints(ge="1 s"),
         Field(
             description=(
                 "How long between the worker's liveness heartbeats, written as a time "
-                + "such as 60 s. At least 1 s."
+                + "such as 60 s."
             ),
         ),
     ] = "60 s"

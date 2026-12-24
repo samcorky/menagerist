@@ -85,5 +85,8 @@ def inline_schema(schema: JsonObject) -> JsonObject:
     definitions = schema.get("$defs", {})
     while "$ref" in schema:
         target = definitions[schema["$ref"].rsplit("/", 1)[-1]]
-        schema = {**target, **{k: v for k, v in schema.items() if k != "$ref"}}
+        own = {k: v for k, v in schema.items() if k != "$ref"}
+        # Both sides may carry hints: a type's own, and a field's added to them.
+        hints = {**target.get("x-menagerist", {}), **own.get("x-menagerist", {})}
+        schema = {**target, **own, **({"x-menagerist": hints} if hints else {})}
     return {k: v for k, v in schema.items() if k != "$defs"}

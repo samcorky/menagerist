@@ -5,7 +5,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, Duration, WholeDays, within
+from app.platform.config._types import Cron, Duration, DurationConstraints
 
 
 class RetentionSettings(
@@ -15,12 +15,11 @@ class RetentionSettings(
 
     deleted_ttl: Annotated[
         Duration,
-        within("1 days"),
-        WholeDays,
+        DurationConstraints(ge="1 days", multiple_of="1 days"),
         Field(
             description=(
                 "How long deleted content stays recoverable before it is purged, "
-                + "written as a time such as 30 days. At least 1 day."
+                + "written as a time such as 30 days."
             ),
         ),
     ] = "30 days"

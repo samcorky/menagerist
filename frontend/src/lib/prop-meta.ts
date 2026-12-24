@@ -10,6 +10,10 @@ export type PropertyMeta = {
 	display?: string;
 	/** A `units` setting's shipped list of units (see `field-types/units`). */
 	units?: string;
+	/** A `units` setting's limits, written as times in its units: least, most, and a step it must be a multiple of. */
+	ge?: string;
+	le?: string;
+	multipleOf?: string;
 	/** A `quantity` field's own units, as a list to pick from; unset means any text. */
 	unitList?: { key: string; factor?: number }[];
 	/** A location field's map: on the page, or behind a button. */

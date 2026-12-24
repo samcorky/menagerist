@@ -31,6 +31,7 @@ from app.platform.config._fields import (
     field_adapter,
     group_name,
     group_title,
+    inline_schema,
     unwrap,
 )
 from app.platform.config._markers import Internal, Scope, Tunable
@@ -219,6 +220,21 @@ def _describe(
     return _describe_scalar(schema)
 
 
+def _time_limits(hints: JsonObject) -> list[str]:
+    """Return the limits a time setting is held to, as allowed-value phrases."""
+    low, high = hints.get("ge"), hints.get("le")
+    phrases = []
+    if low and high:
+        phrases.append(f"between {_code(low)} and {_code(high)}")
+    elif low:
+        phrases.append(f"at least {_code(low)}")
+    elif high:
+        phrases.append(f"at most {_code(high)}")
+    if step := hints.get("multipleOf"):
+        phrases.append(f"a multiple of {_code(step)}")
+    return phrases
+
+
 def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
     hints = schema.get("x-menagerist", {})
     allowed: list[str] = []
@@ -228,7 +244,10 @@ def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
         keys = shipped_unit_lists()[hints["units"]].keys
         noun, example = _UNIT_WORDS[hints["units"]]
         label = f"{noun} ({', '.join(keys)})"
-        return [label], [f"a number and a unit, such as `{example}`"]
+        return [label], [
+            f"a number and a unit, such as `{example}`",
+            *_time_limits(hints),
+        ]
     label = _FORMAT_TYPES.get(
         schema.get("format", ""), _JSON_TYPES.get(schema.get("type", ""), "text")
     )
@@ -252,6 +271,18 @@ def _text(value: object) -> str:
     return str(value)
 
 
+def _with_type_hints(schema: JsonObject) -> JsonObject:
+    """Bring a type's own `x-menagerist` hints in when a field adds some to them.
+
+    A time setting's limits sit beside a `$ref` to its `Duration` type, whose hints
+    say it is a time; the two have to be read together.
+    """
+    target = schema.get("$defs", {}).get(schema.get("$ref", "").rsplit("/", 1)[-1])
+    if target and "x-menagerist" in target and "x-menagerist" in schema:
+        return inline_schema(schema)
+    return schema
+
+
 def _entry(group_type: type[MenageristBaseSettings], name: str) -> SettingEntry:
     field = group_type.model_fields[name]
     adapter: TypeAdapter[object] = field_adapter(field)
@@ -259,7 +290,7 @@ def _entry(group_type: type[MenageristBaseSettings], name: str) -> SettingEntry:
         schema = adapter.json_schema(by_alias=False)
     except PydanticInvalidForJsonSchema:
         schema = {}
-    types, allowed = _describe(schema)
+    types, allowed = _describe(_with_type_hints(schema))
     sensitive = _is_sensitive(field, schema)
     raw = field.get_default(call_default_factory=True)
     # A path dumps with the host's separators; the reference is the same on every OS.

@@ -12,7 +12,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Duration, within
+from app.platform.config._types import Duration, DurationConstraints
 
 PROVIDER_GROUP_PREFIX = "enrichment_"
 
@@ -33,13 +33,13 @@ class EnrichmentProviderSettings(MenageristBaseSettings, section="Enrichment sou
     ] = False
     cache_ttl: Annotated[
         Duration,
-        within("0 h", "30 days"),
+        DurationConstraints(ge="0 h", le="30 days"),
         Field(
             title="Keep lookups for",
             description=(
                 "How long a search or a fetched record is remembered, so the same "
                 + "lookup does not contact the source again, written as a time such "
-                + "as 24 h. 0 h turns the cache off; 30 days at most."
+                + "as 24 h. 0 h turns the cache off."
             ),
         ),
         Tunable(),

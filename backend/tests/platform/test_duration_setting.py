@@ -5,11 +5,12 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Annotated
 
 import pytest
-from pydantic import Field, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
 from pydantic_settings import BaseSettings
 
 from app.platform.config import BackupSettings, RetentionSettings
-from app.platform.config._types import Duration, within
+from app.platform.config._fields import inline_schema
+from app.platform.config._types import Duration, DurationConstraints
 from app.platform.units import duration_of, normalise_duration
 
 if TYPE_CHECKING:
@@ -17,7 +18,9 @@ if TYPE_CHECKING:
 
 
 class _Settings(BaseSettings):
-    span: Annotated[Duration, within("1 h", "30 days")] = Field(default="24 h")
+    span: Annotated[Duration, DurationConstraints(ge="1 h", le="30 days")] = Field(
+        default="24 h"
+    )
 
 
 @pytest.mark.parametrize(
@@ -93,12 +96,48 @@ def test_the_settings_import_without_the_shared_data_directory(
 
 
 @pytest.mark.parametrize("value", ["36 h", "1.5 days"])
-def test_a_time_applied_in_whole_days_refuses_a_part_of_a_day(
+def test_a_time_that_must_be_a_multiple_refuses_a_part_of_one(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     """`36 h` would be dropped to a day, so it is refused."""
     monkeypatch.setenv("MENAGERIST_RETENTION_DELETED_TTL", value)
-    with pytest.raises(ValidationError, match="whole number of days"):
+    with pytest.raises(ValidationError, match="multiple of 1 days"):
         RetentionSettings()
     monkeypatch.setenv("MENAGERIST_RETENTION_DELETED_TTL", "48 h")
     assert RetentionSettings().deleted_ttl == "48 h"
+
+
+def test_constraints_that_limit_nothing_are_refused() -> None:
+    """Constraints with no limit are a mistake, so declaring them fails."""
+    with pytest.raises(ValueError, match="at least one limit"):
+        DurationConstraints()
+
+
+@pytest.mark.parametrize(
+    ("constraints", "text", "message"),
+    [
+        (DurationConstraints(ge="1 h"), "30 min", "at least 1 h"),
+        (DurationConstraints(le="1 h"), "90 min", "at most 1 h"),
+        (DurationConstraints(ge="1 h", le="2 h"), "3 h", "between 1 h and 2 h"),
+        (DurationConstraints(multiple_of="1 h"), "90 min", "multiple of 1 h"),
+    ],
+)
+def test_each_limit_is_named_in_its_message(
+    constraints: DurationConstraints, text: str, message: str
+) -> None:
+    """The message says which limit was missed, in the units it was written in."""
+    with pytest.raises(ValueError, match=message):
+        constraints.check(text)
+
+
+def test_the_limits_are_written_to_the_property_schema() -> None:
+    """The generated reference reads them from `x-menagerist`, with the type's own."""
+    adapter = TypeAdapter(
+        Annotated[Duration, DurationConstraints(ge="1 h", le="30 days")]
+    )
+    assert inline_schema(adapter.json_schema())["x-menagerist"] == {
+        "kind": "units",
+        "units": "duration",
+        "ge": "1 h",
+        "le": "30 days",
+    }

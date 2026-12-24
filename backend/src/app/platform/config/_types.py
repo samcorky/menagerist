@@ -1,8 +1,9 @@
 """Validated setting value types; each is kept as the string the consumer needs."""
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 from zoneinfo import available_timezones
 
 from cronsim import CronSim, CronSimError
@@ -10,6 +11,8 @@ from pydantic import (
     AfterValidator,
     AnyHttpUrl,
     BeforeValidator,
+    GetCoreSchemaHandler,
+    GetJsonSchemaHandler,
     IPvAnyAddress,
     IPvAnyNetwork,
     ValidateAs,
@@ -25,6 +28,10 @@ from app.platform.units import (
     normalise_data_size,
     normalise_duration,
 )
+
+if TYPE_CHECKING:
+    from pydantic.json_schema import JsonSchemaValue
+    from pydantic_core import CoreSchema
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -148,33 +155,62 @@ type Duration = Annotated[
 ]
 
 
-def within(low: str, high: str | None = None) -> AfterValidator:
-    """Limit a `Duration` to `low` and, if given, `high`, each written as a time."""
+@dataclass(frozen=True, kw_only=True)
+class DurationConstraints:
+    """Limits for a `Duration`, written as times: `ge`, `le` and `multiple_of`.
 
-    def check(value: str) -> str:
-        # Read the limits here, not when the class is defined: the shared units file
-        # is not always reachable at import time (the image's schema dump).
-        floor = duration_of(low)
-        ceiling = None if high is None else duration_of(high)
-        taken: timedelta = duration_of(value)
-        if taken < floor or (ceiling is not None and taken > ceiling):
-            span = f"at least {low}" if high is None else f"between {low} and {high}"
+    The names follow `Field(ge=, le=, multiple_of=)`, which cannot be used here
+    because the value is kept as text. They are read when a value is checked, not when
+    the class is defined: the shared units file is not always reachable at import time
+    (the image's schema dump). The same limits go into the property's `x-menagerist`
+    data, so the generated reference states them.
+    """
+
+    ge: str | None = None
+    le: str | None = None
+    multiple_of: str | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse constraints that constrain nothing."""
+        if self.ge is None and self.le is None and self.multiple_of is None:
+            raise ValueError("DurationConstraints needs at least one limit")
+
+    def check(self, value: str) -> str:
+        """Return `value` when it meets every limit, or raise `ValueError`."""
+        taken = duration_of(value)
+        floor = None if self.ge is None else duration_of(self.ge)
+        ceiling = None if self.le is None else duration_of(self.le)
+        if (floor is not None and taken < floor) or (
+            ceiling is not None and taken > ceiling
+        ):
+            if self.ge is None:
+                span = f"at most {self.le}"
+            elif self.le is None:
+                span = f"at least {self.ge}"
+            else:
+                span = f"between {self.ge} and {self.le}"
             raise ValueError(f"must be {span}")
+        if self.multiple_of is not None and taken % duration_of(self.multiple_of):
+            raise ValueError(f"must be a multiple of {self.multiple_of}")
         return value
 
-    return AfterValidator(check)
+    def __get_pydantic_core_schema__(
+        self, source: type[Any], handler: GetCoreSchemaHandler
+    ) -> CoreSchema:
+        """Check the value after the `Duration` type has read it."""
+        return AfterValidator(self.check).__get_pydantic_core_schema__(source, handler)
 
-
-def whole_days(value: str) -> str:
-    """Refuse a time that is not a whole number of days, such as `36 h`.
-
-    The settings that use it are applied in whole days, so a part of a day would be
-    dropped without a word.
-    """
-    if duration_of(value) % timedelta(days=1):
-        raise ValueError("must be a whole number of days")
-    return value
-
-
-# Add it after `within`, for a time that is applied in whole days.
-WholeDays = AfterValidator(whole_days)
+    def __get_pydantic_json_schema__(
+        self, schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        """Write the limits to the property's `x-menagerist` data."""
+        json_schema = handler(schema)
+        limits = {
+            "ge": self.ge,
+            "le": self.le,
+            "multipleOf": self.multiple_of,
+        }
+        json_schema.setdefault("x-menagerist", {}).update(
+            {name: limit for name, limit in limits.items() if limit is not None}
+        )
+        return json_schema
