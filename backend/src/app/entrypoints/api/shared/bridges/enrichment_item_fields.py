@@ -223,6 +223,7 @@ class GraphItemFields:
         expected_version: datetime,
         actor: Actor,
         run_id: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes` through the item update, which checks the version.
 
@@ -247,6 +248,7 @@ class GraphItemFields:
                 expected_version=expected_version,
                 cause=ChangeCause.ENRICHMENT,
                 run_id=run_id,
+                group_id=group_id,
             ),
             actor,
         )
@@ -317,6 +319,7 @@ class SessionItemFields(SessionItemValues):
         expected_version: datetime,
         actor: Actor,
         run_id: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes` as `GraphItemFields` does."""
         async with self._factory() as session:
@@ -327,6 +330,7 @@ class SessionItemFields(SessionItemValues):
                 expected_version=expected_version,
                 actor=actor,
                 run_id=run_id,
+                group_id=group_id,
             )
 
 

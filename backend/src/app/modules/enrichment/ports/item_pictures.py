@@ -42,11 +42,13 @@ class ItemPictures(Protocol):
         *,
         field_key: str | None,
         as_cover: bool,
+        group_id: uuid.UUID | None = None,
     ) -> uuid.UUID:
         """Attach the picture to the item and return the new file's id.
 
         It goes in the set `field_key` names (none: the default set), and becomes the
-        item's cover when `as_cover`.
+        item's cover when `as_cover`. `group_id` names the applied review it is kept
+        for, so the history can undo them together.
 
         Raises:
             NotFoundError: If the item cannot be seen or changed.

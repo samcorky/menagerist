@@ -47,11 +47,11 @@ class InMemoryHistoryRepository:
     async def list_for_run(
         self, run_id: uuid.UUID, *, scope: ContentFilter
     ) -> builtins.list[HistoryEntry]:
-        """Every entry in `scope` made in one bulk run, oldest first."""
+        """Every entry in `scope` of one bulk run or one group, oldest first."""
         found = [
             entry
             for entry in self._entries
-            if entry.run_id == run_id and scope.covers(entry.owner_id)
+            if run_id in (entry.run_id, entry.group_id) and scope.covers(entry.owner_id)
         ]
         return sorted(found, key=lambda entry: (entry.at, entry.id))
 

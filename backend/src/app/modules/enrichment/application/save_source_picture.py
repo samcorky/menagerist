@@ -40,6 +40,8 @@ class SaveSourcePictureCommand:
     ref: str
     field_key: str | None
     as_cover: bool
+    # The applied review this is kept for, to be undone together with it.
+    group_id: uuid.UUID | None = None
 
 
 class SaveSourcePicture(UseCase[SaveSourcePictureCommand, uuid.UUID]):
@@ -95,6 +97,7 @@ class SaveSourcePicture(UseCase[SaveSourcePictureCommand, uuid.UUID]):
             ),
             field_key=command.field_key,
             as_cover=command.as_cover,
+            group_id=command.group_id,
         )
         logger.info(
             "source picture saved",

@@ -112,16 +112,18 @@
 			entry.subject_kind === 'media' ||
 			entry.subject_kind === 'enrichment_link');
 
-	// A bulk action, or an applied fill run, can be undone as a whole from any entry of it
-	// that has not been put back.
+	// A bulk action, an applied fill run or a review applied by hand can be undone as a whole
+	// from any entry of it that has not been put back.
+	const groupOf = (entry: HistoryEntryResponse) => entry.run_id ?? entry.group_id ?? null;
 	const canUndoRun = (entry: HistoryEntryResponse) =>
 		(entry.cause === 'bulk' || entry.cause === 'enrichment') &&
-		entry.run_id !== null &&
+		groupOf(entry) !== null &&
 		canUndo(entry);
 
 	async function undoRun(entry: HistoryEntryResponse) {
-		if (!entry.run_id) return;
-		const result = await undoBulkRun({ path: { bulk_run_id: entry.run_id } });
+		const group = groupOf(entry);
+		if (!group) return;
+		const result = await undoBulkRun({ path: { bulk_run_id: group } });
 		if (result.error || !result.data) {
 			toast.error("Couldn't undo that bulk action");
 			return;

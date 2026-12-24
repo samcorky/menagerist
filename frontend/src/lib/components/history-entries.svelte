@@ -131,7 +131,7 @@
 				{#if confirmingRun === entry.id}
 					<div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
 						<span>
-							Put back everything this bulk action changed, where it has not changed since?
+							Put back everything changed together with this, where it has not changed since?
 						</span>
 						<Button type="button" size="sm" disabled={working} onclick={() => void undoRun(entry)}>
 							{working ? 'Undoing…' : 'Undo all'}
@@ -155,7 +155,7 @@
 						onclick={() => (confirmingRun = entry.id)}
 					>
 						<Undo2 class="size-3.5" aria-hidden="true" />
-						Undo the whole bulk action
+						Undo everything changed together
 					</Button>
 				{/if}
 			{/if}

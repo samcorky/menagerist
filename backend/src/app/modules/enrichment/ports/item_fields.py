@@ -34,11 +34,13 @@ class ItemFields(ItemValues, Protocol):
         expected_version: datetime,
         actor: Actor,
         run_id: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
     ) -> ItemSnapshot:
         """Write `changes` to the item and return it as it now is.
 
         `run_id` names the fill run the write belongs to, so the item's history
-        can undo the whole run together.
+        can undo the whole run together. `group_id` names the review applied by hand
+        that it belongs to, to be undone together without counting as a run.
 
         Raises:
             StaleVersionError: If the item's version is not `expected_version`,

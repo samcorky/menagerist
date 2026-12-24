@@ -149,7 +149,7 @@ test('a bulk action can be undone from any item it touched', async ({ page, requ
 	await card.getByRole('button', { name: 'Show' }).click();
 	const newest = card.getByRole('listitem').first();
 	await expect(newest).toContainText('You, in a bulk action');
-	await newest.getByRole('button', { name: 'Undo the whole bulk action' }).click();
+	await newest.getByRole('button', { name: 'Undo everything changed together' }).click();
 	const shots = process.env.SHOTS_DIR;
 	if (shots) await card.screenshot({ path: `${shots}/desktop-history-undo-run.png` });
 	await newest.getByRole('button', { name: 'Undo all' }).click();

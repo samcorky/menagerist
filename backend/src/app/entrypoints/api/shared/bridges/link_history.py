@@ -42,6 +42,7 @@ class GraphLinkHistory:
                 cause=ChangeCause(change.origin.cause),
                 run_id=change.origin.run_id,
                 undoes=change.origin.undoes,
+                group_id=change.origin.group_id,
             )
         )
 

@@ -660,6 +660,39 @@ async def test_ticked_pictures_are_kept_with_the_fields() -> None:
     assert (await world.item()).attributes == {"year": "1999"}
 
 
+async def test_an_apply_by_hand_is_one_group_in_the_history() -> None:
+    """The item's values, its links and its pictures share a group to undo together."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+
+    await world.apply(
+        ("year", "wiki"),
+        pictures=[AcceptedPicture(provider="wiki", ref="wiki-1")],
+    )
+
+    [group] = set(world.items.groups)
+    assert group is not None
+    assert {change.origin.group_id for change in _recorded(world)} == {group}
+    assert [kept.group_id for kept in world.pictures.saved] == [group]
+
+
+async def test_an_apply_in_a_run_is_grouped_by_the_run_alone() -> None:
+    """A run's items already share the run, so there is no group of their own."""
+    world = _World(saveable=("wiki",))
+    await world.set_up()
+    run_id = uuid.uuid7()
+
+    await world.apply(
+        ("year", "wiki"),
+        pictures=[AcceptedPicture(provider="wiki", ref="wiki-1")],
+        run_id=run_id,
+    )
+
+    assert world.items.groups == [None]
+    assert {change.origin.group_id for change in _recorded(world)} == {None}
+    assert [kept.group_id for kept in world.pictures.saved] == [None]
+
+
 async def test_pictures_can_be_applied_alone() -> None:
     """With no field ticked, only the picture is kept and the item's values stay."""
     world = _World(saveable=("wiki",))

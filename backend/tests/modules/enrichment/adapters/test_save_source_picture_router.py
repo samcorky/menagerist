@@ -58,6 +58,7 @@ class _Pictures:
         *,
         field_key: str | None,
         as_cover: bool,
+        group_id: uuid.UUID | None = None,
     ) -> uuid.UUID:
         self.saved.append((item_id, picture, field_key, as_cover))
         return FILE

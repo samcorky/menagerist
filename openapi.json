@@ -61313,6 +61313,19 @@
             "title": "Undoes",
             "description": "For an undo, the entry whose changes it put back; else null."
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id",
+            "description": "Shared by the entries of one applied review, which can be undone together; else null."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
