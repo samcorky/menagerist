@@ -49,7 +49,7 @@ async def test_global_prune_expires_inactive_users_exports() -> None:
     root.user_stores[owner] = user
     expired = await _export(user, timedelta(hours=3))
     recent = await _export(user, timedelta(minutes=30))
-    prune = PruneBackups(root, get_access_guard(), user_export_ttl_hours=2)
+    prune = PruneBackups(root, get_access_guard(), user_export_ttl=timedelta(hours=2))
     report = await prune.handle(PruneBackupsCommand(dry_run=True), SYSTEM_ACTOR)
     expected = [f"users/{owner}/instance/{expired.id}.tar.gz"]
     assert report.user_exports_removed == expected

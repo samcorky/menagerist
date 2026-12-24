@@ -163,14 +163,12 @@ test('turning a source on opens its panel after a save and shows it is on', asyn
 
 test('a link to a setting inside a shut panel opens it', async ({ page }) => {
 	await page.goto(
-		'/settings/server?section=enrichment-sources#setting-enrichment_musicbrainz.cache_hours'
+		'/settings/server?section=enrichment-sources#setting-enrichment_musicbrainz.cache_ttl'
 	);
 	const panel = page.getByRole('group', { name: 'MusicBrainz', exact: true });
 
-	await expect(panel.getByLabel('Keep lookups for (hours)', { exact: true })).toBeVisible();
-	await expect(
-		page.locator(String.raw`#setting-enrichment_musicbrainz\.cache_hours`)
-	).toBeFocused();
+	await expect(panel.getByLabel('Keep lookups for amount', { exact: true })).toBeVisible();
+	await expect(page.locator(String.raw`#setting-enrichment_musicbrainz\.cache_ttl`)).toBeFocused();
 });
 
 test('an administrator clears the cached lookups of one source or of all, and is told how many went', async ({
@@ -294,4 +292,41 @@ test('a size is set as an amount and a unit, kept across a reload and reset', as
 	await card.getByRole('button', { name: 'Reset to default' }).click();
 	await expect(page.getByLabel('Low backup space warning amount')).toHaveValue('1');
 	await expect(page.getByLabel('Low backup space warning unit')).toHaveValue('GiB');
+});
+
+test('a time is set as an amount and a unit, kept across a reload and reset', async ({ page }) => {
+	await page.goto('/settings/server');
+	const card = page.getByRole('listitem').filter({
+		has: page.getByRole('heading', { name: 'Data export lifetime', exact: true })
+	});
+	await expect(page.getByLabel('Data export lifetime amount')).toHaveValue('24');
+	await expect(page.getByLabel('Data export lifetime unit')).toHaveValue('h');
+
+	await page.getByLabel('Data export lifetime amount').fill('2');
+	await page.getByLabel('Data export lifetime unit').selectOption('days');
+	await card.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/desktop-time-setting.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/phone-time-setting.png` });
+		await page.setViewportSize({ width: 1280, height: 800 });
+	}
+
+	await page.reload();
+	await expect(page.getByLabel('Data export lifetime amount')).toHaveValue('2');
+	await expect(page.getByLabel('Data export lifetime unit')).toHaveValue('days');
+
+	// Under the floor of an hour the server refuses it, and says so.
+	await page.getByLabel('Data export lifetime amount').fill('30');
+	await page.getByLabel('Data export lifetime unit').selectOption('min');
+	await card.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText(/between 1 h and 3650 days/)).toBeVisible();
+
+	await card.getByRole('button', { name: 'Reset to default' }).click();
+	await expect(page.getByLabel('Data export lifetime amount')).toHaveValue('24');
+	await expect(page.getByLabel('Data export lifetime unit')).toHaveValue('h');
 });

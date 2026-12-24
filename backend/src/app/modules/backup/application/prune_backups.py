@@ -40,13 +40,13 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
         *,
         keep_last: int = 7,
         pre_migration_keep: int = 3,
-        user_export_ttl_hours: int = 24,
+        user_export_ttl: timedelta = timedelta(hours=24),
     ) -> None:
         self._guard = guard
         self._store = store
         self._keep_last = keep_last
         self._pre_migration_keep = pre_migration_keep
-        self._user_export_ttl = timedelta(hours=user_export_ttl_hours)
+        self._user_export_ttl = user_export_ttl
 
     def _limits(self, request: PruneBackupsCommand) -> tuple[int, int]:
         ordinary = self._keep_last if request.keep_last is None else request.keep_last

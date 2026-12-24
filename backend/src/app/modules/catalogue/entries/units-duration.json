@@ -1,0 +1,10 @@
+{
+  "id": "units-duration",
+  "title": "Duration",
+  "description": "Seconds, minutes, hours and days.",
+  "section": "unit_list",
+  "presets": {
+    "generated": "units",
+    "list": "duration"
+  }
+}

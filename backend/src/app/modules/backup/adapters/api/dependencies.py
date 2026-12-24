@@ -23,6 +23,7 @@ from app.modules.backup.adapters.storage.instance_storage import (
     instance_workspace,
 )
 from app.modules.backup.adapters.storage.local_progress_store import LocalProgressStore
+from app.modules.backup.adapters.user_export_ttl import user_export_ttl
 from app.modules.backup.application.create_backup import CreateBackup
 from app.modules.backup.application.delete_backup import DeleteBackup
 from app.modules.backup.application.get_restore_progress import GetRestoreProgress
@@ -30,7 +31,7 @@ from app.modules.backup.application.list_backups import ListBackups
 from app.modules.backup.application.open_backup import OpenBackup
 from app.modules.backup.application.prune_backups import PruneBackups
 from app.modules.backup.application.restore_on_first_run import RestoreOnFirstRun
-from app.modules.backup.application.setting_keys import KEEP_LAST, USER_EXPORT_TTL_HOURS
+from app.modules.backup.application.setting_keys import KEEP_LAST
 from app.modules.backup.application.upload_backup import UploadBackup
 from app.modules.backup.application.verify_backup import VerifyBackup
 from app.modules.backup.ports.backup_store import BackupStore
@@ -138,7 +139,7 @@ async def get_prune_backups(
         guard,
         keep_last=await reader.get(KEEP_LAST),
         pre_migration_keep=get_backup_settings().pre_migration_keep,
-        user_export_ttl_hours=await reader.get(USER_EXPORT_TTL_HOURS),
+        user_export_ttl=await user_export_ttl(reader),
     )
 
 

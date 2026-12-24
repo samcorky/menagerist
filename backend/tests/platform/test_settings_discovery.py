@@ -14,7 +14,7 @@ from app.platform.config._discovery import (
     discover,
 )
 from app.platform.config._markers import Labels, Public, Scope, Tunable, UIMeta
-from app.platform.config._types import Cron, Hours  # noqa: TC001 - pydantic resolves these at runtime
+from app.platform.config._types import Cron  # noqa: TC001 - pydantic resolves these at runtime
 from app.platform.shared_data import shared_data_path
 
 KINDS = frozenset({"cron"})
@@ -27,6 +27,7 @@ class Mode(StrEnum):
     SLOW = "slow"
 
 
+type Hours = Annotated[int, Field(gt=0), UIMeta(unit="hours")]
 type Tuned = Annotated[int, Field(ge=1), UIMeta(unit="minutes"), Tunable()]
 
 

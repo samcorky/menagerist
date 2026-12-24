@@ -30,9 +30,9 @@ def test_discogs_is_off_and_keeps_lookups_for_no_more_than_six_hours() -> None:
 
     assert settings.enabled is False
     assert settings.personal_access_token is None
-    assert settings.cache_hours == 6
+    assert settings.cache_ttl == "6 h"
     with pytest.raises(ValidationError):
-        DiscogsSettings(_env_file=None, cache_hours=7)
+        DiscogsSettings(_env_file=None, cache_ttl="7 h")
     with pytest.raises(ValidationError):
         DiscogsSettings(_env_file=None, lookups_per_second=2)
 
@@ -56,7 +56,7 @@ def test_the_token_is_not_an_app_setting() -> None:
 
     assert keys == {
         "enrichment_discogs.enabled",
-        "enrichment_discogs.cache_hours",
+        "enrichment_discogs.cache_ttl",
         "enrichment_discogs.forget_on_upgrade",
         "enrichment_discogs.lookups_per_second",
     }

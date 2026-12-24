@@ -48,11 +48,13 @@ def _age(store: InMemoryBackupStore, backup_id: UUID, age: timedelta) -> None:
 
 
 def _lister(store: InMemoryBackupStore) -> ListUserExports:
-    return ListUserExports(store, InMemoryAccessGuard(), ttl_hours=TTL_HOURS)
+    return ListUserExports(store, InMemoryAccessGuard(), ttl=timedelta(hours=TTL_HOURS))
 
 
 def _deleter(store: InMemoryBackupStore) -> DeleteUserExport:
-    return DeleteUserExport(store, InMemoryAccessGuard(), ttl_hours=TTL_HOURS)
+    return DeleteUserExport(
+        store, InMemoryAccessGuard(), ttl=timedelta(hours=TTL_HOURS)
+    )
 
 
 async def test_lists_newest_first_with_expiry() -> None:

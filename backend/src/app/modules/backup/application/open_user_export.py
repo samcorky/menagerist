@@ -29,10 +29,14 @@ class OpenUserExport(QueryHandler[BackupStore, OpenUserExportQuery, OpenedBackup
     access: ClassVar[Access] = Content(BackupPermission.EXPORT_OWN_DATA)
 
     def __init__(
-        self, store: BackupStore, guard: AccessGuard, *, ttl_hours: int = 24
+        self,
+        store: BackupStore,
+        guard: AccessGuard,
+        *,
+        ttl: timedelta = timedelta(hours=24),
     ) -> None:
         super().__init__(store, guard)
-        self._ttl = timedelta(hours=ttl_hours)
+        self._ttl = ttl
 
     async def _handle(self, request: OpenUserExportQuery, actor: Actor) -> OpenedBackup:
         """Prune expired exports and open one in the caller's namespace."""

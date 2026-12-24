@@ -3441,3 +3441,15 @@ A quantity's unit was free text, so "180 g", "180g" and "180 grams" could not be
 **One rule:** the check for a list of units (1 to 50, trimmed unique keys, optional factor above 0) moved to `shared_kernel/units.py`, used by the quantity field's schema check and by the preset definition check.
 
 **API:** `kind` was already free text, so only the catalogue's `EntrySection` enum gained a member (`unit_list`).
+
+## A time setting is a number and a unit, and code reads a `timedelta` (2026-12-24)
+
+**Decision:** an administrator's time settings are written with their unit (`24 h`, `2 days`), kept as that text, and read in code as a `timedelta`. This is the unit setting kind of "A setting can be a number and a unit" with a `duration` list (seconds, minutes, hours, days; base the second) in `shared/data/units.json`. It first covers the three settings an administrator can change: the data export lifetime and each enrichment source's cache lifetime.
+
+**Why text, not seconds or ISO 8601:** text keeps the unit the person chose (`2 days` stays `2 days`), is one parser and one contract for the settings page, the environment and the stored value, and reads as written. Seconds lose the unit; `P2D` needs a second parser and nobody types it. Code gets the exact `timedelta` (`duration_of`, exact to the microsecond), so no caller counts hours or multiplies.
+
+**Names:** the unit left the names. `backup.user_export_ttl_hours` is `backup.user_export_ttl` and `enrichment_<source>.cache_hours` is `enrichment_<source>.cache_ttl`. A migration renames the stored keys and turns a stored number into `<n> h`; downgrading turns the text back into hours, rounding up. The old environment variables are not read: the project is in alpha with one user (see "Alpha, no compat needed"), and a bare number under the new name is refused because the unit is the point.
+
+**Limits:** a `within(low, high)` check on the time (a floor of 1 h for the export lifetime; 0 h to 30 days for a cache, and to 6 h for Discogs, whose terms say so). The limits appear in the setting's description, not in the reference's allowed column.
+
+**Still to do:** the 15 deployment-only settings that carry a unit in their name (sessions, devices, tokens, media, transfer, retention, outbound HTTP and the scheduler).

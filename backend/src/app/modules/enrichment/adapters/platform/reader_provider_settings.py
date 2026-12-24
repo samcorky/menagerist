@@ -1,13 +1,13 @@
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from app.modules.enrichment.application.setting_keys import (
-    provider_cache_hours_key,
+    provider_cache_ttl_key,
     provider_enabled_key,
     provider_forget_key,
     provider_rate_key,
 )
 from app.modules.enrichment.domain.provider import ProviderPolicy
+from app.platform.units import duration_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,10 +34,10 @@ class ReaderProviderSettings:
     async def policy(self, provider_key: str) -> ProviderPolicy:
         """Return the provider's cache and rate settings."""
         reader = self._reader()
-        hours = await reader.get(provider_cache_hours_key(provider_key))
+        cache_ttl = await reader.get(provider_cache_ttl_key(provider_key))
         rate = await reader.get(provider_rate_key(provider_key))
         return ProviderPolicy(
-            cache_ttl=timedelta(hours=hours),
+            cache_ttl=duration_of(cache_ttl),
             lookups_per_second=rate,
             forget_on_upgrade=await reader.get(provider_forget_key(provider_key)),
         )

@@ -13,9 +13,9 @@ def provider_enabled_key(provider_key: str) -> SettingKey[bool]:
     return SettingKey[bool](f"{PROVIDER_GROUP_PREFIX}{provider_key}.enabled")
 
 
-def provider_cache_hours_key(provider_key: str) -> SettingKey[int]:
-    """Return the key of a provider's cache lifetime: `enrichment_<key>.cache_hours`."""
-    return SettingKey[int](f"{PROVIDER_GROUP_PREFIX}{provider_key}.cache_hours")
+def provider_cache_ttl_key(provider_key: str) -> SettingKey[str]:
+    """Return the key of a provider's cache lifetime: `enrichment_<key>.cache_ttl`."""
+    return SettingKey[str](f"{PROVIDER_GROUP_PREFIX}{provider_key}.cache_ttl")
 
 
 def provider_rate_key(provider_key: str) -> SettingKey[int]:

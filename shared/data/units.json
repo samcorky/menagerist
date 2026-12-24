@@ -185,6 +185,31 @@
           "factor": 1440
         }
       ]
+    },
+    "duration": {
+      "label": "Duration",
+      "units": [
+        {
+          "key": "s",
+          "label": "s",
+          "factor": 1
+        },
+        {
+          "key": "min",
+          "label": "min",
+          "factor": 60
+        },
+        {
+          "key": "h",
+          "label": "h",
+          "factor": 3600
+        },
+        {
+          "key": "days",
+          "label": "days",
+          "factor": 86400
+        }
+      ]
     }
   }
 }

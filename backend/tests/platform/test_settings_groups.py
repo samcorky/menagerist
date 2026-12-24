@@ -64,7 +64,7 @@ def test_backup_fields_read_the_group_prefix(monkeypatch: pytest.MonkeyPatch) ->
     """`MENAGERIST_BACKUP_*` variables need no alias."""
     monkeypatch.setenv("MENAGERIST_BACKUP_KEEP_LAST", "11")
     monkeypatch.setenv("MENAGERIST_BACKUP_SCHEDULE", "")
-    monkeypatch.setenv("MENAGERIST_BACKUP_USER_EXPORT_TTL_HOURS", "48")
+    monkeypatch.setenv("MENAGERIST_BACKUP_USER_EXPORT_TTL", "2 DAYS")
     settings = BackupSettings()
     assert (settings.keep_last, settings.schedule) == (11, "")
-    assert settings.user_export_ttl_hours == 48
+    assert settings.user_export_ttl == "2 days"

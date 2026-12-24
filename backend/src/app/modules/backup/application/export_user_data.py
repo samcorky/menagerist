@@ -69,13 +69,13 @@ class ExportUserData(
         guard: AccessGuard,
         *,
         app_version: str,
-        ttl_hours: int = 24,
+        ttl: timedelta = timedelta(hours=24),
         progress: ProgressReporter | None = None,
     ) -> None:
         super().__init__(snapshot, guard)
         self._store, self._snapshot, self._media = store, snapshot, media
         self._app_version = app_version
-        self._ttl = timedelta(hours=ttl_hours)
+        self._ttl = ttl
         self._progress = progress or NULL_PROGRESS
 
     async def _add_media(

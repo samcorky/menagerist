@@ -34,7 +34,7 @@ async def test_a_providers_policy_is_read_from_its_own_group() -> None:
     settings = ReaderProviderSettings(
         lambda: _Reader(
             {
-                "enrichment_tmdb.cache_hours": 6,
+                "enrichment_tmdb.cache_ttl": "6 h",
                 "enrichment_tmdb.lookups_per_second": 3,
                 "enrichment_tmdb.forget_on_upgrade": False,
             }
