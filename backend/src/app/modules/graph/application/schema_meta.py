@@ -272,7 +272,37 @@ def _check_property_meta_shape(path: str, meta: dict[str, Any]) -> None:
             )
 
 
-def _check_unit_list(path: str, meta: dict[str, Any]) -> None:
+def _unit_enum(prop: dict[str, Any]) -> object:
+    """The `enum` of a quantity's `unit` property, or None."""
+    members = prop.get("properties")
+    unit = members.get("unit") if isinstance(members, dict) else None
+    return unit.get("enum") if isinstance(unit, dict) else None
+
+
+def _check_unit(where: str, unit: object, seen: set[str]) -> None:
+    """One entry of a unit list: a trimmed unique key and an optional factor above 0."""
+    if not isinstance(unit, dict) or set(unit) - {"key", "factor"}:
+        raise InvalidSchemaError(f"{where} entries have only a key and a factor")
+    key = unit.get("key")
+    if (
+        not isinstance(key, str)
+        or key != key.strip()
+        or not 1 <= len(key) <= MAX_UNIT_KEY
+    ):
+        raise InvalidSchemaError(
+            f"{where} keys are trimmed text of 1 to {MAX_UNIT_KEY}"
+        )
+    if key.casefold() in seen:
+        raise InvalidSchemaError(f"{where} repeats the unit {key}")
+    seen.add(key.casefold())
+    factor = unit.get("factor")
+    if factor is not None and (
+        isinstance(factor, bool) or not isinstance(factor, int | float) or factor <= 0
+    ):
+        raise InvalidSchemaError(f"{where} factors are numbers above 0")
+
+
+def _check_unit_list(path: str, prop: dict[str, Any], meta: dict[str, Any]) -> None:
     """A quantity's own units: up to `MAX_UNITS`, unique keys with optional factors."""
     where = f"{path}/{NAMESPACE}/unitList"
     if meta.get("kind") != "quantity":
@@ -282,21 +312,9 @@ def _check_unit_list(path: str, meta: dict[str, Any]) -> None:
         raise InvalidSchemaError(f"{where} must list 1 to {MAX_UNITS} units")
     seen: set[str] = set()
     for unit in units:
-        if not isinstance(unit, dict) or set(unit) - {"key", "factor"}:
-            raise InvalidSchemaError(f"{where} entries have only a key and a factor")
-        key = unit.get("key")
-        if not isinstance(key, str) or not 1 <= len(key.strip()) <= MAX_UNIT_KEY:
-            raise InvalidSchemaError(f"{where} keys are text of 1 to {MAX_UNIT_KEY}")
-        if key.casefold() in seen:
-            raise InvalidSchemaError(f"{where} repeats the unit {key}")
-        seen.add(key.casefold())
-        factor = unit.get("factor")
-        if factor is not None and (
-            isinstance(factor, bool)
-            or not isinstance(factor, int | float)
-            or factor <= 0
-        ):
-            raise InvalidSchemaError(f"{where} factors are numbers above 0")
+        _check_unit(where, unit, seen)
+    if _unit_enum(prop) != [u["key"] for u in units]:
+        raise InvalidSchemaError(f"{where} must match the enum of the unit property")
 
 
 def _check_property_meta(path: str, prop: object) -> None:
@@ -306,8 +324,8 @@ def _check_property_meta(path: str, prop: object) -> None:
     if not isinstance(meta, dict):
         raise InvalidSchemaError(f"{path}/{NAMESPACE} must be an object")
     _check_property_meta_shape(path, meta)
-    if "unitList" in meta:
-        _check_unit_list(path, meta)
+    if "unitList" in meta and isinstance(prop, dict):
+        _check_unit_list(path, prop, meta)
 
 
 def _check_root_meta(root: object) -> None:

@@ -3266,7 +3266,6 @@ A text search on the Items page used to come back in id order, so "film" showed 
 - **The readiness checks have a connection of their own** (`get_probe_engine`: one connection, no overflow, a 5 second wait), so they report on the database and not on the queue of requests. It costs one connection per process beyond `connections_per_process`. `/api/health` (liveness) still touches no database, and is the path a proxy or container should probe.
 - **A lookup asks four sources at a time** (`MAX_ASKED_TOGETHER`). Each source reads and writes the database as it answers, so asking every source and kind at once could fill the pool and hold up every other request.
 
-
 ## A text search finds a name despite a typo (2026-12-22)
 
 "hobit" finds _The Hobbit_ (#1606). A name that is close to the text, without holding it, matches, and ranks below every name that does (tier 30, above a description's 20).
@@ -3421,6 +3420,6 @@ A quantity's unit was free text, so "180 g", "180g" and "180 grams" could not be
 - **The field owns its list.** `x-menagerist.unitList` holds `{key, factor?}` entries and `properties.unit.enum` the keys, so the server's ordinary validation refuses another unit. The schema check allows 1 to 50 units with unique keys, only on a quantity. No list means free text, so nothing existing changes.
 - **Shipped lists are templates, copied in.** The type editor's "Units" list starts a field from mass, length, volume, time, cooking or data size in `shared/data/units.json`, which the settings kind also reads. The field keeps its own copy, so a later edit to a shipped list never changes what an exported field or an installed pack means, and a person can add, remove or re-weigh units.
 - **A factor is optional.** It is the unit's worth in the first unit, so values can be compared later. Cooking has none (a tsp is not a fixed number of grams), so it only labels, and `to_base` refuses a unit without one.
-- **A stored unit outside the list is kept.** Changing a list never rewrites values; the item form shows the old unit as an extra option so it is not lost on save.
+- **A stored unit outside the list is kept, and marked.** Changing a list never rewrites values. The item form shows the old unit as "(not in the list)", but the server refuses it on save, so the unit has to be changed the next time that item is edited. Adding a shipped list to a field adds only the units it lacks, and removing the first unit rebases the other factors so they still mean "worth in the first unit".
 - **Moved onto lists:** the recipes pack's ingredient amounts and the recipe catalogue entry (cooking), and the recipe prep time and film runtime (time).
 - **Not done here.** Converting between units in a search or a total (a quantity has no filters yet), and saving a list of your own as a reusable preset (a new preset kind through the catalogue and bundles) are follow-ups.

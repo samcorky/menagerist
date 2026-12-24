@@ -113,3 +113,56 @@ describe('a quantity with its own units', () => {
 		expect(prop.properties.unit.enum).toBeUndefined();
 	});
 });
+
+describe('changing a quantity to another kind', () => {
+	it('drops its unit list, which only a quantity may keep', async () => {
+		const { changeKind } = await import('../src/lib/field-types/kind-changes');
+		const field = {
+			kind: 'quantity',
+			meta: { kind: 'quantity', unitList: [{ key: 'g' }], display: 'x' }
+		};
+
+		expect(changeKind(field, 'text').meta).not.toHaveProperty('unitList');
+		expect(changeKind(field, 'quantity')).toBe(field);
+	});
+});
+
+describe('a quantity unit list', () => {
+	it('rebases the factors when the first unit is removed', async () => {
+		const { rebased } = await import('../src/lib/field-types/quantity/unit-list');
+
+		expect(
+			rebased([
+				{ key: 'mg', factor: 0.001 },
+				{ key: 'kg', factor: 1000 }
+			])
+		).toEqual([
+			{ key: 'mg', factor: 1 },
+			{ key: 'kg', factor: 1000000 }
+		]);
+		expect(rebased([{ key: 'g' }, { key: 'kg', factor: 1000 }])).toEqual([
+			{ key: 'g' },
+			{ key: 'kg' }
+		]);
+		const fine = [
+			{ key: 'g', factor: 1 },
+			{ key: 'kg', factor: 1000 }
+		];
+		expect(rebased(fine)).toBe(fine);
+	});
+
+	it('adds a shipped list without touching the units already there', async () => {
+		const { withUnitsFrom } = await import('../src/lib/field-types/quantity/unit-list');
+		const shipped = [
+			{ key: 'g', factor: 1 },
+			{ key: 'kg', factor: 1000 }
+		];
+
+		expect(withUnitsFrom([], shipped)).toEqual(shipped);
+		expect(withUnitsFrom([{ key: 'G' }, { key: 'bag' }], shipped)).toEqual([
+			{ key: 'G' },
+			{ key: 'bag' },
+			{ key: 'kg' }
+		]);
+	});
+});

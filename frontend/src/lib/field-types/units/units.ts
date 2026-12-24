@@ -39,7 +39,7 @@ export function normaliseQuantity(text: string, units: Unit[]): string | null {
 	const [whole, fraction = ''] = parsed.number.split('.');
 	const digits = fraction.replace(/0+$/, '');
 	const number = `${whole.replace(/^0+(?=\d)/, '')}${digits ? `.${digits}` : ''}`;
-	return `${number} ${parsed.unit.label}`;
+	return `${number} ${parsed.unit.key}`;
 }
 
 /** The quantity in the list's first unit, rounded down to a whole one, or null. */

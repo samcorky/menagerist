@@ -6,6 +6,7 @@
 	import * as NativeSelect from '$lib/components/ui/native-select/index.js';
 	import type { EditorField } from '$lib/schema-types';
 	import { allUnitLists } from '../units/units';
+	import { rebased, withUnitsFrom, type UnitEntry } from './unit-list';
 
 	let {
 		field,
@@ -19,15 +20,21 @@
 	const units = $derived(field.meta?.unitList ?? []);
 	let draft = $state('');
 
-	function setUnits(next: { key: string; factor?: number }[] | undefined) {
+	function setUnits(next: UnitEntry[] | undefined) {
 		const { unitList: _dropped, ...meta } = field.meta ?? {};
-		onChange({ ...field, meta: next?.length ? { ...meta, unitList: next } : meta });
+		const list = next?.length ? rebased(next) : [];
+		onChange({ ...field, meta: list.length ? { ...meta, unitList: list } : meta });
 	}
 
-	/** Copy a shipped list in as a starting point; the field keeps its own copy. */
+	/** Add a shipped list's units to the field's own. */
 	function startFrom(name: string) {
 		const list = lists.find((l) => l.name === name);
-		setUnits(list?.units.map((u) => ({ key: u.key, ...(u.factor ? { factor: u.factor } : {}) })));
+		if (!list) return;
+		const shipped = list.units.map((u) => ({
+			key: u.key,
+			...(u.factor ? { factor: u.factor } : {})
+		}));
+		setUnits(withUnitsFrom(units, shipped));
 	}
 
 	function add() {
@@ -60,7 +67,7 @@
 		}}
 	>
 		<NativeSelect.Option value="">
-			{units.length ? 'Start again from…' : 'Any text, or start from…'}
+			{units.length ? 'Add units from…' : 'Any text, or start from…'}
 		</NativeSelect.Option>
 		{#each lists as list (list.name)}
 			<NativeSelect.Option value={list.name}>{list.label}</NativeSelect.Option>

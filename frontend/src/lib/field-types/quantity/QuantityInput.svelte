@@ -42,7 +42,12 @@
 			aria-label="{ariaLabel} unit"
 		>
 			<NativeSelect.Option value="">Unit</NativeSelect.Option>
-			{#each current.unit && !unitKeys.includes(current.unit) ? [current.unit, ...unitKeys] : unitKeys as key (key)}
+			{#if current.unit && !unitKeys.includes(current.unit)}
+				<NativeSelect.Option value={current.unit}>
+					{current.unit} (not in the list)
+				</NativeSelect.Option>
+			{/if}
+			{#each unitKeys as key (key)}
 				<NativeSelect.Option value={key}>{key}</NativeSelect.Option>
 			{/each}
 		</NativeSelect.Root>

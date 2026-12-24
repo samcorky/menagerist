@@ -22,23 +22,48 @@ from app.shared_kernel.units import (
 CONTRACT: dict[str, Any] = json.loads(
     shared_data_path("contracts/units.json").read_text(encoding="utf-8")
 )
-CASES = CONTRACT["lists"]["data_size"]
 LISTS = shipped_unit_lists()
+ACCEPTS = [
+    (name, case) for name, body in CONTRACT["lists"].items() for case in body["accepts"]
+]
+REJECTS = [
+    (name, text) for name, body in CONTRACT["lists"].items() for text in body["rejects"]
+]
+NO_BASE = [
+    (name, text)
+    for name, body in CONTRACT["lists"].items()
+    for text in body.get("no_base", [])
+]
 
 
-@pytest.mark.parametrize("case", CASES["accepts"], ids=lambda c: c["text"])
-def test_a_size_is_kept_normalised_and_converts_to_bytes(case: dict[str, Any]) -> None:
-    """Each shipped case reads as the contract says, in text and in bytes."""
-    assert normalise_data_size(case["text"]) == case["normalised"]
+@pytest.mark.parametrize(
+    ("name", "case"), ACCEPTS, ids=lambda v: v if isinstance(v, str) else v["text"]
+)
+def test_a_quantity_is_kept_normalised_and_converts_to_the_base(
+    name: str, case: dict[str, Any]
+) -> None:
+    """Each shipped case reads as the contract says, in text and in base units."""
+    assert normalise_quantity(case["text"], LISTS[name]) == case["normalised"]
     if "base" in case:
-        assert data_size_bytes(case["text"]) == case["base"]
+        assert to_base(case["text"], LISTS[name]) == case["base"]
+    if name == "data_size":
+        assert normalise_data_size(case["text"]) == case["normalised"]
+        if "base" in case:
+            assert data_size_bytes(case["text"]) == case["base"]
 
 
-@pytest.mark.parametrize("text", CASES["rejects"])
-def test_a_text_that_is_not_a_size_is_refused(text: str) -> None:
+@pytest.mark.parametrize(("name", "text"), REJECTS)
+def test_a_text_that_is_not_a_quantity_is_refused(name: str, text: str) -> None:
     """Bare numbers, unknown units, negatives and exponents are all refused."""
     with pytest.raises(ValueError, match="number and a unit"):
-        normalise_data_size(text)
+        normalise_quantity(text, LISTS[name])
+
+
+@pytest.mark.parametrize(("name", "text"), NO_BASE)
+def test_a_unit_without_a_factor_does_not_convert(name: str, text: str) -> None:
+    """The cooking list only labels, so there is nothing to convert by."""
+    with pytest.raises(ValueError, match="no factor"):
+        to_base(text, LISTS[name])
 
 
 def test_the_message_names_the_units() -> None:
@@ -57,12 +82,6 @@ def test_the_first_unit_of_every_list_is_the_base() -> None:
         for lst in LISTS.values()
         for u in lst.units
     ), "a list has factors for every unit or for none"
-
-
-def test_a_unit_without_a_factor_does_not_convert() -> None:
-    """The cooking list only labels, so there is nothing to convert by."""
-    with pytest.raises(ValueError, match="no factor"):
-        to_base("2 tsp", LISTS["cooking"])
 
 
 def test_a_list_converts_by_decimal_factors() -> None:
