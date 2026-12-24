@@ -9,7 +9,7 @@
 	import { listUnits, unitsToDefinition, type Preset } from '$lib/presets';
 	import type { EditorField } from '$lib/schema-types';
 	import { allUnitLists } from '../units/units';
-	import { rebased, withUnitsFrom, type UnitEntry } from './unit-list';
+	import { MAX_UNITS, rebased, withUnitsFrom, type UnitEntry } from './unit-list';
 
 	let {
 		field,
@@ -50,7 +50,11 @@
 	function add() {
 		const key = draft.trim();
 		draft = '';
-		if (key && !units.some((u) => u.key.toLowerCase() === key.toLowerCase())) {
+		if (
+			key &&
+			units.length < MAX_UNITS &&
+			!units.some((u) => u.key.toLowerCase() === key.toLowerCase())
+		) {
 			setUnits([...units, { key }]);
 		}
 	}

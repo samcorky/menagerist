@@ -6,6 +6,7 @@ field read the same text the same way. The frontend has the same rules in
 `field-types/units`; `shared/contracts/units.json` holds the cases both must pass.
 """
 
+import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal
@@ -134,6 +135,7 @@ def check_unit_entries(units: object) -> None:
         if factor is not None and (
             isinstance(factor, bool)
             or not isinstance(factor, int | float)
+            or not math.isfinite(factor)
             or factor <= 0
         ):
             raise ValueError("factors are numbers above 0")

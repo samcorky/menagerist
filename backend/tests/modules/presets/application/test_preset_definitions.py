@@ -84,6 +84,8 @@ def test_check_definition_accepts_a_well_shaped_unit_list() -> None:
         {"units": [{"key": " g"}]},
         {"units": [{"key": "g"}, {"key": "G"}]},
         {"units": [{"key": "g", "factor": 0}]},
+        {"units": [{"key": "g", "factor": float("nan")}]},
+        {"units": [{"key": "g", "factor": float("inf")}]},
         {"units": [{"key": "g", "label": "gram"}]},
         {"units": [{"key": f"u{n}"} for n in range(51)]},
     ],

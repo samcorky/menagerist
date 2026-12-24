@@ -165,4 +165,17 @@ describe('a quantity unit list', () => {
 			{ key: 'kg' }
 		]);
 	});
+
+	it("keeps a list's factors when both count from the same first unit, and caps at 50", async () => {
+		const { withUnitsFrom, MAX_UNITS } = await import('../src/lib/field-types/quantity/unit-list');
+		const shipped = [
+			{ key: 'g', factor: 1 },
+			{ key: 'kg', factor: 1000 }
+		];
+		expect(withUnitsFrom([{ key: 'g', factor: 1 }], shipped)).toEqual(shipped);
+
+		const many = Array.from({ length: 60 }, (_, n) => ({ key: `u${n}` }));
+		expect(withUnitsFrom([], many)).toHaveLength(MAX_UNITS);
+		expect(withUnitsFrom([{ key: 'g' }], many)).toHaveLength(MAX_UNITS);
+	});
 });

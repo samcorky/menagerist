@@ -3,15 +3,16 @@ import { uniqueName } from './helpers';
 
 /** A quantity field's units can be saved as a list and used on another field (#1684). */
 
-const presetIds: string[] = [];
-
 test.afterEach(async ({ request }) => {
-	for (const id of presetIds.splice(0)) await request.delete(`/api/v1/presets/${id}`);
+	const mine = await request.get('/api/v1/presets?kind=unit_list&limit=100');
+	const saved = (await mine.json()) as { id: string; label: string }[];
+	for (const preset of saved.filter((p) => p.label.startsWith('Pantry units'))) {
+		await request.delete(`/api/v1/presets/${preset.id}`);
+	}
 });
 
 test('units saved as a list are used on another field and shown in the library', async ({
-	page,
-	request
+	page
 }) => {
 	const listName = uniqueName('Pantry units');
 	await page.goto('/library/item-types');
@@ -27,7 +28,7 @@ test('units saved as a list are used on another field and shown in the library',
 	await form.getByRole('button', { name: 'Remove oz' }).click();
 
 	await form.getByRole('button', { name: 'Save these units as a list' }).click();
-	await page.getByLabel('Name').last().fill(listName);
+	await page.getByRole('dialog').getByLabel('Label', { exact: true }).fill(listName);
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByText('Saved for reuse')).toBeVisible();
 
@@ -55,11 +56,4 @@ test('units saved as a list are used on another field and shown in the library',
 		await page.screenshot({ path: `${shots}/library-phone.png` });
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}
-
-	const mine = await request.get('/api/v1/presets?kind=unit_list&limit=100');
-	const preset = ((await mine.json()) as { id: string; label: string }[]).find(
-		(p) => p.label === listName
-	);
-	expect(preset).toBeDefined();
-	presetIds.push(preset!.id);
 });

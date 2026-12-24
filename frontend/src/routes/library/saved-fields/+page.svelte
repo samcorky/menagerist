@@ -509,7 +509,8 @@
 		<div class="min-w-0 flex-1 basis-64">
 			<h1 class="font-heading text-3xl font-semibold tracking-tight">Saved fields</h1>
 			<p class="mt-1 text-muted-foreground">
-				Reuse a field or a list of choices across item types instead of rebuilding it each time.
+				Reuse a field, a list of choices or a list of units across item types instead of rebuilding
+				it each time.
 			</p>
 		</div>
 		<input
