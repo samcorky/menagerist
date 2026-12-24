@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, ClassVar
+from typing import Annotated
 
 from pydantic import Field
 
@@ -11,11 +11,6 @@ from app.platform.config._types import ByteLimit, Cron, DataSize, Duration, with
 
 class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
     """Configuration for the media module."""
-
-    retired: ClassVar[dict[str, str]] = {
-        "staged_ttl_hours": "staged_ttl",
-        "orphaned_ttl_hours": "orphaned_ttl",
-    }
 
     storage_path: Path = Field(
         default=Path("/data/media"),

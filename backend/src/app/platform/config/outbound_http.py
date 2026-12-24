@@ -1,6 +1,6 @@
 import re
 from functools import lru_cache
-from typing import Annotated, ClassVar
+from typing import Annotated
 from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
@@ -25,12 +25,6 @@ class OutboundHttpSettings(
     MenageristBaseSettings, group="http", label="Outbound requests"
 ):
     """How Menagerist behaves when it calls out to other web services."""
-
-    retired: ClassVar[dict[str, str]] = {
-        "connect_timeout_seconds": "connect_timeout",
-        "read_timeout_seconds": "read_timeout",
-        "total_timeout_seconds": "total_timeout",
-    }
 
     contact: str = Field(
         default="",

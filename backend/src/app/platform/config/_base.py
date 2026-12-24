@@ -1,10 +1,7 @@
-import os
 import re
 from pathlib import Path
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar
 
-import structlog
-from pydantic import model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -18,7 +15,6 @@ ENV_PREFIX = "MENAGERIST_"
 # Where Docker and Compose mount secrets; a file named after a variable supplies it.
 SECRETS_DIR = Path("/run/secrets")
 _GROUP = re.compile(r"[a-z][a-z0-9_]*")
-logger = structlog.get_logger(__name__)
 
 
 class MenageristBaseSettings(TrackedSettings):
@@ -42,22 +38,6 @@ class MenageristBaseSettings(TrackedSettings):
     # Not `title`: Pydantic reads that class option as the model's JSON Schema title.
     label: ClassVar[str | None] = None
     section: ClassVar[str | None] = None
-    # Settings that were renamed, as `{old field: new field}`. A deployment still
-    # setting an old variable is told, since the old name is no longer read.
-    retired: ClassVar[dict[str, str]] = {}
-
-    @model_validator(mode="after")
-    def _warn_about_retired_names(self) -> Self:
-        """Say so when the environment still sets a variable that is no longer read."""
-        prefix = str(self.model_config["env_prefix"])
-        for old, new in self.retired.items():
-            if f"{prefix}{old}".upper() in os.environ:
-                logger.warning(
-                    "retired_setting",
-                    variable=f"{prefix}{old}".upper(),
-                    use_instead=f"{prefix}{new}".upper(),
-                )
-        return self
 
     @classmethod
     def settings_customise_sources(

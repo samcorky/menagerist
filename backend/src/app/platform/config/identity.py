@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
@@ -13,15 +13,6 @@ from app.platform.units import duration_of
 
 class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"):
     """Configuration for the identity module."""
-
-    retired: ClassVar[dict[str, str]] = {
-        "session_ttl_hours": "session_ttl",
-        "session_idle_hours": "session_idle",
-        "device_ttl_days": "device_ttl",
-        "sign_in_window_minutes": "sign_in_window",
-        "api_token_default_days": "api_token_default_ttl",
-        "api_token_max_days": "api_token_max_ttl",
-    }
 
     session_ttl: Annotated[
         Duration,

@@ -1,7 +1,7 @@
 """Deployment settings for recurring background jobs."""
 
 from functools import lru_cache
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
@@ -18,11 +18,6 @@ class SchedulerSettings(
     """Worker liveness and job history retention."""
 
     model_config = SettingsConfigDict(extra="ignore", env_ignore_empty=True)
-
-    retired: ClassVar[dict[str, str]] = {
-        "worker_heartbeat_timeout_seconds": "worker_heartbeat_timeout",
-        "worker_heartbeat_interval_seconds": "worker_heartbeat_interval",
-    }
 
     run_history_per_job: Annotated[
         int,

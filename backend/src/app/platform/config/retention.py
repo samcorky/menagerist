@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Annotated, ClassVar
+from typing import Annotated
 
 from pydantic import Field
 
@@ -12,10 +12,6 @@ class RetentionSettings(
     MenageristBaseSettings, group="retention", label="Deleted items"
 ):
     """How long deleted content stays recoverable before it is purged."""
-
-    retired: ClassVar[dict[str, str]] = {
-        "deleted_days": "deleted_ttl",
-    }
 
     deleted_ttl: Annotated[
         Duration,
