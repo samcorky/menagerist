@@ -228,7 +228,9 @@ def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
     label = _FORMAT_TYPES.get(
         schema.get("format", ""), _JSON_TYPES.get(schema.get("type", ""), "text")
     )
-    if hints.get("unit"):
+    if hints.get("unit") == "bytes":
+        label = "size such as 100 MiB, or whole number of bytes"
+    elif hints.get("unit"):
         label = f"{label} ({hints['unit']})"
     if bounds := _bounds(schema):
         allowed.append(bounds)

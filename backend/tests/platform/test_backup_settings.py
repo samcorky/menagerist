@@ -72,7 +72,7 @@ def test_upload_limits_read_sizes_and_plain_byte_counts(
     assert MediaSettings().max_upload_size == 100
 
 
-@pytest.mark.parametrize("bad", ["0 B", "ten", "5 parsecs", "1.5"])
+@pytest.mark.parametrize("bad", ["0 B", "0.9 B", "ten", "5 parsecs", "1.5"])
 def test_upload_limits_reject_unreadable_or_empty_sizes(
     bad: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -80,3 +80,12 @@ def test_upload_limits_reject_unreadable_or_empty_sizes(
     monkeypatch.setenv("MENAGERIST_MEDIA_MAX_UPLOAD_SIZE", bad)
     with pytest.raises(ValidationError):
         MediaSettings()
+
+
+@pytest.mark.parametrize(("text", "expected"), [("+100", 100), ("1_000", 1000)])
+def test_upload_limit_keeps_the_number_forms_it_always_read(
+    text: str, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A byte count written any way pydantic reads an integer still loads."""
+    monkeypatch.setenv("MENAGERIST_MEDIA_MAX_UPLOAD_SIZE", text)
+    assert MediaSettings().max_upload_size == expected

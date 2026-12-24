@@ -115,10 +115,10 @@ type DataSize = Annotated[
 def _byte_limit(value: object) -> object:
     """Read `100 MiB` as bytes; a bare number stays the byte count it always was."""
     if isinstance(value, str):
-        text = value.strip()
-        if text.isascii() and text.isdigit():
-            return int(text)
-        return data_size_bytes(text)
+        try:
+            return data_size_bytes(value)
+        except ValueError:
+            pass  # not a size: pydantic reads it as a byte count, as it always did
     return value
 
 
