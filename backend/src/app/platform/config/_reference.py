@@ -31,7 +31,6 @@ from app.platform.config._fields import (
     field_adapter,
     group_name,
     group_title,
-    inline_schema,
     time_limits,
     unwrap,
 )
@@ -257,15 +256,31 @@ def _text(value: object) -> str:
     return str(value)
 
 
-def _with_type_hints(schema: JsonObject) -> JsonObject:
-    """Bring a type's own `x-menagerist` hints in when a field adds some to them.
+def _with_type_hints(schema: JsonObject, defs: JsonObject | None = None) -> JsonObject:
+    """Read a type's own `x-menagerist` hints together with the field's.
 
     A time setting's limits sit beside a `$ref` to its `Duration` type, whose hints
-    say it is a time; the two have to be read together.
+    say it is a time, or beside an `anyOf` when the setting may also be unset; the
+    two sets of hints are one description of the setting.
     """
-    target = schema.get("$defs", {}).get(schema.get("$ref", "").rsplit("/", 1)[-1])
-    if target and "x-menagerist" in target and "x-menagerist" in schema:
-        return inline_schema(schema)
+    defs = schema.get("$defs", {}) if defs is None else defs
+    if "$ref" in schema:
+        target = defs.get(schema["$ref"].rsplit("/", 1)[-1], {})
+        if "x-menagerist" not in target:
+            return schema
+        own = {k: v for k, v in schema.items() if k not in {"$ref", "$defs"}}
+        hints = {**target["x-menagerist"], **own.get("x-menagerist", {})}
+        return {**target, **own, "x-menagerist": hints}
+    if "anyOf" in schema:
+        members = [_with_type_hints(member, defs) for member in schema["anyOf"]]
+        kept = [member for member in members if member.get("type") != "null"]
+        field_hints = schema.get("x-menagerist")
+        if field_hints and len(kept) == 1:
+            hints = {**kept[0].get("x-menagerist", {}), **field_hints}
+            kept[0] = {**kept[0], "x-menagerist": hints}
+            members = [kept[0] if m.get("type") != "null" else m for m in members]
+            schema = {k: v for k, v in schema.items() if k != "x-menagerist"}
+        return {**schema, "anyOf": members}
     return schema
 
 

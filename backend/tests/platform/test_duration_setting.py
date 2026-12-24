@@ -11,7 +11,11 @@ from pydantic_settings import BaseSettings
 from app.platform.config import BackupSettings, RetentionSettings
 from app.platform.config._discovery import discover
 from app.platform.config._fields import inline_schema, time_limits
-from app.platform.config._reference import build_sections, render_env_example
+from app.platform.config._reference import (
+    _with_type_hints,
+    build_sections,
+    render_env_example,
+)
 from app.platform.config._types import Duration, DurationConstraints
 from app.platform.units import duration_of, normalise_duration
 
@@ -185,3 +189,26 @@ def test_a_part_of_a_type_s_hints_are_read_with_the_field_s() -> None:
     )
     assert "at least `1 day`" in allowed
     assert "a multiple of `1 day`" in allowed
+
+
+class _Optional(BaseSettings):
+    span: Annotated[Duration | None, DurationConstraints(ge="1 h")] = None
+
+
+def test_a_time_that_may_be_unset_is_held_to_its_limits_only_when_given() -> None:
+    """`None` passes; a time is still checked."""
+    assert _Optional().span is None
+    assert _Optional(span="2 h").span == "2 h"
+    with pytest.raises(ValidationError, match="at least 1 h"):
+        _Optional(span="10 min")
+
+
+def test_a_time_that_may_be_unset_is_still_described_as_a_time() -> None:
+    """The type's hints and the field's limits are both read through the `anyOf`."""
+    schema = TypeAdapter(
+        Annotated[Duration | None, DurationConstraints(ge="1 h")]
+    ).json_schema()
+    described = _with_type_hints(schema)
+    member = next(m for m in described["anyOf"] if m.get("type") != "null")
+    assert member["x-menagerist"]["units"] == "duration"
+    assert "x-menagerist" not in described

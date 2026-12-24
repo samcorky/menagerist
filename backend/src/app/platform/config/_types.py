@@ -175,8 +175,14 @@ class DurationConstraints:
         if self.ge is None and self.le is None and self.multiple_of is None:
             raise ValueError("DurationConstraints needs at least one limit")
 
-    def check(self, value: str) -> str:
-        """Return `value` when it meets every limit, or raise `ValueError`."""
+    def check(self, value: str | None) -> str | None:
+        """Return `value` when it meets every limit, or raise `ValueError`.
+
+        An unset value (`None`, for a setting that may be left off) has no time to hold
+        to a limit.
+        """
+        if value is None:
+            return value
         taken = duration_of(value)
         floor = None if self.ge is None else duration_of(self.ge)
         ceiling = None if self.le is None else duration_of(self.le)
