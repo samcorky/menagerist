@@ -34,6 +34,7 @@ _PROPERTY_BOOL_MEMBERS = (
     "multiline",
     "capture",
     "barcode",
+    "identifies",
     "hide_in_view",
 )
 _PROPERTY_STR_MEMBERS = ("kind", "display", "done", "total")

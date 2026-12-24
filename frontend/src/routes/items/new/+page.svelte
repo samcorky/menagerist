@@ -38,6 +38,7 @@
 	import { textToAsk, type CaptureMatch } from '$lib/capture-matches';
 	import { CaptureMatcher } from '$lib/capture-matcher.svelte';
 	import AlreadyOwn from '$lib/components/already-own.svelte';
+	import IdentifierMatch from '$lib/components/identifier-match.svelte';
 	import CaptureMatches from '$lib/components/capture-matches.svelte';
 
 	const DRAFT_KEY = 'item:new';
@@ -305,6 +306,12 @@
 					type={selectedType}
 					typeLabel={chosenType?.label ?? ''}
 					types={nodeTypes}
+				/>
+				<IdentifierMatch
+					type={selectedType}
+					typeLabel={chosenType?.label ?? ''}
+					schema={nodeSchema}
+					attributes={rowsToAttributes(attrRows, nodeSchema)}
 				/>
 
 				<!-- Description -->

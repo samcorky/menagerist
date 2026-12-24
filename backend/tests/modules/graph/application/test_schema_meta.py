@@ -107,6 +107,7 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
                     "x-menagerist": {
                         "capture": True,
                         "barcode": True,
+                        "identifies": True,
                         "hide_in_view": True,
                     }
                 }
@@ -136,6 +137,7 @@ def test_check_meta_shape_accepts_valid_and_unknown_members() -> None:
         {"properties": {"a": {"x-menagerist": {"multiline": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"capture": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"barcode": "yes"}}}},
+        {"properties": {"a": {"x-menagerist": {"identifies": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"hide_in_view": "yes"}}}},
         {"properties": {"a": {"x-menagerist": {"done": 3}}}},
         {"properties": {"a": {"x-menagerist": {"total": 3}}}},

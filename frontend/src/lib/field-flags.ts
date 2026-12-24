@@ -5,7 +5,7 @@
 import type { EditorField } from '$lib/schema-types';
 
 export type FieldFlag = {
-	member: 'capture' | 'barcode' | 'hide_in_view';
+	member: 'capture' | 'barcode' | 'identifies' | 'hide_in_view';
 	label: string;
 	/** Shown as a chip under the field while the flag is on. */
 	chip: string;
@@ -50,6 +50,12 @@ export const FIELD_FLAGS: readonly FieldFlag[] = [
 		kinds: QUICK_CAPTURE_KINDS
 	},
 	{ member: 'barcode', label: 'Takes barcodes', chip: 'Barcodes', kinds: new Set(['text']) },
+	{
+		member: 'identifies',
+		label: 'Identifies the item',
+		chip: 'Identifies',
+		kinds: new Set(['text'])
+	},
 	{
 		member: 'hide_in_view',
 		label: 'Hide on the item page',
