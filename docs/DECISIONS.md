@@ -3411,3 +3411,16 @@ Sizes in settings were bare numbers named by their unit (`max_upload_size` in by
 - **The page.** The settings widget is a number box and a native unit list, writing the same text. It is a core kind only (rank 0, like cron), so item types never offer it.
 - **Limits per storage.** `media.min_free_space` and `backup.min_free_space` are admin settings, default 1 GiB. Media covers the avatars folder inside it; backup covers the staging folder. `StorageCheck` takes the limits from an async reader on every run, so a change on the page applies at once, while the 60-second probe cache stays. It still only warns.
 - **Not done here.** Existing numeric settings are unchanged (#1679, #1680), and the item `quantity` field's own unit list is #1678.
+
+---
+
+## A quantity field can keep its own list of units (2026-12-24)
+
+A quantity's unit was free text, so "180 g", "180g" and "180 grams" could not be compared (#1678). It builds on the unit lists of the size setting (#1677).
+
+- **The field owns its list.** `x-menagerist.unitList` holds `{key, factor?}` entries and `properties.unit.enum` the keys, so the server's ordinary validation refuses another unit. The schema check allows 1 to 50 units with unique keys, only on a quantity. No list means free text, so nothing existing changes.
+- **Shipped lists are templates, copied in.** The type editor's "Units" list starts a field from mass, length, volume, time, cooking or data size in `shared/data/units.json`, which the settings kind also reads. The field keeps its own copy, so a later edit to a shipped list never changes what an exported field or an installed pack means, and a person can add, remove or re-weigh units.
+- **A factor is optional.** It is the unit's worth in the first unit, so values can be compared later. Cooking has none (a tsp is not a fixed number of grams), so it only labels, and `to_base` refuses a unit without one.
+- **A stored unit outside the list is kept.** Changing a list never rewrites values; the item form shows the old unit as an extra option so it is not lost on save.
+- **Moved onto lists:** the recipes pack's ingredient amounts and the recipe catalogue entry (cooking), and the recipe prep time and film runtime (time).
+- **Not done here.** Converting between units in a search or a total (a quantity has no filters yet), and saving a list of your own as a reusable preset (a new preset kind through the catalogue and bundles) are follow-ups.

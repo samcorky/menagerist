@@ -1,5 +1,5 @@
 {
-  "description": "Lists of units a quantity can be written in. Each unit has a `key` (what is stored and typed), a `label` (what is shown) and a `factor`: how many of the first unit it is worth, so a value converts to the first unit by multiplying. Read by the backend (shared_kernel/units.py) and the frontend (field-types/units); shared/contracts/units.json holds the cases both must agree on.",
+  "description": "Lists of units a quantity can be written in. Each unit has a `key` (what is stored and typed), a `label` (what is shown) and an optional `factor`: how many of the first unit it is worth, so a value converts to the first unit by multiplying. A list without factors (cooking) only labels, and never converts. Settings use `data_size`; an item's quantity field copies a list into its own schema as a starting point. Read by the backend (shared_kernel/units.py) and the frontend (field-types/units); shared/contracts/units.json holds the cases both must agree on.",
   "lists": {
     "data_size": {
       "label": "Data size",
@@ -28,6 +28,161 @@
           "key": "TiB",
           "label": "TiB",
           "factor": 1099511627776
+        }
+      ]
+    },
+    "mass": {
+      "label": "Mass",
+      "units": [
+        {
+          "key": "g",
+          "label": "g",
+          "factor": 1
+        },
+        {
+          "key": "mg",
+          "label": "mg",
+          "factor": 0.001
+        },
+        {
+          "key": "kg",
+          "label": "kg",
+          "factor": 1000
+        },
+        {
+          "key": "oz",
+          "label": "oz",
+          "factor": 28.3495
+        },
+        {
+          "key": "lb",
+          "label": "lb",
+          "factor": 453.592
+        }
+      ]
+    },
+    "length": {
+      "label": "Length",
+      "units": [
+        {
+          "key": "mm",
+          "label": "mm",
+          "factor": 1
+        },
+        {
+          "key": "cm",
+          "label": "cm",
+          "factor": 10
+        },
+        {
+          "key": "m",
+          "label": "m",
+          "factor": 1000
+        },
+        {
+          "key": "km",
+          "label": "km",
+          "factor": 1000000
+        },
+        {
+          "key": "in",
+          "label": "in",
+          "factor": 25.4
+        },
+        {
+          "key": "ft",
+          "label": "ft",
+          "factor": 304.8
+        }
+      ]
+    },
+    "volume": {
+      "label": "Volume",
+      "units": [
+        {
+          "key": "ml",
+          "label": "ml",
+          "factor": 1
+        },
+        {
+          "key": "l",
+          "label": "l",
+          "factor": 1000
+        },
+        {
+          "key": "fl oz",
+          "label": "fl oz",
+          "factor": 29.5735
+        },
+        {
+          "key": "pt",
+          "label": "pt",
+          "factor": 568.261
+        }
+      ]
+    },
+    "cooking": {
+      "label": "Cooking",
+      "units": [
+        {
+          "key": "g",
+          "label": "g"
+        },
+        {
+          "key": "kg",
+          "label": "kg"
+        },
+        {
+          "key": "ml",
+          "label": "ml"
+        },
+        {
+          "key": "l",
+          "label": "l"
+        },
+        {
+          "key": "tsp",
+          "label": "tsp"
+        },
+        {
+          "key": "tbsp",
+          "label": "tbsp"
+        },
+        {
+          "key": "cup",
+          "label": "cup"
+        },
+        {
+          "key": "whole",
+          "label": "whole"
+        },
+        {
+          "key": "pinch",
+          "label": "pinch"
+        },
+        {
+          "key": "sprig",
+          "label": "sprig"
+        }
+      ]
+    },
+    "time": {
+      "label": "Time",
+      "units": [
+        {
+          "key": "min",
+          "label": "min",
+          "factor": 1
+        },
+        {
+          "key": "h",
+          "label": "h",
+          "factor": 60
+        },
+        {
+          "key": "days",
+          "label": "days",
+          "factor": 1440
         }
       ]
     }

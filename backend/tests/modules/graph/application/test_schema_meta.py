@@ -562,3 +562,35 @@ def test_a_card_shows_a_worked_out_value_when_it_highlights_one(
 ) -> None:
     """A computed field, or a progress field that reads one, among the card's."""
     assert highlights_computed(schema) is expected
+
+
+def _quantity(units: object, kind: str = "quantity") -> dict[str, Any]:
+    return {"properties": {"q": {"x-menagerist": {"kind": kind, "unitList": units}}}}
+
+
+def test_a_quantity_may_list_its_own_units() -> None:
+    """Units are keys with an optional factor, and a factor is a number above 0."""
+    check_meta_shape(_quantity([{"key": "g"}, {"key": "kg", "factor": 1000}]))
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        _quantity([{"key": "g"}], kind="text"),
+        _quantity("g"),
+        _quantity([]),
+        _quantity([{"key": "u"}] * 1 + [{"key": f"u{i}"} for i in range(60)]),
+        _quantity(["g"]),
+        _quantity([{"key": "g", "label": "Grams"}]),
+        _quantity([{"key": ""}]),
+        _quantity([{"key": "x" * 41}]),
+        _quantity([{"key": "g"}, {"key": "G"}]),
+        _quantity([{"key": "g", "factor": 0}]),
+        _quantity([{"key": "g", "factor": "2"}]),
+        _quantity([{"key": "g", "factor": True}]),
+    ],
+)
+def test_a_quantity_refuses_a_malformed_unit_list(schema: dict[str, Any]) -> None:
+    """Only a quantity has units, between 1 and 50 of them, each well formed."""
+    with pytest.raises(InvalidSchemaError, match="unitList"):
+        check_meta_shape(schema)

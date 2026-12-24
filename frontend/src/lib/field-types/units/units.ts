@@ -3,12 +3,22 @@ import data from '$shared/data/units.json' with { type: 'json' };
 // The reading rules match backend/src/app/shared_kernel/units.py; both run the cases in
 // shared/contracts/units.json.
 
-export type Unit = { key: string; label: string; factor: number };
+export type Unit = { key: string; label: string; factor?: number };
 
 /** The shipped list of units called `name` (see shared/data/units.json), or undefined. */
 export function unitList(name: string | undefined): Unit[] | undefined {
 	const lists = data.lists as Record<string, { units: Unit[] }>;
 	return name === undefined ? undefined : lists[name]?.units;
+}
+
+/** Every shipped list, for a quantity field to start its own units from. */
+export function allUnitLists(): { name: string; label: string; units: Unit[] }[] {
+	const lists = data.lists as Record<string, { label: string; units: Unit[] }>;
+	return Object.entries(lists).map(([name, list]) => ({
+		name,
+		label: list.label,
+		units: list.units
+	}));
 }
 
 const PARTS = /^\s*(\d+(?:\.\d+)?)\s*([A-Za-z]+)\s*$/;
@@ -35,5 +45,7 @@ export function normaliseQuantity(text: string, units: Unit[]): string | null {
 /** The quantity in the list's first unit, rounded down to a whole one, or null. */
 export function toBase(text: string, units: Unit[]): number | null {
 	const parsed = parseQuantity(text, units);
-	return parsed ? Math.floor(Number(parsed.number) * parsed.unit.factor) : null;
+	return parsed && parsed.unit.factor !== undefined
+		? Math.floor(Number(parsed.number) * parsed.unit.factor)
+		: null;
 }

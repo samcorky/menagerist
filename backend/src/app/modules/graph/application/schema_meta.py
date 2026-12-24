@@ -38,6 +38,8 @@ _PROPERTY_BOOL_MEMBERS = (
     "hide_in_view",
 )
 _PROPERTY_STR_MEMBERS = ("kind", "display", "done", "total")
+MAX_UNITS = 50
+MAX_UNIT_KEY = 40
 MAX_CARD_HIGHLIGHTS = 3
 MAX_CONNECTION_HIGHLIGHTS = 2
 _HIGHLIGHT_LIMITS = {
@@ -270,6 +272,33 @@ def _check_property_meta_shape(path: str, meta: dict[str, Any]) -> None:
             )
 
 
+def _check_unit_list(path: str, meta: dict[str, Any]) -> None:
+    """A quantity's own units: up to `MAX_UNITS`, unique keys with optional factors."""
+    where = f"{path}/{NAMESPACE}/unitList"
+    if meta.get("kind") != "quantity":
+        raise InvalidSchemaError(f"{where} is only for a quantity field")
+    units = meta["unitList"]
+    if not isinstance(units, list) or not 1 <= len(units) <= MAX_UNITS:
+        raise InvalidSchemaError(f"{where} must list 1 to {MAX_UNITS} units")
+    seen: set[str] = set()
+    for unit in units:
+        if not isinstance(unit, dict) or set(unit) - {"key", "factor"}:
+            raise InvalidSchemaError(f"{where} entries have only a key and a factor")
+        key = unit.get("key")
+        if not isinstance(key, str) or not 1 <= len(key.strip()) <= MAX_UNIT_KEY:
+            raise InvalidSchemaError(f"{where} keys are text of 1 to {MAX_UNIT_KEY}")
+        if key.casefold() in seen:
+            raise InvalidSchemaError(f"{where} repeats the unit {key}")
+        seen.add(key.casefold())
+        factor = unit.get("factor")
+        if factor is not None and (
+            isinstance(factor, bool)
+            or not isinstance(factor, int | float)
+            or factor <= 0
+        ):
+            raise InvalidSchemaError(f"{where} factors are numbers above 0")
+
+
 def _check_property_meta(path: str, prop: object) -> None:
     meta = prop.get(NAMESPACE) if isinstance(prop, dict) else None
     if meta is None:
@@ -277,6 +306,8 @@ def _check_property_meta(path: str, prop: object) -> None:
     if not isinstance(meta, dict):
         raise InvalidSchemaError(f"{path}/{NAMESPACE} must be an object")
     _check_property_meta_shape(path, meta)
+    if "unitList" in meta:
+        _check_unit_list(path, meta)
 
 
 def _check_root_meta(root: object) -> None:

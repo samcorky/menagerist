@@ -4,6 +4,7 @@
 """
 
 import json
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -48,12 +49,33 @@ def test_the_message_names_the_units() -> None:
 
 def test_the_first_unit_of_every_list_is_the_base() -> None:
     """Converting multiplies by the factor, so the first unit must be worth one."""
-    assert all(lst.units[0].factor == 1 for lst in LISTS.values())
+    assert all(lst.units[0].factor in (1, None) for lst in LISTS.values()), (
+        "a list with factors starts at 1"
+    )
+    assert all(
+        (u.factor is None) == (lst.units[0].factor is None)
+        for lst in LISTS.values()
+        for u in lst.units
+    ), "a list has factors for every unit or for none"
+
+
+def test_a_unit_without_a_factor_does_not_convert() -> None:
+    """The cooking list only labels, so there is nothing to convert by."""
+    with pytest.raises(ValueError, match="no factor"):
+        to_base("2 tsp", LISTS["cooking"])
+
+
+def test_a_list_converts_by_decimal_factors() -> None:
+    """Mass is metric and imperial, so factors are not whole numbers."""
+    assert to_base("2 kg", LISTS["mass"]) == 2000
+    assert to_base("1 lb", LISTS["mass"]) == 453
 
 
 def test_a_list_of_one_unit_still_words_its_example() -> None:
     """A list with one unit has no second-to-last unit to use as the example."""
-    single = UnitList(name="count", units=(Unit(key="pcs", label="pcs", factor=1),))
+    single = UnitList(
+        name="count", units=(Unit(key="pcs", label="pcs", factor=Decimal(1)),)
+    )
 
     with pytest.raises(ValueError, match="such as 2 pcs"):
         parse_quantity("x", single)

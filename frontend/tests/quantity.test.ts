@@ -79,3 +79,37 @@ describe('quantity descriptor', () => {
 		expect(propertyFromField(field)).toEqual(quantityProp);
 	});
 });
+
+describe('a quantity with its own units', () => {
+	const units = [{ key: 'g' }, { key: 'kg', factor: 1000 }];
+	const field = {
+		key: 'weight',
+		label: 'Weight',
+		kind: 'quantity',
+		required: false,
+		options: [],
+		subFields: [],
+		meta: { kind: 'quantity', unitList: units }
+	};
+
+	it('limits the unit to its list, and keeps the list as it loads', () => {
+		const prop = propertyFromField(field) as unknown as {
+			properties: { unit: { enum?: string[] } };
+			'x-menagerist': { unitList: unknown };
+		};
+
+		expect(prop.properties.unit.enum).toEqual(['g', 'kg']);
+		expect(prop['x-menagerist'].unitList).toEqual(units);
+		expect(fieldFromProperty('weight', prop as unknown as JsonSchemaProperty, false)?.meta).toEqual(
+			expect.objectContaining({ unitList: units })
+		);
+	});
+
+	it('leaves the unit as any text without a list', () => {
+		const prop = propertyFromField({ ...field, meta: { kind: 'quantity' } }) as unknown as {
+			properties: { unit: { enum?: string[] } };
+		};
+
+		expect(prop.properties.unit.enum).toBeUndefined();
+	});
+});
