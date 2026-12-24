@@ -7,6 +7,7 @@
 		Copy,
 		Download,
 		Layers,
+		Ruler,
 		ListChecks,
 		Pencil,
 		Trash2,
@@ -59,7 +60,8 @@
 	const sectionNames: Record<PackSectionKind, string> = {
 		field: 'menagerist-fields',
 		choice_list: 'menagerist-lists',
-		field_set: 'menagerist-field-groups'
+		field_set: 'menagerist-field-groups',
+		unit_list: 'menagerist-unit-lists'
 	};
 	const sectionFilenames = (kind: PackSectionKind) => presetFilename(sectionNames[kind]);
 
@@ -75,19 +77,30 @@
 	const fieldsList = presetList('field');
 	const listsList = presetList('choice_list');
 	const fieldSetsList = presetList('field_set');
+	const unitListsList = presetList('unit_list');
 	const fields = $derived(fieldsList.rows);
 	const lists = $derived(listsList.rows);
 	const fieldSets = $derived(fieldSetsList.rows);
+	const unitLists = $derived(unitListsList.rows);
 	const fieldsLoading = $derived(fieldsList.loading);
 	const listsLoading = $derived(listsList.loading);
 	const fieldSetsLoading = $derived(fieldSetsList.loading);
+	const unitListsLoading = $derived(unitListsList.loading);
 	const fieldsLoadFailed = $derived(fieldsList.failed);
 	const listsLoadFailed = $derived(listsList.failed);
 	const fieldSetsLoadFailed = $derived(fieldSetsList.failed);
+	const unitListsLoadFailed = $derived(unitListsList.failed);
 
-	function handleDelete(preset: PresetResponse, collection: 'fields' | 'lists' | 'fieldSets') {
-		const list =
-			collection === 'fields' ? fieldsList : collection === 'lists' ? listsList : fieldSetsList;
+	type Collection = 'fields' | 'lists' | 'fieldSets' | 'unitLists';
+
+	function handleDelete(preset: PresetResponse, collection: Collection) {
+		const sources = {
+			fields: fieldsList,
+			lists: listsList,
+			fieldSets: fieldSetsList,
+			unitLists: unitListsList
+		};
+		const list = sources[collection];
 
 		// No items ever depend on a preset the way categories depend on connections - always
 		// use the optimistic undo path.
@@ -106,29 +119,33 @@
 			}
 		}, 5000);
 
-		toast(
-			collection === 'fields'
-				? 'Field deleted'
-				: collection === 'lists'
-					? 'List deleted'
-					: 'Field group deleted',
-			{
-				action: {
-					label: 'Undo',
-					onClick: () => {
-						undone = true;
-						clearTimeout(timerId);
-						list.rows = [preset, ...list.rows];
-					}
-				},
-				duration: 5000
-			}
-		);
+		const deleted = {
+			fields: 'Field deleted',
+			lists: 'List deleted',
+			fieldSets: 'Field group deleted',
+			unitLists: 'Unit list deleted'
+		};
+		toast(deleted[collection], {
+			action: {
+				label: 'Undo',
+				onClick: () => {
+					undone = true;
+					clearTimeout(timerId);
+					list.rows = [preset, ...list.rows];
+				}
+			},
+			duration: 5000
+		});
 	}
 
 	function listOptionCount(preset: PresetResponse): number | undefined {
 		const options = (preset.definition as { options?: unknown }).options;
 		return Array.isArray(options) ? options.length : undefined;
+	}
+
+	function unitCount(preset: PresetResponse): number | undefined {
+		const units = (preset.definition as { units?: unknown }).units;
+		return Array.isArray(units) ? units.length : undefined;
 	}
 
 	function fieldSetPropertyCount(preset: PresetResponse): number | undefined {
@@ -142,7 +159,8 @@
 	let sectionImportInputs = $state<Record<PackSectionKind, HTMLInputElement | null>>({
 		field: null,
 		choice_list: null,
-		field_set: null
+		field_set: null,
+		unit_list: null
 	});
 	let editOpen = $state(false);
 	let editingList = $state<PresetResponse | null>(null);
@@ -156,7 +174,12 @@
 	let catalogueOpen = $state(false);
 
 	async function reloadAll() {
-		await Promise.all([fieldsList.load(null), listsList.load(null), fieldSetsList.load(null)]);
+		await Promise.all([
+			fieldsList.load(null),
+			listsList.load(null),
+			fieldSetsList.load(null),
+			unitListsList.load(null)
+		]);
 	}
 
 	// The file chosen to import, and what importing it would do, until it is confirmed.
@@ -304,6 +327,7 @@
 			if (copy.kind === 'field') void fieldsList.load(null, { keepRows: true });
 			else if (copy.kind === 'choice_list') void listsList.load(null, { keepRows: true });
 			else if (copy.kind === 'field_set') void fieldSetsList.load(null, { keepRows: true });
+			else if (copy.kind === 'unit_list') void unitListsList.load(null, { keepRows: true });
 			toast.success('Copied');
 		} finally {
 			copying = false;
@@ -339,6 +363,10 @@
 		void fieldSetsList.load(null, { keepRows: true });
 	});
 
+	$effect(() => {
+		void unitListsList.load(null, { keepRows: true });
+	});
+
 	// Coming back online, or Retry in the banner, reloads any section that had failed.
 	$effect(() => {
 		void offlineController.retryCount;
@@ -346,6 +374,7 @@
 			if (fieldsLoadFailed) void fieldsList.retry();
 			if (listsLoadFailed) void listsList.retry();
 			if (fieldSetsLoadFailed) void fieldSetsList.retry();
+			if (unitListsLoadFailed) void unitListsList.retry();
 		});
 	});
 </script>
@@ -384,7 +413,7 @@
 
 {#snippet presetRow(
 	preset: PresetResponse,
-	deleteKey: 'fields' | 'lists' | 'fieldSets',
+	deleteKey: Collection,
 	deleteLabel: string,
 	meta?: string
 )}
@@ -651,6 +680,44 @@
 		{/if}
 
 		<PageNav list={fieldSetsList} noun="field group" />
+	</CollapsibleSection>
+
+	<CollapsibleSection
+		id="saved-fields-unit-lists"
+		title="Unit lists"
+		count={unitListsList.count ?? undefined}
+		class="gap-3"
+	>
+		{#snippet actions()}
+			{@render sectionActions('Unit lists', 'unit_list')}
+		{/snippet}
+
+		{#if unitListsLoading && unitLists.length === 0}
+			<ListRowSkeleton count={3} />
+		{:else if unitListsLoadFailed}
+			<LoadFailed what="your saved unit lists" onretry={() => void unitListsList.retry()} />
+		{:else}
+			<ul class="divide-y rounded-xl border bg-card">
+				{#each unitLists as preset (preset.id)}
+					{@const count = unitCount(preset)}
+					{@render presetRow(
+						preset,
+						'unitLists',
+						'Delete unit list',
+						count === undefined ? undefined : count === 1 ? '1 unit' : `${count} units`
+					)}
+				{/each}
+			</ul>
+
+			{#if unitLists.length === 0 && !unitListsLoading}
+				<div class="flex flex-col items-center gap-3 py-10 text-center">
+					<Ruler class="size-10 text-muted-foreground/50" />
+					<p class="font-medium">No saved unit lists yet</p>
+				</div>
+			{/if}
+		{/if}
+
+		<PageNav list={unitListsList} noun="unit list" />
 	</CollapsibleSection>
 	{#if editingList}
 		{#key editSession}

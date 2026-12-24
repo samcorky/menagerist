@@ -2,14 +2,16 @@ import { fieldFromProperty, propertyFromField } from '$lib/field-types';
 import { readPropMeta, replacePropMeta, withPropMeta } from '$lib/schema-meta';
 import type { EditorField, JsonSchemaProperty } from '$lib/schema-types';
 import type { EditorSection } from '$lib/schema-editor-items';
+import type { UnitEntry } from '$lib/field-types/quantity/unit-list';
 
-/** A saved field, a named field group ("field group", `field_set` in code) or a list. */
-export type PresetKind = 'field' | 'field_set' | 'choice_list';
+/** A saved field, a named field group ("field group", `field_set` in code), a list or a unit list. */
+export type PresetKind = 'field' | 'field_set' | 'choice_list' | 'unit_list';
 
 export type Origin = { preset: string; version: number };
 
 export type FieldDefinition = { property: JsonSchemaProperty };
 export type ChoiceListDefinition = { options: string[] };
+export type UnitListDefinition = { units: UnitEntry[] };
 export type FieldSetDefinition = { section: string; properties: JsonSchemaProperty[] };
 
 export type Preset = {
@@ -40,6 +42,16 @@ export function fieldToDefinition(field: EditorField): FieldDefinition {
 /** Build a `choice_list` preset definition from a choice field's current options. */
 export function optionsToDefinition(options: string[]): ChoiceListDefinition {
 	return { options };
+}
+
+/** Build a `unit_list` preset definition from a quantity field's units. */
+export function unitsToDefinition(units: UnitEntry[]): UnitListDefinition {
+	return { units: units.map((u) => ({ ...u })) };
+}
+
+/** The units a `unit_list` preset holds. */
+export function listUnits(preset: Preset): UnitEntry[] {
+	return (preset.definition as UnitListDefinition).units;
 }
 
 /** Build a `field_set` preset definition from a section: its label and its fields' properties. */

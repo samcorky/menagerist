@@ -11,7 +11,9 @@
 		ChoiceListDefinition,
 		FieldDefinition,
 		FieldSetDefinition,
-		Preset
+		Preset,
+		PresetKind,
+		UnitListDefinition
 	} from '$lib/presets';
 
 	let {
@@ -22,8 +24,8 @@
 		onSaved
 	}: {
 		open: boolean;
-		kind: 'field' | 'field_set' | 'choice_list';
-		definition: FieldDefinition | FieldSetDefinition | ChoiceListDefinition;
+		kind: PresetKind;
+		definition: FieldDefinition | FieldSetDefinition | ChoiceListDefinition | UnitListDefinition;
 		onOpenChange: (open: boolean) => void;
 		onSaved: (preset: Preset) => void;
 	} = $props();

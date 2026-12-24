@@ -7,6 +7,7 @@ const SECTIONS: [EntrySection, string][] = [
 	['choice_list', 'Saved lists'],
 	['field', 'Saved fields'],
 	['field_group', 'Saved field groups'],
+	['unit_list', 'Saved unit lists'],
 	['starter_types', 'Starter types']
 ];
 

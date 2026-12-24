@@ -32,24 +32,15 @@
 	let catalogueOpen = $state(false);
 	let seq = 0;
 
-	const catalogueSections = $derived<EntrySection[]>(
-		kind === 'choice_list' ? ['choice_list'] : kind === 'field_set' ? ['field_group'] : ['field']
-	);
-
-	const emptyLabel = $derived(
-		kind === 'choice_list'
-			? 'No saved lists yet'
-			: kind === 'field_set'
-				? 'No saved field groups yet'
-				: 'No saved fields yet'
-	);
-	const searchLabel = $derived(
-		kind === 'choice_list'
-			? 'Search saved lists'
-			: kind === 'field_set'
-				? 'Search saved field groups'
-				: 'Search saved fields'
-	);
+	const WORDS: Record<PresetKind, { section: EntrySection; noun: string }> = {
+		field: { section: 'field', noun: 'fields' },
+		field_set: { section: 'field_group', noun: 'field groups' },
+		choice_list: { section: 'choice_list', noun: 'lists' },
+		unit_list: { section: 'unit_list', noun: 'unit lists' }
+	};
+	const catalogueSections = $derived<EntrySection[]>([WORDS[kind].section]);
+	const emptyLabel = $derived(`No saved ${WORDS[kind].noun} yet`);
+	const searchLabel = $derived(`Search saved ${WORDS[kind].noun}`);
 
 	// The server matches the text (label and description, ignoring case and accents), so a
 	// saved field past the first hundred is found too. The rows stay while it is asked.
