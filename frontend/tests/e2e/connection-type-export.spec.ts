@@ -22,7 +22,7 @@ test('exports a connection type from its row', async ({ page, request }) => {
 		await row.getByRole('button', { name: 'Export connection type' }).click();
 		const file = await download;
 
-		expect(file.suggestedFilename()).toBe(`${label}.json`);
+		expect(file.suggestedFilename()).toMatch(new RegExp(`^${label} \\d{4}-\\d{2}-\\d{2}\\.json$`));
 		const path = await file.path();
 		const body = JSON.parse(await (await import('node:fs/promises')).readFile(path, 'utf8')) as {
 			version: number;
