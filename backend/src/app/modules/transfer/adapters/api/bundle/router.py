@@ -1,6 +1,7 @@
+import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.problem_response import error_response
@@ -16,19 +17,23 @@ from app.modules.transfer.adapters.api.bundle.schemas import (
     IMPORT_RESULT_EXAMPLE,
     BundleFile,
     BundleFileResponse,
+    CollectionExportOptionsResponse,
     ExportBundleBody,
     ImportPlanResponse,
     ImportResultResponse,
 )
 from app.modules.transfer.adapters.api.dependencies import (
+    get_collection_export_options_use_case,
     get_export_bundle_use_case,
     get_import_bundle_use_case,
     get_plan_bundle_import_use_case,
 )
 from app.modules.transfer.application.bundle_files import (
     BundleFileRequest,
+    CollectionExportOptionsQuery,
     ExportBundle,
     ExportBundleQuery,
+    GetCollectionExportOptions,
     ImportBundle,
     PlanBundleImport,
 )
@@ -130,7 +135,34 @@ async def export_bundle(
             item_ids=payload.item_ids,
             item_query=payload.item_query,
             collection_ids=payload.collection_ids,
+            snapshot_collection_ids=payload.snapshot_collection_ids,
             format=payload.format,
         ),
         actor,
     )
+
+
+@router.get(
+    "/export/collections/{collection_id}/options",
+    response_model=CollectionExportOptionsResponse,
+    operation_id="get_collection_export_options",
+)
+async def get_collection_export_options(
+    collection_id: Annotated[
+        uuid.UUID, Path(description="The collection to say how to export.")
+    ],
+    use_case: Annotated[
+        GetCollectionExportOptions, Depends(get_collection_export_options_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> CollectionExportOptionsResponse:
+    """Say how a collection can be exported, before choosing.
+
+    A smart collection can go as its conditions or as a snapshot of what it holds
+    now. If its conditions cannot go in a file (for example, one is "in another
+    collection"), `definition_problem` says why and only a snapshot is open.
+    """
+    options = await use_case.handle(
+        CollectionExportOptionsQuery(collection_id=collection_id), actor
+    )
+    return CollectionExportOptionsResponse.from_domain(options)

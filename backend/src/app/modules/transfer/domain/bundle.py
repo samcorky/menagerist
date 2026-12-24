@@ -269,7 +269,8 @@ def parse_summary(
 class BundleCollection:
     """A collection: a manual list of pack items, or a smart one with a `definition`.
 
-    Exactly one of `item_refs` and `definition` is given. A definition is a query
+    `item_refs` and `definition` are not both given; neither makes an empty manual
+    collection. A definition is a query
     tree that names only things a pack can name stably. `summary` is the totals the
     person chose to show on it (measures); None leaves them automatic.
     """

@@ -223,6 +223,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "system.RunBrowserCheck": "system:diagnostics:read",
     "system.CheckForUpdates": "system:release:check",
     "transfer.ExportBundle": "transfer:bundle:read",
+    "transfer.GetCollectionExportOptions": "transfer:bundle:read",
     "transfer.ImportBundle": "transfer:bundle:import",
     "transfer.DeleteItemImport": "transfer:bundle:import",
     "transfer.GetItemImport": "transfer:bundle:import",

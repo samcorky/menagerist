@@ -15,6 +15,7 @@ from app.modules.transfer.domain.entity_kind import EntityKind
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
+    from app.modules.transfer.application.bundle_files import CollectionExportOptions
     from app.modules.transfer.application.pipeline import AppliedBundle
     from app.modules.transfer.domain.plan import Plan
 
@@ -375,13 +376,51 @@ class ExportBundleBody(RequestModel):
     collection_ids: list[uuid.UUID] = Field(
         default_factory=list,
         description="The collections. A manual one brings its items; a smart one "
-        + "keeps its conditions.",
+        + "keeps its conditions, which must be ones a file can carry.",
+    )
+    snapshot_collection_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        description="Collections written as what they hold now: a smart one becomes "
+        + "a list of its current items, so its conditions need not travel. A "
+        + "collection is in this list or in `collection_ids`, not both.",
     )
     format: str = Field(
         default=BUNDLE_FORMAT,
         description="The file format to write.",
         examples=[BUNDLE_FORMAT],
     )
+
+
+class CollectionExportOptionsResponse(BaseModel):
+    """How a collection can go into a file."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "smart": True,
+                    "definition_problem": (
+                        "a collection condition cannot be in a bundle"
+                    ),
+                }
+            ]
+        }
+    )
+
+    smart: bool = Field(
+        description="Whether it is a smart collection, which offers a choice."
+    )
+    definition_problem: str | None = Field(
+        description="Why its conditions cannot go in a file, or null when they can; "
+        + "a snapshot is open either way."
+    )
+
+    @classmethod
+    def from_domain(
+        cls, options: CollectionExportOptions
+    ) -> CollectionExportOptionsResponse:
+        """Build from what the use case worked out."""
+        return cls(smart=options.smart, definition_problem=options.definition_problem)
 
 
 class BundleFileResponse(BaseModel):

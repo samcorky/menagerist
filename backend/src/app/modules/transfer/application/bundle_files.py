@@ -69,6 +69,8 @@ class ExportBundleQuery:
     # A condition tree, as the item search takes it: every item it matches.
     item_query: Mapping[str, Any] | None = None
     collection_ids: list[uuid.UUID] = field(default_factory=list)
+    # Collections written as what they hold now: a smart one becomes a manual list.
+    snapshot_collection_ids: list[uuid.UUID] = field(default_factory=list)
     format: str = BUNDLE_FORMAT
 
 
@@ -163,6 +165,20 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
 
     access: ClassVar[Access] = Requires(TransferPermission.BUNDLE_READ)
 
+    async def _snapshot(self, collection: BundleCollection) -> BundleCollection:
+        """A smart collection as a manual one holding what it matches now.
+
+        Its chosen totals stay; its conditions do not, so they need not travel.
+        """
+        if collection.definition is None:
+            return collection
+        found = await self._graph.find_item_ids(collection.definition)
+        return replace(
+            collection,
+            definition=None,
+            item_refs=tuple(str(item_id) for item_id in found),
+        )
+
     async def _handle(self, request: ExportBundleQuery, actor: Actor) -> dict[str, Any]:
         """Read the types, then the presets they use and those asked for, and encode."""
         codec = self._codecs.get(request.format)
@@ -173,12 +189,23 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
             or request.item_ids
             or request.item_query is not None
             or request.collection_ids
+            or request.snapshot_collection_ids
         ):
             raise InvalidBundleError("Choose something to export.")
+        if set(request.collection_ids) & set(request.snapshot_collection_ids):
+            raise InvalidBundleError(
+                "A collection goes as it is or as a snapshot, not both."
+            )
         collections = await self._collections.read_collections(
             list(dict.fromkeys(request.collection_ids))
         )
         _refuse_unportable(collections)
+        collections += [
+            await self._snapshot(c)
+            for c in await self._collections.read_collections(
+                list(dict.fromkeys(request.snapshot_collection_ids))
+            )
+        ]
         # A manual collection brings its items, so the file stands alone.
         matched = (
             []
@@ -259,6 +286,11 @@ def _reduced_connections(
     ]
 
 
+def _unportable_reason(path: str, reason: str) -> str:
+    """Why a condition cannot go in a file, in words a person can act on."""
+    return f"its condition at '{path}' is not portable ({reason})"
+
+
 def _refuse_unportable(collections: Iterable[BundleCollection]) -> None:
     """Refuse a smart collection that would behave differently once imported."""
     for collection in collections:
@@ -268,8 +300,9 @@ def _refuse_unportable(collections: Iterable[BundleCollection]) -> None:
         if found is not None:
             path, reason = found
             raise InvalidBundleError(
-                f"Collection '{collection.name}' cannot be exported: its condition "
-                + f"at '{path}' is not portable ({reason})"
+                f"Collection '{collection.name}' cannot be exported as it is: "
+                + f"{_unportable_reason(path, reason)}. Export a snapshot of what "
+                + "it holds now instead."
             )
 
 
@@ -278,3 +311,47 @@ def _with_ids(asked: list[uuid.UUID], refs: Iterable[str | None]) -> list[uuid.U
     ids = dict.fromkeys(asked)
     ids.update(dict.fromkeys(uuid.UUID(r) for r in refs if r is not None))
     return list(ids)
+
+
+@dataclass(kw_only=True)
+class CollectionExportOptionsQuery:
+    """The collection to say how it can be exported."""
+
+    collection_id: uuid.UUID
+
+
+@dataclass(kw_only=True, frozen=True)
+class CollectionExportOptions:
+    """How a collection can go into a file.
+
+    `smart` collections offer a choice; a manual one has one way. A smart collection
+    whose conditions cannot travel gives the reason in `definition_problem`, and only
+    a snapshot is open to it.
+    """
+
+    smart: bool
+    definition_problem: str | None = None
+
+
+class GetCollectionExportOptions(
+    _FileUseCase, UseCase[CollectionExportOptionsQuery, CollectionExportOptions]
+):
+    """Say whether a collection's conditions can go in a file, and why not.
+
+    Raises:
+        NotFoundError: the collection is not one of the person's own.
+    """
+
+    access: ClassVar[Access] = Requires(TransferPermission.BUNDLE_READ)
+
+    async def _handle(
+        self, request: CollectionExportOptionsQuery, actor: Actor
+    ) -> CollectionExportOptions:
+        """Read the collection and check its conditions as an export would."""
+        [collection] = await self._collections.read_collections([request.collection_id])
+        if collection.definition is None:
+            return CollectionExportOptions(smart=False)
+        found = unportable_condition(collection.definition)
+        if found is None:
+            return CollectionExportOptions(smart=True)
+        return CollectionExportOptions(smart=True, definition_problem=found[1])

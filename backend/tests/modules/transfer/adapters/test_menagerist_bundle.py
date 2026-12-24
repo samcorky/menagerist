@@ -522,10 +522,9 @@ def test_a_connections_again_must_be_true_or_false() -> None:
         (_v3(collections=[_collection(item_refs="blue")]), "item_refs must be a list"),
         (_v3(collections=[_collection(item_refs=[5])]), "item_refs must be text"),
         (_v3(collections=[_collection(item_refs=["gone"])]), "item 'gone'"),
-        (_v3(collections=[_collection(item_refs=[])]), "either item_refs or a def"),
         (
             _v3(collections=[_collection(definition={"v": 1})]),
-            "either item_refs or a def",
+            "item_refs or a definition, not both",
         ),
         (_v3(collections=[_collection(definition=[])]), "definition must be an obj"),
         (_v3(collections=[_collection(summary="sum")]), "summary must be a list"),
@@ -611,3 +610,11 @@ def test_a_type_may_leave_out_what_is_optional() -> None:
 
     assert bundle.item_types[0].icon is None
     assert bundle.relationship_types[0].directional is True
+
+
+def test_a_manual_collection_with_nothing_in_it_is_a_collection() -> None:
+    """An empty list is what a snapshot of a collection that matches nothing is."""
+    bundle = CODEC.decode(_v3(collections=[_collection(item_refs=[])]))
+
+    [shelf] = bundle.collections
+    assert (shelf.item_refs, shelf.definition) == ((), None)

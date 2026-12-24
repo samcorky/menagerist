@@ -70,8 +70,16 @@ export async function exportItemsMatching(query: Query): Promise<PresetBundle> {
 }
 
 /** Export a collection: a manual one brings its items, types and connections. */
-export async function exportCollectionBundle(collectionId: string): Promise<PresetBundle> {
-	const result = await exportBundle({ body: { collection_ids: [collectionId] } });
+export async function exportCollectionBundle(
+	collectionId: string,
+	as: 'definition' | 'snapshot' = 'definition'
+): Promise<PresetBundle> {
+	const result = await exportBundle({
+		body:
+			as === 'snapshot'
+				? { snapshot_collection_ids: [collectionId] }
+				: { collection_ids: [collectionId] }
+	});
 	if (result.error || !result.data)
 		throw result.error ?? new Error('Could not export the collection');
 	return result.data;

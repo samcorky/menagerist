@@ -5,24 +5,35 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import time_machine
 
+from app.modules.graph.adapters.persistence.in_memory_external_conditions import (
+    InMemoryExternalConditions,
+)
+from app.modules.graph.adapters.persistence.unit_of_work import (
+    build_in_memory_graph_repos,
+)
 from app.modules.presets.application.list_presets import ListPresets, ListPresetsQuery
 from app.modules.presets.domain.errors import PresetNotFoundError
 from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
 from app.modules.transfer.application.bundle_files import (
     BundleFileRequest,
+    CollectionExportOptions,
+    CollectionExportOptionsQuery,
     ExportBundle,
     ExportBundleQuery,
+    GetCollectionExportOptions,
     ImportBundle,
     PlanBundleImport,
 )
 from app.modules.transfer.application.codecs import CodecRegistry
-from app.modules.transfer.domain.bundle import MAX_ITEMS
+from app.modules.transfer.domain.bundle import MAX_ITEMS, BundleCollection
 from app.modules.transfer.domain.entity_kind import EntityKind
-from app.modules.transfer.domain.errors import UnknownFormatError
+from app.modules.transfer.domain.errors import InvalidBundleError, UnknownFormatError
 from app.modules.transfer.domain.plan import PlanAction
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
+from app.shared_kernel.errors import NotFoundError
+from app.shared_kernel.paging import PageRequest
 
 if TYPE_CHECKING:
     from tests.modules.conftest import Shared
@@ -44,6 +55,11 @@ FILE: dict[str, Any] = {
         }
     ],
 }
+
+
+def _targets(shared: Shared, actor: Actor) -> tuple[Any, Any, Any]:
+    t = shared.targets(actor)
+    return t.presets, t.graph, t.collections
 
 
 def _plan(shared: Shared, actor: Actor) -> PlanBundleImport:
@@ -306,3 +322,182 @@ async def test_a_date_with_no_zone_is_read_as_utc(shared: Shared) -> None:
     plan = await _plan(shared, ALICE).handle(BundleFileRequest(data=data), ALICE)
 
     assert plan.made_at == dt.datetime(2026, 12, 23, 9, 30, tzinfo=dt.UTC)
+
+
+BLUE = {"v": 1, "where": {"op": "and", "children": [{"kind": "text", "q": "blue"}]}}
+ITEMS_AND_SHELVES: dict[str, Any] = {
+    "format": "menagerist-bundle",
+    "version": 3,
+    "items": [{"ref": n, "name": f"{n} blue"} for n in "ab"]
+    + [{"ref": "c", "name": "c red"}],
+    "collections": [
+        {"ref": "smart", "name": "Blue", "definition": BLUE},
+        {"ref": "manual", "name": "Just a", "item_refs": ["a"]},
+    ],
+}
+
+
+async def _collection_ids(shared: Shared, actor: Actor) -> dict[str, uuid.UUID]:
+    page = await shared.collection_repos.collections.list(
+        scope=ContentFilter.of(actor.id), page=PageRequest(limit=10)
+    )
+    return {c.name: c.id for c in page.items}
+
+
+async def test_a_smart_collection_can_be_exported_as_a_snapshot(shared: Shared) -> None:
+    """A snapshot is a manual collection of what it holds now, with those items."""
+    await _import(shared, ALICE).handle(
+        BundleFileRequest(data=ITEMS_AND_SHELVES), ALICE
+    )
+    ids = await _collection_ids(shared, ALICE)
+
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(snapshot_collection_ids=[ids["Blue"]]), ALICE
+    )
+
+    [shelf] = exported["collections"]
+    assert shelf["name"] == "Blue"
+    assert shelf["definition"] is None
+    assert sorted(i["name"] for i in exported["items"]) == ["a blue", "b blue"]
+    assert sorted(shelf["item_refs"]) == sorted(i["ref"] for i in exported["items"])
+
+
+async def test_a_snapshot_of_a_manual_collection_is_the_collection(
+    shared: Shared,
+) -> None:
+    """A manual collection has nothing to freeze, so it goes as it is."""
+    await _import(shared, ALICE).handle(
+        BundleFileRequest(data=ITEMS_AND_SHELVES), ALICE
+    )
+    ids = await _collection_ids(shared, ALICE)
+
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(snapshot_collection_ids=[ids["Just a"]]), ALICE
+    )
+
+    [shelf] = exported["collections"]
+    assert len(shelf["item_refs"]) == 1
+
+
+async def test_a_collection_is_not_both_as_it_is_and_a_snapshot(
+    shared: Shared,
+) -> None:
+    """Asking for one collection both ways is refused."""
+    await _import(shared, ALICE).handle(
+        BundleFileRequest(data=ITEMS_AND_SHELVES), ALICE
+    )
+    ids = await _collection_ids(shared, ALICE)
+
+    with pytest.raises(InvalidBundleError, match="not both"):
+        await _export(shared, ALICE).handle(
+            ExportBundleQuery(
+                collection_ids=[ids["Blue"]], snapshot_collection_ids=[ids["Blue"]]
+            ),
+            ALICE,
+        )
+
+
+async def _pointing_collection(
+    shared: Shared, actor: Actor, at: uuid.UUID
+) -> uuid.UUID:
+    """A smart collection defined by another collection, which no file can carry."""
+    pointing = BundleCollection(
+        ref="pointing",
+        name="Pointing",
+        definition={
+            "v": 1,
+            "where": {
+                "op": "and",
+                "children": [{"kind": "collection", "mode": "any", "in": [str(at)]}],
+            },
+        },
+    )
+    await shared.targets(actor).collections.create_collection(pointing, item_ids=[])
+    return (await _collection_ids(shared, actor))["Pointing"]
+
+
+async def test_a_collection_that_cannot_travel_says_to_export_a_snapshot(
+    shared: Shared,
+) -> None:
+    """The refusal names the way out."""
+    await _import(shared, ALICE).handle(
+        BundleFileRequest(data=ITEMS_AND_SHELVES), ALICE
+    )
+    at = (await _collection_ids(shared, ALICE))["Just a"]
+    pointing = await _pointing_collection(shared, ALICE, at)
+
+    with pytest.raises(InvalidBundleError, match="snapshot of what it holds now"):
+        await _export(shared, ALICE).handle(
+            ExportBundleQuery(collection_ids=[pointing]), ALICE
+        )
+
+
+async def test_the_options_say_what_each_kind_of_collection_can_do(
+    shared: Shared,
+) -> None:
+    """A manual collection has one way, a smart one two, and one says why not."""
+    await _import(shared, ALICE).handle(
+        BundleFileRequest(data=ITEMS_AND_SHELVES), ALICE
+    )
+    ids = await _collection_ids(shared, ALICE)
+    pointing = await _pointing_collection(shared, ALICE, ids["Just a"])
+    use_case = GetCollectionExportOptions(
+        GUARD, CODECS, *_targets(shared, ALICE), VERSION
+    )
+
+    async def options(collection_id: uuid.UUID) -> CollectionExportOptions:
+        return await use_case.handle(
+            CollectionExportOptionsQuery(collection_id=collection_id), ALICE
+        )
+
+    assert await options(ids["Just a"]) == CollectionExportOptions(smart=False)
+    assert await options(ids["Blue"]) == CollectionExportOptions(smart=True)
+    assert await options(pointing) == CollectionExportOptions(
+        smart=True, definition_problem="a collection condition cannot be in a bundle"
+    )
+
+
+async def test_another_persons_collection_has_no_export_options(
+    shared: Shared,
+) -> None:
+    """A collection that is not the person's own is not found."""
+    await _import(shared, BOB).handle(BundleFileRequest(data=ITEMS_AND_SHELVES), BOB)
+    theirs = (await _collection_ids(shared, BOB))["Blue"]
+    use_case = GetCollectionExportOptions(
+        GUARD, CODECS, *_targets(shared, ALICE), VERSION
+    )
+
+    with pytest.raises(NotFoundError):
+        await use_case.handle(CollectionExportOptionsQuery(collection_id=theirs), ALICE)
+
+
+async def test_a_collection_that_cannot_travel_exports_as_a_snapshot(
+    shared: Shared,
+) -> None:
+    """A condition on another collection is read now, so the items travel instead."""
+    # The in-memory graph answers a collection condition from what it is told.
+    answers = InMemoryExternalConditions()
+    shared.graph_repos = build_in_memory_graph_repos(
+        external=answers, definitions=answers
+    )
+    await _import(shared, ALICE).handle(
+        BundleFileRequest(data=ITEMS_AND_SHELVES), ALICE
+    )
+    at = (await _collection_ids(shared, ALICE))["Just a"]
+    pointing = await _pointing_collection(shared, ALICE, at)
+    mine = await shared.graph_repos.nodes.list(
+        scope=ContentFilter.of(ALICE.id), after=None, limit=10
+    )
+    answers.add_collection(
+        at, owner_id=ALICE.id, members=[n.id for n in mine if n.name == "a blue"]
+    )
+
+    exported = await _export(shared, ALICE).handle(
+        ExportBundleQuery(snapshot_collection_ids=[pointing]), ALICE
+    )
+    plan = await _plan(shared, BOB).handle(BundleFileRequest(data=exported), BOB)
+
+    [shelf] = exported["collections"]
+    assert shelf["definition"] is None
+    assert [i["name"] for i in exported["items"]] == ["a blue"]
+    assert plan.ready

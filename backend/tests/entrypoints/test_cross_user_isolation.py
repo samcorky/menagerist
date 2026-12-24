@@ -291,6 +291,7 @@ PUBLIC = "public: no content, no session"
 OWN_SESSION = "acts on the caller's own session or account"
 VOCABULARY = "shared vocabulary: every member reads and edits item/relationship types"
 EXPORT_BY_IDS = "needs preset_ids in the body; checked in the export test below"
+EXPORT_OPTIONS = "a collection that is not the caller's is a 404; bundle router tests"
 CREATES_OWN = "references no existing content; creates content owned by the caller"
 
 RECENTLY_DELETED = "own deleted rows only, empty in the seed; two-user router tests"
@@ -551,6 +552,9 @@ ALLOWED: dict[Route, str] = {
     ("POST", "/api/v1/bundles/import"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import/plan"): CREATES_OWN,
     ("POST", "/api/v1/bundles/export"): EXPORT_BY_IDS,
+    ("GET", "/api/v1/bundles/export/collections/{collection_id}/options"): (
+        EXPORT_OPTIONS
+    ),
     ("POST", "/api/v1/nodes"): CREATES_OWN,
     ("POST", "/api/v1/collections"): CREATES_OWN,
     ("POST", "/api/v1/me/tokens"): CREATES_OWN,

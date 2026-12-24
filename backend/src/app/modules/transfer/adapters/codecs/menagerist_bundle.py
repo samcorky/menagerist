@@ -279,8 +279,10 @@ def _collection(raw: object, n: int) -> BundleCollection:
     if not isinstance(item_refs, list):
         raise InvalidBundleError(f"{where} item_refs must be a list")
     definition = _schema_object(entry, "definition", where)
-    if (definition is None) == (not item_refs):
-        raise InvalidBundleError(f"{where} needs either item_refs or a definition")
+    # A manual collection with nothing in it is valid: it is what a snapshot of a
+    # smart collection that matches nothing comes to.
+    if definition is not None and item_refs:
+        raise InvalidBundleError(f"{where} has item_refs or a definition, not both")
     if definition is not None:
         found = unportable_condition(definition)
         if found is not None:
