@@ -10,6 +10,8 @@ export type PropertyMeta = {
 	display?: string;
 	/** A `units` setting's shipped list of units (see `field-types/units`). */
 	units?: string;
+	/** A `quantity` field's own units, as a list to pick from; unset means any text. */
+	unitList?: { key: string; factor?: number }[];
 	/** A location field's map: on the page, or behind a button. */
 	map?: string;
 	/** A location field's precision when shown: exact, 100m, 1km or 10km. */

@@ -165,11 +165,55 @@
                     },
                     "unit": {
                       "title": "Unit",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "g",
+                        "kg",
+                        "ml",
+                        "l",
+                        "tsp",
+                        "tbsp",
+                        "cup",
+                        "whole",
+                        "pinch",
+                        "sprig"
+                      ]
                     }
                   },
                   "x-menagerist": {
-                    "kind": "quantity"
+                    "kind": "quantity",
+                    "unitList": [
+                      {
+                        "key": "g"
+                      },
+                      {
+                        "key": "kg"
+                      },
+                      {
+                        "key": "ml"
+                      },
+                      {
+                        "key": "l"
+                      },
+                      {
+                        "key": "tsp"
+                      },
+                      {
+                        "key": "tbsp"
+                      },
+                      {
+                        "key": "cup"
+                      },
+                      {
+                        "key": "whole"
+                      },
+                      {
+                        "key": "pinch"
+                      },
+                      {
+                        "key": "sprig"
+                      }
+                    ]
                   }
                 }
               }
@@ -657,7 +701,7 @@
             "ingredient": "Thyme",
             "quantity": {
               "value": 4,
-              "unit": "sprigs"
+              "unit": "sprig"
             }
           },
           {

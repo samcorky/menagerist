@@ -1,5 +1,5 @@
 {
-  "description": "How a quantity written with a unit, such as `2 GiB`, is read. `normalised` is the text kept, and `base` (left out for values too large for a float) the value in the list's first unit (bytes for data_size), rounded down. `rejects` are texts that are not a number then one of the list's units. Read by backend/tests/shared_kernel/test_units.py and frontend/tests/units.test.ts.",
+  "description": "How a quantity written with a unit, such as `2 GiB`, is read. `normalised` is the text kept, and `base` (left out for values too large for a float) the value in the list's first unit (bytes for data_size), rounded down. `rejects` are texts that are not a number then one of the list's units. Read by backend/tests/shared_kernel/test_units.py and frontend/tests/units.test.ts. `no_base` are texts that read but have no worth in the first unit, so converting them is refused (the backend raises, the page gives null).",
   "lists": {
     "data_size": {
       "accepts": [
@@ -70,6 +70,63 @@
         "\uff12 GiB",
         "1. GiB",
         ".5 GiB"
+      ]
+    },
+    "mass": {
+      "accepts": [
+        {
+          "text": "1 lb",
+          "normalised": "1 lb",
+          "base": 453
+        },
+        {
+          "text": "2 KG",
+          "normalised": "2 kg",
+          "base": 2000
+        },
+        {
+          "text": "1.1 lb",
+          "normalised": "1.1 lb",
+          "base": 498
+        }
+      ],
+      "rejects": [
+        "2 stone"
+      ]
+    },
+    "cooking": {
+      "accepts": [
+        {
+          "text": "2 tsp",
+          "normalised": "2 tsp"
+        },
+        {
+          "text": "1 whole",
+          "normalised": "1 whole"
+        }
+      ],
+      "rejects": [
+        "2 oz"
+      ],
+      "no_base": [
+        "2 tsp"
+      ]
+    },
+    "volume": {
+      "accepts": [
+        {
+          "text": "8 floz",
+          "normalised": "8 floz",
+          "base": 236
+        },
+        {
+          "text": "1.5 l",
+          "normalised": "1.5 l",
+          "base": 1500
+        }
+      ],
+      "rejects": [
+        "8 fl oz"
       ]
     }
   }

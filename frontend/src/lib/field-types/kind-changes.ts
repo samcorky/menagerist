@@ -65,6 +65,8 @@ export function changeKind<T extends { kind: string; meta?: PropertyMeta }>(
 	const meta = { ...field.meta };
 	delete meta.display;
 	delete meta.config;
+	// Only a quantity keeps its own units; the server refuses the list on any other kind.
+	if (kind !== 'quantity') delete meta.unitList;
 	const next: T & { config?: unknown } = { ...field, kind, meta };
 	delete next.config;
 	return next;

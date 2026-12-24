@@ -19,16 +19,19 @@ _PARTS: Final = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]+)\s*$")
 
 @dataclass(frozen=True, kw_only=True)
 class Unit:
-    """One unit: what is stored, what is shown, and how many base units it is."""
+    """One unit: a stored key, a shown label and, if known, a worth in base units."""
 
     key: str
     label: str
-    factor: int
+    factor: Decimal | None = None
 
 
 @dataclass(frozen=True)
 class UnitList:
-    """The units of a quantity; the first is the base unit and has factor 1."""
+    """The units of a quantity; the first is the base unit and has factor 1.
+
+    A list may leave factors out, as a cooking list does: its units are only labels.
+    """
 
     name: str
     units: tuple[Unit, ...]
@@ -53,7 +56,12 @@ def unit_lists(raw: Mapping[str, Mapping[str, object]]) -> dict[str, UnitList]:
         built[name] = UnitList(
             name=name,
             units=tuple(
-                Unit(key=r["key"], label=r["label"], factor=r["factor"]) for r in rows
+                Unit(
+                    key=r["key"],
+                    label=r["label"],
+                    factor=Decimal(str(r["factor"])) if "factor" in r else None,
+                )
+                for r in rows
             ),
         )
     return built
@@ -79,7 +87,7 @@ def parse_quantity(text: str, units: UnitList) -> tuple[Decimal, Unit]:
 def format_quantity(number: Decimal, unit: Unit) -> str:
     """The text a value is kept and shown as: `2 GiB`, with no trailing zeros."""
     text = format(number.normalize(), "f")
-    return f"{text} {unit.label}"
+    return f"{text} {unit.key}"
 
 
 def normalise_quantity(text: str, units: UnitList) -> str:
@@ -91,4 +99,6 @@ def normalise_quantity(text: str, units: UnitList) -> str:
 def to_base(text: str, units: UnitList) -> int:
     """The quantity in base units, rounded down to a whole one."""
     number, unit = parse_quantity(text, units)
+    if unit.factor is None:
+        raise ValueError(f"{unit.key} has no factor to convert by")
     return int(number * unit.factor)

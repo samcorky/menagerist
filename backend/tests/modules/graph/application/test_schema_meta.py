@@ -562,3 +562,49 @@ def test_a_card_shows_a_worked_out_value_when_it_highlights_one(
 ) -> None:
     """A computed field, or a progress field that reads one, among the card's."""
     assert highlights_computed(schema) is expected
+
+
+def _quantity(
+    units: object, kind: str = "quantity", enum: object = "keys"
+) -> dict[str, Any]:
+    keys = (
+        [u["key"] for u in units if isinstance(u, dict) and "key" in u]
+        if isinstance(units, list)
+        else []
+    )
+    prop: dict[str, Any] = {"x-menagerist": {"kind": kind, "unitList": units}}
+    chosen = keys if enum == "keys" else enum
+    if chosen is not None:
+        prop["properties"] = {"unit": {"type": "string", "enum": chosen}}
+    return {"properties": {"q": prop}}
+
+
+def test_a_quantity_may_list_its_own_units() -> None:
+    """Units are keys with an optional factor, and a factor is a number above 0."""
+    check_meta_shape(_quantity([{"key": "g"}, {"key": "kg", "factor": 1000}]))
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        _quantity([{"key": "g"}], kind="text"),
+        _quantity("g"),
+        _quantity([]),
+        _quantity([{"key": f"u{i}"} for i in range(60)]),
+        _quantity(["g"]),
+        _quantity([{"key": "g", "label": "Grams"}]),
+        _quantity([{"key": ""}]),
+        _quantity([{"key": " g"}]),
+        _quantity([{"key": "x" * 41}]),
+        _quantity([{"key": "g"}, {"key": "G"}]),
+        _quantity([{"key": "g", "factor": 0}]),
+        _quantity([{"key": "g", "factor": "2"}]),
+        _quantity([{"key": "g", "factor": True}]),
+        _quantity([{"key": "g"}], enum=None),
+        _quantity([{"key": "g"}], enum=["g", "kg"]),
+    ],
+)
+def test_a_quantity_refuses_a_malformed_unit_list(schema: dict[str, Any]) -> None:
+    """Only a quantity has units, 1 to 50 well formed, matching the unit's enum."""
+    with pytest.raises(InvalidSchemaError, match="unitList"):
+        check_meta_shape(schema)

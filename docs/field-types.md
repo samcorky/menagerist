@@ -410,6 +410,8 @@ A `group` field's own `x-menagerist.columns` records its sub-property keys in or
 
 ### Quantity kind and object-valued fields
 
+A quantity may keep its own list of units, `x-menagerist.unitList: [{key, factor?}]` (at most 50, unique keys; the server refuses it on any other kind). The `unit` sub-property then carries an `enum` of the keys, so the server refuses any other unit and the item form shows a unit list instead of a text box. The type editor copies a shipped list from `shared/data/units.json` (mass, length, volume, time, cooking, data size) as a starting point, then the field's own list can be edited; later changes to the shipped list never touch an existing field. A factor is the unit's worth in the first unit and is optional: cooking units only label. Without a list the unit is free text, as before.
+
 `quantity` stores `{value: number, unit: string}` (e.g. "180 g"), matched only by an explicit `x-menagerist.kind: "quantity"`. May be a group sub-field. `attributesToRows` takes an optional `schema` argument so a key the schema defines as `type: 'object'` hydrates as an editable row instead of read-only JSON; `AttributeRow.value` is `string | GroupRow[] | GroupRow`, where a table cell may itself be a nested `{value, unit}`-shaped row. A blank text sub-value (e.g. `unit`) is kept, same as a group's text cells; a blank number/date/enum sub-value is omitted; the whole field (or, inside a table row, the whole cell) is omitted only when every sub-value was blank. `attribute-rows.ts`'s `coerceObjectValue`/`coerceGroupRow` share this rule between a top-level composite field and a composite table cell.
 
 ### Table (group) column reordering
