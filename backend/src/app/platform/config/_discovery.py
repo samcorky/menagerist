@@ -16,6 +16,7 @@ from app.platform.config._fields import (
     group_name,
     group_title,
     inline_schema,
+    time_limits,
     unwrap,
 )
 from app.platform.config._markers import Public, Scope, Tunable
@@ -31,6 +32,15 @@ _CREDENTIAL_URL = (AnyUrl, MultiHostUrl)
 
 class SettingDeclarationError(MenageristError):
     """A settings field is marked in a way the settings module cannot honour."""
+
+
+def _with_limits(description: str | None, schema: JsonObject) -> str | None:
+    """Add a time setting's limits to its description, as people read it on the page."""
+    phrases = time_limits(schema.get("x-menagerist", {}))
+    if not phrases:
+        return description
+    text = " ".join(f"{phrase[0].upper()}{phrase[1:]}." for phrase in phrases)
+    return f"{description} {text}" if description else text
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -151,7 +161,7 @@ def _spec(
         group_type=group_type,
         field=field,
         title=field.title,
-        description=field.description,
+        description=_with_limits(field.description, schema),
         scope=tunable.scope if tunable else None,
         restart_required=tunable.restart_required if tunable else False,
         hidden=tunable.hidden if tunable else False,

@@ -9,7 +9,9 @@ from pydantic import Field, TypeAdapter, ValidationError
 from pydantic_settings import BaseSettings
 
 from app.platform.config import BackupSettings, RetentionSettings
-from app.platform.config._fields import inline_schema
+from app.platform.config._discovery import discover
+from app.platform.config._fields import inline_schema, time_limits
+from app.platform.config._reference import build_sections, render_env_example
 from app.platform.config._types import Duration, DurationConstraints
 from app.platform.units import duration_of, normalise_duration
 
@@ -141,3 +143,45 @@ def test_the_limits_are_written_to_the_property_schema() -> None:
         "ge": "1 h",
         "le": "30 days",
     }
+
+
+@pytest.mark.parametrize(
+    ("hints", "phrases"),
+    [
+        ({"ge": "1 h"}, ["at least 1 h"]),
+        ({"le": "2 days"}, ["at most 2 days"]),
+        ({"ge": "1 h", "le": "30 days"}, ["between 1 h and 30 days"]),
+        (
+            {"ge": "1 days", "multipleOf": "1 days"},
+            ["at least 1 day", "a multiple of 1 day"],
+        ),
+        ({"ge": "0 h"}, []),
+        ({"ge": "0.0 s", "le": "5 s"}, ["at most 5 s"]),
+    ],
+)
+def test_the_limits_read_as_phrases(hints: dict[str, str], phrases: list[str]) -> None:
+    """One day reads as `1 day`, and a zero floor says nothing."""
+    assert time_limits(hints) == phrases
+
+
+def test_a_setting_s_limits_end_its_description() -> None:
+    """The settings page shows the description, so the limits are added to it."""
+    specs = {spec.key: spec for spec in discover([BackupSettings])}
+    spec = specs["backup.user_export_ttl"]
+    assert spec.description is not None
+    assert spec.description.endswith("Between 1 h and 3650 days.")
+    reference = render_env_example(build_sections([BackupSettings]))
+    assert "between `1 h` and `3650 days`" in reference
+
+
+def test_a_part_of_a_type_s_hints_are_read_with_the_field_s() -> None:
+    """The reference reads a time setting as a time, with its limits."""
+    sections = build_sections([RetentionSettings])
+    allowed = next(
+        e.allowed
+        for sec in sections
+        for e in sec.entries
+        if e.env_name.endswith("DELETED_TTL")
+    )
+    assert "at least `1 day`" in allowed
+    assert "a multiple of `1 day`" in allowed

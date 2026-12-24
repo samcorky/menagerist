@@ -32,6 +32,7 @@ from app.platform.config._fields import (
     group_name,
     group_title,
     inline_schema,
+    time_limits,
     unwrap,
 )
 from app.platform.config._markers import Internal, Scope, Tunable
@@ -220,21 +221,6 @@ def _describe(
     return _describe_scalar(schema)
 
 
-def _time_limits(hints: JsonObject) -> list[str]:
-    """Return the limits a time setting is held to, as allowed-value phrases."""
-    low, high = hints.get("ge"), hints.get("le")
-    phrases = []
-    if low and high:
-        phrases.append(f"between {_code(low)} and {_code(high)}")
-    elif low:
-        phrases.append(f"at least {_code(low)}")
-    elif high:
-        phrases.append(f"at most {_code(high)}")
-    if step := hints.get("multipleOf"):
-        phrases.append(f"a multiple of {_code(step)}")
-    return phrases
-
-
 def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
     hints = schema.get("x-menagerist", {})
     allowed: list[str] = []
@@ -246,7 +232,7 @@ def _describe_scalar(schema: JsonObject) -> tuple[list[str], list[str]]:
         label = f"{noun} ({', '.join(keys)})"
         return [label], [
             f"a number and a unit, such as `{example}`",
-            *_time_limits(hints),
+            *time_limits(hints, _code),
         ]
     label = _FORMAT_TYPES.get(
         schema.get("format", ""), _JSON_TYPES.get(schema.get("type", ""), "text")
