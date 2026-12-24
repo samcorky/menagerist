@@ -1,0 +1,10 @@
+{
+  "id": "units-mass",
+  "title": "Mass",
+  "description": "Grams, kilograms, ounces and pounds.",
+  "section": "unit_list",
+  "presets": {
+    "generated": "units",
+    "list": "mass"
+  }
+}

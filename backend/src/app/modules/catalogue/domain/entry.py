@@ -20,6 +20,7 @@ class EntrySection(StrEnum):
     FIELD = "field"
     FIELD_GROUP = "field_group"
     STARTER_TYPES = "starter_types"
+    UNIT_LIST = "unit_list"
 
 
 @dataclass(kw_only=True, frozen=True, eq=False)

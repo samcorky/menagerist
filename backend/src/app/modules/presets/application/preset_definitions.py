@@ -8,6 +8,7 @@ module (`graph`) does that when the copy is actually inserted into a schema.
 from typing import Any
 
 from app.modules.presets.domain.errors import InvalidPresetDefinitionError
+from app.shared_kernel.units import check_unit_entries
 
 
 def _check_field(definition: dict[str, Any]) -> None:
@@ -45,10 +46,18 @@ def _check_choice_list(definition: dict[str, Any]) -> None:
         raise InvalidPresetDefinitionError("every option must be a non-blank string")
 
 
+def _check_unit_list(definition: dict[str, Any]) -> None:
+    try:
+        check_unit_entries(definition.get("units"))
+    except ValueError as error:
+        raise InvalidPresetDefinitionError(f"a unit list {error}") from error
+
+
 _CHECKS = {
     "field": _check_field,
     "field_set": _check_field_set,
     "choice_list": _check_choice_list,
+    "unit_list": _check_unit_list,
 }
 
 

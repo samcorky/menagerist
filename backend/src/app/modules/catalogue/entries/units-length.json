@@ -1,0 +1,10 @@
+{
+  "id": "units-length",
+  "title": "Length",
+  "description": "Millimetres to kilometres, inches and feet.",
+  "section": "unit_list",
+  "presets": {
+    "generated": "units",
+    "list": "length"
+  }
+}

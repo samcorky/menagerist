@@ -13,6 +13,7 @@ from app.platform.shared_data import shared_data_path
 
 ENTRY_ID = re.compile(r"^[a-z0-9][a-z0-9-]*\Z")
 _ISO_DATA = "data/iso-data.json"
+_UNITS_DATA = "data/units.json"
 
 
 def _object(value: object, where: str) -> dict[str, Any]:
@@ -41,6 +42,26 @@ def _countries() -> list[BundlePreset]:
     ]
 
 
+def _unit_list(name: object, where: str) -> list[BundlePreset]:
+    """One of the shipped unit lists, as a saved list a quantity field can use."""
+    with shared_data_path(_UNITS_DATA).open(encoding="utf-8") as f:
+        lists = json.load(f)["lists"]
+    if not isinstance(name, str) or name not in lists:
+        raise InvalidEntryError(f"{where} names a unit list that is not shipped")
+    units = [
+        {k: unit[k] for k in ("key", "factor") if k in unit}
+        for unit in lists[name]["units"]
+    ]
+    return [
+        BundlePreset(
+            ref="preset-1",
+            kind="unit_list",
+            label=lists[name]["label"],
+            definition={"units": units},
+        )
+    ]
+
+
 def _presets(value: object, where: str) -> tuple[BundlePreset, ...]:
     """Read an entry's presets: a list of them, or a generated list by name."""
     if isinstance(value, list):
@@ -49,6 +70,8 @@ def _presets(value: object, where: str) -> tuple[BundlePreset, ...]:
         block = _object(value, f"{where} presets")
         if block.get("generated") == "iso-countries":
             return tuple(_countries())
+        if block.get("generated") == "units":
+            return tuple(_unit_list(block.get("list"), where))
         raise InvalidEntryError(f"{where} presets must be a list or a generated list")
     return tuple(
         BundlePreset(

@@ -1,0 +1,10 @@
+{
+  "id": "units-time",
+  "title": "Time",
+  "description": "Minutes, hours and days.",
+  "section": "unit_list",
+  "presets": {
+    "generated": "units",
+    "list": "time"
+  }
+}
