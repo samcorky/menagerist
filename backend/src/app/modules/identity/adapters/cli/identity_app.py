@@ -1,7 +1,6 @@
 import getpass
 import sys
 from collections.abc import Callable, Coroutine
-from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 import structlog
@@ -12,11 +11,14 @@ from app.modules.identity.adapters.claim.unwired_existing_data_claim import (
 )
 from app.platform.cli_output import Report
 from app.platform.config import get_identity_cli_settings
+from app.platform.units import duration_of
 from app.shared_kernel.access_guard import DenyAllAccessGuard
 from app.shared_kernel.errors import DomainError
 from app.shared_kernel.paging import MAX_PAGE_ROWS
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.modules.identity.application.user_listing import UserListing
@@ -151,7 +153,7 @@ def create_admin(
                     f"Created administrator '{user.username}'. "
                     + "They must change the password at first sign-in."
                 )
-            ttl = timedelta(hours=get_identity_settings().session_ttl_hours)
+            ttl = duration_of(get_identity_settings().session_ttl)
             result = await SetupFirstAdmin(
                 uow,
                 _guard,
@@ -159,7 +161,7 @@ def create_admin(
                 SecretsSessionTokenGenerator(),
                 _claim_builder(session),
                 session_ttl=ttl,
-                device_ttl=timedelta(days=get_identity_settings().device_ttl_days),
+                device_ttl=duration_of(get_identity_settings().device_ttl),
             ).handle(
                 SetupFirstAdminCommand(
                     username=username, display_name=name, password=password

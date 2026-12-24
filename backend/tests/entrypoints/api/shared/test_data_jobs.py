@@ -56,7 +56,9 @@ async def test_it_purges_what_was_deleted_before_the_retention_period(
     purge = _Purge()
     monkeypatch.setattr(data_jobs, "build_purge_deleted_content", lambda: purge)
     monkeypatch.setattr(
-        data_jobs, "get_retention_settings", lambda: RetentionSettings(deleted_days=14)
+        data_jobs,
+        "get_retention_settings",
+        lambda: RetentionSettings(deleted_ttl="14 days"),
     )
 
     before = datetime.now(UTC)
@@ -99,7 +101,9 @@ async def test_a_dry_run_with_another_age_counts_and_says_what_would_go(
     purge = Counting()
     monkeypatch.setattr(data_jobs, "build_purge_deleted_content", lambda: purge)
     monkeypatch.setattr(
-        data_jobs, "get_retention_settings", lambda: RetentionSettings(deleted_days=14)
+        data_jobs,
+        "get_retention_settings",
+        lambda: RetentionSettings(deleted_ttl="14 days"),
     )
 
     result = await data_jobs.purge_deleted_content(
@@ -127,7 +131,9 @@ async def test_a_real_run_says_what_it_removed(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(data_jobs, "build_purge_deleted_content", Removing)
     monkeypatch.setattr(
-        data_jobs, "get_retention_settings", lambda: RetentionSettings(deleted_days=30)
+        data_jobs,
+        "get_retention_settings",
+        lambda: RetentionSettings(deleted_ttl="30 days"),
     )
 
     result = await data_jobs.purge_deleted_content(SYSTEM_ACTOR)

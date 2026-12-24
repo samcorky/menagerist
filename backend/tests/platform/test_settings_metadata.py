@@ -49,8 +49,8 @@ def test_each_setting_has_a_field_description(
 @pytest.mark.parametrize(
     ("settings_type", "env_var", "invalid"),
     [
-        (MediaSettings, "MENAGERIST_MEDIA_STAGED_TTL_HOURS", "0"),
-        (MediaSettings, "MENAGERIST_MEDIA_ORPHANED_TTL_HOURS", "-1"),
+        (MediaSettings, "MENAGERIST_MEDIA_STAGED_TTL", "0 h"),
+        (MediaSettings, "MENAGERIST_MEDIA_ORPHANED_TTL", "-1 h"),
         (MediaSettings, "MENAGERIST_MEDIA_MAX_UPLOAD_SIZE", "0"),
         (BackupSettings, "MENAGERIST_BACKUP_KEEP_LAST", "0"),
         (BackupSettings, "MENAGERIST_BACKUP_PRE_MIGRATION_KEEP", "0"),

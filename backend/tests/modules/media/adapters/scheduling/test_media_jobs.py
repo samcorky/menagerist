@@ -49,7 +49,7 @@ async def test_the_stray_file_job_leaves_recent_files_alone(
         media_jobs, "RemoveStrayMediaFiles", Mock(return_value=Mock(handle=handle))
     )
     monkeypatch.setattr(
-        media_jobs, "get_media_settings", Mock(return_value=Mock(staged_ttl_hours=6))
+        media_jobs, "get_media_settings", Mock(return_value=Mock(staged_ttl="6 h"))
     )
     before = datetime.now(UTC)
     await media_jobs.remove_stray_media_files(SYSTEM_ACTOR)
@@ -75,7 +75,7 @@ async def test_the_job_applies_the_configured_expiry_windows(
     monkeypatch.setattr(
         media_jobs,
         "get_media_settings",
-        Mock(return_value=Mock(staged_ttl_hours=2, orphaned_ttl_hours=5)),
+        Mock(return_value=Mock(staged_ttl="2 h", orphaned_ttl="5 h")),
     )
     await media_jobs.cleanup_expired_media(SYSTEM_ACTOR)
     assert handle.await_args is not None

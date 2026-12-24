@@ -10,44 +10,45 @@ def test_worker_heartbeat_timeout_default_and_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Liveness expiry is positive, source-tracked and configurable in seconds."""
-    name = "MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT_SECONDS"
+    name = "MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT"
     monkeypatch.delenv(name, raising=False)
     defaults = SchedulerSettings()
-    assert defaults.worker_heartbeat_timeout_seconds == 300
-    assert defaults.worker_heartbeat_interval_seconds == 60
-    assert defaults.source_of("worker_heartbeat_timeout_seconds") == "default"
-    monkeypatch.setenv(name, "120")
-    monkeypatch.setenv("MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_INTERVAL_SECONDS", "30")
+    assert defaults.worker_heartbeat_timeout == "300 s"
+    assert defaults.worker_heartbeat_interval == "60 s"
+    assert defaults.source_of("worker_heartbeat_timeout") == "default"
+    monkeypatch.setenv(name, "120 s")
+    monkeypatch.setenv("MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_INTERVAL", "30 s")
     configured = SchedulerSettings()
-    assert configured.worker_heartbeat_timeout_seconds == 120
-    assert configured.worker_heartbeat_interval_seconds == 30
-    assert configured.source_of("worker_heartbeat_interval_seconds") == "env"
-    assert configured.source_of("worker_heartbeat_timeout_seconds") == "env"
+    assert configured.worker_heartbeat_timeout == "120 s"
+    assert configured.worker_heartbeat_interval == "30 s"
+    assert configured.source_of("worker_heartbeat_interval") == "env"
+    assert configured.source_of("worker_heartbeat_timeout") == "env"
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "invalid"])
+@pytest.mark.parametrize("value", ["0 s", "-1 s", "invalid", "120"])
 def test_worker_heartbeat_timeout_rejects_invalid_values(
     monkeypatch: pytest.MonkeyPatch,
     value: str,
 ) -> None:
     """Invalid expiry values fail during startup settings validation."""
-    monkeypatch.setenv("MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT_SECONDS", value)
+    monkeypatch.setenv("MENAGERIST_SCHEDULER_WORKER_HEARTBEAT_TIMEOUT", value)
     with pytest.raises(ValidationError):
         SchedulerSettings()
 
 
 @pytest.mark.parametrize(
-    ("interval", "timeout"), [(0, 120), (-1, 120), (120, 120), (121, 120)]
+    ("interval", "timeout"),
+    [("0 s", "120 s"), ("1 s", "1 s"), ("120 s", "120 s"), ("121 s", "120 s")],
 )
 def test_heartbeat_interval_must_be_positive_and_shorter_than_timeout(
-    interval: int,
-    timeout: int,
+    interval: str,
+    timeout: str,
 ) -> None:
     """A worker must be due to check in before diagnostics consider it stale."""
     with pytest.raises(ValidationError):
         SchedulerSettings(
-            worker_heartbeat_interval_seconds=interval,
-            worker_heartbeat_timeout_seconds=timeout,
+            worker_heartbeat_interval=interval,
+            worker_heartbeat_timeout=timeout,
         )
 
 

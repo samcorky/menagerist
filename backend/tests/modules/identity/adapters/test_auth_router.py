@@ -179,7 +179,7 @@ def test_logout_clears_the_prefixed_cookie_over_https(world: World) -> None:
 
 def test_idle_session_is_a_401_like_an_expired_one(world: World) -> None:
     """With an idle limit, a session unused for longer is refused; use keeps it."""
-    api = world.build_api(settings=IdentitySettings(session_idle_hours=1))
+    api = world.build_api(settings=IdentitySettings(session_idle="1 h"))
     api.setup()
     now = datetime.now(UTC)
 

@@ -7,8 +7,8 @@ from app.platform.config import IdentitySettings
 def test_defaults() -> None:
     """Defaults match the documented cookie and session settings."""
     settings = IdentitySettings()
-    assert settings.session_ttl_hours == 168
-    assert settings.session_idle_hours == 0
+    assert settings.session_ttl == "168 h"
+    assert settings.session_idle == "0 h"
     assert settings.cookie_name == "menagerist-session"
     assert settings.cookie_secure == "auto"
     assert settings.password_hasher == "scrypt"
@@ -17,10 +17,10 @@ def test_defaults() -> None:
 def test_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Values come from `MENAGERIST_`-prefixed variables."""
     monkeypatch.setenv("MENAGERIST_IDENTITY_COOKIE_SECURE", "always")
-    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_TTL_HOURS", "2")
+    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_TTL", "2 h")
     settings = IdentitySettings()
     assert settings.cookie_secure == "always"
-    assert settings.session_ttl_hours == 2
+    assert settings.session_ttl == "2 h"
 
 
 def test_sign_in_limits_default_and_are_configurable(
@@ -31,17 +31,17 @@ def test_sign_in_limits_default_and_are_configurable(
     assert (
         defaults.sign_in_username_attempts,
         defaults.sign_in_ip_attempts,
-        defaults.sign_in_window_minutes,
-    ) == (5, 20, 15)
+        defaults.sign_in_window,
+    ) == (5, 20, "15 min")
     monkeypatch.setenv("MENAGERIST_IDENTITY_SIGN_IN_USERNAME_ATTEMPTS", "3")
     monkeypatch.setenv("MENAGERIST_IDENTITY_SIGN_IN_IP_ATTEMPTS", "7")
-    monkeypatch.setenv("MENAGERIST_IDENTITY_SIGN_IN_WINDOW_MINUTES", "1")
+    monkeypatch.setenv("MENAGERIST_IDENTITY_SIGN_IN_WINDOW", "1 min")
     tuned = IdentitySettings()
     assert (
         tuned.sign_in_username_attempts,
         tuned.sign_in_ip_attempts,
-        tuned.sign_in_window_minutes,
-    ) == (3, 7, 1)
+        tuned.sign_in_window,
+    ) == (3, 7, "1 min")
 
 
 def test_password_hash_concurrency_defaults_to_two_and_is_at_least_one(
@@ -60,9 +60,9 @@ def test_idle_limit_is_configurable_and_never_negative(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """0 disables the idle limit; whole hours enable it; negatives are refused."""
-    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_IDLE_HOURS", "24")
-    assert IdentitySettings().session_idle_hours == 24
-    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_IDLE_HOURS", "-1")
+    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_IDLE", "24 h")
+    assert IdentitySettings().session_idle == "24 h"
+    monkeypatch.setenv("MENAGERIST_IDENTITY_SESSION_IDLE", "-1 h")
     with pytest.raises(ValidationError):
         IdentitySettings()
 
@@ -70,10 +70,10 @@ def test_idle_limit_is_configurable_and_never_negative(
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("session_ttl_hours", "0"),
+        ("session_ttl", "0 h"),
         ("sign_in_username_attempts", "0"),
         ("sign_in_ip_attempts", "0"),
-        ("sign_in_window_minutes", "0"),
+        ("sign_in_window", "0 min"),
         ("password_hash_concurrency", "0"),
     ],
 )
@@ -122,30 +122,30 @@ def test_api_token_limits_default_and_are_configurable(
 ) -> None:
     """Ninety days by default, a year at most, twenty tokens per person."""
     defaults = IdentitySettings()
-    assert defaults.api_token_default_days == 90
-    assert defaults.api_token_max_days == 365
+    assert defaults.api_token_default_ttl == "90 days"
+    assert defaults.api_token_max_ttl == "365 days"
     assert defaults.api_tokens_per_user == 20
 
-    monkeypatch.setenv("MENAGERIST_IDENTITY_API_TOKEN_DEFAULT_DAYS", "30")
-    monkeypatch.setenv("MENAGERIST_IDENTITY_API_TOKEN_MAX_DAYS", "60")
+    monkeypatch.setenv("MENAGERIST_IDENTITY_API_TOKEN_DEFAULT_TTL", "30 days")
+    monkeypatch.setenv("MENAGERIST_IDENTITY_API_TOKEN_MAX_TTL", "60 days")
     monkeypatch.setenv("MENAGERIST_IDENTITY_API_TOKENS_PER_USER", "3")
     settings = IdentitySettings()
-    assert settings.api_token_default_days == 30
-    assert settings.api_token_max_days == 60
+    assert settings.api_token_default_ttl == "30 days"
+    assert settings.api_token_max_ttl == "60 days"
     assert settings.api_tokens_per_user == 3
 
 
 def test_api_token_default_above_max_is_rejected() -> None:
     """A default lifetime longer than the maximum is a configuration error."""
     with pytest.raises(ValidationError):
-        IdentitySettings(api_token_default_days=100, api_token_max_days=50)
+        IdentitySettings(api_token_default_ttl="100 days", api_token_max_ttl="50 days")
 
 
 def test_device_cookie_defaults() -> None:
     """A browser is remembered for a year and may fail twenty times per window."""
     defaults = IdentitySettings()
     assert defaults.device_cookie_name == "menagerist-device"
-    assert defaults.device_ttl_days == 365
+    assert defaults.device_ttl == "365 days"
     assert defaults.sign_in_device_attempts == 20
 
 

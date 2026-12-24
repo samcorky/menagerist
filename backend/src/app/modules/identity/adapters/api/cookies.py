@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING, Any
 
+from app.platform.units import duration_of
+
 if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.responses import Response
@@ -19,7 +21,7 @@ _COOKIE_NOTE = (
 _DEVICE_NOTE = (
     " A second cookie, named by `device_cookie_name` (`menagerist-device` by"
     + " default) with the same prefix and attributes, remembers the browser for"
-    + " `device_ttl_days`; it is kept on sign-out."
+    + " `device_ttl`; it is kept on sign-out."
 )
 
 
@@ -115,7 +117,7 @@ def set_session_cookies(
     response.set_cookie(
         session_cookie_name(request, settings),
         token,
-        max_age=settings.session_ttl_hours * 3600,
+        max_age=int(duration_of(settings.session_ttl).total_seconds()),
         path="/",
         secure=secure,
         httponly=True,
@@ -124,7 +126,7 @@ def set_session_cookies(
     response.set_cookie(
         device_cookie_name(request, settings),
         device_token,
-        max_age=settings.device_ttl_days * 86400,
+        max_age=int(duration_of(settings.device_ttl).total_seconds()),
         path="/",
         secure=secure,
         httponly=True,

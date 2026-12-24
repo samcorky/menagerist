@@ -76,8 +76,8 @@ async def test_health_cli_checks_only_its_own_process_heartbeat(
         scheduling,
         "get_scheduler_settings",
         lambda: SchedulerSettings(
-            worker_heartbeat_timeout_seconds=120,
-            worker_heartbeat_interval_seconds=30,
+            worker_heartbeat_timeout="120 s",
+            worker_heartbeat_interval="30 s",
         ),
     )
     identity = tmp_path / "worker-id"

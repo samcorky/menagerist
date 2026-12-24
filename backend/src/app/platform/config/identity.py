@@ -5,24 +5,35 @@ from pydantic import Field, model_validator
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron  # noqa: TC001 - pydantic resolves this at runtime
+from app.platform.config._types import Cron, Duration, within
 from app.platform.config.api import get_api_settings
 from app.platform.config.public_origin import public_is_https
+from app.platform.units import duration_of
 
 
 class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"):
     """Configuration for the identity module."""
 
-    session_ttl_hours: int = Field(
-        default=168,
-        ge=1,
-        description="Maximum lifetime of a session in hours, even while it is active.",
-    )
-    session_idle_hours: int = Field(
-        default=0,
-        ge=0,
-        description="Idle timeout in hours; 0 disables this limit.",
-    )
+    session_ttl: Annotated[
+        Duration,
+        within("1 h"),
+        Field(
+            description=(
+                "Maximum lifetime of a session, even while it is active, written as a "
+                + "time such as 7 days."
+            ),
+        ),
+    ] = "168 h"
+    session_idle: Annotated[
+        Duration,
+        within("0 h"),
+        Field(
+            description=(
+                "Idle timeout, written as a time such as 12 h. 0 h disables this "
+                + "limit."
+            ),
+        ),
+    ] = "0 h"
     purge_expired_schedule: Annotated[
         Cron,
         Field(
@@ -49,14 +60,18 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
             + " kept on sign-out."
         ),
     )
-    device_ttl_days: int = Field(
-        default=365,
-        ge=1,
-        description=(
-            "Days a browser stays remembered after its last sign-in, for the"
-            + " device sign-in limit and the devices list."
+    device_ttl: Annotated[
+        Duration,
+        within("1 days"),
+        Field(
+            description=(
+                "How long a browser stays remembered after its last sign-in, for the "
+                + "device sign-in limit and the devices list, written as a time such "
+                + "as 365 "
+                + "days."
+            ),
         ),
-    )
+    ] = "365 days"
     cookie_secure: Literal["auto", "origin", "always", "never"] = Field(
         default="auto",
         description=(
@@ -91,11 +106,16 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
         ge=1,
         description="Failed API-token checks allowed per IP address per window.",
     )
-    sign_in_window_minutes: int = Field(
-        default=15,
-        ge=1,
-        description="Duration of the failed sign-in throttle window in minutes.",
-    )
+    sign_in_window: Annotated[
+        Duration,
+        within("1 min"),
+        Field(
+            description=(
+                "How long the failed sign-in throttle window lasts, written as a time "
+                + "such as 15 min."
+            ),
+        ),
+    ] = "15 min"
     password_hash_concurrency: int = Field(
         default=2,
         ge=1,
@@ -104,16 +124,26 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
         ),
     )
 
-    api_token_default_days: int = Field(
-        default=90,
-        ge=1,
-        description="Lifetime in days offered for a new API token.",
-    )
-    api_token_max_days: int = Field(
-        default=365,
-        ge=1,
-        description="Longest lifetime in days an API token may be given.",
-    )
+    api_token_default_ttl: Annotated[
+        Duration,
+        within("1 days"),
+        Field(
+            description=(
+                "Lifetime offered for a new API token, written as a time such as 90 "
+                + "days."
+            ),
+        ),
+    ] = "90 days"
+    api_token_max_ttl: Annotated[
+        Duration,
+        within("1 days"),
+        Field(
+            description=(
+                "Longest lifetime an API token may be given, written as a time such as "
+                + "365 days."
+            ),
+        ),
+    ] = "365 days"
     api_tokens_per_user: int = Field(
         default=20,
         ge=1,
@@ -122,8 +152,9 @@ class IdentitySettings(MenageristBaseSettings, group="identity", label="Sign-in"
 
     @model_validator(mode="after")
     def _check_related_fields(self) -> IdentitySettings:
-        if self.api_token_default_days > self.api_token_max_days:
-            msg = "api_token_default_days must not exceed api_token_max_days"
+        default = duration_of(self.api_token_default_ttl)
+        if default > duration_of(self.api_token_max_ttl):
+            msg = "api_token_default_ttl must not exceed api_token_max_ttl"
             raise ValueError(msg)
         if self.device_cookie_name == self.cookie_name:
             msg = "device_cookie_name must differ from cookie_name"

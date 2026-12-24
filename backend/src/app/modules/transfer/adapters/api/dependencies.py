@@ -1,4 +1,3 @@
-from datetime import timedelta
 from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated
 
@@ -46,6 +45,7 @@ from app.modules.transfer.ports.unit_of_work import TransferRepos, TransferUnitO
 from app.platform.app_info import load_app_info
 from app.platform.config.transfer import get_transfer_settings
 from app.platform.database import get_session_factory
+from app.platform.units import duration_of
 from app.shared_kernel.access_guard import AccessGuard
 from app.shared_kernel.job_queue import JobQueue
 
@@ -101,7 +101,7 @@ def get_upload_item_import_use_case(
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
     store: Annotated[ImportFileStore, Depends(get_import_file_store)],
 ) -> UploadItemImport:
-    keep_for = timedelta(hours=get_transfer_settings().import_ttl_hours)
+    keep_for = duration_of(get_transfer_settings().import_ttl)
     return UploadItemImport(uow, guard, store, keep_for)
 
 

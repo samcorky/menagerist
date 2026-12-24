@@ -1,6 +1,6 @@
 """Scheduled media housekeeping, composed from the media use cases."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app.modules.media.adapters.imaging.pillow_processor import PillowImageProcessor
@@ -22,6 +22,7 @@ from app.modules.media.application.remove_stray_media_files import (
 )
 from app.platform.config.media import get_media_settings
 from app.platform.database import get_session_factory
+from app.platform.units import duration_of
 from app.shared_kernel.jobs import JobContribution, JobDefinition, Lane, job
 from app.shared_kernel.progress import NULL_PROGRESS
 
@@ -54,8 +55,8 @@ async def cleanup_expired_media(
         LocalFilesystemMediaStorage(settings.storage_path),
     ).handle(
         CleanupExpiredMediaCommand(
-            staged_before=now - timedelta(hours=settings.staged_ttl_hours),
-            orphaned_before=now - timedelta(hours=settings.orphaned_ttl_hours),
+            staged_before=now - duration_of(settings.staged_ttl),
+            orphaned_before=now - duration_of(settings.orphaned_ttl),
         ),
         actor,
     )
@@ -82,7 +83,7 @@ async def remove_stray_media_files(
         LocalFilesystemMediaStorage(settings.storage_path),
     ).handle(
         RemoveStrayMediaFilesCommand(
-            older_than=datetime.now(UTC) - timedelta(hours=settings.staged_ttl_hours)
+            older_than=datetime.now(UTC) - duration_of(settings.staged_ttl)
         ),
         actor,
     )
