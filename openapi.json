@@ -56135,7 +56135,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "`field`, `field_set` or `choice_list`."
+            "description": "`field`, `field_set`, `choice_list` or `unit_list`."
           },
           "label": {
             "type": "string",
@@ -59023,7 +59023,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "What it saves: `field`, `field_set` or `choice_list`."
+            "description": "What it saves: `field`, `field_set`, `choice_list` or `unit_list`."
           },
           "label": {
             "type": "string",
@@ -60459,7 +60459,8 @@
           "choice_list",
           "field",
           "field_group",
-          "starter_types"
+          "starter_types",
+          "unit_list"
         ],
         "title": "EntrySection",
         "description": "Where an entry is shown, and what kind of thing it installs."
@@ -67044,7 +67045,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "What it saves: `field`, `field_set` or `choice_list`."
+            "description": "What it saves: `field`, `field_set`, `choice_list` or `unit_list`."
           },
           "label": {
             "type": "string",

@@ -57,7 +57,7 @@ class CreatePresetRequest(RequestModel):
     model_config = ConfigDict(json_schema_extra={"examples": [_CREATE_PRESET_EXAMPLE]})
 
     kind: str = Field(
-        description="What it saves: `field`, `field_set` or `choice_list`."
+        description="What it saves: `field`, `field_set`, `choice_list` or `unit_list`."
     )
     label: str = Field(description="Its name.")
     description: str | None = Field(description="Free text about it.", default=None)
@@ -109,7 +109,7 @@ class PresetResponse(BaseModel):
 
     id: uuid.UUID = Field(description="The saved field's id.")
     kind: str = Field(
-        description="What it saves: `field`, `field_set` or `choice_list`."
+        description="What it saves: `field`, `field_set`, `choice_list` or `unit_list`."
     )
     label: str = Field(description="Its name.")
     description: str | None = Field(description="Free text about it.", default=None)

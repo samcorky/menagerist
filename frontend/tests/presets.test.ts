@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
 	fieldToDefinition,
 	optionsToDefinition,
+	unitsToDefinition,
+	listUnits,
 	definitionToField,
 	listUpdateAvailable
 } from '../src/lib/presets';
@@ -44,6 +46,28 @@ describe('fieldToDefinition', () => {
 describe('optionsToDefinition', () => {
 	it('wraps the options array', () => {
 		expect(optionsToDefinition(['A', 'B'])).toEqual({ options: ['A', 'B'] });
+	});
+});
+
+describe('unit lists', () => {
+	it('keeps keys and factors, as a copy', () => {
+		const units = [{ key: 'g', factor: 1 }, { key: 'pinch' }];
+		const def = unitsToDefinition(units);
+		expect(def).toEqual({ units });
+		expect(def.units[0]).not.toBe(units[0]);
+	});
+
+	it('reads the units back from a saved preset', () => {
+		const units = [{ key: 'g', factor: 1 }];
+		const saved = {
+			id: 'u1',
+			kind: 'unit_list' as const,
+			label: 'Weights',
+			description: null,
+			definition: { units },
+			version: 1
+		};
+		expect(listUnits(saved)).toEqual(units);
 	});
 });
 

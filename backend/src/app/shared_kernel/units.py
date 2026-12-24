@@ -6,6 +6,7 @@ field read the same text the same way. The frontend has the same rules in
 `field-types/units`; `shared/contracts/units.json` holds the cases both must pass.
 """
 
+import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal
@@ -102,3 +103,39 @@ def to_base(text: str, units: UnitList) -> int:
     if unit.factor is None:
         raise ValueError(f"{unit.key} has no factor to convert by")
     return int(number * unit.factor)
+
+
+MAX_UNITS: Final = 50
+MAX_UNIT_KEY: Final = 40
+
+
+def check_unit_entries(units: object) -> None:
+    """Raise `ValueError` unless `units` is a list of `{key, factor?}` entries.
+
+    One to `MAX_UNITS` of them, with trimmed keys that are unique ignoring case and an
+    optional factor above 0. A quantity field and a saved unit list share this rule.
+    """
+    if not isinstance(units, list) or not 1 <= len(units) <= MAX_UNITS:
+        raise ValueError(f"must list 1 to {MAX_UNITS} units")
+    seen: set[str] = set()
+    for unit in units:
+        if not isinstance(unit, dict) or set(unit) - {"key", "factor"}:
+            raise ValueError("entries have only a key and a factor")
+        key = unit.get("key")
+        if (
+            not isinstance(key, str)
+            or key != key.strip()
+            or not 1 <= len(key) <= MAX_UNIT_KEY
+        ):
+            raise ValueError(f"keys are trimmed text of 1 to {MAX_UNIT_KEY}")
+        if key.casefold() in seen:
+            raise ValueError(f"repeats the unit {key}")
+        seen.add(key.casefold())
+        factor = unit.get("factor")
+        if factor is not None and (
+            isinstance(factor, bool)
+            or not isinstance(factor, int | float)
+            or not math.isfinite(factor)
+            or factor <= 0
+        ):
+            raise ValueError("factors are numbers above 0")

@@ -3431,3 +3431,13 @@ A quantity's unit was free text, so "180 g", "180g" and "180 grams" could not be
 **Shape:** the settings stay whole numbers of bytes once read, so no consumer changed; only the text is converted, with the same unit list as the data-size setting kind (binary units). The minimums (more than 0, 1024 for replies) still apply to the byte count.
 
 **Not the same as the free-space limits:** those keep the size text and unit (`1 GiB`) because an administrator edits them on the settings page; these three are deployment-only, so there is nothing to show a unit select for.
+
+## A unit list is a preset kind (2026-12-24)
+
+**Decision:** `unit_list` joins `field`, `field_set` and `choice_list`. A person saves a quantity field's units as a list, uses it on another field, and exports and imports it in a bundle like any preset. The shipped lists (`shared/data/units.json`) are catalogue entries too, generated from that file so the two cannot drift.
+
+**Copy, not link:** applying a list adds its units to the field's own (units the field already has are kept as they are), as a shipped list does. Unlike a saved choice list, a quantity field does not reference the preset, so editing or deleting it never changes items or types. Linking would need the unit enum filled in at read time, as choice lists do, for little gain.
+
+**One rule:** the check for a list of units (1 to 50, trimmed unique keys, optional factor above 0) moved to `shared_kernel/units.py`, used by the quantity field's schema check and by the preset definition check.
+
+**API:** `kind` was already free text, so only the catalogue's `EntrySection` enum gained a member (`unit_list`).

@@ -7,8 +7,9 @@ from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.mixins import Identifiable, Owned, SoftDeletable
 
 # `field` (a single field), `field_set` (a named group of fields, "field group" in
-# the UI) and `choice_list` (a reusable set of choice options).
-VALID_KINDS = frozenset({"field", "field_set", "choice_list"})
+# the UI), `choice_list` (a reusable set of choice options) and `unit_list` (the
+# units a quantity field offers).
+VALID_KINDS = frozenset({"field", "field_set", "choice_list", "unit_list"})
 
 
 @dataclass(kw_only=True, eq=False)

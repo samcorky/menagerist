@@ -1,4 +1,6 @@
 import json
+from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -135,6 +137,32 @@ def test_countries_are_generated_from_the_iso_data() -> None:
     assert entry.presets[0].definition == {"options": names}
 
 
+def test_a_unit_list_is_generated_from_the_shipped_units() -> None:
+    """A unit list entry holds the shipped list's keys and factors, and no labels."""
+    data = {**_preset_entry(), "presets": {"generated": "units", "list": "mass"}}
+    entry = parse_entry(data)
+    with shared_data_path("data/units.json").open(encoding="utf-8") as f:
+        mass = json.load(f)["lists"]["mass"]
+    preset = entry.presets[0]
+    assert (preset.kind, preset.label) == ("unit_list", "Mass")
+    assert preset.definition["units"][0] == {"key": "g", "factor": 1}
+    assert [u["key"] for u in preset.definition["units"]] == [
+        u["key"] for u in mass["units"]
+    ]
+
+
+def test_every_shipped_unit_list_has_a_catalogue_entry() -> None:
+    """A list added to units.json also ships as an entry, so the two cannot drift."""
+    with shared_data_path("data/units.json").open(encoding="utf-8") as f:
+        names = set(json.load(f)["lists"])
+    root = Path(str(files("app.modules.catalogue") / "entries"))
+    shipped = {
+        json.loads(path.read_text(encoding="utf-8"))["presets"]["list"]
+        for path in root.glob("units-*.json")
+    }
+    assert shipped == names
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -143,6 +171,8 @@ def test_countries_are_generated_from_the_iso_data() -> None:
         {"id": "Bad Id"},
         {"title": ""},
         {"presets": {"generated": "unknown"}},
+        {"presets": {"generated": "units", "list": "nope"}},
+        {"presets": {"generated": "units"}},
         {"presets": "text"},
     ],
 )

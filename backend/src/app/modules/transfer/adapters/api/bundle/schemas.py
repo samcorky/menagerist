@@ -119,7 +119,7 @@ class BundlePresetEntry(BaseModel):
     )
 
     ref: str = Field(description="Its id within the file; an export uses the id.")
-    kind: str = Field(description="`field`, `field_set` or `choice_list`.")
+    kind: str = Field(description="`field`, `field_set`, `choice_list` or `unit_list`.")
     label: str = Field(description="Its name.")
     description: str | None = Field(default=None, description="What it is for.")
     definition: dict[str, Any] = Field(description="Its definition, by kind.")

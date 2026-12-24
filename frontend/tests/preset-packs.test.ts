@@ -111,6 +111,22 @@ describe('presetExampleSchema', () => {
 		expect(Object.keys(schema.properties)).toEqual(['date', 'date_2']);
 	});
 
+	it('previews a unit list as a quantity field that offers those units', () => {
+		const units = [
+			{ key: 'g', factor: 1 },
+			{ key: 'kg', factor: 1000 }
+		];
+		const schema = presetExampleSchema(
+			preset({ kind: 'unit_list', label: 'Weights', definition: { units } })
+		);
+		const property = schema.properties.weights as unknown as {
+			properties: { unit: { enum: string[] } };
+			'x-menagerist': unknown;
+		};
+		expect(property.properties.unit.enum).toEqual(['g', 'kg']);
+		expect(property['x-menagerist']).toEqual({ kind: 'quantity', unitList: units });
+	});
+
 	it('previews a single field with its own property', () => {
 		const schema = presetExampleSchema(
 			preset({

@@ -1,0 +1,10 @@
+{
+  "id": "units-cooking",
+  "title": "Cooking",
+  "description": "Weights, volumes and counts for a recipe.",
+  "section": "unit_list",
+  "presets": {
+    "generated": "units",
+    "list": "cooking"
+  }
+}

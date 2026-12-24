@@ -85,6 +85,7 @@ export const USERS_PAGE: StaticRoute = '/admin/users';
 export function savedFieldKind(kind: string | null | undefined): string {
 	if (kind === 'field_set') return 'Field group';
 	if (kind === 'choice_list') return 'List';
+	if (kind === 'unit_list') return 'Unit list';
 	return 'Field';
 }
 

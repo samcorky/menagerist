@@ -2,6 +2,7 @@ import { precisionOf } from '$lib/field-types/location/format';
 import { readPropMeta } from '$lib/prop-meta';
 import { generateFieldKey } from '$lib/field-key';
 import { readPages } from '$lib/paging';
+import type { UnitEntry } from '$lib/field-types/quantity/unit-list';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 import { withPropMeta } from '$lib/schema-meta';
 import type { Query } from '$lib/query/types';
@@ -163,7 +164,8 @@ export function kindNoun(kind: PackSectionKind, count: number): string {
 	const names: Record<PackSectionKind, [singular: string, plural: string]> = {
 		field: ['field', 'fields'],
 		field_set: ['field group', 'field groups'],
-		choice_list: ['list', 'lists']
+		choice_list: ['list', 'lists'],
+		unit_list: ['unit list', 'unit lists']
 	};
 	return count === 1 ? names[kind][0] : names[kind][1];
 }
@@ -202,6 +204,21 @@ export function presetExampleSchema(preset: PresetResponse): AttributesSchema {
 					enum: options.filter((o): o is string => typeof o === 'string')
 				},
 				{ kind: 'choice' }
+			)
+		);
+	} else if (preset.kind === 'unit_list') {
+		const units = Array.isArray(definition.units) ? (definition.units as UnitEntry[]) : [];
+		add(
+			withPropMeta(
+				{
+					title: preset.label,
+					type: 'object',
+					properties: {
+						value: { title: 'Value', type: 'number' },
+						unit: { title: 'Unit', type: 'string', enum: units.map((u) => u.key) }
+					}
+				},
+				{ kind: 'quantity', unitList: units }
 			)
 		);
 	} else {

@@ -1,0 +1,10 @@
+{
+  "id": "units-data-size",
+  "title": "Data size",
+  "description": "Bytes through terabytes, in binary steps.",
+  "section": "unit_list",
+  "presets": {
+    "generated": "units",
+    "list": "data_size"
+  }
+}
