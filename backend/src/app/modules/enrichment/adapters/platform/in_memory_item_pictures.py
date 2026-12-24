@@ -11,8 +11,6 @@ from typing import TYPE_CHECKING
 from app.modules.enrichment.ports.item_pictures import HeldPictures, SavedPicture
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from app.shared_kernel.actor import Actor
 
 
@@ -34,7 +32,6 @@ class InMemoryItemPictures:
     def __init__(self) -> None:
         """Start with nothing kept."""
         self.saved: list[KeptPicture] = []
-        self.removed: list[uuid.UUID] = []
         # Whether the item has a cover of its own that was not kept from a source.
         self.cover = False
 
@@ -63,19 +60,11 @@ class InMemoryItemPictures:
         return file_id
 
     async def held(self, actor: Actor, item_id: uuid.UUID) -> HeldPictures:
-        """What is kept on the item and not removed since."""
-        here = [
-            kept
-            for kept in self.saved
-            if kept.item_id == item_id and kept.file_id not in self.removed
-        ]
+        """What is kept on the item."""
+        here = [kept for kept in self.saved if kept.item_id == item_id]
         return HeldPictures(
             from_sources=frozenset(
                 (kept.picture.provider, kept.picture.ref) for kept in here
             ),
             has_cover=self.cover or any(kept.as_cover for kept in here),
         )
-
-    async def remove(self, actor: Actor, file_ids: Sequence[uuid.UUID]) -> None:
-        """Note the files as removed."""
-        self.removed.extend(file_ids)

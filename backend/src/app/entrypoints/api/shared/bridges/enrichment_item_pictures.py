@@ -1,6 +1,5 @@
 """The enrichment module's way to keep a source's picture on an item: as a file."""
 
-import contextlib
 from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends
@@ -8,28 +7,24 @@ from fastapi import Depends
 from app.entrypoints.api.shared.http.content_sniffing import sniff_and_rechain
 from app.modules.enrichment.ports.item_pictures import HeldPictures
 from app.modules.media.adapters.api.dependencies import (
-    get_delete_media_use_case,
     get_list_node_media_use_case,
     get_set_media_cover_use_case,
     get_upload_and_attach_use_case,
 )
-from app.modules.media.application.delete_media import DeleteMediaCommand
 from app.modules.media.application.list_node_media import ListNodeMediaQuery
 from app.modules.media.application.set_media_cover import SetMediaCoverCommand
 from app.modules.media.application.upload_and_attach_media import (
     UploadAndAttachMediaCommand,
 )
-from app.modules.media.domain.errors import MediaAssetNotFoundError
 from app.modules.media.domain.media_attachment import AttachmentKey, AttachmentTarget
 from app.modules.media.domain.media_history import Origin
 from app.platform.config.media import MediaSettings, get_media_settings
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import AsyncGenerator, Sequence
+    from collections.abc import AsyncGenerator
 
     from app.modules.enrichment.ports.item_pictures import SavedPicture
-    from app.modules.media.application.delete_media import DeleteMedia
     from app.modules.media.application.list_node_media import ListNodeMedia
     from app.modules.media.application.set_media_cover import SetMediaCover
     from app.modules.media.application.upload_and_attach_media import (
@@ -52,13 +47,11 @@ class MediaItemPictures:
         cover: SetMediaCover,
         settings: MediaSettings,
         listing: ListNodeMedia,
-        deleting: DeleteMedia,
     ) -> None:
         self._upload = upload
         self._cover = cover
         self._settings = settings
         self._listing = listing
-        self._deleting = deleting
 
     async def save(
         self,
@@ -122,19 +115,12 @@ class MediaItemPictures:
             ),
         )
 
-    async def remove(self, actor: Actor, file_ids: Sequence[uuid.UUID]) -> None:
-        """Delete the files, skipping any the person has already deleted."""
-        for file_id in file_ids:
-            with contextlib.suppress(MediaAssetNotFoundError):
-                await self._deleting.handle(DeleteMediaCommand(asset_id=file_id), actor)
-
 
 def get_enrichment_item_pictures(
     upload: Annotated[UploadAndAttachMedia, Depends(get_upload_and_attach_use_case)],
     cover: Annotated[SetMediaCover, Depends(get_set_media_cover_use_case)],
     settings: Annotated[MediaSettings, Depends(get_media_settings)],
     listing: Annotated[ListNodeMedia, Depends(get_list_node_media_use_case)],
-    deleting: Annotated[DeleteMedia, Depends(get_delete_media_use_case)],
 ) -> MediaItemPictures:
     """Provide the picture saver for a request."""
-    return MediaItemPictures(upload, cover, settings, listing, deleting)
+    return MediaItemPictures(upload, cover, settings, listing)
