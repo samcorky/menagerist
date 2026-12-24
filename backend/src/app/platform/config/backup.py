@@ -29,12 +29,12 @@ class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
     )
     user_export_ttl: Annotated[
         Duration,
-        within("1 h"),
+        within("1 h", "3650 days"),
         Field(
             title="Data export lifetime",
             description=(
                 "How long to keep a person's downloadable data export, written as a "
-                + "time such as 24 h or 2 days. At least 1 h."
+                + "time such as 24 h or 2 days. Between 1 h and 3650 days."
             ),
         ),
         Tunable(),

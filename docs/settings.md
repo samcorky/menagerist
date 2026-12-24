@@ -40,7 +40,7 @@ Instance backup storage, retention and upload limits.
 | --- | --- | --- | --- | --- | --- |
 | `MENAGERIST_BACKUP_PATH` | path | `/data/backups` | any | Deployment only | Directory used to store instance backup archives. |
 | `MENAGERIST_BACKUP_STAGING_PATH` | path | unset | any | Deployment only | Directory for the temporary copies a restore or upload makes, such as the original files it can put back if the restore fails. Unset keeps them in a .staging folder inside the backup directory. Set it when the backup directory is read-only or short of space; it needs room for your media and must be writable by the app. Menagerist keeps its files in a backup-staging folder inside it. |
-| `MENAGERIST_BACKUP_USER_EXPORT_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long to keep a person's downloadable data export, written as a time such as 24 h or 2 days. At least 1 h. |
+| `MENAGERIST_BACKUP_USER_EXPORT_TTL` | time (s, min, h, days) | `24 h` | a number and a unit, such as `2 days` | Admin setting | How long to keep a person's downloadable data export, written as a time such as 24 h or 2 days. Between 1 h and 3650 days. |
 | `MENAGERIST_BACKUP_BEFORE_MIGRATE` | true or false | `true` | any | Deployment only | Create a backup before applying database migrations. Enabled by default. |
 | `MENAGERIST_BACKUP_KEEP_LAST` | whole number | `7` | 1 or more | Admin setting | Minimum number of ordinary backups to retain. |
 | `MENAGERIST_BACKUP_PRE_MIGRATION_KEEP` | whole number | `3` | 1 or more | Deployment only | Minimum number of pre-migration backups to retain. |

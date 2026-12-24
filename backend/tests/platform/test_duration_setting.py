@@ -44,15 +44,24 @@ def test_a_time_inside_its_limits_is_kept() -> None:
     assert _Settings(span="2DAYS").span == "2 days"
 
 
-@pytest.mark.parametrize("text", ["30 min", "31 days", "24", "2 weeks", "soon"])
+@pytest.mark.parametrize(
+    "text", ["30 min", "31 days", "24", "2 weeks", "soon", "1000000000 days"]
+)
 def test_a_time_outside_its_limits_or_unreadable_is_refused(text: str) -> None:
     """Too short, too long, with no unit, or in a unit that does not exist."""
     with pytest.raises(ValidationError):
         _Settings(span=text)
 
 
-def test_a_floor_without_a_ceiling_only_checks_the_floor() -> None:
-    """The data export lifetime has a floor of an hour and no ceiling."""
-    assert BackupSettings(user_export_ttl="9999 days").user_export_ttl == "9999 days"
-    with pytest.raises(ValidationError, match="at least 1 h"):
-        BackupSettings(user_export_ttl="30 min")
+def test_the_export_lifetime_is_between_an_hour_and_ten_years() -> None:
+    """A value too long to subtract from a date is refused, not stored."""
+    assert BackupSettings(user_export_ttl="3650 days").user_export_ttl == "3650 days"
+    for text in ("30 min", "3651 days", "900000 days", "1000000000 days"):
+        with pytest.raises(ValidationError):
+            BackupSettings(user_export_ttl=text)
+
+
+def test_a_time_too_long_for_a_timedelta_is_a_value_error() -> None:
+    """The conversion says so, rather than overflowing."""
+    with pytest.raises(ValueError, match="too long"):
+        duration_of("1000000000 days")

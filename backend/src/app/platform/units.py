@@ -42,4 +42,7 @@ def normalise_duration(text: str) -> str:
 def duration_of(text: str) -> timedelta:
     """A time such as `2 days` or `0.5 s` as a `timedelta`, exact to the microsecond."""
     seconds = to_base_exact(text, shipped_unit_lists()[DURATION])
-    return timedelta(microseconds=int(seconds * 1_000_000))
+    try:
+        return timedelta(microseconds=int(seconds * 1_000_000))
+    except OverflowError as error:
+        raise ValueError("that is too long a time") from error

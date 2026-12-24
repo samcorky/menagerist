@@ -324,7 +324,7 @@ test('a time is set as an amount and a unit, kept across a reload and reset', as
 	await page.getByLabel('Data export lifetime amount').fill('30');
 	await page.getByLabel('Data export lifetime unit').selectOption('min');
 	await card.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText(/at least 1 h/)).toBeVisible();
+	await expect(page.getByText(/between 1 h and 3650 days/)).toBeVisible();
 
 	await card.getByRole('button', { name: 'Reset to default' }).click();
 	await expect(page.getByLabel('Data export lifetime amount')).toHaveValue('24');

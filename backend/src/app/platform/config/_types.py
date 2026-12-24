@@ -131,9 +131,15 @@ def _byte_limit(value: object) -> object:
 ByteLimit = Annotated[int, BeforeValidator(_byte_limit), UIMeta(unit="bytes")]
 
 
+_LONGEST = timedelta(days=36500)
+
+
 def _duration(value: str) -> str:
-    """Accept a number and a unit, such as `2 days` or `12 h`."""
-    return normalise_duration(value)
+    """Accept a number and a unit, such as `2 days` or `12 h`, up to 100 years."""
+    text = normalise_duration(value)
+    if duration_of(text) > _LONGEST:
+        raise ValueError("must be no more than 36500 days")
+    return text
 
 
 # A time, kept as text with its unit: read it with `duration_of`.

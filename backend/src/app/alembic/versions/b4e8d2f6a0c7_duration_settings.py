@@ -36,6 +36,8 @@ def upgrade() -> None:
         WHERE key ~ '{_OLD}' AND jsonb_typeof(value) = 'number'
         """
     )
+    # Anything else under an old key cannot be read as a time, so it would only linger.
+    op.execute(f"DELETE FROM setting_values WHERE key ~ '{_OLD}'")
 
 
 def downgrade() -> None:

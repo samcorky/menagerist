@@ -6,7 +6,7 @@ const setting = (key: string, value: unknown) => ({ key, value }) as unknown as 
 
 describe('sourcePanel', () => {
 	const items = [
-		setting('enrichment_tmdb.cache_ttl', 24),
+		setting('enrichment_tmdb.cache_ttl', '24 h'),
 		setting('enrichment_tmdb.enabled', true),
 		setting('enrichment_tmdb.lookups_per_second', 4)
 	];
@@ -33,7 +33,9 @@ describe('sourcePanel', () => {
 
 	it('is nothing for a group that is not a source, or has no switch', () => {
 		expect(sourcePanel('backup', [setting('backup.enabled', true)])).toBeNull();
-		expect(sourcePanel('enrichment_tmdb', [setting('enrichment_tmdb.cache_ttl', 1)])).toBeNull();
+		expect(
+			sourcePanel('enrichment_tmdb', [setting('enrichment_tmdb.cache_ttl', '1 h')])
+		).toBeNull();
 	});
 });
 

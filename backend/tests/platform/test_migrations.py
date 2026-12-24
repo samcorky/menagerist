@@ -316,10 +316,11 @@ def test_time_settings_become_text_with_a_unit_and_back(
         "enrichment_tmdb.cache_hours": 6,
         "backup.keep_last": 3,
     }
+    odd = "enrichment_igdb.cache_hours"
     alembic_runner.migrate_down_to(_BEFORE_DURATIONS)
     try:
         with alembic_engine.begin() as connection:
-            for key, value in rows.items():
+            for key, value in (rows | {odd: "six"}).items():
                 connection.execute(
                     sqlalchemy.text(
                         """
