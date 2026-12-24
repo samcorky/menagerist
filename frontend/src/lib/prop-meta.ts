@@ -8,6 +8,8 @@ export const NAMESPACE = 'x-menagerist';
 export type PropertyMeta = {
 	kind?: string;
 	display?: string;
+	/** A `units` setting's shipped list of units (see `field-types/units`). */
+	units?: string;
 	/** A location field's map: on the page, or behind a button. */
 	map?: string;
 	/** A location field's precision when shown: exact, 100m, 1km or 10km. */

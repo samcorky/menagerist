@@ -7,7 +7,7 @@ from app.modules.system.domain.readiness import CheckObservation, CheckStatus
 from app.platform.storage_probe import DirectoryProbe, hint, probe_directory
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Awaitable, Callable, Mapping
     from pathlib import Path
 
 _GIB = 1024**3
@@ -21,10 +21,12 @@ class StorageCheck:
         directories: Mapping[str, Path],
         *,
         min_free_bytes: int = _GIB,
+        limits: Callable[[], Awaitable[Mapping[str, int]]] | None = None,
         cache_ttl: timedelta = timedelta(seconds=60),
     ) -> None:
         self._directories = dict(directories)
         self._min_free_bytes = min_free_bytes
+        self._limits = limits
         self._cache_ttl = cache_ttl
         self._lock = asyncio.Lock()
         self._cached_at: datetime | None = None
@@ -33,6 +35,9 @@ class StorageCheck:
     async def run(self) -> Mapping[str, CheckObservation]:
         """Probe configured directories and report each state and free space."""
         probes = await self._get_probes()
+        # Read on every run, not cached with the probes, so a change made on the
+        # settings page applies at once.
+        limits = await self._limits() if self._limits else {}
         now = datetime.now(UTC)
         result: dict[str, CheckObservation] = {}
 
@@ -52,10 +57,11 @@ class StorageCheck:
                 continue
 
             free_gib = round(probe.free_bytes / _GIB, 2)
-            is_low = probe.free_bytes < self._min_free_bytes
+            minimum = limits.get(name, self._min_free_bytes)
+            is_low = probe.free_bytes < minimum
             low_space_hint = (
                 f"{path} has only {free_gib:.2f} GiB free "
-                + f"(minimum: {self._min_free_bytes / _GIB:.2f} GiB)."
+                + f"(minimum: {minimum / _GIB:.2f} GiB)."
                 if is_low
                 else None
             )

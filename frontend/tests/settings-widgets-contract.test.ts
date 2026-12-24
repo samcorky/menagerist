@@ -12,7 +12,12 @@ type Shape = (typeof contract.shapes)[number];
 /** The schema property the server would send for a shape. */
 function propertyFor(shape: Shape): Record<string, unknown> {
 	const property: Record<string, unknown> = { type: shape.match.type };
-	if (shape.match.kind) property['x-menagerist'] = { kind: shape.match.kind };
+	if (shape.match.kind) {
+		property['x-menagerist'] = {
+			kind: shape.match.kind,
+			...('units' in shape ? { units: shape.units } : {})
+		};
+	}
 	if ('enum' in shape) property.enum = shape.enum;
 	if (shape.match.type === 'array') property.items = { type: 'string' };
 	return property;

@@ -263,3 +263,35 @@ test('the history lists what was saved and reset, newest first', async ({ page, 
 		await page.screenshot({ path: `${shots}/phone-settings-history.png` });
 	}
 });
+
+test('a size is set as an amount and a unit, kept across a reload and reset', async ({ page }) => {
+	await page.goto('/settings/server');
+	const card = page.getByRole('listitem').filter({
+		has: page.getByRole('heading', { name: 'Low backup space warning', exact: true })
+	});
+	await expect(card.getByText('Default', { exact: true })).toBeVisible();
+	await expect(page.getByLabel('Low backup space warning amount')).toHaveValue('1');
+	await expect(page.getByLabel('Low backup space warning unit')).toHaveValue('GiB');
+
+	await page.getByLabel('Low backup space warning amount').fill('512');
+	await page.getByLabel('Low backup space warning unit').selectOption('MiB');
+	await card.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	const shots = process.env.SHOTS_DIR;
+	if (shots) {
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/desktop-size-setting.png` });
+		await page.setViewportSize({ width: 360, height: 740 });
+		await card.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${shots}/phone-size-setting.png` });
+		await page.setViewportSize({ width: 1280, height: 800 });
+	}
+
+	await page.reload();
+	await expect(page.getByLabel('Low backup space warning amount')).toHaveValue('512');
+	await expect(page.getByLabel('Low backup space warning unit')).toHaveValue('MiB');
+
+	await card.getByRole('button', { name: 'Reset to default' }).click();
+	await expect(page.getByLabel('Low backup space warning amount')).toHaveValue('1');
+	await expect(page.getByLabel('Low backup space warning unit')).toHaveValue('GiB');
+});

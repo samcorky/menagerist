@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, Hours  # noqa: TC001 - pydantic resolves these at runtime
+from app.platform.config._types import Cron, DataSize, Hours  # noqa: TC001 - pydantic resolves these at runtime
 
 
 class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
@@ -78,6 +78,18 @@ class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
         ),
         Tunable(),
     ] = "0 * * * *"
+    min_free_space: Annotated[
+        DataSize,
+        Field(
+            title="Low backup space warning",
+            description=(
+                "Warn on the status page when the disk holding backups has less than "
+                + "this free, written as a size such as 10 GiB. 0 B turns the "
+                + "warning off."
+            ),
+        ),
+        Tunable(),
+    ] = "1 GiB"
     max_upload_size: int = Field(
         default=8 * 1024 * 1024 * 1024,
         gt=0,

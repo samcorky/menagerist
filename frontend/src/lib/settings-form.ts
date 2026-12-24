@@ -1,5 +1,7 @@
 import type { SettingResponse } from '$lib/api/client';
+import { normaliseQuantity, unitList } from '$lib/field-types/units/units';
 import type { JsonSchemaProperty } from '$lib/json-schema';
+import { readPropMeta } from '$lib/prop-meta';
 
 /** A value a setting can hold: one scalar, or a list of strings. */
 export type SettingValue = boolean | number | string | string[];
@@ -158,6 +160,7 @@ export function coerce(prop: JsonSchemaProperty, raw: unknown): Coerced {
 				? { ok: true, value: raw }
 				: { ok: false, message: 'Choose one of the options.' };
 		}
+		if (readPropMeta(prop).kind === 'units') return coerceUnits(prop, raw);
 		return typeof raw === 'string'
 			? { ok: true, value: raw.trim() }
 			: { ok: false, message: 'Enter some text.' };
@@ -173,6 +176,15 @@ export function coerce(prop: JsonSchemaProperty, raw: unknown): Coerced {
 		return { ok: true, value: raw as string[] };
 	}
 	return { ok: false, message: 'This value is not valid.' };
+}
+
+/** A number and a unit from the setting's list, kept as the normalised text (`2 GiB`). */
+function coerceUnits(prop: JsonSchemaProperty, raw: unknown): Coerced {
+	const units = unitList(readPropMeta(prop).units);
+	const text = typeof raw === 'string' ? normaliseQuantity(raw, units ?? []) : null;
+	return text === null
+		? { ok: false, message: 'Enter an amount and choose a unit.' }
+		: { ok: true, value: text };
 }
 
 function check(prop: JsonSchemaProperty & { type: 'number' }, value: number): Coerced {

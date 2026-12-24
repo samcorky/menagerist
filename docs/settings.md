@@ -46,6 +46,7 @@ Instance backup storage, retention and upload limits.
 | `MENAGERIST_BACKUP_PRE_MIGRATION_KEEP` | whole number | `3` | 1 or more | Deployment only | Minimum number of pre-migration backups to retain. |
 | `MENAGERIST_BACKUP_SCHEDULE` | cron schedule | `0 3 * * *` | five fields; empty turns the job off | Admin setting | Cron expression for scheduled backups in the instance timezone. Empty disables scheduled backups; each success is followed by retention. |
 | `MENAGERIST_BACKUP_PRUNE_EXPORTS_SCHEDULE` | cron schedule | `0 * * * *` | five fields; empty turns the job off | Admin setting | Cron expression for expiring downloadable data exports. Empty disables the job. |
+| `MENAGERIST_BACKUP_MIN_FREE_SPACE` | size (B, KiB, MiB, GiB, TiB) | `1 GiB` | a number and a unit, such as `2 GiB` | Admin setting | Warn on the status page when the disk holding backups has less than this free, written as a size such as 10 GiB. 0 B turns the warning off. |
 | `MENAGERIST_BACKUP_MAX_UPLOAD_SIZE` | whole number | `8589934592` | more than 0 | Deployment only | Maximum accepted backup archive upload size in bytes. |
 
 ## Branding
@@ -155,6 +156,7 @@ Configuration for the media module.
 | `MENAGERIST_MEDIA_STRAY_FILES_SCHEDULE` | cron schedule | `45 3 * * 0` | five fields; empty turns the job off | Admin setting | Cron expression for removing stored files that no upload refers to, in the instance timezone. Empty disables the job. |
 | `MENAGERIST_MEDIA_STAGED_TTL_HOURS` | whole number | `24` | 1 or more | Deployment only | Hours to keep media uploads that have not been attached. |
 | `MENAGERIST_MEDIA_ORPHANED_TTL_HOURS` | whole number | `72` | 1 or more | Deployment only | Hours to keep media files that are no longer referenced. |
+| `MENAGERIST_MEDIA_MIN_FREE_SPACE` | size (B, KiB, MiB, GiB, TiB) | `1 GiB` | a number and a unit, such as `2 GiB` | Admin setting | Warn on the status page when the disk holding uploaded media has less than this free, written as a size such as 2 GiB. 0 B turns the warning off. |
 | `MENAGERIST_MEDIA_MAX_UPLOAD_SIZE` | whole number | `104857600` | more than 0 | Deployment only | Maximum accepted media upload size in bytes. |
 
 ## Enrichment sources

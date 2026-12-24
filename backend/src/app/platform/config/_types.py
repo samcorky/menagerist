@@ -18,6 +18,7 @@ from pydantic import (
 from pydantic_settings import NoDecode
 
 from app.platform.config._markers import UIMeta
+from app.platform.units import DATA_SIZE, normalise_data_size
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -98,3 +99,14 @@ type TimeZoneChoice = Annotated[
     str, ValidateAs(str, _time_zone), UIMeta(kind="timezone")
 ]
 type Hours = Annotated[int, Field(gt=0), UIMeta(unit="hours")]
+
+
+def _data_size(value: str) -> str:
+    """Accept a number and a unit, such as `2 GiB`; `0 B` is a limit that is off."""
+    return normalise_data_size(value)
+
+
+# A size, kept as text with its unit: read it in bytes with `data_size_bytes`.
+type DataSize = Annotated[
+    str, ValidateAs(str, _data_size), UIMeta(kind="units", units=DATA_SIZE)
+]

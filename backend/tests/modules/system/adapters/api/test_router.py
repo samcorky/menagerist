@@ -436,6 +436,65 @@ async def test_storage_check_reports_the_staging_directory_when_configured(
     assert result["storage:backupWritable"].status is CheckStatus.PASS
 
 
+@pytest.mark.parametrize(
+    ("media_limit", "backup_limit", "media_low", "backup_low"),
+    [
+        ("1 GiB", "1 GiB", False, False),
+        ("3 GiB", "1 GiB", True, False),
+        ("1 GiB", "3 GiB", False, True),
+        ("0 B", "0 B", False, False),
+    ],
+)
+async def test_storage_limits_come_from_the_saved_settings(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    settings_store: InMemorySettingValueRepository,
+    media_limit: str,
+    backup_limit: str,
+    media_low: bool,
+    backup_low: bool,
+) -> None:
+    """Each storage warns against its own saved limit, and `0 B` turns it off."""
+    for key, value in (
+        ("media.min_free_space", media_limit),
+        ("backup.min_free_space", backup_limit),
+    ):
+        await settings_store.save(
+            StoredSetting.create(
+                scope=SettingScope.INSTANCE,
+                owner_id=None,
+                key=key,
+                value=value,
+                updated_by=None,
+            )
+        )
+    monkeypatch.setattr(
+        dependencies,
+        "get_media_settings",
+        lambda: SimpleNamespace(storage_path=tmp_path / "media"),
+    )
+    monkeypatch.setattr(
+        dependencies,
+        "get_backup_settings",
+        lambda: SimpleNamespace(path=tmp_path / "backup", staging_path=None),
+    )
+    monkeypatch.setattr(
+        "app.modules.system.adapters.platform.checks.storage_check.probe_directory",
+        lambda _path: DirectoryProbe(state="writable", free_bytes=2 * 1024**3),
+    )
+    dependencies.get_storage_check.cache_clear()
+    try:
+        result = await dependencies.get_storage_check().run()
+    finally:
+        dependencies.get_storage_check.cache_clear()
+
+    warned = {
+        name: result[f"storage:{name}FreeSpace"].status is CheckStatus.WARN
+        for name in ("media", "avatars", "backup")
+    }
+    assert warned == {"media": media_low, "avatars": media_low, "backup": backup_low}
+
+
 # ---------------------------------------------------------------------------
 # Integration tests - require a real Postgres (testcontainers)
 # ---------------------------------------------------------------------------
