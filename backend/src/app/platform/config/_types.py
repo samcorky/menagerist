@@ -150,9 +150,12 @@ type Duration = Annotated[
 
 def within(low: str, high: str | None = None) -> AfterValidator:
     """Limit a `Duration` to `low` and, if given, `high`, each written as a time."""
-    floor, ceiling = duration_of(low), None if high is None else duration_of(high)
 
     def check(value: str) -> str:
+        # Read the limits here, not when the class is defined: the shared units file
+        # is not always reachable at import time (the image's schema dump).
+        floor = duration_of(low)
+        ceiling = None if high is None else duration_of(high)
         taken: timedelta = duration_of(value)
         if taken < floor or (ceiling is not None and taken > ceiling):
             span = f"at least {low}" if high is None else f"between {low} and {high}"

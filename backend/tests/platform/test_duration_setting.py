@@ -1,5 +1,8 @@
+import os
+import subprocess
+import sys
 from datetime import timedelta
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import pytest
 from pydantic import Field, ValidationError
@@ -8,6 +11,9 @@ from pydantic_settings import BaseSettings
 from app.platform.config import BackupSettings
 from app.platform.config._types import Duration, within
 from app.platform.units import duration_of, normalise_duration
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _Settings(BaseSettings):
@@ -65,3 +71,22 @@ def test_a_time_too_long_for_a_timedelta_is_a_value_error() -> None:
     """The conversion says so, rather than overflowing."""
     with pytest.raises(ValueError, match="too long"):
         duration_of("1000000000 days")
+
+
+def test_the_settings_import_without_the_shared_data_directory(
+    tmp_path: Path,
+) -> None:
+    """Limits are read when a value is checked, so importing needs no units file.
+
+    The image dumps its API schema in a build step where the shared directory is not
+    set; reading the file while the settings classes were defined broke that.
+    """
+    env = {**os.environ, "MENAGERIST_SHARED_DIR": str(tmp_path / "missing")}
+    done = subprocess.run(
+        [sys.executable, "-c", "import app.platform.config"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
