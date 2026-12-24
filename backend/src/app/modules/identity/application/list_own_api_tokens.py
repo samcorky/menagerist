@@ -49,7 +49,11 @@ class ListOwnApiTokens(
         """Return a page of the actor's unexpired tokens."""
         tokens = await self._repos.tokens.list_for_user(actor.id, now=utc_now())
         return page_rows(
-            [token for token in tokens if matches_text(query.q, token.name)],
+            [
+                token
+                for token in tokens
+                if matches_text(query.q, token.name, *sorted(token.grants))
+            ],
             query.page_request(ApiTokenSort.CREATED_AT),
             id_of=lambda token: token.id,
             values={

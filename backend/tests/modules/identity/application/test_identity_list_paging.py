@@ -250,6 +250,11 @@ async def test_tokens_search_the_name(
     assert sorted(t.name for t in page.items) == ["Backup 2", "Café backup"]
     assert page.total == 2
 
+    by_grant = await cases.list_own_api_tokens.handle(
+        ListOwnApiTokensQuery(q="graph:item"), actor_for(alice)
+    )
+    assert len(by_grant.items) == 3
+
 
 @time_machine.travel(NOW, tick=False)
 async def test_devices_and_own_sessions_search_what_the_person_would_call_them(
