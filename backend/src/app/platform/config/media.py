@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, DataSize  # noqa: TC001 - pydantic resolves this at runtime
+from app.platform.config._types import ByteLimit, Cron, DataSize  # noqa: TC001 - pydantic resolves this at runtime
 
 
 class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
@@ -60,10 +60,13 @@ class MediaSettings(MenageristBaseSettings, group="media", label="Media"):
         ),
         Tunable(),
     ] = "1 GiB"
-    max_upload_size: int = Field(
+    max_upload_size: ByteLimit = Field(
         default=100 * 1024 * 1024,
         gt=0,
-        description="Maximum accepted media upload size in bytes.",
+        description=(
+            "Maximum accepted media upload size, written as a size such as 100 MiB. "
+            + "A plain number is bytes."
+        ),
     )
 
 

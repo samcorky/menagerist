@@ -112,3 +112,11 @@ def test_the_total_timeout_must_be_positive_and_bounded() -> None:
     for value in (0, 601):
         with pytest.raises(ValidationError):
             OutboundHttpSettings(total_timeout_seconds=value)
+
+
+def test_response_limit_reads_a_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reply limit takes `512 KiB` as well as a plain byte count."""
+    monkeypatch.setenv("MENAGERIST_HTTP_MAX_RESPONSE_BYTES", "512 KiB")
+    assert OutboundHttpSettings().max_response_bytes == 512 * 1024
+    monkeypatch.setenv("MENAGERIST_HTTP_MAX_RESPONSE_BYTES", "4096")
+    assert OutboundHttpSettings().max_response_bytes == 4096

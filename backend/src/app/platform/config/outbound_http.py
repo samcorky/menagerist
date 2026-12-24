@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 
 from app.platform.config._base import MenageristBaseSettings
+from app.platform.config._types import ByteLimit  # noqa: TC001 - pydantic resolves this at runtime
 
 # Printable ASCII only, and none of the characters that would end the User-Agent
 # comment early or start another one.
@@ -127,12 +128,13 @@ class OutboundHttpSettings(
             + "reply that trickles in cannot hold it open."
         ),
     )
-    max_response_bytes: int = Field(
+    max_response_bytes: ByteLimit = Field(
         default=2 * 1024 * 1024,
         ge=1024,
         description=(
-            "Largest reply, in bytes, accepted from an outbound service unless the "
-            + "caller asks for a smaller one."
+            "Largest reply accepted from an outbound service unless the caller asks "
+            + "for a smaller one, written as a size such as 2 MiB. A plain number "
+            + "is bytes."
         ),
     )
 

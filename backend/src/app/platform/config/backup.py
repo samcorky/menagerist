@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.platform.config._base import MenageristBaseSettings
 from app.platform.config._markers import Tunable
-from app.platform.config._types import Cron, DataSize, Hours  # noqa: TC001 - pydantic resolves these at runtime
+from app.platform.config._types import ByteLimit, Cron, DataSize, Hours  # noqa: TC001 - pydantic resolves these at runtime
 
 
 class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
@@ -90,10 +90,13 @@ class BackupSettings(MenageristBaseSettings, group="backup", label="Backups"):
         ),
         Tunable(),
     ] = "1 GiB"
-    max_upload_size: int = Field(
+    max_upload_size: ByteLimit = Field(
         default=8 * 1024 * 1024 * 1024,
         gt=0,
-        description="Maximum accepted backup archive upload size in bytes.",
+        description=(
+            "Maximum accepted backup archive upload size, written as a size such "
+            + "as 8 GiB. A plain number is bytes."
+        ),
     )
 
 

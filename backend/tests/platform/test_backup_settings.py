@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.platform.config import BackupSettings, get_backup_settings
+from app.platform.config import BackupSettings, MediaSettings, get_backup_settings
 
 
 def test_defaults() -> None:
@@ -60,3 +60,32 @@ def test_invalid_schedule_fails_at_startup(
     monkeypatch.setenv("MENAGERIST_BACKUP_SCHEDULE", value)
     with pytest.raises(ValidationError):
         BackupSettings()
+
+
+def test_upload_limits_read_sizes_and_plain_byte_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A size such as `8 GiB` or a bare byte count both give bytes."""
+    monkeypatch.setenv("MENAGERIST_BACKUP_MAX_UPLOAD_SIZE", "2 gib")
+    monkeypatch.setenv("MENAGERIST_MEDIA_MAX_UPLOAD_SIZE", " 100 ")
+    assert BackupSettings().max_upload_size == 2 * 1024**3
+    assert MediaSettings().max_upload_size == 100
+
+
+@pytest.mark.parametrize("bad", ["0 B", "0.9 B", "ten", "5 parsecs", "1.5"])
+def test_upload_limits_reject_unreadable_or_empty_sizes(
+    bad: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Text that is not a size, or is zero bytes, fails at startup."""
+    monkeypatch.setenv("MENAGERIST_MEDIA_MAX_UPLOAD_SIZE", bad)
+    with pytest.raises(ValidationError):
+        MediaSettings()
+
+
+@pytest.mark.parametrize(("text", "expected"), [("+100", 100), ("1_000", 1000)])
+def test_upload_limit_keeps_the_number_forms_it_always_read(
+    text: str, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A byte count written any way pydantic reads an integer still loads."""
+    monkeypatch.setenv("MENAGERIST_MEDIA_MAX_UPLOAD_SIZE", text)
+    assert MediaSettings().max_upload_size == expected

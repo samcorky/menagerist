@@ -47,7 +47,7 @@ Instance backup storage, retention and upload limits.
 | `MENAGERIST_BACKUP_SCHEDULE` | cron schedule | `0 3 * * *` | five fields; empty turns the job off | Admin setting | Cron expression for scheduled backups in the instance timezone. Empty disables scheduled backups; each success is followed by retention. |
 | `MENAGERIST_BACKUP_PRUNE_EXPORTS_SCHEDULE` | cron schedule | `0 * * * *` | five fields; empty turns the job off | Admin setting | Cron expression for expiring downloadable data exports. Empty disables the job. |
 | `MENAGERIST_BACKUP_MIN_FREE_SPACE` | size (B, KiB, MiB, GiB, TiB) | `1 GiB` | a number and a unit, such as `2 GiB` | Admin setting | Warn on the status page when the disk holding backups has less than this free, written as a size such as 10 GiB. 0 B turns the warning off. |
-| `MENAGERIST_BACKUP_MAX_UPLOAD_SIZE` | whole number | `8589934592` | more than 0 | Deployment only | Maximum accepted backup archive upload size in bytes. |
+| `MENAGERIST_BACKUP_MAX_UPLOAD_SIZE` | size such as 100 MiB, or whole number of bytes | `8589934592` | more than 0 | Deployment only | Maximum accepted backup archive upload size, written as a size such as 8 GiB. A plain number is bytes. |
 
 ## Branding
 
@@ -157,7 +157,7 @@ Configuration for the media module.
 | `MENAGERIST_MEDIA_STAGED_TTL_HOURS` | whole number | `24` | 1 or more | Deployment only | Hours to keep media uploads that have not been attached. |
 | `MENAGERIST_MEDIA_ORPHANED_TTL_HOURS` | whole number | `72` | 1 or more | Deployment only | Hours to keep media files that are no longer referenced. |
 | `MENAGERIST_MEDIA_MIN_FREE_SPACE` | size (B, KiB, MiB, GiB, TiB) | `1 GiB` | a number and a unit, such as `2 GiB` | Admin setting | Warn on the status page when the disk holding uploaded media has less than this free, written as a size such as 2 GiB. 0 B turns the warning off. |
-| `MENAGERIST_MEDIA_MAX_UPLOAD_SIZE` | whole number | `104857600` | more than 0 | Deployment only | Maximum accepted media upload size in bytes. |
+| `MENAGERIST_MEDIA_MAX_UPLOAD_SIZE` | size such as 100 MiB, or whole number of bytes | `104857600` | more than 0 | Deployment only | Maximum accepted media upload size, written as a size such as 100 MiB. A plain number is bytes. |
 
 ## Enrichment sources
 
@@ -270,7 +270,7 @@ How Menagerist behaves when it calls out to other web services.
 | `MENAGERIST_HTTP_CONNECT_TIMEOUT_SECONDS` | text | `5.0` | more than 0 | Deployment only | Seconds to wait for a connection to an outbound service. |
 | `MENAGERIST_HTTP_READ_TIMEOUT_SECONDS` | text | `10.0` | more than 0 | Deployment only | Seconds to wait for each part of an outbound service's reply. |
 | `MENAGERIST_HTTP_TOTAL_TIMEOUT_SECONDS` | text | `30.0` | more than 0 | Deployment only | Seconds allowed for a whole outbound request, redirects included, so a reply that trickles in cannot hold it open. |
-| `MENAGERIST_HTTP_MAX_RESPONSE_BYTES` | whole number | `2097152` | 1024 or more | Deployment only | Largest reply, in bytes, accepted from an outbound service unless the caller asks for a smaller one. |
+| `MENAGERIST_HTTP_MAX_RESPONSE_BYTES` | size such as 100 MiB, or whole number of bytes | `2097152` | 1024 or more | Deployment only | Largest reply accepted from an outbound service unless the caller asks for a smaller one, written as a size such as 2 MiB. A plain number is bytes. |
 
 ## Rate limits
 
