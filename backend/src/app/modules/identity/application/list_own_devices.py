@@ -133,8 +133,18 @@ class ListOwnDevices(QueryHandler[IdentityRepos, ListOwnDevicesQuery, Page[OwnDe
                 for entry in entries
                 if matches_text(
                     query.q,
-                    entry.device.name if entry.device else None,
                     entry.device.platform if entry.device else None,
+                    entry.device.user_agent if entry.device else None,
+                    *(
+                        text
+                        for own in entry.sessions
+                        for text in (
+                            own.session.user_agent,
+                            own.session.client_platform,
+                            own.session.client_ip,
+                        )
+                    ),
+                    close=(entry.device.name if entry.device else None,),
                 )
             ],
             query.page_request(OwnDeviceSort.LAST_SEEN_AT),
