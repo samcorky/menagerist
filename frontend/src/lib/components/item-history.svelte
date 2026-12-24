@@ -113,11 +113,17 @@
 			entry.subject_kind === 'enrichment_link');
 
 	// A bulk action, an applied fill run or a review applied by hand can be undone as a whole
-	// from any entry of it that has not been put back.
+	// from any entry of it that has not been put back. A run can reach other items, so it is
+	// always offered; a review is all on this item, so it is offered only when it made more
+	// than one entry, as one entry alone is undone by its own button.
 	const groupOf = (entry: HistoryEntryResponse) => entry.run_id ?? entry.group_id ?? null;
+	const sharesGroup = (entry: HistoryEntryResponse) =>
+		entry.run_id !== null ||
+		entries.filter((other) => other.group_id === entry.group_id).length > 1;
 	const canUndoRun = (entry: HistoryEntryResponse) =>
 		(entry.cause === 'bulk' || entry.cause === 'enrichment') &&
 		groupOf(entry) !== null &&
+		sharesGroup(entry) &&
 		canUndo(entry);
 
 	async function undoRun(entry: HistoryEntryResponse) {
