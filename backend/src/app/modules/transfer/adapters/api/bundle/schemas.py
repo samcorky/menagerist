@@ -422,12 +422,23 @@ class ExportArchivePlanResponse(BaseModel):
 
     model_config = ConfigDict(
         json_schema_extra={
-            "examples": [{"files": 214, "files_size": 398458880, "problem": None}]
+            "examples": [
+                {
+                    "files": 214,
+                    "files_size": 398458880,
+                    "rounds_places": False,
+                    "problem": None,
+                }
+            ]
         }
     )
 
     files: int = Field(description="How many pictures and files there are.")
     files_size: int = Field(description="Their size together, in bytes.")
+    rounds_places: bool = Field(
+        description="Whether a location field's precision makes places in the file "
+        + "less exact than your own items'."
+    )
     problem: str | None = Field(
         default=None,
         description="Why they cannot go in one zip, or null when they can.",
@@ -436,7 +447,12 @@ class ExportArchivePlanResponse(BaseModel):
     @classmethod
     def from_domain(cls, plan: ArchivePlan) -> ExportArchivePlanResponse:
         """Build from what the export counted."""
-        return cls(files=plan.files, files_size=plan.files_size, problem=plan.problem)
+        return cls(
+            files=plan.files,
+            files_size=plan.files_size,
+            rounds_places=plan.rounds_places,
+            problem=plan.problem,
+        )
 
 
 class CollectionExportOptionsResponse(BaseModel):

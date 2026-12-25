@@ -74,11 +74,12 @@ export async function exportFile(body: ExportBundleBody): Promise<PresetBundle> 
 /** Export items or collections with their pictures and files, as a zip. */
 export async function exportArchive(
 	body: ExportBundleBody,
-	{ keepLocation }: { keepLocation: boolean }
+	{ keepLocation, signal }: { keepLocation: boolean; signal?: AbortSignal }
 ): Promise<Blob> {
 	const result = await exportBundleArchive({
 		body: { ...body, remove_location: !keepLocation },
-		parseAs: 'blob'
+		parseAs: 'blob',
+		signal
 	});
 	if (result.error || !(result.data instanceof Blob)) throw exportFailure(result);
 	return result.data;

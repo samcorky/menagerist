@@ -14,15 +14,20 @@ from app.modules.transfer.application.bundle_files import (
     ExportBundleQuery,
 )
 from app.modules.transfer.application.permissions import TransferPermission
-from app.modules.transfer.domain.bundle import Bundle
+from app.modules.transfer.domain.bundle import (
+    MAX_FILE_CONNECTIONS,
+    MAX_FILE_ITEMS,
+    Bundle,
+)
 from app.modules.transfer.domain.bundle_archive import (
     MAX_ARCHIVE_FILES,
     MAX_ATTACHMENTS,
     MAX_BUNDLE_BYTES,
-    MAX_FILE_NAME,
+    MAX_MANIFEST_BYTES,
     ArchivedAttachment,
     ArchivedFile,
     ArchiveManifest,
+    short_name,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
 from app.modules.transfer.ports.targets import SourceFile
@@ -44,9 +49,9 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger()
 
-# What the manifest takes for each attachment, generously, so an export that is let
-# through is never one the import then finds too large.
-_LISTING_BYTES = 1024
+# What the manifest takes for each attachment besides its own words, generously, so an
+# export that is let through is never one the import then finds too large.
+_LISTING_BYTES = 500
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -55,6 +60,8 @@ class ArchivePlan:
 
     files: int
     files_size: int
+    # Whether a location field gives away less than the exact place in the file.
+    rounds_places: bool = False
     # Why the zip cannot be made, in words for the person, or None when it can.
     problem: str | None = None
 
@@ -87,10 +94,11 @@ class _ArchiveExporter(BundleExporter):
         self._max_bytes = max_bytes
 
     async def _with_files(self, request: ExportBundleQuery) -> _Gathered:
-        bundle = await self._gather(request)
-        data = await asyncio.to_thread(
-            _encoded, self._codecs.get(request.format).encode(bundle)
-        )
+        gathered = await self._gather(request)
+        bundle = gathered.bundle
+        codec = self._codecs.get(request.format)
+        # A large export takes a while to write out, so not on the event loop.
+        data = await asyncio.to_thread(lambda: _encoded(codec.encode(bundle)))
         files = await self._media.list_files(
             item_ids=[uuid.UUID(item.ref) for item in bundle.items],
             connection_ids=[c.entity_id for c in bundle.connections if c.entity_id],
@@ -103,22 +111,33 @@ class _ArchiveExporter(BundleExporter):
             plan=ArchivePlan(
                 files=len(files),
                 files_size=size,
-                problem=self._problem(files, size, len(data)),
+                rounds_places=gathered.rounds_places,
+                problem=self._problem(bundle, files, len(data)),
             ),
         )
 
-    def _problem(self, files: list[SourceFile], size: int, bundle: int) -> str | None:
+    def _problem(
+        self, bundle: Bundle, files: list[SourceFile], encoded: int
+    ) -> str | None:
         """Why it does not fit in one zip, by the limits the import holds it to."""
-        if bundle > MAX_BUNDLE_BYTES:
+        if (
+            encoded > MAX_BUNDLE_BYTES
+            or len(bundle.items) > MAX_FILE_ITEMS
+            or len(bundle.connections) > MAX_FILE_CONNECTIONS
+        ):
             return "There are too many items for one zip. Export fewer at a time."
-        if size + bundle + (len(files) + 1) * _LISTING_BYTES > self._max_bytes:
+        size = sum(file.size for file in files)
+        listing = sum(_listing_size(file) for file in files)
+        if size + encoded + listing > self._max_bytes:
             megabytes = self._max_bytes // (1024 * 1024)
             return (
                 f"This is more than the {megabytes:,} MB one zip may hold. Export "
                 + "fewer items at a time."
             )
-        if len(files) > MAX_ATTACHMENTS or (
-            len({file.asset_id for file in files}) > MAX_ARCHIVE_FILES
+        if (
+            listing > MAX_MANIFEST_BYTES
+            or len(files) > MAX_ATTACHMENTS
+            or len({file.asset_id for file in files}) > MAX_ARCHIVE_FILES
         ):
             return (
                 f"There are more than {MAX_ARCHIVE_FILES:,} pictures and files. "
@@ -204,7 +223,10 @@ class ExportBundleArchive(
         self, gathered: _Gathered, *, remove_location: bool
     ) -> AsyncGenerator[bytes]:
         writer = self._writer.start()
-        for chunk in writer.bundle(gathered.data):
+        # Compressing it takes a while too.
+        for chunk in await asyncio.to_thread(
+            lambda: list(writer.bundle(gathered.data))
+        ):
             yield chunk
         listing = _Listing(gathered.bundle)
         for source in gathered.files:
@@ -215,7 +237,9 @@ class ExportBundleArchive(
                     async for chunk in writer.file(file, opened.chunks):
                         yield chunk
             listing.attach(source)
-        for chunk in writer.finish(listing.manifest()):
+        for chunk in await asyncio.to_thread(
+            lambda: list(writer.finish(listing.manifest()))
+        ):
             yield chunk
 
 
@@ -259,7 +283,7 @@ class _Listing:
         self._attachments.append(
             ArchivedAttachment(
                 sha256=sha256,
-                filename=source.filename[:MAX_FILE_NAME],
+                filename=short_name(source.filename),
                 item_ref=self._items.get(source.entity_id),
                 connection=self._connections.get(source.entity_id),
                 cover=source.cover,
@@ -274,6 +298,11 @@ class _Listing:
         return ArchiveManifest(
             files=tuple(self._files.values()), attachments=tuple(self._attachments)
         )
+
+
+def _listing_size(file: SourceFile) -> int:
+    words = (file.filename, file.content_type, file.field_key, file.source_ref)
+    return _LISTING_BYTES + sum(len(word.encode()) for word in words if word)
 
 
 def _encoded(data: Mapping[str, Any]) -> bytes:

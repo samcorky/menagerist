@@ -34,6 +34,7 @@
 
 	let plan = $state<ExportArchivePlanResponse | null>(null);
 	let keepLocation = $state(false);
+	let making: AbortController | null = null;
 	let rounded = $state<{ bundle: PresetBundle; filename: string } | null>(null);
 
 	$effect(() => {
@@ -45,17 +46,25 @@
 		request = null;
 	}
 
+	/** Close, and stop a zip that is on its way: it can be large, and nobody wants it now. */
+	function cancel() {
+		making?.abort();
+		end();
+	}
+
 	/** Run one step, saying what went wrong if it fails. */
 	async function step(work: () => Promise<void>) {
 		busy = true;
 		try {
 			await work();
 		} catch (error) {
+			if (making?.signal.aborted) return;
 			const description = error instanceof Error ? error.message : 'Something went wrong.';
 			toast.error("Couldn't export", { description });
 			end();
 		} finally {
 			busy = false;
+			making = null;
 		}
 	}
 
@@ -75,7 +84,8 @@
 		const { body, name } = request!;
 		const bundle = await exportFile(body);
 		const filename = presetFilename(name);
-		if (roundsPlaces(bundle)) rounded = { bundle, filename };
+		// The dialog, when there was one, has said so already.
+		if (!plan && roundsPlaces(bundle)) rounded = { bundle, filename };
 		else downloadBundle(bundle, filename);
 		end();
 	}
@@ -83,15 +93,22 @@
 	const saveEverything = () =>
 		step(async () => {
 			const { body, name } = request!;
-			saveBlob(await exportArchive(body, { keepLocation }), archiveFilename(name));
+			making = new AbortController();
+			const { signal } = making;
+			const blob = await exportArchive(body, { keepLocation, signal });
+			saveBlob(blob, archiveFilename(name));
 			end();
 		});
 </script>
 
-<ResponsiveDialog.Root open={plan !== null} onOpenChange={(open) => !open && !busy && end()}>
+<ResponsiveDialog.Root open={plan !== null} onOpenChange={(open) => !open && cancel()}>
 	<ResponsiveDialog.Content title="Export pictures and files too?" size="sm">
 		<ResponsiveDialog.Description>
 			Either file can be imported again from the Items page.
+			{#if plan?.rounds_places}
+				Some location fields show places less precisely, so the file holds rounded places without
+				their names. Your own items keep the exact ones.
+			{/if}
 		</ResponsiveDialog.Description>
 		{#if plan}
 			<div class="mt-4 space-y-3">
@@ -151,13 +168,7 @@
 					Preparing the file…
 				</p>
 			{/if}
-			<Button
-				type="button"
-				variant="outline"
-				class="pointer-coarse:h-11"
-				disabled={busy}
-				onclick={end}
-			>
+			<Button type="button" variant="outline" class="pointer-coarse:h-11" onclick={cancel}>
 				Cancel
 			</Button>
 		</ResponsiveDialog.Footer>

@@ -152,6 +152,14 @@ class ImportBundle(_FileUseCase, UseCase[BundleFileRequest, AppliedBundle]):
         return applied
 
 
+@dataclass(kw_only=True, frozen=True)
+class GatheredBundle:
+    """What an export holds, and whether any place in it was made less precise."""
+
+    bundle: Bundle
+    rounds_places: bool
+
+
 class BundleExporter(_FileUseCase):
     """Gathers what an export was asked for, for a use case that writes it."""
 
@@ -169,7 +177,7 @@ class BundleExporter(_FileUseCase):
             item_refs=tuple(str(item_id) for item_id in found),
         )
 
-    async def _gather(self, request: ExportBundleQuery) -> Bundle:
+    async def _gather(self, request: ExportBundleQuery) -> GatheredBundle:
         """Read the types, then the presets they use and those asked for."""
         codec = self._codecs.get(request.format)
         if not (
@@ -223,9 +231,10 @@ class BundleExporter(_FileUseCase):
                 wanted.setdefault(ref, uuid.UUID(ref))
         presets = await self._presets.read(list(wanted.values()))
         # A file leaves the app, so each place goes as precisely as its field says.
+        exact = _attributes(items, connections)
         items = _reduced_items(items, item_types)
         connections = _reduced_connections(connections, relationship_types)
-        return Bundle(
+        bundle = Bundle(
             id=codec.format,
             item_limit=len(items),
             connection_limit=len(connections),
@@ -237,6 +246,10 @@ class BundleExporter(_FileUseCase):
             collections=tuple(collections),
             exported_at=datetime.now(UTC).replace(microsecond=0),
             app_version=self._app_version,
+        )
+        return GatheredBundle(
+            bundle=bundle,
+            rounds_places=exact != _attributes(items, connections),
         )
 
 
@@ -255,7 +268,16 @@ class ExportBundle(BundleExporter, UseCase[ExportBundleQuery, dict[str, Any]]):
 
     async def _handle(self, request: ExportBundleQuery, actor: Actor) -> dict[str, Any]:
         """Gather it and encode it."""
-        return self._codecs.get(request.format).encode(await self._gather(request))
+        return self._codecs.get(request.format).encode(
+            (await self._gather(request)).bundle
+        )
+
+
+def _attributes(
+    items: Iterable[BundleItem], connections: Iterable[BundleConnection]
+) -> list[Mapping[str, Any]]:
+    """Every value the export holds, to compare before and after rounding."""
+    return [i.attributes for i in items] + [c.attributes for c in connections]
 
 
 def _reduced_items(

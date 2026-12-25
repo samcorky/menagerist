@@ -25,6 +25,7 @@ MAX_MANIFEST_BYTES: Final = 64 * 1024 * 1024
 MAX_BUNDLE_BYTES: Final = 128 * 1024 * 1024
 MAX_FILE_NAME: Final = 255
 _MAX_TEXT: Final = 2000
+_MAX_ENDING: Final = 20
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -81,6 +82,16 @@ class ArchiveManifest:
     def by_sha256(self) -> dict[str, ArchivedFile]:
         """The files by their checksum."""
         return {file.sha256: file for file in self.files}
+
+
+def short_name(filename: str) -> str:
+    """The name, cut to what a manifest takes without losing its ending."""
+    if len(filename) <= MAX_FILE_NAME:
+        return filename
+    stem, dot, ending = filename.rpartition(".")
+    if not dot or len(ending) > _MAX_ENDING:
+        return filename[:MAX_FILE_NAME]
+    return f"{stem[: MAX_FILE_NAME - len(ending) - 1]}.{ending}"
 
 
 def manifest_to_data(manifest: ArchiveManifest) -> dict[str, Any]:

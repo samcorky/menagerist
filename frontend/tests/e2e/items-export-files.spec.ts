@@ -116,3 +116,36 @@ test('details only is still one small file', async ({ page, request }) => {
 	};
 	expect(body.items.map((i) => i.name)).toEqual([lamp.name]);
 });
+
+test('closing the dialog stops the zip', async ({ page, request }) => {
+	const lamp = await makeItem(request, uniqueName('Stopped lamp'));
+	await attach(request, lamp.id, {
+		name: 'receipt.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('Bought in 1979.')
+	});
+	let release: () => void = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/api/v1/bundles/export/archive', async (route) => {
+		await held;
+		await route.continue().catch(() => {});
+	});
+	let downloads = 0;
+	page.on('download', () => (downloads += 1));
+
+	await page.goto(`/items/${lamp.id}`);
+	const button = page.getByRole('button', { name: 'Export', exact: true });
+	await button.click();
+	const stopped = page.waitForEvent('requestfailed');
+	await page.getByRole('button', { name: /^With pictures and files/ }).click();
+	await expect(page.getByText('Preparing the file…')).toBeVisible();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await stopped;
+	release();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.getByText("Couldn't export")).toHaveCount(0);
+	// Ready to be asked again, and nothing was saved.
+	await button.click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	expect(downloads).toBe(0);
+});

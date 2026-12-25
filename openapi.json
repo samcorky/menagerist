@@ -40489,7 +40489,8 @@
                 },
                 "example": {
                   "files": 214,
-                  "files_size": 398458880
+                  "files_size": 398458880,
+                  "rounds_places": false
                 }
               }
             }
@@ -61990,6 +61991,11 @@
             "title": "Files Size",
             "description": "Their size together, in bytes."
           },
+          "rounds_places": {
+            "type": "boolean",
+            "title": "Rounds Places",
+            "description": "Whether a location field's precision makes places in the file less exact than your own items'."
+          },
           "problem": {
             "anyOf": [
               {
@@ -62006,14 +62012,16 @@
         "type": "object",
         "required": [
           "files",
-          "files_size"
+          "files_size",
+          "rounds_places"
         ],
         "title": "ExportArchivePlanResponse",
         "description": "The pictures and files an export would take with it.",
         "examples": [
           {
             "files": 214,
-            "files_size": 398458880
+            "files_size": 398458880,
+            "rounds_places": false
           }
         ]
       },

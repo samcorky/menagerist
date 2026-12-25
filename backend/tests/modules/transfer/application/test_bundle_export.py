@@ -1,5 +1,6 @@
 """An export with its files: what comes out goes back in, whole."""
 
+import hashlib
 import io
 import json
 import uuid
@@ -131,10 +132,13 @@ class Home:
         *,
         actor: Actor = ALICE,
         connection: bool = False,
+        content_type: str | None = None,
         **extra: Any,  # noqa: ANN401
     ) -> None:
         """Put a file on an item or a connection, as uploading it does."""
-        content_type = "image/jpeg" if filename.endswith(".jpg") else "text/plain"
+        content_type = content_type or (
+            "image/jpeg" if filename.endswith(".jpg") else "text/plain"
+        )
         file = ArchivedAttachment(
             sha256="",
             filename=filename,
@@ -275,6 +279,41 @@ async def test_photos_lose_their_place_unless_asked_to_keep_it(home: Home) -> No
     assert (await home.give(await home.export(disc), BOB)).files_added == 1
 
 
+async def test_a_photo_kept_under_the_wrong_type_loses_its_place_too(
+    home: Home,
+) -> None:
+    """A JPEG sent as a PNG is stored as plain data, but its bytes say what it is."""
+    disc = await home.item("Disc")
+    await home.attach(disc, _photo(), "lamp.png", content_type="image/png")
+    archive, manifest = _open(await home.export(disc))
+    [file] = manifest["files"]
+    assert file["content_type"] == "application/octet-stream"
+    assert read_location(archive.read(f"media/{file['sha256']}")) is None
+
+
+async def test_a_file_changed_during_the_export_does_not_spoil_the_zip(
+    home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is read once, so its checksum is always that of the bytes sent."""
+    disc = await home.item("Disc")
+    await home.attach(disc, NOTE, "note.txt")
+    contents = iter([NOTE, NOTE[::-1]])
+    monkeypatch.setattr(
+        home.storage, "retrieve", lambda *_args: _chunks(next(contents))
+    )
+    data = await home.export(disc)
+    assert _open(data)[0].read(f"media/{hashlib.sha256(NOTE).hexdigest()}") == NOTE
+
+
+async def test_a_long_name_keeps_its_ending(home: Home) -> None:
+    """Without it nobody's computer would know how to open the file."""
+    disc = await home.item("Disc")
+    await home.attach(disc, NOTE, "a" * 300 + ".txt")
+    [attachment] = _open(await home.export(disc))[1]["attachments"]
+    assert len(attachment["filename"]) == 255
+    assert attachment["filename"].endswith("a.txt")
+
+
 async def test_a_file_whose_bytes_are_missing_is_left_out(
     home: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -321,3 +360,37 @@ async def test_too_much_for_one_zip_is_refused_with_the_reason(
     assert "pictures and files" in str((await home.plan(disc)).problem)
     monkeypatch.setattr(bundle_export, "MAX_BUNDLE_BYTES", 1)
     assert "too many items" in str((await home.plan(disc)).problem)
+
+
+@pytest.mark.parametrize("limit", ["MAX_FILE_ITEMS", "MAX_MANIFEST_BYTES"])
+async def test_what_the_import_would_refuse_is_not_exported(
+    home: Home, monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    """A zip that cannot come back is worse than none."""
+    disc = await home.item("Disc")
+    await home.attach(disc, NOTE, "note.txt")
+    monkeypatch.setattr(bundle_export, limit, 0)
+    assert (await home.plan(disc)).problem is not None
+
+
+async def test_the_plan_says_when_places_are_rounded(home: Home) -> None:
+    """A field set to show less than the exact place is told of before saving."""
+    place = {"lat": 51.50722, "lon": -0.1275, "name": "Home"}
+
+    def schema(precision: str) -> dict[str, Any]:
+        meta = {"kind": "location", "precision": precision}
+        field = {"type": "object", "title": "Place", "x-menagerist": meta}
+        return {"type": "object", "properties": {"place": field}}
+
+    graph = home.shared.targets(ALICE).graph
+    for precision, rounds in (("exact", False), ("1km", True)):
+        made = await graph.create_item(
+            BundleItem(
+                ref="x",
+                name="Lamp",
+                attributes={"place": place},
+                extra_schema=schema(precision),
+            ),
+            type_slug=None,
+        )
+        assert (await home.plan(made.entity_id)).rounds_places is rounds

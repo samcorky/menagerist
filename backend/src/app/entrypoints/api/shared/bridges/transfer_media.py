@@ -2,8 +2,10 @@
 
 import asyncio
 import hashlib
+from tempfile import SpooledTemporaryFile
 from typing import TYPE_CHECKING, Annotated
 
+import filetype  # type: ignore[import-untyped]
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
@@ -46,6 +48,13 @@ if TYPE_CHECKING:
     from app.modules.transfer.domain.bundle_archive import ArchivedAttachment
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
+
+
+_CHUNK = 1024 * 1024
+# A file up to this size is copied in memory, a larger one on disk.
+_IN_MEMORY = 8 * 1024 * 1024
+# Enough of a file to tell what it is.
+_SNIFFED = 8192
 
 
 class MediaPackTarget:
@@ -191,35 +200,59 @@ class MediaPackSource:
     async def open(
         self, file: SourceFile, *, remove_location: bool
     ) -> OpenedFile | None:
-        """Read the file through once for its checksum, then give its bytes.
+        """Copy the file while taking its checksum, then give the copy.
 
         What is stored is trusted over what was recorded, as the zip must agree with
-        itself to be imported.
+        itself to be imported. A copy, so a change made meanwhile cannot come between
+        the checksum and the bytes.
         """
+        copy = SpooledTemporaryFile(max_size=_IN_MEMORY)  # noqa: SIM115 - `_drain` closes
         try:
-            if remove_location and file.content_type.startswith("image/"):
-                data = b"".join([chunk async for chunk in self._read(file)])
-                clean = await asyncio.to_thread(self._images.remove_location, data)
-                data = data if clean is None else clean
-                return OpenedFile(
-                    sha256=hashlib.sha256(data).hexdigest(),
-                    size=len(data),
-                    chunks=_once(data),
-                )
-            digest, size = hashlib.sha256(), 0
-            async for chunk in self._read(file):
-                digest.update(chunk)
-                size += len(chunk)
-        except FileNotFoundError:
-            return None
-        return OpenedFile(sha256=digest.hexdigest(), size=size, chunks=self._read(file))
+            async for chunk in self._storage.retrieve(
+                file.asset_id, MediaStatus.ATTACHED
+            ):
+                await asyncio.to_thread(copy.write, chunk)
+            return await asyncio.to_thread(
+                self._prepared, copy, file, remove_location=remove_location
+            )
+        except BaseException as error:
+            copy.close()
+            if isinstance(error, FileNotFoundError):
+                return None
+            raise
 
-    def _read(self, file: SourceFile) -> AsyncGenerator[bytes]:
-        return self._storage.retrieve(file.asset_id, MediaStatus.ATTACHED)
+    def _prepared(
+        self,
+        copy: SpooledTemporaryFile[bytes],
+        file: SourceFile,
+        *,
+        remove_location: bool,
+    ) -> OpenedFile:
+        """Take the position out if asked, and read off the size and checksum."""
+        copy.seek(0)
+        # By its bytes as well: a photo sent under the wrong type is kept as plain data.
+        picture = file.content_type.startswith("image/") or filetype.is_image(
+            copy.read(_SNIFFED)
+        )
+        if remove_location and picture:
+            copy.seek(0)
+            clean = self._images.remove_location(copy.read())
+            if clean is not None:
+                copy.seek(0)
+                copy.write(clean)
+        copy.seek(0)
+        digest = hashlib.sha256()
+        while chunk := copy.read(_CHUNK):
+            digest.update(chunk)
+        size = copy.tell()
+        copy.seek(0)
+        return OpenedFile(sha256=digest.hexdigest(), size=size, chunks=_drain(copy))
 
 
-async def _once(data: bytes) -> AsyncGenerator[bytes]:
-    yield data
+async def _drain(copy: SpooledTemporaryFile[bytes]) -> AsyncGenerator[bytes]:
+    with copy:
+        while chunk := await asyncio.to_thread(copy.read, _CHUNK):
+            yield chunk
 
 
 def build_media_pack_source(
