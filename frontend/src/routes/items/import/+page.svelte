@@ -24,6 +24,7 @@
 	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
 	import BundleImport from '$lib/components/bundle-import.svelte';
+	import EarlierImports from '$lib/components/earlier-imports.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import ImportPictures from '$lib/components/import-pictures.svelte';
@@ -79,6 +80,7 @@
 	} from '$lib/csv-import';
 	import { formatSize } from '$lib/format-size';
 	import { LISTED } from '$lib/import-plan';
+	import { loadItemTypes } from '$lib/palette-sources';
 	import { ConnectionLookups } from '$lib/query/connection-lookups.svelte';
 
 	// Three steps on one page: choose the file and the item type, match columns to fields, then
@@ -122,6 +124,7 @@
 	// The import adding the items, as last read back.
 	let running = $state<ItemImportResponse | null>(null);
 	let itemType = $state<string | null>(null);
+	let pickerRound = $state(0);
 	let separator = $state(',');
 	let dateOrder = $state<DayMonthOrder>('day_first');
 	let inspection = $state<ItemImportInspectionResponse | null>(null);
@@ -425,6 +428,13 @@
 		void goto(resolve('/items'));
 	});
 
+	/** Undoing an import can take away item types it made, so the picker is read again. */
+	async function recheckTypes() {
+		const types = await loadItemTypes().catch(() => null);
+		if (types && itemType && !types.some((type) => type.slug === itemType)) itemType = null;
+		pickerRound += 1;
+	}
+
 	/** After a failed import the file has gone, so it is chosen again from the start. */
 	function tryAgain() {
 		running = null;
@@ -510,13 +520,15 @@
 				{#if !exported && !undecided}
 					<div class="space-y-2">
 						<p class="text-sm font-medium">Item type</p>
-						<TypePicker
-							bind:value={itemType}
-							allowClear={false}
-							allowCreate={false}
-							disabled={loading}
-							onchange={startAgain}
-						/>
+						{#key pickerRound}
+							<TypePicker
+								bind:value={itemType}
+								allowClear={false}
+								allowCreate={false}
+								disabled={loading}
+								onchange={startAgain}
+							/>
+						{/key}
 						<p class="text-xs text-muted-foreground">
 							The items are added under this type. Make the type first if it does not exist yet.
 						</p>
@@ -960,4 +972,7 @@
 			{/if}
 		</Card.Content>
 	</Card.Root>
+	{#if step === 'choose'}
+		<EarlierImports onUndone={recheckTypes} />
+	{/if}
 </Page>
