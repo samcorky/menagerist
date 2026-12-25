@@ -48,8 +48,14 @@ async def test_schedule_source_contract(make: Callable[[], ScheduleSource]) -> N
     source = make()
     assert await source.schedule_for("backup.schedule") == "0 3 * * *"
     assert await source.schedule_for("disabled") is None
+    assert await source.schedules_for(["backup.schedule", "disabled"]) == {
+        "backup.schedule": "0 3 * * *",
+        "disabled": None,
+    }
     with pytest.raises(KeyError):
         await source.schedule_for("unknown")
+    with pytest.raises(KeyError):
+        await source.schedules_for(["disabled", "unknown"])
 
 
 async def test_a_live_schedule_follows_the_reader_on_every_call() -> None:
@@ -90,3 +96,20 @@ async def test_each_live_schedule_is_read_with_a_new_reader() -> None:
 
     assert await source.schedule_for("backup.schedule") == "0 0 * * *"
     assert await source.schedule_for("backup.schedule") == "0 1 * * *"
+
+
+async def test_several_schedules_share_one_reader() -> None:
+    """A reader reads the saved rows once, so one answers for every key."""
+    made: list[FakeReader] = []
+
+    def reader() -> FakeReader:
+        made.append(FakeReader({"a": "0 1 * * *", "b": "0 2 * * *"}))
+        return made[-1]
+
+    source = ReaderScheduleSource(reader, live={"a", "b"}, static={})
+
+    assert await source.schedules_for(["a", "b"]) == {
+        "a": "0 1 * * *",
+        "b": "0 2 * * *",
+    }
+    assert len(made) == 1

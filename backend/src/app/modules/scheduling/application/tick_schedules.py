@@ -64,6 +64,8 @@ class TickSchedules(
             for job in sorted(self._registry.all(), key=lambda item: item.job_key):
                 if job.schedule_key is None:
                     continue
+                # Read here, not once for every job: this follows any wait for another
+                # worker's lock, so a schedule saved meanwhile is not undone.
                 expression = (
                     await self._schedules.schedule_for(job.schedule_key) or None
                 )

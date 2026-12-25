@@ -4,8 +4,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.modules.scheduling.domain.job_health import is_stale
-from app.shared_kernel.jobs import HealthRule
+from app.modules.scheduling.domain.job_health import JobFacts, is_stale, runs_examined
+from app.modules.scheduling.domain.job_run import RunTimes
+from app.shared_kernel.jobs import HealthRule, JobDefinition
 
 NOW = datetime(2026, 12, 22, 12, tzinfo=UTC)
 DAY = timedelta(days=1)
@@ -15,11 +16,15 @@ def _stale(
     *, success: timedelta | None, first: timedelta | None, intervals: int = 2
 ) -> bool:
     return is_stale(
-        now=NOW,
-        last_success=None if success is None else NOW - success,
-        first_run=None if first is None else NOW - first,
-        interval=DAY,
-        intervals=intervals,
+        JobFacts(
+            job=JobDefinition(job_key="x", stale_after_intervals=intervals),
+            now=NOW,
+            times=RunTimes(
+                last_success=None if success is None else NOW - success,
+                first_run=None if first is None else NOW - first,
+            ),
+            interval=DAY,
+        )
     )
 
 
@@ -42,11 +47,15 @@ def test_a_success_older_than_the_window_is_stale(
 def test_a_longer_interval_widens_the_window() -> None:
     """The same age is fine for a job that runs less often."""
     weekly = is_stale(
-        now=NOW,
-        last_success=NOW - timedelta(days=3),
-        first_run=NOW - timedelta(days=90),
-        interval=7 * DAY,
-        intervals=2,
+        JobFacts(
+            job=JobDefinition(job_key="x", stale_after_intervals=2),
+            now=NOW,
+            times=RunTimes(
+                last_success=NOW - timedelta(days=3),
+                first_run=NOW - timedelta(days=90),
+            ),
+            interval=7 * DAY,
+        )
     )
     assert weekly is False
 
@@ -76,3 +85,10 @@ def test_rule_names_are_stable() -> None:
         "failing",
         "stale",
     }
+
+
+@pytest.mark.parametrize(("streak", "expected"), [(3, 10), (5, 10), (8, 16)])
+def test_a_long_failure_streak_looks_further_back(streak: int, expected: int) -> None:
+    """Ten runs, or room for the streak among runs with no outcome."""
+    job = JobDefinition(job_key="x", failure_streak=streak)
+    assert runs_examined(job) == expected
