@@ -21,6 +21,7 @@
 	} from '$lib/api/client';
 	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
+	import BundleImport from '$lib/components/bundle-import.svelte';
 	import CollapsibleSection from '$lib/components/collapsible-section.svelte';
 	import FileDrop from '$lib/components/file-drop.svelte';
 	import Page from '$lib/components/page.svelte';
@@ -57,6 +58,7 @@
 		KEEP,
 		keepColumn,
 		keptDetails,
+		isMenageristFile,
 		KEPT_KINDS,
 		keyColumns,
 		keyFieldFor,
@@ -78,7 +80,8 @@
 	// Three steps on one page: choose the file and the item type, match columns to fields, then
 	// preview what would be added. The file is uploaded once and named by its id after that;
 	// adding the items runs on the server, which this page follows until it ends.
-	type Step = 'choose' | 'match' | 'preview' | 'adding';
+	// A file Menagerist exported says what it holds, so it skips the matching (`bundle`).
+	type Step = 'choose' | 'match' | 'preview' | 'adding' | 'bundle';
 
 	const SEPARATORS = [
 		{ value: ',', label: 'Comma' },
@@ -92,13 +95,15 @@
 		{ value: 'create', label: 'Add one with just the name' },
 		{ value: 'skip', label: 'Leave the connection out' }
 	];
-	const STEPS = ['Choose file', 'Match columns', 'Preview'];
-	// Adding stays on the preview step in the breadcrumb.
-	const STEP_ORDER: Step[] = ['choose', 'match', 'preview'];
 
 	let step = $state<Step>('choose');
-	const stepIndex = $derived(step === 'adding' ? 2 : STEP_ORDER.indexOf(step));
 	let file = $state<File | null>(null);
+	const exported = $derived(file !== null && isMenageristFile(file));
+	const steps = $derived(
+		exported ? ['Choose file', 'Preview'] : ['Choose file', 'Match columns', 'Preview']
+	);
+	// Adding stays on the preview step in the breadcrumb.
+	const stepIndex = $derived(step === 'choose' ? 0 : step === 'match' ? 1 : steps.length - 1);
 	// The uploaded copy of `file`, once it has gone to the server.
 	let fileId = $state<string | null>(null);
 	// The import adding the items, as last read back.
@@ -192,6 +197,10 @@
 	}
 
 	async function readFile() {
+		if (exported) {
+			step = 'bundle';
+			return;
+		}
 		if (!file || !itemType || loading) return;
 		loading = true;
 		fileError = null;
@@ -375,10 +384,10 @@
 <Page width="form">
 	<Card.Root>
 		<Card.Header>
-			<Card.Title class="font-heading text-xl">Import items from a CSV</Card.Title>
+			<Card.Title class="font-heading text-xl">Import items</Card.Title>
 			<Breadcrumb.Root>
 				<Breadcrumb.List>
-					{#each STEPS as name, index (name)}
+					{#each steps as name, index (name)}
 						<Breadcrumb.Item>
 							{#if index === stepIndex}
 								<Breadcrumb.Page class="font-semibold">{name}</Breadcrumb.Page>
@@ -386,7 +395,7 @@
 								<span>{name}</span>
 							{/if}
 						</Breadcrumb.Item>
-						{#if index < STEPS.length - 1}
+						{#if index < steps.length - 1}
 							<Breadcrumb.Separator />
 						{/if}
 					{/each}
@@ -394,7 +403,11 @@
 			</Breadcrumb.Root>
 			<Card.Description>
 				{#if step === 'choose'}
-					Each row of the file becomes an item.
+					{#if exported}
+						A file exported from Menagerist brings its item types, fields and connections.
+					{:else}
+						A CSV, where each row becomes an item, or a file exported from Menagerist.
+					{/if}
 				{:else if step === 'match' && inspection}
 					{rowsAndColumns(inspection)}. Read as {encodingName(inspection.encoding)}.
 				{/if}
@@ -406,7 +419,7 @@
 					<p class="text-sm font-medium">File</p>
 					<FileDrop
 						multiple={false}
-						accept=".csv,text/csv"
+						accept=".csv,text/csv,.json,application/json"
 						label={file?.name}
 						disabled={loading}
 						onFiles={chooseFile}
@@ -416,38 +429,40 @@
 					{/if}
 				</div>
 
-				<div class="space-y-2">
-					<p class="text-sm font-medium">Item type</p>
-					<TypePicker
-						bind:value={itemType}
-						allowClear={false}
-						allowCreate={false}
-						disabled={loading}
-						onchange={startAgain}
-					/>
-					<p class="text-xs text-muted-foreground">
-						The items are added under this type. Make the type first if it does not exist yet.
-					</p>
-				</div>
-
-				<CollapsibleSection id="csv-import-options" title="More options" defaultOpen={false}>
-					<div class="space-y-1.5">
-						<label class="text-sm font-medium" for="csv-separator">List separator</label>
-						<NativeSelect
-							id="csv-separator"
-							class="w-full sm:w-48 pointer-coarse:[&_select]:min-h-11"
-							value={separator}
-							onchange={(e) => (separator = e.currentTarget.value)}
-						>
-							{#each SEPARATORS as option (option.value)}
-								<NativeSelectOption value={option.value}>{option.label}</NativeSelectOption>
-							{/each}
-						</NativeSelect>
+				{#if !exported}
+					<div class="space-y-2">
+						<p class="text-sm font-medium">Item type</p>
+						<TypePicker
+							bind:value={itemType}
+							allowClear={false}
+							allowCreate={false}
+							disabled={loading}
+							onchange={startAgain}
+						/>
 						<p class="text-xs text-muted-foreground">
-							Splits a cell that holds several values, such as tags.
+							The items are added under this type. Make the type first if it does not exist yet.
 						</p>
 					</div>
-				</CollapsibleSection>
+
+					<CollapsibleSection id="csv-import-options" title="More options" defaultOpen={false}>
+						<div class="space-y-1.5">
+							<label class="text-sm font-medium" for="csv-separator">List separator</label>
+							<NativeSelect
+								id="csv-separator"
+								class="w-full sm:w-48 pointer-coarse:[&_select]:min-h-11"
+								value={separator}
+								onchange={(e) => (separator = e.currentTarget.value)}
+							>
+								{#each SEPARATORS as option (option.value)}
+									<NativeSelectOption value={option.value}>{option.label}</NativeSelectOption>
+								{/each}
+							</NativeSelect>
+							<p class="text-xs text-muted-foreground">
+								Splits a cell that holds several values, such as tags.
+							</p>
+						</div>
+					</CollapsibleSection>
+				{/if}
 
 				<div class="flex justify-end gap-2">
 					<Button
@@ -460,12 +475,14 @@
 					</Button>
 					<Button
 						class="pointer-coarse:h-11"
-						disabled={!file || !itemType || loading}
+						disabled={!file || (!exported && !itemType) || loading}
 						onclick={readFile}
 					>
 						{loading ? 'Reading…' : 'Next'}
 					</Button>
 				</div>
+			{:else if step === 'bundle' && file}
+				<BundleImport {file} onBack={() => (step = 'choose')} />
 			{:else if step === 'match'}
 				<div class="space-y-3">
 					<div

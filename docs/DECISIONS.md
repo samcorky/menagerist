@@ -1586,6 +1586,8 @@ Links are repointed wherever they live: item types, items' `extra_schema`, other
 - An item whose type was skipped because the slug is taken is added under the existing type only if its fields match the file's. If they differ, the plan reports a blocker rather than adding items under a shape they were not written for.
 - Limits are the example-pack ones, held by `Bundle` so every source shares them: 500 items, 2,000 connections and 100 collections for an example pack. A file has its own, larger limits (see "An export has no limit").
 
+The Items import page takes these files as well as a CSV (2026-12-25). Before that, exported items could only come back through the Saved fields page, where nobody would look. The file names its own types and fields, so it goes straight to the preview.
+
 **Not in this version:** attachments and covers. A JSON file cannot hold them; a zip with the files beside the JSON is the likely shape, as its own change.
 
 **Rationale:** #471 asks for Export on item and collection screens. Types alone were the part that needed no format change; items and collections need the format settled first, and the open question was what an import does with things that have no unique name.

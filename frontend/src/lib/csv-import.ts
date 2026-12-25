@@ -312,6 +312,19 @@ export function itemsToAdd(plan: ImportPlan): number {
 	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'create').length;
 }
 
+/** What a Menagerist file added, from the plan it was added by. */
+export function addedByPlan(plan: ImportPlan): string {
+	const added = (kind: string) =>
+		plan.entities.filter((e) => e.kind === kind && e.action === 'create').length;
+	if (added('item') === 0) return 'Imported the file';
+	return addedText({ items_added: added('item'), connections_added: added('connection') });
+}
+
+/** Whether a chosen file is one Menagerist exported, not a CSV. */
+export function isMenageristFile(file: { name: string; type: string }): boolean {
+	return /\.json$/i.test(file.name) || file.type === 'application/json';
+}
+
 /** How many items going ahead would bring up to date from the source. */
 export function itemsToUpdate(plan: ImportPlan): number {
 	return plan.entities.filter((e) => e.kind === 'item' && e.action === 'update').length;
