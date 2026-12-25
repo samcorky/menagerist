@@ -560,6 +560,8 @@ ALLOWED: dict[Route, str] = {
     ("POST", "/api/v1/bundles/import"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import/plan"): CREATES_OWN,
     ("POST", "/api/v1/bundles/export"): EXPORT_BY_IDS,
+    ("POST", "/api/v1/bundles/export/archive"): EXPORT_BY_IDS,
+    ("POST", "/api/v1/bundles/export/archive/plan"): EXPORT_BY_IDS,
     ("GET", "/api/v1/bundles/export/collections/{collection_id}/options"): (
         EXPORT_OPTIONS
     ),
@@ -2336,3 +2338,25 @@ def test_user_b_cannot_export_user_as_preset(world: World) -> None:
     assert "Alpha genres" not in foreign.text
     assert own.status_code == 200, own.text
     assert [i["label"] for i in own.json()["presets"]] == ["Alpha genres"]
+
+
+@pytest.mark.parametrize("route", ["archive", "archive/plan"])
+def test_user_b_cannot_export_user_as_items_with_their_files(
+    world: World, route: str
+) -> None:
+    """A's item id reads like an unknown one to B, before a zip is begun."""
+    seed = world.seed()
+    bob = world.act_as(BOB)
+
+    url = f"/api/v1/bundles/export/{route}"
+    foreign = bob.post(url, json={"item_ids": [seed.item]})
+    unknown = bob.post(url, json={"item_ids": [str(uuid.uuid7())]})
+    own = world.act_as(ALICE).post(url, json={"item_ids": [seed.item]})
+
+    assert foreign.status_code == 404, foreign.text
+    assert _shape(foreign) == _shape(unknown)
+    assert own.status_code == 200, own.text
+    if route == "archive":
+        assert own.headers["Content-Type"] == "application/zip"
+        assert own.headers["Cache-Control"] == "no-store"
+        assert own.content.startswith(b"PK")

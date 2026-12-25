@@ -1,19 +1,10 @@
 <script lang="ts">
 	import { Download, LoaderCircle } from '@lucide/svelte';
-	import { toast } from 'svelte-sonner';
-	import { errorMessage } from '$lib/api/errors';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import type { Query } from '$lib/query/types';
-	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
-	import {
-		downloadBundle,
-		exportItemsBundle,
-		exportItemsMatching,
-		presetFilename,
-		roundsPlaces,
-		type PresetBundle
-	} from '$lib/preset-packs';
+	import ExportFlow from '$lib/components/export-flow.svelte';
+	import type { ExportRequest } from '$lib/preset-packs';
 
 	// Saves items as a file that imports again, with their types, saved lists and the connections
 	// between them. There is no limit on how many.
@@ -40,22 +31,14 @@
 	} = $props();
 
 	let busy = $state(false);
-	let rounded = $state<{ bundle: PresetBundle; filename: string } | null>(null);
+	let request = $state.raw<ExportRequest | null>(null);
 
-	async function save() {
+	function save() {
 		if (busy) return;
-		busy = true;
-		try {
-			const bundle = query ? await exportItemsMatching(query) : await exportItemsBundle(ids);
-			const name = presetFilename(filename);
-			if (roundsPlaces(bundle)) rounded = { bundle, filename: name };
-			else downloadBundle(bundle, name);
-		} catch (error) {
-			const description = error instanceof Error ? error.message : errorMessage(error);
-			toast.error("Couldn't export", { description });
-		} finally {
-			busy = false;
-		}
+		request = {
+			body: query ? { item_query: { ...query } } : { item_ids: ids },
+			name: filename
+		};
 	}
 </script>
 
@@ -89,4 +72,4 @@
 		{label}
 	</Button>
 {/if}
-<RoundedDownloadDialog pending={rounded} onClose={() => (rounded = null)} />
+<ExportFlow bind:request bind:busy />

@@ -977,6 +977,7 @@ class GraphPackTarget:
                             type_ref=type_ref,
                             attributes=edge.attributes,
                             again=key in joined,
+                            entity_id=edge.id,
                         )
                     )
                     joined.add(key)

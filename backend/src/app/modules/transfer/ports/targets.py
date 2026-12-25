@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import AsyncGenerator, Mapping, Sequence  # noqa: TC003
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol
@@ -366,4 +366,47 @@ class MediaTarget(Protocol):
         chunks: AsyncGenerator[bytes],
     ) -> str | None:
         """Attach the file, or say why it is not allowed, in words for the person."""
+        ...
+
+
+@dataclass(kw_only=True, frozen=True, slots=True)
+class SourceFile:
+    """A picture or file on one of the person's items or connections."""
+
+    entity_id: uuid.UUID
+    asset_id: uuid.UUID
+    filename: str
+    content_type: str
+    size: int
+    cover: bool = False
+    field_key: str | None = None
+    source_provider: str | None = None
+    source_ref: str | None = None
+
+
+@dataclass(kw_only=True, frozen=True)
+class OpenedFile:
+    """A stored file's own size and checksum, and its bytes."""
+
+    sha256: str
+    size: int
+    chunks: AsyncGenerator[bytes]
+
+
+class MediaSource(Protocol):
+    """Reads the pictures and files an export takes with it."""
+
+    async def list_files(
+        self, *, item_ids: Sequence[uuid.UUID], connection_ids: Sequence[uuid.UUID]
+    ) -> list[SourceFile]:
+        """Return every file on them, in the order they were attached."""
+        ...
+
+    async def open(
+        self, file: SourceFile, *, remove_location: bool
+    ) -> OpenedFile | None:
+        """Open the original, or `None` when its bytes are no longer stored.
+
+        With `remove_location`, a picture's position is left out of it.
+        """
         ...

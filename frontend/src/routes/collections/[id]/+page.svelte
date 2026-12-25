@@ -50,15 +50,9 @@
 		type NodeTypeResponse
 	} from '$lib/api/client';
 	import { errorMessage, networkAwareError } from '$lib/api/errors';
-	import {
-		downloadBundle,
-		exportCollectionBundle,
-		presetFilename,
-		roundsPlaces,
-		type PresetBundle
-	} from '$lib/preset-packs';
+	import ExportFlow from '$lib/components/export-flow.svelte';
+	import type { ExportRequest } from '$lib/preset-packs';
 	import CollectionExportDialog from '$lib/components/collection-export-dialog.svelte';
-	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
 	import { fetchAllNodeTypes } from '$lib/node-types';
 	import { fetchItemFields, fetchSavedFields, type ItemField } from '$lib/item-fields';
 	import NarrowedBar from '$lib/components/narrowed-bar.svelte';
@@ -480,7 +474,7 @@
 		void shareLinkWithFeedback({ title: collection.name, url });
 	}
 
-	let roundedExport = $state<{ bundle: PresetBundle; filename: string } | null>(null);
+	let exportRequest = $state.raw<ExportRequest | null>(null);
 	let exportOptions = $state<CollectionExportOptionsResponse | null>(null);
 
 	/** Save the collection, with its items when it is a manual one, as a file to import again. */
@@ -498,25 +492,19 @@
 			exportOptions = result.data;
 			return;
 		}
-		await exportAs('definition');
+		exportAs('definition');
 	}
 
-	async function exportAs(as: 'definition' | 'snapshot') {
+	function exportAs(as: 'definition' | 'snapshot') {
 		if (!collection || exporting) return;
-		exporting = true;
-		try {
-			const filename = presetFilename(collection.name);
-			const bundle = await exportCollectionBundle(collection.id, as);
-			exportOptions = null;
-			if (roundsPlaces(bundle)) roundedExport = { bundle, filename };
-			else downloadBundle(bundle, filename);
-		} catch (error) {
-			const description = error instanceof Error ? error.message : errorMessage(error);
-			toast.error("Couldn't export", { description });
-		} finally {
-			exporting = false;
-		}
+		exportOptions = null;
+		const ids = [collection.id];
+		exportRequest = {
+			body: as === 'snapshot' ? { snapshot_collection_ids: ids } : { collection_ids: ids },
+			name: collection.name
+		};
 	}
+
 	let deleteTrigger: HTMLElement | null = null;
 
 	const nameHint = $derived(validateCollectionName(editName));
@@ -1908,7 +1896,7 @@
 	onChoose={exportAs}
 	onOpenChange={(open) => !open && (exportOptions = null)}
 />
-<RoundedDownloadDialog pending={roundedExport} onClose={() => (roundedExport = null)} />
+<ExportFlow bind:request={exportRequest} bind:busy={exporting} />
 
 <ConfirmDialog
 	open={confirmDelete}

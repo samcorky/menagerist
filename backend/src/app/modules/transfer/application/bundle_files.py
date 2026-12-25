@@ -152,18 +152,8 @@ class ImportBundle(_FileUseCase, UseCase[BundleFileRequest, AppliedBundle]):
         return applied
 
 
-class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
-    """Write the person's presets, types, items and collections given as a file.
-
-    A type's saved lists come with it, so the file can be imported on its own.
-
-    Raises:
-        UnknownFormatError: no codec writes the format asked for.
-        InvalidBundleError: there is nothing to export.
-        NotFoundError: an id is not one of the person's own.
-    """
-
-    access: ClassVar[Access] = Requires(TransferPermission.BUNDLE_READ)
+class BundleExporter(_FileUseCase):
+    """Gathers what an export was asked for, for a use case that writes it."""
 
     async def _snapshot(self, collection: BundleCollection) -> BundleCollection:
         """A smart collection as a manual one holding what it matches now.
@@ -179,8 +169,8 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
             item_refs=tuple(str(item_id) for item_id in found),
         )
 
-    async def _handle(self, request: ExportBundleQuery, actor: Actor) -> dict[str, Any]:
-        """Read the types, then the presets they use and those asked for, and encode."""
+    async def _gather(self, request: ExportBundleQuery) -> Bundle:
+        """Read the types, then the presets they use and those asked for."""
         codec = self._codecs.get(request.format)
         if not (
             request.preset_ids
@@ -235,21 +225,37 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
         # A file leaves the app, so each place goes as precisely as its field says.
         items = _reduced_items(items, item_types)
         connections = _reduced_connections(connections, relationship_types)
-        return codec.encode(
-            Bundle(
-                id=codec.format,
-                item_limit=len(items),
-                connection_limit=len(connections),
-                presets=tuple(presets),
-                relationship_types=tuple(relationship_types),
-                item_types=tuple(item_types),
-                items=tuple(items),
-                connections=tuple(connections),
-                collections=tuple(collections),
-                exported_at=datetime.now(UTC).replace(microsecond=0),
-                app_version=self._app_version,
-            )
+        return Bundle(
+            id=codec.format,
+            item_limit=len(items),
+            connection_limit=len(connections),
+            presets=tuple(presets),
+            relationship_types=tuple(relationship_types),
+            item_types=tuple(item_types),
+            items=tuple(items),
+            connections=tuple(connections),
+            collections=tuple(collections),
+            exported_at=datetime.now(UTC).replace(microsecond=0),
+            app_version=self._app_version,
         )
+
+
+class ExportBundle(BundleExporter, UseCase[ExportBundleQuery, dict[str, Any]]):
+    """Write the person's presets, types, items and collections given as a file.
+
+    A type's saved lists come with it, so the file can be imported on its own.
+
+    Raises:
+        UnknownFormatError: no codec writes the format asked for.
+        InvalidBundleError: there is nothing to export.
+        NotFoundError: an id is not one of the person's own.
+    """
+
+    access: ClassVar[Access] = Requires(TransferPermission.BUNDLE_READ)
+
+    async def _handle(self, request: ExportBundleQuery, actor: Actor) -> dict[str, Any]:
+        """Gather it and encode it."""
+        return self._codecs.get(request.format).encode(await self._gather(request))
 
 
 def _reduced_items(

@@ -1,7 +1,9 @@
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Response
+from fastapi.responses import StreamingResponse
 
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.problem_response import error_response
@@ -18,21 +20,29 @@ from app.modules.transfer.adapters.api.bundle.schemas import (
     BundleFile,
     BundleFileResponse,
     CollectionExportOptionsResponse,
+    ExportArchiveBody,
+    ExportArchivePlanResponse,
     ExportBundleBody,
     ImportPlanResponse,
     ImportResultResponse,
 )
 from app.modules.transfer.adapters.api.dependencies import (
     get_collection_export_options_use_case,
+    get_export_bundle_archive_use_case,
     get_export_bundle_use_case,
     get_import_bundle_use_case,
+    get_plan_bundle_archive_use_case,
     get_plan_bundle_import_use_case,
+)
+from app.modules.transfer.application.bundle_export import (
+    ExportBundleArchive,
+    ExportBundleArchiveQuery,
+    PlanBundleArchive,
 )
 from app.modules.transfer.application.bundle_files import (
     BundleFileRequest,
     CollectionExportOptionsQuery,
     ExportBundle,
-    ExportBundleQuery,
     GetCollectionExportOptions,
     ImportBundle,
     PlanBundleImport,
@@ -127,18 +137,78 @@ async def export_bundle(
     file imports up to 50,000 items. It is a `POST` as a search or a long list of
     ids does not fit in an address.
     """
-    return await use_case.handle(
-        ExportBundleQuery(
-            preset_ids=payload.preset_ids,
-            item_type_ids=payload.item_type_ids,
-            relationship_type_ids=payload.relationship_type_ids,
-            item_ids=payload.item_ids,
-            item_query=payload.item_query,
-            collection_ids=payload.collection_ids,
-            snapshot_collection_ids=payload.snapshot_collection_ids,
-            format=payload.format,
+    return await use_case.handle(payload.to_query(), actor)
+
+
+@router.post(
+    "/export/archive/plan",
+    response_model=ExportArchivePlanResponse,
+    operation_id="plan_bundle_archive",
+    responses={**_INVALID},
+)
+async def plan_bundle_archive(
+    payload: ExportBundleBody,
+    use_case: Annotated[PlanBundleArchive, Depends(get_plan_bundle_archive_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ExportArchivePlanResponse:
+    """Say how many pictures and files an export would take with it, and their size.
+
+    Ask before `POST /bundles/export/archive`, which refuses what does not fit in one
+    zip. `problem` says why.
+    """
+    return ExportArchivePlanResponse.from_domain(
+        await use_case.handle(payload.to_query(), actor)
+    )
+
+
+@router.post(
+    "/export/archive",
+    operation_id="export_bundle_archive",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The zip.",
+            "content": {
+                "application/zip": {
+                    "schema": {
+                        "type": "string",
+                        "format": "binary",
+                        "description": "A zip of `bundle.json`, `manifest.json` and "
+                        + "the originals under `media/`.",
+                    }
+                }
+            },
+        },
+        **_INVALID,
+    },
+)
+async def export_bundle_archive(
+    payload: ExportArchiveBody,
+    use_case: Annotated[
+        ExportBundleArchive, Depends(get_export_bundle_archive_use_case)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> StreamingResponse:
+    """Export as `POST /bundles/export` does, with the pictures and files, as a zip.
+
+    It holds the originals of the items' and connections' files, each once, and what
+    each is on. Photos lose where they were taken unless `remove_location` is false.
+    Import it again by uploading it to `POST /imports/items`.
+    """
+    chunks = await use_case.handle(
+        ExportBundleArchiveQuery(
+            export=payload.to_query(), remove_location=payload.remove_location
         ),
         actor,
+    )
+    day = datetime.now(UTC).date().isoformat()
+    return StreamingResponse(
+        chunks,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="menagerist-{day}.zip"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

@@ -5,6 +5,10 @@ from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
+from app.entrypoints.api.shared.bridges.transfer_media import (
+    MediaPackSource,
+    get_media_pack_source,
+)
 from app.entrypoints.api.shared.bridges.transfer_places import get_place_lookup
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
@@ -21,9 +25,14 @@ from app.modules.transfer.adapters.persistence.unit_of_work import (
 )
 from app.modules.transfer.adapters.storage.bundle_archives import LocalBundleArchives
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
+from app.modules.transfer.adapters.storage.zip_archive_writer import ZipArchiveWriter
 from app.modules.transfer.application.bundle_archives import (
     BundleTargets,
     PlanStoredBundle,
+)
+from app.modules.transfer.application.bundle_export import (
+    ExportBundleArchive,
+    PlanBundleArchive,
 )
 from app.modules.transfer.application.bundle_files import (
     ExportBundle,
@@ -249,4 +258,45 @@ def get_export_bundle_use_case(
 ) -> ExportBundle:
     return ExportBundle(
         guard, codecs, presets, graph, collections, load_app_info().version
+    )
+
+
+def get_plan_bundle_archive_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    codecs: Annotated[CodecRegistry, Depends(get_codecs)],
+    presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
+    graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
+    media: Annotated[MediaPackSource, Depends(get_media_pack_source)],
+) -> PlanBundleArchive:
+    return PlanBundleArchive(
+        guard,
+        codecs,
+        presets,
+        graph,
+        collections,
+        load_app_info().version,
+        media=media,
+        max_bytes=get_transfer_settings().max_file_size,
+    )
+
+
+def get_export_bundle_archive_use_case(
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+    codecs: Annotated[CodecRegistry, Depends(get_codecs)],
+    presets: Annotated[PresetPackTarget, Depends(get_preset_pack_target)],
+    graph: Annotated[GraphPackTarget, Depends(get_graph_pack_target)],
+    collections: Annotated[CollectionPackTarget, Depends(get_collection_pack_target)],
+    media: Annotated[MediaPackSource, Depends(get_media_pack_source)],
+) -> ExportBundleArchive:
+    return ExportBundleArchive(
+        guard,
+        codecs,
+        presets,
+        graph,
+        collections,
+        load_app_info().version,
+        media=media,
+        max_bytes=get_transfer_settings().max_file_size,
+        writer=ZipArchiveWriter(),
     )

@@ -23,8 +23,8 @@ MAX_ARCHIVE_FILES: Final = 50_000
 MAX_ATTACHMENTS: Final = 100_000
 MAX_MANIFEST_BYTES: Final = 64 * 1024 * 1024
 MAX_BUNDLE_BYTES: Final = 128 * 1024 * 1024
-_MAX_NAME: Final = 255
-_MAX_TEXT: Final = 500
+MAX_FILE_NAME: Final = 255
+_MAX_TEXT: Final = 2000
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -83,6 +83,32 @@ class ArchiveManifest:
         return {file.sha256: file for file in self.files}
 
 
+def manifest_to_data(manifest: ArchiveManifest) -> dict[str, Any]:
+    """The manifest as `manifest_from_data` reads it, leaving out what is not set."""
+    attachments = []
+    for a in manifest.attachments:
+        entry: dict[str, Any] = {"sha256": a.sha256, "filename": a.filename}
+        optional = {
+            "item": a.item_ref,
+            "connection": a.connection,
+            "cover": a.cover or None,
+            "set": a.field_key,
+            "source_provider": a.source_provider,
+            "source_ref": a.source_ref,
+        }
+        entry.update({k: v for k, v in optional.items() if v is not None})
+        attachments.append(entry)
+    return {
+        "format": ARCHIVE_FORMAT,
+        "version": ARCHIVE_VERSION,
+        "files": [
+            {"sha256": f.sha256, "size": f.size, "content_type": f.content_type}
+            for f in manifest.files
+        ],
+        "attachments": attachments,
+    }
+
+
 def is_media_member(name: str) -> bool:
     """Whether `name` is one a file in an archive may have."""
     return (
@@ -133,7 +159,7 @@ def _file(entry: Mapping[str, Any], where: str) -> ArchivedFile:
     return ArchivedFile(
         sha256=sha256,
         size=_count(entry, "size", where),
-        content_type=_text(entry, "content_type", where, _MAX_NAME),
+        content_type=_text(entry, "content_type", where, MAX_FILE_NAME),
     )
 
 
@@ -146,7 +172,7 @@ def _attachment(entry: Mapping[str, Any], where: str) -> ArchivedAttachment:
         raise InvalidBundleError(f"{where} must name an item or a connection, not both")
     return ArchivedAttachment(
         sha256=_text(entry, "sha256", where, 64),
-        filename=_text(entry, "filename", where, _MAX_NAME),
+        filename=_text(entry, "filename", where, MAX_FILE_NAME),
         item_ref=item_ref,
         connection=connection,
         cover=entry.get("cover") is True,

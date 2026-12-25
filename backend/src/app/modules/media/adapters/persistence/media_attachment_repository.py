@@ -1,7 +1,8 @@
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import delete, func, select
+from sqlalchemy import Uuid, any_, cast, delete, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.media.adapters.persistence.media_asset_repository import (
@@ -155,6 +156,29 @@ class SqlAlchemyMediaAttachmentRepository:
         )
         rows = (await self._session.execute(stmt)).all()
         return {target_id: asset_to_domain(model) for target_id, model in rows}
+
+    async def list_files(
+        self,
+        target_type: AttachmentTarget,
+        target_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+    ) -> list[tuple[MediaAttachment, MediaAsset]]:
+        """Return every attachment on the targets with its asset, inside `scope`."""
+        # One array, not a parameter each: a query takes at most 32,767 of those.
+        wanted = cast(list(target_ids), ARRAY(Uuid))
+        stmt = (
+            select(MediaAttachmentModel, MediaAssetModel)
+            .join(MediaAssetModel, MediaAssetModel.id == MediaAttachmentModel.asset_id)
+            .where(
+                MediaAttachmentModel.target_type == target_type.value,
+                MediaAttachmentModel.target_id == any_(wanted),
+                owned_by(MediaAssetModel, scope.user_id),
+            )
+            .order_by(MediaAttachmentModel.id)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return [(self._to_domain(a), asset_to_domain(m)) for a, m in rows]
 
     async def list_for_asset(
         self, asset_id: uuid.UUID, *, scope: ContentFilter

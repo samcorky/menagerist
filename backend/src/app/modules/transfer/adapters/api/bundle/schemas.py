@@ -10,12 +10,14 @@ from app.modules.transfer.adapters.api.plan_schemas import (
     blockers_from_domain,
     entities_from_domain,
 )
+from app.modules.transfer.application.bundle_files import ExportBundleQuery
 from app.modules.transfer.domain.bundle import BUNDLE_FORMAT
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.platform.request_model import RequestModel
 
 if TYPE_CHECKING:
     from app.modules.transfer.application.bundle_archives import StoredBundlePlan
+    from app.modules.transfer.application.bundle_export import ArchivePlan
     from app.modules.transfer.application.bundle_files import CollectionExportOptions
     from app.modules.transfer.application.pipeline import AppliedBundle
     from app.modules.transfer.domain.plan import Plan
@@ -390,6 +392,51 @@ class ExportBundleBody(RequestModel):
         description="The file format to write.",
         examples=[BUNDLE_FORMAT],
     )
+
+    def to_query(self) -> ExportBundleQuery:
+        """What the export is asked for."""
+        return ExportBundleQuery(
+            preset_ids=self.preset_ids,
+            item_type_ids=self.item_type_ids,
+            relationship_type_ids=self.relationship_type_ids,
+            item_ids=self.item_ids,
+            item_query=self.item_query,
+            collection_ids=self.collection_ids,
+            snapshot_collection_ids=self.snapshot_collection_ids,
+            format=self.format,
+        )
+
+
+class ExportArchiveBody(ExportBundleBody):
+    """What to write to a zip with its pictures and files."""
+
+    remove_location: bool = Field(
+        default=True,
+        description="Whether photos are written without where they were taken. Only "
+        + "the copies in the zip change.",
+    )
+
+
+class ExportArchivePlanResponse(BaseModel):
+    """The pictures and files an export would take with it."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"files": 214, "files_size": 398458880, "problem": None}]
+        }
+    )
+
+    files: int = Field(description="How many pictures and files there are.")
+    files_size: int = Field(description="Their size together, in bytes.")
+    problem: str | None = Field(
+        default=None,
+        description="Why they cannot go in one zip, or null when they can.",
+    )
+
+    @classmethod
+    def from_domain(cls, plan: ArchivePlan) -> ExportArchivePlanResponse:
+        """Build from what the export counted."""
+        return cls(files=plan.files, files_size=plan.files_size, problem=plan.problem)
 
 
 class CollectionExportOptionsResponse(BaseModel):

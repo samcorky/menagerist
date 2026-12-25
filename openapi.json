@@ -40460,6 +40460,394 @@
         "x-required-permission": "transfer:bundle:read"
       }
     },
+    "/api/v1/bundles/export/archive/plan": {
+      "post": {
+        "tags": [
+          "v1",
+          "Bundles"
+        ],
+        "summary": "Plan Bundle Archive",
+        "description": "Say how many pictures and files an export would take with it, and their size.\n\nAsk before `POST /bundles/export/archive`, which refuses what does not fit in one\nzip. `problem` says why.\n\n**Requires permission:** `transfer:bundle:read`",
+        "operationId": "plan_bundle_archive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportBundleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportArchivePlanResponse"
+                },
+                "example": {
+                  "files": 214,
+                  "files_size": 398458880
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a bundle file or its content is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidBundleError",
+                  "status": 400,
+                  "detail": "presets[0] needs definition, kind",
+                  "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive/plan"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-permission": "transfer:bundle:read"
+      }
+    },
+    "/api/v1/bundles/export/archive": {
+      "post": {
+        "tags": [
+          "v1",
+          "Bundles"
+        ],
+        "summary": "Export Bundle Archive",
+        "description": "Export as `POST /bundles/export` does, with the pictures and files, as a zip.\n\nIt holds the originals of the items' and connections' files, each once, and what\neach is on. Photos lose where they were taken unless `remove_location` is false.\nImport it again by uploading it to `POST /imports/items`.\n\n**Requires permission:** `transfer:bundle:read`",
+        "operationId": "export_bundle_archive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportArchiveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The zip.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "A zip of `bundle.json`, `manifest.json` and the originals under `media/`."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Returned when a bundle file or its content is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "InvalidBundleError",
+                  "status": 400,
+                  "detail": "presets[0] needs definition, kind",
+                  "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted: the account or token lacks the permission, or the password must be changed first (`password_expired`). A cookie-authenticated request that did not come from this site's own pages is refused with `csrf_failed`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "permission_refused": {
+                    "summary": "Permission refused",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "ForbiddenError",
+                      "status": 403,
+                      "detail": "You do not have permission to do that.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  },
+                  "csrf_failed": {
+                    "summary": "Request not from this site",
+                    "value": {
+                      "type": "csrf_failed",
+                      "title": "CsrfError",
+                      "status": 403,
+                      "detail": "This request was not sent from this site's own pages.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  },
+                  "password_expired": {
+                    "summary": "Password must be changed",
+                    "value": {
+                      "type": "password_expired",
+                      "title": "PasswordExpiredError",
+                      "status": 403,
+                      "detail": "Change your password to continue.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field is missing or has the wrong type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Unprocessable Content",
+                  "status": 422,
+                  "detail": [
+                    {
+                      "type": "missing",
+                      "loc": [
+                        "body",
+                        "name"
+                      ],
+                      "msg": "Field required"
+                    }
+                  ],
+                  "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/bundles/export/archive"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-permission": "transfer:bundle:read"
+      }
+    },
     "/api/v1/bundles/export/collections/{collection_id}/options": {
       "get": {
         "tags": [
@@ -61492,6 +61880,142 @@
         ],
         "title": "ExamplePermission",
         "description": "Permissions for example packs."
+      },
+      "ExportArchiveBody": {
+        "properties": {
+          "preset_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Preset Ids",
+            "description": "The saved lists, fields or groups."
+          },
+          "item_type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Item Type Ids",
+            "description": "The item types, with the saved lists they use."
+          },
+          "relationship_type_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Relationship Type Ids",
+            "description": "The connection types."
+          },
+          "item_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Item Ids",
+            "description": "The items, with their types, the saved lists those use, and the connections that join two of the items."
+          },
+          "item_query": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Query",
+            "description": "Every item a search finds, as `POST /nodes/search` takes it (`{\"v\": 1, \"where\": ..., \"sort\": [...]}`), however many; they come with what `item_ids` bring."
+          },
+          "collection_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Collection Ids",
+            "description": "The collections. A manual one brings its items; a smart one keeps its conditions, which must be ones a file can carry."
+          },
+          "snapshot_collection_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Snapshot Collection Ids",
+            "description": "Collections written as what they hold now: a smart one becomes a list of its current items, so its conditions need not travel. A collection is in this list or in `collection_ids`, not both."
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "The file format to write.",
+            "default": "menagerist-bundle",
+            "examples": [
+              "menagerist-bundle"
+            ]
+          },
+          "remove_location": {
+            "type": "boolean",
+            "title": "Remove Location",
+            "description": "Whether photos are written without where they were taken. Only the copies in the zip change.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExportArchiveBody",
+        "description": "What to write to a zip with its pictures and files.",
+        "examples": [
+          {
+            "item_ids": [
+              "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30"
+            ]
+          }
+        ]
+      },
+      "ExportArchivePlanResponse": {
+        "properties": {
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "How many pictures and files there are."
+          },
+          "files_size": {
+            "type": "integer",
+            "title": "Files Size",
+            "description": "Their size together, in bytes."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why they cannot go in one zip, or null when they can."
+          }
+        },
+        "type": "object",
+        "required": [
+          "files",
+          "files_size"
+        ],
+        "title": "ExportArchivePlanResponse",
+        "description": "The pictures and files an export would take with it.",
+        "examples": [
+          {
+            "files": 214,
+            "files_size": 398458880
+          }
+        ]
       },
       "ExportBundleBody": {
         "properties": {
