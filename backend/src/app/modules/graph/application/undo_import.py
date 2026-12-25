@@ -40,7 +40,7 @@ from app.modules.graph.domain.import_undo import (
     as_added,
     as_before,
 )
-from app.modules.graph.domain.undo import can_set_connection
+from app.modules.graph.domain.undo import SkipReason, can_set_connection
 from app.modules.graph.ports.collection_undo import CollectionUndo
 from app.modules.graph.ports.item_use import ItemUse
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
@@ -53,6 +53,9 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
 
     from app.modules.graph.domain.edge import Edge
+    from app.modules.graph.domain.edge_type import EdgeType
+    from app.modules.graph.domain.node import Node
+    from app.modules.graph.domain.node_type import NodeType
     from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
@@ -95,8 +98,9 @@ class UndoImport(CommandHandler[GraphUnitOfWork, UndoImportCommand, ImportUndone
 
     What it added goes, items to Recently deleted; what it changed or deleted comes
     back. An item edited since, or with a connection, file or collection of the
-    person's own, stays with the pictures and connections the import gave it. Safe to
-    run again after an interruption.
+    person's own, stays with the pictures and connections the import gave it. One that
+    goes keeps its pictures too, so restoring it brings them back. Safe to run again
+    after an interruption.
 
     Raises:
         HistoryEntryNotFoundError: the import did nothing the history knows of.
@@ -116,7 +120,7 @@ class UndoImport(CommandHandler[GraphUnitOfWork, UndoImportCommand, ImportUndone
         self._progress = progress
 
     async def _handle(self, command: UndoImportCommand, actor: Actor) -> ImportUndone:
-        """Take back collections, then files, connections, items and types."""
+        """Take back collections, then connections, items, files and types."""
         scope = self.scope(actor)
         async with self._uow as repos:
             entries = (
@@ -168,7 +172,7 @@ class _Undoing:
             for e in entries
             if e.kind is HistoryKind.MEDIA_ADDED
         }
-        # Items and connections of the import that stay, and items that will go.
+        # Items and connections of the import that stay, and its items that go or have.
         self._staying: set[uuid.UUID] = set()
         self._going: set[uuid.UUID] = set()
         self._done = ImportUndone()
@@ -188,11 +192,11 @@ class _Undoing:
         await self._look_at_items()
         rest = [e for e in self._entries if e.subject_kind != SubjectKind.COLLECTION]
         await self._progress.start("undo", total=len(rest))
-        await self._each(self._file, HistoryKind.MEDIA_ADDED, HistoryKind.MEDIA_UPDATED)
         await self._each(self._connection, HistoryKind.CONNECTION_ADDED)
         await self._each(self._changed_item, HistoryKind.ITEM_UPDATED)
         await self._each(self._deleted_item, HistoryKind.ITEM_DELETED)
         await self._each(self._item, HistoryKind.ITEM_CREATED)
+        await self._each(self._file, HistoryKind.MEDIA_ADDED, HistoryKind.MEDIA_UPDATED)
         await self._each(self._type, HistoryKind.TYPE_CREATED)
         return self._done
 
@@ -226,7 +230,9 @@ class _Undoing:
                 if edge is not None and (
                     reason := _edge_reason(entry, edge, own_files)
                 ):
-                    self._staying |= {edge_id, edge.source_id, edge.target_id}
+                    ends = {edge.source_id, edge.target_id}
+                    # Only the import's own: an item the person had is not its to keep.
+                    self._staying |= {edge_id} | (ends & self._items.keys())
                     self._keep(entry, await self._joined(repos, edge), reason)
             await self._progress.advance()
 
@@ -239,18 +245,31 @@ class _Undoing:
         for item_id, entry in self._items.items():
             async with self._uow as repos:
                 item = await repos.nodes.get(item_id, scope=self._scope)
+                reason: KeptReason | None = None
                 if item is not None:
-                    reason: KeptReason | None = None
-                    if not as_added(entry.changes, item_values(item)):
+                    if await self._item_edited(repos, entry, item):
                         reason = KeptReason.EDITED
                     elif item_id in used or await self._connected(repos, item_id):
                         reason = KeptReason.IN_USE
-                    if reason is None:
-                        self._going.add(item_id)
-                    else:
-                        self._staying.add(item_id)
-                        self._keep(entry, item.name, reason)
+                if item is None or reason is None:
+                    self._going.add(item_id)
+                else:
+                    self._staying.add(item_id)
+                    self._keep(entry, item.name, reason)
             await self._progress.advance()
+
+    async def _item_edited(
+        self, repos: GraphRepos, entry: HistoryEntry, item: Node
+    ) -> bool:
+        """Whether the person changed it; deleting its type took that off for them."""
+        added = entry.changes
+        if item.type is None and "type" in added:
+            gone = await repos.node_types.get_by_slug(
+                str(added["type"]["new"]), scope=self._scope
+            )
+            if gone is None:
+                added = {k: c for k, c in added.items() if k != "type"}
+        return not as_added(added, item_values(item))
 
     async def _connected(self, repos: GraphRepos, item_id: uuid.UUID) -> bool:
         """Whether the item has a connection the import did not make."""
@@ -285,26 +304,39 @@ class _Undoing:
             self._keep(entry, name, reason)
 
     async def _file(self, entry: HistoryEntry) -> None:
-        """Take the file off, unless what it is on stays with all it was given."""
-        if entry.target_id in self._staying or (
-            entry.target_id in self._connections
-            and await self._stays_joined(entry.target_id)
-        ):
+        """Take a file off an item the person had.
+
+        One on something the import made goes or stays with it.
+        """
+        target, added = entry.target_id, entry.kind is HistoryKind.MEDIA_ADDED
+        if target in self._done.gone:
+            self._done.files_removed += added
+            return
+        if target is None or target in self._items or target in self._connections:
             return
         undone = await self._tools.undoer.undo(
             entry, self._actor, self._scope, run_id=self._run_id
         )
-        if undone.reversed:
-            self._done.files_removed += 1
+        if any(s.reason is SkipReason.NOT_ALLOWED for s in undone.skipped):
+            name = str(entry.changes.get("filename", {}).get("new", "A file"))
+            self._keep(entry, name, KeptReason.NOT_ALLOWED)
+        else:
+            self._done.files_removed += added
 
     async def _stays_joined(self, edge_id: uuid.UUID) -> bool:
-        """Whether a connection is part of an item that stays, with both its ends."""
+        """Whether a connection is part of an item that stays, with both ends there."""
         async with self._uow as repos:
             edge = await repos.edges.get(edge_id, scope=self._scope)
-        if edge is None:
-            return False
-        ends = {edge.source_id, edge.target_id}
-        return bool(ends & self._staying) and not ends & self._going
+            if edge is None:
+                return False
+            ends = {edge.source_id, edge.target_id}
+            if not ends & self._staying or ends & self._going:
+                return False
+            others = [
+                await repos.nodes.get(end, scope=self._scope)
+                for end in ends - self._staying
+            ]
+        return all(other is not None for other in others)
 
     async def _connection(self, entry: HistoryEntry) -> None:
         edge_id = entry.subject_id
@@ -364,27 +396,26 @@ class _Undoing:
         item_id = entry.subject_id
         if item_id in self._staying:
             return
-        if item_id in self._going:
-            try:
-                await self._tools.delete_item.handle(
-                    DeleteNodeCommand(
-                        node_id=item_id,
-                        cause=ChangeCause.UNDO,
-                        run_id=self._run_id,
-                        undoes=entry.id,
-                    ),
-                    self._actor,
-                )
-            except NodeNotFoundError:
-                logger.info("item already gone", item_id=item_id)
+        try:
+            await self._tools.delete_item.handle(
+                DeleteNodeCommand(
+                    node_id=item_id,
+                    cause=ChangeCause.UNDO,
+                    run_id=self._run_id,
+                    undoes=entry.id,
+                ),
+                self._actor,
+            )
+        except NodeNotFoundError:
+            logger.info("item already gone", item_id=item_id)
         self._done.gone.add(item_id)
         self._done.items_removed += 1
 
     async def _type(self, entry: HistoryEntry) -> None:
         """Remove a type the import made, if it is as it was and nothing uses it."""
         label = str(entry.changes.get("label", {}).get("new", ""))
-        if await self._type_edited(entry):
-            self._keep(entry, label, KeptReason.EDITED)
+        if (reason := await self._type_reason(entry)) is not None:
+            self._keep(entry, label, reason)
             return
         try:
             await self._delete_type(entry)
@@ -398,19 +429,40 @@ class _Undoing:
             return
         self._done.types_removed += 1
 
-    async def _type_edited(self, entry: HistoryEntry) -> bool:
+    async def _type_reason(self, entry: HistoryEntry) -> KeptReason | None:
+        """Why a type stays, before asking whether live things use it."""
         async with self._uow as repos:
+            found: NodeType | EdgeType | None
             if entry.subject_kind is SubjectKind.NODE_TYPE:
-                item_type = await repos.node_types.get(
-                    entry.subject_id, scope=self._scope
-                )
-                values = None if item_type is None else node_type_values(item_type)
+                found = await repos.node_types.get(entry.subject_id, scope=self._scope)
+                values = None if found is None else node_type_values(found)
             else:
-                edge_type = await repos.edge_types.get(
-                    entry.subject_id, scope=self._scope
-                )
-                values = None if edge_type is None else edge_type_values(edge_type)
-        return values is not None and not as_added(entry.changes, values)
+                found = await repos.edge_types.get(entry.subject_id, scope=self._scope)
+                values = None if found is None else edge_type_values(found)
+            if found is None or values is None:
+                return None
+            if not as_added(entry.changes, values):
+                return KeptReason.EDITED
+            if entry.subject_kind is SubjectKind.NODE_TYPE:
+                live, anything = await self._items_of(repos, str(found.slug))
+            else:
+                live, anything = await self._connections_of(repos, str(found.slug))
+        if live:
+            return KeptReason.IN_USE
+        # Without its type, nothing in Recently deleted could be restored.
+        return KeptReason.NEEDED if anything else None
+
+    async def _items_of(self, repos: GraphRepos, slug: str) -> tuple[bool, bool]:
+        """Whether a live item has the type, and whether any does, deleted or not."""
+        live = await repos.nodes.list(scope=self._scope, after=None, limit=1, type=slug)
+        return bool(live), await repos.nodes.has_any_of_type(slug, scope=self._scope)
+
+    async def _connections_of(self, repos: GraphRepos, slug: str) -> tuple[bool, bool]:
+        """The same, for a connection type."""
+        return (
+            await repos.edges.has_edges_of_type(slug, scope=self._scope),
+            await repos.edges.has_any_of_type(slug, scope=self._scope),
+        )
 
     async def _delete_type(self, entry: HistoryEntry) -> None:
         if entry.subject_kind is SubjectKind.NODE_TYPE:

@@ -29,6 +29,10 @@ from app.modules.graph.application.delete_edge_type import (
     DeleteEdgeTypeCommand,
 )
 from app.modules.graph.application.delete_node import DeleteNode, DeleteNodeCommand
+from app.modules.graph.application.delete_node_type import (
+    DeleteNodeType,
+    DeleteNodeTypeCommand,
+)
 from app.modules.graph.application.delete_unused_node_type import (
     DeleteUnusedNodeType,
     DeleteUnusedNodeTypeCommand,
@@ -58,7 +62,7 @@ from app.modules.graph.domain.history import (
     SubjectKind,
 )
 from app.modules.graph.domain.import_undo import ImportUndone, KeptReason
-from app.modules.graph.domain.undo import FileUndone
+from app.modules.graph.domain.undo import FileUndone, Skipped, SkipReason
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 from app.shared_kernel.content_filter import ContentFilter
@@ -83,6 +87,7 @@ class Files:
 
     def __init__(self, use: InMemoryItemUse) -> None:
         self.use = use
+        self.refuse = False
 
     async def undo(
         self, entry: HistoryEntry, actor: Actor, run_id: uuid.UUID | None
@@ -90,9 +95,13 @@ class Files:
         """Reverse it if the file is still there."""
         assert entry.target_id is not None
         held = (entry.target_id, entry.subject_id)
-        there = held in self.use.attached
+        if held not in self.use.attached:
+            left = Skipped(field="file", reason=SkipReason.CHANGED_SINCE)
+            return FileUndone(skipped=(left,))
+        if self.refuse:
+            raise ForbiddenError("no")
         self.use.attached.discard(held)
-        return FileUndone(reversed=there)
+        return FileUndone(reversed=True)
 
 
 class World:
@@ -103,6 +112,7 @@ class World:
         self.uow = create_in_memory_graph_uow(self.repos)
         self.use = InMemoryItemUse()
         self.collections = InMemoryCollectionUndo()
+        self.files = Files(self.use)
         self.progress = RecordingProgress()
         self.update = UpdateNode(self.uow, GUARD)
         self.undoer = EntryUndoer(
@@ -115,7 +125,7 @@ class World:
             restore_edge=RestoreEdge(self.uow, GUARD),
             restore_node_type=RestoreNodeType(self.uow, GUARD),
             restore_edge_type=RestoreEdgeType(self.uow, GUARD),
-            files=Files(self.use),
+            files=self.files,
         )
         self.tools: dict[str, Any] = {
             "undoer": self.undoer,
@@ -237,9 +247,10 @@ async def test_what_an_import_added_goes_and_can_come_back(world: World) -> None
         1,
         2,
     )
-    # The type "film" and the connection type "by" were made along the way.
-    assert done.types_removed == 2
-    assert done.kept == []
+    # Made along the way, and needed to restore them.
+    assert reasons(done) == {"film": KeptReason.NEEDED, "By": KeptReason.NEEDED}
+    # Left where they are, as an ordinary deletion does: clean-up removes a loose file.
+    assert len(world.use.attached) == 2
     assert done.gone == {a.id, b.id, edge.id}
     assert await world.repos.nodes.get_deleted(a.id, scope=ALL) is not None
     assert world.repos.history is not None
@@ -256,6 +267,7 @@ async def test_undoing_twice_gives_the_same_answer(world: World) -> None:
     a = await world.item("A", type="film")
     edge = await world.join(a, mine)
     await world.edit(mine, name="Theirs", tags=["x"], **IMPORT)
+    await world.attach(mine.id)
     first = await world.undo()
     second = await world.undo()
     assert first.gone == second.gone == {a.id, edge.id}
@@ -263,7 +275,9 @@ async def test_undoing_twice_gives_the_same_answer(world: World) -> None:
     assert (
         first.reverted == second.reverted == {mine.id: {"name": "Mine", "tags": None}}
     )
-    assert (second.types_removed, second.kept) == (2, [])
+    assert first.files_removed == second.files_removed == 1
+    assert world.use.attached == set()
+    assert reasons(second) == reasons(first)
 
 
 async def test_an_edited_item_keeps_what_the_import_gave_it(world: World) -> None:
@@ -317,6 +331,69 @@ async def test_a_connection_changed_since_keeps_both_its_ends(world: World) -> N
         "By": KeptReason.IN_USE,
     }
     assert await world.live_edge(noted) is not None
+
+
+async def test_an_item_the_person_had_does_not_keep_what_it_was_given(
+    world: World,
+) -> None:
+    """An edited connection to it keeps the imported end, and no more than that."""
+    mine, other = await world.item("Mine", mine=True), await world.item("O", mine=True)
+    a = await world.item("A")
+    noted, extra = await world.join(a, mine), await world.join(mine, other)
+    await world.attach(mine.id)
+    await UpdateEdge(world.uow, GUARD).handle(
+        UpdateEdgeCommand(edge_id=noted.id, attributes={"note": "first"}), ME
+    )
+    done = await world.undo()
+    assert await world.live(a) is not None
+    assert await world.live_edge(noted) is not None
+    assert await world.live_edge(extra) is None
+    assert (done.files_removed, world.use.attached) == (1, set())
+
+
+@pytest.mark.parametrize("imported", [True, False])
+async def test_a_connection_to_an_item_deleted_since_goes(
+    world: World, imported: bool
+) -> None:
+    """Even from an item that stays: nobody could see it there."""
+    a, b = await world.item("A"), await world.item("B", mine=not imported)
+    edge = await world.join(a, b)
+    await world.edit(a, description="Signed")
+    await DeleteNode(world.uow, GUARD).handle(DeleteNodeCommand(node_id=b.id), ME)
+    done = await world.undo()
+    assert edge.id in done.gone
+    assert await world.live(a) is not None
+
+
+async def test_a_picture_that_cannot_be_taken_off_is_reported(world: World) -> None:
+    """By its file name, or as a file when the entry has none."""
+    mine = await world.item("Mine", mine=True)
+    await world.attach(mine.id)
+    world.files.refuse = True
+    done = await world.undo()
+    assert done.files_removed == 0
+    assert reasons(done) == {"A file": KeptReason.NOT_ALLOWED}
+
+
+async def test_items_whose_type_was_deleted_first_still_go(world: World) -> None:
+    """Deleting the type took it off them, which is no edit of theirs."""
+    kind = await world.item_type("fim")
+    a, b = [await world.item(name, type="fim") for name in "AB"]
+    await DeleteNodeType(world.uow, GUARD).handle(
+        DeleteNodeTypeCommand(node_type_id=kind.id), ME
+    )
+    await world.edit(b, name="Mine now")
+    done = await world.undo()
+    assert await world.live(a) is None
+    assert reasons(done) == {"Mine now": KeptReason.EDITED}
+    assert done.types_removed == 1
+
+
+async def test_an_item_the_person_took_the_type_off_is_kept(world: World) -> None:
+    """The type is still there, so it was their doing."""
+    a = await world.item("A", type="film")
+    await world.edit(a, clear_type=True)
+    assert reasons(await world.undo())["A"] is KeptReason.EDITED
 
 
 async def test_a_long_list_of_connections_is_read_to_the_end(
@@ -414,7 +491,9 @@ async def test_things_the_person_already_removed_count_as_gone(world: World) -> 
     await DeleteNode(world.uow, GUARD).handle(DeleteNodeCommand(node_id=a.id), ME)
     done = await world.undo()
     assert done.gone == {a.id, b.id, edge.id}
-    assert (done.files_removed, done.kept) == (0, [])
+    # The file went with the connection it was on.
+    assert done.files_removed == 1
+    assert reasons(done) == {"By": KeptReason.NEEDED}
 
 
 async def test_an_item_deleted_while_undoing_is_not_a_failure(world: World) -> None:
@@ -537,3 +616,12 @@ async def test_an_import_is_not_undone_as_a_bulk_action(world: World) -> None:
         await UndoRun(world.uow, GUARD, world.undoer).handle(
             UndoRunCommand(run_id=RUN), ME
         )
+
+
+async def test_a_type_with_a_subtype_of_the_persons_stays(world: World) -> None:
+    """The subtype builds on it, though no item has it."""
+    await world.item_type("media")
+    await CreateNodeType(world.uow, GUARD).handle(
+        CreateNodeTypeCommand(slug="vinyl", label="Vinyl", parent="media"), ME
+    )
+    assert reasons(await world.undo()) == {"Media": KeptReason.IN_USE}

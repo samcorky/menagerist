@@ -20,6 +20,8 @@ class KeptReason(StrEnum):
     EDITED = "edited"
     # It has a connection, file or collection of the person's own, or items use it.
     IN_USE = "in_use"
+    # A type that things in Recently deleted need, to be restored.
+    NEEDED = "needed"
     NOT_ALLOWED = "not_allowed"
 
 

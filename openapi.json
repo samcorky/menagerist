@@ -58622,7 +58622,7 @@
               }
             ],
             "title": "Run Id",
-            "description": "Shared by the entries of one bulk action; null otherwise."
+            "description": "Shared by the entries of one bulk action or import; else null."
           },
           "changes": {
             "additionalProperties": {
@@ -62483,7 +62483,7 @@
               }
             ],
             "title": "Run Id",
-            "description": "Shared by the entries of one bulk action; null otherwise."
+            "description": "Shared by the entries of one bulk action or import; else null."
           },
           "changes": {
             "additionalProperties": {

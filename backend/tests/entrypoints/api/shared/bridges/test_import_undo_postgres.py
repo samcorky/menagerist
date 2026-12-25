@@ -164,12 +164,13 @@ async def test_an_import_is_undone_across_the_modules(
         "Filed": KeptReason.IN_USE,
         "Edited": KeptReason.EDITED,
         "Film": KeptReason.IN_USE,
+        "By": KeptReason.NEEDED,
     }
     assert done.gone == {going, edge.entity_id}
     assert (done.collections_removed, done.files_removed, done.types_removed) == (
         1,
         1,
-        1,
+        0,
     )
     async with session_factory() as session:
         repos = build_graph_repos(session)
