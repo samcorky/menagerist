@@ -7120,6 +7120,23 @@
               }
             }
           },
+          "400": {
+            "description": "Returned when an entry is not a change that can be put back.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "NotUndoableError",
+                  "status": 400,
+                  "detail": "An import is undone from the import page.",
+                  "instance": "https://menagerist.example/api/v1/nodes/runs/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/undo"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
             "content": {

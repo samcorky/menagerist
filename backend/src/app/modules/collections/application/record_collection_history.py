@@ -51,7 +51,12 @@ async def record_collection(
 
 
 async def record_created(
-    repos: CollectionsRepos, actor: Actor, collection: Collection
+    repos: CollectionsRepos,
+    actor: Actor,
+    collection: Collection,
+    *,
+    cause: CollectionCause = CollectionCause.EDIT,
+    run_id: uuid.UUID | None = None,
 ) -> None:
     """Record a new collection with everything kept about it as new."""
     await record_collection(
@@ -60,6 +65,8 @@ async def record_created(
         collection,
         CollectionAction.CREATED,
         changes_between({}, collection_values(collection)),
+        cause=cause,
+        run_id=run_id,
     )
 
 

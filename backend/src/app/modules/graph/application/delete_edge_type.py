@@ -11,6 +11,7 @@ from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.record_history import record_type_deleted
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import EdgeTypeInUseError, EdgeTypeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -26,6 +27,9 @@ class DeleteEdgeTypeCommand:
     """Request to soft-delete an edge type."""
 
     edge_type_id: uuid.UUID
+    # Set by an undo: why, and which entry it puts back.
+    cause: ChangeCause = ChangeCause.EDIT
+    undoes: uuid.UUID | None = None
 
 
 class DeleteEdgeType(CommandHandler[GraphUnitOfWork, DeleteEdgeTypeCommand, None]):
@@ -59,6 +63,13 @@ class DeleteEdgeType(CommandHandler[GraphUnitOfWork, DeleteEdgeTypeCommand, None
             )
             edge_type.soft_delete()
             await repos.edge_types.save(edge_type)
-            await record_type_deleted(repos, edge_type, actor, run_id=uuid.uuid7())
+            await record_type_deleted(
+                repos,
+                edge_type,
+                actor,
+                cause=command.cause,
+                run_id=uuid.uuid7(),
+                undoes=command.undoes,
+            )
             await self._uow.commit()
         logger.info("edge type deleted", edge_type_id=command.edge_type_id)

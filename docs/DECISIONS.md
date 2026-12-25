@@ -3515,3 +3515,16 @@ A spreadsheet could name its pictures but not bring them (#554, #236). A person 
 - **An import that was interrupted is only offered again with a key column.** Items are committed one at a time, so without one the first part would be added twice. This now holds for a plain CSV too.
 
 **Not in this slice:** pictures from web addresses, which need rules on where the server may connect. A cell with one is reported like a missing file.
+
+## An import can be undone from its history entries (2026-12-25)
+
+A bad import had to be tidied up by hand (#237). Everything an import does now names the import, and one use case takes it back.
+
+- **The import's id is the run id.** Each history entry an import writes (types, items, updates, deletions, connections, files and collections) carries it as `run_id`, with cause `import`. No second ledger is kept, unlike example packs: the history already holds what each thing was made as, so it can say whether it has changed.
+- **Imported files and collections are recorded.** They went through units of work without a recorder, so an item's history did not show a picture an import brought. Example packs still record neither, as they keep a ledger of their own.
+- **Look first, then take back.** `UndoImport` decides what stays before it removes anything. An item stays if it no longer holds exactly what the import gave it, or has a connection, file or manual collection that is not the import's. An item that stays keeps the pictures the import gave it, and its connections to items that also stay. Only then do files, connections, items and types go, in that order.
+- **What goes can come back.** Items go to Recently deleted, and connections and collections are soft-deleted. Types go only if they are unchanged and nothing uses them, each under a run of its own, because restoring a type undoes the run that deleted it.
+- **Values go back one field at a time,** by the same rule as any other undo: only where the item still holds the import's value.
+- **The result is read from how things stand afterwards,** not from what each step reported, so an undo that was interrupted can be run again and gives the same answer.
+- **Not through the bulk undo route.** `POST /nodes/runs/{id}/undo` refuses an import's run: it can be 50,000 rows, too long for one request, and the bulk undo has none of these rules.
+- **Left as they are:** saved fields an import brought, which are not tied to a run and are reused by the next import of the same file.

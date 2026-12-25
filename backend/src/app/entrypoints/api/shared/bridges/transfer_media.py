@@ -10,6 +10,7 @@ from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.example_targets import build_cover_stores
+from app.entrypoints.api.shared.bridges.media_history import build_item_history
 from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.content_sniffing import sniff_and_rechain
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
@@ -78,7 +79,9 @@ class MediaPackTarget:
         max_size: int,
         removes_location: Callable[[], Awaitable[bool]],
         access: AccessGuard | None = None,
+        run_id: uuid.UUID | None = None,
     ) -> None:
+        self._origin = Origin(cause="import", run_id=run_id)
         self._stores = stores
         self._actor = actor
         self._storage = storage
@@ -124,7 +127,7 @@ class MediaPackTarget:
                         source_provider=file.source_provider,
                         source_ref=file.source_ref,
                         remove_location=await self._removes_location(),
-                        origin=Origin(cause="import"),
+                        origin=self._origin,
                     ),
                     self._actor,
                 )
@@ -142,7 +145,7 @@ class MediaPackTarget:
                     asset_id=file.asset_id,
                     target_type=AttachmentTarget.NODE,
                     target_id=file.entity_id,
-                    origin=Origin(cause="import"),
+                    origin=self._origin,
                 ),
                 self._actor,
             )
@@ -160,18 +163,21 @@ class MediaPackTarget:
 
 
 def build_media_pack_target(
-    session_factory: async_sessionmaker[AsyncSession], actor: Actor
+    session_factory: async_sessionmaker[AsyncSession],
+    actor: Actor,
+    run_id: uuid.UUID | None = None,
 ) -> MediaPackTarget:
-    """The target over the instance's own media storage."""
+    """The target over the instance's own media storage, for the import `run_id`."""
     settings = get_media_settings()
     # One reader for the whole import, which reads the person's settings once.
     reader = get_settings_reader()
     return MediaPackTarget(
-        build_cover_stores(session_factory),
+        build_cover_stores(session_factory, build_item_history),
         actor,
         storage=LocalFilesystemMediaStorage(settings.storage_path),
         max_size=settings.max_upload_size,
         removes_location=lambda: reader.get(REMOVE_PHOTO_LOCATION, user_id=actor.id),
+        run_id=run_id,
     )
 
 

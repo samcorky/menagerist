@@ -168,7 +168,9 @@ class World:
     def drain(self) -> RunQueuedImports:
         """The worker's drain over this world."""
 
-        def importer(actor: Actor, progress: ProgressReporter) -> ImportItems:
+        def importer(
+            actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
+        ) -> ImportItems:
             targets = self.shared.targets(actor)
             return ImportItems(
                 self.uow(), self.guard, targets.presets, targets.graph, progress
@@ -185,7 +187,7 @@ class World:
             self,
             importer,
             # A bundle's own import is tested in `test_stored_bundles.py`.
-            lambda _actor, _progress: Mock(),
+            lambda _actor, _progress, _run_id: Mock(),
             reporter,
         )
 

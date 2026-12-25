@@ -811,6 +811,9 @@ async def undo_item_change(
         **error_response(
             HistoryEntryNotFoundError, detail="That bulk action was not found"
         ),
+        **error_response(
+            NotUndoableError, detail="An import is undone from the import page."
+        ),
     },
 )
 async def undo_bulk_run(

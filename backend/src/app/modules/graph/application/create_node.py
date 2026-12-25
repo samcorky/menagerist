@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -48,6 +49,7 @@ class CreateNodeCommand:
     tags: list[str] = field(default_factory=list)
     extra_schema: dict[str, Any] | None = field(default=None)
     cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
 
 
 class CreateNode(CommandHandler[GraphUnitOfWork, CreateNodeCommand, Node]):
@@ -95,7 +97,13 @@ class CreateNode(CommandHandler[GraphUnitOfWork, CreateNodeCommand, Node]):
                         owner_id=actor.id, slug=slug, label=command.type
                     )
                     await repos.node_types.add(made)
-                    await record_type_created(repos, made, actor, cause=command.cause)
+                    await record_type_created(
+                        repos,
+                        made,
+                        actor,
+                        cause=command.cause,
+                        run_id=command.run_id,
+                    )
                 else:
                     type_schema = await resolve_effective_schema(
                         repos, node_type, scope=self.scope(actor)
@@ -107,7 +115,9 @@ class CreateNode(CommandHandler[GraphUnitOfWork, CreateNodeCommand, Node]):
             if schema is not None:
                 validate_attributes(schema, command.attributes)
             await repos.nodes.add(node)
-            await record_created(repos, node, actor, cause=command.cause)
+            await record_created(
+                repos, node, actor, cause=command.cause, run_id=command.run_id
+            )
             await self._uow.commit()
         logger.info("node created", node_id=node.id, node_type=node.type)
         return node

@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -48,6 +49,7 @@ class CreateEdgeTypeCommand:
     attributes_schema: dict[str, Any] | None = field(default=None)
     parent: str | None = field(default=None)
     cause: ChangeCause = field(default=ChangeCause.EDIT)
+    run_id: uuid.UUID | None = None
 
 
 class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, EdgeType]):
@@ -110,7 +112,13 @@ class CreateEdgeType(CommandHandler[GraphUnitOfWork, CreateEdgeTypeCommand, Edge
                 parent=parent,
             )
             await repos.edge_types.add(edge_type)
-            await record_type_created(repos, edge_type, actor, cause=command.cause)
+            await record_type_created(
+                repos,
+                edge_type,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+            )
             shown = await with_effective(repos, edge_type, scope=self.scope(actor))
             await self._uow.commit()
         logger.info(

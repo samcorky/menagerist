@@ -71,6 +71,7 @@ async def record_created(
     actor: Actor,
     *,
     cause: ChangeCause = ChangeCause.EDIT,
+    run_id: uuid.UUID | None = None,
 ) -> None:
     """Record a new item, with everything it holds as new."""
     await record_item(
@@ -80,6 +81,7 @@ async def record_created(
         actor,
         changes_between({}, item_values(item)),
         cause=cause,
+        run_id=run_id,
     )
 
 
@@ -260,6 +262,7 @@ async def record_type_created(
     actor: Actor,
     *,
     cause: ChangeCause = ChangeCause.EDIT,
+    run_id: uuid.UUID | None = None,
 ) -> None:
     """Record a new type, with everything it holds as new."""
     await record_type(
@@ -269,6 +272,7 @@ async def record_type_created(
         actor,
         changes_between({}, _type_values(definition)),
         cause=cause,
+        run_id=run_id,
     )
 
 
@@ -277,7 +281,9 @@ async def record_type_deleted(
     definition: NodeType | EdgeType,
     actor: Actor,
     *,
+    cause: ChangeCause = ChangeCause.EDIT,
     run_id: uuid.UUID | None = None,
+    undoes: uuid.UUID | None = None,
 ) -> None:
     """Record a removal, keeping what the type was so the entry still reads.
 
@@ -289,7 +295,9 @@ async def record_type_deleted(
         HistoryKind.TYPE_DELETED,
         actor,
         changes_between(_type_values(definition), {}),
+        cause=cause,
         run_id=run_id,
+        undoes=undoes,
     )
 
 
