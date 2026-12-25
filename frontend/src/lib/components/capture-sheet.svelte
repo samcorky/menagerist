@@ -63,6 +63,8 @@
 	// The name a match gave, kept while it is unchanged so Undo takes back only what it wrote.
 	let givenName: string | null = null;
 	let types = $state<NodeTypeResponse[]>([]);
+	// The item types could not be read, so no type's capture fields can be offered.
+	let typesFailed = $state(false);
 	let rows = $state<AttributeRow[]>([]);
 	let edgeTypes = $state<EdgeTypeResponse[]>([]);
 	let connectionKey = $state('');
@@ -130,11 +132,16 @@
 
 	// Types are read once a type is chosen, a code is scanned or a source has a match, to offer
 	// the type's fields and to name the type a match would set.
+	function readTypes() {
+		void loadItemTypes()
+			.then((all) => {
+				types = all;
+				typesFailed = false;
+			})
+			.catch(() => (typesFailed = true));
+	}
 	$effect(() => {
-		if (selectedType !== null || code !== null || matcher.matches.length > 0)
-			void loadItemTypes()
-				.then((all) => (types = all))
-				.catch(() => {});
+		if (selectedType !== null || code !== null || matcher.matches.length > 0) readTypes();
 	});
 
 	// A scan, a typed name or another type looks at the sources.
@@ -329,6 +336,7 @@
 		selectedType = null;
 		stagedAsset = null;
 		code = null;
+		typesFailed = false;
 		void goto(resolve('/items/new'));
 	}
 
@@ -340,6 +348,7 @@
 	function resetState() {
 		name = '';
 		selectedType = null;
+		typesFailed = false;
 		if (stagedAsset) URL.revokeObjectURL(stagedAsset.previewUrl);
 		stagedAsset = null;
 		code = null;
@@ -423,6 +432,16 @@
 				attributes={rowsToAttributes(rows, typeSchema)}
 				onopen={close}
 			/>
+
+			{#if typesFailed}
+				<p class="text-sm text-muted-foreground" role="status">
+					The item types could not be loaded, so their fields are not offered. You can still save
+					the name and a photo.
+					<button type="button" class="underline underline-offset-2" onclick={readTypes}>
+						Try again
+					</button>
+				</p>
+			{/if}
 
 			{#if captureKeys.length > 0}
 				<AttributesEditor bind:rows schema={typeSchema} only={captureKeys} />

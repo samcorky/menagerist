@@ -1,3 +1,4 @@
+import { FIELD_FLAGS } from '$lib/field-flags';
 import type { PropertyMeta } from '$lib/schema-meta';
 
 // Which kinds a saved field may be switched to. Everything not listed needs
@@ -67,6 +68,9 @@ export function changeKind<T extends { kind: string; meta?: PropertyMeta }>(
 	delete meta.config;
 	// Only a quantity keeps its own units; the server refuses the list on any other kind.
 	if (kind !== 'quantity') delete meta.unitList;
+	// A switch the new kind does not offer would come back if the kind were changed back, and
+	// go out with an export or a saved preset.
+	for (const flag of FIELD_FLAGS) if (!flag.kinds.has(kind)) delete meta[flag.member];
 	const next: T & { config?: unknown } = { ...field, kind, meta };
 	delete next.config;
 	return next;

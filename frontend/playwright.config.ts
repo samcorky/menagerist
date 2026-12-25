@@ -181,6 +181,7 @@ export default defineConfig({
 						'**/connect-items.spec.ts',
 						'**/items-sort.spec.ts',
 						'**/quick-capture.spec.ts',
+						'**/capture-types-unavailable.spec.ts',
 						'**/*.mobile.spec.ts'
 					]
 				},
