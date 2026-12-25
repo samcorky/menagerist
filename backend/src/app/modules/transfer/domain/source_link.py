@@ -22,6 +22,9 @@ class SourceLink(Identifiable, Owned, Timestamped):
     entity_id: uuid.UUID
     fields: dict[str, str]
     imported_at: datetime
+    # The deleted entity this one was imported in place of, to go back to if that
+    # import is undone: the source then still knows the person deleted it.
+    replaced_id: uuid.UUID | None = None
 
     @classmethod
     def create(
@@ -50,10 +53,20 @@ class SourceLink(Identifiable, Owned, Timestamped):
 
     def record_import(self, entity_id: uuid.UUID, fields: Mapping[str, str]) -> None:
         """Point the link at `entity_id` and record what was imported into it."""
+        if entity_id != self.entity_id:
+            self.replaced_id = self.entity_id
         self.entity_id = entity_id
         self.fields = dict(fields)
         self.imported_at = datetime.now(UTC)
         self.touch()
+
+    def go_back(self) -> bool:
+        """Point the link at what its entity replaced; `False` if that was nothing."""
+        if self.replaced_id is None:
+            return False
+        self.entity_id, self.replaced_id = self.replaced_id, None
+        self.touch()
+        return True
 
     def changed_fields(self, current: Mapping[str, str]) -> frozenset[str]:
         """Return the fields whose hash in `current` differs from the last import.

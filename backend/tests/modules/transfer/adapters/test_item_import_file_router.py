@@ -8,6 +8,7 @@ import io
 import json
 import uuid
 import zipfile
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
@@ -36,6 +37,9 @@ from app.modules.transfer.adapters.api.dependencies import (
     get_transfer_uow,
 )
 from app.modules.transfer.adapters.codecs.menagerist_bundle import MenageristBundleCodec
+from app.modules.transfer.adapters.persistence.in_memory_import_undoer import (
+    InMemoryImportUndoer,
+)
 from app.modules.transfer.adapters.persistence.unit_of_work import (
     create_in_memory_transfer_uow,
 )
@@ -56,8 +60,16 @@ from app.modules.transfer.application.stored_imports import (
     RunQueuedImportsCommand,
     TableUploads,
 )
+from app.modules.transfer.application.undo_item_import import UndoItemImport
 from app.modules.transfer.domain.entity_kind import EntityKind
+from app.modules.transfer.domain.item_import import (
+    KeptBecause,
+    KeptEntry,
+    KeptKind,
+    UndoOutcome,
+)
 from app.modules.transfer.domain.tabular import MAX_IMPORT_BYTES
+from app.modules.transfer.ports.import_undoer import TakenBack
 from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
@@ -130,6 +142,7 @@ class Instance:
         self.shared = shared
         self.store = InMemoryImportFileStore()
         self.jobs = InMemoryJobQueue()
+        self.undoer = InMemoryImportUndoer()
 
     def client(self, actor: Actor = ALICE) -> TestClient:
         """A client acting as `actor` on this instance."""
@@ -209,7 +222,12 @@ class Instance:
             self,
             importer,
             bundle_importer,
+            lambda actor, progress: UndoItemImport(
+                self._uow(), InMemoryAccessGuard(), self.undoer, progress
+            ),
+            self.undoer,
             lambda _: NULL_PROGRESS,
+            timedelta(days=30),
         ).handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
 
 
@@ -348,6 +366,7 @@ def test_someone_else_s_file_is_not_found(instance: Instance) -> None:
     )
     assert bob.post(f"{FILES}/{file_id}/plan", json=OPTIONS).status_code == 404
     assert bob.post(f"{FILES}/{file_id}/run", json=OPTIONS).status_code == 404
+    assert bob.post(f"{FILES}/{file_id}/undo").status_code == 404
     assert bob.get(FILES).json() == []
 
 
@@ -793,3 +812,33 @@ async def test_a_csv_zipped_with_its_pictures(instance: Instance) -> None:
         ],
     }
     assert client.post(f"{path}/bundle/plan").status_code == 400
+
+
+async def test_an_import_is_undone_and_says_what_it_kept(instance: Instance) -> None:
+    """It answers at once, and the result is read back from the file."""
+    client = instance.client()
+    waiting = _uploaded(client, CSV)
+    assert client.post(f"{FILES}/{waiting}/undo").status_code == 409
+    imported = await _run(instance, client)
+    assert imported["can_undo"] is True, imported
+    file_id = imported["id"]
+    kept = KeptEntry(
+        kind=KeptKind.ITEM,
+        id=uuid.uuid7(),
+        label="Alien #1",
+        reason=KeptBecause.EDITED,
+    )
+    instance.undoer.result = TakenBack(
+        outcome=UndoOutcome(items_removed=1, kept_count=1, kept=(kept,))
+    )
+    asked = client.post(f"{FILES}/{file_id}/undo")
+    assert asked.status_code == 202
+    assert asked.json()["status"] == "undo_queued"
+    await instance.drain()
+    body = client.get(f"{FILES}/{file_id}").json()
+    assert (body["status"], body["can_undo"]) == ("undone", False)
+    assert body["undone_at"] is not None
+    assert body["undo"]["items_removed"] == 1
+    assert body["undo"]["kept"] == [
+        {"kind": "item", "id": str(kept.id), "label": "Alien #1", "reason": "edited"}
+    ]

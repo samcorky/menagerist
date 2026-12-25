@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from app.modules.transfer.domain.entity_kind import EntityKind
     from app.modules.transfer.domain.source_link import SourceLink
@@ -65,3 +65,18 @@ class InMemorySourceLinkRepository:
             for link in self._links.values()
             if link.source == source and scope.covers(link.owner_id)
         ]
+
+    async def list_for_entities(
+        self, entity_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[SourceLink]:
+        """Return the links of any source to `entity_ids`."""
+        return [
+            link
+            for link in self._links.values()
+            if link.entity_id in entity_ids and scope.covers(link.owner_id)
+        ]
+
+    async def delete(self, link_ids: Collection[uuid.UUID]) -> None:
+        """Remove links; an unknown id is a no-op."""
+        for link_id in link_ids:
+            self._links.pop(link_id, None)

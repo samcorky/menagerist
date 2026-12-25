@@ -66,6 +66,7 @@ async def test_save_updates_the_link(db_session: AsyncSession) -> None:
 
     assert stored is not None
     assert (stored.entity_id, stored.fields) == (new_id, {"name": "h9"})
+    assert stored.replaced_id is not None
 
 
 async def test_duplicate_key_is_refused(db_session: AsyncSession) -> None:
@@ -109,3 +110,23 @@ async def test_list_by_keys_and_list_for_source(db_session: AsyncSession) -> Non
 
     assert sorted(link.key for link in some) == ["a", "c"]
     assert sorted(link.key for link in every) == ["a", "b", "c"]
+
+
+async def test_links_are_found_by_entity_and_removed(db_session: AsyncSession) -> None:
+    """Of any source, but only the owner's."""
+    repo = SqlAlchemySourceLinkRepository(db_session)
+    mine, again, other = _link(), _link(source="csv"), _link(key="k2")
+    theirs = _link(owner=OTHER)
+    again.entity_id = theirs.entity_id = mine.entity_id
+    for link in (mine, again, other, theirs):
+        await repo.add(link)
+    scope = ContentFilter.of(OWNER)
+    found = await repo.list_for_entities([mine.entity_id, uuid.uuid7()], scope=scope)
+    assert {link.id for link in found} == {mine.id, again.id}
+    await repo.delete([link.id for link in found])
+    await repo.delete([])
+    assert await repo.list_for_entities([mine.entity_id], scope=scope) == []
+    left = await repo.list_for_entities(
+        [mine.entity_id, other.entity_id], scope=ContentFilter.everyone()
+    )
+    assert {link.id for link in left} == {other.id, theirs.id}

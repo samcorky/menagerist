@@ -258,7 +258,10 @@ async def test_what_an_import_added_goes_and_can_come_back(world: World) -> None
     assert last.kind is HistoryKind.ITEM_DELETED
     assert last.cause is ChangeCause.UNDO
     assert last.undoes is not None
-    assert world.progress.calls[-1] == ("done",)
+    phases = [call[1] for call in world.progress.calls if call[0] == "start"]
+    assert phases == ["check", "undo"]
+    # The import ends it, once it has forgotten what went.
+    assert ("done",) not in world.progress.calls
 
 
 async def test_undoing_twice_gives_the_same_answer(world: World) -> None:
@@ -625,3 +628,21 @@ async def test_a_type_with_a_subtype_of_the_persons_stays(world: World) -> None:
         CreateNodeTypeCommand(slug="vinyl", label="Vinyl", parent="media"), ME
     )
     assert reasons(await world.undo()) == {"Media": KeptReason.IN_USE}
+
+
+async def test_an_item_that_cannot_be_deleted_does_not_stop_the_rest(
+    world: World,
+) -> None:
+    """It is reported, and the others still go."""
+    a, b = await world.item("A"), await world.item("B")
+
+    class Refusing(DeleteNode):
+        async def _handle(self, command: DeleteNodeCommand, actor: Actor) -> None:
+            if command.node_id == a.id:
+                raise ForbiddenError("no")
+            await super()._handle(command, actor)
+
+    world.tools["delete_item"] = Refusing(world.uow, GUARD)
+    done = await world.undo()
+    assert reasons(done) == {"A": KeptReason.NOT_ALLOWED}
+    assert done.gone == {b.id}

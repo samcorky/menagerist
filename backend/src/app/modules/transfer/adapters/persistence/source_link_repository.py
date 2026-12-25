@@ -1,7 +1,8 @@
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import select
+from sqlalchemy import Uuid, any_, cast, delete, select
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.modules.transfer.adapters.persistence.models import SourceLinkModel
 from app.modules.transfer.domain.entity_kind import EntityKind
@@ -9,7 +10,8 @@ from app.modules.transfer.domain.source_link import SourceLink
 from app.platform.orm_mixins import owned_by
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    import uuid
+    from collections.abc import Collection, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +30,7 @@ def _to_domain(model: SourceLinkModel) -> SourceLink:
         entity_id=model.entity_id,
         fields=dict(model.fields),
         imported_at=model.imported_at,
+        replaced_id=model.replaced_id,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -43,6 +46,7 @@ def _to_model(link: SourceLink) -> SourceLinkModel:
         entity_id=link.entity_id,
         fields=dict(link.fields),
         imported_at=link.imported_at,
+        replaced_id=link.replaced_id,
         created_at=link.created_at,
         updated_at=link.updated_at,
     )
@@ -120,3 +124,22 @@ class SqlAlchemySourceLinkRepository:
             .order_by(SourceLinkModel.id)
         )
         return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]
+
+    async def list_for_entities(
+        self, entity_ids: Collection[uuid.UUID], *, scope: ContentFilter
+    ) -> list[SourceLink]:
+        """Return the links of any source to `entity_ids`, in one query."""
+        # One array, not a parameter each: a query takes at most 32,767 of those.
+        stmt = select(SourceLinkModel).where(
+            SourceLinkModel.entity_id == any_(cast(list(entity_ids), ARRAY(Uuid))),
+            owned_by(SourceLinkModel, scope.user_id),
+        )
+        return [_to_domain(m) for m in (await self._session.execute(stmt)).scalars()]
+
+    async def delete(self, link_ids: Collection[uuid.UUID]) -> None:
+        """Remove links; an unknown id is a no-op."""
+        await self._session.execute(
+            delete(SourceLinkModel).where(
+                SourceLinkModel.id == any_(cast(list(link_ids), ARRAY(Uuid)))
+            )
+        )

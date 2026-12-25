@@ -33,8 +33,8 @@ class ItemImportRepository(Protocol):
         """Return the imports within `scope`, newest first."""
         ...
 
-    async def list_with_status(self, status: ImportStatus) -> list[ItemImport]:
-        """Return everyone's imports with `status`, oldest first."""
+    async def list_with_status(self, *statuses: ImportStatus) -> list[ItemImport]:
+        """Return everyone's imports with one of `statuses`, longest waiting first."""
         ...
 
     async def recent_owners(self, limit: int) -> list[uuid.UUID]:

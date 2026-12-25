@@ -2,7 +2,7 @@
 
 import io
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
@@ -10,6 +10,7 @@ from PIL import Image
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.entrypoints.api.shared import import_jobs
 from app.entrypoints.api.shared.bridges.collection_history import (
     build_collection_history,
 )
@@ -42,6 +43,20 @@ from app.modules.graph.domain.import_undo import KeptReason
 from app.modules.media.adapters.storage.in_memory_media_storage import (
     InMemoryMediaStorage,
 )
+from app.modules.transfer.adapters.persistence.unit_of_work import create_transfer_uow
+from app.modules.transfer.adapters.storage.in_memory_import_files import (
+    InMemoryImportFileStore,
+)
+from app.modules.transfer.adapters.storage.table_archives import InMemoryTableArchives
+from app.modules.transfer.application.stored_imports import (
+    QueueImportUndo,
+    QueueImportUndoCommand,
+    QueueItemImport,
+    QueueItemImportCommand,
+    RunQueuedImportsCommand,
+    UploadItemImport,
+    UploadItemImportCommand,
+)
 from app.modules.transfer.domain.bundle import (
     BundleCollection,
     BundleConnection,
@@ -49,9 +64,18 @@ from app.modules.transfer.domain.bundle import (
     BundleItemType,
 )
 from app.modules.transfer.domain.bundle_archive import ArchivedAttachment
-from app.shared_kernel.actor import Actor
+from app.modules.transfer.domain.item_import import (
+    ImportOptions,
+    ImportStatus,
+    ItemImport,
+    UndoOutcome,
+)
+from app.modules.transfer.domain.tabular import ColumnMapping
+from app.shared_kernel.access_guard import InMemoryAccessGuard
+from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.content_filter import ContentFilter
 from app.shared_kernel.errors import ForbiddenError
+from app.shared_kernel.job_queue import InMemoryJobQueue
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, AsyncIterator
@@ -72,6 +96,8 @@ _TABLES = (
     "node_types",
     "edge_types",
     "history_entries",
+    "source_links",
+    "item_imports",
 )
 
 
@@ -210,3 +236,75 @@ async def test_a_list_is_read_in_a_session_of_its_own(
     """One that is not there is unknown."""
     lists = FreshChoiceLists(session_factory, MINE)
     assert await lists.options(str(uuid.uuid7())) is None
+
+
+class _Accounts:
+    """Runs every import as the same person."""
+
+    async def actor_for(
+        self, owner_id: uuid.UUID, grants: frozenset[str] | None
+    ) -> Actor:
+        """The person."""
+        return ME
+
+
+@pytest.mark.integration
+async def test_a_corrected_file_can_be_imported_after_an_undo(
+    session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The whole way through the worker: import, change, undo, and import again."""
+    monkeypatch.setattr(import_jobs, "build_import_actors", lambda _: _Accounts())
+    store = InMemoryImportFileStore()
+    drain = import_jobs.build_run_queued_imports(session_factory, store)
+    guard, now = InMemoryAccessGuard(), datetime.now(UTC)
+    graph = GraphPackTarget(build_graph_stores(session_factory), ME)
+    await graph.create_item_type(BundleItemType(ref="t", slug="film", label="Film"), {})
+    options = ImportOptions(
+        item_type="film",
+        mapping=(ColumnMapping(column="title", target="name"),),
+        key_field="name",
+    )
+
+    async def run(names: str) -> uuid.UUID:
+        async def chunks() -> AsyncGenerator[bytes]:
+            yield f"title\n{names}\n".encode()
+
+        item = await UploadItemImport(
+            create_transfer_uow(session_factory),
+            guard,
+            store,
+            InMemoryTableArchives(store),
+            timedelta(hours=1),
+        ).handle(
+            UploadItemImportCommand(filename="f.csv", chunks=chunks(), now=now), ME
+        )
+        await QueueItemImport(
+            create_transfer_uow(session_factory), guard, InMemoryJobQueue()
+        ).handle(
+            QueueItemImportCommand(import_id=item.id, options=options, now=now), ME
+        )
+        await drain.handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
+        return item.id
+
+    async def read(import_id: uuid.UUID) -> ItemImport:
+        async with create_transfer_uow(session_factory) as repos:
+            found = await repos.imports.get(import_id, scope=MINE)
+        assert found is not None
+        return found
+
+    first = await run("Alien\nDune")
+    assert (await read(first)).can_undo
+    await QueueImportUndo(
+        create_transfer_uow(session_factory), guard, InMemoryJobQueue()
+    ).handle(QueueImportUndoCommand(import_id=first, now=now), ME)
+    await drain.handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
+    undone = await read(first)
+    assert undone.status is ImportStatus.UNDONE, undone.undo_failure
+    assert undone.undo == UndoOutcome(items_removed=2)
+
+    again = await read(await run("Alien\nDune"))
+    assert again.outcome is not None
+    assert again.outcome.items_added == 2
+    nothing = await read(await run("Alien\nDune"))
+    assert not nothing.can_undo

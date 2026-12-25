@@ -39,6 +39,7 @@ from app.modules.transfer.adapters.api.dependencies import (
     get_list_item_imports_use_case,
     get_plan_stored_bundle_import_use_case,
     get_plan_stored_item_import_use_case,
+    get_queue_import_undo_use_case,
     get_queue_item_import_use_case,
     get_upload_item_import_use_case,
 )
@@ -63,6 +64,8 @@ from app.modules.transfer.application.stored_imports import (
     ListItemImportsQuery,
     PlanStoredBundleImport,
     PlanStoredItemImport,
+    QueueImportUndo,
+    QueueImportUndoCommand,
     QueueItemImport,
     QueueItemImportCommand,
     StoredImportCommand,
@@ -405,5 +408,41 @@ async def import_bundle_import_file(
                 import_id=file_id, options=None, now=datetime.now(UTC)
             ),
             actor,
+        )
+    )
+
+
+@router.post(
+    "/{file_id}/undo",
+    status_code=202,
+    response_model=ItemImportResponse,
+    operation_id="undo_item_import_file",
+    dependencies=[Depends(rate_limited(RateLimitBucket.IMPORTS))],
+    responses={
+        202: {"links": {"GetImportFile": _LINKS["GetImportFile"]}},
+        **_NOT_FOUND,
+        **error_response(
+            InvalidImportStateError,
+            detail="This import did nothing that can be undone.",
+        ),
+        **RATE_LIMITED_RESPONSE,
+    },
+)
+async def undo_item_import_file(
+    file_id: _FILE_ID,
+    use_case: Annotated[QueueImportUndo, Depends(get_queue_import_undo_use_case)],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> ItemImportResponse:
+    """Undo a finished import, or one that failed part-way, in the background.
+
+    Items it added move to Recently deleted, and the connections, files, types and
+    collections it added are removed. Items it changed get their old values back, and
+    items it deleted are restored. Anything changed or put to use since is kept, and
+    `undo` lists it with the reason. It waits its turn and reports progress as an
+    import does.
+    """
+    return _response(
+        await use_case.handle(
+            QueueImportUndoCommand(import_id=file_id, now=datetime.now(UTC)), actor
         )
     )

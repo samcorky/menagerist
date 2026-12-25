@@ -18,6 +18,9 @@ from app.entrypoints.api.shared.bridges.transfer_media import (
 from app.modules.media.adapters.storage.in_memory_media_storage import (
     InMemoryMediaStorage,
 )
+from app.modules.transfer.adapters.persistence.in_memory_import_undoer import (
+    InMemoryImportUndoer,
+)
 from app.modules.transfer.adapters.persistence.unit_of_work import (
     create_in_memory_transfer_uow,
 )
@@ -272,7 +275,10 @@ class World:
             self,
             self._importer,
             lambda _actor, _progress, _run_id: Mock(),
+            lambda _actor, _progress: Mock(),
+            InMemoryImportUndoer(),
             lambda _: self.progress,
+            timedelta(days=30),
         ).handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
         done = await self.repos.imports.get(item.id, scope=ContentFilter.everyone())
         assert done is not None

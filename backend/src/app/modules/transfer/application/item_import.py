@@ -170,6 +170,11 @@ class ItemImportInspection:
     files: int | None = None
 
 
+def source_name(item_type: str, key_field: str) -> str:
+    """What the links of items imported from a CSV with a key column call the source."""
+    return f"csv:{item_type}:{key_field}"
+
+
 def build_item_bundle(
     table: CsvTable,
     mapping: Sequence[ColumnMapping],
@@ -250,7 +255,7 @@ def build_item_bundle(
             None
             if key_field is None
             else BundleSource(
-                name=f"csv:{item_type}:{key_field}",
+                name=source_name(item_type, key_field),
                 key_field=key_field,
                 require_keys=True,
                 # A row left out for a problem would look missing; the plan is blocked.

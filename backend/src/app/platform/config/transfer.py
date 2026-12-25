@@ -16,10 +16,10 @@ class TransferSettings(MenageristBaseSettings, group="transfer", label="Imports"
         DurationConstraints(ge="1 h"),
         Field(
             description=(
-                "How long to keep an uploaded file and its import's result, "
-                + "written as a time such as 24 h. A file is removed as soon as its "
-                + "import finishes; one never imported is removed after this long. At "
-                + "least 1 h."
+                "How long to keep an uploaded file that is never imported, written "
+                + "as a time such as 24 h. A file is removed as soon as its import "
+                + "finishes; the import's result is kept as long as deleted items "
+                + "are, so it can be undone. At least 1 h."
             ),
         ),
     ] = "24 h"

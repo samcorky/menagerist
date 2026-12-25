@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, delete, distinct, func, not_, or_, select
+from sqlalchemy import and_, delete, distinct, exists, func, not_, or_, select
 
 from app.modules.graph.adapters.persistence.models import HistoryEntryModel
 from app.modules.graph.domain.history import (
@@ -103,6 +103,18 @@ class SqlAlchemyHistoryRepository:
             .order_by(HistoryEntryModel.at, HistoryEntryModel.id)
         )
         return [_to_domain(row) for row in rows]
+
+    async def has_run(self, run_id: uuid.UUID, *, scope: ContentFilter) -> bool:
+        """Whether any entry in `scope` was made in the run."""
+        found = await self._session.scalar(
+            select(
+                exists().where(
+                    HistoryEntryModel.run_id == run_id,
+                    owned_by(HistoryEntryModel, scope.user_id),
+                )
+            )
+        )
+        return bool(found)
 
     async def list_for_item(
         self, item_id: uuid.UUID, *, scope: ContentFilter

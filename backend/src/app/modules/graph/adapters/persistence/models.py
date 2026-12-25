@@ -296,6 +296,7 @@ class HistoryEntryModel(IdentifiableMixin, OwnedMixin, Base):
         Index("ix_history_entries_item_ids", "item_ids", postgresql_using="gin"),
         Index("ix_history_entries_owner_id_at", "owner_id", "at"),
         Index("ix_history_entries_group_id", "group_id"),
+        Index("ix_history_entries_run_id", "run_id"),
     )
 
     subject_kind: Mapped[str]
