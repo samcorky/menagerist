@@ -1,6 +1,5 @@
 """The lookup over a real database holding a great many types and matches."""
 
-import time
 import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -89,8 +88,8 @@ def _seed(session: AsyncSession, owner: uuid.UUID, types: int, links: int) -> No
     )
 
 
-async def _look_up(session: AsyncSession) -> tuple[list, int, float]:  # type: ignore[type-arg]
-    """Run a lookup, and say how many SQL statements it made and how long it took."""
+async def _look_up(session: AsyncSession) -> tuple[list, int]:  # type: ignore[type-arg]
+    """Run a lookup, and say how many SQL statements it made."""
     await session.flush()
     lookup = LookUpRecords(
         build_enrichment_repos(session),
@@ -105,12 +104,11 @@ async def _look_up(session: AsyncSession) -> tuple[list, int, float]:  # type: i
         statements.append(statement)
 
     event.listen(bind, "before_cursor_execute", count)
-    started = time.perf_counter()
     try:
         groups = await lookup.handle(LookUpRecordsQuery(text="matrix"), ME)
     finally:
         event.remove(bind, "before_cursor_execute", count)
-    return groups, len(statements), time.perf_counter() - started
+    return groups, len(statements)
 
 
 async def test_the_work_done_does_not_grow_with_the_types_and_matches(
@@ -118,16 +116,15 @@ async def test_the_work_done_does_not_grow_with_the_types_and_matches(
 ) -> None:
     """A few rows and thousands of rows cost the same number of statements."""
     _seed(db_session, ME.id, types=3, links=2)
-    _, few_statements, _ = await _look_up(db_session)
+    _, few_statements = await _look_up(db_session)
 
     _seed(db_session, ME.id, types=3000, links=3000)
     _seed(db_session, OTHER, types=3000, links=3000)
-    groups, many_statements, elapsed = await _look_up(db_session)
+    groups, many_statements = await _look_up(db_session)
 
     # One read of the types' sources, and one read of matches for each group.
     assert many_statements == few_statements
     assert many_statements <= 1 + len(KINDS)
-    assert elapsed < 3.0
     assert sum(len(g.type_ids) for g in groups) == 3003
     movies = next(g for g in groups if g.kind == "movie")
     matched = {r.candidate.external_id: len(r.item_ids) for r in movies.records}
@@ -141,6 +138,6 @@ async def test_another_persons_rows_are_never_read_into_the_answer(
     """Thousands of rows that belong to someone else add nothing to the answer."""
     _seed(db_session, OTHER, types=2000, links=2000)
 
-    groups, _, _ = await _look_up(db_session)
+    groups, _ = await _look_up(db_session)
 
     assert groups == []

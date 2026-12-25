@@ -1,5 +1,5 @@
 import asyncio
-import time
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -132,19 +132,26 @@ async def test_locked_row_blocks_a_concurrent_locking_read_until_commit(
         assert found.id == user.id
 
 
-class _SlowHasher(InMemoryPasswordHasher):
+class _HeldHasher(InMemoryPasswordHasher):
+    """Checks no password until it is let go."""
+
+    def __init__(self) -> None:
+        self.checking = 0
+        self.let_go = threading.Event()
+
     def verify(self, password: str, hashed: str) -> bool:
-        time.sleep(0.5)
+        self.checking += 1
+        self.let_go.wait(30)
         return super().verify(password, hashed)
 
 
 async def test_slow_verify_does_not_hold_a_connection(postgres_url: str) -> None:
-    """Six slow logins on a pool of two finish promptly and leave room for others."""
+    """More passwords are being checked than there are connections, and one is free."""
     engine = create_async_engine(
-        postgres_url, pool_size=1, max_overflow=1, pool_timeout=3
+        postgres_url, pool_size=1, max_overflow=1, pool_timeout=5
     )
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    hasher = _SlowHasher()
+    hasher = _HeldHasher()
 
     async def attempt(name: str) -> object:
         auth = PasswordAuthenticator(
@@ -154,25 +161,20 @@ async def test_slow_verify_does_not_hold_a_connection(postgres_url: str) -> None
             PasswordCredentials(username=name, password="wrong-password")
         )
 
-    async def unrelated_query() -> int:
-        await asyncio.sleep(0.2)
-        started = time.monotonic()
-        async with sessions() as session:
-            await session.execute(select(1))
-        return int((time.monotonic() - started) * 1000)
-
+    attempts = asyncio.gather(*(attempt(f"nobody{i}") for i in range(4)))
     try:
-        started = time.monotonic()
-        query_task = asyncio.create_task(unrelated_query())
-        results = await asyncio.gather(*(attempt(f"nobody{i}") for i in range(6)))
-        query_ms = await query_task
-        elapsed = time.monotonic() - started
+        # A check that held its connection would stop at two, the size of the pool.
+        async with asyncio.timeout(20):
+            while hasher.checking < 3:
+                await asyncio.sleep(0.01)
+        async with sessions() as session:
+            assert await session.scalar(select(1)) == 1
     finally:
+        hasher.let_go.set()
+        results = await attempts
         await engine.dispose()
 
-    assert results == [None] * 6
-    assert query_ms < 400
-    assert elapsed < 3
+    assert results == [None] * 4
 
 
 class _CountingHasher(InMemoryPasswordHasher):
