@@ -26,6 +26,11 @@
       "sample": 40
     },
     {
+      "key": "database:size",
+      "unit": "bytes",
+      "sample": 52428800
+    },
+    {
       "key": "configuration:corsOrigins",
       "unit": "open origins",
       "sample": 1
@@ -74,6 +79,11 @@
       "key": "storage:*FreeSpace",
       "unit": "GiB",
       "sample": 12.5
+    },
+    {
+      "key": "storage:mediaSize",
+      "unit": "bytes",
+      "sample": 1610612736
     },
     {
       "key": "scheduler:workerHeartbeat",

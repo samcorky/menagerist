@@ -849,6 +849,10 @@ _DETAIL_200: dict[str, object] = {
                     "database:poolUtilization": [
                         _check_ex("percent", 20.0, status="pass")
                     ],
+                    "database:size": [_check_ex("bytes", 52428800, status="pass")],
+                    "storage:mediaSize": [
+                        _check_ex("bytes", 1610612736, status="pass")
+                    ],
                 },
             }
         }

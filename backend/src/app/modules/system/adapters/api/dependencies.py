@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.data_size_check import DataSizeCheck
 from app.entrypoints.api.shared.bridges.enrichment_queue_check import (
     EnrichmentQueueCheck,
 )
@@ -161,6 +162,7 @@ def _readiness_registry(
                 session_factory, public_origin=get_api_settings().public_origin
             ),
             SignInProtectionCheck(session_factory),
+            DataSizeCheck(session_factory),
             EnrichmentSourcesCheck(),
             EnrichmentQueueCheck(),
         ]

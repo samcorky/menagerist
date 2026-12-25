@@ -69,6 +69,18 @@ const SOURCE_WORDS: Record<string, string> = {
 	'key-rejected': 'Last lookup: API key not accepted'
 };
 
+/** A byte count in the largest unit that keeps it above one, such as `1.5 GiB`. */
+function formatSize(bytes: number): string {
+	const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+	let size = bytes;
+	let index = 0;
+	while (size >= 1024 && index < units.length - 1) {
+		size /= 1024;
+		index += 1;
+	}
+	return index === 0 ? `${size} B` : `${size.toFixed(1)} ${units[index]}`;
+}
+
 /** Renders an observed value with its unit. */
 export function formatObservedValue(value: unknown, unit: string | null | undefined): string {
 	// A check that could not run reports the word `unknown` in its own unit.
@@ -77,6 +89,9 @@ export function formatObservedValue(value: unknown, unit: string | null | undefi
 	if (unit === 'ms') return `${value} ms`;
 	if (unit === 'GiB' && typeof value === 'number' && Number.isFinite(value)) {
 		return `${value.toFixed(2)} GiB`;
+	}
+	if (unit === 'bytes' && typeof value === 'number' && Number.isFinite(value)) {
+		return formatSize(value);
 	}
 	if (unit === 'state' && typeof value === 'string') {
 		if (value === 'not-writable') return 'Not writable';
