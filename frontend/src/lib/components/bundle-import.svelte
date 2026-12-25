@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { toast } from 'svelte-sonner';
 	import { importBundle, planBundleImport } from '$lib/api/client';
-	import { errorMessage } from '$lib/api/errors';
+	import { uploadErrorMessage } from '$lib/api/errors';
 	import PlanPreview from '$lib/components/plan-preview.svelte';
 	import { addedByPlan, confirmText, itemsToAdd } from '$lib/csv-import';
 	import type { ImportPlan } from '$lib/import-plan';
@@ -21,44 +21,57 @@
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 
-	const failure = (cause: unknown) =>
-		cause instanceof Error ? cause.message : errorMessage(cause);
+	let left = false;
+	onDestroy(() => (left = true));
 
 	onMount(async () => {
 		try {
 			bundle = parseBundleText(await file.text());
-			const result = await planBundleImport({ body: bundle });
-			if (result.error || !result.data) throw result.error;
-			plan = result.data;
 		} catch (cause) {
-			error = failure(cause);
-		} finally {
+			error = cause instanceof Error ? cause.message : "This file couldn't be read.";
 			loading = false;
+			return;
 		}
+		const result = await planBundleImport({ body: bundle });
+		loading = false;
+		if (result.error || !result.data) error = uploadErrorMessage(result);
+		else plan = result.data;
 	});
 
 	async function add() {
 		if (busy || !bundle || !plan) return;
 		busy = true;
-		try {
-			const result = await importBundle({ body: bundle });
-			if (result.error || !result.data) throw result.error;
-			// The file can bring item types the session has not listed yet.
-			resetItemTypeCache();
-			toast.success(addedByPlan(plan));
-			await goto(resolve('/items'));
-		} catch (cause) {
-			toast.error("Couldn't import", { description: failure(cause) });
-		} finally {
-			busy = false;
+		const result = await importBundle({ body: bundle });
+		busy = false;
+		if (!result.response) {
+			// The server may have carried on, and adding the file again would add it all twice.
+			plan = null;
+			error =
+				'The connection was lost, so the import may or may not have finished. Look at your items before you import this file again.';
+			return;
 		}
+		if (result.error || !result.data) {
+			toast.error("Couldn't import", { description: uploadErrorMessage(result) });
+			return;
+		}
+		// The file can bring item types the session has not listed yet.
+		resetItemTypeCache();
+		toast.success(addedByPlan(plan));
+		// Someone who has moved on to another page stays there.
+		if (!left) await goto(resolve('/items'));
 	}
 
 	const items = $derived(plan ? itemsToAdd(plan) : 0);
+	// A blocked file adds nothing, so only what is in the way is listed.
+	const shown = $derived(
+		plan && !plan.ready
+			? { ...plan, entities: plan.entities.filter((e) => e.action === 'conflict') }
+			: plan
+	);
 </script>
 
 <PlanPreview
-	{plan}
+	plan={shown}
 	{loading}
 	{busy}
 	{error}

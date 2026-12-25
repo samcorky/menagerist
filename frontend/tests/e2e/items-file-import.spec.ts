@@ -57,3 +57,23 @@ test('a file that is not from Menagerist says so', async ({ page }) => {
 	await page.getByRole('button', { name: 'Back' }).click();
 	await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
 });
+
+test('a lost answer does not offer to add the file again', async ({ page }) => {
+	const file = {
+		format: 'menagerist-bundle',
+		version: 3,
+		presets: [],
+		items: [{ ref: 'lamp', name: uniqueName('Lost lamp') }]
+	};
+	await page.route('**/api/v1/bundles/import', (route) => route.abort());
+	await page.goto('/items/import');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'lamp.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from(JSON.stringify(file))
+	});
+	await page.getByRole('button', { name: 'Next' }).click();
+	await page.getByRole('button', { name: 'Add 1 item' }).click();
+	await expect(page.getByRole('alert')).toContainText('may or may not have finished');
+	await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+});
