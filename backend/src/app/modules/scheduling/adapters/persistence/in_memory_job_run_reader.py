@@ -3,9 +3,10 @@
 from copy import copy
 from typing import TYPE_CHECKING
 
-from app.modules.scheduling.domain.job_run import RunStatus
+from app.modules.scheduling.domain.job_run import RunStatus, RunTimes
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
     from datetime import datetime
     from uuid import UUID
 
@@ -38,39 +39,32 @@ class InMemoryJobRunReader:
         )[:limit]
         return [copy(run) for run in recent]
 
-    async def last_scheduled_for(self, job_key: str) -> datetime | None:
-        """Return the latest accepted scheduled fire, excluding manual work."""
-        return max(
-            (
-                run.scheduled_for
-                for run in self._store.runs.values()
-                if run.job_key == job_key and run.deduplication_key is not None
-            ),
-            default=None,
-        )
+    async def recent_runs(
+        self, job_keys: Collection[str], *, limit: int
+    ) -> dict[str, list[JobRun]]:
+        """Return each job's newest runs, with an empty list for one with none."""
+        return {key: await self.history(key, limit=limit) for key in job_keys}
 
-    async def last_success(self, job_key: str) -> datetime | None:
-        """Return the latest finish of a successful run."""
-        return max(
-            (
-                run.finished_at
-                for run in self._store.runs.values()
-                if run.job_key == job_key
-                and run.status is RunStatus.SUCCEEDED
-                and run.finished_at is not None
-            ),
-            default=None,
-        )
+    async def run_times(self, job_keys: Collection[str]) -> dict[str, RunTimes]:
+        """Sum up each job's runs, with nothing set for one with none."""
+        return {key: self._times(key) for key in job_keys}
 
-    async def first_run(self, job_key: str) -> datetime | None:
-        """Return the creation time of the oldest run kept."""
-        return min(
-            (
-                run.created_at
-                for run in self._store.runs.values()
-                if run.job_key == job_key
+    def _times(self, job_key: str) -> RunTimes:
+        runs = [run for run in self._store.runs.values() if run.job_key == job_key]
+        return RunTimes(
+            last_scheduled_for=max(
+                (r.scheduled_for for r in runs if r.deduplication_key is not None),
+                default=None,
             ),
-            default=None,
+            last_success=max(
+                (
+                    r.finished_at
+                    for r in runs
+                    if r.status is RunStatus.SUCCEEDED and r.finished_at is not None
+                ),
+                default=None,
+            ),
+            first_run=min((r.created_at for r in runs), default=None),
         )
 
     async def worker_alive(

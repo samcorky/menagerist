@@ -36,3 +36,11 @@ class JobRegistry:
         return tuple(
             job for job in self._definitions.values() if job.schedule_key is not None
         )
+
+    def schedule_keys(self) -> tuple[str, ...]:
+        """Return the schedule-source key of every scheduled definition."""
+        return tuple(
+            job.schedule_key
+            for job in self._definitions.values()
+            if job.schedule_key is not None
+        )

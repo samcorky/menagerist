@@ -4,14 +4,24 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
 
-from app.modules.scheduling.domain.job_health import is_stale
-from app.modules.scheduling.domain.job_run import JobRun, RunStatus, utc_instant
+from app.modules.scheduling.domain.job_health import (
+    JobFacts,
+    is_failing,
+    is_overdue,
+    is_stale,
+    is_stuck,
+    longest_wait,
+    runs_examined,
+)
+from app.modules.scheduling.domain.job_run import utc_instant
 from app.modules.scheduling.ports.job_run_reader import JobRunReader
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.cqrs import QueryHandler
 from app.shared_kernel.jobs import HealthRule, Lane
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from app.modules.scheduling.domain.registry import JobRegistry
     from app.modules.scheduling.ports.schedule_evaluator import ScheduleEvaluator
     from app.modules.scheduling.ports.schedule_source import ScheduleSource
@@ -23,11 +33,6 @@ if TYPE_CHECKING:
 _OVERDUE_LOOKBACK = timedelta(days=7)
 # How far back the two latest fires are looked for to measure a schedule's interval.
 _INTERVAL_LOOKBACK = timedelta(days=62)
-# Recent runs examined per job; enough for a streak plus runs with no outcome.
-_HISTORY_FLOOR = 10
-_FAILED = {RunStatus.FAILED, RunStatus.ABANDONED}
-# Skipped runs say nothing about health and in-flight ones have no outcome yet.
-_NO_OUTCOME = {RunStatus.SKIPPED, RunStatus.QUEUED, RunStatus.RUNNING}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -68,10 +73,41 @@ class JobHealth:
     escalated: frozenset[HealthRule] = frozenset()
 
 
-def _escalate(job: JobDefinition, rule: HealthRule, escalated: set[HealthRule]) -> None:
-    """Note that a job with this problem asked for a failure, not a warning."""
-    if rule in job.fail_on:
-        escalated.add(rule)
+@dataclass(frozen=True, kw_only=True)
+class _Waiting:
+    """A job whose oldest queued run has waited too long for its lane."""
+
+    lane: Lane
+    name: str
+    wait: timedelta
+    escalate: bool
+
+
+# The rules that name a job. A backlog is judged per lane, so it is not one of them.
+_RULES: dict[HealthRule, Callable[[JobFacts], bool]] = {
+    HealthRule.OVERDUE: is_overdue,
+    HealthRule.STUCK: is_stuck,
+    HealthRule.FAILING: is_failing,
+    HealthRule.STALE: is_stale,
+}
+
+
+def _backlogs(
+    waiting: list[_Waiting], running: dict[Lane, str]
+) -> tuple[LaneBacklog, ...]:
+    """Group the waiting jobs by lane, with whatever is running there."""
+    by_lane = {lane: [item for item in waiting if item.lane is lane] for lane in Lane}
+    return tuple(
+        LaneBacklog(
+            lane=lane,
+            waiting=tuple(item.name for item in items),
+            oldest_wait=max(item.wait for item in items),
+            blocker=running.get(lane),
+            escalate=any(item.escalate for item in items),
+        )
+        for lane, items in by_lane.items()
+        if items
+    )
 
 
 class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth]):
@@ -93,151 +129,93 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
         self._evaluator = evaluator
 
     async def _handle(self, request: AssessJobHealthQuery, actor: Actor) -> JobHealth:
-        now = utc_instant(request.now)
-        overdue: list[str] = []
-        stuck: list[str] = []
-        failing: list[str] = []
-        stale: list[str] = []
+        found: dict[HealthRule, list[str]] = {rule: [] for rule in HealthRule}
         escalated: set[HealthRule] = set()
         running: dict[Lane, str] = {}
-        # (lane, name, how long the oldest late run has waited, asks to fail)
-        waiting: list[tuple[Lane, str, timedelta, bool]] = []
-        for job in self._registry.all():
+        waiting: list[_Waiting] = []
+        for facts in await self._facts(request):
+            job = facts.job
             name = job.title or job.job_key
-            history = await self._repos.history(
-                job.job_key, limit=max(_HISTORY_FLOOR, job.failure_streak * 2)
-            )
-            if await self._is_overdue(job, now, request):
-                overdue.append(name)
-                _escalate(job, HealthRule.OVERDUE, escalated)
-            late = [
-                now - run.scheduled_for
-                for run in history
-                if run.status is RunStatus.QUEUED
-                and run.scheduled_for <= now - (job.max_lateness + job.overdue_grace)
-            ]
-            if late and HealthRule.BACKLOG not in request.disabled:
-                waiting.append(
-                    (job.lane, name, max(late), HealthRule.BACKLOG in job.fail_on)
-                )
-            in_flight = [run for run in history if run.status is RunStatus.RUNNING]
-            if in_flight:
+            if facts.in_flight:
                 running[job.lane] = name
-            if self._is_stuck(job, in_flight, now, request):
-                stuck.append(name)
-                _escalate(job, HealthRule.STUCK, escalated)
-            if self._is_failing(job, history, request):
-                failing.append(name)
-                _escalate(job, HealthRule.FAILING, escalated)
-            if await self._is_stale(job, now, request):
-                stale.append(name)
-                _escalate(job, HealthRule.STALE, escalated)
-        return JobHealth(
-            overdue=tuple(overdue),
-            backlogs=tuple(
-                LaneBacklog(
-                    lane=lane,
-                    waiting=tuple(name for item, name, _, _ in waiting if item is lane),
-                    oldest_wait=max(
-                        wait for item, _, wait, _ in waiting if item is lane
-                    ),
-                    blocker=running.get(lane),
-                    escalate=any(ask for item, _, _, ask in waiting if item is lane),
+            for rule, applies in _RULES.items():
+                if rule not in request.disabled and applies(facts):
+                    found[rule].append(name)
+                    if rule in job.fail_on:
+                        escalated.add(rule)
+            wait = longest_wait(facts)
+            if wait is not None and HealthRule.BACKLOG not in request.disabled:
+                waiting.append(
+                    _Waiting(
+                        lane=job.lane,
+                        name=name,
+                        wait=wait,
+                        escalate=HealthRule.BACKLOG in job.fail_on,
+                    )
                 )
-                for lane in Lane
-                if any(item is lane for item, _, _, _ in waiting)
-            ),
-            stuck=tuple(dict.fromkeys(stuck)),
-            failing=tuple(failing),
-            stale=tuple(stale),
+        return JobHealth(
+            overdue=tuple(found[HealthRule.OVERDUE]),
+            backlogs=_backlogs(waiting, running),
+            stuck=tuple(dict.fromkeys(found[HealthRule.STUCK])),
+            failing=tuple(found[HealthRule.FAILING]),
+            stale=tuple(found[HealthRule.STALE]),
             escalated=frozenset(escalated),
         )
 
-    @staticmethod
-    def _is_stuck(
-        job: JobDefinition,
-        in_flight: list[JobRun],
-        now: datetime,
-        request: AssessJobHealthQuery,
-    ) -> bool:
-        """A run in progress for longer than the job's `stuck_after`."""
-        return HealthRule.STUCK not in request.disabled and any(
-            run.started_at is not None and now - run.started_at > job.stuck_after
-            for run in in_flight
+    async def _facts(self, request: AssessJobHealthQuery) -> list[JobFacts]:
+        """Load what the rules need, with one read of each kind for all the jobs."""
+        now = utc_instant(request.now)
+        jobs = self._registry.all()
+        keys = [job.job_key for job in jobs]
+        schedules = await self._schedules.schedules_for(self._registry.schedule_keys())
+        recent = await self._repos.recent_runs(
+            keys, limit=max((runs_examined(job) for job in jobs), default=1)
+        )
+        times = await self._repos.run_times(keys)
+        facts: list[JobFacts] = []
+        for job in jobs:
+            expression = schedules[job.schedule_key] if job.schedule_key else None
+            facts.append(
+                JobFacts(
+                    job=job,
+                    now=now,
+                    # Every job was read to the longest window, so cut back to its own.
+                    runs=tuple(recent[job.job_key][: runs_examined(job)]),
+                    times=times[job.job_key],
+                    due=await self._due(job, expression, now, request.timezone),
+                    interval=await self._interval(
+                        job, expression, now, request.timezone
+                    ),
+                )
+            )
+        return facts
+
+    async def _due(
+        self, job: JobDefinition, expression: str | None, now: datetime, timezone: str
+    ) -> datetime | None:
+        """The latest occurrence that should have started, with time to spare."""
+        if not expression:
+            return None
+        cutoff = now - (job.max_lateness + job.overdue_grace)
+        return await self._evaluator.latest_fire(
+            expression, timezone, after=cutoff - _OVERDUE_LOOKBACK, until=cutoff
         )
 
-    async def _is_stale(
-        self, job: JobDefinition, now: datetime, request: AssessJobHealthQuery
-    ) -> bool:
-        """No success for `stale_after_intervals` of the schedule in force now.
-
-        A job with its schedule off, or none, has no interval to measure and is left
-        alone.
-        """
-        timezone = request.timezone
-        if (
-            HealthRule.STALE in request.disabled
-            or job.stale_after_intervals is None
-            or job.schedule_key is None
-        ):
-            return False
-        expression = await self._schedules.schedule_for(job.schedule_key)
-        if not expression:
-            return False
+    async def _interval(
+        self, job: JobDefinition, expression: str | None, now: datetime, timezone: str
+    ) -> timedelta | None:
+        """The gap between the two latest occurrences of the schedule in force now."""
+        if not expression or job.stale_after_intervals is None:
+            return None
         latest = await self._evaluator.latest_fire(
             expression, timezone, after=now - _INTERVAL_LOOKBACK, until=now
         )
         if latest is None:
-            return False
+            return None
         before = await self._evaluator.latest_fire(
             expression,
             timezone,
             after=latest - _INTERVAL_LOOKBACK,
             until=latest - timedelta(microseconds=1),
         )
-        if before is None:
-            return False
-        last_success = await self._repos.last_success(job.job_key)
-        first_run = await self._repos.first_run(job.job_key)
-        return is_stale(
-            now=now,
-            last_success=None if last_success is None else utc_instant(last_success),
-            first_run=None if first_run is None else utc_instant(first_run),
-            interval=latest - before,
-            intervals=job.stale_after_intervals,
-        )
-
-    async def _is_overdue(
-        self, job: JobDefinition, now: datetime, request: AssessJobHealthQuery
-    ) -> bool:
-        """An occurrence that was due, with time to spare, but never submitted.
-
-        A job with no scheduled run yet is not flagged: a fresh install looks the
-        same as a scheduler fault, and the worker heartbeat covers a dead worker.
-        """
-        timezone = request.timezone
-        if HealthRule.OVERDUE in request.disabled or job.schedule_key is None:
-            return False
-        expression = await self._schedules.schedule_for(job.schedule_key)
-        if not expression:
-            return False
-        cutoff = now - (job.max_lateness + job.overdue_grace)
-        fire = await self._evaluator.latest_fire(
-            expression, timezone, after=cutoff - _OVERDUE_LOOKBACK, until=cutoff
-        )
-        submitted = await self._repos.last_scheduled_for(job.job_key)
-        return fire is not None and submitted is not None and submitted < fire
-
-    @staticmethod
-    def _is_failing(
-        job: JobDefinition, history: list[JobRun], request: AssessJobHealthQuery
-    ) -> bool:
-        """The newest `failure_streak` outcomes are all failures."""
-        if HealthRule.FAILING in request.disabled:
-            return False
-        streak = [run for run in history if run.status not in _NO_OUTCOME][
-            : job.failure_streak
-        ]
-        return len(streak) == job.failure_streak and all(
-            run.status in _FAILED for run in streak
-        )
+        return None if before is None else latest - before

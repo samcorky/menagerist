@@ -60,13 +60,12 @@ class TickSchedules(
         now = utc_instant(request.now)
         submitted: list[JobRun] = []
         changed: list[tuple[ScheduleCursor, ScheduleCursor]] = []
+        schedules = await self._schedules.schedules_for(self._registry.schedule_keys())
         async with self._uow as repos:
             for job in sorted(self._registry.all(), key=lambda item: item.job_key):
                 if job.schedule_key is None:
                     continue
-                expression = (
-                    await self._schedules.schedule_for(job.schedule_key) or None
-                )
+                expression = schedules[job.schedule_key]
                 cursor = await repos.cursors.observe(
                     job.job_key,
                     expression=expression,

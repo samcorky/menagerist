@@ -437,3 +437,29 @@ async def test_failing_stale_overdue_and_backlog_can_each_be_escalated() -> None
     assert [b.escalate for b in failed.backlogs] == [True]
     assert HealthRule.STALE in (await stale.assess()).escalated
     assert HealthRule.OVERDUE in (await overdue.assess()).escalated
+
+
+async def test_each_job_is_judged_on_its_own_number_of_runs() -> None:
+    """Another job's longer streak does not bring older runs of this one into view."""
+    fixture = Fixture(BACKUP, JobDefinition(job_key="long", failure_streak=20))
+    fixture.add(
+        status=RunStatus.RUNNING,
+        age=timedelta(days=3),
+        started_at=NOW - timedelta(days=3),
+    )
+    for hours in range(1, 11):
+        fixture.add(age=timedelta(hours=hours))
+    assert (await fixture.assess()).stuck == ()
+
+
+async def test_no_registered_jobs_is_healthy() -> None:
+    """An empty catalogue has nothing to judge."""
+    fixture = Fixture()
+    fixture.use_case = AssessJobHealth(
+        InMemoryJobRunReader(fixture.store),
+        get_access_guard(),
+        JobRegistry(()),
+        InMemoryScheduleSource({}),
+        InMemoryScheduleEvaluator({}),
+    )
+    assert await fixture.assess() == JobHealth()

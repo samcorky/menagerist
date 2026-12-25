@@ -32,6 +32,19 @@ class ReaderScheduleSource:
 
     async def schedule_for(self, schedule_key: str) -> str | None:
         """Return a cron expression; an empty value turns the job off."""
-        if schedule_key in self._live:
-            return await self._reader().get(SettingKey[str](schedule_key)) or None
-        return self._static[schedule_key] or None
+        return (await self.schedules_for([schedule_key]))[schedule_key]
+
+    async def schedules_for(
+        self, schedule_keys: Collection[str]
+    ) -> dict[str, str | None]:
+        """Answer every key from one reader, which reads the saved rows only once."""
+        reader = self._reader()
+        return {
+            key: (
+                await reader.get(SettingKey[str](key))
+                if key in self._live
+                else self._static[key]
+            )
+            or None
+            for key in schedule_keys
+        }

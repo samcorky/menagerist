@@ -340,19 +340,19 @@ async def test_reader_history_active_run_and_scheduled_watermark(
 ) -> None:
     """Manual requests do not move scheduled cursors; readers filter by job."""
     assert await harness.reader.active_run("x") is None
-    assert await harness.reader.last_scheduled_for("x") is None
+    assert (await harness.reader.run_times(["x"]))["x"].last_scheduled_for is None
     scheduled = await harness.queue.enqueue(
         JobRun.for_schedule(JobDefinition(job_key="x"), NOW)
     )
     await harness.queue.enqueue(JobRun.create(job_key="other", scheduled_for=NOW))
     assert run_id(await harness.reader.active_run("x")) == scheduled.id
-    assert await harness.reader.last_scheduled_for("x") == NOW
+    assert (await harness.reader.run_times(["x"]))["x"].last_scheduled_for == NOW
     await harness.queue.claim([Lane.DEFAULT], "worker", NOW)
     await harness.recorder.finish(scheduled.id, "worker", RunStatus.SUCCEEDED, NOW)
     manual = await harness.queue.enqueue(
         JobRun.create(job_key="x", scheduled_for=NOW + timedelta(days=1))
     )
-    assert await harness.reader.last_scheduled_for("x") == NOW
+    assert (await harness.reader.run_times(["x"]))["x"].last_scheduled_for == NOW
     history = await harness.reader.history("x", limit=1)
     assert [run.id for run in history] == [manual.id]
     with pytest.raises(UnknownRunError):
@@ -588,8 +588,8 @@ async def test_arguments_and_result_round_trip(harness: QueueHarness) -> None:
 
 async def test_last_success_and_first_run_are_found(harness: QueueHarness) -> None:
     """Only a success counts, whoever started it; the first run is the oldest kept."""
-    assert await harness.reader.last_success("x") is None
-    assert await harness.reader.first_run("x") is None
+    assert (await harness.reader.run_times(["x"]))["x"].last_success is None
+    assert (await harness.reader.run_times(["x"]))["x"].first_run is None
     outcomes = [RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.SUCCEEDED]
     for index, status in enumerate(outcomes):
         moment = NOW + timedelta(hours=index)
@@ -607,7 +607,45 @@ async def test_last_success_and_first_run_are_found(harness: QueueHarness) -> No
     await harness.recorder.finish(
         other.id, "worker", RunStatus.SUCCEEDED, NOW + timedelta(days=1)
     )
-    assert await harness.reader.last_success("x") == NOW + timedelta(hours=2, minutes=1)
-    assert await harness.reader.first_run("x") is not None
-    assert await harness.reader.first_run("never-ran") is None
-    assert await harness.reader.last_success("y") == NOW + timedelta(days=1)
+    assert (await harness.reader.run_times(["x"]))["x"].last_success == NOW + timedelta(
+        hours=2, minutes=1
+    )
+    assert (await harness.reader.run_times(["x"]))["x"].first_run is not None
+    assert (await harness.reader.run_times(["never-ran"]))[
+        "never-ran"
+    ].first_run is None
+    assert (await harness.reader.run_times(["y"]))["y"].last_success == NOW + timedelta(
+        days=1
+    )
+
+
+async def test_recent_runs_are_each_jobs_newest(harness: QueueHarness) -> None:
+    """Each job gets its own newest runs in history order, and none is left out."""
+    policy = {"x": 3, "y": 1}
+    for key, count in policy.items():
+        for index in range(count):
+            await harness.queue.enqueue(
+                JobRun.create(
+                    job_key=key,
+                    scheduled_for=NOW + timedelta(hours=index),
+                    overlap=Overlap.QUEUE,
+                )
+            )
+
+    recent = await harness.reader.recent_runs(["x", "y", "never-ran"], limit=2)
+
+    assert {key: len(runs) for key, runs in recent.items()} == {
+        "x": 2,
+        "y": 1,
+        "never-ran": 0,
+    }
+    for key, runs in recent.items():
+        history = await harness.reader.history(key, limit=2)
+        assert [run.id for run in runs] == [run.id for run in history]
+
+
+async def test_no_jobs_reads_nothing(harness: QueueHarness) -> None:
+    """An empty set of jobs is an empty answer, not every job."""
+    await harness.queue.enqueue(JobRun.create(job_key="x", scheduled_for=NOW))
+    assert await harness.reader.recent_runs([], limit=5) == {}
+    assert await harness.reader.run_times([]) == {}

@@ -34,6 +34,18 @@ class RunStatus(StrEnum):
     ABANDONED = "abandoned"
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RunTimes:
+    """The times that sum up a job's kept runs; each is None when there is none."""
+
+    # The latest scheduled occurrence, which leaves out runs started by hand.
+    last_scheduled_for: datetime | None = None
+    # When it last finished successfully, by schedule or by hand.
+    last_success: datetime | None = None
+    # When the oldest run still kept was created.
+    first_run: datetime | None = None
+
+
 @dataclass(kw_only=True, eq=False)
 class JobRun(Identifiable):
     """A queued occurrence and its execution state."""
