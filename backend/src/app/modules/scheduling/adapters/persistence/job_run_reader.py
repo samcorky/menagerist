@@ -9,6 +9,7 @@ from sqlalchemy.orm import aliased
 from app.modules.scheduling.adapters.persistence.job_run_mapping import to_domain
 from app.modules.scheduling.adapters.persistence.models import (
     JobRunModel,
+    ScheduleCursorModel,
     WorkerHeartbeatModel,
 )
 from app.modules.scheduling.domain.errors import UnknownRunError
@@ -117,6 +118,14 @@ class SqlAlchemyJobRunReader:
                 last_scheduled_for=scheduled, last_success=success, first_run=first
             )
         return times
+
+    async def checked_until(self, job_keys: Collection[str]) -> datetime | None:
+        """Leave out the cursors of jobs that no longer exist; nothing deletes them."""
+        return await self._session.scalar(
+            select(func.max(ScheduleCursorModel.checked_until)).where(
+                ScheduleCursorModel.job_key.in_(job_keys)
+            )
+        )
 
     async def worker_alive(
         self, since: datetime, *, worker_id: str | None = None

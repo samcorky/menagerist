@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, ClassVar
 import structlog
 
 from app.modules.backup.application.permissions import BackupPermission
+from app.modules.backup.domain.backup import PRE_MIGRATION_LABEL
 from app.modules.backup.domain.verification import PruneReport
 from app.shared_kernel.access import Access, Requires
 from app.shared_kernel.cqrs import UseCase
@@ -78,7 +79,7 @@ class PruneBackups(UseCase[PruneBackupsCommand, PruneReport]):
                 (
                     item
                     for item in summaries
-                    if (item.label == "pre-migration") == pre_migration
+                    if (item.label == PRE_MIGRATION_LABEL) == pre_migration
                 ),
                 key=lambda item: (item.created_at, item.id),
                 reverse=True,

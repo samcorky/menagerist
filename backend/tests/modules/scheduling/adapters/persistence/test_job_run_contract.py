@@ -16,6 +16,9 @@ from app.modules.scheduling.adapters.persistence.in_memory_job_run_reader import
 from app.modules.scheduling.adapters.persistence.in_memory_job_run_recorder import (
     InMemoryJobRunRecorder,
 )
+from app.modules.scheduling.adapters.persistence.in_memory_schedule_cursor_store import (  # noqa: E501
+    InMemoryScheduleCursorStore,
+)
 from app.modules.scheduling.adapters.persistence.in_memory_store import (
     InMemorySchedulingStore,
 )
@@ -27,6 +30,7 @@ from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.ports.job_run_queue import JobRunQueue
 from app.modules.scheduling.ports.job_run_reader import JobRunReader
 from app.modules.scheduling.ports.job_run_recorder import JobRunRecorder
+from app.modules.scheduling.ports.schedule_cursor_store import ScheduleCursorStore
 from app.shared_kernel.jobs import JobDefinition, JobResult, Lane, Overlap
 from app.shared_kernel.progress import PhaseState, ProgressSnapshot
 
@@ -117,6 +121,7 @@ class QueueHarness:
     queue: JobRunQueue
     reader: JobRunReader
     recorder: JobRunRecorder
+    cursors: ScheduleCursorStore
 
 
 @pytest.fixture
@@ -127,6 +132,7 @@ def memory_harness() -> QueueHarness:
         queue=InMemoryJobRunQueue(store),
         reader=InMemoryJobRunReader(store),
         recorder=InMemoryJobRunRecorder(store),
+        cursors=InMemoryScheduleCursorStore(store),
     )
 
 
@@ -140,7 +146,12 @@ def harness(
     if request.param == "memory":
         return memory_harness
     repos = build_scheduling_repos(request.getfixturevalue("db_session"))
-    return QueueHarness(queue=repos.queue, reader=repos.reader, recorder=repos.recorder)
+    return QueueHarness(
+        queue=repos.queue,
+        reader=repos.reader,
+        recorder=repos.recorder,
+        cursors=repos.cursors,
+    )
 
 
 @pytest.mark.parametrize("policy", [Overlap.SKIP, Overlap.COALESCE, Overlap.QUEUE])
@@ -649,3 +660,13 @@ async def test_no_jobs_reads_nothing(harness: QueueHarness) -> None:
     await harness.queue.enqueue(JobRun.create(job_key="x", scheduled_for=NOW))
     assert await harness.reader.recent_runs([], limit=5) == {}
     assert await harness.reader.run_times([]) == {}
+
+
+async def test_the_furthest_schedule_position_is_found(harness: QueueHarness) -> None:
+    """The scheduler's position is the latest over every job, or none before a tick."""
+    assert await harness.reader.checked_until(["x"]) is None
+    for key, moment in {"x": NOW, "y": NOW + timedelta(hours=3)}.items():
+        await harness.cursors.observe(key, expression=None, timezone="UTC", now=moment)
+    assert await harness.reader.checked_until(["x", "y"]) == NOW + timedelta(hours=3)
+    # A job that no longer exists keeps its row, which must not count.
+    assert await harness.reader.checked_until(["x"]) == NOW

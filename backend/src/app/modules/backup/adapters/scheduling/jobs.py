@@ -20,6 +20,7 @@ from app.shared_kernel.progress import NULL_PROGRESS
 
 if TYPE_CHECKING:
     from app.shared_kernel.actor import Actor
+    from app.shared_kernel.jobs import JobSituation
     from app.shared_kernel.progress import ProgressReporter
 
 
@@ -93,6 +94,26 @@ async def prune_expired_exports(
     ).handle(PruneUserExportsCommand(), actor)
 
 
+async def remind_when_switched_off(situation: JobSituation) -> str | None:
+    """Warn when backups were turned off and forgotten."""
+    from app.entrypoints.api.shared.access_guard import get_access_guard
+    from app.modules.backup.adapters.storage.instance_storage import instance_store
+    from app.modules.backup.application.remind_backups_off import (
+        RemindBackupsOff,
+        RemindBackupsOffQuery,
+    )
+    from app.shared_kernel.actor import SYSTEM_ACTOR
+
+    if situation.schedule is not None:
+        return None
+    return await RemindBackupsOff(
+        instance_store(get_backup_settings()), get_access_guard()
+    ).handle(
+        RemindBackupsOffQuery(now=situation.now, last_scheduled=situation.last_success),
+        SYSTEM_ACTOR,
+    )
+
+
 @job(
     JobDefinition(
         job_key="backup.create",
@@ -101,6 +122,7 @@ async def prune_expired_exports(
         max_lateness=timedelta(hours=12),
         stale_after_intervals=2,
         fail_on=frozenset({HealthRule.STALE}),
+        advice=(remind_when_switched_off,),
         schedule_key="backup.schedule",
         title="Back up everything",
         description="Saves a full copy of your collection, keeping the newest.",

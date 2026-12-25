@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -24,6 +24,8 @@ class HealthRule(StrEnum):
     STUCK = "stuck"
     FAILING = "failing"
     STALE = "stale"
+    # What the modules' own rules say, and the scheduler's clock.
+    OTHER = "other"
 
 
 class Overlap(StrEnum):
@@ -76,6 +78,21 @@ class JobResult:
         )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class JobSituation:
+    """What the scheduler knows about a job when a module's own rule judges it."""
+
+    now: datetime
+    # The cron expression in force, or None while the schedule is off.
+    schedule: str | None
+    # When it last finished successfully, by schedule or by hand.
+    last_success: datetime | None
+
+
+# One sentence for the administrator when something is wrong, otherwise None.
+type HealthAdvice = Callable[[JobSituation], Awaitable[str | None]]
+
+
 # The kinds a run's inputs can be, from the field types an item's attributes use (the
 # form draws them with the same inputs; a whole number is a number with `multipleOf`).
 INPUT_TYPES = frozenset({"string", "number", "boolean"})
@@ -103,6 +120,10 @@ class JobDefinition:
     # Checks whose problem for this job makes the instance unready instead of warning,
     # once an operator has allowed that (`MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH`).
     fail_on: frozenset[HealthRule] = frozenset()
+    # Rules only the owning module can judge. They warn on the administrators' status
+    # page and may read the module's own data, so the public readiness check never runs
+    # them and they cannot fail it.
+    advice: tuple[HealthAdvice, ...] = ()
     schedule_key: str | None = None
     run_now_allowed: bool = True
     needs_setup_complete: bool = True
@@ -143,6 +164,8 @@ class JobDefinition:
             raise ValidationError("Failure streak must be at least one")
         if self.stale_after_intervals is not None and self.stale_after_intervals < 1:
             raise ValidationError("Stale threshold must be at least one interval")
+        if HealthRule.OTHER in self.fail_on:
+            raise ValidationError("A module's own rules can only warn")
         self._check_inputs()
 
     def _check_inputs(self) -> None:

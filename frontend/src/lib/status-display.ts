@@ -155,7 +155,7 @@ export function metricIconName(label: string): StatusIconName {
 	if (lower.includes('overdue')) return 'overdue';
 	if (lower.includes('queue')) return 'queue';
 	if (lower.includes('stuck')) return 'stuck';
-	if (lower.includes('failing')) return 'failing';
+	if (lower.includes('failing') || lower.includes('warning')) return 'failing';
 	if (lower.includes('stale')) return 'stale';
 	if (lower.includes('guessed')) return 'guessed';
 	if (lower.includes('address')) return 'network';

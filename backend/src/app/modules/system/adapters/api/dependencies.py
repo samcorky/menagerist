@@ -142,9 +142,14 @@ def get_storage_check() -> StorageCheck:
 
 
 def _readiness_registry(
-    session_factory: async_sessionmaker[AsyncSession],
-    *extra: ReadinessCheck,
+    session_factory: async_sessionmaker[AsyncSession], *, detailed: bool = False
 ) -> ReadinessCheckRegistry:
+    """The readiness checks; `detailed` adds what only administrators are shown.
+
+    That part can warn but never fail, so leaving it out of the public probe, which
+    anyone can poll, saves its cost without changing the answer.
+    """
+    details: list[ReadinessCheck] = [DataSizeCheck(session_factory)] if detailed else []
     outbound = get_outbound_http_settings()
     return ReadinessCheckRegistry(
         [
@@ -161,12 +166,14 @@ def _readiness_registry(
             get_storage_check(),
             SchedulerWorkerCheck(session_factory),
             SchedulerJobsCheck(
-                session_factory, public_origin=get_api_settings().public_origin
+                session_factory,
+                public_origin=get_api_settings().public_origin,
+                advice=detailed,
             ),
             SignInProtectionCheck(session_factory),
             EnrichmentSourcesCheck(),
             EnrichmentQueueCheck(),
-            *extra,
+            *details,
         ]
     )
 
@@ -191,8 +198,7 @@ def get_get_health_ready_detail_use_case(
     ],
     guard: Annotated[AccessGuard, Depends(get_access_guard)],
 ) -> GetHealthReadyDetail:
-    # Sizes are only for administrators, so the public probe does not pay for them.
-    registry = _readiness_registry(session_factory, DataSizeCheck(session_factory))
+    registry = _readiness_registry(session_factory, detailed=True)
     return GetHealthReadyDetail(registry, guard)
 
 

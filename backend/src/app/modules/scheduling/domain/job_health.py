@@ -28,6 +28,8 @@ class JobFacts:
 
     job: JobDefinition
     now: datetime
+    # The cron expression in force, or None while the schedule is off.
+    schedule: str | None = None
     # Its newest runs, newest first: `runs_examined` of them at most.
     runs: tuple[JobRun, ...] = ()
     times: RunTimes = field(default_factory=RunTimes)

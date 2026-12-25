@@ -126,6 +126,11 @@
       "sample": 2
     },
     {
+      "key": "scheduler:otherWarnings",
+      "unit": "warnings",
+      "sample": 2
+    },
+    {
       "key": "identity:lockedAccounts",
       "unit": "locked",
       "sample": 2

@@ -35,6 +35,10 @@ class JobRunReader(Protocol):
         """Return the times that sum up each job's kept runs, in one read."""
         ...
 
+    async def checked_until(self, job_keys: Collection[str]) -> datetime | None:
+        """Return the latest moment the scheduler has looked up to for these jobs."""
+        ...
+
     async def worker_alive(
         self, since: datetime, *, worker_id: str | None = None
     ) -> bool:

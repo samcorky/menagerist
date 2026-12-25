@@ -1023,18 +1023,21 @@ def test_old_system_paths_are_gone(method: str, path: str) -> None:
     assert response.status_code in {404, 405}
 
 
-def test_only_the_administrators_report_measures_sizes(
+def test_only_the_administrators_report_does_the_extra_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The public probe is polled by anyone, so it never runs the size queries."""
-    size_check = MagicMock()
+    """The public probe is polled by anyone, so it runs no size query or module rule."""
+    size_check, jobs_check = MagicMock(), MagicMock()
+    monkeypatch.setattr(dependencies, "SchedulerJobsCheck", jobs_check)
     monkeypatch.setattr(dependencies, "DataSizeCheck", size_check)
 
     get_get_health_ready_use_case(MagicMock(), MagicMock())
     size_check.assert_not_called()
+    assert jobs_check.call_args.kwargs["advice"] is False
 
     get_get_health_ready_detail_use_case(MagicMock(), MagicMock())
     size_check.assert_called_once()
+    assert jobs_check.call_args.kwargs["advice"] is True
 
 
 def test_system_operation_ids_are_unchanged() -> None:

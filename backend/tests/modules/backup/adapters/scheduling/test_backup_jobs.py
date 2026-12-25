@@ -1,15 +1,19 @@
 """Scheduled backups reuse the backup use cases through the composition root."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from app.modules.backup.adapters.scheduling import jobs as backup_jobs
+from app.modules.backup.adapters.storage import instance_storage
+from app.modules.backup.adapters.storage.in_memory_backup_store import (
+    InMemoryBackupStore,
+)
 from app.modules.settings.domain.setting import SettingScope, StoredSetting
 from app.shared_kernel.actor import SYSTEM_ACTOR
-from app.shared_kernel.jobs import Lane, MissedRun, Overlap
+from app.shared_kernel.jobs import JobSituation, Lane, MissedRun, Overlap
 from app.shared_kernel.progress import RecordingProgress
 
 if TYPE_CHECKING:
@@ -252,3 +256,17 @@ async def test_scheduled_retention_reads_the_current_settings(
     monkeypatch.setattr(prune_user_exports, "PruneUserExports", _SpyPrune)
     await backup_jobs.prune_expired_exports(SYSTEM_ACTOR)
     assert _SpyPrune.built == {"user_export_ttl": ttl}
+
+
+@pytest.mark.parametrize("schedule", [None, "0 3 * * *"])
+async def test_backups_left_switched_off_are_mentioned(
+    monkeypatch: pytest.MonkeyPatch, schedule: str | None
+) -> None:
+    """The backup job carries the rule, which speaks only with the schedule off."""
+    now = datetime(2026, 12, 25, 12, tzinfo=UTC)
+    monkeypatch.setattr(
+        instance_storage, "instance_store", lambda _settings: InMemoryBackupStore()
+    )
+    (rule,) = _bindings()["backup.create"].definition.advice
+    said = await rule(JobSituation(now=now, schedule=schedule, last_success=now))
+    assert (said is None) is (schedule is not None)
