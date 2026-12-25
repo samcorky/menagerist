@@ -61,6 +61,19 @@ class MediaAttachmentRepository(Protocol):
         """
         ...
 
+    async def list_files(
+        self,
+        target_type: AttachmentTarget,
+        target_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+    ) -> list[tuple[MediaAttachment, MediaAsset]]:
+        """Return every attachment on the targets with its asset, inside `scope`.
+
+        In the order they were attached. One query, however many targets.
+        """
+        ...
+
     async def list_for_asset(
         self, asset_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[MediaAttachment]:

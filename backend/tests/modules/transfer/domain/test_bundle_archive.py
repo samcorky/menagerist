@@ -8,6 +8,7 @@ from app.modules.transfer.domain import bundle_archive
 from app.modules.transfer.domain.bundle_archive import (
     check_attachments,
     manifest_from_data,
+    short_name,
 )
 from app.modules.transfer.domain.errors import InvalidBundleError
 
@@ -82,3 +83,15 @@ def test_files_can_only_go_on_what_the_bundle_holds() -> None:
     for bundle in ({}, {"items": [{"ref": "disc"}]}, {"items": "x", "connections": 1}):
         with pytest.raises(InvalidBundleError, match="does not hold"):
             check_attachments(manifest, bundle)
+
+
+@pytest.mark.parametrize(
+    ("name", "ending"),
+    [("a" * 300, "aaa"), ("a" * 300 + ".pdf", "a.pdf"), ("a." + "b" * 300, "bbb")],
+)
+def test_a_name_is_cut_before_its_ending(name: str, ending: str) -> None:
+    """What only looks like an ending is cut like the rest."""
+    short = short_name(name)
+    assert len(short) == 255
+    assert short.endswith(ending)
+    assert short_name("note.txt") == "note.txt"

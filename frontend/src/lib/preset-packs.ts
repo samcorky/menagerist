@@ -5,11 +5,13 @@ import { readPages } from '$lib/paging';
 import type { UnitEntry } from '$lib/field-types/quantity/unit-list';
 import type { AttributesSchema, JsonSchemaProperty } from '$lib/schema-types';
 import { withPropMeta } from '$lib/schema-meta';
-import type { Query } from '$lib/query/types';
+import { networkAwareError } from '$lib/api/errors';
 import {
 	exportBundle,
+	exportBundleArchive,
 	listPresets,
 	type BundleFileResponse,
+	type ExportBundleBody,
 	type PresetResponse
 } from '$lib/api/client';
 
@@ -56,34 +58,36 @@ export async function exportConnectionTypeBundle(typeId: string): Promise<Preset
 	return result.data;
 }
 
-/** Export items, with their types, saved lists and the connections between them. */
-export async function exportItemsBundle(itemIds: string[]): Promise<PresetBundle> {
-	const result = await exportBundle({ body: { item_ids: itemIds } });
-	if (result.error || !result.data) throw result.error ?? new Error('Could not export the items');
+/** What to export and what to call the file, without its ending. */
+export interface ExportRequest {
+	body: ExportBundleBody;
+	name: string;
+}
+
+/** Export items or collections as a file without their pictures. */
+export async function exportFile(body: ExportBundleBody): Promise<PresetBundle> {
+	const result = await exportBundle({ body });
+	if (result.error || !result.data) throw exportFailure(result);
 	return result.data;
 }
 
-/** Export every item a search finds, as `exportItemsBundle` does the ones given. */
-export async function exportItemsMatching(query: Query): Promise<PresetBundle> {
-	const result = await exportBundle({ body: { item_query: { ...query } } });
-	if (result.error || !result.data) throw result.error ?? new Error('Could not export the items');
-	return result.data;
-}
-
-/** Export a collection: a manual one brings its items, types and connections. */
-export async function exportCollectionBundle(
-	collectionId: string,
-	as: 'definition' | 'snapshot' = 'definition'
-): Promise<PresetBundle> {
-	const result = await exportBundle({
-		body:
-			as === 'snapshot'
-				? { snapshot_collection_ids: [collectionId] }
-				: { collection_ids: [collectionId] }
+/** Export items or collections with their pictures and files, as a zip. */
+export async function exportArchive(
+	body: ExportBundleBody,
+	{ keepLocation, signal }: { keepLocation: boolean; signal?: AbortSignal }
+): Promise<Blob> {
+	const result = await exportBundleArchive({
+		body: { ...body, remove_location: !keepLocation },
+		parseAs: 'blob',
+		signal
 	});
-	if (result.error || !result.data)
-		throw result.error ?? new Error('Could not export the collection');
+	if (result.error || !(result.data instanceof Blob)) throw exportFailure(result);
 	return result.data;
+}
+
+function exportFailure(result: { error?: unknown; response?: Response | null }): Error {
+	const { title, description } = networkAwareError(result);
+	return new Error(description ?? title);
 }
 
 // Whether a schema has a location field, a table column included, that shows less than exactly.
@@ -137,7 +141,11 @@ export function downloadBundle(
 	bundle: PresetBundle,
 	filename = presetFilename('menagerist-saved-fields')
 ): void {
-	const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+	saveBlob(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), filename);
+}
+
+/** Trigger a browser download of `blob`. */
+export function saveBlob(blob: Blob, filename: string): void {
 	const url = URL.createObjectURL(blob);
 	const anchor = document.createElement('a');
 	anchor.href = url;
@@ -178,6 +186,11 @@ export function presetFilename(label: string, now: Date = new Date()): string {
 			.replace(/\s+/g, ' ')
 			.trim() || 'preset';
 	return `${safe} ${localDay(now)}.json`;
+}
+
+/** The same name for a zip, e.g. "Records 2026-12-25.zip". */
+export function archiveFilename(label: string, now: Date = new Date()): string {
+	return presetFilename(label, now).replace(/\.json$/, '.zip');
 }
 
 /**

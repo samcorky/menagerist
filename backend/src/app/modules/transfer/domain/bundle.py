@@ -1,6 +1,7 @@
 """What a bundle is made of: the vocabulary targets create, inspect and remove."""
 
 import re
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -238,6 +239,8 @@ class BundleConnection:
     attributes: dict[str, Any] = field(default_factory=dict)
     source_key: str | None = None
     again: bool = False
+    # The connection an export read; a file never holds it.
+    entity_id: uuid.UUID | None = None
 
 
 def parse_summary(

@@ -293,3 +293,27 @@ async def test_the_sources_with_kept_pictures_are_listed_once_each(
 
     assert {"tmdb", "open_library"} <= found
     assert None not in found
+
+
+async def test_files_of_many_targets_come_in_one_query_in_order(
+    db_session: AsyncSession,
+) -> None:
+    """Only the kind of target asked for, inside the scope, oldest first."""
+    repo = SqlAlchemyMediaAttachmentRepository(db_session)
+    node_id, other = uuid.uuid7(), uuid.uuid7()
+    first, second = await _asset(db_session), await _asset(db_session)
+    await repo.add(MediaAttachment.for_node(asset_id=first.id, node_id=node_id))
+    await repo.add(MediaAttachment.for_node(asset_id=second.id, node_id=other))
+    everyone = ContentFilter.everyone()
+    # More than the 32,767 parameters a query may have.
+    many = [other, node_id, *(uuid.uuid7() for _ in range(40_000))]
+
+    found = await repo.list_files(AttachmentTarget.NODE, many, scope=everyone)
+    assert [(a.target_id, asset.id) for a, asset in found] == [
+        (node_id, first.id),
+        (other, second.id),
+    ]
+    assert await repo.list_files(AttachmentTarget.EDGE, many, scope=everyone) == []
+    assert await repo.list_files(AttachmentTarget.NODE, [], scope=everyone) == []
+    stranger = ContentFilter.of(uuid.uuid7())
+    assert await repo.list_files(AttachmentTarget.NODE, many, scope=stranger) == []

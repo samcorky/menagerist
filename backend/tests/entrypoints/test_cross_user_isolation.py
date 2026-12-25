@@ -66,6 +66,10 @@ from app.entrypoints.api.shared.bridges.item_companions import (
     get_item_companions,
 )
 from app.entrypoints.api.shared.bridges.job_queue import get_job_queue
+from app.entrypoints.api.shared.bridges.transfer_media import (
+    MediaPackSource,
+    get_media_pack_source,
+)
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
     GraphPackTarget,
@@ -257,6 +261,7 @@ if TYPE_CHECKING:
     from httpx2 import Response
 
     from app.modules.collections.ports.unit_of_work import CollectionsRepos
+    from app.modules.graph.ports.unit_of_work import GraphRepos
     from app.modules.media.ports.unit_of_work import MediaRepos
 
 Route = tuple[str, str]
@@ -560,6 +565,8 @@ ALLOWED: dict[Route, str] = {
     ("POST", "/api/v1/bundles/import"): CREATES_OWN,
     ("POST", "/api/v1/bundles/import/plan"): CREATES_OWN,
     ("POST", "/api/v1/bundles/export"): EXPORT_BY_IDS,
+    ("POST", "/api/v1/bundles/export/archive"): EXPORT_BY_IDS,
+    ("POST", "/api/v1/bundles/export/archive/plan"): EXPORT_BY_IDS,
     ("GET", "/api/v1/bundles/export/collections/{collection_id}/options"): (
         EXPORT_OPTIONS
     ),
@@ -1057,6 +1064,19 @@ class WorldExternalConditions:
         return False
 
 
+def _media_source(
+    media: MediaRepos, graph: GraphRepos, storage: InMemoryMediaStorage
+) -> Callable[..., MediaPackSource]:
+    """What an export reads its files from, for whoever is asking."""
+
+    def source(actor: Annotated[Actor, Depends(get_current_actor)]) -> MediaPackSource:
+        return MediaPackSource(
+            in_memory_cover_stores(media, graph), actor, storage=storage
+        )
+
+    return source
+
+
 class World:
     """The real app over in-memory repositories for every module."""
 
@@ -1195,6 +1215,7 @@ class World:
         o[get_graph_pack_target] = graph_target
         o[get_collection_pack_target] = collection_target
         o[get_cover_pack_target] = cover_target
+        o[get_media_pack_source] = _media_source(media, graph, storage)
         self.client = TestClient(self.app)
 
     def act_as(self, user_id: uuid.UUID, role: str = "member") -> TestClient:
@@ -2336,3 +2357,25 @@ def test_user_b_cannot_export_user_as_preset(world: World) -> None:
     assert "Alpha genres" not in foreign.text
     assert own.status_code == 200, own.text
     assert [i["label"] for i in own.json()["presets"]] == ["Alpha genres"]
+
+
+@pytest.mark.parametrize("route", ["archive", "archive/plan"])
+def test_user_b_cannot_export_user_as_items_with_their_files(
+    world: World, route: str
+) -> None:
+    """A's item id reads like an unknown one to B, before a zip is begun."""
+    seed = world.seed()
+    bob = world.act_as(BOB)
+
+    url = f"/api/v1/bundles/export/{route}"
+    foreign = bob.post(url, json={"item_ids": [seed.item]})
+    unknown = bob.post(url, json={"item_ids": [str(uuid.uuid7())]})
+    own = world.act_as(ALICE).post(url, json={"item_ids": [seed.item]})
+
+    assert foreign.status_code == 404, foreign.text
+    assert _shape(foreign) == _shape(unknown)
+    assert own.status_code == 200, own.text
+    if route == "archive":
+        assert own.headers["Content-Type"] == "application/zip"
+        assert own.headers["Cache-Control"] == "no-store"
+        assert own.content.startswith(b"PK")

@@ -1,9 +1,16 @@
-"""The transfer module's way to attach a bundle's files: as the person's own uploads."""
+"""The transfer module's way to the person's files: to attach them and to read them."""
 
-from typing import TYPE_CHECKING
+import asyncio
+import hashlib
+from tempfile import SpooledTemporaryFile
+from typing import TYPE_CHECKING, Annotated
+
+import filetype  # type: ignore[import-untyped]
+from fastapi import Depends
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.example_targets import build_cover_stores
+from app.entrypoints.api.shared.dependencies import get_current_actor
 from app.entrypoints.api.shared.http.content_sniffing import sniff_and_rechain
 from app.entrypoints.api.shared.settings_reader import get_settings_reader
 from app.modules.media.adapters.imaging.pillow_processor import PillowImageProcessor
@@ -13,19 +20,26 @@ from app.modules.media.adapters.policy.content_type_attachment_policy import (
 from app.modules.media.adapters.storage.local_filesystem import (
     LocalFilesystemMediaStorage,
 )
+from app.modules.media.application.list_attached_files import (
+    ListAttachedFiles,
+    ListAttachedFilesQuery,
+)
 from app.modules.media.application.setting_keys import REMOVE_PHOTO_LOCATION
 from app.modules.media.application.upload_and_attach_media import (
     UploadAndAttachMedia,
     UploadAndAttachMediaCommand,
 )
+from app.modules.media.domain.media_asset import MediaStatus
 from app.modules.media.domain.media_attachment import AttachmentKey, AttachmentTarget
 from app.modules.media.domain.media_history import Origin
+from app.modules.transfer.ports.targets import OpenedFile, SourceFile
 from app.platform.config.media import get_media_settings
+from app.platform.database import get_session_factory
 from app.shared_kernel.errors import DomainError
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import AsyncGenerator, Awaitable, Callable
+    from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -34,6 +48,13 @@ if TYPE_CHECKING:
     from app.modules.transfer.domain.bundle_archive import ArchivedAttachment
     from app.shared_kernel.access_guard import AccessGuard
     from app.shared_kernel.actor import Actor
+
+
+_CHUNK = 1024 * 1024
+# A file up to this size is copied in memory, a larger one on disk.
+_IN_MEMORY = 8 * 1024 * 1024
+# Enough of a file to tell what it is.
+_SNIFFED = 8192
 
 
 class MediaPackTarget:
@@ -124,3 +145,132 @@ def build_media_pack_target(
         max_size=settings.max_upload_size,
         removes_location=lambda: reader.get(REMOVE_PHOTO_LOCATION, user_id=actor.id),
     )
+
+
+class MediaPackSource:
+    """Implements `MediaSource` over the originals the person may see."""
+
+    def __init__(
+        self,
+        stores: CoverStores,
+        actor: Actor,
+        *,
+        storage: MediaStoragePort,
+        access: AccessGuard | None = None,
+    ) -> None:
+        self._stores = stores
+        self._actor = actor
+        self._storage = storage
+        self._access = access or get_access_guard()
+        self._images = PillowImageProcessor()
+
+    async def list_files(
+        self, *, item_ids: Sequence[uuid.UUID], connection_ids: Sequence[uuid.UUID]
+    ) -> list[SourceFile]:
+        """Ask media for the files on the items, then on the connections."""
+        found: list[SourceFile] = []
+        async with self._stores.read() as repos:
+            listing = ListAttachedFiles(repos, self._access)
+            for target_type, ids in (
+                (AttachmentTarget.NODE, item_ids),
+                (AttachmentTarget.EDGE, connection_ids),
+            ):
+                files = await listing.handle(
+                    ListAttachedFilesQuery(
+                        target_type=target_type, target_ids=tuple(ids)
+                    ),
+                    self._actor,
+                )
+                found += [
+                    SourceFile(
+                        entity_id=attachment.target_id,
+                        asset_id=asset.id,
+                        filename=asset.filename,
+                        content_type=asset.content_type,
+                        size=asset.size,
+                        cover=attachment.attribute_key is AttachmentKey.COVER,
+                        field_key=attachment.field_key,
+                        source_provider=asset.source_provider,
+                        source_ref=asset.source_ref,
+                    )
+                    for attachment, asset in files
+                ]
+        return found
+
+    async def open(
+        self, file: SourceFile, *, remove_location: bool
+    ) -> OpenedFile | None:
+        """Copy the file while taking its checksum, then give the copy.
+
+        What is stored is trusted over what was recorded, as the zip must agree with
+        itself to be imported. A copy, so a change made meanwhile cannot come between
+        the checksum and the bytes.
+        """
+        copy = SpooledTemporaryFile(max_size=_IN_MEMORY)  # noqa: SIM115 - `_drain` closes
+        try:
+            async for chunk in self._storage.retrieve(
+                file.asset_id, MediaStatus.ATTACHED
+            ):
+                await asyncio.to_thread(copy.write, chunk)
+            return await asyncio.to_thread(
+                self._prepared, copy, file, remove_location=remove_location
+            )
+        except BaseException as error:
+            copy.close()
+            if isinstance(error, FileNotFoundError):
+                return None
+            raise
+
+    def _prepared(
+        self,
+        copy: SpooledTemporaryFile[bytes],
+        file: SourceFile,
+        *,
+        remove_location: bool,
+    ) -> OpenedFile:
+        """Take the position out if asked, and read off the size and checksum."""
+        copy.seek(0)
+        # By its bytes as well: a photo sent under the wrong type is kept as plain data.
+        picture = file.content_type.startswith("image/") or filetype.is_image(
+            copy.read(_SNIFFED)
+        )
+        if remove_location and picture:
+            copy.seek(0)
+            clean = self._images.remove_location(copy.read())
+            if clean is not None:
+                copy.seek(0)
+                copy.write(clean)
+        copy.seek(0)
+        digest = hashlib.sha256()
+        while chunk := copy.read(_CHUNK):
+            digest.update(chunk)
+        size = copy.tell()
+        copy.seek(0)
+        return OpenedFile(sha256=digest.hexdigest(), size=size, chunks=_drain(copy))
+
+
+async def _drain(copy: SpooledTemporaryFile[bytes]) -> AsyncGenerator[bytes]:
+    with copy:
+        while chunk := await asyncio.to_thread(copy.read, _CHUNK):
+            yield chunk
+
+
+def build_media_pack_source(
+    session_factory: async_sessionmaker[AsyncSession], actor: Actor
+) -> MediaPackSource:
+    """The source over the instance's own media storage."""
+    return MediaPackSource(
+        build_cover_stores(session_factory),
+        actor,
+        storage=LocalFilesystemMediaStorage(get_media_settings().storage_path),
+    )
+
+
+def get_media_pack_source(
+    session_factory: Annotated[
+        async_sessionmaker[AsyncSession], Depends(get_session_factory)
+    ],
+    actor: Annotated[Actor, Depends(get_current_actor)],
+) -> MediaPackSource:
+    """Provide the source for a request."""
+    return build_media_pack_source(session_factory, actor)

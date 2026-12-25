@@ -152,18 +152,16 @@ class ImportBundle(_FileUseCase, UseCase[BundleFileRequest, AppliedBundle]):
         return applied
 
 
-class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
-    """Write the person's presets, types, items and collections given as a file.
+@dataclass(kw_only=True, frozen=True)
+class GatheredBundle:
+    """What an export holds, and whether any place in it was made less precise."""
 
-    A type's saved lists come with it, so the file can be imported on its own.
+    bundle: Bundle
+    rounds_places: bool
 
-    Raises:
-        UnknownFormatError: no codec writes the format asked for.
-        InvalidBundleError: there is nothing to export.
-        NotFoundError: an id is not one of the person's own.
-    """
 
-    access: ClassVar[Access] = Requires(TransferPermission.BUNDLE_READ)
+class BundleExporter(_FileUseCase):
+    """Gathers what an export was asked for, for a use case that writes it."""
 
     async def _snapshot(self, collection: BundleCollection) -> BundleCollection:
         """A smart collection as a manual one holding what it matches now.
@@ -179,8 +177,8 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
             item_refs=tuple(str(item_id) for item_id in found),
         )
 
-    async def _handle(self, request: ExportBundleQuery, actor: Actor) -> dict[str, Any]:
-        """Read the types, then the presets they use and those asked for, and encode."""
+    async def _gather(self, request: ExportBundleQuery) -> GatheredBundle:
+        """Read the types, then the presets they use and those asked for."""
         codec = self._codecs.get(request.format)
         if not (
             request.preset_ids
@@ -233,23 +231,53 @@ class ExportBundle(_FileUseCase, UseCase[ExportBundleQuery, dict[str, Any]]):
                 wanted.setdefault(ref, uuid.UUID(ref))
         presets = await self._presets.read(list(wanted.values()))
         # A file leaves the app, so each place goes as precisely as its field says.
+        exact = _attributes(items, connections)
         items = _reduced_items(items, item_types)
         connections = _reduced_connections(connections, relationship_types)
-        return codec.encode(
-            Bundle(
-                id=codec.format,
-                item_limit=len(items),
-                connection_limit=len(connections),
-                presets=tuple(presets),
-                relationship_types=tuple(relationship_types),
-                item_types=tuple(item_types),
-                items=tuple(items),
-                connections=tuple(connections),
-                collections=tuple(collections),
-                exported_at=datetime.now(UTC).replace(microsecond=0),
-                app_version=self._app_version,
-            )
+        bundle = Bundle(
+            id=codec.format,
+            item_limit=len(items),
+            connection_limit=len(connections),
+            presets=tuple(presets),
+            relationship_types=tuple(relationship_types),
+            item_types=tuple(item_types),
+            items=tuple(items),
+            connections=tuple(connections),
+            collections=tuple(collections),
+            exported_at=datetime.now(UTC).replace(microsecond=0),
+            app_version=self._app_version,
         )
+        return GatheredBundle(
+            bundle=bundle,
+            rounds_places=exact != _attributes(items, connections),
+        )
+
+
+class ExportBundle(BundleExporter, UseCase[ExportBundleQuery, dict[str, Any]]):
+    """Write the person's presets, types, items and collections given as a file.
+
+    A type's saved lists come with it, so the file can be imported on its own.
+
+    Raises:
+        UnknownFormatError: no codec writes the format asked for.
+        InvalidBundleError: there is nothing to export.
+        NotFoundError: an id is not one of the person's own.
+    """
+
+    access: ClassVar[Access] = Requires(TransferPermission.BUNDLE_READ)
+
+    async def _handle(self, request: ExportBundleQuery, actor: Actor) -> dict[str, Any]:
+        """Gather it and encode it."""
+        return self._codecs.get(request.format).encode(
+            (await self._gather(request)).bundle
+        )
+
+
+def _attributes(
+    items: Iterable[BundleItem], connections: Iterable[BundleConnection]
+) -> list[Mapping[str, Any]]:
+    """Every value the export holds, to compare before and after rounding."""
+    return [i.attributes for i in items] + [c.attributes for c in connections]
 
 
 def _reduced_items(

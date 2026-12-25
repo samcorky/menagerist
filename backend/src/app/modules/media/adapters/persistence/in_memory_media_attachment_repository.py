@@ -96,6 +96,24 @@ class InMemoryMediaAttachmentRepository:
             and self._visible(a, scope)
         ]
 
+    async def list_files(
+        self,
+        target_type: AttachmentTarget,
+        target_ids: Collection[uuid.UUID],
+        *,
+        scope: ContentFilter,
+    ) -> list[tuple[MediaAttachment, MediaAsset]]:
+        """Return every attachment on the targets with its asset, inside `scope`."""
+        wanted = frozenset(target_ids)
+        found = [
+            (attachment, self._assets.peek(attachment.asset_id))
+            for attachment in sorted(self._store.values(), key=lambda a: a.id)
+            if attachment.target_type == target_type
+            and attachment.target_id in wanted
+            and self._visible(attachment, scope)
+        ]
+        return [(attachment, asset) for attachment, asset in found if asset is not None]
+
     async def list_for_asset(
         self, asset_id: uuid.UUID, *, scope: ContentFilter
     ) -> list[MediaAttachment]:

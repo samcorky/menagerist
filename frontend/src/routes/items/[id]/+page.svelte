@@ -8,14 +8,8 @@
 	import { page } from '$app/state';
 	import { Copy, Download, Pencil, Plus, Star, Trash2, X } from '@lucide/svelte';
 	import ShareIcon from '$lib/components/share-icon.svelte';
-	import {
-		downloadBundle,
-		exportItemsBundle,
-		presetFilename,
-		roundsPlaces,
-		type PresetBundle
-	} from '$lib/preset-packs';
-	import RoundedDownloadDialog from '$lib/components/rounded-download-dialog.svelte';
+	import type { ExportRequest } from '$lib/preset-packs';
+	import ExportFlow from '$lib/components/export-flow.svelte';
 	import {
 		createEdge,
 		createEdges,
@@ -445,23 +439,12 @@
 	let confirmDeleteNode = $state(false);
 	let duplicateOpen = $state(false);
 	let exporting = $state(false);
-	let roundedExport = $state<{ bundle: PresetBundle; filename: string } | null>(null);
+	let exportRequest = $state.raw<ExportRequest | null>(null);
 
 	/** Save this item, with its type and the lists the type uses, as a file to import again. */
-	async function handleExport() {
+	function handleExport() {
 		if (!node || exporting) return;
-		exporting = true;
-		try {
-			const filename = presetFilename(node.name);
-			const bundle = await exportItemsBundle([node.id]);
-			if (roundsPlaces(bundle)) roundedExport = { bundle, filename };
-			else downloadBundle(bundle, filename);
-		} catch (error) {
-			const description = error instanceof Error ? error.message : errorMessage(error);
-			toast.error("Couldn't export", { description });
-		} finally {
-			exporting = false;
-		}
+		exportRequest = { body: { item_ids: [node.id] }, name: node.name };
 	}
 
 	let editingEdge = $state<EdgeResponse | null>(null);
@@ -1976,7 +1959,7 @@
 	onclose={closeEditEdge}
 />
 
-<RoundedDownloadDialog pending={roundedExport} onClose={() => (roundedExport = null)} />
+<ExportFlow bind:request={exportRequest} bind:busy={exporting} />
 
 <ConfirmDialog
 	open={pendingType !== null}

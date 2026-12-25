@@ -280,6 +280,7 @@ EXPECTED_CONTENT: frozenset[str] = frozenset(
         "media.DetachMedia",
         "media.GetMedia",
         "media.GetMediaLocation",
+        "media.ListAttachedFiles",
         "media.ListNodeCovers",
         "media.ListNodeMedia",
         "media.OrphanMedia",

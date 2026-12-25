@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import AsyncGenerator, Mapping
+    from collections.abc import AsyncGenerator, Iterator, Mapping
     from contextlib import AbstractAsyncContextManager
 
     from app.modules.transfer.domain.bundle_archive import ArchivedFile, ArchiveManifest
@@ -38,4 +38,30 @@ class BundleArchives(Protocol):
         self, owner_id: uuid.UUID, import_id: uuid.UUID
     ) -> AbstractAsyncContextManager[BundleArchive | None]:
         """Open a stored file, or give `None` when it is gone."""
+        ...
+
+
+class ArchiveStream(Protocol):
+    """One zip being written; each step gives the bytes that are ready to send."""
+
+    def bundle(self, data: bytes) -> Iterator[bytes]:
+        """Write the bundle file; call it first."""
+        ...
+
+    def file(
+        self, file: ArchivedFile, chunks: AsyncGenerator[bytes]
+    ) -> AsyncGenerator[bytes]:
+        """Write one original, under its checksum."""
+        ...
+
+    def finish(self, manifest: ArchiveManifest) -> Iterator[bytes]:
+        """Write the manifest and end the zip."""
+        ...
+
+
+class ArchiveWriter(Protocol):
+    """Writes a zip that `BundleArchive` reads."""
+
+    def start(self) -> ArchiveStream:
+        """Begin a new one."""
         ...

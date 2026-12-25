@@ -1588,7 +1588,7 @@ Links are repointed wherever they live: item types, items' `extra_schema`, other
 
 The Items import page takes these files as well as a CSV (2026-12-25). Before that, exported items could only come back through the Saved fields page, where nobody would look. The file names its own types and fields, so it goes straight to the preview.
 
-**Not in this version:** attachments and covers. A JSON file cannot hold them; a zip with the files beside the JSON is the likely shape, as its own change.
+**Pictures and files** came later, in a zip beside the JSON (see "Exported items carry their pictures in a zip beside the plain file").
 
 **Rationale:** #471 asks for Export on item and collection screens. Types alone were the part that needed no format change; items and collections need the format settled first, and the open question was what an import does with things that have no unique name.
 
@@ -3499,3 +3499,6 @@ A bundle file held items, connections and collections, so an item arrived withou
 - **A picture is attached as an upload.** It goes through media's own `UploadAndAttachMedia` as the person, so its type is read from its bytes, its size is held to the instance's limit, it gets thumbnails, and it loses its position if the person has asked for that. One that is refused, or cannot be saved, is named in the result and its item is kept: failing the import by then would invite running it again, which adds everything twice.
 - **The stored upload of a CSV, with a `kind`.** The file goes to `POST /imports/items` once, its `Content-Type` says what it is, and it waits for the same worker job, in the same turns. A plain JSON file goes this way from the Items page too: importing it in one request meant that a lost answer could lead to everything being added twice. `POST /bundles/import` stays for scripts and saved fields.
 - **2 GiB at most,** for the upload and for what it unpacks to (`MENAGERIST_TRANSFER_MAX_FILE_SIZE`).
+- **An export asks only when there is something to ask.** `POST /bundles/export/archive/plan` counts the files first. With none, the plain file is saved at once, as before; otherwise a dialog offers the zip, with its size, or the details alone.
+- **The zip is made as it is sent,** so nothing is stored and little is held in memory. Everything that can be refused (someone else's id, or more than one zip may hold) is refused before the first byte, by the same limits the import applies. Each original is copied while its checksum is taken, and the copy is what is sent: what is stored is trusted over what was recorded, and a change made meanwhile cannot come between the two, because the zip must agree with itself to be imported. An original whose bytes are missing is left out and logged.
+- **Photos leave without the place they were taken** unless the person ticks to keep it, because the file is made to be passed on. A photo is known by its bytes as well as its type, since one sent under the wrong type is kept as plain data. Only the copy in the zip changes.
