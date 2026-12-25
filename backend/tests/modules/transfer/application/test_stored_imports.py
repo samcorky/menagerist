@@ -1,6 +1,7 @@
 """CSV files uploaded once, imported by id on the worker, in turns."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import Mock
@@ -13,6 +14,7 @@ from app.modules.transfer.adapters.persistence.unit_of_work import (
 from app.modules.transfer.adapters.storage.in_memory_import_files import (
     InMemoryImportFileStore,
 )
+from app.modules.transfer.adapters.storage.table_archives import InMemoryTableArchives
 from app.modules.transfer.application.item_import import (
     IMPORT_PHASES,
     ImportItems,
@@ -40,6 +42,7 @@ from app.modules.transfer.application.stored_imports import (
     RunQueuedImports,
     RunQueuedImportsCommand,
     StoredImportCommand,
+    TableUploads,
     UploadItemImport,
     UploadItemImportCommand,
 )
@@ -111,6 +114,8 @@ class World:
         self.shared = shared
         self.repos = shared.transfer_repos
         self.store = InMemoryImportFileStore()
+        self.archives = InMemoryTableArchives(self.store)
+        self.uploads = TableUploads(self.store, self.archives, 1_000_000)
         self.jobs = InMemoryJobQueue()
         self.guard = InMemoryAccessGuard()
         # Accounts the worker can still run imports for.
@@ -135,7 +140,9 @@ class World:
 
     async def upload(self, actor: Actor, data: bytes = CSV) -> ItemImport:
         """Upload `data` as `actor`."""
-        return await UploadItemImport(self.uow(), self.guard, self.store, KEEP).handle(
+        return await UploadItemImport(
+            self.uow(), self.guard, self.store, self.archives, KEEP
+        ).handle(
             UploadItemImportCommand(
                 filename="signed.csv", chunks=_chunks(data), now=NOW
             ),
@@ -174,6 +181,7 @@ class World:
             self.uow,
             self.guard,
             self.store,
+            self.uploads,
             self,
             importer,
             # A bundle's own import is tested in `test_stored_bundles.py`.
@@ -232,7 +240,7 @@ async def test_a_failed_record_removes_the_stored_file(world: World) -> None:
         async def __aexit__(self, *_: object) -> None:
             return None
 
-    upload = UploadItemImport(Broken(), world.guard, world.store, KEEP)  # type: ignore[arg-type]
+    upload = UploadItemImport(Broken(), world.guard, world.store, world.archives, KEEP)  # type: ignore[arg-type]
     with pytest.raises(RuntimeError):
         await upload.handle(
             UploadItemImportCommand(filename="a.csv", chunks=_chunks(CSV), now=NOW),
@@ -251,7 +259,7 @@ async def test_a_file_is_inspected_and_previewed_by_id(
     inspection = await InspectStoredItemImport(
         world.repos,
         world.guard,
-        world.store,
+        world.uploads,
         InspectItemImport(world.guard, targets.presets, targets.graph),
     ).handle(InspectStoredImportQuery(import_id=item.id, item_type="signature"), ALICE)
     assert inspection.headers == ("title", "code")
@@ -259,7 +267,7 @@ async def test_a_file_is_inspected_and_previewed_by_id(
     plan = await PlanStoredItemImport(
         world.repos,
         world.guard,
-        world.store,
+        world.uploads,
         PlanItemImport(world.repos, world.guard, targets.presets, targets.graph),
     ).handle(StoredImportCommand(import_id=item.id, options=OPTIONS), ALICE)
     assert plan.ready
@@ -276,7 +284,7 @@ async def test_someone_else_s_file_is_not_found(world: World, shared: Shared) ->
         await InspectStoredItemImport(
             world.repos,
             world.guard,
-            world.store,
+            world.uploads,
             InspectItemImport(world.guard, targets.presets, targets.graph),
         ).handle(
             InspectStoredImportQuery(import_id=item.id, item_type="signature"), BOB
@@ -296,7 +304,7 @@ async def test_a_finished_file_cannot_be_previewed(
         await PlanStoredItemImport(
             world.repos,
             world.guard,
-            world.store,
+            world.uploads,
             PlanItemImport(world.repos, world.guard, targets.presets, targets.graph),
         ).handle(StoredImportCommand(import_id=item.id, options=OPTIONS), ALICE)
 
@@ -502,6 +510,21 @@ async def test_an_interrupted_bundle_does_not_invite_running_it_again(
     await world.drain().handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
     assert row.failure is not None
     assert "look at your items before" in row.failure
+
+
+@pytest.mark.parametrize(
+    ("key_field", "advice"),
+    [("code", "Run it again"), (None, "look at your items before")],
+)
+async def test_an_interrupted_csv_is_run_again_only_with_a_key(
+    world: World, key_field: str | None, advice: str
+) -> None:
+    """Without a key column, the items added before it stopped are not recognised."""
+    item = await world.upload(ALICE)
+    await world.queue(ALICE, item, replace(OPTIONS, key_field=key_field))
+    world.row(item).start(NOW)
+    await world.drain().handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
+    assert advice in (world.row(item).failure or "")
 
 
 async def test_an_import_deleted_while_running_is_left_gone(world: World) -> None:

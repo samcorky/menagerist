@@ -41,7 +41,14 @@ class ImportKind(StrEnum):
     """What an uploaded file is, which says how it is read. The values are stored."""
 
     CSV = "csv"
+    # A zip of one CSV and the pictures and files its rows name.
+    CSV_ZIP = "csv_zip"
     BUNDLE = "bundle"
+
+    @property
+    def is_table(self) -> bool:
+        """Whether its rows are matched to an item type's fields."""
+        return self is not ImportKind.BUNDLE
 
 
 _BUNDLE_TYPES = frozenset(

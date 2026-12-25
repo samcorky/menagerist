@@ -7,6 +7,7 @@ one at a time and in turns between people, each as its owner.
 
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -27,6 +28,7 @@ from app.modules.transfer.application.item_import import (
     ItemImportInspection,
     ItemImportRequest,
     PlanItemImport,
+    ZippedFiles,
 )
 from app.modules.transfer.application.permissions import TransferPermission
 from app.modules.transfer.domain.entity_kind import EntityKind
@@ -36,6 +38,7 @@ from app.modules.transfer.domain.errors import (
     InvalidImportStateError,
 )
 from app.modules.transfer.domain.item_import import (
+    MAX_REFUSED_LISTED,
     ImportKind,
     ImportOptions,
     ImportOutcome,
@@ -63,6 +66,7 @@ if TYPE_CHECKING:
 
     from app.modules.transfer.application.item_import import ImportItems
     from app.modules.transfer.domain.plan import Plan
+    from app.modules.transfer.ports.bundle_archive import TableArchives
     from app.modules.transfer.ports.import_actors import ImportActors
     from app.modules.transfer.ports.import_file_store import ImportFileStore
     from app.shared_kernel.access_guard import AccessGuard
@@ -78,7 +82,7 @@ _SERVED_MEMORY = 50
 _INTERRUPTED = (
     "The import stopped part-way, because the server restarted. Run it again."
 )
-_BUNDLE_INTERRUPTED = (
+_PART_INTERRUPTED = (
     "The import stopped part-way, because the server restarted. Some of the items may "
     + "have been added, so look at your items before you import this file again."
 )
@@ -86,7 +90,9 @@ _OWNER_GONE = "The account that queued this import can no longer import."
 _ACCESS = Requires(TransferPermission.BUNDLE_IMPORT)
 
 
-def import_request(options: ImportOptions, data: bytes) -> ItemImportRequest:
+def import_request(
+    options: ImportOptions, data: bytes, zipped: ZippedFiles | None = None
+) -> ItemImportRequest:
     """The request the CSV import reads, for a stored file and its options."""
     return ItemImportRequest(
         data=data,
@@ -99,6 +105,7 @@ def import_request(options: ImportOptions, data: bytes) -> ItemImportRequest:
         connections=options.connections,
         whole_source=options.whole_source,
         delete_missing=options.delete_missing,
+        zipped=zipped,
     )
 
 
@@ -167,15 +174,18 @@ class UploadItemImport(
         uow: TransferUnitOfWork,
         guard: AccessGuard,
         store: ImportFileStore,
+        archives: TableArchives,
         keep_for: timedelta,
         max_bundle_bytes: int = MAX_IMPORT_BYTES,
     ) -> None:
-        """Initialise with the store, how long to keep a file and a bundle's limit."""
+        """Initialise with the store, how long to keep a file and a zip's limit."""
         super().__init__(uow, guard)
         self._store = store
+        self._archives = archives
         self._keep_for = keep_for
         self._limits = {
             ImportKind.CSV: MAX_IMPORT_BYTES,
+            ImportKind.CSV_ZIP: max_bundle_bytes,
             ImportKind.BUNDLE: max_bundle_bytes,
         }
 
@@ -195,6 +205,11 @@ class UploadItemImport(
             actor.id, item.id, request.chunks, max_bytes=self._limits[request.kind]
         )
         try:
+            # A zip does not say which of the two it is, so its names are looked at.
+            if item.kind is ImportKind.BUNDLE and await self._archives.holds_table(
+                actor.id, item.id
+            ):
+                item.kind = ImportKind.CSV_ZIP
             async with self._uow as repos:
                 await repos.imports.add(item)
                 await self._uow.commit()
@@ -316,29 +331,69 @@ class DeleteItemImport(CommandHandler[TransferUnitOfWork, ItemImportQuery, None]
         await self._store.delete(actor.id, item.id)
 
 
-def require_kind(item: ItemImport, kind: ImportKind) -> None:
+def require_kind(item: ItemImport, *, table: bool) -> None:
     """Refuse to read a file as something it was not uploaded as.
 
     Raises:
         InvalidImportFileError: it is the other kind.
     """
-    if item.kind is not kind:
+    if item.kind.is_table is not table:
         raise InvalidImportFileError(
             "This file is not a CSV."
-            if kind is ImportKind.CSV
+            if table
             else "This file is not one Menagerist exported."
         )
 
 
-async def _stored_file(
-    repos: TransferRepos, store: ImportFileStore, import_id: uuid.UUID, actor: Actor
-) -> bytes:
+class TableUploads:
+    """Opens an uploaded CSV, on its own or zipped with its pictures."""
+
+    def __init__(
+        self, store: ImportFileStore, archives: TableArchives, max_bytes: int
+    ) -> None:
+        """Initialise with where uploads wait and how much one import may store."""
+        self._store = store
+        self._archives = archives
+        self._max_bytes = max_bytes
+
+    @asynccontextmanager
+    async def open(
+        self, item: ItemImport, owner_id: uuid.UUID
+    ) -> AsyncIterator[tuple[bytes, ZippedFiles | None]]:
+        """The CSV, and what was zipped with it, for as long as the block runs.
+
+        Raises:
+            InvalidImportStateError: the file is no longer stored.
+            InvalidImportFileError: the zip cannot be read, or has no CSV of its own.
+        """
+        if item.kind is ImportKind.CSV:
+            data = await self._store.read(owner_id, item.id)
+            if data is None:
+                raise InvalidImportStateError(_FILE_GONE)
+            yield data, None
+            return
+        async with self._archives.open(owner_id, item.id) as archive:
+            if archive is None:
+                raise InvalidImportStateError(_FILE_GONE)
+            yield (
+                await archive.table(),
+                ZippedFiles(
+                    files=await archive.files(),
+                    archive=archive,
+                    max_bytes=self._max_bytes,
+                ),
+            )
+
+
+async def _stored_table(
+    repos: TransferRepos, import_id: uuid.UUID, actor: Actor
+) -> ItemImport:
+    """One of the person's uploads, if it is a CSV that has not been imported yet."""
     item = await _owned(repos, import_id, actor)
-    require_kind(item, ImportKind.CSV)
-    data = None if item.is_finished else await store.read(actor.id, item.id)
-    if data is None:
+    require_kind(item, table=True)
+    if item.is_finished:
         raise InvalidImportStateError(_FILE_GONE)
-    return data
+    return item
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -366,22 +421,26 @@ class InspectStoredItemImport(
         self,
         repos: TransferRepos,
         guard: AccessGuard,
-        store: ImportFileStore,
+        uploads: TableUploads,
         inspect: InspectItemImport,
     ) -> None:
         """Initialise with the repositories, the file store and the inspection."""
         super().__init__(repos, guard)
-        self._store = store
+        self._uploads = uploads
         self._inspect = inspect
 
     async def _handle(
         self, request: InspectStoredImportQuery, actor: Actor
     ) -> ItemImportInspection:
         """Read the stored file and inspect it."""
-        data = await _stored_file(self._repos, self._store, request.import_id, actor)
-        return await self._inspect.handle(
-            ItemImportRequest(data=data, item_type=request.item_type), actor
-        )
+        item = await _stored_table(self._repos, request.import_id, actor)
+        async with self._uploads.open(item, actor.id) as (data, zipped):
+            return await self._inspect.handle(
+                ItemImportRequest(
+                    data=data, item_type=request.item_type, zipped=zipped
+                ),
+                actor,
+            )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -407,18 +466,21 @@ class PlanStoredItemImport(QueryHandler[TransferRepos, StoredImportCommand, "Pla
         self,
         repos: TransferRepos,
         guard: AccessGuard,
-        store: ImportFileStore,
+        uploads: TableUploads,
         plan: PlanItemImport,
     ) -> None:
         """Initialise with the repositories, the file store and the preview."""
         super().__init__(repos, guard)
-        self._store = store
+        self._uploads = uploads
         self._plan = plan
 
     async def _handle(self, request: StoredImportCommand, actor: Actor) -> Plan:
         """Read the stored file and preview it."""
-        data = await _stored_file(self._repos, self._store, request.import_id, actor)
-        return await self._plan.handle(import_request(request.options, data), actor)
+        item = await _stored_table(self._repos, request.import_id, actor)
+        async with self._uploads.open(item, actor.id) as (data, zipped):
+            return await self._plan.handle(
+                import_request(request.options, data, zipped), actor
+            )
 
 
 class PlanStoredBundleImport(
@@ -444,7 +506,7 @@ class PlanStoredBundleImport(
     async def _handle(self, request: ItemImportQuery, actor: Actor) -> StoredBundlePlan:
         """Check the file is there to preview, then preview it."""
         item = await _owned(self._repos, request.import_id, actor)
-        require_kind(item, ImportKind.BUNDLE)
+        require_kind(item, table=False)
         return await self._plan.handle(PlanStoredBundleQuery(import_id=item.id), actor)
 
 
@@ -486,9 +548,7 @@ class QueueItemImport(
         """Record the options, then ask the worker to run its queue."""
         async with self._uow as repos:
             item = await _owned(repos, request.import_id, actor)
-            require_kind(
-                item, ImportKind.BUNDLE if request.options is None else ImportKind.CSV
-            )
+            require_kind(item, table=request.options is not None)
             item.queue(request.options, actor.grants, request.now)
             await repos.imports.save(item)
             view = await _view(repos, item)
@@ -555,6 +615,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         uow: Callable[[], TransferUnitOfWork],
         guard: AccessGuard,
         store: ImportFileStore,
+        uploads: TableUploads,
         actors: ImportActors,
         importer: ImporterFactory,
         bundle_importer: BundleImporterFactory,
@@ -564,6 +625,7 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         self._uow = uow
         self._guard = guard
         self._store = store
+        self._uploads = uploads
         self._actors = actors
         self._importer = importer
         self._bundle_importer = bundle_importer
@@ -582,11 +644,10 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         uow = self._uow()
         async with uow as repos:
             for item in await repos.imports.list_with_status(ImportStatus.RUNNING):
-                # A CSV's rows can be recognised; a bundle's items would be added again.
+                # Only a key column recognises the items added before it stopped.
+                keyed = item.options is not None and item.options.key_field is not None
                 item.fail(
-                    _BUNDLE_INTERRUPTED
-                    if item.kind is ImportKind.BUNDLE
-                    else _INTERRUPTED,
+                    _INTERRUPTED if keyed else _PART_INTERRUPTED,
                     _now(),
                 )
                 await repos.imports.save(item)
@@ -633,21 +694,23 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         )
         if owner is None:
             raise InvalidImportStateError(_OWNER_GONE)
-        if item.kind is ImportKind.BUNDLE:
+        # Only an exported file is queued without options.
+        if item.options is None:
             return await self._bundle_importer(owner, reporter).handle(
                 ImportStoredBundleCommand(import_id=item.id), owner
             )
-        data = await self._store.read(owner.id, item.id)
-        if data is None or item.options is None:
-            raise InvalidImportStateError(_FILE_GONE)
-        applied = await self._importer(owner, reporter).handle(
-            import_request(item.options, data), owner
-        )
+        async with self._uploads.open(item, owner.id) as (data, zipped):
+            applied = await self._importer(owner, reporter).handle(
+                import_request(item.options, data, zipped), owner
+            )
         return ImportOutcome(
             items_added=applied.created.get(EntityKind.ITEM, 0),
             items_updated=applied.updated,
             items_deleted=applied.deleted,
             connections_added=applied.created.get(EntityKind.CONNECTION, 0),
+            files_added=applied.files_added,
+            files_refused=len(applied.refused),
+            refused=applied.refused[:MAX_REFUSED_LISTED],
         )
 
     async def _finish(

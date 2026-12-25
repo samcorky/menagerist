@@ -31,6 +31,7 @@ from app.modules.presets.adapters.api.dependencies import get_preset_repos
 from app.modules.transfer.adapters.api.dependencies import (
     get_bundle_archives,
     get_import_file_store,
+    get_table_archives,
     get_transfer_repos,
     get_transfer_uow,
 )
@@ -42,6 +43,7 @@ from app.modules.transfer.adapters.storage.bundle_archives import InMemoryBundle
 from app.modules.transfer.adapters.storage.in_memory_import_files import (
     InMemoryImportFileStore,
 )
+from app.modules.transfer.adapters.storage.table_archives import InMemoryTableArchives
 from app.modules.transfer.application.bundle_archives import (
     BundleTargets,
     ImportStoredBundle,
@@ -52,6 +54,7 @@ from app.modules.transfer.application.stored_imports import (
     ITEM_IMPORTS_JOB,
     RunQueuedImports,
     RunQueuedImportsCommand,
+    TableUploads,
 )
 from app.modules.transfer.domain.entity_kind import EntityKind
 from app.modules.transfer.domain.tabular import MAX_IMPORT_BYTES
@@ -143,6 +146,7 @@ class Instance:
             self.shared.transfer_repos
         )
         overrides[get_import_file_store] = lambda: self.store
+        overrides[get_table_archives] = lambda: InMemoryTableArchives(self.store)
         overrides[get_bundle_archives] = lambda: InMemoryBundleArchives(self.store)
         overrides[get_job_queue] = lambda: self.jobs
         return TestClient(app)
@@ -199,6 +203,7 @@ class Instance:
             self._uow,
             InMemoryAccessGuard(),
             self.store,
+            TableUploads(self.store, InMemoryTableArchives(self.store), 1_000_000),
             self,
             importer,
             bundle_importer,
@@ -743,3 +748,46 @@ def test_another_persons_zip_is_not_found(instance: Instance) -> None:
     for action in ("plan", "run"):
         url = f"{FILES}/{uploaded['id']}/bundle/{action}"
         assert other.post(url).status_code == 404
+
+
+async def test_a_csv_zipped_with_its_pictures(instance: Instance) -> None:
+    """The upload says what it is, and the preview what its file names come to."""
+    client = _with_type(instance)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("list.csv", "title,cover\nAlien,sleeve.jpg\nBrazil,b.jpg\n")
+        archive.writestr("photos/Sleeve.JPG", b"picture")
+    created = client.post(
+        FILES,
+        content=buffer.getvalue(),
+        headers={"Content-Type": "application/zip", "X-Filename": "list.zip"},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["kind"] == "csv_zip"
+    path = f"{FILES}/{created.json()['id']}"
+
+    found = client.post(f"{path}/inspect", json={"item_type": "signature"}).json()
+    assert found["files"] == 1
+    assert found["suggested_mapping"][1]["target"] == "$cover"
+
+    plan = client.post(
+        f"{path}/plan",
+        json={"item_type": "signature", "mapping": found["suggested_mapping"]},
+    )
+    assert plan.status_code == 200, plan.text
+    assert plan.json()["ready"]
+    assert plan.json()["pictures"] == {
+        "files": 1,
+        "files_size": 7,
+        "unused": 0,
+        "problem_count": 1,
+        "problems": [
+            {
+                "row": 3,
+                "column": "Cover",
+                "name": "b.jpg",
+                "message": "it is not in the zip",
+            }
+        ],
+    }
+    assert client.post(f"{path}/bundle/plan").status_code == 400

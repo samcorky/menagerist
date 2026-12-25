@@ -30,7 +30,7 @@ from app.entrypoints.api.shared.http.upload_limit_middleware import (
 from app.entrypoints.api.shared.permission_aware_route import PermissionAwareRoute
 from app.modules.transfer.adapters.api.bundle.schemas import (
     BundleFilePlanResponse,
-    ImportPlanResponse,
+    ItemImportPlanResponse,
 )
 from app.modules.transfer.adapters.api.dependencies import (
     get_delete_item_import_use_case,
@@ -96,7 +96,7 @@ _INVALID = error_response(
 )
 _INVALID_BUNDLE = error_response(
     InvalidBundleError,
-    detail="This zip is damaged or incomplete. Export it again.",
+    detail="This zip is damaged or incomplete. Make it again.",
 )
 _FILE_BODY = {
     "requestBody": {
@@ -114,8 +114,9 @@ _FILE_BODY = {
                 "schema": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Items exported with their pictures and files, up "
-                    + "to 2 GiB unless the server says otherwise.",
+                    "description": "Items exported with their pictures and files, or "
+                    + "a CSV zipped with the files its rows name, up to 2 GiB unless "
+                    + "the server says otherwise.",
                 }
             },
         },
@@ -175,7 +176,8 @@ async def upload_item_import_file(
     """Upload a file to import, once, as the request body.
 
     The `Content-Type` says what it is: `text/csv`, or for a file Menagerist exported
-    `application/zip` or `application/json`. The file is kept privately for a day.
+    `application/zip` or `application/json`. A zip of one CSV and its pictures is
+    `application/zip` too; `kind` says which was found. It is kept privately for a day.
     Preview it and import it by its id (a CSV is inspected first, to match its
     columns); it is removed once its import finishes.
     """
@@ -285,7 +287,7 @@ async def inspect_item_import_file(
 
 @router.post(
     "/{file_id}/plan",
-    response_model=ImportPlanResponse,
+    response_model=ItemImportPlanResponse,
     operation_id="plan_item_import_file",
     dependencies=[Depends(rate_limited(RateLimitBucket.IMPORTS))],
     responses={**_NOT_FOUND, **_INVALID, **RATE_LIMITED_RESPONSE},
@@ -297,9 +299,13 @@ async def plan_item_import_file(
         PlanStoredItemImport, Depends(get_plan_stored_item_import_use_case)
     ],
     actor: Annotated[Actor, Depends(get_current_actor)],
-) -> ImportPlanResponse:
-    """See what importing an uploaded file would do, as `POST /imports/items/plan`."""
-    return ImportPlanResponse.from_domain(
+) -> ItemImportPlanResponse:
+    """See what importing an uploaded file would do, as `POST /imports/items/plan`.
+
+    For a CSV zipped with its pictures, `pictures` says which file names were found. A
+    picture that is missing does not stop the import.
+    """
+    return ItemImportPlanResponse.from_plan(
         await use_case.handle(
             StoredImportCommand(import_id=file_id, options=body.to_domain()), actor
         )

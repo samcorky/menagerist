@@ -139,7 +139,8 @@ class ItemImportResponse(BaseModel):
     filename: str = Field(description="The file's name as uploaded.")
     size: int = Field(description="The file's size in bytes.")
     kind: ImportKind = Field(
-        description="`csv` for a spreadsheet, `bundle` for a file Menagerist exported."
+        description="`csv` for a spreadsheet, `csv_zip` for one zipped with its "
+        + "pictures, `bundle` for a file Menagerist exported."
     )
     status: ImportStatus = Field(
         description="`uploaded` until it is imported, then `queued`, `running`, and "

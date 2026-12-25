@@ -24,6 +24,10 @@ from app.modules.media.application.list_attached_files import (
     ListAttachedFiles,
     ListAttachedFilesQuery,
 )
+from app.modules.media.application.set_media_cover import (
+    SetMediaCover,
+    SetMediaCoverCommand,
+)
 from app.modules.media.application.setting_keys import REMOVE_PHOTO_LOCATION
 from app.modules.media.application.upload_and_attach_media import (
     UploadAndAttachMedia,
@@ -130,6 +134,30 @@ class MediaPackTarget:
                 await chunks.aclose()
         return None
 
+    async def make_cover(self, file: SourceFile) -> str | None:
+        """Set the item's cover to a file it has, as the person would."""
+        try:
+            await SetMediaCover(self._stores.uow(), self._access).handle(
+                SetMediaCoverCommand(
+                    asset_id=file.asset_id,
+                    target_type=AttachmentTarget.NODE,
+                    target_id=file.entity_id,
+                    origin=Origin(cause="import"),
+                ),
+                self._actor,
+            )
+        except DomainError as error:
+            return str(error)
+        return None
+
+    async def checksum_without_location(
+        self, chunks: AsyncGenerator[bytes]
+    ) -> str | None:
+        """Take the position out as an upload does, and give the checksum of that."""
+        data = b"".join([chunk async for chunk in chunks])
+        clean = await asyncio.to_thread(PillowImageProcessor.remove_location, data)
+        return None if clean is None else hashlib.sha256(clean).hexdigest()
+
 
 def build_media_pack_target(
     session_factory: async_sessionmaker[AsyncSession], actor: Actor
@@ -188,6 +216,7 @@ class MediaPackSource:
                         filename=asset.filename,
                         content_type=asset.content_type,
                         size=asset.size,
+                        sha256=asset.sha256,
                         cover=attachment.attribute_key is AttachmentKey.COVER,
                         field_key=attachment.field_key,
                         source_provider=asset.source_provider,

@@ -41050,7 +41050,7 @@
           "Imports"
         ],
         "summary": "Upload Item Import File",
-        "description": "Upload a file to import, once, as the request body.\n\nThe `Content-Type` says what it is: `text/csv`, or for a file Menagerist exported\n`application/zip` or `application/json`. The file is kept privately for a day.\nPreview it and import it by its id (a CSV is inspected first, to match its\ncolumns); it is removed once its import finishes.\n\n**Requires permission:** `transfer:bundle:import`",
+        "description": "Upload a file to import, once, as the request body.\n\nThe `Content-Type` says what it is: `text/csv`, or for a file Menagerist exported\n`application/zip` or `application/json`. A zip of one CSV and its pictures is\n`application/zip` too; `kind` says which was found. It is kept privately for a day.\nPreview it and import it by its id (a CSV is inspected first, to match its\ncolumns); it is removed once its import finishes.\n\n**Requires permission:** `transfer:bundle:import`",
         "operationId": "upload_item_import_file",
         "security": [
           {
@@ -41384,7 +41384,7 @@
               "schema": {
                 "type": "string",
                 "format": "binary",
-                "description": "Items exported with their pictures and files, up to 2 GiB unless the server says otherwise."
+                "description": "Items exported with their pictures and files, or a CSV zipped with the files its rows name, up to 2 GiB unless the server says otherwise."
               }
             }
           }
@@ -42514,7 +42514,7 @@
           "Imports"
         ],
         "summary": "Plan Item Import File",
-        "description": "See what importing an uploaded file would do, as `POST /imports/items/plan`.\n\n**Requires permission:** `transfer:bundle:import`",
+        "description": "See what importing an uploaded file would do, as `POST /imports/items/plan`.\n\nFor a CSV zipped with its pictures, `pictures` says which file names were found. A\npicture that is missing does not stop the import.\n\n**Requires permission:** `transfer:bundle:import`",
         "operationId": "plan_item_import_file",
         "security": [
           {
@@ -42554,7 +42554,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportPlanResponse"
+                  "$ref": "#/components/schemas/ItemImportPlanResponse"
                 },
                 "example": {
                   "blockers": [],
@@ -42570,6 +42570,20 @@
                       "ref": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30"
                     }
                   ],
+                  "pictures": {
+                    "files": 1204,
+                    "files_size": 398458880,
+                    "problem_count": 1,
+                    "problems": [
+                      {
+                        "column": "Cover",
+                        "message": "it is not in the zip",
+                        "name": "sleeve.jpg",
+                        "row": 5
+                      }
+                    ],
+                    "unused": 3
+                  },
                   "ready": true
                 }
               }
@@ -43139,7 +43153,7 @@
                   "type": "about:blank",
                   "title": "InvalidBundleError",
                   "status": 400,
-                  "detail": "This zip is damaged or incomplete. Export it again.",
+                  "detail": "This zip is damaged or incomplete. Make it again.",
                   "instance": "https://menagerist.example/api/v1/imports/items/01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e10/bundle/plan"
                 }
               }
@@ -58955,7 +58969,7 @@
               }
             ],
             "title": "Target",
-            "description": "`name`, `description`, `tags`, a field's key, or null to ignore the column."
+            "description": "`name`, `description`, `tags`, a field's key, or null to ignore the column. For a CSV zipped with its pictures, also `$cover` (one file name) or `$files` (one or several), or the key of a picture field."
           },
           "extra": {
             "anyOf": [
@@ -62562,6 +62576,7 @@
         "type": "string",
         "enum": [
           "csv",
+          "csv_zip",
           "bundle"
         ],
         "title": "ImportKind",
@@ -63245,6 +63260,18 @@
             "type": "object",
             "title": "Column Kinds",
             "description": "For each column, the kind its values suggest should it be kept as an extra field: the first of number, yes/no, date and partial date that takes every value, else text."
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files",
+            "description": "How many pictures and files were zipped with the CSV; null for a CSV on its own."
           }
         },
         "type": "object",
@@ -63306,6 +63333,113 @@
           }
         ]
       },
+      "ItemImportPlanResponse": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "Whether importing would go ahead."
+          },
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/PlanBlockerResponse"
+            },
+            "type": "array",
+            "title": "Blockers",
+            "description": "Problems with the whole file that stop the import."
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedEntityResponse"
+            },
+            "type": "array",
+            "title": "Entities",
+            "description": "Everything in the file, in the order importing makes it."
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At",
+            "description": "When the file says it was made; null for a file that does not."
+          },
+          "made_by_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By Version",
+            "description": "The Menagerist version the file says made it, or null."
+          },
+          "made_by_newer_version": {
+            "type": "boolean",
+            "title": "Made By Newer Version",
+            "description": "Whether the file was made by a newer Menagerist than this one, which may hold things this version does not understand.",
+            "default": false
+          },
+          "pictures": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureReportResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a CSV that came without a zip."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "blockers",
+          "entities"
+        ],
+        "title": "ItemImportPlanResponse",
+        "description": "What importing a CSV would do, and what its pictures come to.",
+        "examples": [
+          {
+            "blockers": [],
+            "entities": [
+              {
+                "action": "unchanged",
+                "changed": [],
+                "deleted": false,
+                "kept": [],
+                "kind": "preset",
+                "label": "Condition grades",
+                "reason": "You already have one the same.",
+                "ref": "01978c3e-2b8b-7c3a-9c2e-3a2f6b9d4e30"
+              }
+            ],
+            "pictures": {
+              "files": 1204,
+              "files_size": 398458880,
+              "problem_count": 1,
+              "problems": [
+                {
+                  "column": "Cover",
+                  "message": "it is not in the zip",
+                  "name": "sleeve.jpg",
+                  "row": 5
+                }
+              ],
+              "unused": 3
+            },
+            "ready": true
+          }
+        ]
+      },
       "ItemImportResponse": {
         "properties": {
           "id": {
@@ -63326,7 +63460,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/ImportKind",
-            "description": "`csv` for a spreadsheet, `bundle` for a file Menagerist exported."
+            "description": "`csv` for a spreadsheet, `csv_zip` for one zipped with its pictures, `bundle` for a file Menagerist exported."
           },
           "status": {
             "$ref": "#/components/schemas/ImportStatus",
@@ -67990,6 +68124,105 @@
           {
             "lat": 51.5074,
             "lon": -0.1278
+          }
+        ]
+      },
+      "PictureProblemResponse": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row",
+            "description": "The spreadsheet row; the header is row 1."
+          },
+          "column": {
+            "type": "string",
+            "title": "Column",
+            "description": "What the column fills, such as `Cover`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The file name in the cell."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Why it cannot be used."
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "column",
+          "name",
+          "message"
+        ],
+        "title": "PictureProblemResponse",
+        "description": "A cell that names a file which cannot be used. Its row is still imported.",
+        "examples": [
+          {
+            "column": "Cover",
+            "message": "it is not in the zip",
+            "name": "sleeve.jpg",
+            "row": 5
+          }
+        ]
+      },
+      "PictureReportResponse": {
+        "properties": {
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "How many pictures and files the rows name."
+          },
+          "files_size": {
+            "type": "integer",
+            "title": "Files Size",
+            "description": "How much space they will take, in bytes."
+          },
+          "unused": {
+            "type": "integer",
+            "title": "Unused",
+            "description": "How many files in the zip no row names."
+          },
+          "problem_count": {
+            "type": "integer",
+            "title": "Problem Count",
+            "description": "How many names cannot be used."
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/PictureProblemResponse"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "The names that cannot be used, the first 20 of them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "files",
+          "files_size",
+          "unused",
+          "problem_count",
+          "problems"
+        ],
+        "title": "PictureReportResponse",
+        "description": "What the pictures and files zipped with a CSV come to.",
+        "examples": [
+          {
+            "files": 1204,
+            "files_size": 398458880,
+            "problem_count": 1,
+            "problems": [
+              {
+                "column": "Cover",
+                "message": "it is not in the zip",
+                "name": "sleeve.jpg",
+                "row": 5
+              }
+            ],
+            "unused": 3
           }
         ]
       },

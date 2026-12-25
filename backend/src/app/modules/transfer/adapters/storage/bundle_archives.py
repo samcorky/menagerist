@@ -41,7 +41,7 @@ _ZIP_START: Final = b"PK"
 _MAX_READ: Final = 8 * 1024 * 1024
 _METHODS: Final = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 _NOT_JSON: Final = "This file isn't valid JSON."
-_DAMAGED: Final = "This zip is damaged or incomplete. Export it again."
+_DAMAGED: Final = "This zip is damaged or incomplete. Make it again."
 # What reading a broken or hostile zip can raise.
 _BROKEN = (
     zipfile.BadZipFile,
@@ -74,6 +74,71 @@ class _CappedSource:
 def _too_large(max_bytes: int) -> str:
     megabytes = max_bytes // (1024 * 1024)
     return f"The zip unpacks to more than this server allows ({megabytes:,} MB)."
+
+
+def open_zip(source: BinaryIO) -> zipfile.ZipFile:
+    """Read a zip's listing, with how much of it is read at once capped.
+
+    Raises:
+        InvalidBundleError: it is not a whole zip.
+    """
+    try:
+        return zipfile.ZipFile(cast("BinaryIO", _CappedSource(source)))
+    except _BROKEN as exc:
+        raise InvalidBundleError(_DAMAGED) from exc
+
+
+def checked_members(
+    archive: zipfile.ZipFile,
+    max_bytes: int,
+    ignore: Callable[[str], bool] = lambda _: False,
+) -> dict[str, zipfile.ZipInfo]:
+    """The files in a zip by name, if we can read them all and together they fit.
+
+    Those whose name `ignore` picks are left out, and never read.
+
+    Raises:
+        InvalidBundleError: one is repeated, encrypted or packed in a way we do not
+            read, or there is too much.
+    """
+    members: dict[str, zipfile.ZipInfo] = {}
+    for info in archive.infolist():
+        # Most tools add the folders themselves when a person zips one.
+        if info.is_dir() or ignore(info.filename):
+            continue
+        if info.filename in members:
+            raise InvalidBundleError(
+                f"The zip holds an unexpected file: {info.filename}"
+            )
+        if info.flag_bits & 0x1 or info.compress_type not in _METHODS:
+            raise InvalidBundleError("The zip is packed in a way we cannot read.")
+        members[info.filename] = info
+    if len(members) > MAX_ARCHIVE_FILES + 2:
+        raise InvalidBundleError("The zip holds too many files.")
+    # Its size unpacked, so a small upload cannot fill the disk.
+    if sum(info.file_size for info in members.values()) > max_bytes:
+        raise InvalidBundleError(_too_large(max_bytes))
+    return members
+
+
+async def read_member(
+    archive: zipfile.ZipFile, info: zipfile.ZipInfo
+) -> AsyncGenerator[bytes]:
+    """Stream one member in parts; the zip's own checksum is checked at the end.
+
+    Raises:
+        InvalidBundleError: it is damaged.
+    """
+    member: IO[bytes] | None = None
+    try:
+        member = await asyncio.to_thread(archive.open, info)
+        while chunk := await asyncio.to_thread(member.read, _CHUNK):
+            yield chunk
+    except _BROKEN as exc:
+        raise InvalidBundleError(_DAMAGED) from exc
+    finally:
+        if member is not None:
+            member.close()
 
 
 def _json(data: bytes) -> Mapping[str, Any]:
@@ -117,36 +182,20 @@ class ZipBundleArchive:
     """A zip of a bundle and its files, whose members are all checked on opening."""
 
     def __init__(self, source: BinaryIO, *, max_bytes: int) -> None:
-        try:
-            self._zip = zipfile.ZipFile(cast("BinaryIO", _CappedSource(source)))
-            self._members = self._checked(self._zip.infolist(), max_bytes)
-            self._max_bytes = max_bytes
-        except _BROKEN as exc:
-            raise InvalidBundleError(_DAMAGED) from exc
-
-    @staticmethod
-    def _checked(
-        infos: list[zipfile.ZipInfo], max_bytes: int
-    ) -> dict[str, zipfile.ZipInfo]:
-        """The members by name, if every one is expected and together they fit."""
-        members: dict[str, zipfile.ZipInfo] = {}
-        for info in infos:
-            if info.is_dir():
-                continue  # added by some tools when a person zips a folder again
-            name = info.filename
-            if name in members or not (
-                name in {MANIFEST_MEMBER, BUNDLE_MEMBER} or is_media_member(name)
+        self._zip = open_zip(source)
+        self._members = checked_members(self._zip, max_bytes)
+        self._max_bytes = max_bytes
+        # Neither of the two zips that can be imported: this one, or a CSV's.
+        if MANIFEST_MEMBER not in self._members:
+            raise InvalidBundleError(
+                "This zip has no CSV in it, and is not one Menagerist exported. To "
+                + "import a spreadsheet with its pictures, save it as a CSV first."
+            )
+        for name in self._members:
+            if name not in {MANIFEST_MEMBER, BUNDLE_MEMBER} and not is_media_member(
+                name
             ):
                 raise InvalidBundleError(f"The zip holds an unexpected file: {name}")
-            if info.flag_bits & 0x1 or info.compress_type not in _METHODS:
-                raise InvalidBundleError("The zip is packed in a way we cannot read.")
-            members[name] = info
-        if len(members) > MAX_ARCHIVE_FILES + 2:
-            raise InvalidBundleError("The zip holds too many files.")
-        # Its size unpacked, so a small upload cannot fill the disk.
-        if sum(info.file_size for info in members.values()) > max_bytes:
-            raise InvalidBundleError(_too_large(max_bytes))
-        return members
 
     async def manifest(self) -> ArchiveManifest:
         """Read the manifest and check it lists exactly the files that are there."""
@@ -191,18 +240,10 @@ class ZipBundleArchive:
             raise InvalidBundleError(_DAMAGED)
         digest = hashlib.sha256()
         size = 0
-        member: IO[bytes] | None = None
-        try:
-            member = await asyncio.to_thread(self._zip.open, info)
-            while chunk := await asyncio.to_thread(member.read, _CHUNK):
-                size += len(chunk)
-                digest.update(chunk)
-                yield chunk
-        except _BROKEN as exc:
-            raise InvalidBundleError(_DAMAGED) from exc
-        finally:
-            if member is not None:
-                member.close()
+        async for chunk in read_member(self._zip, info):
+            size += len(chunk)
+            digest.update(chunk)
+            yield chunk
         if size != file.size or digest.hexdigest() != file.sha256:
             raise InvalidBundleError(_DAMAGED)
 

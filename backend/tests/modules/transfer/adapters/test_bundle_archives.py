@@ -148,9 +148,15 @@ def test_a_cut_off_zip_is_damaged() -> None:
 @pytest.mark.parametrize("missing", ["bundle.json", "manifest.json"])
 async def test_any_other_zip_is_not_ours(missing: str) -> None:
     """Both descriptions must be there."""
-    archive = _open(_zip({k: v for k, v in MEMBERS.items() if k != missing}))
+    data = _zip({k: v for k, v in MEMBERS.items() if k != missing})
     with pytest.raises(InvalidBundleError, match="not one Menagerist exported"):
-        await (archive.bundle() if missing == "bundle.json" else archive.manifest())
+        await _open(data).bundle()
+
+
+def test_a_spreadsheet_that_is_not_a_csv_says_what_to_do() -> None:
+    """A zip with neither a CSV nor a manifest is most likely this."""
+    with pytest.raises(InvalidBundleError, match="save it as a CSV first"):
+        _open(_zip({"discs.xlsx": b"x", "photos/a.jpg": b"x"}))
 
 
 async def test_the_manifest_must_match_what_is_there() -> None:

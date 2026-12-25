@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
 
     from app.modules.transfer.domain.bundle_archive import ArchivedFile, ArchiveManifest
+    from app.modules.transfer.domain.table_files import TableFile
 
 
 class BundleArchive(Protocol):
@@ -28,6 +29,40 @@ class BundleArchive(Protocol):
 
         The checksum is known only at the end, so check every file first.
         """
+        ...
+
+
+class TableArchive(Protocol):
+    """An uploaded zip of one CSV and the files its rows name, open for reading.
+
+    The names in it are the person's own and only ever looked up, never written to. It
+    raises `InvalidImportFileError` for a zip that is malformed or over a limit.
+    """
+
+    async def table(self) -> bytes:
+        """The CSV."""
+        ...
+
+    async def files(self) -> tuple[TableFile, ...]:
+        """Everything else in it."""
+        ...
+
+    def read(self, file: TableFile) -> AsyncGenerator[bytes]:
+        """Stream one file, failing at the end if it is damaged."""
+        ...
+
+
+class TableArchives(Protocol):
+    """Opens the zips people have uploaded with a CSV in them."""
+
+    async def holds_table(self, owner_id: uuid.UUID, import_id: uuid.UUID) -> bool:
+        """Whether a stored zip has a CSV, and is not one Menagerist exported."""
+        ...
+
+    def open(
+        self, owner_id: uuid.UUID, import_id: uuid.UUID
+    ) -> AbstractAsyncContextManager[TableArchive | None]:
+        """Open a stored zip, or give `None` when it is gone."""
         ...
 
 

@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
-from app.entrypoints.api.shared.bridges.transfer_media import build_media_pack_target
+from app.entrypoints.api.shared.bridges.transfer_media import (
+    build_media_pack_source,
+    build_media_pack_target,
+)
 from app.entrypoints.api.shared.bridges.transfer_places import get_place_lookup
 from app.entrypoints.api.shared.bridges.transfer_targets import (
     CollectionPackTarget,
@@ -26,17 +29,20 @@ from app.modules.transfer.adapters.scheduling.import_progress import (
 )
 from app.modules.transfer.adapters.storage.bundle_archives import LocalBundleArchives
 from app.modules.transfer.adapters.storage.local_import_files import import_file_store
+from app.modules.transfer.adapters.storage.table_archives import LocalTableArchives
 from app.modules.transfer.application.bundle_archives import (
     BundleTargets,
     ImportStoredBundle,
 )
 from app.modules.transfer.application.codecs import CodecRegistry
 from app.modules.transfer.application.item_import import ImportItems
+from app.modules.transfer.application.picture_attacher import PictureAttacher
 from app.modules.transfer.application.stored_imports import (
     ITEM_IMPORTS_JOB,
     RecordItemImportProgress,
     RunQueuedImports,
     RunQueuedImportsCommand,
+    TableUploads,
 )
 from app.platform.config.transfer import get_transfer_settings
 from app.platform.database import get_session_factory
@@ -68,11 +74,17 @@ def build_run_queued_imports(
             GraphPackTarget(build_graph_stores(session_factory), actor),
             progress,
             places=get_place_lookup(),
+            attacher=PictureAttacher(
+                build_media_pack_target(session_factory, actor),
+                build_media_pack_source(session_factory, actor),
+            ),
         )
 
     codecs = CodecRegistry([MenageristBundleCodec()])
-    archives = LocalBundleArchives(
-        import_file_store(), max_bytes=get_transfer_settings().max_file_size
+    local, max_bytes = import_file_store(), get_transfer_settings().max_file_size
+    archives = LocalBundleArchives(local, max_bytes=max_bytes)
+    uploads = TableUploads(
+        store, LocalTableArchives(local, max_bytes=max_bytes), max_bytes
     )
 
     def bundle_importer(actor: Actor, progress: ProgressReporter) -> ImportStoredBundle:
@@ -105,6 +117,7 @@ def build_run_queued_imports(
         lambda: create_transfer_uow(session_factory),
         guard,
         store,
+        uploads,
         build_import_actors(session_factory),
         importer,
         bundle_importer,
