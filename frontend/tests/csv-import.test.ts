@@ -13,7 +13,11 @@ import {
 	fieldTitles,
 	hasName,
 	bundleAddedText,
-	menageristFileType,
+	pictureProblemsText,
+	importText,
+	pictureTargets,
+	unusedText,
+	uploadType,
 	itemsToAdd,
 	keepColumn,
 	keptDetails,
@@ -514,7 +518,7 @@ describe('a file Menagerist exported', () => {
 		['records.csv', 'text/csv', null],
 		['records.csv', 'application/vnd.ms-excel', null]
 	])('%s (%s) is uploaded as %s', (name, type, expected) => {
-		expect(menageristFileType({ name, type })).toBe(expected);
+		expect(uploadType({ name, type })).toBe(expected);
 	});
 
 	it('says what was added, with its files', () => {
@@ -528,5 +532,73 @@ describe('a file Menagerist exported', () => {
 			'Added 3 items, with 1,200 pictures and files'
 		);
 		expect(bundleAddedText({ items_added: 0, connections_added: 0 })).toBe('Imported the file');
+	});
+});
+
+describe('a CSV zipped with its pictures', () => {
+	const scans: ItemImportFieldResponse = {
+		key: 'scans',
+		title: 'Scans',
+		kind: 'media',
+		multiple: false,
+		importable: true
+	};
+
+	it('offers the cover, files and picture fields only with a zip', () => {
+		const values = targetOptions([scans], false, true).map((o) => o.value);
+		expect(values).toEqual(['name', 'description', 'tags', '$cover', '$files', 'scans']);
+		const alone = targetOptions([{ ...scans, importable: false, reason: 'Zip it.' }]);
+		expect(alone.map((o) => o.value)).toEqual(['name', 'description', 'tags', 'scans']);
+		expect(alone.at(-1)).toMatchObject({ disabled: true, note: 'needs a zip with the files' });
+	});
+
+	it('does not recognise rows by a file name', () => {
+		const choices = ['name', '$cover', '$files', 'scans'].map((target) => ({
+			column: target,
+			target
+		}));
+		expect(keyColumns(choices, pictureTargets([scans]))).toEqual(['name']);
+	});
+
+	it('says what is left over and what cannot be used', () => {
+		expect(unusedText(0)).toBe('');
+		expect(unusedText(1)).toContain('1 other file in it is');
+		expect(unusedText(1200)).toContain('1,200 other files in it are');
+		expect(pictureProblemsText(1)).toContain('Its item is still added');
+		expect(pictureProblemsText(2)).toContain('Their items are still added');
+	});
+
+	it('says how many pictures were added', () => {
+		expect(addedText({ items_added: 2, connections_added: 0, files_added: 3 })).toBe(
+			'Added 2 items, with 3 pictures and files'
+		);
+		expect(addedText({ items_added: 0, connections_added: 0, files_added: 1 })).toBe(
+			'Added 1 picture or file'
+		);
+		expect(addedText({ items_added: 0, connections_added: 0 })).toBe(
+			'There was nothing new to add'
+		);
+	});
+
+	it('offers the pictures alone when there is nothing else', () => {
+		const plan = { ready: true, blockers: [], entities: [] };
+		expect(importText({ ...plan, pictures: { files: 2 } })).toBe('Add any new pictures and files');
+		expect(importText({ ...plan, pictures: null })).toBe('Add 0 items');
+		const joins = {
+			...plan,
+			entities: [
+				{
+					kind: 'connection',
+					ref: 'c1',
+					label: 'a to b',
+					action: 'create' as const,
+					changed: [],
+					kept: [],
+					deleted: false
+				}
+			],
+			pictures: { files: 2 }
+		};
+		expect(importText(joins)).toBe('Add 1 connection');
 	});
 });

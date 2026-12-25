@@ -15,6 +15,7 @@
 		loading = false,
 		error = null,
 		busy = false,
+		alsoAdds = false,
 		confirmLabel = 'Add',
 		busyLabel = 'Adding…',
 		cancelLabel = 'Cancel',
@@ -29,6 +30,8 @@
 		/** Why the preview could not be worked out. */
 		error?: string | null;
 		busy?: boolean;
+		/** Whether there is more to add than the plan lists, such as pictures for items you have. */
+		alsoAdds?: boolean;
 		confirmLabel?: string;
 		busyLabel?: string;
 		cancelLabel?: string;
@@ -117,7 +120,7 @@
 					{/each}
 				</ul>
 			</section>
-		{:else if !stuck && summary.updating.length === 0}
+		{:else if !stuck && !alsoAdds && summary.updating.length === 0}
 			<p class="text-sm text-muted-foreground">You already have everything here.</p>
 		{/if}
 		{#if summary.updating.length > 0}
@@ -231,7 +234,7 @@
 		>
 			{cancelLabel}
 		</Button>
-		{#if summary?.canAdd}
+		{#if summary?.canAdd || (alsoAdds && plan?.ready)}
 			<Button type="button" class="pointer-coarse:h-11" disabled={busy} onclick={onConfirm}>
 				{busy ? busyLabel : confirmLabel}
 			</Button>
