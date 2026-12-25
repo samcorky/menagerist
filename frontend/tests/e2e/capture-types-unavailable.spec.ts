@@ -29,6 +29,10 @@ test('says the type fields could not be loaded, and still saves the name', async
 	if (shots)
 		await capture.screenshot({ path: `${shots}/capture-types-${testInfo.project.name}.png` });
 
+	// Another try asks again; with the types still unavailable the notice stays.
+	await capture.getByRole('button', { name: 'Try again' }).click();
+	await expect(capture.getByText('The item types could not be loaded')).toBeVisible();
+
 	await capture.getByPlaceholder('Name…').fill(name);
 	await capture.getByRole('button', { name: /^Saving…$|^Save$/ }).click();
 	await expect(capture).toBeHidden();

@@ -132,14 +132,16 @@
 
 	// Types are read once a type is chosen, a code is scanned or a source has a match, to offer
 	// the type's fields and to name the type a match would set.
+	function readTypes() {
+		void loadItemTypes()
+			.then((all) => {
+				types = all;
+				typesFailed = false;
+			})
+			.catch(() => (typesFailed = true));
+	}
 	$effect(() => {
-		if (selectedType !== null || code !== null || matcher.matches.length > 0)
-			void loadItemTypes()
-				.then((all) => {
-					types = all;
-					typesFailed = false;
-				})
-				.catch(() => (typesFailed = true));
+		if (selectedType !== null || code !== null || matcher.matches.length > 0) readTypes();
 	});
 
 	// A scan, a typed name or another type looks at the sources.
@@ -334,6 +336,7 @@
 		selectedType = null;
 		stagedAsset = null;
 		code = null;
+		typesFailed = false;
 		void goto(resolve('/items/new'));
 	}
 
@@ -345,6 +348,7 @@
 	function resetState() {
 		name = '';
 		selectedType = null;
+		typesFailed = false;
 		if (stagedAsset) URL.revokeObjectURL(stagedAsset.previewUrl);
 		stagedAsset = null;
 		code = null;
@@ -433,6 +437,9 @@
 				<p class="text-sm text-muted-foreground" role="status">
 					The item types could not be loaded, so their fields are not offered. You can still save
 					the name and a photo.
+					<button type="button" class="underline underline-offset-2" onclick={readTypes}>
+						Try again
+					</button>
 				</p>
 			{/if}
 
