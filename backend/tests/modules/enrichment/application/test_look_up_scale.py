@@ -1,9 +1,8 @@
 """The lookup with many types, many matches and many people asking at once."""
 
 import asyncio
-import time
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.modules.enrichment.adapters.persistence.in_memory_collection_finding_repository import (  # noqa: E501
     InMemoryCollectionFindingRepository,
@@ -40,41 +39,56 @@ from app.shared_kernel.access_guard import InMemoryAccessGuard
 from app.shared_kernel.actor import Actor
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from app.modules.enrichment.domain.provider import Candidate
+
+type Records = Mapping[str, Mapping[str, tuple[str, Mapping[str, Any]]]]
 
 PEOPLE = [Actor(id=uuid.UUID(int=n), roles=frozenset({"member"})) for n in range(1, 26)]
 KINDS = ("movie", "tv", "person")
 TYPES_EACH = 120
-DELAY = 0.05
+# How long to wait for requests that never come: a failure, so it can be generous.
+GIVE_UP = 30
 
 
-class _Slow(InMemoryEnrichmentProvider):
-    """A source that takes a moment to answer, as an outside service does."""
+class _Together(InMemoryEnrichmentProvider):
+    """A source that answers only once `expected` requests are waiting for it.
+
+    Requests made one after another never get there, however fast the machine is, so
+    this shows that they overlap without timing them.
+    """
+
+    def __init__(self, info: ProviderInfo, records: Records, expected: int) -> None:
+        super().__init__(info, records)
+        self._all_here = asyncio.Barrier(expected)
 
     async def search(
         self, kind: str, text: str, *, limit: int = 10, offset: int = 0
     ) -> list[Candidate]:
-        """Wait, then answer as the in-memory source does."""
-        await asyncio.sleep(DELAY)
+        """Wait for the others, then answer as the in-memory source does."""
+        async with asyncio.timeout(GIVE_UP):
+            await self._all_here.wait()
         return await super().search(kind, text, limit=limit)
 
 
-def _source() -> _Slow:
+def _source(people: int = 1) -> _Together:
     info = ProviderInfo(
         key="films",
         label="Film database",
         kinds=tuple(RecordKind(key=kind, label=kind.title()) for kind in KINDS),
     )
-    return _Slow(
+    return _Together(
         info,
         {
             kind: {f"{kind}-{n}": (f"Matrix {n}", {}) for n in range(30)}
             for kind in KINDS
         },
+        expected=people * len(KINDS),
     )
 
 
-async def _world(provider: _Slow, people: list[Actor]) -> LookUpRecords:
+async def _world(provider: _Together, people: list[Actor]) -> LookUpRecords:
     repos = EnrichmentRepos(
         links=InMemoryEnrichmentLinkRepository(),
         type_sources=InMemoryTypeSourceRepository(),
@@ -113,29 +127,24 @@ async def test_hundreds_of_types_sharing_a_source_ask_it_once_for_each_kind() ->
 
 
 async def test_a_source_is_asked_for_all_kinds_together_not_one_after_another() -> None:
-    """Three kinds that each take a moment cost about one moment, not three."""
+    """The source answers none of the three kinds until it has been asked for all."""
     provider = _source()
     lookup = await _world(provider, PEOPLE[:1])
 
-    started = time.perf_counter()
-    await lookup.handle(LookUpRecordsQuery(text="matrix"), PEOPLE[0])
-    elapsed = time.perf_counter() - started
+    groups = await lookup.handle(LookUpRecordsQuery(text="matrix"), PEOPLE[0])
 
-    assert elapsed < DELAY * 2.5
+    assert len(groups) == len(KINDS)
 
 
 async def test_many_people_looking_up_at_once_each_see_their_own_types() -> None:
-    """Twenty-five people at once finish in about one moment, each with their own."""
-    provider = _source()
+    """Nobody waits for anyone else: all are asking before any is answered."""
+    provider = _source(people=len(PEOPLE))
     lookup = await _world(provider, PEOPLE)
 
-    started = time.perf_counter()
     answers = await asyncio.gather(
         *(lookup.handle(LookUpRecordsQuery(text="matrix"), person) for person in PEOPLE)
     )
-    elapsed = time.perf_counter() - started
 
-    assert elapsed < 1.0
     assert provider.calls == len(PEOPLE) * len(KINDS)
     for groups in answers:
         assert sum(len(g.type_ids) for g in groups) == TYPES_EACH
