@@ -50,6 +50,11 @@ function totalOf(response: Response | undefined): number | null {
 export class PagedList<T, P> {
 	/** Every row read so far (`append`), or the rows of the current page (`page`). */
 	rows = $state<T[]>([]);
+	/**
+	 * What the rows on screen were read for; null with none read yet. While `load` keeps the old
+	 * rows this is still the old request, so say why a row matched from here, not from the form.
+	 */
+	rowsFor = $state.raw<P | null>(null);
 	/** A page is being read. True until the first page has come back. */
 	loading = $state(true);
 	/** `append`: the read in flight is a further page, not the first page of a new load. */
@@ -101,6 +106,7 @@ export class PagedList<T, P> {
 			this.#restart = true;
 		} else {
 			this.rows = [];
+			this.rowsFor = null;
 			this.hasMore = false;
 			this.total = null;
 			this.pageIndex = 0;
@@ -123,6 +129,7 @@ export class PagedList<T, P> {
 		this.#starts = [0];
 		this.#failedRead = null;
 		this.rows = [];
+		this.rowsFor = null;
 		this.hasMore = false;
 		this.total = null;
 		this.pageIndex = 0;
@@ -240,6 +247,8 @@ export class PagedList<T, P> {
 
 	#accept(index: number, after: string | undefined, start: number, result: PageResult<T>): void {
 		const data = result.data ?? [];
+		// A newer `load` would have dropped this answer, so these are the params it was read with.
+		this.rowsFor = this.#params ?? null;
 		if (this.mode === 'append') {
 			this.rows = after === undefined ? data : [...this.rows, ...data];
 		} else {

@@ -141,3 +141,36 @@ test('a typo finds a collection by its name too', async ({ page, request }) => {
 		await page.setViewportSize({ width: 1280, height: 720 });
 	}
 });
+
+test('rows from before a search are not called a match while it is still running', async ({
+	page,
+	request
+}) => {
+	const name = uniqueName('Unrelated lamp');
+	const res = await request.post('/api/v1/nodes', { data: { name } });
+	expect(res.status(), await res.text()).toBe(201);
+	const { id } = (await res.json()) as { id: string };
+	let release: () => void = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/api/v1/nodes/search', async (route) => {
+		await held;
+		await route.continue();
+	});
+	try {
+		await page.goto('/items');
+		const lamp = page.getByRole('link', { name });
+		await expect(lamp).toBeVisible();
+
+		const asked = page.waitForRequest('**/api/v1/nodes/search');
+		await page.getByPlaceholder('Search your items…').fill('zeppelin');
+		await asked;
+		await expect(lamp).toBeVisible();
+		await expect(page.getByText('Close match for “zeppelin”')).toHaveCount(0);
+
+		release();
+		await expect(lamp).toHaveCount(0);
+	} finally {
+		release();
+		await request.delete(`/api/v1/nodes/${id}`);
+	}
+});

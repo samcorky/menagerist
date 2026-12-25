@@ -268,6 +268,7 @@ describe('PagedList.clear', () => {
 
 		const slow = list.load(null, { keepRows: true });
 		list.clear();
+		expect(list.rowsFor).toBeNull();
 		expect([list.rows.length, list.hasMore, list.total, list.loading]).toEqual([
 			0,
 			false,
@@ -395,12 +396,14 @@ describe('PagedList, in pages', () => {
 
 		const again = list.load({ q: 'x' }, { keepRows: true });
 		// Nothing has emptied or moved: the page is where it was until the new first page is in.
+		expect(list.rowsFor).toEqual({ q: '' });
 		expect(list.rows.map((r) => r.id)).toEqual(['r2', 'r3']);
 		expect([list.pageIndex, list.from, list.to, list.loading]).toEqual([1, 3, 4, true]);
 		await again;
 
 		expect(list.rows.map((r) => r.id)).toEqual(['r0', 'r1']);
 		expect([list.pageIndex, list.from, list.to, list.loading]).toEqual([0, 1, 2, false]);
+		expect(list.rowsFor).toEqual({ q: 'x' });
 		expect(calls.at(-1)).toEqual({ after: undefined, params: { q: 'x' } });
 		// The pages after it are read afresh: Next uses the new first page's cursor.
 		await list.next();

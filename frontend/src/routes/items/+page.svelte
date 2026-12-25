@@ -151,6 +151,8 @@
 	// filter or a sort, from the search (`readItems`). It owns the rows and the paging state.
 	const list = new PagedList<NodeResponse, ItemsRead>(readItems);
 	const items = $derived(list.rows);
+	// The search the rows shown came from: the old one while a new one is still running.
+	const rowsQ = $derived(list.rowsFor?.basics.q ?? '');
 	const loading = $derived(list.loading);
 	// The read in flight is a further page, not a new search, sort or filter.
 	const loadingMore = $derived(list.loadingMore);
@@ -823,10 +825,10 @@
 						showSourcePicture={showsSourcePicture(item.type, allCategories)}
 						look={cardLookOf(item.type, allCategories)}
 						typeColour={appearanceOf(item.type, allCategories).colour}
-						match={q
-							? (matchContext(item, schemaOf(item.type), q) ??
+						match={rowsQ
+							? (matchContext(item, schemaOf(item.type), rowsQ) ??
 								connectionMatchOf(item.matched_connection) ??
-								closeMatch(item, q))
+								closeMatch(item, rowsQ))
 							: null}
 						isExample={exampleItemIds.has(item.id)}
 					/>
@@ -851,10 +853,10 @@
 						showSourcePicture={showsSourcePicture(item.type, allCategories)}
 						look={cardLookOf(item.type, allCategories)}
 						typeColour={appearanceOf(item.type, allCategories).colour}
-						match={q
-							? (matchContext(item, schemaOf(item.type), q) ??
+						match={rowsQ
+							? (matchContext(item, schemaOf(item.type), rowsQ) ??
 								connectionMatchOf(item.matched_connection) ??
-								closeMatch(item, q))
+								closeMatch(item, rowsQ))
 							: null}
 						isExample={exampleItemIds.has(item.id)}
 					/>

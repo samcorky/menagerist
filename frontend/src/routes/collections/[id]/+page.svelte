@@ -224,6 +224,8 @@
 	// from the item list route, a smart one from the search (`readItems`).
 	const list = new PagedList<NodeResponse, CollectionRead>(readItems);
 	const items = $derived(list.rows);
+	// The search the rows shown came from: the old one while a new one is still running.
+	const rowsQ = $derived(list.rowsFor?.search ?? '');
 	const loading = $derived(list.loading);
 	const hasMore = $derived(list.hasMore);
 	// The first page of results has arrived; the exact count waits for it.
@@ -1591,10 +1593,10 @@
 								showSourcePicture={showsSourcePicture(item.type, itemTypes)}
 								look={cardLookOf(item.type, itemTypes)}
 								typeColour={appearanceOf(item.type, itemTypes).colour}
-								match={q
-									? (matchContext(item, schemaOf(item.type), q) ??
+								match={rowsQ
+									? (matchContext(item, schemaOf(item.type), rowsQ) ??
 										connectionMatchOf(item.matched_connection) ??
-										closeMatch(item, q))
+										closeMatch(item, rowsQ))
 									: null}
 								isExample={exampleItemIds.has(item.id)}
 							/>
@@ -1632,10 +1634,10 @@
 									showSourcePicture={showsSourcePicture(item.type, itemTypes)}
 									look={cardLookOf(item.type, itemTypes)}
 									typeColour={appearanceOf(item.type, itemTypes).colour}
-									match={q
-										? (matchContext(item, schemaOf(item.type), q) ??
+									match={rowsQ
+										? (matchContext(item, schemaOf(item.type), rowsQ) ??
 											connectionMatchOf(item.matched_connection) ??
-											closeMatch(item, q))
+											closeMatch(item, rowsQ))
 										: null}
 									isExample={exampleItemIds.has(item.id)}
 								/>
