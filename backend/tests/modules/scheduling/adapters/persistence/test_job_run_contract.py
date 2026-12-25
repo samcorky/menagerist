@@ -632,7 +632,7 @@ async def test_recent_runs_are_each_jobs_newest(harness: QueueHarness) -> None:
                 )
             )
 
-    recent = await harness.reader.recent_runs(["x", "y", "never-ran"], limit=2)
+    recent = await harness.reader.recent_runs(["x", "y", "never-ran", "x"], limit=2)
 
     assert {key: len(runs) for key, runs in recent.items()} == {
         "x": 2,

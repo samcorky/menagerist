@@ -21,6 +21,7 @@ from app.modules.settings.adapters.platform.deployment_catalogue import (
 )
 from app.modules.settings.application.settings_reader import CachedSettingsReader
 from app.modules.system.domain.readiness import CheckStatus
+from app.platform.config.backup import get_backup_settings
 from app.shared_kernel.jobs import JobDefinition
 
 if TYPE_CHECKING:
@@ -41,9 +42,14 @@ async def factory(postgres_url: str) -> AsyncIterator[async_sessionmaker[AsyncSe
 
 @pytest.mark.parametrize("jobs", [2, 20])
 async def test_the_check_runs_three_queries_for_any_number_of_jobs(
-    factory: async_sessionmaker[AsyncSession], jobs: int
+    factory: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    jobs: int,
 ) -> None:
     """One read each for the schedules, the recent runs and the run times."""
+    # A schedule the deployment sets is answered without reading the saved ones.
+    monkeypatch.delenv("MENAGERIST_BACKUP_SCHEDULE", raising=False)
+    get_backup_settings.cache_clear()
     check = SchedulerJobsCheck(
         factory,
         registry=JobRegistry(

@@ -71,7 +71,7 @@ class SqlAlchemyJobRunReader:
     ) -> dict[str, list[JobRun]]:
         """Look each job up in the history index, rather than ranking every run."""
         wanted = (
-            func.unnest(cast(list(job_keys), ARRAY(String)))
+            func.unnest(cast(list(set(job_keys)), ARRAY(String)))
             .table_valued("job_key")
             .render_derived(name="wanted")
         )

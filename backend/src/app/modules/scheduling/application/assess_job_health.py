@@ -182,10 +182,13 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
                     # Every job was read to the longest window, so cut back to its own.
                     runs=tuple(recent[job.job_key][: runs_examined(job)]),
                     times=times[job.job_key],
-                    due=await self._due(job, expression, now, request.timezone),
-                    interval=await self._interval(
-                        job, expression, now, request.timezone
-                    ),
+                    # Cron is the slow part, so a switched-off rule skips it.
+                    due=None
+                    if HealthRule.OVERDUE in request.disabled
+                    else await self._due(job, expression, now, request.timezone),
+                    interval=None
+                    if HealthRule.STALE in request.disabled
+                    else await self._interval(job, expression, now, request.timezone),
                 )
             )
         return facts
