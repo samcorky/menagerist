@@ -3465,3 +3465,24 @@ The 15 deployment-only settings that carried a unit in their name (sessions, dev
 **Requests across workers:** the web server runs several processes, so counts kept in one would show a fraction. `prometheus_client` multiprocess mode keeps each process's counts in a file in a shared directory and adds them on read. `menagerist serve` makes the directory (`MENAGERIST_API_METRICS_DIR`, alias `PROMETHEUS_MULTIPROC_DIR`, else a new `menagerist-metrics-` temporary folder) before Granian starts its workers, clears the client's `.db` files from it (only those, as it may be a shared mount) and removes a folder it made when it stops. The client reads only the one environment variable, so the setting is the Menagerist name and the client's is an alias, as `HTTP_PROXY` is. Instance figures use a separate registry, because custom collectors are not supported in multiprocess mode, and the two texts are joined. The directory is listed as the `metrics` storage area on the Status page while metrics are on (with a 1 MiB free-space minimum, as a memory-backed mount is small).
 
 **Left out:** outbound request counts by source, which need a counter in the outbound HTTP layer; a follow-up if wanted.
+
+## Job health is read once for all jobs, and its rules read nothing (2026-12-25)
+
+The scheduler rows of the Status page read the database for each job in turn: 44 queries and about 92 ms for 14 jobs, growing with every job, on the public readiness check too (#1578). It is now three queries for any number of jobs, and about 8 ms.
+
+- **Facts first, then rules.** `AssessJobHealth` loads a `JobFacts` for every job, with one read each for the schedules, the recent runs and the run times. A rule is a function over those facts in `domain/job_health.py`, so adding one adds no query. A test pins the three queries for 2 and for 20 jobs.
+- **Each job keeps its own window.** The runs are read to the longest window any job needs, then cut back per job. Without that, one job's long failure streak would bring another's old runs into view.
+- **One reader per question, not per job.** `ScheduleSource.schedules_for` answers every key from one settings reader, for this check and the Scheduled tasks list. The scheduler tick still reads each job's schedule on its own, after any wait for another worker's lock: read up front, a schedule saved during that wait would be undone.
+- **Most of the time was cron, not the database.** Finding the latest occurrence meant stepping forwards through the whole window, thousands of steps for a job that runs every few minutes. The end of the window is tried first. A search that starts inside a clock change can answer differently near its start, so a result close to it is not trusted.
+
+## A module can add its own job health rules, which only warn (2026-12-25)
+
+This finishes #341 and #1578, which waited for a rule that belongs to another module. The first is the backup module's: backups were switched off and the newest is over 30 days old. The stale check cannot see this, because it leaves a job alone while its schedule is off.
+
+- **On the job, not in a second registry.** `JobDefinition.advice` holds functions that take a `JobSituation` (the time, the schedule in force, the last success) and return a sentence or nothing. The job registry already carries every definition, and the types are in `shared_kernel/jobs.py`, so a module never imports scheduling.
+- **One row for all of them.** `scheduler:otherWarnings` counts and joins the sentences, so the page stays the same size. `other` in `MENAGERIST_SCHEDULER_DISABLED_HEALTH_RULES` switches the row off.
+- **They only warn, and only administrators' reports run them.** A rule may read its module's own data (the backup rule lists the backup files, because a backup made from the Backups page or the command line is not a job run), so the public probe skips them. If they could fail readiness, the public answer and the report could disagree, so a job that lists `other` in `fail_on` is refused.
+- **A rule cannot hold anything up.** The readiness checks share one database connection, so the rules run after it is released, each for three seconds at most. One that breaks or takes too long becomes a sentence naming the job, the error goes to the log, and the other rules still run.
+- **An instance that never made a backup hears nothing.** It may be backed up some other way. Thirty days leaves room to pause backups on purpose. The automatic backup before an upgrade does not count either way. If the backup job has succeeded before but no backup is left, that is said at once.
+- **The scheduler's clock is in the same row.** The schedule position never moves back, so after the server's clock was wrongly ahead no job starts until real time catches up, with nothing to say why. More than five minutes ahead is a warning.
+- **Not built:** a queue-depth rule, since the queue rows already report runs that have waited too long.

@@ -20,15 +20,17 @@ from app.modules.scheduling.adapters.platform.in_memory_schedule_source import (
     InMemoryScheduleSource,
 )
 from app.modules.scheduling.application.assess_job_health import (
+    AdvisedJob,
     AssessJobHealth,
     AssessJobHealthQuery,
     JobHealth,
 )
 from app.modules.scheduling.domain.job_run import JobRun, RunStatus
 from app.modules.scheduling.domain.registry import JobRegistry
+from app.modules.scheduling.domain.schedule_cursor import ScheduleCursor
 from app.shared_kernel.actor import SYSTEM_ACTOR, Actor
 from app.shared_kernel.errors import ForbiddenError
-from app.shared_kernel.jobs import HealthRule, JobDefinition, Lane
+from app.shared_kernel.jobs import HealthRule, JobDefinition, JobSituation, Lane
 
 NOW = datetime(2026, 10, 27, 12, tzinfo=UTC)
 # max_lateness (10 min) plus the default grace (5 min).
@@ -88,6 +90,12 @@ class Fixture:
         run.finished_at = finished_at
         self.store.save(run)
         return run
+
+    def look_until(self, moment: datetime) -> None:
+        """Pretend the scheduler has already looked for due jobs up to `moment`."""
+        self.store.cursors["backup"] = ScheduleCursor(
+            job_key="backup", expression=None, timezone="UTC", checked_until=moment
+        )
 
     async def assess(self, *disabled: HealthRule) -> JobHealth:
         """Assess every registered job at NOW, with some rules switched off."""
@@ -399,7 +407,11 @@ async def test_a_job_asks_to_fail_only_for_the_rules_it_names() -> None:
 
 async def test_nothing_is_escalated_when_no_job_has_the_problem() -> None:
     """Opting in changes nothing while the job is healthy."""
-    job = JobDefinition(job_key="backup", title="Backup", fail_on=frozenset(HealthRule))
+    job = JobDefinition(
+        job_key="backup",
+        title="Backup",
+        fail_on=frozenset(HealthRule) - {HealthRule.OTHER},
+    )
     fixture = Fixture(job)
     fixture.add()
 
@@ -408,7 +420,7 @@ async def test_nothing_is_escalated_when_no_job_has_the_problem() -> None:
 
 async def test_failing_stale_overdue_and_backlog_can_each_be_escalated() -> None:
     """Every rule has its own way of asking."""
-    every = frozenset(HealthRule)
+    every = frozenset(HealthRule) - {HealthRule.OTHER}
     failing = Fixture(JobDefinition(job_key="backup", title="B", fail_on=every))
     for hours in (1, 2, 3):
         failing.add(status=RunStatus.FAILED, age=timedelta(hours=hours))
@@ -437,3 +449,87 @@ async def test_failing_stale_overdue_and_backlog_can_each_be_escalated() -> None
     assert [b.escalate for b in failed.backlogs] == [True]
     assert HealthRule.STALE in (await stale.assess()).escalated
     assert HealthRule.OVERDUE in (await overdue.assess()).escalated
+
+
+async def test_each_job_is_judged_on_its_own_number_of_runs() -> None:
+    """Another job's longer streak does not bring older runs of this one into view."""
+    fixture = Fixture(BACKUP, JobDefinition(job_key="long", failure_streak=20))
+    fixture.add(
+        status=RunStatus.RUNNING,
+        age=timedelta(days=3),
+        started_at=NOW - timedelta(days=3),
+    )
+    for hours in range(1, 11):
+        fixture.add(age=timedelta(hours=hours))
+    assert (await fixture.assess()).stuck == ()
+
+
+async def test_no_registered_jobs_is_healthy() -> None:
+    """An empty catalogue has nothing to judge."""
+    fixture = Fixture()
+    fixture.use_case = AssessJobHealth(
+        InMemoryJobRunReader(fixture.store),
+        get_access_guard(),
+        JobRegistry(()),
+        InMemoryScheduleSource({}),
+        InMemoryScheduleEvaluator({}),
+    )
+    assert await fixture.assess() == JobHealth()
+
+
+async def _rule(_situation: JobSituation) -> str | None:
+    raise AssertionError("the assessment hands rules back and never runs them")
+
+
+ADVISED = JobDefinition(job_key="backup", schedule_key="backup.cron", advice=(_rule,))
+
+
+async def _advise(fixture: Fixture, *disabled: HealthRule) -> JobHealth:
+    return await fixture.use_case.handle(
+        AssessJobHealthQuery(
+            now=NOW, timezone="UTC", disabled=frozenset(disabled), advice=True
+        ),
+        SYSTEM_ACTOR,
+    )
+
+
+async def test_jobs_with_their_own_rules_are_handed_back() -> None:
+    """With the schedule in force and the last success; other jobs are left out."""
+    fixture = Fixture(ADVISED, PURGE)
+    fixture.add(finished_at=NOW)
+    assert (await _advise(fixture)).advised == (
+        AdvisedJob(
+            job=ADVISED,
+            situation=JobSituation(now=NOW, schedule="0 3 * * *", last_success=NOW),
+        ),
+    )
+
+
+async def test_modules_rules_only_when_asked_for_and_not_switched_off() -> None:
+    """The public probe does not ask, and an operator can turn them off."""
+    fixture = Fixture(ADVISED)
+    fixture.look_until(NOW + timedelta(days=1))
+    assert await fixture.assess() == JobHealth()
+    assert await _advise(fixture, HealthRule.OTHER) == JobHealth()
+
+
+@pytest.mark.parametrize(
+    ("ahead", "expected"),
+    [
+        (timedelta(minutes=-1), None),
+        (timedelta(minutes=5), None),
+        (timedelta(hours=2), timedelta(hours=2)),
+    ],
+)
+async def test_a_scheduler_ahead_of_the_clock_is_reported(
+    ahead: timedelta, expected: timedelta | None
+) -> None:
+    """A little skew between worker and server is fine; hours keep jobs from running."""
+    fixture = Fixture()
+    fixture.look_until(NOW + ahead)
+    assert (await _advise(fixture)).clock_ahead == expected
+
+
+async def test_a_scheduler_that_never_ticked_is_not_ahead() -> None:
+    """A fresh install has no position yet."""
+    assert (await _advise(Fixture())).clock_ahead is None

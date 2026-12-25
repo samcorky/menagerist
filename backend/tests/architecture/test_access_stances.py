@@ -42,6 +42,7 @@ EXPECTED_PUBLIC: frozenset[str] = frozenset(
 )
 EXPECTED_SYSTEM: frozenset[str] = frozenset(
     {
+        "backup.RemindBackupsOff",
         "collections.ClaimLegacyCollections",
         "collections.PurgeCollection",
         "collections.PurgeExpiredCollections",

@@ -3,10 +3,11 @@
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
     from datetime import datetime
     from uuid import UUID
 
-    from app.modules.scheduling.domain.job_run import JobRun
+    from app.modules.scheduling.domain.job_run import JobRun, RunTimes
 
 
 class JobRunReader(Protocol):
@@ -24,16 +25,18 @@ class JobRunReader(Protocol):
         """Return recent runs of one job, newest first."""
         ...
 
-    async def last_scheduled_for(self, job_key: str) -> datetime | None:
-        """Return the latest accepted scheduled occurrence, excluding manual runs."""
+    async def recent_runs(
+        self, job_keys: Collection[str], *, limit: int
+    ) -> dict[str, list[JobRun]]:
+        """Return the `limit` newest runs of each job, newest first, in one read."""
         ...
 
-    async def last_success(self, job_key: str) -> datetime | None:
-        """Return when the job last finished successfully, by schedule or by hand."""
+    async def run_times(self, job_keys: Collection[str]) -> dict[str, RunTimes]:
+        """Return the times that sum up each job's kept runs, in one read."""
         ...
 
-    async def first_run(self, job_key: str) -> datetime | None:
-        """Return when the oldest run still kept was created."""
+    async def checked_until(self, job_keys: Collection[str]) -> datetime | None:
+        """Return the latest moment the scheduler has looked up to for these jobs."""
         ...
 
     async def worker_alive(

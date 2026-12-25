@@ -96,15 +96,14 @@ class ListJobs(QueryHandler[JobRunReader, ListJobsQuery, Page[JobStatus]]):
     async def _handle(self, request: ListJobsQuery, actor: Actor) -> Page[JobStatus]:
         now = utc_instant(request.now)
         statuses: list[JobStatus] = []
+        schedules = await self._schedules.schedules_for(self._registry.schedule_keys())
         for job in self._registry.all():
             if not matches_text(
                 request.q, job.job_key, job.description, close=(job.title,)
             ):
                 continue
             expression = (
-                (await self._schedules.schedule_for(job.schedule_key) or None)
-                if job.schedule_key is not None
-                else None
+                schedules[job.schedule_key] if job.schedule_key is not None else None
             )
             next_run = (
                 await self._evaluator.next_fire(expression, request.timezone, after=now)
