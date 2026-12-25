@@ -22,6 +22,8 @@ API entrypoint settings.
 | `MENAGERIST_API_CORS_ORIGINS` | comma-separated list of origins | empty | `*` on its own | Deployment only | Browser origins; empty means same-origin, '*' means any origin. |
 | `MENAGERIST_API_FRONTEND_DIST_PATH` | path | unset | any | Deployment only | Built frontend directory; unset in API-only mode. |
 | `MENAGERIST_API_TRUSTED_PROXIES` | comma-separated list of IP addresses or networks | `127.0.0.1` | `*` on its own | Deployment only | Trusted proxy IPs/CIDRs (CSV); '*' trusts all peers. |
+| `MENAGERIST_API_METRICS_ENABLED` | true or false | `false` | any | Deployment only | Serve Prometheus metrics at `/api/v1/system/metrics`. Off by default. Reading them needs a personal access token an administrator gave the `system:metrics:read` permission. While off, the address answers 404. |
+| `MENAGERIST_API_METRICS_DIR` | path | unset | any | Deployment only | Where the web workers share their request counts while metrics are on. The Prometheus client's files in it are removed each time the server starts. Unset uses a new `menagerist-metrics-` directory in the system temporary directory, removed when the server stops; set it for a read-only container filesystem, to a writable or memory-backed mount. Also read from `PROMETHEUS_MULTIPROC_DIR`. |
 
 ## Account pictures
 

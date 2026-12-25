@@ -1,6 +1,8 @@
 from typing import TYPE_CHECKING
 
+import pytest
 import structlog
+from fastapi import APIRouter, FastAPI
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -81,3 +83,88 @@ def test_non_http_scope_passes_through_untouched() -> None:
         # middleware mishandled a non-"http" scope type, startup would fail here.
         response = client.get("/context")
         assert response.status_code == 200
+
+
+def _counted(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, int]]:
+    """Capture what the middleware reports for each API request."""
+    calls: list[tuple[str, str, int]] = []
+    monkeypatch.setattr(
+        "app.entrypoints.api.shared.http.request_context_middleware.record_request",
+        lambda method, route, status, seconds: calls.append((method, route, status)),
+    )
+    return calls
+
+
+def _nested_app() -> FastAPI:
+    """Routers that each add a prefix, as the real app's do."""
+    inner = APIRouter(prefix="/v1")
+
+    @inner.get("/things/{thing_id}")
+    async def thing(thing_id: str) -> dict[str, str]:
+        return {"id": thing_id}
+
+    @inner.get("/health/ping")
+    async def ping() -> dict[str, str]:
+        return {}
+
+    outer = APIRouter(prefix="/api")
+    outer.include_router(inner)
+    app = FastAPI()
+    app.include_router(outer)
+    app.add_middleware(RequestContextMiddleware)
+    return app
+
+
+def test_a_request_is_counted_under_its_full_route_pattern(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The label has the router prefixes and the parameter name, not the value."""
+    calls = _counted(monkeypatch)
+
+    TestClient(_nested_app()).get("/api/v1/things/abc-123")
+
+    assert calls == [("GET", "/api/v1/things/{thing_id}", 200)]
+
+
+def test_a_path_that_matches_no_route_is_one_label(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scanner cannot make new series by asking for new paths."""
+    calls = _counted(monkeypatch)
+    client = TestClient(_nested_app())
+
+    client.get("/api/v1/nothing-here-1")
+    client.get("/api/v1/nothing-here-2")
+
+    assert calls == [("GET", "unmatched", 404), ("GET", "unmatched", 404)]
+
+
+def test_probes_and_the_scrape_itself_are_not_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Health polling is noise and counting the scrape would change what it reads."""
+    calls = _counted(monkeypatch)
+    client = TestClient(_nested_app())
+
+    client.get("/api/v1/system/metrics")
+    client.get("/api/health/ready")
+    client.get("/not-the-api")
+
+    assert calls == []
+
+
+def test_a_failing_request_is_counted_as_a_server_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An exception that reaches the middleware counts as a 500."""
+    calls = _counted(monkeypatch)
+    app = _nested_app()
+
+    @app.get("/api/boom")
+    async def boom() -> None:
+        raise RuntimeError
+
+    with pytest.raises(RuntimeError):
+        TestClient(app).get("/api/boom")
+
+    assert calls == [("GET", "/api/boom", 500)]

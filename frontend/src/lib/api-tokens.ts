@@ -49,8 +49,13 @@ export const AREAS: TokenArea[] = [
 		label: 'Files',
 		read: ['transfer:bundle:read'],
 		write: ['transfer:bundle:import']
-	}
+	},
+	// Only an administrator can give it, so only an administrator's list has it.
+	{ id: 'metrics', label: 'Metrics', read: ['system:metrics:read'], write: [] }
 ];
+
+/** Chosen one by one in the Advanced view: the two presets do not hand these out. */
+const ADVANCED_ONLY = new Set(['system:metrics:read']);
 
 export type TokenPreset = 'read' | 'readWrite';
 export type AreaAccess = 'none' | 'read' | 'write';
@@ -63,7 +68,8 @@ export const TOKEN_PRESETS: Record<TokenPreset, string> = {
 
 /** The grantable permissions a preset gives, in the grantable list's order. */
 export function grantsForPreset(preset: TokenPreset, grantable: string[]): string[] {
-	return preset === 'read' ? grantable.filter((p) => p.endsWith(':read')) : [...grantable];
+	const offered = grantable.filter((p) => !ADVANCED_ONLY.has(p));
+	return preset === 'read' ? offered.filter((p) => p.endsWith(':read')) : offered;
 }
 
 /** The grantable permissions for the Advanced view's per-area choices; write includes read. */

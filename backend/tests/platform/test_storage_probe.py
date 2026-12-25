@@ -97,6 +97,19 @@ def test_storage_directories_lists_staging_only_when_configured(tmp_path: Path) 
     }
 
 
+def test_storage_directories_lists_the_metrics_directory_when_there_is_one(
+    tmp_path: Path,
+) -> None:
+    """The directory the workers share request counts in is checked like the rest."""
+    media = MediaSettings(storage_path=tmp_path / "media")
+    backups = BackupSettings(path=tmp_path / "backups")
+
+    directories = storage_directories(media, backups, metrics=tmp_path / "metrics")
+
+    assert directories["metrics"] == tmp_path / "metrics"
+    assert "metrics" not in storage_directories(media, backups)
+
+
 def test_storage_directories_include_avatars(tmp_path: Path) -> None:
     """Account pictures live in their own folder inside media and are checked too."""
     media = MediaSettings(storage_path=tmp_path / "media")

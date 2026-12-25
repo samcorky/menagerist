@@ -8,6 +8,7 @@ from app.entrypoints.api.shared.authorisation import (
     ADMIN_ONLY_ACTIONS,
     MEMBER_PERMISSIONS,
     TOKEN_GRANTABLE_PERMISSIONS,
+    TOKEN_ONLY_ADMIN_PERMISSIONS,
 )
 from app.entrypoints.api.shared.permissions import expand
 from app.modules.backup.application.import_user_archive import ImportUserArchive
@@ -67,8 +68,12 @@ def _needs(use_case: UseCaseType) -> str:
 
 def test_grantable_set_is_member_content_minus_backups() -> None:
     """Tokens get content permissions, never admin, backup or picture ones."""
-    assert TOKEN_GRANTABLE_PERMISSIONS <= MEMBER_PERMISSIONS
-    assert not TOKEN_GRANTABLE_PERMISSIONS & ADMIN_ONLY_ACTIONS
+    assert TOKEN_GRANTABLE_PERMISSIONS - TOKEN_ONLY_ADMIN_PERMISSIONS <= (
+        MEMBER_PERMISSIONS
+    )
+    assert TOKEN_GRANTABLE_PERMISSIONS & ADMIN_ONLY_ACTIONS == (
+        TOKEN_ONLY_ADMIN_PERMISSIONS
+    )
     assert not any(isinstance(p, BackupPermission) for p in TOKEN_GRANTABLE_PERMISSIONS)
     assert (
         MEMBER_PERMISSIONS
@@ -83,8 +88,14 @@ def test_grantable_set_is_member_content_minus_backups() -> None:
             CollectionPermission.COLLECTION_PURGE,
             IdentityPermission.VIEW_PICTURES,
         }
-        == TOKEN_GRANTABLE_PERMISSIONS
+        == TOKEN_GRANTABLE_PERMISSIONS - TOKEN_ONLY_ADMIN_PERMISSIONS
     )
+
+
+def test_only_metrics_is_an_administrator_permission_a_token_may_carry() -> None:
+    """A monitoring system cannot sign in, so it scrapes with a token."""
+    assert {p.value for p in TOKEN_ONLY_ADMIN_PERMISSIONS} == {"system:metrics:read"}
+    assert not TOKEN_ONLY_ADMIN_PERMISSIONS & MEMBER_PERMISSIONS
 
 
 def test_purges_are_held_by_members_but_never_grantable() -> None:

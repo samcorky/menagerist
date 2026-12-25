@@ -11,6 +11,7 @@ from app.entrypoints.api.shared.bridges.enrichment_queue_check import (
 from app.entrypoints.api.shared.bridges.enrichment_sources_check import (
     EnrichmentSourcesCheck,
 )
+from app.entrypoints.api.shared.bridges.metrics_reader import SqlMetricsReader
 from app.entrypoints.api.shared.bridges.scheduler_jobs_check import SchedulerJobsCheck
 from app.entrypoints.api.shared.bridges.scheduler_worker_check import (
     SchedulerWorkerCheck,
@@ -56,6 +57,7 @@ from app.modules.system.application.get_health import GetHealth
 from app.modules.system.application.get_health_ready import GetHealthReady
 from app.modules.system.application.get_health_ready_detail import GetHealthReadyDetail
 from app.modules.system.application.get_map_tiles import GetMapTiles
+from app.modules.system.application.get_metrics import GetMetrics, MetricsSources
 from app.modules.system.application.get_version import GetVersion
 from app.modules.system.application.get_version_detail import (
     GetVersionDetail,
@@ -82,7 +84,7 @@ from app.modules.system.domain.release import ReleaseChannel
 from app.modules.system.ports.area_lookup import AreaLookup
 from app.modules.system.ports.geocoder import Geocoder
 from app.platform.app_info import load_app_info
-from app.platform.config.api import get_api_settings
+from app.platform.config.api import get_api_settings, metrics_multiprocess_directory
 from app.platform.config.backup import get_backup_settings
 from app.platform.config.media import get_media_settings
 from app.platform.config.outbound_http import get_outbound_http_settings
@@ -103,6 +105,9 @@ def get_get_health_use_case(
     return GetHealth(guard)
 
 
+_METRICS_MIN_FREE_BYTES = 1024**2
+
+
 async def _storage_limits() -> dict[str, int]:
     """The free space each storage area must keep, in bytes, as last saved.
 
@@ -116,6 +121,8 @@ async def _storage_limits() -> dict[str, int]:
         "avatars": media,
         "backup": backup,
         "backupStaging": backup,
+        # Request counts are a few small files, so a small memory-backed mount is fine.
+        "metrics": _METRICS_MIN_FREE_BYTES,
     }
 
 
@@ -123,7 +130,11 @@ async def _storage_limits() -> dict[str, int]:
 def get_storage_check() -> StorageCheck:
     """Return the process-wide storage check and its cached probe results."""
     return StorageCheck(
-        storage_directories(get_media_settings(), get_backup_settings()),
+        storage_directories(
+            get_media_settings(),
+            get_backup_settings(),
+            metrics=metrics_multiprocess_directory(),
+        ),
         limits=_storage_limits,
     )
 
@@ -269,6 +280,29 @@ async def get_version_detail_sources(
             app_info=PackageAppInfoAdapter(),
             updates=SqlAlchemyUpdateCheckStore(session),
         )
+
+
+def get_get_metrics_use_case(
+    session_factory: Annotated[
+        async_sessionmaker[AsyncSession], Depends(get_session_factory)
+    ],
+    guard: Annotated[AccessGuard, Depends(get_access_guard)],
+) -> GetMetrics:
+    return GetMetrics(
+        MetricsSources(
+            reader=SqlMetricsReader(
+                session_factory,
+                lambda: storage_directories(
+                    get_media_settings(),
+                    get_backup_settings(),
+                    metrics=metrics_multiprocess_directory(),
+                ),
+            ),
+            app_info=PackageAppInfoAdapter(),
+            enabled=get_api_settings().metrics_enabled,
+        ),
+        guard,
+    )
 
 
 async def get_release_channel() -> ReleaseChannel:

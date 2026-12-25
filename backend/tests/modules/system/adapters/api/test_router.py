@@ -501,6 +501,7 @@ async def test_storage_limits_come_from_the_saved_settings(
         storage_directories(
             MediaSettings(storage_path=tmp_path),
             BackupSettings(path=tmp_path, staging_path=tmp_path),
+            metrics=tmp_path,
         )
     )
 
@@ -1042,6 +1043,7 @@ def test_system_operation_ids_are_unchanged() -> None:
         ("/api/v1/places/search", "post"): "look_up_places",
         ("/api/v1/places/address", "post"): "describe_place",
         ("/api/v1/places/outlines", "post"): "look_up_areas",
+        ("/api/v1/system/metrics", "get"): "get_metrics",
         ("/api/v1/system/version", "get"): "get_version",
         ("/api/v1/system/version/detail", "get"): "get_version_detail",
         ("/api/v1/system/version/check", "post"): "check_for_updates",

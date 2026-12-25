@@ -109,6 +109,40 @@ For example, a machine with 2 GB to spare for the database: `POSTGRES_MEM_LIMIT=
 
 `MENAGERIST_SERVER_WORKERS` is `auto` by default (or a number from `1` to `16`). `auto` follows the advice in [Granian's documentation](https://github.com/emmett-framework/granian), which Menagerist runs on: one worker per CPU core on a plain host, and one worker per container on Docker and Kubernetes, scaling by running more containers. So the Docker image runs one worker, and so does `serve --reload` for development. One worker already serves many requests at once, because it is asynchronous. Set a number to override it, for example on a many-core machine where you would rather not run several containers. Each worker can hold up to `MENAGERIST_DATABASE_POOL_SIZE` plus `MENAGERIST_DATABASE_MAX_OVERFLOW` database connections (5 and 10 by default, so 15), and the background worker the same again, so at startup the server reads Postgres' `max_connections` and logs a warning if the pools could exceed it; raise `POSTGRES_MAX_CONNECTIONS` with the workers, or lower the pool settings. A changed setting can take up to 5 seconds to reach every worker.
 
+## Prometheus metrics
+
+Menagerist can be scraped by [Prometheus](https://prometheus.io/). It is off by default: set `MENAGERIST_API_METRICS_ENABLED=true` (in `.env` with the Compose file) and recreate the stack. Until then `GET /api/v1/system/metrics` answers 404.
+
+Prometheus cannot sign in, so it reads the metrics with a personal access token. An administrator makes one under **Settings > Access tokens**, chooses **Advanced** and gives **Metrics** read access. Only an administrator can give it, and a token made by anyone else cannot read the metrics. Put the token in a file next to `prometheus.yml` and point the scrape at it:
+
+```yaml
+scrape_configs:
+  - job_name: menagerist
+    metrics_path: /api/v1/system/metrics
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/menagerist-token
+    static_configs:
+      - targets: ["menagerist.example.com"]
+```
+
+The metrics, all without a person, item or path in a label:
+
+| Metric                                                      | Meaning                                                                                                                                                                                             |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `menagerist_info{version}`                                  | The installed version, always 1.                                                                                                                                                                    |
+| `menagerist_http_requests_total{method,route,status_class}` | API requests, by route pattern such as `/api/v1/items/{item_id}` and status class (`2xx`). A path that matched no route counts as `unmatched`. Health probes and the scrape itself are not counted. |
+| `menagerist_http_request_duration_seconds{method,route}`    | A histogram of how long API requests took.                                                                                                                                                          |
+| `menagerist_job_runs{job,status}`                           | Kept scheduled-job runs. Old runs are pruned, so this is a gauge.                                                                                                                                   |
+| `menagerist_job_last_success_timestamp_seconds{job}`        | When each job last succeeded. Alert on `time() - ...` for a backup that has stopped.                                                                                                                |
+| `menagerist_worker_last_heartbeat_timestamp_seconds`        | When a scheduler worker last reported in. Missing until one has.                                                                                                                                    |
+| `menagerist_sign_in_locked{kind}`                           | Sign-in locks held now: `account`, `unknown_name` (guessing) and `address`.                                                                                                                         |
+| `menagerist_storage_free_bytes{area}`                       | Free space on the disk behind `media`, `backup` and the other storage areas.                                                                                                                        |
+| `menagerist_items`, `menagerist_users`                      | Items not in the bin, and people with an account.                                                                                                                                                   |
+| `menagerist_media_bytes`, `menagerist_database_bytes`       | Size of the stored original files, and of the database.                                                                                                                                             |
+
+Request counts are added up across the web workers. Each worker writes its counts to a small file in a directory that is emptied when the server starts: a new `menagerist-metrics-` folder in the system temporary directory by default, removed when the server stops. The Compose file needs no change: its `/tmp` is a memory-backed folder the container can write to, so the default works, and the counts start again from zero when the container restarts (they are not kept in `/data` or backed up). If you remove that `/tmp` mount, mount a writable (or memory-backed) directory instead and set `MENAGERIST_API_METRICS_DIR` to it. The Prometheus client's own `PROMETHEUS_MULTIPROC_DIR` is read too. The directory appears on the Status page as a storage area while metrics are on.
+
 ## Host folders must be writable by the container (Linux)
 
 The container runs as user `1000:1000`. The named volumes (`media-data`, `postgres-data`) are set up with the right owner by the image, but a folder on the host that Compose bind-mounts, such as `./backups` in `compose.yaml` or `./data/media` in the override below, is created by Docker as `root` if it does not exist yet on Linux. The app then cannot write to it, so backups fail with a permission error. Create the folders yourself before the first `docker compose up`:

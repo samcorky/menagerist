@@ -52565,6 +52565,137 @@
         "x-required-permission": "system:diagnostics:read"
       }
     },
+    "/api/v1/system/metrics": {
+      "get": {
+        "tags": [
+          "v1",
+          "System"
+        ],
+        "summary": "Prometheus metrics",
+        "description": "Report requests, scheduled-job runs, storage and totals (administrators).\n\nOff unless the deployment sets `MENAGERIST_API_METRICS_ENABLED`; then it answers\n404. Read it with a personal access token that has `system:metrics:read`, as a\nmonitoring system cannot sign in. Nothing is labelled by person, item or path.\n\n**Requires permission:** `system:metrics:read`",
+        "operationId": "get_metrics",
+        "responses": {
+          "200": {
+            "description": "Metrics in the Prometheus text format.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# HELP menagerist_info The installed version.\n# TYPE menagerist_info gauge\nmenagerist_info{version=\"1.2.3\"} 1.0\n# HELP menagerist_job_runs Kept scheduled-job runs, by job and state. Old runs are pruned.\n# TYPE menagerist_job_runs gauge\nmenagerist_job_runs{job=\"backup\",status=\"succeeded\"} 12.0\n# HELP menagerist_job_last_success_timestamp_seconds When each scheduled job last finished successfully.\n# TYPE menagerist_job_last_success_timestamp_seconds gauge\nmenagerist_job_last_success_timestamp_seconds{job=\"backup\"} 1.796094e+09\n# HELP menagerist_sign_in_locked Sign-in locks held now: accounts, unknown names and client addresses.\n# TYPE menagerist_sign_in_locked gauge\nmenagerist_sign_in_locked{kind=\"account\"} 0.0\nmenagerist_sign_in_locked{kind=\"unknown_name\"} 3.0\nmenagerist_sign_in_locked{kind=\"address\"} 1.0\n# HELP menagerist_worker_last_heartbeat_timestamp_seconds When a scheduler worker last reported in.\n# TYPE menagerist_worker_last_heartbeat_timestamp_seconds gauge\nmenagerist_worker_last_heartbeat_timestamp_seconds 1.798192e+09\n# HELP menagerist_storage_free_bytes Free space on the disk behind each storage area.\n# TYPE menagerist_storage_free_bytes gauge\nmenagerist_storage_free_bytes{area=\"media\"} 5.3687091e+10\n# HELP menagerist_items Items that are not in the bin.\n# TYPE menagerist_items gauge\nmenagerist_items 1523.0\n# HELP menagerist_users People with an account.\n# TYPE menagerist_users gauge\nmenagerist_users 2.0\n# HELP menagerist_media_bytes Size of the stored original files.\n# TYPE menagerist_media_bytes gauge\nmenagerist_media_bytes 2.147483648e+09\n# HELP menagerist_database_bytes Size of the database on disk.\n# TYPE menagerist_database_bytes gauge\nmenagerist_database_bytes 5.24288e+07\n# HELP menagerist_http_requests_total API requests handled, by method, route pattern and status class.\n# TYPE menagerist_http_requests_total counter\nmenagerist_http_requests_total{method=\"GET\",route=\"/api/v1/me\",status_class=\"2xx\"} 40.0\n# HELP menagerist_http_request_duration_seconds How long API requests took, by method and route pattern.\n# TYPE menagerist_http_request_duration_seconds histogram\nmenagerist_http_request_duration_seconds_bucket{le=\"0.005\",method=\"GET\",route=\"/api/v1/me\"} 0.0\nmenagerist_http_request_duration_seconds_bucket{le=\"0.01\",method=\"GET\",route=\"/api/v1/me\"} 0.0\nmenagerist_http_request_duration_seconds_bucket{le=\"0.025\",method=\"GET\",route=\"/api/v1/me\"} 12.0\nmenagerist_http_request_duration_seconds_bucket{le=\"0.05\",method=\"GET\",route=\"/api/v1/me\"} 31.0\nmenagerist_http_request_duration_seconds_bucket{le=\"0.1\",method=\"GET\",route=\"/api/v1/me\"} 38.0\nmenagerist_http_request_duration_seconds_bucket{le=\"0.25\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"0.5\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"1.0\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"2.5\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"5.0\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"10.0\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"30.0\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_bucket{le=\"+Inf\",method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_count{method=\"GET\",route=\"/api/v1/me\"} 40.0\nmenagerist_http_request_duration_seconds_sum{method=\"GET\",route=\"/api/v1/me\"} 1.37\n"
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session is no longer valid. A bearer token that is unknown, expired, revoked or whose owner is disabled is refused with problem type `invalid_token`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "not_signed_in": {
+                    "summary": "Not signed in",
+                    "value": {
+                      "type": "unauthenticated",
+                      "title": "SessionRequiredError",
+                      "status": 401,
+                      "detail": "Sign in to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/metrics"
+                    }
+                  },
+                  "setup_required": {
+                    "summary": "No account exists yet",
+                    "value": {
+                      "type": "setup_required",
+                      "title": "SetupRequiredError",
+                      "status": 401,
+                      "detail": "Create the first account to continue.",
+                      "instance": "https://menagerist.example/api/v1/system/metrics"
+                    }
+                  },
+                  "invalid_token": {
+                    "summary": "Bearer token not valid",
+                    "value": {
+                      "type": "invalid_token",
+                      "title": "InvalidApiTokenError",
+                      "status": 401,
+                      "detail": "The access token is not valid.",
+                      "instance": "https://menagerist.example/api/v1/system/metrics"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not permitted to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "ForbiddenError",
+                  "status": 403,
+                  "detail": "You do not have permission to do that.",
+                  "instance": "https://menagerist.example/api/v1/system/metrics"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The deployment has not turned metrics on, so there is nothing to read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "MetricsDisabledError",
+                  "status": 404,
+                  "detail": "Metrics are not turned on for this deployment.",
+                  "instance": "https://menagerist.example/api/v1/system/metrics"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error, or a step that gave way part-way. The detail is generic; the cause is only logged.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                },
+                "examples": {
+                  "internal_error": {
+                    "summary": "Server error",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unexpected error occurred.",
+                      "instance": "https://menagerist.example/api/v1/system/metrics"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "x-required-permission": "system:metrics:read"
+      }
+    },
     "/api/v1/system/version/check": {
       "post": {
         "tags": [
@@ -70795,7 +70926,8 @@
         "type": "string",
         "enum": [
           "system:diagnostics:read",
-          "system:release:check"
+          "system:release:check",
+          "system:metrics:read"
         ],
         "title": "SystemPermission",
         "description": "Permissions for operational detail the public probes leave out.\n\nValues read `<module>:<resource>:<action>`."

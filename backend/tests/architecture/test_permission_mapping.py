@@ -222,6 +222,7 @@ EXPECTED_PERMISSIONS: dict[str, str] = {
     "system.GetVersionDetail": "system:diagnostics:read",
     "system.RunBrowserCheck": "system:diagnostics:read",
     "system.CheckForUpdates": "system:release:check",
+    "system.GetMetrics": "system:metrics:read",
     "transfer.ExportBundle": "transfer:bundle:read",
     "transfer.GetCollectionExportOptions": "transfer:bundle:read",
     "transfer.ImportBundle": "transfer:bundle:import",
@@ -286,6 +287,7 @@ EXPECTED_CATALOGUE: frozenset[str] = frozenset(
         "settings:instance:read",
         "settings:instance:write",
         "system:diagnostics:read",
+        "system:metrics:read",
         "system:release:check",
         "transfer:bundle:import",
         "transfer:bundle:read",
@@ -329,6 +331,6 @@ def test_every_non_admin_permission_is_a_member_permission(name: str) -> None:
 
 
 def test_catalogue_is_pinned() -> None:
-    """The permission catalogue (18 admin-only, 27 member) changes deliberately."""
+    """The permission catalogue (19 admin-only, 27 member) changes deliberately."""
     assert {p.value for p in ALL_PERMISSIONS} == EXPECTED_CATALOGUE
-    assert len(EXPECTED_CATALOGUE) == 46
+    assert len(EXPECTED_CATALOGUE) == 47

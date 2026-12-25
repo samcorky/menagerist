@@ -27,12 +27,14 @@ def avatar_directory(media: MediaSettings) -> Path:
 
 
 def storage_directories(
-    media: MediaSettings, backup: BackupSettings
+    media: MediaSettings, backup: BackupSettings, *, metrics: Path | None = None
 ) -> dict[str, Path]:
     """The directories the app writes to, by name, for startup and readiness checks.
 
     The staging directory is listed only when one is configured: it is where a
-    restore keeps a copy of your media, so it needs room and write access too.
+    restore keeps a copy of your media, so it needs room and write access too. The
+    metrics directory, where the web workers share request counts, is listed only
+    while the server has one.
     """
     directories = {
         "media": media.storage_path,
@@ -41,6 +43,8 @@ def storage_directories(
     }
     if backup.staging_path is not None:
         directories["backupStaging"] = backup.staging_path
+    if metrics is not None:
+        directories["metrics"] = metrics
     return directories
 
 
