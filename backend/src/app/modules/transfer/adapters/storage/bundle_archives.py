@@ -185,6 +185,12 @@ class ZipBundleArchive:
         self._zip = open_zip(source)
         self._members = checked_members(self._zip, max_bytes)
         self._max_bytes = max_bytes
+        # Neither of the two zips that can be imported: this one, or a CSV's.
+        if MANIFEST_MEMBER not in self._members:
+            raise InvalidBundleError(
+                "This zip has no CSV in it, and is not one Menagerist exported. To "
+                + "import a spreadsheet with its pictures, save it as a CSV first."
+            )
         for name in self._members:
             if name not in {MANIFEST_MEMBER, BUNDLE_MEMBER} and not is_media_member(
                 name
