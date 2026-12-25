@@ -10,6 +10,7 @@ import time_machine
 from app.entrypoints.api.shared.bridges.scheduler_jobs_check import (
     ALL_KEYS,
     FAILING_KEY,
+    OTHER_KEY,
     OVERDUE_KEY,
     QUEUE_KEYS,
     STALE_KEY,
@@ -266,3 +267,40 @@ async def test_an_operator_can_let_jobs_fail_readiness(
     assert only_stale[STALE_KEY].status is CheckStatus.FAIL
     assert only_stale[FAILING_KEY].status is CheckStatus.WARN
     assert only_stale[OVERDUE_KEY].status is CheckStatus.PASS
+
+
+async def test_the_other_row_joins_every_sentence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The modules' warnings and the clock's share one row, which only ever warns."""
+    monkeypatch.setenv("MENAGERIST_SCHEDULER_FAIL_ON_JOB_HEALTH", "true")
+    get_scheduler_settings.cache_clear()
+    health = JobHealth(
+        advice=("Backups are switched off.",), clock_ahead=timedelta(hours=2)
+    )
+    row = (await _check(monkeypatch, health).run())[OTHER_KEY]
+    assert row.status is CheckStatus.WARN
+    assert (row.observed_value, row.observed_unit) == (2, "warnings")
+    assert row.output == (
+        "Backups are switched off. The scheduler has already checked times up to 2 h "
+        + "from now, so jobs due before then will not start. The server's clock may "
+        + "have been wrong."
+    )
+
+
+@pytest.mark.parametrize("advice", [True, False])
+async def test_the_modules_rules_are_asked_for_only_in_the_detailed_report(
+    monkeypatch: pytest.MonkeyPatch, advice: bool
+) -> None:
+    """The check passes its own setting on to the assessment."""
+    handle = AsyncMock(return_value=JobHealth())
+    monkeypatch.setattr(AssessJobHealth, "handle", handle)
+    await SchedulerJobsCheck(
+        MagicMock(),
+        registry=MagicMock(),
+        schedules=MagicMock(),
+        evaluator=MagicMock(),
+        advice=advice,
+    ).run()
+    assert handle.await_args is not None
+    assert handle.await_args.args[0].advice is advice

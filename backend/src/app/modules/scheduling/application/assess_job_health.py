@@ -1,8 +1,14 @@
-"""Find overdue, backlogged, stuck, failing and stale jobs for the status page."""
+"""Find overdue, backlogged, stuck, failing and stale jobs for the status page.
+
+A module can add rules of its own to a job (`JobDefinition.advice`); they run only when
+the query asks for them.
+"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, ClassVar
+
+import structlog
 
 from app.modules.scheduling.domain.job_health import (
     JobFacts,
@@ -17,7 +23,7 @@ from app.modules.scheduling.domain.job_run import utc_instant
 from app.modules.scheduling.ports.job_run_reader import JobRunReader
 from app.shared_kernel.access import Access, System
 from app.shared_kernel.cqrs import QueryHandler
-from app.shared_kernel.jobs import HealthRule, Lane
+from app.shared_kernel.jobs import HealthRule, JobSituation, Lane
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -33,6 +39,10 @@ if TYPE_CHECKING:
 _OVERDUE_LOOKBACK = timedelta(days=7)
 # How far back the two latest fires are looked for to measure a schedule's interval.
 _INTERVAL_LOOKBACK = timedelta(days=62)
+# How far the worker's clock may differ from this one before it is worth a warning.
+_CLOCK_SKEW = timedelta(minutes=5)
+
+logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -42,6 +52,8 @@ class AssessJobHealthQuery:
     now: datetime
     timezone: str
     disabled: frozenset[HealthRule] = frozenset()
+    # Also run the modules' own rules and the clock check, which may read more.
+    advice: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -71,6 +83,10 @@ class JobHealth:
     stale: tuple[str, ...] = ()
     # The rules where a job that has the problem asked for a failure, not a warning.
     escalated: frozenset[HealthRule] = frozenset()
+    # A sentence from each module's own rule that found something wrong.
+    advice: tuple[str, ...] = ()
+    # How far the scheduler is ahead of the clock, when that keeps jobs from starting.
+    clock_ahead: timedelta | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -90,6 +106,27 @@ _RULES: dict[HealthRule, Callable[[JobFacts], bool]] = {
     HealthRule.FAILING: is_failing,
     HealthRule.STALE: is_stale,
 }
+
+
+async def _advice(every: list[JobFacts]) -> tuple[str, ...]:
+    """Ask each module's own rules; one that breaks is reported, not raised."""
+    found: list[str] = []
+    for facts in every:
+        situation = JobSituation(
+            now=facts.now,
+            schedule=facts.schedule,
+            last_success=facts.times.last_success,
+        )
+        for rule in facts.job.advice:
+            try:
+                sentence = await rule(situation)
+            except Exception:
+                logger.exception("job advice failed", job_key=facts.job.job_key)
+                name = facts.job.title or facts.job.job_key
+                sentence = f"A check for {name} could not run."
+            if sentence:
+                found.append(sentence)
+    return tuple(found)
 
 
 def _backlogs(
@@ -133,7 +170,8 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
         escalated: set[HealthRule] = set()
         running: dict[Lane, str] = {}
         waiting: list[_Waiting] = []
-        for facts in await self._facts(request):
+        every = await self._facts(request)
+        for facts in every:
             job = facts.job
             name = job.title or job.job_key
             if facts.in_flight:
@@ -153,7 +191,10 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
                         escalate=HealthRule.BACKLOG in job.fail_on,
                     )
                 )
+        extra = request.advice and HealthRule.OTHER not in request.disabled
         return JobHealth(
+            advice=await _advice(every) if extra else (),
+            clock_ahead=await self._clock_ahead(request.now) if extra else None,
             overdue=tuple(found[HealthRule.OVERDUE]),
             backlogs=_backlogs(waiting, running),
             stuck=tuple(dict.fromkeys(found[HealthRule.STUCK])),
@@ -179,6 +220,7 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
                 JobFacts(
                     job=job,
                     now=now,
+                    schedule=expression,
                     # Every job was read to the longest window, so cut back to its own.
                     runs=tuple(recent[job.job_key][: runs_examined(job)]),
                     times=times[job.job_key],
@@ -192,6 +234,18 @@ class AssessJobHealth(QueryHandler[JobRunReader, AssessJobHealthQuery, JobHealth
                 )
             )
         return facts
+
+    async def _clock_ahead(self, now: datetime) -> timedelta | None:
+        """How far past now the scheduler has already looked, if that is no small skew.
+
+        The position never moves back, so after the clock was wrongly ahead nothing is
+        due until real time catches up.
+        """
+        position = await self._repos.checked_until()
+        if position is None:
+            return None
+        ahead = utc_instant(position) - utc_instant(now)
+        return ahead if ahead > _CLOCK_SKEW else None
 
     async def _due(
         self, job: JobDefinition, expression: str | None, now: datetime, timezone: str

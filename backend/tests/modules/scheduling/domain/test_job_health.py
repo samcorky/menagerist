@@ -6,6 +6,7 @@ import pytest
 
 from app.modules.scheduling.domain.job_health import JobFacts, is_stale, runs_examined
 from app.modules.scheduling.domain.job_run import RunTimes
+from app.shared_kernel.errors import ValidationError
 from app.shared_kernel.jobs import HealthRule, JobDefinition
 
 NOW = datetime(2026, 12, 22, 12, tzinfo=UTC)
@@ -84,6 +85,7 @@ def test_rule_names_are_stable() -> None:
         "stuck",
         "failing",
         "stale",
+        "other",
     }
 
 
@@ -92,3 +94,9 @@ def test_a_long_failure_streak_looks_further_back(streak: int, expected: int) ->
     """Ten runs, or room for the streak among runs with no outcome."""
     job = JobDefinition(job_key="x", failure_streak=streak)
     assert runs_examined(job) == expected
+
+
+def test_a_modules_own_rules_cannot_fail_readiness() -> None:
+    """The public probe never runs them, so the two answers could disagree."""
+    with pytest.raises(ValidationError):
+        JobDefinition(job_key="x", fail_on=frozenset({HealthRule.OTHER}))

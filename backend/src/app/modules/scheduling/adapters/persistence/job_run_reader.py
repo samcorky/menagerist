@@ -9,6 +9,7 @@ from sqlalchemy.orm import aliased
 from app.modules.scheduling.adapters.persistence.job_run_mapping import to_domain
 from app.modules.scheduling.adapters.persistence.models import (
     JobRunModel,
+    ScheduleCursorModel,
     WorkerHeartbeatModel,
 )
 from app.modules.scheduling.domain.errors import UnknownRunError
@@ -117,6 +118,12 @@ class SqlAlchemyJobRunReader:
                 last_scheduled_for=scheduled, last_success=success, first_run=first
             )
         return times
+
+    async def checked_until(self) -> datetime | None:
+        """Return the furthest schedule cursor."""
+        return await self._session.scalar(
+            select(func.max(ScheduleCursorModel.checked_until))
+        )
 
     async def worker_alive(
         self, since: datetime, *, worker_id: str | None = None

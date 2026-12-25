@@ -50,12 +50,14 @@ class SchedulerSettings(
     ] = "60 s"
 
     disabled_health_rules: CSV[
-        Literal["overdue", "backlog", "stuck", "failing", "stale"]
+        Literal["overdue", "backlog", "stuck", "failing", "stale", "other"]
     ] = Field(
         default=[],
         description=(
             "Job checks to switch off on the status page (CSV of overdue, backlog, "
-            + "stuck, failing, stale); a switched-off check always shows as passing."
+            + "stuck, failing, stale, other); a switched-off check always shows as "
+            + "passing. `other` is the warnings that single jobs add, such as backups "
+            + "left switched off, and the scheduler's clock check."
         ),
     )
 

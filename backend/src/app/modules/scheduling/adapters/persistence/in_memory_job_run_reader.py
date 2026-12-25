@@ -67,6 +67,13 @@ class InMemoryJobRunReader:
             first_run=min((r.created_at for r in runs), default=None),
         )
 
+    async def checked_until(self) -> datetime | None:
+        """Return the furthest schedule cursor."""
+        return max(
+            (cursor.checked_until for cursor in self._store.cursors.values()),
+            default=None,
+        )
+
     async def worker_alive(
         self, since: datetime, *, worker_id: str | None = None
     ) -> bool:

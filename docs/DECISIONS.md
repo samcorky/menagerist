@@ -3474,3 +3474,15 @@ The scheduler rows of the Status page read the database for each job in turn: 44
 - **Each job keeps its own window.** The runs are read to the longest window any job needs, then cut back per job. Without that, one job's long failure streak would bring another's old runs into view.
 - **One reader per question, not per job.** `ScheduleSource.schedules_for` answers every key from one settings reader, for this check and the Scheduled tasks list. The scheduler tick still reads each job's schedule on its own, after any wait for another worker's lock: read up front, a schedule saved during that wait would be undone.
 - **Most of the time was cron, not the database.** Finding the latest occurrence meant stepping forwards through the whole window, thousands of steps for a job that runs every few minutes. The end of the window is tried first. A search that starts inside a clock change can answer differently near its start, so a result close to it is not trusted.
+
+## A module can add its own job health rules, which only warn (2026-12-25)
+
+This finishes #341 and #1578, which waited for a rule that belongs to another module. The first is the backup module's: backups were switched off and the newest is over 30 days old. The stale check cannot see this, because it leaves a job alone while its schedule is off.
+
+- **On the job, not in a second registry.** `JobDefinition.advice` holds functions that take a `JobSituation` (the time, the schedule in force, the last success) and return a sentence or nothing. The job registry already carries every definition, and the types are in `shared_kernel/jobs.py`, so a module never imports scheduling.
+- **One row for all of them.** `scheduler:otherWarnings` counts and joins the sentences, so the page stays the same size. `other` in `MENAGERIST_SCHEDULER_DISABLED_HEALTH_RULES` switches the row off.
+- **They only warn, and only administrators' reports run them.** A rule may read its module's own data (the backup rule lists the backup files, because a backup made from the Backups page or the command line is not a job run), so the public probe skips them. If they could fail readiness, the public answer and the report could disagree, so a job that lists `other` in `fail_on` is refused.
+- **A rule that breaks is one more sentence,** naming the job. The error goes to the log and the other rules still run.
+- **An instance that never made a backup hears nothing.** It may be backed up some other way. Thirty days leaves room to pause backups on purpose.
+- **The scheduler's clock is in the same row.** The schedule position never moves back, so after the server's clock was wrongly ahead no job starts until real time catches up, with nothing to say why. More than five minutes ahead is a warning.
+- **Not built:** a queue-depth rule, since the queue rows already report runs that have waited too long.

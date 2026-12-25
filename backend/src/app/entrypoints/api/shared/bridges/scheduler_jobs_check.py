@@ -44,11 +44,19 @@ OVERDUE_KEY = "scheduler:overdueJobs"
 STUCK_KEY = "scheduler:stuckJobs"
 FAILING_KEY = "scheduler:failingJobs"
 STALE_KEY = "scheduler:staleJobs"
+OTHER_KEY = "scheduler:otherWarnings"
 QUEUE_KEYS = {
     Lane.DEFAULT: "scheduler:defaultQueue",
     Lane.HEAVY: "scheduler:heavyQueue",
 }
-ALL_KEYS = (OVERDUE_KEY, *QUEUE_KEYS.values(), STUCK_KEY, FAILING_KEY, STALE_KEY)
+ALL_KEYS = (
+    OVERDUE_KEY,
+    *QUEUE_KEYS.values(),
+    STUCK_KEY,
+    FAILING_KEY,
+    STALE_KEY,
+    OTHER_KEY,
+)
 # Where the rows point: the one page that lists the jobs (there is no per-job view yet).
 SCHEDULED_TASKS_PATH = "/admin/scheduled-tasks"
 
@@ -94,7 +102,14 @@ class SchedulerJobsCheck:
         schedules: ScheduleSource | None = None,
         evaluator: ScheduleEvaluator | None = None,
         public_origin: str | None = None,
+        advice: bool = False,
     ) -> None:
+        """Assess with the process's own jobs unless given others.
+
+        `advice` also runs the modules' own rules, which only the administrators'
+        report shows.
+        """
+        self._advice = advice
         self._public_origin = public_origin
         self._factory = factory
         self._registry = registry
@@ -120,6 +135,7 @@ class SchedulerJobsCheck:
                             HealthRule(rule)
                             for rule in get_scheduler_settings().disabled_health_rules
                         ),
+                        advice=self._advice,
                     ),
                     SYSTEM_ACTOR,
                 )
@@ -132,7 +148,7 @@ class SchedulerJobsCheck:
                 key: CheckObservation(
                     component_type="component",
                     observed_value="unknown",
-                    observed_unit="jobs",
+                    observed_unit="warnings" if key == OTHER_KEY else "jobs",
                     status=CheckStatus.WARN,
                     time=now,
                     output="Job health could not be checked.",
@@ -154,14 +170,18 @@ class SchedulerJobsCheck:
         )
 
         def row(
-            count: int, output: str | None, *, fails: bool = False
+            count: int,
+            output: str | None,
+            *,
+            fails: bool = False,
+            unit: str = "jobs",
         ) -> CheckObservation:
             # A failure only where a job asked for one and the operator allows it.
             problem = CheckStatus.FAIL if fails and fail_allowed else CheckStatus.WARN
             return CheckObservation(
                 component_type="component",
                 observed_value=count,
-                observed_unit="jobs",
+                observed_unit=unit,
                 status=problem if count else CheckStatus.PASS,
                 time=now,
                 output=output if count else None,
@@ -191,6 +211,14 @@ class SchedulerJobsCheck:
                 fails=HealthRule.STALE in health.escalated,
             ),
         }
+        other = list(health.advice)
+        if health.clock_ahead is not None:
+            other.append(
+                "The scheduler has already checked times up to "
+                + f"{_duration(health.clock_ahead)} from now, so jobs due before then "
+                + "will not start. The server's clock may have been wrong."
+            )
+        rows[OTHER_KEY] = row(len(other), " ".join(other), unit="warnings")
         backlogs = {backlog.lane: backlog for backlog in health.backlogs}
         for lane, key in QUEUE_KEYS.items():
             backlog = backlogs.get(lane)

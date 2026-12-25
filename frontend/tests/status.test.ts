@@ -217,6 +217,8 @@ describe('formatObservedValue for the outbound proxy', () => {
 		expect(formatObservedValue(0, 'jobs')).toBe('None');
 		expect(formatObservedValue(1, 'jobs')).toBe('1 job');
 		expect(formatObservedValue(3, 'jobs')).toBe('3 jobs');
+		expect(formatObservedValue(0, 'warnings')).toBe('None');
+		expect(formatObservedValue(1, 'warnings')).toBe('1 warning');
 	});
 
 	it('counts sign-in locks', () => {

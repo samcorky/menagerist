@@ -117,6 +117,10 @@ export function formatObservedValue(value: unknown, unit: string | null | undefi
 		if (value === 0) return 'None';
 		return `${value} ${value === 1 ? 'job' : 'jobs'}`;
 	}
+	if (unit === 'warnings') {
+		if (value === 0) return 'None';
+		return `${value} ${value === 1 ? 'warning' : 'warnings'}`;
+	}
 	if (unit === 'locked') return value === 0 ? 'None locked' : `${value} locked`;
 	if (unit === 'runs') return value === 0 ? 'None waiting' : `${value} waiting`;
 	if (unit === 'exempt hosts') {
