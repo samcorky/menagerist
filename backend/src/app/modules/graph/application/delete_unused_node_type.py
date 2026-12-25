@@ -9,6 +9,7 @@ from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.record_history import record_type_deleted
 from app.modules.graph.application.type_scope import owner_scope
 from app.modules.graph.domain.errors import NodeTypeInUseError, NodeTypeNotFoundError
+from app.modules.graph.domain.history import ChangeCause
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -24,6 +25,10 @@ class DeleteUnusedNodeTypeCommand:
     """Request to soft-delete a node type only if no item uses it."""
 
     node_type_id: uuid.UUID
+    # Set by an undo: why, which run and which entry it puts back.
+    cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
+    undoes: uuid.UUID | None = None
 
 
 class DeleteUnusedNodeType(
@@ -64,6 +69,13 @@ class DeleteUnusedNodeType(
                 )
             node_type.soft_delete()
             await repos.node_types.save(node_type)
-            await record_type_deleted(repos, node_type, actor)
+            await record_type_deleted(
+                repos,
+                node_type,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+                undoes=command.undoes,
+            )
             await self._uow.commit()
         logger.info("unused node type deleted", node_type_id=command.node_type_id)

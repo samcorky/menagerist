@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -47,6 +48,7 @@ class CreateNodeTypeCommand:
     parent: str | None = field(default=None)
     settings: TypeSettings | None = field(default=None)
     cause: ChangeCause = field(default=ChangeCause.EDIT)
+    run_id: uuid.UUID | None = None
 
 
 class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, NodeType]):
@@ -111,7 +113,13 @@ class CreateNodeType(CommandHandler[GraphUnitOfWork, CreateNodeTypeCommand, Node
             if attributes_schema is not None:
                 check_meta_shape(attributes_schema, inherited=inherited)
             await repos.node_types.add(node_type)
-            await record_type_created(repos, node_type, actor, cause=command.cause)
+            await record_type_created(
+                repos,
+                node_type,
+                actor,
+                cause=command.cause,
+                run_id=command.run_id,
+            )
             await self._uow.commit()
             created = await with_inherited(repos, node_type, scope=self.scope(actor))
         logger.info("node type created", node_type_id=node_type.id, slug=command.slug)

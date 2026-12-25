@@ -163,7 +163,9 @@ class Instance:
     async def drain(self) -> None:
         """Run the worker's job over this instance's queue."""
 
-        def importer(actor: Actor, progress: ProgressReporter) -> ImportItems:
+        def importer(
+            actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
+        ) -> ImportItems:
             targets = self.shared.targets(actor)
             return ImportItems(
                 self._uow(),
@@ -174,7 +176,7 @@ class Instance:
             )
 
         def bundle_importer(
-            actor: Actor, progress: ProgressReporter
+            actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
         ) -> ImportStoredBundle:
             targets = self.shared.targets(actor)
             return ImportStoredBundle(

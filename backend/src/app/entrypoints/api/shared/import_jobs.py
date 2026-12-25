@@ -7,6 +7,9 @@ of theirs, so the job is composed here rather than in the transfer module.
 from typing import TYPE_CHECKING, Final
 
 from app.entrypoints.api.shared.access_guard import get_access_guard
+from app.entrypoints.api.shared.bridges.collection_history import (
+    build_collection_history,
+)
 from app.entrypoints.api.shared.bridges.import_actors import build_import_actors
 from app.entrypoints.api.shared.bridges.transfer_media import (
     build_media_pack_source,
@@ -66,16 +69,18 @@ def build_run_queued_imports(
     """The drain, with each import built over its owner's targets."""
     guard = get_access_guard()
 
-    def importer(actor: Actor, progress: ProgressReporter) -> ImportItems:
+    def importer(
+        actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
+    ) -> ImportItems:
         return ImportItems(
             create_transfer_uow(session_factory),
             guard,
             PresetPackTarget(build_preset_stores(session_factory), actor),
-            GraphPackTarget(build_graph_stores(session_factory), actor),
+            GraphPackTarget(build_graph_stores(session_factory), actor, run_id=run_id),
             progress,
             places=get_place_lookup(),
             attacher=PictureAttacher(
-                build_media_pack_target(session_factory, actor),
+                build_media_pack_target(session_factory, actor, run_id),
                 build_media_pack_source(session_factory, actor),
             ),
         )
@@ -87,19 +92,25 @@ def build_run_queued_imports(
         store, LocalTableArchives(local, max_bytes=max_bytes), max_bytes
     )
 
-    def bundle_importer(actor: Actor, progress: ProgressReporter) -> ImportStoredBundle:
+    def bundle_importer(
+        actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
+    ) -> ImportStoredBundle:
         return ImportStoredBundle(
             guard,
             archives,
             codecs,
             BundleTargets(
                 presets=PresetPackTarget(build_preset_stores(session_factory), actor),
-                graph=GraphPackTarget(build_graph_stores(session_factory), actor),
+                graph=GraphPackTarget(
+                    build_graph_stores(session_factory), actor, run_id=run_id
+                ),
                 collections=CollectionPackTarget(
-                    build_collection_stores(session_factory), actor
+                    build_collection_stores(session_factory, build_collection_history),
+                    actor,
+                    run_id=run_id,
                 ),
             ),
-            build_media_pack_target(session_factory, actor),
+            build_media_pack_target(session_factory, actor, run_id),
             progress,
         )
 

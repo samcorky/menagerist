@@ -1635,7 +1635,7 @@ class HistoryEntryResponse(BaseModel):
         + "system."
     )
     run_id: uuid.UUID | None = Field(
-        description="Shared by the entries of one bulk action; null otherwise."
+        description="Shared by the entries of one bulk action or import; else null."
     )
     changes: dict[str, dict[str, Any]] = Field(
         description="Each changed value with what it was (`old`) and became (`new`); "

@@ -57,6 +57,7 @@ if TYPE_CHECKING:
 
     from app.modules.examples.ports.cover_renderer import CoverRenderer
     from app.modules.graph.ports.unit_of_work import GraphRepos
+    from app.modules.media.ports.item_history import ItemHistory
     from app.shared_kernel.access_guard import AccessGuard
 
 
@@ -104,8 +105,9 @@ def in_memory_cover_stores(
 
 def build_cover_stores(
     session_factory: async_sessionmaker[AsyncSession],
+    history: Callable[[AsyncSession], ItemHistory] | None = None,
 ) -> CoverStores:
-    """Stores over Postgres sessions."""
+    """Stores over Postgres sessions; `history` records each file, if given."""
 
     @asynccontextmanager
     async def read() -> AsyncIterator[MediaRepos]:
@@ -118,7 +120,9 @@ def build_cover_stores(
             yield GraphAttachTargetAccess(build_graph_repos(session))
 
     return CoverStores(
-        uow=lambda: create_media_uow(session_factory), read=read, targets=targets
+        uow=lambda: create_media_uow(session_factory, history),
+        read=read,
+        targets=targets,
     )
 
 

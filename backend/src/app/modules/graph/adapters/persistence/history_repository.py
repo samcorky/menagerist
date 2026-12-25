@@ -166,13 +166,16 @@ class SqlAlchemyHistoryRepository:
     ) -> builtins.list[ChangeCount]:
         """How many items changed after `since` in ways the person did not make."""
         # `is_news` in SQL: a token's change is news; so is any but their own edit,
-        # which is an edit, or an enrichment of one item. A test holds the two together.
+        # which is an edit, or an enrichment or undo of one. A test holds the two
+        # together.
         own_edit = and_(
             not_(HistoryEntryModel.via_token),
             or_(
                 HistoryEntryModel.cause == ChangeCause.EDIT.value,
                 and_(
-                    HistoryEntryModel.cause == ChangeCause.ENRICHMENT.value,
+                    HistoryEntryModel.cause.in_(
+                        (ChangeCause.ENRICHMENT.value, ChangeCause.UNDO.value)
+                    ),
                     HistoryEntryModel.run_id.is_(None),
                 ),
             ),

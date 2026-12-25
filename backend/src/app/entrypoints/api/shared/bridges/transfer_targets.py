@@ -61,6 +61,7 @@ from app.modules.collections.application.purge_item_memberships import (
     PurgeItemMembershipsCommand,
 )
 from app.modules.collections.domain.collection import CollectionKind
+from app.modules.collections.domain.collection_history import CollectionCause
 from app.modules.collections.domain.errors import (
     CollectionKindError,
     CollectionNotFoundError,
@@ -209,6 +210,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+    from app.modules.collections.ports.collection_history import CollectionHistory
     from app.modules.graph.domain.edge_type import Holder
     from app.modules.transfer.domain.tabular import FieldSpec
     from app.shared_kernel.access_guard import AccessGuard
@@ -425,8 +427,9 @@ def build_graph_stores(
 
 def build_collection_stores(
     session_factory: async_sessionmaker[AsyncSession],
+    history: Callable[[AsyncSession], CollectionHistory] | None = None,
 ) -> CollectionStores:
-    """Stores over Postgres sessions."""
+    """Stores over Postgres sessions; `history` records each change, if given."""
 
     @asynccontextmanager
     async def read() -> AsyncIterator[CollectionsRepos]:
@@ -450,7 +453,7 @@ def build_collection_stores(
             yield GraphConnectionLookup(build_search_graph_repos(session))
 
     return CollectionStores(
-        uow=lambda: create_collections_uow(session_factory),
+        uow=lambda: create_collections_uow(session_factory, history),
         read=read,
         items=items,
         checker=checker,
@@ -726,12 +729,19 @@ class GraphPackTarget:
     """Implements `GraphTarget` with the graph use cases, run as `actor`.
 
     Items, connections and types are the actor's own. A type is removed as the system
-    actor, by id from the actor's own installation, after the in-use check.
+    actor, by id from the actor's own installation, after the in-use check. The
+    history of what it does names `run_id`, so an import can be undone.
     """
 
     def __init__(
-        self, stores: GraphStores, actor: Actor, *, access: AccessGuard | None = None
+        self,
+        stores: GraphStores,
+        actor: Actor,
+        *,
+        access: AccessGuard | None = None,
+        run_id: uuid.UUID | None = None,
     ) -> None:
+        self._run_id = run_id
         self._stores = stores
         self._actor = actor
         self._access = access or get_access_guard()
@@ -794,6 +804,7 @@ class GraphPackTarget:
             target_types=spec.target_types,
             parent=parent_slug,
             cause=ChangeCause.IMPORT,
+            run_id=self._run_id,
         )
         async with self._stores.choice_lists(self._scope) as source:
             edge_type = await CreateEdgeType(
@@ -819,6 +830,7 @@ class GraphPackTarget:
             parent=parent_slug,
             settings=TypeSettings.from_stored(spec.settings),
             cause=ChangeCause.IMPORT,
+            run_id=self._run_id,
         )
         async with self._stores.choice_lists(self._scope) as source:
             node_type = await CreateNodeType(
@@ -1014,6 +1026,7 @@ class GraphPackTarget:
             tags=list(spec.tags),
             extra_schema=spec.extra_schema,
             cause=ChangeCause.IMPORT,
+            run_id=self._run_id,
         )
         async with self._stores.choice_lists(self._scope) as source:
             node = await CreateNode(self._stores.uow(), self._access, source).handle(
@@ -1024,7 +1037,10 @@ class GraphPackTarget:
     async def delete_item(self, item_id: uuid.UUID) -> None:
         """Soft-delete the item, as deleting it by hand does."""
         await DeleteNode(self._stores.uow(), self._access).handle(
-            DeleteNodeCommand(node_id=item_id), self._actor
+            DeleteNodeCommand(
+                node_id=item_id, cause=ChangeCause.IMPORT, run_id=self._run_id
+            ),
+            self._actor,
         )
 
     async def update_item(self, item_id: uuid.UUID, changes: Mapping[str, Any]) -> None:
@@ -1050,6 +1066,7 @@ class GraphPackTarget:
             attributes=attributes,
             tags=None if tags is None else list(tags),
             cause=ChangeCause.IMPORT,
+            run_id=self._run_id,
         )
         async with self._stores.choice_lists(self._scope) as source:
             await UpdateNode(self._stores.uow(), self._access, source).handle(
@@ -1071,6 +1088,7 @@ class GraphPackTarget:
             type=type_slug,
             attributes=spec.attributes,
             cause=ChangeCause.IMPORT,
+            run_id=self._run_id,
         )
         async with self._stores.choice_lists(self._scope) as source:
             edge = await CreateEdge(self._stores.uow(), self._access, source).handle(
@@ -1242,7 +1260,9 @@ class CollectionPackTarget:
         actor: Actor,
         *,
         access: AccessGuard | None = None,
+        run_id: uuid.UUID | None = None,
     ) -> None:
+        self._run_id = run_id
         self._stores = stores
         self._actor = actor
         self._access = access or get_access_guard()
@@ -1270,6 +1290,8 @@ class CollectionPackTarget:
                         if spec.summary is None
                         else [dict(total) for total in spec.summary]
                     ),
+                    cause=CollectionCause.IMPORT,
+                    run_id=self._run_id,
                 ),
                 self._actor,
             )
@@ -1280,7 +1302,10 @@ class CollectionPackTarget:
                         self._stores.uow(), self._access, items
                     ).handle(
                         AddItemsToCollectionCommand(
-                            collection_id=collection.id, item_ids=list(item_ids)
+                            collection_id=collection.id,
+                            item_ids=list(item_ids),
+                            cause=CollectionCause.IMPORT,
+                            run_id=self._run_id,
                         ),
                         self._actor,
                     )

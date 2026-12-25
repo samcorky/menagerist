@@ -595,8 +595,11 @@ class RunQueuedImportsCommand:
     """Work through the queue until nothing is waiting."""
 
 
-type ImporterFactory = Callable[[Actor, ProgressReporter], ImportItems]
-type BundleImporterFactory = Callable[[Actor, ProgressReporter], ImportStoredBundle]
+# Each is given the import's id, which the history of what it does names.
+type ImporterFactory = Callable[[Actor, ProgressReporter, uuid.UUID], ImportItems]
+type BundleImporterFactory = Callable[
+    [Actor, ProgressReporter, uuid.UUID], ImportStoredBundle
+]
 
 
 class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
@@ -696,11 +699,11 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
             raise InvalidImportStateError(_OWNER_GONE)
         # Only an exported file is queued without options.
         if item.options is None:
-            return await self._bundle_importer(owner, reporter).handle(
+            return await self._bundle_importer(owner, reporter, item.id).handle(
                 ImportStoredBundleCommand(import_id=item.id), owner
             )
         async with self._uploads.open(item, owner.id) as (data, zipped):
-            applied = await self._importer(owner, reporter).handle(
+            applied = await self._importer(owner, reporter, item.id).handle(
                 import_request(item.options, data, zipped), owner
             )
         return ImportOutcome(

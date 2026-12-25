@@ -40,6 +40,7 @@ class AddItemsToCollectionCommand:
     collection_id: uuid.UUID
     item_ids: list[uuid.UUID]
     cause: CollectionCause = CollectionCause.EDIT
+    run_id: uuid.UUID | None = None
     undoes: uuid.UUID | None = None
 
 
@@ -105,6 +106,7 @@ class AddItemsToCollection(
                     CollectionAction.ITEMS_ADDED,
                     membership_changes(new_ids, added=True),
                     cause=command.cause,
+                    run_id=command.run_id,
                     undoes=command.undoes,
                 )
                 await self._uow.commit()

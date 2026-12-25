@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -14,6 +15,7 @@ from app.modules.collections.application.definition_limits import (
 from app.modules.collections.application.permissions import CollectionPermission
 from app.modules.collections.application.record_collection_history import record_created
 from app.modules.collections.domain.collection import Collection
+from app.modules.collections.domain.collection_history import CollectionCause
 from app.modules.collections.ports.connection_lookup import ConnectionLookup  # noqa: TC001
 from app.modules.collections.ports.definition_checker import DefinitionChecker  # noqa: TC001
 from app.modules.collections.ports.unit_of_work import CollectionsUnitOfWork
@@ -42,6 +44,8 @@ class CreateCollectionCommand:
     definition: dict[str, Any] | None = None
     connections: bool = False
     summary: list[dict[str, Any]] | None = None
+    cause: CollectionCause = CollectionCause.EDIT
+    run_id: uuid.UUID | None = None
 
 
 class CreateCollection(
@@ -103,7 +107,13 @@ class CreateCollection(
             if command.summary is not None:
                 collection.replace_summary(command.summary)
             await repos.collections.add(collection)
-            await record_created(repos, actor, collection)
+            await record_created(
+                repos,
+                actor,
+                collection,
+                cause=command.cause,
+                run_id=command.run_id,
+            )
             await self._uow.commit()
         logger.info("collection created", collection_id=collection.id, slug=slug.value)
         return collection

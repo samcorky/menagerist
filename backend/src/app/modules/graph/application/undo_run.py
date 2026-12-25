@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, ClassVar
 
 from app.modules.graph.application.permissions import GraphPermission
 from app.modules.graph.application.undo_entry import EntryUndoer, EntryUndone
-from app.modules.graph.domain.errors import HistoryEntryNotFoundError
-from app.modules.graph.domain.history import HistoryKind
+from app.modules.graph.domain.errors import HistoryEntryNotFoundError, NotUndoableError
+from app.modules.graph.domain.history import ChangeCause, HistoryKind
 from app.modules.graph.ports.unit_of_work import GraphUnitOfWork
 from app.shared_kernel.access import Access, Content
 from app.shared_kernel.cqrs import CommandHandler
@@ -59,6 +59,8 @@ class UndoRun(CommandHandler[GraphUnitOfWork, UndoRunCommand, UndoRunOutcome]):
             )
         if not entries:
             raise HistoryEntryNotFoundError("That bulk action was not found")
+        if any(entry.cause is ChangeCause.IMPORT for entry in entries):
+            raise NotUndoableError("An import is undone from the import page.")
         undo_run = uuid.uuid7()
         # Newest first, except that a deleted type comes back before the items that
         # lost it, so they can take it again.

@@ -233,7 +233,9 @@ class World:
         """The account, as `ImportActors` answers."""
         return ALICE
 
-    def _importer(self, actor: Actor, progress: ProgressReporter) -> ImportItems:
+    def _importer(
+        self, actor: Actor, progress: ProgressReporter, run_id: uuid.UUID
+    ) -> ImportItems:
         target = MediaPackTarget(
             self.stores,
             actor,
@@ -269,7 +271,7 @@ class World:
             self._uploads(),
             self,
             self._importer,
-            lambda _actor, _progress: Mock(),
+            lambda _actor, _progress, _run_id: Mock(),
             lambda _: self.progress,
         ).handle(RunQueuedImportsCommand(), SYSTEM_ACTOR)
         done = await self.repos.imports.get(item.id, scope=ContentFilter.everyone())

@@ -39,8 +39,10 @@ def test_the_drain_builds_each_import_over_its_owner() -> None:
     drain = import_jobs.build_run_queued_imports(Mock(), InMemoryImportFileStore())
     assert isinstance(drain, RunQueuedImports)
     owner = Actor(id=SYSTEM_ACTOR.id, roles=frozenset({"member"}))
-    assert isinstance(drain._importer(owner, NULL_PROGRESS), ImportItems)
-    assert isinstance(drain._bundle_importer(owner, NULL_PROGRESS), ImportStoredBundle)
+    assert isinstance(drain._importer(owner, NULL_PROGRESS, owner.id), ImportItems)
+    assert isinstance(
+        drain._bundle_importer(owner, NULL_PROGRESS, owner.id), ImportStoredBundle
+    )
     assert isinstance(drain._reporter(owner.id), SnapshotReporter)
 
 

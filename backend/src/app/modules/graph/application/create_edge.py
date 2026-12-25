@@ -46,6 +46,7 @@ class CreateEdgeCommand:
     type: str
     attributes: dict[str, Any] = field(default_factory=dict)
     cause: ChangeCause = ChangeCause.EDIT
+    run_id: uuid.UUID | None = None
 
 
 class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
@@ -86,7 +87,13 @@ class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
                     label=command.type.replace("-", " ").title(),
                 )
                 await repos.edge_types.add(made)
-                await record_type_created(repos, made, actor, cause=command.cause)
+                await record_type_created(
+                    repos,
+                    made,
+                    actor,
+                    cause=command.cause,
+                    run_id=command.run_id,
+                )
             else:
                 edge_type = await as_applied(repos, edge_type, scope=scope)
                 parents = await load_type_parents(repos, edge_type, scope)
@@ -106,7 +113,12 @@ class CreateEdge(CommandHandler[GraphUnitOfWork, CreateEdgeCommand, Edge]):
             )
             await repos.edges.add(edge)
             await record_connected(
-                repos, edge, actor, added_from=command.source_id, cause=command.cause
+                repos,
+                edge,
+                actor,
+                added_from=command.source_id,
+                cause=command.cause,
+                run_id=command.run_id,
             )
             await self._uow.commit()
         logger.info(
