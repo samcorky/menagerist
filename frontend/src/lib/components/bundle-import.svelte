@@ -12,7 +12,7 @@
 		type BundleFilePlanResponse,
 		type ItemImportResponse
 	} from '$lib/api/client';
-	import { errorMessage, uploadErrorMessage } from '$lib/api/errors';
+	import { uploadErrorMessage } from '$lib/api/errors';
 	import PlanPreview from '$lib/components/plan-preview.svelte';
 	import ProgressPanel from '$lib/components/progress-panel.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -51,6 +51,8 @@
 	let busy = $state(false);
 	let running = $state<ItemImportResponse | null>(null);
 	let left = false;
+	// Adding has been asked for, so the file may be the server's even if no answer came.
+	let asked = false;
 
 	function discard(id: string) {
 		void deleteItemImportFile({ path: { file_id: id } });
@@ -59,7 +61,7 @@
 	// Leaving before adding the items removes the uploaded copy; once queued it is the server's.
 	onDestroy(() => {
 		left = true;
-		if (fileId && !running) discard(fileId);
+		if (fileId && !asked) discard(fileId);
 	});
 
 	onMount(async () => {
@@ -87,6 +89,7 @@
 	async function add() {
 		if (busy || !fileId) return;
 		busy = true;
+		asked = true;
 		const result = await importBundleImportFile({ path: { file_id: fileId } });
 		busy = false;
 		if (result.data) {
@@ -95,8 +98,12 @@
 		}
 		// Asked twice, as when the first answer was lost, the server says it is already on its way.
 		const current = await getItemImportFile({ path: { file_id: fileId } });
-		if (current.data && current.data.status !== 'uploaded') running = current.data;
-		else toast.error("Couldn't add the items", { description: errorMessage(result.error) });
+		if (current.data && current.data.status !== 'uploaded') {
+			running = current.data;
+			return;
+		}
+		if (current.data) asked = false;
+		toast.error("Couldn't add the items", { description: uploadErrorMessage(result) });
 	}
 
 	// Its own value, so an answer that changes only the progress does not start the polling again.
@@ -149,7 +156,7 @@
 	{#if refused.length > 0}
 		<section class="space-y-1" aria-label="Files left out">
 			<h3 class="text-sm font-medium">Files left out</h3>
-			<p class="text-xs text-muted-foreground">The items they belong to were still added.</p>
+			<p class="text-xs text-muted-foreground">Everything else was added.</p>
 			<ul class="space-y-1 text-sm text-muted-foreground">
 				{#each refused as entry, index (index)}
 					<li class="break-words">{entry.filename} · {entry.reason}</li>

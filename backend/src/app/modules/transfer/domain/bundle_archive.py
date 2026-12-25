@@ -19,10 +19,10 @@ MANIFEST_MEMBER: Final = "manifest.json"
 BUNDLE_MEMBER: Final = "bundle.json"
 MEDIA_PREFIX: Final = "media/"
 # What one archive may list, so reading it is bounded whatever it claims.
-MAX_ARCHIVE_FILES: Final = 100_000
-MAX_ATTACHMENTS: Final = 200_000
+MAX_ARCHIVE_FILES: Final = 50_000
+MAX_ATTACHMENTS: Final = 100_000
 MAX_MANIFEST_BYTES: Final = 64 * 1024 * 1024
-MAX_BUNDLE_BYTES: Final = 256 * 1024 * 1024
+MAX_BUNDLE_BYTES: Final = 128 * 1024 * 1024
 _MAX_NAME: Final = 255
 _MAX_TEXT: Final = 500
 
@@ -72,6 +72,12 @@ class ArchiveManifest:
         """The size of all the files together, each counted once."""
         return sum(file.size for file in self.files)
 
+    @property
+    def attached_size(self) -> int:
+        """What attaching everything stores: each attachment has a copy of its own."""
+        sizes = {file.sha256: file.size for file in self.files}
+        return sum(sizes[a.sha256] for a in self.attachments)
+
     def by_sha256(self) -> dict[str, ArchivedFile]:
         """The files by their checksum."""
         return {file.sha256: file for file in self.files}
@@ -104,6 +110,8 @@ def _text(entry: Mapping[str, Any], key: str, where: str, limit: int) -> str:
     value = entry.get(key)
     if not isinstance(value, str) or not value.strip() or len(value) > limit:
         raise InvalidBundleError(f"{where} needs a {key} of up to {limit} characters")
+    if "\x00" in value:
+        raise InvalidBundleError(f"{where} has a {key} the database cannot keep")
     return value
 
 

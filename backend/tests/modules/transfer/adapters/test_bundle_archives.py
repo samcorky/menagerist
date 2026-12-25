@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import struct
+import tracemalloc
 import uuid
 import zipfile
 from typing import TYPE_CHECKING, Any
@@ -238,3 +239,64 @@ async def test_a_stored_upload_is_opened_from_disk(tmp_path: Path) -> None:
         assert gone is None
     # Closed again, or Windows would refuse this.
     await store.delete(owner, import_id)
+
+
+async def test_a_description_that_lies_about_its_size_is_not_unpacked_whole() -> None:
+    """A few bytes declared, a lot inside: it is read in parts and refused."""
+    members = {**MEMBERS, "bundle.json": b"0" * 50_000_000}
+    data = bytearray(_zip(members, zipfile.ZIP_DEFLATED))
+    # The bundle is the first entry in the directory.
+    struct.pack_into("<L", data, data.index(b"PK\x01\x02") + 24, 10)
+    archive = _open(bytes(data), max_bytes=100_000)
+    tracemalloc.start()
+    try:
+        with pytest.raises(InvalidBundleError, match="damaged"):
+            await archive.bundle()
+        assert tracemalloc.get_traced_memory()[1] < 10_000_000
+    finally:
+        tracemalloc.stop()
+
+
+def test_a_listing_too_long_to_read_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Python reads a zip's whole listing at once, so how much is capped first."""
+    monkeypatch.setattr(bundle_archives, "_MAX_READ", 60)
+    with pytest.raises(InvalidBundleError, match="damaged"):
+        _open(_zip(MEMBERS))
+
+
+def test_a_name_that_is_not_text_is_damaged() -> None:
+    """One corrupted byte in a name is a refusal, not a crash."""
+    data = _zip({**MEMBERS, "caf\u00e9": b""})
+    with pytest.raises(InvalidBundleError, match="damaged"):
+        _open(data.replace("caf\u00e9".encode(), b"caf\xff\xfe"))
+
+
+async def test_one_file_attached_many_times_counts_every_time() -> None:
+    """Each attachment is stored as its own copy, so together they must fit."""
+    attachment = {"sha256": SHA, "filename": "a.txt", "item": "x"}
+
+    def archive(copies: int) -> BundleArchive:
+        manifest = {**MANIFEST, "attachments": [attachment] * copies}
+        listing = json.dumps(manifest).encode()
+        # Room for what the zip unpacks to, which is far more than ten notes.
+        limit = len(listing) + 100
+        return _open(_zip({**MEMBERS, "manifest.json": listing}), max_bytes=limit)
+
+    # The entry that lists a copy is longer than the note itself, so both would fit.
+    small = await archive(10).manifest()
+    assert small.attached_size == 10 * len(DATA)
+    large = b"x" * 10_000
+    sha256 = hashlib.sha256(large).hexdigest()
+    listed = {"sha256": sha256, "size": len(large), "content_type": "text/plain"}
+    manifest = {
+        **MANIFEST,
+        "files": [listed],
+        "attachments": [{**attachment, "sha256": sha256}] * 100,
+    }
+    members = {
+        "bundle.json": b"{}",
+        "manifest.json": json.dumps(manifest).encode(),
+        f"media/{sha256}": large,
+    }
+    with pytest.raises(InvalidBundleError, match="unpacks to more"):
+        await _open(_zip(members), max_bytes=500_000).manifest()

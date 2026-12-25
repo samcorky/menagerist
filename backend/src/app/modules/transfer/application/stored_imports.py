@@ -78,6 +78,10 @@ _SERVED_MEMORY = 50
 _INTERRUPTED = (
     "The import stopped part-way, because the server restarted. Run it again."
 )
+_BUNDLE_INTERRUPTED = (
+    "The import stopped part-way, because the server restarted. Some of the items may "
+    + "have been added, so look at your items before you import this file again."
+)
 _OWNER_GONE = "The account that queued this import can no longer import."
 _ACCESS = Requires(TransferPermission.BUNDLE_IMPORT)
 
@@ -578,7 +582,13 @@ class RunQueuedImports(UseCase[RunQueuedImportsCommand, int]):
         uow = self._uow()
         async with uow as repos:
             for item in await repos.imports.list_with_status(ImportStatus.RUNNING):
-                item.fail(_INTERRUPTED, _now())
+                # A CSV's rows can be recognised; a bundle's items would be added again.
+                item.fail(
+                    _BUNDLE_INTERRUPTED
+                    if item.kind is ImportKind.BUNDLE
+                    else _INTERRUPTED,
+                    _now(),
+                )
                 await repos.imports.save(item)
                 await self._delete_file(item)
             await uow.commit()

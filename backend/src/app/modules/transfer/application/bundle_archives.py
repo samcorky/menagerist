@@ -4,6 +4,7 @@ The preview reads what the file says; the import, on the worker, first reads eve
 through and checks it, so a damaged one is refused before anything is written.
 """
 
+import asyncio
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -85,8 +86,10 @@ async def _read(archive: BundleArchive | None, codecs: CodecRegistry) -> _Opened
     data = await archive.bundle()
     if data.get("format") not in codecs.formats:
         raise InvalidBundleError("This isn't a file Menagerist exported.")
-    bundle = codecs.get(data.get("format")).decode(data)
-    check_attachments(manifest, data)
+    codec = codecs.get(data.get("format"))
+    # A large file takes a while to read through, so not on the event loop.
+    bundle = await asyncio.to_thread(codec.decode, data)
+    await asyncio.to_thread(check_attachments, manifest, data)
     return _Opened(data=data, bundle=bundle, manifest=manifest)
 
 
@@ -151,8 +154,8 @@ class PlanStoredBundle(UseCase[PlanStoredBundleQuery, StoredBundlePlan]):
                     opened.bundle.app_version, self._app_version
                 ),
             ),
-            files=len(opened.manifest.files),
-            files_size=opened.manifest.total_size,
+            files=len(opened.manifest.attachments),
+            files_size=opened.manifest.attached_size,
         )
 
 
@@ -261,16 +264,21 @@ class ImportStoredBundle(UseCase[ImportStoredBundleCommand, ImportOutcome]):
         for attachment in manifest.attachments:
             file = files[attachment.sha256]
             entity_id = _owner(attachment, applied)
-            reason = (
-                "What it belongs to was not added."
-                if entity_id is None
-                else await self._media.attach(
-                    attachment,
-                    content_type=file.content_type,
-                    entity_id=entity_id,
-                    chunks=archive.read(file),
-                )
-            )
+            if entity_id is None:
+                reason: str | None = "What it belongs to was not added."
+            else:
+                try:
+                    reason = await self._media.attach(
+                        attachment,
+                        content_type=file.content_type,
+                        entity_id=entity_id,
+                        chunks=archive.read(file),
+                    )
+                except Exception:
+                    # The items are in by now, so failing the import would only invite
+                    # running it again, which adds them all twice.
+                    logger.exception("bundle file not attached", sha256=file.sha256)
+                    reason = "It could not be saved."
             if reason is not None:
                 refused.append(RefusedFile(filename=attachment.filename, reason=reason))
             await self._progress.advance()

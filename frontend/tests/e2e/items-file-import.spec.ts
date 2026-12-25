@@ -127,3 +127,49 @@ test('a zip brings the pictures and files of its items', async ({ page, request 
 	]);
 	await request.delete(`/api/v1/nodes/${id}`);
 });
+
+test('leaving straight after Add does not take the import back', async ({ page, request }) => {
+	const lamp = uniqueName('Left lamp');
+	const file = {
+		format: 'menagerist-bundle',
+		version: 3,
+		presets: [],
+		items: [{ ref: 'lamp', name: lamp }]
+	};
+	let removed = false;
+	await page.route('**/api/v1/imports/items/*/bundle/run', async (route) => {
+		const response = await route.fetch();
+		await page.waitForTimeout(1000);
+		await route.fulfill({ response }).catch(() => {});
+	});
+	await page.route('**/api/v1/imports/items/*', async (route) => {
+		if (route.request().method() === 'DELETE') removed = true;
+		await route.continue();
+	});
+	await page.goto('/items/import');
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'lamp.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from(JSON.stringify(file))
+	});
+	await page.getByRole('button', { name: 'Next' }).click();
+	const queued = page.waitForRequest('**/bundle/run');
+	await page.getByRole('button', { name: 'Add 1 item' }).click();
+	await queued;
+	await page.getByRole('link', { name: 'Collections', exact: true }).first().click();
+	await expect(page).toHaveURL(/\/collections$/);
+
+	let found: { id: string }[] = [];
+	await expect
+		.poll(
+			async () => {
+				const response = await request.get('/api/v1/nodes', { params: { q: lamp } });
+				found = (await response.json()) as { id: string }[];
+				return found.length;
+			},
+			{ timeout: 60_000 }
+		)
+		.toBe(1);
+	expect(removed).toBe(false);
+	await request.delete(`/api/v1/nodes/${found[0].id}`);
+});

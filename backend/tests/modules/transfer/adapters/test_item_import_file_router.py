@@ -116,6 +116,10 @@ OPTIONS: dict[str, Any] = {
 }
 
 
+async def _keeps_location() -> bool:
+    return False
+
+
 class Instance:
     """One server's imports, files and worker queue, with a client per person."""
 
@@ -185,6 +189,7 @@ class Instance:
                     actor,
                     storage=InMemoryMediaStorage(),
                     max_size=1000,
+                    removes_location=_keeps_location,
                     access=InMemoryAccessGuard(),
                 ),
                 progress,

@@ -31,7 +31,7 @@ def test_a_manifest_reads_back_in_order() -> None:
     manifest = manifest_from_data(
         _data(attachments=[ON_ITEM, {**ON_ITEM, "item": None, "connection": 0}])
     )
-    assert manifest.total_size == 5
+    assert (manifest.total_size, manifest.attached_size) == (5, 10)
     assert [(a.item_ref, a.connection) for a in manifest.attachments] == [
         ("disc", None),
         (None, 0),
@@ -52,6 +52,7 @@ def test_a_manifest_reads_back_in_order() -> None:
         (_data(files=[{**FILE, "content_type": ""}]), "content_type"),
         (_data(files=[FILE, FILE]), "same file twice"),
         (_data(attachments=[{**ON_ITEM, "filename": "x" * 256}]), "filename"),
+        (_data(attachments=[{**ON_ITEM, "filename": "a\x00.png"}]), "cannot keep"),
         (_data(attachments=[{**ON_ITEM, "connection": 0}]), "not both"),
         (_data(attachments=[{**ON_ITEM, "item": None}]), "not both"),
         (_data(attachments=[{**ON_ITEM, "sha256": "b" * 64}]), "does not list"),

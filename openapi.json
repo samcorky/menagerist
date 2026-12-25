@@ -56545,12 +56545,12 @@
           "files": {
             "type": "integer",
             "title": "Files",
-            "description": "How many pictures and files it holds, each counted once."
+            "description": "How many pictures and files will be attached."
           },
           "files_size": {
             "type": "integer",
             "title": "Files Size",
-            "description": "Their size together, in bytes."
+            "description": "How much space they will take, in bytes."
           }
         },
         "type": "object",

@@ -7,7 +7,7 @@ import zipfile
 import zlib
 from contextlib import asynccontextmanager
 from io import BytesIO
-from typing import IO, TYPE_CHECKING, Any, BinaryIO, Final
+from typing import IO, TYPE_CHECKING, Any, BinaryIO, Final, cast
 
 from app.modules.transfer.domain.bundle_archive import (
     BUNDLE_MEMBER,
@@ -36,6 +36,9 @@ if TYPE_CHECKING:
 
 _CHUNK: Final = 1024 * 1024
 _ZIP_START: Final = b"PK"
+# A zip's own listing is read whole before any of it can be checked, so reads are capped
+# at what `MAX_ARCHIVE_FILES` entries need.
+_MAX_READ: Final = 8 * 1024 * 1024
 _METHODS: Final = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
 _NOT_JSON: Final = "This file isn't valid JSON."
 _DAMAGED: Final = "This zip is damaged or incomplete. Export it again."
@@ -47,7 +50,30 @@ _BROKEN = (
     OSError,
     NotImplementedError,
     RuntimeError,
+    ValueError,
 )
+
+
+class _CappedSource:
+    """A file that refuses one very large read, whatever size a zip claims to be."""
+
+    def __init__(self, source: BinaryIO) -> None:
+        self._source = source
+
+    def read(self, size: int = -1) -> bytes:
+        """Read up to `size` bytes, if that is a sane amount."""
+        if size < 0 or size > _MAX_READ:
+            raise zipfile.BadZipFile("a single read is too large")
+        return self._source.read(size)
+
+    def __getattr__(self, name: str) -> Any:  # noqa: ANN401
+        """Everything else is the file's own."""
+        return getattr(self._source, name)
+
+
+def _too_large(max_bytes: int) -> str:
+    megabytes = max_bytes // (1024 * 1024)
+    return f"The zip unpacks to more than this server allows ({megabytes:,} MB)."
 
 
 def _json(data: bytes) -> Mapping[str, Any]:
@@ -92,8 +118,9 @@ class ZipBundleArchive:
 
     def __init__(self, source: BinaryIO, *, max_bytes: int) -> None:
         try:
-            self._zip = zipfile.ZipFile(source)
+            self._zip = zipfile.ZipFile(cast("BinaryIO", _CappedSource(source)))
             self._members = self._checked(self._zip.infolist(), max_bytes)
+            self._max_bytes = max_bytes
         except _BROKEN as exc:
             raise InvalidBundleError(_DAMAGED) from exc
 
@@ -118,40 +145,44 @@ class ZipBundleArchive:
             raise InvalidBundleError("The zip holds too many files.")
         # Its size unpacked, so a small upload cannot fill the disk.
         if sum(info.file_size for info in members.values()) > max_bytes:
-            raise InvalidBundleError(
-                "The zip unpacks to more than this server allows "
-                + f"({max_bytes // (1024 * 1024):,} MB)."
-            )
+            raise InvalidBundleError(_too_large(max_bytes))
         return members
 
     async def manifest(self) -> ArchiveManifest:
         """Read the manifest and check it lists exactly the files that are there."""
-        data = await asyncio.to_thread(self._load, MANIFEST_MEMBER, MAX_MANIFEST_BYTES)
-        manifest = manifest_from_data(_json(data))
+        return await asyncio.to_thread(self._manifest)
+
+    def _manifest(self) -> ArchiveManifest:
+        manifest = manifest_from_data(self._load(MANIFEST_MEMBER, MAX_MANIFEST_BYTES))
         there = {name for name in self._members if is_media_member(name)}
         if there != {file.member for file in manifest.files}:
             raise InvalidBundleError(_DAMAGED)
         for file in manifest.files:
             if self._members[file.member].file_size != file.size:
                 raise InvalidBundleError(_DAMAGED)
+        # One file attached many times is stored as many times.
+        if manifest.attached_size > self._max_bytes:
+            raise InvalidBundleError(_too_large(self._max_bytes))
         return manifest
 
     async def bundle(self) -> Mapping[str, Any]:
         """Read the bundle file."""
-        return _json(
-            await asyncio.to_thread(self._load, BUNDLE_MEMBER, MAX_BUNDLE_BYTES)
-        )
+        return await asyncio.to_thread(self._load, BUNDLE_MEMBER, MAX_BUNDLE_BYTES)
 
-    def _load(self, name: str, limit: int) -> bytes:
+    def _load(self, name: str, limit: int) -> Mapping[str, Any]:
+        """Parse one of the two JSON files. It blocks, so run it in a thread."""
         info = self._members.get(name)
         if info is None:
             raise InvalidBundleError("This zip is not one Menagerist exported.")
         if info.file_size > limit:
             raise InvalidBundleError(f"The zip's {name} is too large to read.")
         try:
-            return self._zip.read(info)
+            # In parts: `ZipFile.read` unpacks everything before it looks at the size.
+            with self._zip.open(info) as member:
+                data = b"".join(iter(lambda: member.read(_CHUNK), b""))
         except _BROKEN as exc:
             raise InvalidBundleError(_DAMAGED) from exc
+        return _json(data)
 
     async def read(self, file: ArchivedFile) -> AsyncGenerator[bytes]:
         """Stream a file and check it is the one listed."""

@@ -532,10 +532,8 @@ class BundleFilePlanResponse(ImportPlanResponse):
         }
     )
 
-    files: int = Field(
-        description="How many pictures and files it holds, each counted once."
-    )
-    files_size: int = Field(description="Their size together, in bytes.")
+    files: int = Field(description="How many pictures and files will be attached.")
+    files_size: int = Field(description="How much space they will take, in bytes.")
 
     @classmethod
     def from_stored(cls, stored: StoredBundlePlan) -> BundleFilePlanResponse:

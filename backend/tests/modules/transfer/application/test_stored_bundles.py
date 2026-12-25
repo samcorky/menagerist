@@ -6,8 +6,10 @@ import json
 import uuid
 import zipfile
 from typing import TYPE_CHECKING, Any
+from unittest.mock import AsyncMock
 
 import pytest
+from PIL import Image
 
 from app.entrypoints.api.shared.bridges.example_targets import in_memory_cover_stores
 from app.entrypoints.api.shared.bridges.transfer_media import MediaPackTarget
@@ -54,6 +56,15 @@ NOTE = b"Bought in 1979."
 SLEEVE = b"The back of the sleeve."
 
 
+def _photo() -> bytes:
+    """A small picture that says where it was taken."""
+    exif = Image.Exif()
+    exif[0x8825] = {1: "N", 2: (51.0, 30.0, 26.0), 3: "W", 4: (0.0, 7.0, 39.0)}
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), (200, 10, 20)).save(buffer, "JPEG", exif=exif.tobytes())
+    return buffer.getvalue()
+
+
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -72,12 +83,14 @@ def _bundle(**extra: object) -> dict[str, Any]:
     }
 
 
-def _manifest(files: list[bytes], attachments: list[dict[str, Any]]) -> dict[str, Any]:
+def _manifest(
+    files: list[bytes], attachments: list[dict[str, Any]], content_type: str
+) -> dict[str, Any]:
     return {
         "format": "menagerist-bundle-files",
         "version": 1,
         "files": [
-            {"sha256": _sha(data), "size": len(data), "content_type": "text/plain"}
+            {"sha256": _sha(data), "size": len(data), "content_type": content_type}
             for data in files
         ],
         "attachments": attachments,
@@ -98,11 +111,13 @@ def _archive(
     *,
     bundle: dict[str, Any] | None = None,
     method: int = zipfile.ZIP_STORED,
+    content_type: str = "text/plain",
 ) -> bytes:
+    manifest = _manifest(files, attachments, content_type)
     return _zip(
         {
             "bundle.json": json.dumps(bundle or _bundle()).encode(),
-            "manifest.json": json.dumps(_manifest(files, attachments)).encode(),
+            "manifest.json": json.dumps(manifest).encode(),
             **{f"media/{_sha(data)}": data for data in files},
         },
         method,
@@ -126,6 +141,12 @@ class World:
         self.archives = InMemoryBundleArchives(self.store, max_bytes=100_000)
         self.codecs = CodecRegistry([MenageristBundleCodec()])
 
+        self.removes_location = False
+        self.max_file = MAX_FILE
+
+    async def _removes_location(self) -> bool:
+        return self.removes_location
+
     def put(self, data: bytes) -> None:
         """Make `data` the uploaded file."""
         self.store.files[ALICE.id, FILE_ID] = data
@@ -142,19 +163,23 @@ class World:
             in_memory_cover_stores(self.shared.media_repos, self.shared.graph_repos),
             ALICE,
             storage=InMemoryMediaStorage(),
-            max_size=MAX_FILE,
+            max_size=self.max_file,
+            removes_location=self._removes_location,
             access=self.guard,
         )
         return await ImportStoredBundle(
             self.guard, self.archives, self.codecs, self.targets, media, self.progress
         ).handle(ImportStoredBundleCommand(import_id=FILE_ID), ALICE)
 
-    async def items(self) -> dict[str, Node]:
-        """What the person has now, by name."""
-        found = await self.shared.graph_repos.nodes.list(
+    async def nodes(self) -> list[Node]:
+        """Everything the person has now, oldest first."""
+        return await self.shared.graph_repos.nodes.list(
             scope=ContentFilter.of(ALICE.id), after=None, limit=50
         )
-        return {node.name: node for node in found}
+
+    async def items(self) -> dict[str, Node]:
+        """What the person has now, by name."""
+        return {node.name: node for node in await self.nodes()}
 
     async def files(
         self, target: AttachmentTarget, target_id: uuid.UUID
@@ -202,7 +227,8 @@ async def test_items_arrive_with_their_files(world: World, method: int) -> None:
 
     plan = await world.plan()
     assert plan.plan.ready
-    assert (plan.files, plan.files_size) == (2, len(SLEEVE) + len(NOTE))
+    # What attaching them takes up: the note is on three things, so three copies.
+    assert (plan.files, plan.files_size) == (4, len(SLEEVE) + 3 * len(NOTE))
     assert await world.items() == {}
 
     outcome = await world.run()
@@ -262,6 +288,43 @@ async def test_a_file_that_is_not_allowed_is_named_and_its_item_kept(
     [refused] = outcome.refused
     assert refused.filename == "scan.txt"
     assert refused.reason
+
+
+async def test_a_photo_loses_its_position_if_the_person_asked_for_that(
+    world: World,
+) -> None:
+    """The setting for photos a person adds holds for the ones a zip brings."""
+    photo = _photo()
+    on_disc = [{"sha256": _sha(photo), "filename": "a.jpg", "item": "disc"}]
+    data = _archive([photo], on_disc, content_type="image/jpeg")
+    world.max_file = len(photo)
+    for removes in (False, True):
+        world.put(data)
+        world.removes_location = removes
+        await world.run()
+    assets = [
+        asset
+        for node in await world.nodes()
+        for _, asset in await world.files(AttachmentTarget.NODE, node.id)
+    ]
+    assert [asset.position is None for asset in assets] == [False, True]
+
+
+async def test_a_file_that_cannot_be_saved_does_not_fail_the_import(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The items are in by then, and running it again would add them all twice."""
+    monkeypatch.setattr(
+        MediaPackTarget, "attach", AsyncMock(side_effect=OSError("disk full"))
+    )
+    world.put(
+        _archive(
+            [NOTE], [{"sha256": _sha(NOTE), "filename": "note.txt", "item": "disc"}]
+        )
+    )
+    outcome = await world.run()
+    assert (outcome.items_added, outcome.files_added) == (2, 0)
+    assert outcome.refused[0].reason == "It could not be saved."
 
 
 async def test_a_connection_that_was_not_made_leaves_its_file_out(
